@@ -25,6 +25,9 @@
 //! acquires: each iteration has its own identity, the loop is its unrolled twin,
 //! and the decision is bound to `QCore.SourceLoopIteration` by
 //! `crates/qcore-core/tests/vectors/source_loop_iteration.vectors.json`.
+//!
+//! Card `LOOP-CALL-TRACE-IDENTITY` gives a parameter-bounded loop's iterations,
+//! and the calls that run it, their own identities, computed by the emitted C.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -36,7 +39,9 @@ mod windows_c;
 
 use qcore_compiler::{CheckedSourceModule, CompileOptions, CompiledModule, SourceFile, TraceEvent};
 use qcore_core::bounded_call::{MAX_CALL_EVENTS, argument_admitted, iterations};
-use qcore_core::iteration_identity::{ITERATION_IDENTITY_STRIDE, iteration_identity};
+use qcore_core::iteration_identity::{
+    ITERATION_IDENTITY_STRIDE, IdentityRefusal, call_identity, identity_epochs, iteration_identity,
+};
 use qcore_core::scalar_types::{PointerWidth, RecordedTarget, ScalarType, c_target_assertions};
 
 fn compile(source: &str) -> Result<CompiledModule, Vec<qcore_compiler::FileDiagnostic>> {
@@ -306,7 +311,7 @@ fn one_emitted_function_runs_every_count_it_is_given() {
     let counts = [0_usize, 1, 2, 127, 128, 254, 255];
     let values = counts.map(|count| count.to_string()).join(", ");
     let harness = format!(
-        "{}\nstatic volatile uint8_t q_counts[] = {{{values}}};\n\nint main(void)\n{{\n    (void)&q_emitted_main;\n    for (int i = 0; i < {}; i++) {{\n        if (qcore_fn_helper(q_counts[i]) != QERR_NONE) {{\n            return 1;\n        }}\n        puts(\"end\");\n    }}\n    return 0;\n}}\n",
+        "{}\nstatic volatile uint8_t q_counts[] = {{{values}}};\n\nint main(void)\n{{\n    uint64_t q_next = UINT64_C(0);\n    (void)&q_emitted_main;\n    for (int i = 0; i < {}; i++) {{\n        if (qcore_fn_helper(q_next, q_counts[i]) != QERR_NONE) {{\n            return 1;\n        }}\n        q_next += q_counts[i];\n        puts(\"end\");\n    }}\n    return 0;\n}}\n",
         sequential_observation::instrument(
             &emitted.replace(entry, "static int q_emitted_main(void)")
         ),
@@ -319,16 +324,18 @@ fn one_emitted_function_runs_every_count_it_is_given() {
         String::from_utf8_lossy(&run.stderr)
     );
     let stdout = String::from_utf8(run.stdout).unwrap();
-    let observed = stdout.lines().fold(vec![0_usize], |mut counts, line| {
-        match line {
-            "end" => counts.push(0),
-            "A 2" => *counts.last_mut().unwrap() += 1,
-            other => assert_eq!(other, "R 2"),
+    // Each call continues where the last stopped: no identity comes back.
+    let mut epoch = 0;
+    let mut expected = Vec::new();
+    for count in counts {
+        for _ in 0..count {
+            let identity = identity(2, epoch);
+            expected.extend([format!("A {identity}"), format!("R {identity}")]);
+            epoch += 1;
         }
-        counts
-    });
-    let expected = counts.iter().copied().chain([0]).collect::<Vec<usize>>();
-    assert_eq!(observed, expected);
+        expected.push("end".to_owned());
+    }
+    assert_eq!(stdout.lines().collect::<Vec<_>>(), expected);
 }
 
 /// The counter at `i32`'s maximum, where C's increment past it would be
@@ -381,11 +388,12 @@ fn calls_run_in_place_with_several_parameters_and_loops() {
             R(3),
             A(4),
             R(4),
-            A(4),
-            R(4),
+            A(identity(4, 1)),
+            R(identity(4, 1)),
             R(5),
-            A(5),
-            R(5),
+            // The first call used two epochs, so the second starts at the third.
+            A(identity(5, 2)),
+            R(identity(5, 2)),
             R(1)
         ]
     );
@@ -431,7 +439,17 @@ fn an_allocation_refused_in_an_iteration_cleans_up_both_functions() {
     assert_eq!(
         events,
         [
-            "A 1", "A 5", "A 2", "A 3", "R 3", "R 2", "A 2", "R 2", "R 5", "R 1"
+            "A 1".to_owned(),
+            "A 5".to_owned(),
+            "A 2".to_owned(),
+            "A 3".to_owned(),
+            "R 3".to_owned(),
+            "R 2".to_owned(),
+            // The cleanup releases the identity this iteration acquired.
+            format!("A {}", identity(2, 1)),
+            format!("R {}", identity(2, 1)),
+            "R 5".to_owned(),
+            "R 1".to_owned(),
         ],
         "{stdout}"
     );
@@ -849,6 +867,57 @@ fn the_iteration_identity_and_the_exact_loop_match_lean() {
         |row| row.expected_bool(),
     );
     assert_eq!(loops.len(), 36);
+    let epochs = harness.assert_table(
+        "call_epochs_end",
+        |row| match identity_epochs(row.nat("site"), row.nat("epoch"), row.nat("count")) {
+            Ok(epochs) => i128::from(epochs.end),
+            Err(IdentityRefusal::NoFreshIdentity(_)) => -1,
+            Err(IdentityRefusal::EpochsExhausted(_)) => -2,
+        },
+        |row| row.expected_int(),
+    );
+    assert_eq!(epochs.len(), 18);
+    let identities = harness.assert_table(
+        "call_identity_value",
+        |row| {
+            call_identity(row.nat("site"), row.nat("epoch"), row.nat("iteration"))
+                .map_or(-1, i128::from)
+        },
+        |row| row.expected_int(),
+    );
+    assert_eq!(identities.len(), 9);
+    let calls = harness.assert_table(
+        "two_calls_admitted",
+        |row| {
+            compile(&two_calls(
+                row.nat("outer"),
+                row.nat("beside"),
+                row.nat("first"),
+                row.nat("second"),
+            ))
+            .is_ok()
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(calls.len(), 18);
+    // Both bodies bind `y`: the names of two loops do not meet.
+    let loops = harness.assert_table(
+        "two_loops_admitted",
+        |row| {
+            let churn = |site: &str, count: &str| {
+                let body = format!("{}    drop y;\n", take("y", row.nat(site)));
+                exact(row.nat(count), &body)
+            };
+            let first = churn("first_site", "first_count");
+            compile(&entry(&format!(
+                "{first}{}",
+                churn("second_site", "second_count")
+            )))
+            .is_ok()
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(loops.len(), 8);
     harness.finish();
 }
 
@@ -1025,24 +1094,41 @@ fn a_duplicate_identity_is_refused_wherever_it_is_written() {
     .unwrap();
 }
 
-/// `BindingAlreadyExists` is untouched: the names of two loops' bodies are
-/// scoped by iteration and not by loop, so a second loop may not reuse one.
+/// Card `LOOP-SUMMARY-LOOP-SCOPE`: a body binding is its own loop's, so two
+/// loops may bind one name, exact or parameter-bounded. One body may not bind it
+/// twice, and one identity in two loops is still refused.
 #[test]
-fn a_binding_name_two_loops_share_is_refused_with_any_identities() {
-    let churn = |name: &str, site: u64| format!("{}    drop {name};\n", take(name, site));
-    for (count, expected) in [(1, "Q103"), (2, "Q099")] {
-        let loops = |second: &str| {
-            entry(&format!(
-                "{}{}",
-                exact(count, &churn("y", 2)),
-                exact(count, &churn(second, 3))
-            ))
-        };
-        compile(&loops("w")).unwrap();
-        let (code, message) = refusal(&loops("y"));
-        assert_eq!(code, expected, "{count}: {message}");
-        assert!(message.contains("y#0"), "{count}: {message}");
+fn two_loops_may_bind_one_name() {
+    let churn = |site: u64| format!("{}    drop y;\n", take("y", site));
+    for count in [1, 2] {
+        let looped = compile(&entry(&format!(
+            "{}{}",
+            exact(count, &churn(2)),
+            exact(count, &churn(3))
+        )))
+        .unwrap_or_else(|error| panic!("{count}: {error:?}"));
+        let reference = looped.reference_observation.as_ref().unwrap();
+        assert_eq!(acquisitions(&reference.trace), 2 * count);
+        assert_eq!(&native(looped.c_source.as_deref().unwrap()), reference);
+        let (code, _) = refusal(&entry(&format!(
+            "{}{}",
+            exact(count, &churn(2)),
+            exact(count, &churn(2))
+        )));
+        assert_eq!(code, if count == 1 { "Q202" } else { "Q099" });
     }
+    let bounded = CHURN.replace("qcore_acquire(2,", "qcore_acquire(3,");
+    let module = compile(&program(
+        "n: u8",
+        &format!("{CHURN}{bounded}"),
+        "    helper(2);\n",
+    ))
+    .unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    assert_eq!(acquisitions(&reference.trace), 4);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+    let (code, _) = refusal(&entry(&exact(1, &format!("{}{}", churn(2), churn(3)))));
+    assert_eq!(code, "Q012");
 }
 
 #[test]
@@ -1052,4 +1138,138 @@ fn a_literal_with_no_second_identity_runs_once_only() {
     let (code, message) = refusal(&entry(&exact(2, &churn)));
     assert_eq!(code, "Q099");
     assert!(message.contains("no fresh identity"), "{message}");
+}
+
+// --- Identities of a run-time count. --------------------------------------
+
+/// A helper that acquires `beside` once and 2 in its loop, called twice by an
+/// entry that acquires `outer`.
+fn two_calls(outer: u64, beside: u64, first: u64, second: u64) -> String {
+    program(
+        "n: u8",
+        &format!("{}    drop a;\n{CHURN}", take("a", beside)),
+        &format!(
+            "{}    helper({first});\n    helper({second});\n    drop x;\n",
+            take("x", outer)
+        ),
+    )
+}
+
+/// Two calls of one function in one run, at zero, one, a middle count and the
+/// type's maximum: the native trace is the reference, and allocation `k` of the
+/// run has identity `2 + k * 2^32`, computed here on its own.
+#[test]
+fn two_calls_never_repeat_an_identity_and_run_natively() {
+    for (ty, first, second, counts) in [
+        ("u8", "0", "0", 0_u64),
+        ("u8", "0", "1", 1),
+        ("u8", "1", "1", 2),
+        ("u8", "128", "3", 131),
+        ("u8", "255", "255", 510),
+        ("i8", "-128", "127", 127),
+        ("i64", "2", "2", 4),
+    ] {
+        let source = program(
+            &format!("n: {ty}"),
+            CHURN,
+            &format!("    helper({first});\n    helper({second});\n"),
+        );
+        let module = compile(&source).unwrap();
+        let expected = (0..counts)
+            .flat_map(|k| {
+                let identity = 2 + k * (1 << 32);
+                [TraceEvent::Acquire(identity), TraceEvent::Release(identity)]
+            })
+            .collect::<Vec<_>>();
+        let reference = module.reference_observation.as_ref().unwrap();
+        assert!(reference.trace == expected, "{ty} {first} {second}");
+        let observed = native(module.c_source.as_deref().unwrap());
+        assert!(observed == *reference, "{ty} {first} {second}");
+    }
+}
+
+/// Two functions that write one literal, and a callee whose own exact loop
+/// writes wide literals, called twice.
+#[test]
+fn calls_of_different_functions_never_repeat_an_identity() {
+    let helper =
+        |name: &str, body: &str| format!("fn {name}(n: u8) -> unit {{\n{body}    return;\n}}\n\n");
+    let nested = format!(
+        "{}{CHURN}",
+        exact(2, &format!("{}    drop w;\n", take("w", 7)))
+    );
+    let source = format!(
+        "error Failure {{ Failed; }}\n\n{}{}fn main() -> i32 {{\n    left(2);\n    right(1);\n    left(1);\n    right(3);\n    return 0;\n}}\n",
+        helper("left", CHURN),
+        helper("right", &nested)
+    );
+    let module = compile(&source).unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    let mut acquired = reference
+        .trace
+        .iter()
+        .filter_map(|event| match event {
+            TraceEvent::Acquire(identity) => Some(*identity),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    // Epochs: left 0..2, right 2..4, left 4..5, right 5..8.
+    let expected = [
+        (2, 0),
+        (2, 1),
+        (7, 2),
+        (7, 3),
+        (2, 2),
+        (2, 4),
+        (7, 5),
+        (7, 6),
+        (2, 5),
+        (2, 6),
+        (2, 7),
+    ]
+    .map(|(site, epoch)| identity(site, epoch));
+    assert_eq!(acquired, expected);
+    acquired.sort_unstable();
+    acquired.dedup();
+    assert_eq!(acquired.len(), expected.len());
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+}
+
+#[test]
+fn an_identity_a_call_cannot_have_is_refused_by_name() {
+    let named = |source: &str, code: &str, text: &str| {
+        let (found, message) = refusal(source);
+        assert_eq!(found, code, "{message}");
+        assert!(message.contains(text), "{message}");
+    };
+    // The entry writes an identity a call computes, before or after it.
+    let third = identity(2, 2);
+    named(&two_calls(third, 3, 3, 0), "Q202", &third.to_string());
+    let after = |literal| {
+        program(
+            "n: u8",
+            CHURN,
+            &format!("    helper(3);\n{}    drop x;\n", take("x", literal)),
+        )
+    };
+    named(&after(third), "Q202", &third.to_string());
+    // The literal of an iteration that does not run is free.
+    let free = compile(&after(identity(2, 3))).unwrap();
+    assert_eq!(
+        Some(&native(free.c_source.as_deref().unwrap())),
+        free.reference_observation.as_ref()
+    );
+    // The callee writes one of its own loop's.
+    named(&two_calls(1, third, 3, 0), "Q099", "two acquisitions");
+    // A literal of 2^32 or more runs at most once, as in an exact loop.
+    let wide = CHURN.replace("qcore_acquire(2,", "qcore_acquire(4294967296,");
+    let wide = |calls: &str| program("n: u8", &wide, calls);
+    compile(&wide("    helper(1);\n")).unwrap();
+    named(&wide("    helper(2);\n"), "Q099", "no fresh identity");
+    // The largest literal spends the last epoch, so a second call has none.
+    named(
+        &two_calls(1, u64::MAX, 0, 0),
+        "Q099",
+        "refused rather than wrapped",
+    );
 }

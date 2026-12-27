@@ -310,8 +310,16 @@ impl SourceProgram {
         // the emitted C, so acquiring the same identity in two arms is refused
         // rather than joined.
         let mut acquired = BTreeSet::new();
+        // Likewise the end of the identity epochs the calls so far used.
+        let mut epochs = 0;
         let mut custody = CustodyState::default();
-        self.validate_sequence(&self.operations, &declared, &mut acquired, &mut custody)?;
+        self.validate_sequence(
+            &self.operations,
+            &declared,
+            &mut acquired,
+            &mut epochs,
+            &mut custody,
+        )?;
         if custody.returned {
             Ok(())
         } else {
@@ -324,6 +332,7 @@ impl SourceProgram {
         operations: &[SourceOp],
         declared: &BTreeSet<ResourceId>,
         acquired: &mut BTreeSet<ResourceId>,
+        epochs: &mut u64,
         custody: &mut CustodyState,
     ) -> Result<(), LoweringError> {
         for operation in operations {
@@ -359,14 +368,15 @@ impl SourceProgram {
                             return Err(LoweringError::FallibleOperationAfterTransfer);
                         }
                     }
-                    if let Some(shared) = call
-                        .function()
-                        .resources()
-                        .iter()
-                        .find(|resource| declared.contains(resource))
-                    {
-                        return Err(LoweringError::CalleeIdentityShared(*shared));
+                    if let Some(shared) = call.shared_identity(declared) {
+                        return Err(LoweringError::CalleeIdentityShared(shared));
                     }
+                    // Two calls that used one epoch could give two allocations
+                    // one identity.
+                    if call.epochs().start < *epochs {
+                        return Err(LoweringError::CallEpochReused(call.epochs().start));
+                    }
+                    *epochs = call.epochs().end;
                 }
                 SourceOp::Drop(resource) | SourceOp::TransferToResult(resource) => {
                     let Some(position) = custody
@@ -397,9 +407,9 @@ impl SourceProgram {
                     // identity refuses in the arm the decided condition does not
                     // take exactly as it does in the arm it takes.
                     let mut then_state = custody.clone();
-                    self.validate_sequence(then_arm, declared, acquired, &mut then_state)?;
+                    self.validate_sequence(then_arm, declared, acquired, epochs, &mut then_state)?;
                     let mut else_state = custody.clone();
-                    self.validate_sequence(else_arm, declared, acquired, &mut else_state)?;
+                    self.validate_sequence(else_arm, declared, acquired, epochs, &mut else_state)?;
                     *custody = join_arms(then_state, else_state)?;
                 }
             }
@@ -858,6 +868,9 @@ pub enum LoweringError {
     /// Card `LOOP-SUMMARY-EMISSION`. A called function acquires an identity
     /// this function also names, so one trace could not tell the two apart.
     CalleeIdentityShared(ResourceId),
+    /// A bounded call starts at an identity epoch an earlier call used (card
+    /// `LOOP-CALL-TRACE-IDENTITY`).
+    CallEpochReused(u64),
     /// Card `IF-STATEMENT`. The arms of a branch reached the join in
     /// disagreeing custody states — the conditional leak / conditional
     /// double-release shape. Fail-closed by construction: there is no join

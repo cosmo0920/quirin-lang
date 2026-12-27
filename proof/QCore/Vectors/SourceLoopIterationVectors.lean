@@ -84,4 +84,93 @@ theorem exact_loop_admitted_vectors_hold :
 
 theorem exact_loop_admitted_vectors_count : exactLoopAdmittedVectors.length = 36 := by decide
 
+def callEpochsEndVectors : List (Nat × Nat × Nat × Int) :=
+  [ (2, 7, 0, 7)
+  , (2, 0, 1, 1)
+  , (2, 5, 3, 8)
+  , (2, 0, 255, 255)
+  , (2, 0, 4294967295, 4294967295)
+  , (2, 1, 4294967295, 4294967296)
+  , (2, 2, 4294967295, (-2))
+  , (4294967295, 0, 4294967296, 4294967296)
+  , (2, 0, 4294967297, (-2))
+  , (2, 0, 9223372036854775807, (-2))
+  , (2, 0, 18446744073709551615, (-2))
+  , (4294967298, 0, 1, 2)
+  , (4294967298, 3, 1, 5)
+  , (4294967298, 0, 2, (-1))
+  , (18446744073709551615, 0, 1, 4294967296)
+  , (18446744073709551615, 1, 1, (-2))
+  , (2, 4294967296, 1, (-2))
+  , (2, 4294967296, 0, 4294967296)
+  ]
+
+theorem call_epochs_end_vectors_hold :
+    callEpochsEndVectors.all (fun (a0, a1, a2, expected) => callEpochsEnd a0 a1 a2 == expected) = true := by
+  decide
+
+theorem call_epochs_end_vectors_count : callEpochsEndVectors.length = 18 := by decide
+
+def callIdentityValueVectors : List (Nat × Nat × Nat × Int) :=
+  [ (2, 0, 0, 2)
+  , (2, 0, 1, 4294967298)
+  , (2, 1, 0, 4294967298)
+  , (2, 5, 3, 34359738370)
+  , (4294967298, 3, 0, 17179869186)
+  , (4294967298, 3, 1, (-1))
+  , (4294967295, 1, 4294967294, 18446744073709551615)
+  , (4294967295, 1, 4294967295, (-1))
+  , (2, 4294967296, 0, (-1))
+  ]
+
+theorem call_identity_value_vectors_hold :
+    callIdentityValueVectors.all (fun (a0, a1, a2, expected) => callIdentityValue a0 a1 a2 == expected) = true := by
+  decide
+
+theorem call_identity_value_vectors_count : callIdentityValueVectors.length = 9 := by decide
+
+def twoCallsAdmittedVectors : List (Nat × Nat × Nat × Nat × Bool) :=
+  [ (1, 3, 2, 2, true)
+  , (1, 3, 0, 0, true)
+  , (1, 3, 3, 0, true)
+  , (2, 3, 1, 1, false)
+  , (2, 3, 0, 0, false)
+  , (3, 3, 1, 1, false)
+  , (1, 2, 1, 1, false)
+  , (4294967298, 3, 2, 1, false)
+  , (4294967298, 3, 1, 1, false)
+  , (4294967298, 3, 1, 0, true)
+  , (4294967299, 3, 1, 0, false)
+  , (12884901890, 3, 2, 2, false)
+  , (17179869186, 3, 2, 2, true)
+  , (1, 4294967298, 2, 0, false)
+  , (1, 4294967298, 1, 1, true)
+  , (1, 4294967298, 1, 2, false)
+  , (12884901890, 4294967298, 1, 1, false)
+  , (1, 18446744073709551615, 1, 1, false)
+  ]
+
+theorem two_calls_admitted_vectors_hold :
+    twoCallsAdmittedVectors.all (fun (a0, a1, a2, a3, expected) => twoCallsAdmitted a0 a1 a2 a3 == expected) = true := by
+  decide
+
+theorem two_calls_admitted_vectors_count : twoCallsAdmittedVectors.length = 18 := by decide
+
+def twoLoopsAdmittedVectors : List (Nat × Nat × Nat × Nat × Bool) :=
+  [ (2, 1, 3, 1, true)
+  , (2, 2, 3, 2, true)
+  , (2, 3, 3, 1, true)
+  , (2, 1, 2, 1, false)
+  , (2, 2, 2, 2, false)
+  , (2, 2, 4294967298, 1, false)
+  , (2, 1, 4294967298, 1, true)
+  , (2, 1, 4294967299, 2, false)
+  ]
+
+theorem two_loops_admitted_vectors_hold :
+    twoLoopsAdmittedVectors.all (fun (a0, a1, a2, a3, expected) => twoLoopsAdmitted a0 a1 a2 a3 == expected) = true := by
+  decide
+
+theorem two_loops_admitted_vectors_count : twoLoopsAdmittedVectors.length = 8 := by decide
+
 end QCore.Vectors.SourceLoopIterationVectors

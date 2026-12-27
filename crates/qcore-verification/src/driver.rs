@@ -2421,6 +2421,8 @@ fn synthesize_function_with_loops(
         role,
         maximum_loops: Vec::new(),
         call_events: 0,
+        call_epoch: 0,
+        summary_loops: 0,
     };
     let mut sequence = SequenceLowering::default();
     builder.lower_sequence(&body.statements, &mut sequence, ArmPosition::TopLevel)?;
@@ -2623,6 +2625,10 @@ struct FunctionLowering<'a> {
     maximum_loops: Vec<loop_call::MaximumLoop>,
     /// The custody events this body's argument-passing calls publish.
     call_events: u64,
+    /// The first identity epoch no loop call so far used.
+    call_epoch: u64,
+    /// The summarized loops lowered so far; each scopes its body's bindings.
+    summary_loops: u64,
 }
 
 impl FunctionLowering<'_> {

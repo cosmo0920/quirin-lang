@@ -1610,7 +1610,8 @@ literals by hand. Under a count above one, a body that acquires must be the
 identity on custody and release only what it acquired, and an `ID` of `2^32` or
 more, or an identity the function already acquired, is refused (`Q099`). A
 later statement that writes an iteration's identity is refused as any duplicate
-(`Q202`).
+(`Q202`). A body's binding names are its own loop's, so two loops of one function
+may bind one name.
 
 **Running a parameter-bounded loop (card `LOOP-SUMMARY-EMISSION`).** The entry
 takes no parameter, so such a loop runs only through a call `NAME(ARG, …);` at
@@ -1635,9 +1636,21 @@ otherwise succeeding acquisitions and drops that name at most one error.
   asserts that width, so a compiler for another one refuses to build it.
 - An allocation the C library refuses takes the callee's cleanup, then the
   caller's, and raises the callee's one error.
-- The callee's identities must not be the caller's (`Q202`). A trace identity
-  names an acquisition site, so it repeats across the iterations of a
-  parameter-bounded loop.
+- A trace identity names one allocation (card `LOOP-CALL-TRACE-IDENTITY`).
+  Iteration `k` of a call that starts at epoch `e` acquires
+  `ID + (e + k) · 2^32`, and a statement outside a loop is iteration 0. A run's
+  first call starts at epoch 0, so its first iteration keeps the literal; each
+  later call starts after the last epoch the earlier ones used. The emitted C
+  computes the number in `uint64_t` from its counter and the epoch the caller
+  passes. A callee that acquires only outside its loops keeps its literals, and
+  its text, unless a call of it starts later than epoch 0.
+- `count` iterations of `ID` from epoch `e` need
+  `e + ⌊ID / 2^32⌋ + count ≤ 2^32`. Then no identity wraps and no two are equal:
+  `u32`'s maximum fits from epoch 0 or 1, and no count above `2^32` does, `i64`'s
+  and `u64`'s maxima included. A call outside the bound, a loop literal of `2^32`
+  or more that runs more than once, and two acquisitions of one call with one
+  identity are refused (`Q099`). The caller may write neither a literal of the
+  callee's nor an identity a call computes (`Q202`).
 
 Every other argument-passing call on this route keeps its `Q500`.
 
@@ -1648,7 +1661,8 @@ Every other argument-passing call on this route keeps its `Q500`.
 > `crates/qcore-core/src/iteration_identity.rs`,
 > `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary,SourceLoopEmission,SourceLoopIteration}.lean`;
 > review repair `R06`, cards `LOOP-V1`, `CONF-14`, `LOOP-SUMMARY-EMISSION`,
-> `LOOP-SUMMARY-ITERATION-IDENTITY`, `LOOP-SUMMARY-TARGET-WIDTH`.
+> `LOOP-SUMMARY-ITERATION-IDENTITY`, `LOOP-CALL-TRACE-IDENTITY`,
+> `LOOP-SUMMARY-TARGET-WIDTH`.
 
 ---
 
@@ -4418,7 +4432,7 @@ Governs counted bounded loops `for NAME in 0..BOUND { … }` (using exact check-
     2. **Checked statement licence (`#bound < N`):** Refuses if `BOUND >= N`, if `N > 4097` (checked on the attribute alone before reading `BOUND`), or if `N <= 1` (`#bound < 1` / `< 0` licenses zero valid loops).
     3. **Absolute ceilings (`4096` iterations / `8192` unrolled events):** Single loop `BOUND > 4096` or nested-loop unrolled event product `> 8192`.
 * **`Q099` — Non-identity per-iteration custody:** A single iteration of the loop body leaves the ownership ledger with different live resources, bindings, or footprints than on entry (enforcing custody neutrality even at `BOUND = 1`, complementing multi-iteration `Q054` / `Q078` unrolled checks).
-* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and, for an exact count above one, for a body that acquires and is not that identity, for a literal of `2^32` or more and for an iteration identity the function already acquired (`LOOP-SUMMARY-ITERATION-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape.
+* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and, for an exact count above one, for a body that acquires and is not that identity, for a literal of `2^32` or more and for an iteration identity the function already acquired (`LOOP-SUMMARY-ITERATION-IDENTITY`); and for a call whose acquisitions have no identity of their own (`LOOP-CALL-TRACE-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape.
 
 *Provenance:* Cards `PIPE-OPERATOR`, `PIPE-CHAIN`, `PIPE-SCALAR-RESULT`, `PIPE-INTRINSIC-STAGE`, `PIPE-DROP-STAGE`, `IF-STATEMENT`, `IF-ARMS`, `OR-AND-LOWERING`, `BITWISE-CONDITIONS`, `LOOP-V1`, `LOOP-UNROLL-BUDGET`, `W48-QR-SCALAR-TYPES-R5`, `W48-QR-FLOAT-BUFFER-PAYLOADS`, `W48-QR-CLOSURES`.
 

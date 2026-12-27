@@ -527,6 +527,627 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 18,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "site"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "epoch"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "count"
+        }
+      ],
+      "lean_fn": "callEpochsEnd",
+      "lean_output_type": "Int",
+      "name": "call_epochs_end",
+      "output_kind": "int",
+      "vectors": [
+        {
+          "expected": 7,
+          "id": "nothing_runs",
+          "input": {
+            "count": 0,
+            "epoch": 7,
+            "site": 2
+          }
+        },
+        {
+          "expected": 1,
+          "id": "one_iteration",
+          "input": {
+            "count": 1,
+            "epoch": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 8,
+          "id": "third_call",
+          "input": {
+            "count": 3,
+            "epoch": 5,
+            "site": 2
+          }
+        },
+        {
+          "expected": 255,
+          "id": "u8_maximum",
+          "input": {
+            "count": 255,
+            "epoch": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967295,
+          "id": "u32_maximum",
+          "input": {
+            "count": 4294967295,
+            "epoch": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967296,
+          "id": "u32_maximum_second_epoch",
+          "input": {
+            "count": 4294967295,
+            "epoch": 1,
+            "site": 2
+          }
+        },
+        {
+          "expected": -2,
+          "id": "u32_maximum_third_epoch",
+          "input": {
+            "count": 4294967295,
+            "epoch": 2,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967296,
+          "id": "every_epoch",
+          "input": {
+            "count": 4294967296,
+            "epoch": 0,
+            "site": 4294967295
+          }
+        },
+        {
+          "expected": -2,
+          "id": "one_too_many",
+          "input": {
+            "count": 4294967297,
+            "epoch": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": -2,
+          "id": "i64_maximum",
+          "input": {
+            "count": 9223372036854775807,
+            "epoch": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": -2,
+          "id": "u64_maximum",
+          "input": {
+            "count": 18446744073709551615,
+            "epoch": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 2,
+          "id": "wide_once",
+          "input": {
+            "count": 1,
+            "epoch": 0,
+            "site": 4294967298
+          }
+        },
+        {
+          "expected": 5,
+          "id": "wide_once_later",
+          "input": {
+            "count": 1,
+            "epoch": 3,
+            "site": 4294967298
+          }
+        },
+        {
+          "expected": -1,
+          "id": "wide_twice",
+          "input": {
+            "count": 2,
+            "epoch": 0,
+            "site": 4294967298
+          }
+        },
+        {
+          "expected": 4294967296,
+          "id": "last_literal",
+          "input": {
+            "count": 1,
+            "epoch": 0,
+            "site": 18446744073709551615
+          }
+        },
+        {
+          "expected": -2,
+          "id": "last_literal_later",
+          "input": {
+            "count": 1,
+            "epoch": 1,
+            "site": 18446744073709551615
+          }
+        },
+        {
+          "expected": -2,
+          "id": "last_epoch_spent",
+          "input": {
+            "count": 1,
+            "epoch": 4294967296,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967296,
+          "id": "spent_and_nothing_runs",
+          "input": {
+            "count": 0,
+            "epoch": 4294967296,
+            "site": 2
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "site"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "epoch"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "iteration"
+        }
+      ],
+      "lean_fn": "callIdentityValue",
+      "lean_output_type": "Int",
+      "name": "call_identity_value",
+      "output_kind": "int",
+      "vectors": [
+        {
+          "expected": 2,
+          "id": "literal",
+          "input": {
+            "epoch": 0,
+            "iteration": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967298,
+          "id": "iteration",
+          "input": {
+            "epoch": 0,
+            "iteration": 1,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967298,
+          "id": "call",
+          "input": {
+            "epoch": 1,
+            "iteration": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 34359738370,
+          "id": "both",
+          "input": {
+            "epoch": 5,
+            "iteration": 3,
+            "site": 2
+          }
+        },
+        {
+          "expected": 17179869186,
+          "id": "wide_moved",
+          "input": {
+            "epoch": 3,
+            "iteration": 0,
+            "site": 4294967298
+          }
+        },
+        {
+          "expected": -1,
+          "id": "wide_repeats",
+          "input": {
+            "epoch": 3,
+            "iteration": 1,
+            "site": 4294967298
+          }
+        },
+        {
+          "expected": 18446744073709551615,
+          "id": "last",
+          "input": {
+            "epoch": 1,
+            "iteration": 4294967294,
+            "site": 4294967295
+          }
+        },
+        {
+          "expected": -1,
+          "id": "past_the_last",
+          "input": {
+            "epoch": 1,
+            "iteration": 4294967295,
+            "site": 4294967295
+          }
+        },
+        {
+          "expected": -1,
+          "id": "past_the_last_epoch",
+          "input": {
+            "epoch": 4294967296,
+            "iteration": 0,
+            "site": 2
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 18,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "outer"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "beside"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "first"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "second"
+        }
+      ],
+      "lean_fn": "twoCallsAdmitted",
+      "lean_output_type": "Bool",
+      "name": "two_calls_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "both_run",
+          "input": {
+            "beside": 3,
+            "first": 2,
+            "outer": 1,
+            "second": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "none_run",
+          "input": {
+            "beside": 3,
+            "first": 0,
+            "outer": 1,
+            "second": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "first_only",
+          "input": {
+            "beside": 3,
+            "first": 3,
+            "outer": 1,
+            "second": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_site",
+          "input": {
+            "beside": 3,
+            "first": 1,
+            "outer": 2,
+            "second": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_idle_site",
+          "input": {
+            "beside": 3,
+            "first": 0,
+            "outer": 2,
+            "second": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_beside",
+          "input": {
+            "beside": 3,
+            "first": 1,
+            "outer": 3,
+            "second": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "beside_is_site",
+          "input": {
+            "beside": 2,
+            "first": 1,
+            "outer": 1,
+            "second": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_second_iteration",
+          "input": {
+            "beside": 3,
+            "first": 2,
+            "outer": 4294967298,
+            "second": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_second_calls_loop",
+          "input": {
+            "beside": 3,
+            "first": 1,
+            "outer": 4294967298,
+            "second": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "outer_is_no_iteration",
+          "input": {
+            "beside": 3,
+            "first": 1,
+            "outer": 4294967298,
+            "second": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_second_calls_beside",
+          "input": {
+            "beside": 3,
+            "first": 1,
+            "outer": 4294967299,
+            "second": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_is_last_of_the_run",
+          "input": {
+            "beside": 3,
+            "first": 2,
+            "outer": 12884901890,
+            "second": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "outer_is_past_the_run",
+          "input": {
+            "beside": 3,
+            "first": 2,
+            "outer": 17179869186,
+            "second": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "beside_is_second_iteration",
+          "input": {
+            "beside": 4294967298,
+            "first": 2,
+            "outer": 1,
+            "second": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "beside_is_unrun_iteration",
+          "input": {
+            "beside": 4294967298,
+            "first": 1,
+            "outer": 1,
+            "second": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "beside_is_second_calls_second_iteration",
+          "input": {
+            "beside": 4294967298,
+            "first": 1,
+            "outer": 1,
+            "second": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "beside_moves_with_the_call",
+          "input": {
+            "beside": 4294967298,
+            "first": 1,
+            "outer": 12884901890,
+            "second": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "last_beside_twice",
+          "input": {
+            "beside": 18446744073709551615,
+            "first": 1,
+            "outer": 1,
+            "second": 1
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "first_site"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "first_count"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "second_site"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "second_count"
+        }
+      ],
+      "lean_fn": "twoLoopsAdmitted",
+      "lean_output_type": "Bool",
+      "name": "two_loops_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "once_each",
+          "input": {
+            "first_count": 1,
+            "first_site": 2,
+            "second_count": 1,
+            "second_site": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "twice_each",
+          "input": {
+            "first_count": 2,
+            "first_site": 2,
+            "second_count": 2,
+            "second_site": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "three_and_one",
+          "input": {
+            "first_count": 3,
+            "first_site": 2,
+            "second_count": 1,
+            "second_site": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_site_once",
+          "input": {
+            "first_count": 1,
+            "first_site": 2,
+            "second_count": 1,
+            "second_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_site_twice",
+          "input": {
+            "first_count": 2,
+            "first_site": 2,
+            "second_count": 2,
+            "second_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "second_writes_an_iteration",
+          "input": {
+            "first_count": 2,
+            "first_site": 2,
+            "second_count": 1,
+            "second_site": 4294967298
+          }
+        },
+        {
+          "expected": true,
+          "id": "second_writes_an_unrun_iteration",
+          "input": {
+            "first_count": 1,
+            "first_site": 2,
+            "second_count": 1,
+            "second_site": 4294967298
+          }
+        },
+        {
+          "expected": false,
+          "id": "wide_second_twice",
+          "input": {
+            "first_count": 1,
+            "first_site": 2,
+            "second_count": 2,
+            "second_site": 4294967299
+          }
+        }
+      ]
     }
   ]
 }

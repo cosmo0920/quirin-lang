@@ -246,8 +246,10 @@ impl FunctionLowering<'_> {
             values.push(value);
             demands.push(demand);
         }
-        let bounded = BoundedCall::new(Arc::new(function), values)
+        let bounded = BoundedCall::new(Arc::new(function), values, self.call_epoch)
             .map_err(|refusal| call_refusal(span, name, &refusal))?;
+        // The next call's identities start where this one's end.
+        self.call_epoch = bounded.epochs().end;
         self.call_events = self.call_events.saturating_add(bounded.event_count());
         if self.call_events > MAX_CALL_EVENTS {
             return Err(call_refusal(span, name, &BoundedCallRefusal::TooManyEvents));
@@ -312,6 +314,14 @@ fn call_refusal(span: Span, callee: &str, refusal: &BoundedCallRefusal) -> Sourc
             span,
             message: format!("the call of `{callee}` is refused: {refusal}"),
         },
+        BoundedCallRefusal::Identity(_) | BoundedCallRefusal::IdentityCollision(_) => {
+            SourceDiagnostic {
+                code: "Q099",
+                pass: SemanticPass::Loop,
+                span,
+                message: format!("the call of `{callee}` is refused: {refusal}"),
+            }
+        }
         other => unemittable(span, callee, &other.to_string()),
     }
 }

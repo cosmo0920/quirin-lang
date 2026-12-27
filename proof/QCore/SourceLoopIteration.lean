@@ -23,8 +23,11 @@ Iteration zero keeps the literal the body writes, and iteration `k` takes
 (`cleanup_lowering::SourceProgram::validate`): what is live, and what was ever
 acquired, because one identity is acquired at most once per function.
 
-This is a model of the scheme and of the checked unrolling. It is not a
-refinement of the emitted C. -/
+The second part (card LOOP-CALL-TRACE-IDENTITY) is the loop whose count is a
+run-time value, in a function called any number of times.
+
+This is a model of the scheme, of the checked unrolling and of the arithmetic
+the emitted loop performs. It is not a refinement of the emitted C. -/
 
 namespace QCore.SourceLoopIteration
 
@@ -348,5 +351,414 @@ theorem sourceTrace_eq_unroll {body : List BodyStatement} (own : .dropOuter ∉ 
     cases statement with
     | dropOuter => exact absurd member own
     | _ => simp [BodyStatement.event, rename, shift]
+
+/-- Whether a function of two exact loops, each acquiring and releasing at one
+site, is admitted (card LOOP-SUMMARY-LOOP-SCOPE). The names the bodies bind are
+not part of the ledger, so they do not decide. -/
+def twoLoopsAdmitted (firstSite firstCount secondSite secondCount : Nat) : Bool :=
+  let narrow := fun (site count : Nat) => decide (count ≤ 1 ∨ site < stride)
+  let loop := fun (site : Nat) => unroll [.acquire site, .release site]
+  narrow firstSite firstCount && narrow secondSite secondCount &&
+    match replay ⟨[], []⟩ (loop firstSite firstCount ++ loop secondSite secondCount) with
+    | some ledger => ledger.live.isEmpty
+    | none => false
+
+/-! # A count known only at run time (card LOOP-CALL-TRACE-IDENTITY)
+
+A parameter-bounded loop runs `iterations argument` times in one emitted
+function that is called any number of times (`qcore_core::bounded_call`). A call
+starts at an *epoch*, and iteration `k` acquires `site + (epoch + k) * stride`.
+The next call starts where this one's epochs end. -/
+
+open QCore.SourceLoopEmission (iterations)
+
+/-- `iteration_identity::IDENTITY_EPOCHS`. -/
+def epochLimit : Nat := 4294967296
+
+/-- The values of a `uint64_t`. -/
+def word : Nat := 18446744073709551616
+
+inductive EpochOutcome where
+  | occupied (first afterLast : Nat)
+  | noFreshIdentity
+  | exhausted
+  deriving DecidableEq, Repr
+
+/-- `iteration_identity::identity_epochs`. -/
+def callEpochs (site epoch count : Nat) : EpochOutcome :=
+  if count = 0 then .occupied epoch epoch
+  else if 1 < count ∧ stride ≤ site then .noFreshIdentity
+  else if epoch + site / stride + count ≤ epochLimit then
+    .occupied (epoch + site / stride) (epoch + site / stride + count)
+  else .exhausted
+
+/-- The outcome as the vectors spell it: the end, or a negative refusal. -/
+def callEpochsEnd (site epoch count : Nat) : Int :=
+  match callEpochs site epoch count with
+  | .occupied _ afterLast => afterLast
+  | .noFreshIdentity => -1
+  | .exhausted => -2
+
+/-- `iteration_identity::call_identity`. -/
+def callIdentity (site epoch iteration : Nat) : Option Nat :=
+  match identity site iteration with
+  | some value =>
+    if value + epoch * stride < word then some (value + epoch * stride) else none
+  | none => none
+
+def callIdentityValue (site epoch iteration : Nat) : Int :=
+  match callIdentity site epoch iteration with
+  | some value => value
+  | none => -1
+
+/-- The bound: what `callEpochs` admits has an identity for every iteration,
+that identity fits `u64`, and its epoch is one of the call's. -/
+theorem admitted_iteration_has_identity {site epoch count first afterLast k : Nat}
+    (admitted : callEpochs site epoch count = .occupied first afterLast)
+    (runs : k < count) :
+    callIdentity site epoch k = some (shift (epoch + k) site) ∧
+      shift (epoch + k) site < word ∧
+      epoch * stride ≤ shift (epoch + k) site ∧
+      shift (epoch + k) site < afterLast * stride := by
+  have some_run : count ≠ 0 := by omega
+  by_cases wide : 1 < count ∧ stride ≤ site
+  · simp [callEpochs, some_run, wide] at admitted
+  · by_cases room : epoch + site / stride + count ≤ epochLimit
+    · simp only [callEpochs, some_run, wide, room, ite_false, ite_true,
+        EpochOutcome.occupied.injEq] at admitted
+      have written : identity site k = some (shift k site) := by
+        by_cases start : k = 0
+        · simp [identity, shift, start]
+        · exact identity_eq_shift k (by omega)
+      have moved : shift k site + epoch * stride = shift (epoch + k) site := by
+        simp only [shift, stride]
+        omega
+      have fits : shift (epoch + k) site < word := by
+        simp only [shift, stride, word, epochLimit] at *
+        omega
+      refine ⟨by simp [callIdentity, written, moved, fits], fits, ?_, ?_⟩ <;>
+        simp only [shift, stride] at * <;> omega
+    · simp [callEpochs, some_run, wide, room] at admitted
+
+/-- The largest `u32` count is admitted, from the first epoch or the second. -/
+theorem u32_maximum_admitted {site epoch : Nat} (narrow : site < stride)
+    (early : epoch ≤ 1) :
+    callEpochs site epoch 4294967295 = .occupied epoch (epoch + 4294967295) := by
+  have low : site / stride = 0 := Nat.div_eq_of_lt narrow
+  have thin : ¬ stride ≤ site := by omega
+  have room : epoch + 4294967295 ≤ epochLimit := by
+    simp only [epochLimit]
+    omega
+  simp [callEpochs, low, thin, room]
+
+/-- Fail-closed: no site has identities for more iterations than there are
+epochs, so the largest `i64` and `u64` counts are refused. -/
+theorem count_above_epochs_refused (site epoch : Nat) {count : Nat}
+    (above : epochLimit < count) :
+    callEpochs site epoch count = .noFreshIdentity ∨
+      callEpochs site epoch count = .exhausted := by
+  have some_run : count ≠ 0 := by omega
+  have full : ¬ epoch + site / stride + count ≤ epochLimit := by
+    generalize site / stride = high
+    omega
+  by_cases wide : 1 < count ∧ stride ≤ site
+  · simp [callEpochs, some_run, wide]
+  · simp [callEpochs, some_run, wide, full]
+
+/-! ## The emitted arithmetic. -/
+
+/-- `UINT64_C(site) + (q_epoch + (uint64_t)q_i) * UINT64_C(4294967296)`, each
+operation modulo `2 ^ 64`. -/
+def emittedIdentity (site epoch counter : Nat) : Nat :=
+  (site + (epoch + counter) % word * stride % word) % word
+
+/-- What the emitted loop publishes for one site, counter from `i`; `none` when
+the counter would overflow or the fuel runs out. -/
+def publishing (maximum : Nat) (bound : Int) (site epoch : Nat) :
+    Nat → Nat → Option (List Nat)
+  | 0, _ => none
+  | fuel + 1, i =>
+    if (i : Int) < bound then
+      if i < maximum then
+        (publishing maximum bound site epoch fuel (i + 1)).map
+          (emittedIdentity site epoch i :: ·)
+      else none
+    else some []
+
+/-- The identities a site acquires in a call that runs it `count` times. -/
+def siteIdentities (site epoch count : Nat) : List Nat :=
+  (List.range count).map fun k => shift (epoch + k) site
+
+private theorem publishing_from {maximum : Nat} {bound : Int} {site epoch : Nat}
+    (held : bound ≤ (maximum : Int))
+    (exact : ∀ k < iterations bound,
+      emittedIdentity site epoch k = shift (epoch + k) site) :
+    ∀ remaining i, i + remaining = iterations bound →
+      publishing maximum bound site epoch (remaining + 1) i =
+        some ((List.range' i remaining).map fun k => shift (epoch + k) site)
+  | 0, i, reached => by
+    have stop : ¬ (i : Int) < bound := by simp only [iterations] at reached; omega
+    simp [publishing, stop]
+  | remaining + 1, i, reached => by
+    have go : (i : Int) < bound := by simp only [iterations] at reached; omega
+    have room : i < maximum := by omega
+    have next := publishing_from held exact remaining (i + 1) (by omega)
+    rw [publishing, ite_eq_left go, ite_eq_left room, next, exact i (by omega)]
+    simp [List.range'_succ]
+
+/-- For an argument its parameter holds, the emitted loop publishes exactly the
+identities of its iterations: neither the counter nor the identity wraps. -/
+theorem emitted_loop_publishes_its_identities {maximum : Nat} {argument : Int}
+    {site epoch first afterLast : Nat} (held : argument ≤ (maximum : Int))
+    (admitted : callEpochs site epoch (iterations argument) =
+      .occupied first afterLast) :
+    publishing maximum argument site epoch (iterations argument + 1) 0 =
+      some (siteIdentities site epoch (iterations argument)) := by
+  have exact : ∀ k < iterations argument,
+      emittedIdentity site epoch k = shift (epoch + k) site := by
+    intro k runs
+    have fits := (admitted_iteration_has_identity admitted runs).2.1
+    simp only [emittedIdentity, shift, stride, word] at *
+    omega
+  rw [publishing_from held exact _ 0 (by omega), siteIdentities, List.range_eq_range']
+
+/-! ## A whole run. -/
+
+/-- One acquisition site of a called function and how often the call runs it:
+once outside a loop, `iterations argument` times inside one. -/
+structure Acquisition where
+  site : Nat
+  count : Nat
+  deriving DecidableEq, Repr
+
+/-- Two sites of one call would share an identity
+(`BoundedCallRefusal::IdentityCollision`). -/
+def overlap (a b : Acquisition) : Bool :=
+  decide (a.count ≠ 0 ∧ b.count ≠ 0 ∧ a.site % stride = b.site % stride ∧
+    a.site / stride < b.site / stride + b.count ∧
+    b.site / stride < a.site / stride + a.count)
+
+def sitesApart : List Acquisition → Bool
+  | [] => true
+  | a :: rest => rest.all (fun b => !overlap a b) && sitesApart rest
+
+/-- The end of the epochs a call uses, or `none` when a site has none. -/
+def callEnd (epoch : Nat) : List Acquisition → Option Nat
+  | [] => some epoch
+  | a :: rest =>
+    match callEpochs a.site epoch a.count, callEnd epoch rest with
+    | .occupied _ afterLast, some other => some (max afterLast other)
+    | _, _ => none
+
+/-- `BoundedCall::new`'s identity gates: where the next call starts. -/
+def admitCall (epoch : Nat) (call : List Acquisition) : Option Nat :=
+  if sitesApart call then callEnd epoch call else none
+
+/-- The calls of one run, of any functions, each from where the last ended. -/
+def admitRun : Nat → List (List Acquisition) → Option Nat
+  | epoch, [] => some epoch
+  | epoch, call :: rest => (admitCall epoch call).bind (admitRun · rest)
+
+/-- Every identity a call acquires, site by site. The order of the trace is not
+stated: uniqueness does not depend on it. -/
+def callIdentities (epoch : Nat) : List Acquisition → List Nat
+  | [] => []
+  | a :: rest => siteIdentities a.site epoch a.count ++ callIdentities epoch rest
+
+def runIdentities : Nat → List (List Acquisition) → List Nat
+  | _, [] => []
+  | epoch, call :: rest =>
+    callIdentities epoch call ++
+      match admitCall epoch call with
+      | some next => runIdentities next rest
+      | none => []
+
+private theorem mem_site {site epoch count value : Nat} :
+    value ∈ siteIdentities site epoch count ↔
+      ∃ k < count, shift (epoch + k) site = value := by
+  simp [siteIdentities]
+
+private theorem site_unique (site epoch count : Nat) :
+    (siteIdentities site epoch count).Nodup := by
+  unfold siteIdentities List.Nodup
+  rw [List.pairwise_map]
+  refine List.Pairwise.imp ?_ (List.nodup_range (n := count))
+  intro j k apart same
+  simp only [shift, stride] at same
+  omega
+
+private theorem mem_call {epoch value : Nat} :
+    ∀ {call : List Acquisition}, value ∈ callIdentities epoch call →
+      ∃ a ∈ call, value ∈ siteIdentities a.site epoch a.count
+  | a :: rest, member => by
+    rcases List.mem_append.mp member with own | later
+    · exact ⟨a, by simp, own⟩
+    · obtain ⟨b, held, found⟩ := mem_call later
+      exact ⟨b, by simp [held], found⟩
+
+private theorem call_unique (epoch : Nat) :
+    ∀ call : List Acquisition, sitesApart call = true →
+      (callIdentities epoch call).Nodup
+  | [], _ => List.nodup_nil
+  | a :: rest, apart => by
+    simp only [sitesApart, Bool.and_eq_true, List.all_eq_true] at apart
+    unfold callIdentities List.Nodup
+    rw [List.pairwise_append]
+    refine ⟨site_unique _ _ _, call_unique epoch rest apart.2, ?_⟩
+    intro value own other later same
+    subst same
+    obtain ⟨b, held, found⟩ := mem_call later
+    obtain ⟨j, runsA, atA⟩ := mem_site.mp own
+    obtain ⟨k, runsB, atB⟩ := mem_site.mp found
+    have clear := apart.1 b held
+    simp only [overlap, Bool.not_eq_true', decide_eq_false_iff_not] at clear
+    apply clear
+    simp only [shift, stride] at *
+    omega
+
+private theorem call_bounds (epoch : Nat) :
+    ∀ (call : List Acquisition) (last : Nat), callEnd epoch call = some last →
+      epoch ≤ last ∧ ∀ value ∈ callIdentities epoch call,
+        epoch * stride ≤ value ∧ value < last * stride ∧ value < word
+  | [], last, ends => by
+    simp only [callEnd, Option.some.injEq] at ends
+    simp [callIdentities, ends]
+  | a :: rest, last, ends => by
+    cases own : callEpochs a.site epoch a.count with
+    | noFreshIdentity => simp [callEnd, own] at ends
+    | exhausted => simp [callEnd, own] at ends
+    | occupied first afterLast =>
+      cases later : callEnd epoch rest with
+      | none => simp [callEnd, own, later] at ends
+      | some other =>
+        simp only [callEnd, own, later, Option.some.injEq] at ends
+        have below := call_bounds epoch rest other later
+        refine ⟨by omega, ?_⟩
+        intro value member
+        rcases List.mem_append.mp member with mine | theirs
+        · obtain ⟨k, runs, same⟩ := mem_site.mp mine
+          have bound := (admitted_iteration_has_identity own runs).2
+          rw [same] at bound
+          refine ⟨bound.2.1, ?_, bound.1⟩
+          simp only [stride] at *
+          omega
+        · have bound := below.2 value theirs
+          refine ⟨bound.1, ?_, bound.2.2⟩
+          simp only [stride] at *
+          omega
+
+private theorem run_bounds :
+    ∀ (calls : List (List Acquisition)) (epoch last : Nat),
+      admitRun epoch calls = some last →
+      (runIdentities epoch calls).Nodup ∧
+        ∀ value ∈ runIdentities epoch calls, epoch * stride ≤ value ∧ value < word
+  | [], _, _, _ => ⟨List.nodup_nil, by simp [runIdentities]⟩
+  | call :: rest, epoch, last, ran => by
+    cases admitted : admitCall epoch call with
+    | none => simp [admitRun, admitted] at ran
+    | some next =>
+      simp only [admitRun, admitted, Option.bind_some] at ran
+      have later := run_bounds rest next last ran
+      by_cases apart : sitesApart call = true
+      · simp only [admitCall, apart, ite_true] at admitted
+        have bound := call_bounds epoch call next admitted
+        simp only [runIdentities, admitCall, apart, ite_true, admitted]
+        constructor
+        · unfold List.Nodup
+          rw [List.pairwise_append]
+          refine ⟨call_unique epoch call apart, later.1, ?_⟩
+          intro value own other after same
+          have before := bound.2 value own
+          have beyond := later.2 other after
+          omega
+        · intro value member
+          rcases List.mem_append.mp member with own | after
+          · exact ⟨(bound.2 value own).1, (bound.2 value own).2.2⟩
+          · have beyond := later.2 value after
+            exact ⟨Nat.le_trans (Nat.mul_le_mul_right stride bound.1) beyond.1, beyond.2⟩
+      · simp [admitCall, apart] at admitted
+
+/-- In an admitted run no two allocations share an identity, across the
+iterations of a loop, the sites of a function, the calls of one function and the
+calls of different functions; and every identity fits `u64`. -/
+theorem run_identities_unique {calls : List (List Acquisition)} {last : Nat}
+    (admitted : admitRun 0 calls = some last) :
+    (runIdentities 0 calls).Nodup ∧ ∀ value ∈ runIdentities 0 calls, value < word :=
+  ⟨(run_bounds calls 0 last admitted).1,
+    fun value member => ((run_bounds calls 0 last admitted).2 value member).2⟩
+
+/-- `SourceProgram::validate` over a caller that acquires `outer` itself. -/
+def programAdmitted (outer : List Nat) (calls : List (List Acquisition)) : Bool :=
+  decide outer.Nodup && (admitRun 0 calls).isSome &&
+    outer.all fun own => decide (own ∉ runIdentities 0 calls) &&
+      calls.all fun call => call.all fun a => decide (a.site ≠ own)
+
+/-- The caller's written literals are part of the same guarantee. -/
+theorem program_identities_unique {outer : List Nat}
+    {calls : List (List Acquisition)} (admitted : programAdmitted outer calls = true) :
+    (outer ++ runIdentities 0 calls).Nodup := by
+  simp only [programAdmitted, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+    Option.isSome_iff_exists] at admitted
+  obtain ⟨⟨own, last, ran⟩, apart⟩ := admitted
+  unfold List.Nodup
+  rw [List.pairwise_append]
+  refine ⟨own, (run_identities_unique ran).1, ?_⟩
+  intro value mine other theirs same
+  exact (apart value mine).1 (same ▸ theirs)
+
+/-- Fail-closed: a caller literal that a call computes is refused. -/
+theorem written_computed_identity_refused {outer : List Nat}
+    {calls : List (List Acquisition)} {value : Nat} (written : value ∈ outer)
+    (computed : value ∈ runIdentities 0 calls) :
+    programAdmitted outer calls = false := by
+  cases decision : programAdmitted outer calls with
+  | false => rfl
+  | true =>
+    simp only [programAdmitted, Bool.and_eq_true, decide_eq_true_eq,
+      List.all_eq_true] at decision
+    exact absurd computed (decision.2 value written).1
+
+/-- Why a call needs its epoch: from one epoch, any two calls that run a site
+share its first identity. -/
+theorem one_epoch_repeats_across_calls (site epoch : Nat) {first second : Nat}
+    (runsFirst : 0 < first) (runsSecond : 0 < second) :
+    ¬ (siteIdentities site epoch first ++ siteIdentities site epoch second).Nodup := by
+  intro unique
+  unfold List.Nodup at unique
+  rw [List.pairwise_append] at unique
+  exact unique.2.2 _ (mem_site.mpr ⟨0, runsFirst, rfl⟩) _
+    (mem_site.mpr ⟨0, runsSecond, rfl⟩) rfl
+
+/-- A called loop whose body releases what it acquires leaves the live ledger it
+found, at every run-time count and from every epoch: `unroll` moved by the
+epoch is iteration `k` at `epoch + k`. -/
+theorem called_loop_restores_the_ledger {body : List CustodyEvent} {taken : List Nat}
+    (outer past : List Nat) (once : replay ⟨[], []⟩ body = some ⟨[], taken⟩)
+    (narrow : ∀ site ∈ acquires body, site < stride) (epoch : Nat) (argument : Int)
+    (fresh : ∀ value ∈ acquires (unroll body (iterations argument)),
+      shift epoch value ∉ past) :
+    ∃ acquired, replay ⟨outer, past⟩
+        ((unroll body (iterations argument)).map (rename (shift epoch))) =
+      some ⟨outer, acquired⟩ := by
+  obtain ⟨acquired, ran⟩ := identity_body_admitted_at_every_count [] [] once narrow
+    (iterations argument) (by simp)
+  have injective : ∀ a b, shift epoch a = shift epoch b → a = b := by
+    intro a b same
+    simp only [shift] at same
+    omega
+  exact ⟨_, by simpa using replay_beside injective outer past _ _ _ ran fresh⟩
+
+/-- The two shifts are one: iteration `k` of a call at `epoch`. -/
+theorem epoch_shift_composes (site epoch k : Nat) :
+    shift epoch (shift k site) = shift (epoch + k) site := by
+  simp only [shift, stride]
+  omega
+
+/-- The source decision the vectors bind: `helper` acquires `beside` once and `2`
+in its loop, and the entry acquires `outer`, then calls `helper(first)` and
+`helper(second)`. One function names a literal at one site only. -/
+def twoCallsAdmitted (outer beside first second : Nat) : Bool :=
+  decide (beside ≠ 2) &&
+    programAdmitted [outer] [[⟨beside, 1⟩, ⟨2, first⟩], [⟨beside, 1⟩, ⟨2, second⟩]]
 
 end QCore.SourceLoopIteration

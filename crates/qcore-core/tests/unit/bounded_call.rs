@@ -13,6 +13,7 @@
 // limitations under the License.
 
 use super::*;
+use crate::iteration_identity::IDENTITY_EPOCHS;
 
 use BoundedEvent::{Acquire, Release};
 use BoundedStep::{Event, Loop};
@@ -62,7 +63,7 @@ fn an_argument_is_admitted_exactly_in_the_parameters_range() {
             assert_eq!(argument_admitted(ty, value, None), admitted, "{ty} {value}");
             if !admitted {
                 assert!(matches!(
-                    BoundedCall::new(churn(ty), vec![value]),
+                    BoundedCall::new(churn(ty), vec![value], 0),
                     Err(BoundedCallRefusal::ArgumentOutOfRange { position: 0, .. })
                 ));
             }
@@ -91,24 +92,30 @@ fn an_argument_is_admitted_exactly_in_the_parameters_range() {
 
 #[test]
 fn the_reference_trace_repeats_the_body_once_per_iteration() {
-    for (argument, count) in [(-128, 0), (-1, 0), (0, 0), (1, 1), (64, 64), (127, 127)] {
-        let call = BoundedCall::new(churn(ScalarType::I8), vec![argument]).unwrap();
-        let expected = vec![[TraceEvent::Acquire(2), TraceEvent::Release(2)]; count].concat();
+    for (argument, count) in [(-128, 0_u64), (-1, 0), (0, 0), (1, 1), (64, 64), (127, 127)] {
+        let call = BoundedCall::new(churn(ScalarType::I8), vec![argument], 0).unwrap();
+        let expected = (0..count)
+            .flat_map(|iteration| {
+                let identity = 2 + iteration * ITERATION_IDENTITY_STRIDE;
+                [TraceEvent::Acquire(identity), TraceEvent::Release(identity)]
+            })
+            .collect::<Vec<_>>();
         assert_eq!(call.trace(), expected, "argument {argument}");
-        assert_eq!(call.event_count(), 2 * count as u64);
+        assert_eq!(call.event_count(), 2 * count);
+        assert_eq!(call.epochs(), 0..count);
     }
 }
 
 #[test]
 fn a_trace_above_the_ceiling_is_refused_and_not_truncated() {
     let at = i128::from(MAX_CALL_EVENTS / 2);
-    assert!(BoundedCall::new(churn(ScalarType::U32), vec![at]).is_ok());
+    assert!(BoundedCall::new(churn(ScalarType::U32), vec![at], 0).is_ok());
     assert_eq!(
-        BoundedCall::new(churn(ScalarType::U32), vec![at + 1]),
+        BoundedCall::new(churn(ScalarType::U32), vec![at + 1], 0),
         Err(BoundedCallRefusal::TooManyEvents)
     );
     assert_eq!(
-        BoundedCall::new(churn(ScalarType::U64), vec![i128::from(u64::MAX)]),
+        BoundedCall::new(churn(ScalarType::U64), vec![i128::from(u64::MAX)], 0),
         Err(BoundedCallRefusal::TooManyEvents)
     );
     // An empty body publishes nothing, so no count is too long, and reading
@@ -124,7 +131,7 @@ fn a_trace_above_the_ceiling_is_refused_and_not_truncated() {
         None,
     )
     .unwrap();
-    let call = BoundedCall::new(Arc::new(empty), vec![i128::from(u64::MAX)]).unwrap();
+    let call = BoundedCall::new(Arc::new(empty), vec![i128::from(u64::MAX)], 0).unwrap();
     assert!(call.trace().is_empty());
 }
 
@@ -188,7 +195,7 @@ fn only_a_balanced_function_with_a_bounded_loop_is_built() {
         Err(BoundedCallRefusal::ErrorMismatch)
     );
     assert_eq!(
-        BoundedCall::new(churn(ty), Vec::new()),
+        BoundedCall::new(churn(ty), Vec::new(), 0),
         Err(BoundedCallRefusal::ArgumentCount {
             expected: 1,
             actual: 0
@@ -202,7 +209,7 @@ fn only_a_balanced_function_with_a_bounded_loop_is_built() {
 fn every_emitted_loop_counts_in_the_parameters_type_with_a_strict_test() {
     for ty in FIXED_WIDTH {
         let mut output = String::new();
-        churn(ty).emit(Some("QERR_FAILURE"), &mut output);
+        churn(ty).emit(true, Some("QERR_FAILURE"), &mut output);
         let expected = format!(
             "    for ({} q_i_0 = 0; q_i_0 < q_arg_0; q_i_0++) {{\n",
             c_type(ty)
@@ -247,7 +254,7 @@ fn a_target_width_argument_is_admitted_exactly_in_the_recorded_range() {
                 (maximum + 1, false),
             ] {
                 assert_eq!(argument_admitted(ty, value, Some(&target)), admitted);
-                let call = BoundedCall::new(empty(ty, &target), vec![value]);
+                let call = BoundedCall::new(empty(ty, &target), vec![value], 0);
                 assert_eq!(call.is_ok(), admitted, "{ty} {width:?} {value}");
             }
         }
@@ -281,7 +288,7 @@ fn an_emitted_target_width_loop_brings_its_own_width_assertion() {
     ] {
         for width in [PointerWidth::W32, PointerWidth::W64] {
             let target = target(width);
-            let call = BoundedCall::new(empty(ty, &target), vec![3]).unwrap();
+            let call = BoundedCall::new(empty(ty, &target), vec![3], 0).unwrap();
             let program = SourceProgram::new(
                 "main",
                 Vec::new(),
@@ -329,7 +336,7 @@ fn program(operations: Vec<SourceOp>) -> Result<SourceProgram, LoweringError> {
 }
 
 fn call(argument: i128) -> SourceOp {
-    SourceOp::BoundedCall(BoundedCall::new(churn(ScalarType::U8), vec![argument]).unwrap())
+    SourceOp::BoundedCall(BoundedCall::new(churn(ScalarType::U8), vec![argument], 0).unwrap())
 }
 
 #[test]
@@ -348,8 +355,8 @@ fn a_call_is_observed_in_place_and_its_failure_edge_releases_the_callers_resourc
             TraceEvent::Acquire(1),
             TraceEvent::Acquire(2),
             TraceEvent::Release(2),
-            TraceEvent::Acquire(2),
-            TraceEvent::Release(2),
+            TraceEvent::Acquire(2 + ITERATION_IDENTITY_STRIDE),
+            TraceEvent::Release(2 + ITERATION_IDENTITY_STRIDE),
             TraceEvent::Release(1),
         ]
     );
@@ -383,7 +390,7 @@ fn a_shared_identity_and_a_call_after_a_transfer_are_refused() {
         None,
     )
     .unwrap();
-    let shared = BoundedCall::new(Arc::new(shared), vec![1]).unwrap();
+    let shared = BoundedCall::new(Arc::new(shared), vec![1], 0).unwrap();
     assert_eq!(
         program(vec![
             acquire(1),
@@ -433,4 +440,207 @@ fn a_shared_identity_and_a_call_after_a_transfer_are_refused() {
         graph(shared, Vec::new()),
         Err(CfgError::BoundedCallErrorEdge)
     );
+}
+
+// --- Identities (card `LOOP-CALL-TRACE-IDENTITY`). -------------------------
+
+fn call_at(
+    steps: Vec<BoundedStep>,
+    count: i128,
+    epoch: u64,
+) -> Result<BoundedCall, BoundedCallRefusal> {
+    let function = function(ScalarType::U32, steps).unwrap();
+    BoundedCall::new(Arc::new(function), vec![count], epoch)
+}
+
+fn bounded(site: ResourceId) -> BoundedStep {
+    Loop {
+        parameter: 0,
+        body: vec![Acquire(site), Release(site)],
+    }
+}
+
+fn acquired(call: &BoundedCall) -> Vec<ResourceId> {
+    call.trace()
+        .into_iter()
+        .filter_map(|event| match event {
+            TraceEvent::Acquire(identity) => Some(identity),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn chained_calls_never_acquire_one_identity_twice() {
+    let steps = || vec![Event(Acquire(5)), bounded(2), Event(Release(5)), bounded(3)];
+    let mut epoch = 0;
+    let mut identities = Vec::new();
+    for count in [2, 0, 1, 7] {
+        let call = call_at(steps(), count, epoch).unwrap();
+        // The outer acquisition uses one epoch even when no iteration runs.
+        assert_eq!(call.epochs(), epoch..epoch + count.max(1) as u64);
+        identities.extend(acquired(&call));
+        epoch = call.epochs().end;
+    }
+    assert_eq!(identities.len(), 4 + 2 * 10);
+    let distinct = identities.iter().collect::<BTreeSet<_>>();
+    assert_eq!(distinct.len(), identities.len());
+    // The run's first iteration keeps the literals.
+    assert_eq!(identities[..2], [5, 2]);
+}
+
+#[test]
+fn a_call_past_the_last_epoch_is_refused_and_not_wrapped() {
+    let last = IDENTITY_EPOCHS - 3;
+    let call = call_at(vec![bounded(2)], 3, last).unwrap();
+    assert_eq!(call.epochs(), last..IDENTITY_EPOCHS);
+    assert_eq!(
+        acquired(&call).last(),
+        Some(&((IDENTITY_EPOCHS - 1) * ITERATION_IDENTITY_STRIDE + 2))
+    );
+    let exhausted = Err(BoundedCallRefusal::Identity(
+        IdentityRefusal::EpochsExhausted(2),
+    ));
+    assert_eq!(call_at(vec![bounded(2)], 3, last + 1), exhausted);
+    assert_eq!(call_at(vec![bounded(2)], 1, u64::MAX), exhausted);
+    // Nothing is acquired, so no epoch is needed.
+    assert!(call_at(vec![bounded(2)], 0, IDENTITY_EPOCHS).is_ok());
+}
+
+#[test]
+fn a_wide_literal_or_a_collision_inside_one_call_is_refused() {
+    let wide = ITERATION_IDENTITY_STRIDE + 2;
+    assert_eq!(
+        acquired(&call_at(vec![bounded(wide)], 1, 0).unwrap()),
+        [wide]
+    );
+    assert_eq!(
+        call_at(vec![bounded(wide)], 2, 0),
+        Err(BoundedCallRefusal::Identity(
+            IdentityRefusal::NoFreshIdentity(wide)
+        ))
+    );
+    // The literal of iteration 1, written outside the loop of the same call.
+    let steps = || vec![Event(Acquire(wide)), Event(Release(wide)), bounded(2)];
+    assert!(call_at(steps(), 1, 0).is_ok());
+    assert_eq!(
+        call_at(steps(), 2, 0),
+        Err(BoundedCallRefusal::IdentityCollision(wide))
+    );
+}
+
+/// The program and the graph each refuse, on their own, a caller literal the
+/// call computes and two calls that use one epoch.
+#[test]
+fn the_program_and_the_graph_refuse_a_shared_computed_identity() {
+    let computed = 2 + ITERATION_IDENTITY_STRIDE;
+    let at = |count, epoch| call_at(vec![bounded(2)], count, epoch).unwrap();
+    let lowered = |resources: Vec<ResourceId>, calls: &[BoundedCall]| {
+        let mut operations = resources
+            .iter()
+            .flat_map(|resource| [acquire(*resource), SourceOp::Drop(*resource)])
+            .collect::<Vec<_>>();
+        operations.extend(calls.iter().cloned().map(SourceOp::BoundedCall));
+        operations.push(SourceOp::Return(0));
+        SourceProgram::new("main", resources, ["Failure".to_owned()], operations).map(drop)
+    };
+    let graph = |resources: Vec<ResourceId>, calls: &[BoundedCall]| {
+        let last = calls.len();
+        let blocks = calls
+            .iter()
+            .enumerate()
+            .map(|(index, call)| {
+                let terminator = CfgTerminator::BoundedCall {
+                    call: call.clone(),
+                    success: index + 1,
+                    failure: Some(last + 1),
+                };
+                BasicBlock::new(index, false, Vec::new(), terminator)
+            })
+            .chain([
+                BasicBlock::new(last, false, Vec::new(), CfgTerminator::ReturnOk(0)),
+                BasicBlock::new(last + 1, true, Vec::new(), CfgTerminator::ReturnError(1)),
+            ])
+            .collect::<Vec<_>>();
+        let abi = ErrorAbi::new(["Failure".to_owned()]).unwrap();
+        TypedCfg::new("main".to_owned(), 0, resources, abi, blocks).map(drop)
+    };
+    assert_eq!(lowered(vec![computed], &[at(1, 0)]), Ok(()));
+    assert_eq!(graph(vec![computed], &[at(1, 0)]), Ok(()));
+    assert_eq!(
+        lowered(vec![computed], &[at(2, 0)]),
+        Err(LoweringError::CalleeIdentityShared(computed))
+    );
+    assert_eq!(
+        graph(vec![computed], &[at(2, 0)]),
+        Err(CfgError::DuplicateResource(computed))
+    );
+    assert_eq!(lowered(Vec::new(), &[at(2, 0), at(2, 2)]), Ok(()));
+    assert_eq!(graph(Vec::new(), &[at(2, 0), at(2, 2)]), Ok(()));
+    assert_eq!(
+        lowered(Vec::new(), &[at(2, 0), at(2, 1)]),
+        Err(LoweringError::CallEpochReused(1))
+    );
+    assert_eq!(
+        graph(Vec::new(), &[at(2, 0), at(2, 1)]),
+        Err(CfgError::CallEpochReused(1))
+    );
+}
+
+/// A callee that acquires outside its loops only keeps its literals and its
+/// text, until a later call needs other identities.
+#[test]
+fn a_callee_without_an_acquiring_loop_is_emitted_with_its_literals() {
+    let steps = || {
+        vec![
+            Event(Acquire(5)),
+            Loop {
+                parameter: 0,
+                body: Vec::new(),
+            },
+            Event(Release(5)),
+        ]
+    };
+    let emitted = |calls: Vec<BoundedCall>| {
+        let mut operations = calls
+            .into_iter()
+            .map(SourceOp::BoundedCall)
+            .collect::<Vec<_>>();
+        operations.push(SourceOp::Return(0));
+        let program =
+            SourceProgram::new("main", Vec::new(), ["Failure".to_owned()], operations).unwrap();
+        crate::emit_c11(&lower_cleanup_cfg(&program).unwrap()).unwrap()
+    };
+    let once = emitted(vec![call_at(steps(), 3, 0).unwrap()]);
+    // The text before card `LOOP-CALL-TRACE-IDENTITY`, byte for byte.
+    let definition = "static enum qcore_error_tag qcore_fn_helper(uint32_t q_arg_0)\n\
+        {\n\
+        \x20   void *q_res_5 = NULL;\n\
+        \x20   (void)q_arg_0;\n\
+        \x20   if (!q_acquire(&q_res_5, true, UINT64_C(5))) {\n\
+        \x20       goto q_failed;\n\
+        \x20   }\n\
+        \x20   for (uint32_t q_i_1 = 0; q_i_1 < q_arg_0; q_i_1++) {\n\
+        \x20   }\n\
+        \x20   q_release(&q_res_5, UINT64_C(5));\n\
+        \x20   return QERR_NONE;\n\
+        q_failed:\n\
+        \x20   if (q_res_5 != NULL) {\n\
+        \x20       q_release(&q_res_5, UINT64_C(5));\n\
+        \x20   }\n\
+        \x20   return QERR_FAILURE;\n\
+        }\n";
+    assert!(once.contains(definition), "{once}");
+    let call = "    if (qcore_fn_helper(((uint32_t)(UINT64_C(3)))) == QERR_NONE) {\n";
+    assert!(once.contains(call), "{once}");
+    assert!(
+        !once.contains("q_epoch") && !once.contains("q_id_"),
+        "{once}"
+    );
+    let twice = emitted(vec![
+        call_at(steps(), 3, 0).unwrap(),
+        call_at(steps(), 3, 1).unwrap(),
+    ]);
+    assert!(twice.contains("qcore_fn_helper(uint64_t q_epoch, uint32_t q_arg_0)"));
+    assert!(twice.contains("qcore_fn_helper(UINT64_C(1), "), "{twice}");
 }
