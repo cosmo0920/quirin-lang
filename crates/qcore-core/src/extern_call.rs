@@ -145,7 +145,7 @@ use std::fmt;
 
 use crate::ResourceId;
 use crate::native_library;
-use crate::scalar_types::{Cmp, Op, RecordedTarget, ScalarType};
+use crate::scalar_types::{Cmp, Op, PointerWidth, RecordedTarget, ScalarType};
 use crate::scalar_values;
 use crate::typed_errors::{Effect, EffectRow};
 
@@ -1999,8 +1999,10 @@ impl ValueTyping {
     /// Whether an integer literal is a value of the declared parameter `abi`
     /// (card `W48-QR-SCALAR-TYPES-R3`): range-checked against its type, never
     /// truncated by the C call, and never a float. The width of
-    /// `isize`/`usize` is the recorded target's; with none there is no range to
-    /// check, so the literal is passed as it always was, within `i64` only.
+    /// `isize`/`usize` is the recorded target's. With none recorded, the
+    /// literal must be a value of the type at both widths a target can have
+    /// (card `SOURCE-WRONG-ACCEPTANCES`); one that is a value at 64 bits only
+    /// is refused for want of the width.
     /// `Err(None)` is a literal past `i64` at a parameter with no scalar type.
     /// `QCore.LiteralReader.externArgumentAt`.
     fn integer_argument(
@@ -2009,21 +2011,52 @@ impl ValueTyping {
         abi: AbiType,
         target: Option<&RecordedTarget>,
     ) -> Result<(), Option<ValueRefusal>> {
-        let narrow = i64::try_from(literal).is_ok();
         let ty = match abi.scalar() {
-            None if narrow => return Ok(()),
+            None if i64::try_from(literal).is_ok() => return Ok(()),
             None => return Err(None),
             Some(ty) if ty.is_float() => {
                 return Err(Some(ValueRefusal::LiteralKind { ty, float: false }));
             }
-            Some(ty) if ty.is_target_width() && target.is_none() && narrow => return Ok(()),
             Some(ty) => ty,
         };
-        let (low, high) = self.range(ty, target).map_err(Some)?;
-        if low <= literal && literal <= high {
+        let fits = |(low, high): (i128, i128)| low <= literal && literal <= high;
+        if target.is_none() && ty.is_target_width() {
+            return match PointerWidth::ALL.map(|width| fits(ty.target_width_range(width))) {
+                [true, true] => Ok(()),
+                [false, false] => Err(Some(ValueRefusal::LiteralOutOfRange { literal, ty })),
+                _ => Err(Some(ValueRefusal::NoRecordedTarget { ty })),
+            };
+        }
+        if fits(self.range(ty, target).map_err(Some)?) {
             Ok(())
         } else {
             Err(Some(ValueRefusal::LiteralOutOfRange { literal, ty }))
+        }
+    }
+
+    /// Whether a bound scalar may be passed at the declared parameter `abi`:
+    /// only at its own type, since nothing converts implicitly (card
+    /// `W48-QR-SCALAR-TYPES-R3`). A call and an error-arm disposition share
+    /// this check. `QCore.ScalarPositions.boundArgumentAdmitted`.
+    fn bound_argument(
+        &self,
+        event: usize,
+        parameter: usize,
+        value: ValueId,
+        abi: AbiType,
+    ) -> Result<(), ExternDiagnostic> {
+        match (abi.scalar(), self.types.get(&value).copied()) {
+            (Some(declared), Some(supplied)) if declared != supplied => {
+                Err(ExternDiagnostic::Value {
+                    event,
+                    refusal: ValueRefusal::ArgumentType {
+                        parameter,
+                        declared,
+                        supplied,
+                    },
+                })
+            }
+            _ => Ok(()),
         }
     }
 
@@ -2206,6 +2239,12 @@ fn check_error_arm(
                             value: *value,
                         });
                         malformed = true;
+                    } else if let CallParameter::Data(abi) = declared
+                        && let Err(diagnostic) =
+                            typing.bound_argument(event, parameter, *value, *abi)
+                    {
+                        // As for a refused literal below, the release stands.
+                        diagnostics.push(diagnostic);
                     }
                 }
                 // Card `INTEGER-LITERAL-EXTREMA`: the arm's calls take their
@@ -2449,20 +2488,10 @@ pub fn check_extern_program(
                                 parameter,
                                 value: *value,
                             });
-                        } else if let (Some(declared), Some(supplied)) =
-                            (abi.scalar(), typing.types.get(value).copied())
-                            && declared != supplied
+                        } else if let Err(diagnostic) =
+                            typing.bound_argument(index, parameter, *value, *abi)
                         {
-                            // Card `W48-QR-SCALAR-TYPES-R3`: no implicit
-                            // conversion at a declared parameter either.
-                            diagnostics.push(ExternDiagnostic::Value {
-                                event: index,
-                                refusal: ValueRefusal::ArgumentType {
-                                    parameter,
-                                    declared,
-                                    supplied,
-                                },
-                            });
+                            diagnostics.push(diagnostic);
                         }
                     }
                     // Card `W48-QR-SCALAR-TYPES-R3`: a literal at a declared

@@ -306,6 +306,7 @@ import QCore.Frontend
 import QCore.FunctionLinkerParity
 import QCore.FunctionPointerDeclarators
 import QCore.FunctionPointerFormal
+import QCore.FunctionTail
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
 import QCore.GenerationLiveness
@@ -864,6 +865,7 @@ import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
 import QCore.Vectors.FragmentLinkStandingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
+import QCore.Vectors.FunctionTailVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.GenerationLivenessVectors
 import QCore.Vectors.GroupedPlaceVectors
@@ -914,6 +916,7 @@ import QCore.Vectors.ScalarCallsFieldWriteVectors
 import QCore.Vectors.ScalarCallsTypingVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
+import QCore.Vectors.ScalarPositionsVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors

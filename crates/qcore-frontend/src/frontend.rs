@@ -888,6 +888,11 @@ pub fn parse_source_module_mode(source: &str) -> Result<SourceModuleMode, Source
         .map(|(mode, _, _)| mode)
 }
 
+/// Card `CONTRACT-INHERIT`: what a `contract inherit` that reaches this parser
+/// is refused with.
+const UNRESOLVED_INHERIT: &str = "`contract inherit NAME;` is resolved only by the contract loader, \
+     against a published contract load path";
+
 struct SourceParser<'a> {
     source: &'a str,
     tokens: Vec<Token>,
@@ -1646,11 +1651,7 @@ impl<'a> SourceParser<'a> {
                 // and elaborated by the contract loader; unresolved, it is a
                 // parse error, as every non-block contract tail was before.
                 if self.word(cursor + 1, "inherit") {
-                    return Err(self.error(
-                        cursor + 1,
-                        "`contract inherit NAME;` is resolved only by the contract loader, \
-                         against a published contract load path",
-                    ));
+                    return Err(self.error(cursor + 1, UNRESOLVED_INHERIT));
                 }
                 if !self.symbol(cursor + 1, Symbol::LeftBrace) {
                     return Err(self.error(cursor + 1, "function contract requires a block"));
@@ -2566,24 +2567,133 @@ impl<'a> SourceParser<'a> {
         Ok(VerifierScopeDeclaration { providers })
     }
 
+    /// The opening brace of a function's body.
+    ///
+    /// Card `SOURCE-WRONG-ACCEPTANCES`: after `->` come a result type, at most
+    /// one `effects` and one `contract` clause in either order, and the one
+    /// body, which the end of the file or a declaration follows. Any other
+    /// token is refused at its own span. The body used to be the *last* brace
+    /// group before a declaration, so an earlier body and every token between
+    /// the two were read as signature and dropped.
+    /// `QCore.FunctionTail.reading`, for the items after the `->`.
     fn function_body(&self, start: usize) -> Result<usize, SourceParseError> {
         let params = self.find_symbol(start, Symbol::LeftParen)?;
-        let mut cursor = self.close(params)? + 1;
-        while cursor < self.tokens.len() {
+        let arrow = self.close(params)? + 1;
+        if !self.symbol(arrow, Symbol::Arrow) {
+            return Err(self.error(arrow, "function requires `->` return type"));
+        }
+        let unfinished = || self.error(start, "function declaration requires a body");
+        if arrow + 1 >= self.tokens.len() {
+            return Err(unfinished());
+        }
+        let mut cursor = self.result_type_end(arrow + 1)?;
+        let mut clauses = BTreeSet::new();
+        loop {
+            if cursor >= self.tokens.len() {
+                return Err(unfinished());
+            }
             if self.symbol(cursor, Symbol::LeftBrace) {
-                let close = self.close(cursor)?;
-                let next = close + 1;
+                let next = self.close(cursor)? + 1;
                 if next == self.tokens.len() || self.is_declaration_start(next) {
                     return Ok(cursor);
                 }
-                cursor = next;
-            } else if self.symbol(cursor, Symbol::Semicolon) {
+                return Err(self.error(
+                    next,
+                    "expected a QCore declaration after the function's body",
+                ));
+            }
+            if self.symbol(cursor, Symbol::Semicolon) {
                 return Err(self.error(cursor, "function declaration requires a body"));
-            } else {
+            }
+            let clause = match self.word_value(cursor) {
+                Some(word @ ("effects" | "contract")) => word,
+                _ => {
+                    return Err(self.error(
+                        cursor,
+                        "expected `effects { … }`, `contract { … }` or the function's body",
+                    ));
+                }
+            };
+            if !clauses.insert(clause) {
+                return Err(
+                    self.error(cursor, format!("function has more than one {clause} block"))
+                );
+            }
+            cursor += 1;
+            if cursor >= self.tokens.len() {
+                return Err(unfinished());
+            }
+            if clause == "contract" && self.word(cursor, "inherit") {
+                return Err(self.error(cursor, UNRESOLVED_INHERIT));
+            }
+            if !self.symbol(cursor, Symbol::LeftBrace) {
+                return Err(self.error(cursor, format!("function {clause} requires a block")));
+            }
+            cursor = self.close(cursor)? + 1;
+        }
+    }
+
+    /// The token after the one result type that starts at `start`. This finds
+    /// an extent, not a meaning: which types a function may return is each
+    /// route's to decide.
+    fn result_type_end(&self, start: usize) -> Result<usize, SourceParseError> {
+        let unbalanced = || self.error(start, "function requires a nonempty balanced result type");
+        let mut cursor = start;
+        loop {
+            if self.symbol(cursor, Symbol::Ampersand) || self.symbol(cursor, Symbol::Star) {
                 cursor += 1;
+            } else if self.word(cursor, "fn") && self.symbol(cursor + 1, Symbol::LeftParen) {
+                cursor = self.close(cursor + 1)? + 1;
+                if !self.symbol(cursor, Symbol::Arrow) {
+                    return Err(self.error(cursor, "function type requires `->` and a result type"));
+                }
+                cursor += 1;
+            } else {
+                break;
             }
         }
-        Err(self.error(start, "function declaration requires a body"))
+        if self.symbol(cursor, Symbol::Bang) {
+            return Ok(cursor + 1);
+        }
+        if let Some(end) = crate::quant_index::quant_type_end(&self.tokens, cursor)? {
+            return Ok(end);
+        }
+        if self.symbol(cursor, Symbol::LeftParen) || self.symbol(cursor, Symbol::LeftBracket) {
+            let close = self.close(cursor)?;
+            if let Some(semicolon) =
+                (cursor..close).find(|&index| self.symbol(index, Symbol::Semicolon))
+            {
+                return Err(self.error(semicolon, "function declaration requires a body"));
+            }
+            return Ok(close + 1);
+        }
+        match self.word_value(cursor) {
+            None | Some("effects" | "contract") => return Err(unbalanced()),
+            Some(word) if word != "quant" && self.is_declaration_start(cursor) => {
+                return Err(unbalanced());
+            }
+            Some(_) => cursor += 1,
+        }
+        if !self.symbol(cursor, Symbol::Less) {
+            return Ok(cursor);
+        }
+        let mut angle_depth = 0_u32;
+        while cursor < self.tokens.len() && !self.symbol(cursor, Symbol::Semicolon) {
+            if let Some(end) = crate::quant_index::quant_type_end(&self.tokens, cursor)? {
+                cursor = end;
+                continue;
+            }
+            if self.symbol(cursor, Symbol::Less) {
+                angle_depth += 1;
+            } else if self.symbol(cursor, Symbol::Greater) {
+                angle_depth -= 1;
+                if angle_depth == 0 {
+                    return Ok(cursor + 1);
+                }
+            }
+            cursor = self.skip_group(cursor);
+        }
+        Err(unbalanced())
     }
 
     fn function_parameters(

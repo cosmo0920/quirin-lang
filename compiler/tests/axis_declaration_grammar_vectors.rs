@@ -204,9 +204,9 @@ fn parser_reads_every_token_row_as_lean_does() {
 
 /// The rows the source parser cuts into declarations, through the slice buffer
 /// of `elaborate_source`. A constant before, between and after the declarations
-/// keeps the buffer's offsets different from the source's. It is a constant and
-/// not a function because the source parser reads on past a function's body when
-/// a stray token follows it (follow-up `FUNCTION-TAIL-BLOCK-IS-DISCARDED`).
+/// keeps the buffer's offsets different from the source's. A row
+/// that does not begin a declaration after it is refused by the source parser,
+/// which is not what this test compares.
 /// `|>` is left out: the pipe pass refuses it before this buffer exists.
 #[test]
 fn rebuilt_slices_report_lean_errors_at_the_original_bytes() {

@@ -1,0 +1,27 @@
+First run. `first_body_wins_and_the_rest_is_ignored` survived it: the parser's main
+loop refuses the same tokens at the same place, except the items of contract modules.
+Three controls for those were then added to function_tail.rs; the second run is below.
+
+SURVIVED first_body_wins_and_the_rest_is_ignored: exit 0; 
+caught   last_block_is_the_body: exit 101; the_parser_reads_every_tail_as_lean_does, what_was_dropped_is_refused_where_it_stands
+caught   stray_token_before_the_body_is_skipped: exit 101; the_parser_reads_every_tail_as_lean_does, what_was_dropped_is_refused_where_it_stands
+caught   second_effects_clause_is_read: exit 101; the_parser_reads_every_tail_as_lean_does, what_was_dropped_is_refused_where_it_stands
+caught   result_type_takes_one_more_token: exit 101; a_target_width_argument_without_a_target_says_what_is_missing, an_error_arm_does_not_narrow_a_bound_value, bound_arguments_decide_as_lean_in_calls_and_error_arms, every_float_site_admits_its_extrema_and_refuses_one_past, every_integer_site_decides_as_the_lean_reader, every_signed_integer_site_admits_its_extrema_and_refuses_one_past, extern_arguments_decide_as_the_lean_reader_with_and_without_a_target, one_body_compiles_and_is_the_one_written, rendered_integer_literals_match_the_lean_text, the_parser_reads_every_tail_as_lean_does, what_was_dropped_is_refused_where_it_stands
+caught   arm_ignores_the_type: exit 101; an_error_arm_does_not_narrow_a_bound_value, bound_arguments_decide_as_lean_in_calls_and_error_arms
+caught   call_ignores_the_type: exit 101; bound_arguments_decide_as_lean_in_calls_and_error_arms
+caught   integer_types_convert: exit 101; an_error_arm_does_not_narrow_a_bound_value, bound_arguments_decide_as_lean_in_calls_and_error_arms
+caught   no_target_means_64_bits: exit 101; a_target_width_argument_without_a_target_says_what_is_missing, extern_arguments_decide_as_the_lean_reader_with_and_without_a_target
+caught   no_target_admits_what_no_width_holds: exit 101; a_target_width_argument_without_a_target_says_what_is_missing, extern_arguments_decide_as_the_lean_reader_with_and_without_a_target
+caught   no_target_blames_the_literal: exit 101; a_target_width_argument_without_a_target_says_what_is_missing
+caught   lean_body_may_be_followed_by_anything: exit 1; QCore/FunctionTail.lean:169
+caught   lean_effects_may_repeat: exit 1; QCore/FunctionTail.lean:86
+caught   lean_bound_argument_converts: exit 1; QCore/ScalarPositions.lean:430
+caught   lean_no_target_means_64_bits: exit 1; QCore/LiteralReader.lean:525
+baseline rust: exit 0
+baseline lean: exit 0
+
+Second run, that mutation only.
+
+caught   first_body_wins_and_the_rest_is_ignored: exit 101; what_was_dropped_is_refused_where_it_stands
+baseline rust: exit 0
+baseline lean: exit 0

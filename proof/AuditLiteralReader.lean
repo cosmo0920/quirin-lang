@@ -51,6 +51,8 @@ import QCore.Vectors.LiteralRenderingVectors
 #print axioms QCore.LiteralReader.extern_argument_is_the_wide_reader
 #print axioms QCore.LiteralReader.extern_argument_extrema
 #print axioms QCore.LiteralReader.extern_argument_without_target
+#print axioms QCore.LiteralReader.extern_argument_without_target_is_every_target
+#print axioms QCore.LiteralReader.extern_argument_without_target_is_the_32_bit_rule
 #print axioms QCore.LiteralReader.no_target_no_literal
 
 #print axioms QCore.LiteralRendering.typed_of_fits

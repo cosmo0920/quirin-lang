@@ -1208,8 +1208,9 @@ fn every_integer_site_decides_as_the_lean_reader() {
 }
 
 /// The rows the `wide` ones do not cover, at both extern argument sites: a `bool`
-/// parameter, and every type with no recorded target, where `isize`/`usize` have
-/// no range and take what an `i64` holds.
+/// parameter, and every type with no recorded target, where an `isize`/`usize`
+/// literal must be a value at both 32 and 64 bits (card
+/// `SOURCE-WRONG-ACCEPTANCES`).
 #[test]
 fn extern_arguments_decide_as_the_lean_reader_with_and_without_a_target() {
     let file = vectors();
@@ -1257,7 +1258,136 @@ fn extern_arguments_decide_as_the_lean_reader_with_and_without_a_target() {
             }
         }
     }
-    assert_eq!(rows, 2 * (11 + 2) * 4);
+    // Four rows a type and target, and ten for `isize` and `usize` with none.
+    assert_eq!(rows, 2 * ((9 + 2) * 4 + 2 * 10));
+}
+
+/// Why an `isize`/`usize` literal is refused with no recorded target: it is no
+/// value at any width, or it needs the width to be known.
+#[test]
+fn a_target_width_argument_without_a_target_says_what_is_missing() {
+    for (ty, text, reason) in [
+        (ScalarType::Usize, "8", None),
+        (ScalarType::Usize, "4294967295", None),
+        (ScalarType::Isize, "-5", None),
+        (
+            ScalarType::Usize,
+            "-5",
+            Some("`-5` is not a value of `usize`"),
+        ),
+        (
+            ScalarType::Usize,
+            "18446744073709551616",
+            Some("`18446744073709551616` is not a value of `usize`"),
+        ),
+        (ScalarType::Usize, "4294967296", Some("recorded target")),
+        (ScalarType::Isize, "2147483648", Some("recorded target")),
+    ] {
+        for source in [
+            extern_program(ty, &format!("    q_expect_{ty}({text});\n")),
+            error_arm_program(ty, text),
+        ] {
+            let compiled = compile_files_for_target(
+                &[SourceFile::new("r07_no_target.qr", source.as_str())],
+                &extern_options(),
+                None,
+            );
+            match (reason, compiled) {
+                (None, Ok(module)) => {
+                    assert!(module.c_source.unwrap().contains(text), "{ty} {text}");
+                }
+                (Some(reason), Err(errors)) => assert!(
+                    errors
+                        .iter()
+                        .any(|error| error.code == "Q024" && error.message.contains(reason)),
+                    "{ty} {text}: {errors:?}"
+                ),
+                (_, compiled) => panic!("{ty} {text}: admitted: {}", compiled.is_ok()),
+            }
+        }
+    }
+}
+
+/// A bound scalar is passed at its own type only, in a call and in an error
+/// arm (card `SOURCE-WRONG-ACCEPTANCES`): every pair of the integer types and
+/// `bool` as Lean decides it, and the pairs with a float, which Lean's table has
+/// no type for. The message names both types.
+#[test]
+fn bound_arguments_decide_as_lean_in_calls_and_error_arms() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/scalar_positions.vectors.json"
+    ));
+    let mut pairs: Vec<(ScalarType, ScalarType, bool)> = file
+        .table("bound")
+        .vectors
+        .iter()
+        .map(|row| {
+            let ty = |name| ScalarType::parse(row.str(name)).expect("a scalar type");
+            (ty("declared"), ty("supplied"), row.expected_bool())
+        })
+        .collect();
+    assert_eq!(pairs.len(), 121);
+    for float in FLOATS {
+        for ty in SIGNED.iter().chain(&UNSIGNED).chain(&[ScalarType::Bool]) {
+            pairs.extend([(float, *ty, false), (*ty, float, false)]);
+        }
+        pairs.extend(FLOATS.map(|other| (float, other, float == other)));
+    }
+    assert_eq!(pairs.len(), 169);
+    let recorded = target(PointerWidth::W64);
+    for (declared, supplied, admitted) in pairs {
+        let zero = zero(declared);
+        let externs = format!(
+            "#import std.extern;\nerror Failure {{ Failed; }}\nextern fn q_open(size: i32) -> ptr<mut, u8>;\nextern fn q_seq_{supplied}() -> {supplied};\nextern fn q_expect_{declared}(value: {declared}) -> unit;\nextern fn q_close_{declared}(buffer: ptr<mut, u8>, value: {declared}) -> unit;\nfn main() -> unit effects {{ io, alloc, mut }} {{\n    let n = q_seq_{supplied}();\n"
+        );
+        let call = format!("{externs}    q_expect_{declared}(n);\n    return;\n}}\n");
+        let arm = format!(
+            "{externs}    let a = q_open(1) succeeds true else raise Failure;\n    let b = q_open(2) succeeds false else q_close_{declared}(move a, n) raise Failure;\n    q_close_{declared}(move b, {zero});\n    q_close_{declared}(move a, {zero});\n    return;\n}}\n"
+        );
+        for source in [call, arm] {
+            let compiled = compile_files_for_target(
+                &[SourceFile::new("r07_bound.qr", source.as_str())],
+                &extern_options(),
+                Some(&recorded),
+            );
+            match compiled {
+                Ok(_) => assert!(admitted, "admitted:\n{source}"),
+                Err(errors) => {
+                    assert!(!admitted, "{errors:?}\n{source}");
+                    assert!(
+                        errors.len() == 1
+                            && errors[0].code == "Q024"
+                            && errors[0].message.contains(&format!("`{declared}`"))
+                            && errors[0].message.contains(&format!("`{supplied}`")),
+                        "{errors:?}\n{source}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The program that was admitted: C converted 300 to 44 at the `u8` parameter.
+#[test]
+fn an_error_arm_does_not_narrow_a_bound_value() {
+    let program = |value: &str| {
+        error_arm_program(ScalarType::U8, "n")
+            .replace("    let a =", &format!("    let n = {value};\n    let a ="))
+    };
+    let compile = |source: String| {
+        compile_files_for_target(
+            &[SourceFile::new("r07_arm.qr", source.as_str())],
+            &extern_options(),
+            None,
+        )
+    };
+    let errors = compile(program("300")).expect_err("an i32 at a u8 parameter");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].code, "Q024");
+    // The right type is still passed.
+    let source = error_arm_program(ScalarType::I32, "n")
+        .replace("    let a =", "    let n = 300;\n    let a =");
+    compile(source).expect("an i32 at an i32 parameter");
 }
 
 /// Texts that spell no number are refused at every integer site.
