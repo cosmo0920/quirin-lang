@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "OBS-REORDERING-SPAWN-RECORD",
   "base": "93f777dc8",
-  "measured_tip": "30486ff54",
+  "measured_tip": "8a81f8976",
   "increment_paragraph": "**OBS-REORDERING-SPAWN-RECORD** (base `93f777dc8`; [report](../../reports/obs-reordering-spawn-record/README.md)). The task runtime logs `QCORE_TASK_SPAWN` after `thrd_create` returns, so a worker that writes to `stdout` may write first, and the composed std-io relation refused that correct run because it took the record for a barrier. The record now stands inside the new worker's window. The root counts its steps as every other creator does, so a worker created later still follows the record, and a worker's line outside its own creation and join is refused at the root while a sibling is live, which windows alone admitted. Logging before the call was rejected: a creation that fails would be observed as a spawn. On two programs the admitted streams are exactly those a separate hand-written scheduler performs (108 and 290). Native runs with the creator or the child held at the call are admitted, plain under ASan with UBSan and under ThreadSanitizer. `QCore.NestedObsReordering` gains two theorems. No emitted byte, verdict, lock or CT stage moves.",
   "status_edits": [],
   "ledger": [
