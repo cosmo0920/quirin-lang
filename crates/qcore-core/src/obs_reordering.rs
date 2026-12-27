@@ -52,12 +52,15 @@
 //! A window boundary is a point at which the **root** has no live child, so a
 //! nested worker's creation and join lie inside one window. Card
 //! `CONF-NESTED-WORKERS-STD-IO` orders lines there by their chain of creators:
-//! a record may carry an [`Address`], one [`CreatorInterval`] per non-root task
-//! above it, and [`precedes`] reads the order off two addresses. A comparison
-//! also refuses a line written before one that precedes it. A record without an
-//! address (every record of a program whose workers create nothing) is compared
-//! exactly as before. `QCore.NestedObsReordering` proves that the order holds in
-//! every schedule that respects program order, creation and join.
+//! a record may carry an [`Address`], one [`CreatorInterval`] per task above it,
+//! and [`precedes`] reads the order off two addresses. A comparison also refuses
+//! a line written before one that precedes it. Since card
+//! `OBS-REORDERING-SPAWN-RECORD` the root counts its steps too, so records of
+//! two root children, or of the root and a child, are ordered inside a window
+//! where a creation or join of the root orders them. A record without an address
+//! is compared by window and emitter alone. `QCore.NestedObsReordering` proves
+//! that the order holds in every schedule that respects program order, creation
+//! and join.
 //!
 //! # What is not claimed
 //!
@@ -108,9 +111,9 @@ impl fmt::Display for Emitter {
     }
 }
 
-/// An interval on the step count of one **non-root** creator (card
-/// `CONF-NESTED-WORKERS-STD-IO`). A worker counts each line it writes, each
-/// creation and each join. The writer's own entry is the point of its line; an
+/// An interval on the step count of one creator (card
+/// `CONF-NESTED-WORKERS-STD-IO`); the root is creator 0. A task counts each line
+/// it writes, each creation and each join. The writer's own entry is the point of its line; an
 /// entry above it runs from the creation to the join of the child the line
 /// descends from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,8 +123,8 @@ pub struct CreatorInterval {
     pub closes: u64,
 }
 
-/// A record's chain of creators, the writer first. Empty for a record the root
-/// writes. The root itself never appears: its order is the window's.
+/// A record's chain of creators, the writer first and the root last. A record
+/// the root writes carries the root's own step only.
 pub type Address = Vec<CreatorInterval>;
 
 /// Whether the line at address `x` is written before the line at `y` in every
@@ -233,8 +236,8 @@ impl fmt::Display for ReorderingRefusal {
                 later,
             } => write!(
                 f,
-                "window {window} writes {later:?} before {earlier:?}, which a nested worker's \
-                 creation or join orders first"
+                "window {window} writes {later:?} before {earlier:?}, which a creation or \
+                 join orders first"
             ),
         }
     }

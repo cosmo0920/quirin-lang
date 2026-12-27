@@ -163,6 +163,13 @@ fn ct49_artifact_is_the_lean_proved_partial_order_shape() {
     assert!(out_relation.is_strict());
     assert!(!err_relation.is_strict());
     assert_eq!(err_relation.window_sizes(), vec![1, 8, 1]);
+    // The Lean leg states the comparison by windows and emitters. That is this
+    // relation: no creation or join of the root orders two of these lines inside
+    // the window, so the addresses exclude none of the 8!/(3!·3!·2!) streams.
+    let by_windows = AdmittedReordering::declare(err_relation.records().to_vec()).unwrap();
+    let admitted = err_relation.admitted_streams(1024).unwrap();
+    assert_eq!(admitted.len(), 560);
+    assert_eq!(admitted, by_windows.admitted_streams(1024).unwrap());
 
     // Transcribe CT49's own declared stderr stream and verify the Lean digest pin.
     let declared_stream = transcribe_stream(&err_relation);
