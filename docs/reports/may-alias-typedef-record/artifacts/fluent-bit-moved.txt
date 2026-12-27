@@ -1,19 +1,6 @@
 # Fluent Bit 1a9b0d532, base c750883ee against MAY-ALIAS-TYPEDEF-RECORD: every row that moves.
 # No verdict moves. Each row below keeps the verdict given and gains the diagnostics listed; no row loses one.
 
-lib/cmetrics/src/cmt_encode_opentelemetry.c apply_typed_point_attributes: Unknown, +12
-  1463: indirect memory access is outside the resource projection
-  1463: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
-  1463: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
-  1467: indirect memory access is outside the resource projection
-  1467: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
-  1467: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
-  1471: indirect memory access is outside the resource projection
-  1471: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
-  1471: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
-  1475: indirect memory access is outside the resource projection
-  1475: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
-  1475: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
 lib/librdkafka-2.15.0/src/cJSON.c cJSON_InsertItemInArray: Unknown, +1
   2342: use of `after_inserted` after its object moved or its parent changed (interior-borrow-ended)
 lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_ConsumerGroupDescribeResponse_parse: Unknown, +4

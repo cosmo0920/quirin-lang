@@ -133,7 +133,7 @@
 //!
 //! Each is a *retained* pre-existing answer, never a new admission.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use crate::record_pointer_class::{PointedNames, related};
 use crate::typed_field_access::FunctionTypes;

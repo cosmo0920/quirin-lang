@@ -2,8 +2,8 @@
  "schema": "quirin-amendments/2",
  "card": "MAY-ALIAS-TYPEDEF-RECORD",
  "base": "c750883ee",
- "measured_tip": "TIP",
- "increment_paragraph": "TODO",
+ "measured_tip": "910ca4487",
+ "increment_paragraph": "**MAY-ALIAS-TYPEDEF-RECORD** (2026-12-28; base `c750883ee`, discharges one soundness follow-up; gateway rules 5f and 11j amended; [report](../../reports/may-alias-typedef-record/README.md)). A read of a record after a release of another pointer to the same record type was `Safe` when a typedef or a union spelled the type, and is `Unknown`, as for `struct TAG *`. The record class is read through typedefs in three readers, and a type that is not read is related to every record pointer. `QCore.MayAlias` gains the class of a typedef. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves: 62 `Safe` functions hold two related names and none releases one of them. Two soundness gaps and two precision costs are registered.",
  "status_edits": [],
  "ledger": [
   {
@@ -40,7 +40,7 @@
    "id": "INTERIOR-BORROW-READS-ALIAS-PEERS",
    "operation": "register",
    "title": "The ended-borrow rule counts the names of a read's may-alias peers as names the statement reads",
-   "text": "PRECISION, pre-existing for `struct TAG *`. legacy_slot_move_borrow::reads takes every quoted name of an instruction's debug form, the alias peers included, so `topic->err` is reported as a use of the ended borrow `prev`. It only adds refusals. Fluent Bit 1a9b0d532: nine functions gain such a diagnostic with MAY-ALIAS-TYPEDEF-RECORD, all Unknown before. DISCHARGE: the reader takes the operands of an instruction, not its peers.",
+   "text": "PRECISION, pre-existing for `struct TAG *`. legacy_slot_move_borrow::reads takes every quoted name of an instruction's debug form, the alias peers included, so `topic->err` is reported as a use of the ended borrow `prev`. It only adds refusals. Fluent Bit 1a9b0d532: seven functions gain such a diagnostic with MAY-ALIAS-TYPEDEF-RECORD, all Unknown before. DISCHARGE: the reader takes the operands of an instruction, not its peers.",
    "source": "docs/reports/may-alias-typedef-record/README.md",
    "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
   }
