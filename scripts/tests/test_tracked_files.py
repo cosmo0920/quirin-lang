@@ -39,6 +39,7 @@ WALK = re.compile(
 # Every walk primitive left in a test file, by file, with its reviewed reason
 # (docs/reports/w45-test-hygiene/README.md, census rows U1-U14).
 REVIEWED_WALKS = {
+    "crates/qcore-c-gateway/tests/unit/legacy_frontend_copy.rs": 2,  # its own temporary directories
     "compiler/tests/composed_five_providers.rs": 1,  # mirrors production profile discovery
     "compiler/tests/ct_corpus.rs": 2,  # one CT case's fixture directory (two sites)
     "compiler/tests/std_event.rs": 1,  # the system temporary directory (Windows)

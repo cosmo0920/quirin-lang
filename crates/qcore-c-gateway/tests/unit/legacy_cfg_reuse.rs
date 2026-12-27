@@ -459,6 +459,9 @@ const STATE: &[(&str, &str, Class)] = &[
     ("contract_loader.rs", "MODULE_READINGS", Class::Memo),
     ("index_extent.rs", "TARGETS", Class::Memo),
     ("legacy_cross_unit.rs", "REPLAYS", Class::Memo),
+    // Written once per input and text, before the unit is analysed; a second
+    // transport for the same key is refused (`frontend_copy::record`).
+    ("legacy_frontend_copy.rs", "ADMISSIONS", Class::Memo),
     ("legacy_literal_premise.rs", "PREMISES_CACHE", Class::Memo),
     ("typed_access_path.rs", "UNIT_ASTS", Class::Memo),
     ("typed_access_path.rs", "UNIT_LAYOUTS", Class::Memo),
@@ -515,6 +518,7 @@ const STATE: &[(&str, &str, Class)] = &[
     ("census_progress.rs", "SINK", Class::Apart),
     ("clang_ast_input.rs", "NEXT", Class::Apart),
     ("function_fragment.rs", "NEXT", Class::Apart),
+    ("legacy_frontend_copy.rs", "NEXT", Class::Apart),
     ("arm_obligations.rs", "INJECTED", Class::Test),
     ("arm_obligations.rs", "INJECTED_DECLARATIONS", Class::Test),
     ("function_fragment.rs", "NEXT_DIR", Class::Test),

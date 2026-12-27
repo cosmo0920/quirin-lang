@@ -168,4 +168,35 @@ proposed to change.
 
 ## 8. Checks
 
-GATE_TABLE
+The scoped gate `scripts/gate_scope.py --base 93f777dc8` ran once, on
+`ddc3d1202`, and **exited 1** with two failures. Both were inventory guards that
+ask for new entries. The entries were added afterwards and the failing parts
+rerun; the whole gate was not rerun.
+
+| Gate step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, Clippy, two probes | 0 | |
+| Lean | 0 | 2 audits |
+| Python suite | 1 | 939 tests, 1 failure: `test_every_remaining_tree_walk_in_the_tests_is_a_reviewed_one` |
+| Rust suite | 101 | 878 units, 12,911 passed, 1 failed, 28 ignored: `every_static_a_build_could_read_is_classified` |
+
+| Rerun after the fixes | Exit | Counts |
+|---|---|---|
+| Python suite, whole | 0 | 939 tests |
+| `qcore-c-gateway --lib` with `cfg_reuse source_location frontend_copy` | 0 | 54 passed |
+
+`frontend_copy::ADMISSIONS` is classed `Memo` for CFG reuse: an entry is written
+before its unit is analysed, and a second transport for the same input and text
+is refused. The two directory walks read temporary directories the test makes.
+
+| Other check | Exit | Counts |
+|---|---|---|
+| gateway `source_location` and `frontend_copy` tests: host, `x86_64-pc-windows-msvc`, `i686-pc-windows-msvc` | 0 | 43 passed each |
+| `source_location_views`, the same three targets | 0 | 2 passed each |
+| `compile_options`, `configured_cli` | 0 | 12 and 20 passed |
+| Clippy 1.100.0, `qcore-c-gateway` and `qcore-audit`, all targets, host and Windows-MSVC | 0 | |
+| `check_lean_audits.py` | 0 | 754 audits |
+| LLP64 fixture scan | 0 | 0 counted |
+
+The Windows runs are Linux Clang with a Windows target. No Windows host ran
+these tests, so the copy's path handling there is not observed.
