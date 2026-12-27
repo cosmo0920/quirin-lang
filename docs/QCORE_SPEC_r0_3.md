@@ -837,6 +837,12 @@ recognize thirteen `DeclarationKind` forms:
     the end of the file or a declaration follows; any other token around the
     clauses and the body is refused at its own span (`Q000`).
 
+The token after a declared name MUST be the one that opens the rest of the
+declaration: `(` for a function (forms 12 and 13), `=` or `{` for a `type`, `:`
+for a `const`, and `{` for a resource type, an error type and a `verify scope`.
+Any other token is refused at its own span (`Q000`), so `fn main 7 () -> i32 …`
+and `fn main<T>() -> i32 …` are not functions (`QCore.DeclarationHead`).
+
 For each declaration, the AST retains parameter lists (`SourceParameter`), exact
 result-type token slices and spans (`SourceResultType`), parsed quantitative
 index types (`SourceQuantIndexType`), structured contract-clause envelopes
