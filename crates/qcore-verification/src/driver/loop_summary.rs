@@ -61,7 +61,7 @@
 
 use super::loop_call::MaximumLoop;
 use super::*;
-use qcore_core::iteration_identity::{ITERATION_IDENTITY_STRIDE, iteration_identity};
+use qcore_core::iteration_identity::{IdentityRefusal, iteration_identity};
 use qcore_core::ownership::OwnershipError;
 use qcore_core::resource_accounting::{LoopBoundEvidence, LoopSummaryError};
 use qcore_core::scalar_types::ScalarType;
@@ -111,8 +111,13 @@ enum BodyOp {
     },
 }
 
-fn scoped(binding: &str, iteration: u64) -> String {
-    format!("{binding}{ITERATION_SCOPE_SEPARATOR}{iteration}")
+/// A body binding's own name: `loop_index` is the summarized loop's position in
+/// its function. No source name holds the separator, so two names are equal only
+/// for one binding of one iteration of one loop.
+fn scoped(binding: &str, loop_index: u64, iteration: u64) -> String {
+    format!(
+        "{binding}{ITERATION_SCOPE_SEPARATOR}{loop_index}{ITERATION_SCOPE_SEPARATOR}{iteration}"
+    )
 }
 
 /// Whether a statement is the head of `source.loop-summary.v1`: its attribute.
@@ -270,6 +275,7 @@ impl FunctionLowering<'_> {
                 ));
             }
         }
+        self.summary_loops += 1;
         Ok(())
     }
 
@@ -469,7 +475,7 @@ impl FunctionLowering<'_> {
     }
 
     /// Record one iteration's operations in every identity model, with the
-    /// body's bindings and identities scoped to `iteration`. When the body
+    /// body's bindings and identities scoped to the loop and `iteration`. When the body
     /// `repeats`, an identity this function already acquired is refused here,
     /// at the acquisition; the models refuse it in any case.
     fn record_iteration(
@@ -479,6 +485,7 @@ impl FunctionLowering<'_> {
         operations: &[BodyOp],
         output: &mut SequenceLowering,
     ) -> Result<(), SourceDiagnostic> {
+        let loop_index = self.summary_loops;
         for operation in operations {
             match operation {
                 BodyOp::Acquire {
@@ -496,17 +503,13 @@ impl FunctionLowering<'_> {
                              which this function already acquired; each identity is acquired at \
                              most once per function"
                         )),
-                        None => Err(format!(
-                            "resource identity {resource} has no fresh identity past the loop's \
-                             first iteration; a body that runs more than once writes identities \
-                             below {ITERATION_IDENTITY_STRIDE}"
-                        )),
+                        None => Err(IdentityRefusal::NoFreshIdentity(*resource).to_string()),
                     };
                     let identity =
                         identity.map_err(|message| loop_refusal("Q099", *span, message))?;
                     self.record_acquisition(
                         *span,
-                        &scoped(binding, iteration),
+                        &scoped(binding, loop_index, iteration),
                         identity,
                         true,
                         error.clone(),
@@ -515,7 +518,7 @@ impl FunctionLowering<'_> {
                 }
                 BodyOp::Drop { span, place, local } => {
                     let owner = if *local {
-                        scoped(place, iteration)
+                        scoped(place, loop_index, iteration)
                     } else {
                         place.clone()
                     };
@@ -563,7 +566,7 @@ impl FunctionLowering<'_> {
             && operations
                 .iter()
                 .any(|operation| matches!(operation, BodyOp::Acquire { .. }))
-            && let Err(detail) = one_iteration_is_identity(operations, output)
+            && let Err(detail) = one_iteration_is_identity(self.summary_loops, operations, output)
                 .unwrap_or_else(|error| Err(error.to_string()))
         {
             return Err(loop_refusal(
@@ -593,7 +596,7 @@ impl FunctionLowering<'_> {
     ) -> Result<(), SourceDiagnostic> {
         // An ownership refusal is the inherited checker's, at its own code;
         // this gate neither silences nor re-labels it.
-        let identity = one_iteration_is_identity(operations, output)
+        let identity = one_iteration_is_identity(self.summary_loops, operations, output)
             .map_err(|error| diagnostic(SemanticPass::Ownership, span, error.to_string()))?;
         if let Err(detail) = identity {
             return Err(loop_refusal(
@@ -614,6 +617,7 @@ impl FunctionLowering<'_> {
 /// on custody and releases only what it acquired. The outer error is the
 /// ownership model's own refusal of the operations.
 fn one_iteration_is_identity(
+    loop_index: u64,
     operations: &[BodyOp],
     output: &SequenceLowering,
 ) -> Result<Result<(), String>, OwnershipError> {
@@ -624,12 +628,12 @@ fn one_iteration_is_identity(
                 binding, resource, ..
             } => OwnershipOp::Acquire {
                 id: *resource,
-                owner: scoped(binding, 0),
+                owner: scoped(binding, loop_index, 0),
                 resource_type: "Resource".into(),
                 footprint: Footprint::single("resources", 1),
             },
             BodyOp::Drop { place, local, .. } => OwnershipOp::Drop(if *local {
-                scoped(place, 0)
+                scoped(place, loop_index, 0)
             } else {
                 place.clone()
             }),

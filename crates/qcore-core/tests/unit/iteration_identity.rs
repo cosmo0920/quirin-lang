@@ -145,3 +145,38 @@ fn a_name_or_an_identity_used_twice_is_still_refused() {
         Err(LoweringError::ResourceAlreadyOwned(2))
     );
 }
+
+/// Whatever [`identity_epochs`] admits has identities, inside those epochs, at
+/// the first and the last iteration; the largest `u32` count is admitted and
+/// the largest `i64` and `u64` counts are not.
+#[test]
+fn admitted_epochs_hold_every_identity_of_the_call() {
+    for (site, epoch, count, admitted) in [
+        (2, 0, u64::from(u32::MAX), true),
+        (2, 1, u64::from(u32::MAX), true),
+        (2, 2, u64::from(u32::MAX), false),
+        (ITERATION_IDENTITY_STRIDE - 1, 0, IDENTITY_EPOCHS, true),
+        (2, 0, IDENTITY_EPOCHS + 1, false),
+        (2, 0, i64::MAX as u64, false),
+        (2, 0, u64::MAX, false),
+        (2, u64::MAX, u64::MAX, false),
+        (u64::MAX, 0, 1, true),
+        (u64::MAX, 1, 1, false),
+        (ITERATION_IDENTITY_STRIDE, 0, 2, false),
+    ] {
+        let epochs = identity_epochs(site, epoch, count);
+        assert_eq!(epochs.is_ok(), admitted, "{site} {epoch} {count}");
+        let Ok(epochs) = epochs else { continue };
+        assert_eq!(epochs.end - epochs.start, count);
+        for (iteration, at) in [(0, epochs.start), (count - 1, epochs.end - 1)] {
+            let identity = call_identity(site, epoch, iteration).unwrap();
+            assert_eq!(identity / ITERATION_IDENTITY_STRIDE, at);
+            assert_eq!(
+                identity % ITERATION_IDENTITY_STRIDE,
+                site % ITERATION_IDENTITY_STRIDE
+            );
+        }
+    }
+    assert_eq!(identity_epochs(u64::MAX, 7, 0), Ok(7..7));
+    assert_eq!(call_identity(2, IDENTITY_EPOCHS, 0), None);
+}

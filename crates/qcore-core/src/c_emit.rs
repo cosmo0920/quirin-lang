@@ -137,6 +137,10 @@ static void q_release(void **slot, uint64_t identity)
     // Card `LOOP-SUMMARY-EMISSION`: each called function once, before the
     // function that calls it. A program with no such call moves no byte.
     let mut callees = BTreeMap::new();
+    // The callees whose identities are computed (card
+    // `LOOP-CALL-TRACE-IDENTITY`). One that acquires outside its loops only
+    // keeps its literals, and its text, unless a call of it needs others.
+    let mut epochs = BTreeSet::new();
     for block in cfg.blocks() {
         let CfgTerminator::BoundedCall { call, .. } = block.terminator() else {
             continue;
@@ -148,6 +152,11 @@ static void q_release(void **slot, uint64_t identity)
                 .is_some_and(|other| other != function)
         {
             return Err(CEmitError::CollidingFunction(function.name().to_owned()));
+        }
+        if function.acquires_in_loop()
+            || !function.resources().is_empty() && call.epochs().start > 0
+        {
+            epochs.insert(function.name());
         }
     }
     let assertions = target
@@ -165,7 +174,11 @@ static void q_release(void **slot, uint64_t identity)
                     .ok_or_else(|| CEmitError::UnknownErrorName(error.to_owned()))
             })
             .transpose()?;
-        function.emit(tag.as_deref(), &mut output);
+        function.emit(
+            epochs.contains(function.name()),
+            tag.as_deref(),
+            &mut output,
+        );
     }
 
     writeln!(
@@ -206,7 +219,7 @@ static void q_release(void **slot, uint64_t identity)
                 }
             }
         }
-        emit_terminator(&mut output, cfg, block.terminator())?;
+        emit_terminator(&mut output, cfg, &epochs, block.terminator())?;
     }
     writeln!(output, "}}\n").unwrap();
 
@@ -288,6 +301,7 @@ pub fn preamble(log_level: Option<crate::std_io::Level>) -> Vec<Fragment> {
 fn emit_terminator(
     output: &mut String,
     cfg: &TypedCfg,
+    epochs: &BTreeSet<&str>,
     terminator: &CfgTerminator,
 ) -> Result<(), CEmitError> {
     match terminator {
@@ -343,14 +357,16 @@ fn emit_terminator(
             failure,
         } => match failure {
             Some(failure) => {
-                writeln!(output, "    if ({} == QERR_NONE) {{", call.emit()).unwrap();
+                let epochs = epochs.contains(call.function().name());
+                writeln!(output, "    if ({} == QERR_NONE) {{", call.emit(epochs)).unwrap();
                 writeln!(output, "        goto {};", target_label(cfg, *success)?).unwrap();
                 writeln!(output, "    }} else {{").unwrap();
                 writeln!(output, "        goto {};", target_label(cfg, *failure)?).unwrap();
                 writeln!(output, "    }}").unwrap();
             }
             None => {
-                writeln!(output, "    (void){};", call.emit()).unwrap();
+                // It acquires nothing, so it has no identity to compute.
+                writeln!(output, "    (void){};", call.emit(false)).unwrap();
                 writeln!(output, "    goto {};", target_label(cfg, *success)?).unwrap();
             }
         },

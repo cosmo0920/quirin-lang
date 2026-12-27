@@ -198,6 +198,7 @@ impl TypedCfg {
         if !block_map.contains_key(&entry) {
             return Err(CfgError::MissingBlock(entry));
         }
+        let mut call_epochs = Vec::new();
         for block in block_map.values() {
             for instruction in &block.instructions {
                 let resource = match instruction {
@@ -241,14 +242,10 @@ impl TypedCfg {
                     success,
                     failure,
                 } => {
-                    if let Some(shared) = call
-                        .function()
-                        .resources()
-                        .iter()
-                        .find(|resource| resource_set.contains(resource))
-                    {
-                        return Err(CfgError::DuplicateResource(*shared));
+                    if let Some(shared) = call.shared_identity(&resource_set) {
+                        return Err(CfgError::DuplicateResource(shared));
                     }
+                    call_epochs.push(call.epochs());
                     require_block(&block_map, *success)?;
                     match (call.function().error(), failure) {
                         (Some(_), Some(failure)) => require_block(&block_map, *failure)?,
@@ -262,6 +259,15 @@ impl TypedCfg {
                         return Err(CfgError::UnknownErrorTag(*tag));
                     }
                 }
+            }
+        }
+        // Blocks are in no execution order, so the calls' epochs are compared
+        // as a set: disjoint, or two allocations could share an identity.
+        call_epochs.retain(|epochs| !epochs.is_empty());
+        call_epochs.sort_unstable_by_key(|epochs| epochs.start);
+        for pair in call_epochs.windows(2) {
+            if pair[1].start < pair[0].end {
+                return Err(CfgError::CallEpochReused(pair[1].start));
             }
         }
         Ok(Self {
@@ -469,6 +475,9 @@ pub enum CfgError {
     /// A bounded call's cleanup edge does not match whether its callee can
     /// fail (card `LOOP-SUMMARY-EMISSION`).
     BoundedCallErrorEdge,
+    /// Two bounded calls use one identity epoch (card
+    /// `LOOP-CALL-TRACE-IDENTITY`).
+    CallEpochReused(u64),
 }
 
 impl fmt::Display for CfgError {

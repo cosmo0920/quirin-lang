@@ -45,20 +45,28 @@
 //!
 //! # What an identity in the trace means
 //!
-//! The same literal identity is acquired in every iteration. That is sound for
-//! a parameter-bounded loop because its body releases what it acquires
-//! ([`BoundedFunction::new`] refuses any other body), so the identity is not
-//! live when the next iteration acquires it. A trace identity here names the
-//! acquisition site, not one allocation. An exact loop's iterations have their
-//! own identities (`crate::iteration_identity`); giving them to this loop, whose
-//! count is a run-time value, is the open follow-on `LOOP-CALL-TRACE-IDENTITY`.
+//! One allocation. Iteration `k` of a call that starts at epoch `e` acquires
+//! `ID + (e + k) * 2^32` where the source writes `ID`, and a statement outside
+//! a loop is iteration 0 (`crate::iteration_identity`, card
+//! `LOOP-CALL-TRACE-IDENTITY`). The emitted C computes the number from its
+//! counter and the epoch its caller passes; [`BoundedCall::trace`] computes the
+//! same. A call begins at the first epoch no earlier call used
+//! ([`BoundedCall::epochs`]), and the program that holds the calls refuses any
+//! other order. The first iteration of a run's first call keeps the literal.
+//!
+//! [`BoundedCall::new`] refuses a call that would wrap or that would acquire
+//! one identity twice.
 
 use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
+use std::ops::Range;
 use std::sync::Arc;
 
 use crate::ResourceId;
 use crate::cfg::{TraceEvent, is_c_identifier};
+use crate::iteration_identity::{
+    ITERATION_IDENTITY_STRIDE, IdentityRefusal, call_identity, identity_epochs,
+};
 use crate::scalar_types::{RecordedTarget, ScalarType, c_literal, c_type};
 
 /// The most trace events one call may publish: the reference observation is
@@ -75,10 +83,15 @@ pub enum BoundedEvent {
 }
 
 impl BoundedEvent {
-    const fn trace(self) -> TraceEvent {
+    /// The event as iteration `iteration` of a call at `epoch` performs it.
+    fn trace(self, epoch: u64, iteration: u64) -> TraceEvent {
+        let identity = |site| {
+            call_identity(site, epoch, iteration)
+                .expect("`BoundedCall::new` admits only iterations that have an identity")
+        };
         match self {
-            Self::Acquire(resource) => TraceEvent::Acquire(resource),
-            Self::Release(resource) => TraceEvent::Release(resource),
+            Self::Acquire(site) => TraceEvent::Acquire(identity(site)),
+            Self::Release(site) => TraceEvent::Release(identity(site)),
         }
     }
 }
@@ -123,6 +136,10 @@ pub enum BoundedCallRefusal {
         ty: ScalarType,
     },
     TooManyEvents,
+    /// An acquisition of the call has no identity of its own.
+    Identity(IdentityRefusal),
+    /// Two acquisitions of the call would have this identity.
+    IdentityCollision(ResourceId),
 }
 
 impl fmt::Display for BoundedCallRefusal {
@@ -146,6 +163,12 @@ impl fmt::Display for BoundedCallRefusal {
                 f,
                 "the call runs more than the {MAX_CALL_EVENTS} custody events its reference \
                  observation may publish; the observation is refused rather than truncated"
+            ),
+            Self::Identity(refusal) => write!(f, "{refusal}"),
+            Self::IdentityCollision(identity) => write!(
+                f,
+                "two acquisitions of the call would have resource identity {identity}; each \
+                 identity is acquired at most once in a run"
             ),
             other => write!(f, "{other:?}"),
         }
@@ -278,15 +301,29 @@ impl BoundedFunction {
         self.target.as_ref()
     }
 
+    /// Whether a parameter-bounded loop acquires, so that the function's
+    /// identities depend on its counter.
+    pub(crate) fn acquires_in_loop(&self) -> bool {
+        self.steps.iter().any(|step| match step {
+            BoundedStep::Event(_) => false,
+            BoundedStep::Loop { body, .. } => !body.is_empty(),
+        })
+    }
+
     /// The function's C11 definition. It returns `QERR_NONE`, or the tag of
     /// its one error after releasing everything it holds; `error_tag` spells
-    /// that enumerator.
-    pub(crate) fn emit(&self, error_tag: Option<&str>, output: &mut String) {
-        let parameters = self
-            .parameters
-            .iter()
-            .enumerate()
-            .map(|(index, ty)| format!("{} q_arg_{index}", c_type(*ty)))
+    /// that enumerator. With `epochs` it takes the call's first identity epoch
+    /// and computes each identity; without, every identity is its literal.
+    pub(crate) fn emit(&self, epochs: bool, error_tag: Option<&str>, output: &mut String) {
+        let parameters = epochs
+            .then(|| "uint64_t q_epoch".to_owned())
+            .into_iter()
+            .chain(
+                self.parameters
+                    .iter()
+                    .enumerate()
+                    .map(|(index, ty)| format!("{} q_arg_{index}", c_type(*ty))),
+            )
             .collect::<Vec<_>>()
             .join(", ");
         writeln!(
@@ -298,13 +335,18 @@ impl BoundedFunction {
         writeln!(output, "{{").unwrap();
         for resource in &self.resources {
             writeln!(output, "    void *q_res_{resource} = NULL;").unwrap();
+            if epochs {
+                writeln!(output, "    uint64_t q_id_{resource} = UINT64_C(0);").unwrap();
+            }
         }
         for index in 0..self.parameters.len() {
             writeln!(output, "    (void)q_arg_{index};").unwrap();
         }
         for (index, step) in self.steps.iter().enumerate() {
             match step {
-                BoundedStep::Event(event) => emit_event(*event, "    ", output),
+                BoundedStep::Event(event) => {
+                    emit_event(*event, epochs.then_some("q_epoch"), "    ", output);
+                }
                 BoundedStep::Loop { parameter, body } => {
                     let ty = c_type(self.parameters[*parameter]);
                     writeln!(
@@ -313,8 +355,10 @@ impl BoundedFunction {
                          q_i_{index}++) {{"
                     )
                     .unwrap();
+                    // The counter is not negative inside the loop.
+                    let epoch = format!("(q_epoch + (uint64_t)q_i_{index})");
                     for event in body {
-                        emit_event(*event, "        ", output);
+                        emit_event(*event, epochs.then_some(epoch.as_str()), "        ", output);
                     }
                     writeln!(output, "    }}").unwrap();
                 }
@@ -326,11 +370,12 @@ impl BoundedFunction {
             // A slot is null exactly when its identity is not live.
             for resource in self.resources.iter().rev() {
                 writeln!(output, "    if (q_res_{resource} != NULL) {{").unwrap();
-                writeln!(
+                emit_event(
+                    BoundedEvent::Release(*resource),
+                    epochs.then_some("q_epoch"),
+                    "        ",
                     output,
-                    "        q_release(&q_res_{resource}, UINT64_C({resource}));"
-                )
-                .unwrap();
+                );
                 writeln!(output, "    }}").unwrap();
             }
             writeln!(output, "    return {tag};").unwrap();
@@ -361,12 +406,27 @@ fn apply(
     Ok(())
 }
 
-fn emit_event(event: BoundedEvent, indent: &str, output: &mut String) {
+/// One event. With an `epoch` expression the acquisition computes its identity
+/// into `q_id_ID`, which its release, the cleanup's included, reads back.
+fn emit_event(event: BoundedEvent, epoch: Option<&str>, indent: &str, output: &mut String) {
+    let identity = |resource: ResourceId| match epoch {
+        Some(_) => format!("q_id_{resource}"),
+        None => format!("UINT64_C({resource})"),
+    };
     match event {
         BoundedEvent::Acquire(resource) => {
+            if let Some(epoch) = epoch {
+                writeln!(
+                    output,
+                    "{indent}q_id_{resource} = UINT64_C({resource}) + {epoch} * \
+                     UINT64_C({ITERATION_IDENTITY_STRIDE});"
+                )
+                .unwrap();
+            }
             writeln!(
                 output,
-                "{indent}if (!q_acquire(&q_res_{resource}, true, UINT64_C({resource}))) {{"
+                "{indent}if (!q_acquire(&q_res_{resource}, true, {})) {{",
+                identity(resource)
             )
             .unwrap();
             writeln!(output, "{indent}    goto q_failed;").unwrap();
@@ -375,7 +435,8 @@ fn emit_event(event: BoundedEvent, indent: &str, output: &mut String) {
         BoundedEvent::Release(resource) => {
             writeln!(
                 output,
-                "{indent}q_release(&q_res_{resource}, UINT64_C({resource}));"
+                "{indent}q_release(&q_res_{resource}, {});",
+                identity(resource)
             )
             .unwrap();
         }
@@ -387,12 +448,18 @@ fn emit_event(event: BoundedEvent, indent: &str, output: &mut String) {
 pub struct BoundedCall {
     function: Arc<BoundedFunction>,
     arguments: Vec<i128>,
+    /// The epochs its acquisitions use; the start is the call's own even when
+    /// it acquires nothing.
+    epochs: Range<u64>,
 }
 
 impl BoundedCall {
+    /// A call whose identities begin at `epoch`, which must be the end of the
+    /// epochs of the run's previous call, or 0 for its first.
     pub fn new(
         function: Arc<BoundedFunction>,
         arguments: Vec<i128>,
+        epoch: u64,
     ) -> Result<Self, BoundedCallRefusal> {
         if function.parameters.len() != arguments.len() {
             return Err(BoundedCallRefusal::ArgumentCount {
@@ -409,14 +476,85 @@ impl BoundedCall {
                 });
             }
         }
-        let call = Self {
+        let mut call = Self {
             function,
             arguments,
+            epochs: epoch..epoch,
         };
         if call.event_count() > MAX_CALL_EVENTS {
             return Err(BoundedCallRefusal::TooManyEvents);
         }
+        // Each site's identities by lower half, then epoch: a collision is an
+        // overlap of neighbours.
+        let mut taken = Vec::new();
+        for (site, count) in call.acquisition_counts() {
+            let epochs =
+                identity_epochs(site, epoch, count).map_err(BoundedCallRefusal::Identity)?;
+            if !epochs.is_empty() {
+                call.epochs.end = call.epochs.end.max(epochs.end);
+                taken.push((site % ITERATION_IDENTITY_STRIDE, epochs.start, epochs.end));
+            }
+        }
+        taken.sort_unstable();
+        for pair in taken.windows(2) {
+            let ((site, _, end), (other, start, _)) = (pair[0], pair[1]);
+            if site == other && start < end {
+                return Err(BoundedCallRefusal::IdentityCollision(
+                    site + start * ITERATION_IDENTITY_STRIDE,
+                ));
+            }
+        }
         Ok(call)
+    }
+
+    /// Every acquisition site, with how many times the call runs it.
+    fn acquisition_counts(&self) -> Vec<(ResourceId, u64)> {
+        let site = |event: &BoundedEvent| match event {
+            BoundedEvent::Acquire(site) => Some(*site),
+            BoundedEvent::Release(_) => None,
+        };
+        let mut counts = Vec::new();
+        for step in &self.function.steps {
+            match step {
+                BoundedStep::Event(event) => counts.extend(site(event).map(|site| (site, 1))),
+                BoundedStep::Loop { parameter, body } => {
+                    let count = iterations(self.arguments[*parameter]);
+                    counts.extend(body.iter().filter_map(site).map(|site| (site, count)));
+                }
+            }
+        }
+        counts
+    }
+
+    /// The epochs the call's identities use. The next call starts at the end.
+    #[must_use]
+    pub fn epochs(&self) -> Range<u64> {
+        self.epochs.clone()
+    }
+
+    /// The first of `identities`, a caller's own, that the call's function
+    /// writes or the call acquires.
+    #[must_use]
+    pub fn shared_identity(&self, identities: &BTreeSet<ResourceId>) -> Option<ResourceId> {
+        if let Some(site) = self
+            .function
+            .resources
+            .iter()
+            .find(|site| identities.contains(site))
+        {
+            return Some(*site);
+        }
+        self.acquisition_counts()
+            .into_iter()
+            .find_map(|(site, count)| {
+                let epochs = identity_epochs(site, self.epochs.start, count)
+                    .expect("`BoundedCall::new` admits only acquisitions that have identities");
+                let base = site % ITERATION_IDENTITY_STRIDE;
+                identities.iter().copied().find(|identity| {
+                    identity % ITERATION_IDENTITY_STRIDE == base
+                        && epochs.contains(&(identity / ITERATION_IDENTITY_STRIDE))
+                })
+            })
     }
 
     #[must_use]
@@ -448,12 +586,17 @@ impl BoundedCall {
         let mut trace = Vec::new();
         for step in &self.function.steps {
             match step {
-                BoundedStep::Event(event) => trace.push(event.trace()),
+                BoundedStep::Event(event) => {
+                    trace.push(event.trace(self.epochs.start, 0));
+                }
                 // An empty body has nothing to repeat, whatever the count.
                 BoundedStep::Loop { body, .. } if body.is_empty() => {}
                 BoundedStep::Loop { parameter, body } => {
-                    for _ in 0..iterations(self.arguments[*parameter]) {
-                        trace.extend(body.iter().map(|event| event.trace()));
+                    for iteration in 0..iterations(self.arguments[*parameter]) {
+                        trace.extend(
+                            body.iter()
+                                .map(|event| event.trace(self.epochs.start, iteration)),
+                        );
                     }
                 }
             }
@@ -461,14 +604,18 @@ impl BoundedCall {
         trace
     }
 
-    /// The C11 call expression.
-    pub(crate) fn emit(&self) -> String {
-        let arguments = self
-            .function
-            .parameters
-            .iter()
-            .zip(&self.arguments)
-            .map(|(ty, value)| c_literal(*ty, *value))
+    /// The C11 call expression; `epochs` as the function was emitted.
+    pub(crate) fn emit(&self, epochs: bool) -> String {
+        let arguments = epochs
+            .then(|| format!("UINT64_C({})", self.epochs.start))
+            .into_iter()
+            .chain(
+                self.function
+                    .parameters
+                    .iter()
+                    .zip(&self.arguments)
+                    .map(|(ty, value)| c_literal(*ty, *value)),
+            )
             .collect::<Vec<_>>()
             .join(", ");
         format!("qcore_fn_{}({arguments})", self.function.name)
