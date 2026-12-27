@@ -20,7 +20,8 @@
 //! declared member is now refused unless it is dereferenced where it stands or
 //! handed to a callee whose declaration, and no body here, stands at that
 //! position. So was `*t = *o;`, an assignment of a whole record that holds one.
-//! `Safe` here is `Safe` over synthetic trusted declarations and
+//! The last group holds the may-alias obligation of `p[i].f` (rule W43's), which
+//! only `p->f` and `(*p).f` carried. `Safe` here is `Safe` over synthetic trusted declarations and
 //! promotes nothing; an `Unsafe` is provisional.
 
 #[path = "support/decision_vectors.rs"]
@@ -59,7 +60,7 @@ const DECLARATIONS: &str = "\
 void x_free(void *p); void x_look(void *p); void x_int(int k); \
 struct x_task { int users; int other; }; void x_use(struct x_task *t); \
 struct x_chan { int n[2]; int on; int other; }; void x_cells(struct x_chan *c); \
-struct x_hold { struct x_task *task; struct x_task in; struct x_task sub[2]; }; \
+struct x_hold { struct x_task *task; struct x_task in; struct x_task sub[2]; int n; }; \
 struct x_unrel { int off; }; \
 struct x_box { struct x_chan ch; struct x_chan *cp; int other; }; \
 struct x_list { struct x_list *next; int len; }; \
@@ -314,6 +315,100 @@ fn a_whole_record_is_read_through_its_declarations() {
     }
 }
 
+/// `body` with `released` before it, over two pointers of one record type.
+fn released(released: &str, statement: &str) -> String {
+    format!(
+        "int w(struct x_hold *p, struct x_hold *q, struct x_unrel *r, int k) {{ {released}{statement} return 0; }}"
+    )
+}
+
+/// Card MAY-ALIAS-ELEMENT-MEMBER-BASE: every access into the record `p` may
+/// point to carries the obligation of `p->f` over a released peer.
+#[test]
+fn an_element_access_keeps_the_may_alias_obligation() {
+    if !clang_available() {
+        return;
+    }
+    let mut wrong = Vec::new();
+    for statement in [
+        "return p->n;",
+        "return p[k].n;",
+        "return p[0].n;",
+        "return (p[k]).n;",
+        "return (*(p + k)).n;",
+        "return (&p[k])->n;",
+        "return k[p].n;",
+        "return p[k].in.other;",
+        "return p[k].sub[1].other;",
+        "return p[k].task->other;",
+        "return p[k].n + 1;",
+        "return k && p[k].n;",
+        "k = p[k].n;",
+        "int m = p[k].n;",
+        "k += p[k].n;",
+        "if (p[k].n) return 1;",
+        "while (p[k].n) { k++; }",
+        "switch (p[k].n) { case 1: return 2; }",
+        "p[k].n = 3;",
+        "p[k].n++;",
+        "x_int(p[k].n);",
+        "x_look(p[k].task);",
+        "struct x_task *t = p[k].task;",
+        "if (p[k].task == 0) return 1;",
+        "struct x_task s = p[k].in; k = s.other;",
+    ] {
+        for (before, expected) in [
+            ("x_free(q); ", "Unknown"),
+            ("x_free(r); ", "Safe"),
+            ("", "Safe"),
+        ] {
+            let source = released(before, statement);
+            let (status, keys) = outcome(&source);
+            if status != expected
+                || (expected == "Unknown") != keys.contains(&"unknown_alias:p/q".to_owned())
+            {
+                wrong.push(format!("{source}: {status} {keys:?}"));
+            }
+        }
+    }
+    for (parameters, statement, expected) in [
+        // A record read whole.
+        (
+            "struct x_unrel *p, struct x_unrel *q",
+            "struct x_unrel s = *p; return s.off;",
+            "Unknown",
+        ),
+        (
+            "struct x_unrel *p, struct x_unrel *q",
+            "struct x_unrel s = p[1]; return s.off;",
+            "Unknown",
+        ),
+        (
+            "struct x_unrel *p, struct x_task *q",
+            "struct x_unrel s = *p; return s.off;",
+            "Safe",
+        ),
+        // The guard that separates the two names discharges both spellings.
+        (
+            "struct x_unrel *p, struct x_unrel *q",
+            "if (p != q) return p[0].off; return 0;",
+            "Safe",
+        ),
+        (
+            "struct x_unrel *p, struct x_unrel *q",
+            "if (p != q) return p->off; return 0;",
+            "Safe",
+        ),
+    ] {
+        let source = format!("int w({parameters}) {{ x_free(q); {statement} }}");
+        let (status, keys) = outcome(&source);
+        if status != expected {
+            wrong.push(format!("{source}: {status} {keys:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// `QCore.DeclaredMemberAddress.storeReaches` over the shared shapes.
 #[test]
 fn the_shared_store_vectors_hold() {
@@ -430,6 +525,10 @@ fn verdict_lock_matches() {
                 a_whole_record_is_read_through_its_declarations,
             ),
             (
+                "an_element_access_keeps_the_may_alias_obligation",
+                an_element_access_keeps_the_may_alias_obligation,
+            ),
+            (
                 "a_callee_that_keeps_the_address_has_no_summary",
                 a_callee_that_keeps_the_address_has_no_summary,
             ),
@@ -439,6 +538,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 89);
+    assert_eq!(session.len(), 169);
     session.verify_or_emit(include_str!("locks/unread_member_spellings.verdicts.lock"));
 }

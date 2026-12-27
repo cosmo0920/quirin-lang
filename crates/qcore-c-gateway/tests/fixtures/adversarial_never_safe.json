@@ -1729,15 +1729,13 @@
       ],
       "c_source": "struct S { int x; }; void q_free(void *p); int subject(struct S *p, struct S *peer) { q_free(peer); return p[0].x; }",
       "contracts": "clang_gap",
-      "diagnosis": "MAY-ALIAS-ELEMENT-MEMBER-BASE: the C02-P-ALIAS obligation is attached to a `->` or `(*p).` root only, not to a subscripted one.",
       "entry": "subject",
       "id": "element-member-read-released-peer",
       "origin": "card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
       "reason": "`p[0].x` is `p->x`: the released peer of the same record type may be the object read.",
       "rule_refs": [
         "6"
-      ],
-      "status": "open-finding"
+      ]
     },
     {
       "allowed_verdicts": [

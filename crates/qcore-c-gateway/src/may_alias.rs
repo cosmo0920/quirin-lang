@@ -116,6 +116,9 @@
 //!   kind refines the peer relation, it never widens it;
 //! * **consuming** an argument, as opposed to releasing it
 //!   (`C02-P-ALIAS-CONSUME`);
+//! * scalar pointers: two `int *` have no record class, so a read of `*p`
+//!   after a release of another `int *` is not related (follow-up
+//!   `MAY-ALIAS-SCALAR-POINTEE`);
 //! * uses that are not modeled reads of the pointer — a scalar-field no-op, a
 //!   branch condition, an `Out` slot address (`C02-P-ALIAS-USES`).
 //!
@@ -124,6 +127,34 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::typed_field_access::FunctionTypes;
+
+/// Whether `ty`, as Clang spells it, is a pointer to one record: an access
+/// through it reads that record, whichever operator dereferences it.
+pub(crate) fn points_to_record(ty: &str) -> bool {
+    let Some((pointee, _)) = ty.split_once('*').filter(|(_, rest)| {
+        rest.split_whitespace()
+            .all(|word| matches!(word, "const" | "restrict" | "volatile"))
+    }) else {
+        return false;
+    };
+    !pointee.contains(['(', '['])
+        && pointee
+            .split_whitespace()
+            .any(|word| matches!(word, "struct" | "union"))
+}
+
+/// Card **UNREAD-MEMBER-SPELLINGS**, `QCore.MayAlias.carries`: whether an
+/// access whose first step from a name is `step` reads the record the name
+/// points to, so that it carries the obligation on the name's peers. `->`
+/// selects a member of it by itself; `*` and `[]` do when the name is a
+/// pointer to a record; `.` reads the named object, not through a pointer.
+pub(crate) fn carries_obligation(step: &str, record_pointer: bool) -> bool {
+    match step {
+        "->" => true,
+        "*" | "[]" => record_pointer,
+        _ => false,
+    }
+}
 
 /// The declared record-pointer classes of one function body.
 #[derive(Clone, Debug, Default)]
@@ -286,6 +317,45 @@ mod tests {
             targets: &binding.0,
             unknown: binding.1,
             may_be_null: binding.2,
+        }
+    }
+
+    #[test]
+    fn the_shared_access_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/record_access_obligation.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "access",
+            |row| {
+                let step = match row.str("step") {
+                    "arrow" => "->",
+                    "star" => "*",
+                    "element" => "[]",
+                    "dot" => ".",
+                    other => panic!("unknown step `{other}`"),
+                };
+                carries_obligation(step, row.bool("record_pointer"))
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        harness.finish();
+    }
+
+    #[test]
+    fn a_pointer_to_one_record_is_recognised() {
+        for (ty, expected) in [
+            ("struct s *", true),
+            ("const struct s *const", true),
+            ("union u *", true),
+            ("struct s **", false),
+            ("struct s *[4]", false),
+            ("struct s (*)[4]", false),
+            ("struct s", false),
+            ("int *", false),
+        ] {
+            assert_eq!(points_to_record(ty), expected, "{ty}");
         }
     }
 
