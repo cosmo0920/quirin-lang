@@ -151,3 +151,21 @@ and `DECLARED-MEMBER-STORE-UNNAMED-RECORD` are precision. `GROUPED-READ-INFERS-N
   callee that fills the record and a write through another type are not read."
 
 `full_conformance` stays false.
+
+## 9. Gate
+
+`scripts/gate_scope.py --base 421063b13` ran once, on `5183dfc05`; the commit
+after it adds this section only.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| lean | 0 | 768 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 886 units; 13,031 passed, 0 failed, 28 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+Also run: Clippy 1.100.0 on `qcore-core`, `qcore-c-gateway` and
+`quirin-source-analysis`, all targets, host and `x86_64-pc-windows-msvc`, both
+exit 0; the LLP64 fixture scan, 0 counted. No Windows or macOS test was run, and
+the provider gate was not in the card's scope.
