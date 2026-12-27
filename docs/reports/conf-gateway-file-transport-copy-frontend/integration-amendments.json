@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
   "base": "93f777dc8",
-  "measured_tip": "057251635",
+  "measured_tip": "85bd92fe4",
   "increment_paragraph": "**CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND** (2026-12-27; base `93f777dc8`, discharges the follow-up of the same name; rule 11ab amended; [report](../../reports/conf-gateway-file-transport-copy-frontend/README.md)). A declared unit whose `__builtin_FILE`/`__builtin_FILE_NAME` occurrences are all presumed in one file, but which the prefix map cannot answer (a header's, a `#line` rename's, both builtins against a directory part, an unportable last component), is now answered: its frontend phases read a copy of the same `-E -P` bytes that Clang opens as the presumed file, from a private directory or through `-remap-file` (`legacy_c::frontend_copy`, `Decision::AnsweredByCopy`). The admission binds the text by digest, and a launch over any other text naming the builtin refuses. `escape_levels` keeps a climbing presumed path inside the private directory. `QCore.SourceLocationBuiltins` gains `copied_answered_agrees_with_direct`, `several_presumed_files_are_refused` and `the_walk_stays_inside_the_root`, bound by 55 vector rows. The audit's rebuilt bounds/null/loop-measure and data-only views also stop answering `<stdin>` for map-admitted units. Units the map answers keep standard input and their arguments; the pinned sources hold no occurrence, so no row moves.",
   "status_edits": [],
   "profiles": [],
