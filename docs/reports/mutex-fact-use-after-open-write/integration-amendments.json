@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MUTEX-FACT-USE-AFTER-OPEN-WRITE",
+ "base": "906a40933",
+ "measured_tip": "9c8586326",
+ "increment_paragraph": "**MUTEX-FACT-USE-AFTER-OPEN-WRITE** (2026-12-27; base `906a40933`, row R03; [report](../../reports/mutex-fact-use-after-open-write/README.md)). A guard-scoped fact could be used after its payload was overwritten in the same open region. A write, and a growth, now ends every fact whose footprint it overlaps at once, and a later use is refused at `Q616`; a fact asserted after the write is usable until the next write or the `close`. `QCore.Concurrency.MutexInvariant.no_fact_is_used_after_a_write` is new, and the route agrees with the Lean lowering on 994 vectors. Three generated programs move from accepted to refused, no tracked source does, and no emitted C changes. The rule for FUNCTION-NAME-TAIL-IS-DISCARDED is written and held, because a pinned golden source relies on the skip.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-FACT-USE-AFTER-OPEN-WRITE",
+   "operation": "retire",
+   "why": "DISCHARGED. A write through the guard, or a growth, ends every overlapping fact at once in the Rust checker and in the Lean model; the later use is Q616. A fact asserted after the write lasts until the next write or the close. Spec L16.3 states it.",
+   "source": "docs/reports/mutex-fact-use-after-open-write/README.md"
+  },
+  {
+   "id": "FUNCTION-NAME-TAIL-IS-DISCARDED",
+   "operation": "append",
+   "text": "HELD 2026-12-27: the rule, its Lean model QCore.DeclarationHead, 291 vectors and tests are finished in 9dbda6156 and taken back by 73e825adf, because the pinned GOLDEN of crates/qcore-frontend/tests/unit/frontend.rs declares `fn work[file_count: Idx<Count<File>>](...)`, which parses only through the skip. No tracked source or contract relies on it. The same skip follows the names of error types, resource types, type aliases, constants and verifier scopes, and the held rule covers them. NEXT: decide whether the golden drops the binder, then revert 73e825adf.",
+   "source": "docs/reports/mutex-fact-use-after-open-write/README.md"
+  },
+  {
+   "id": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
+   "operation": "register",
+   "title": "Stray tokens inside some declarations and before an if condition are dropped",
+   "text": "Row R07. Measured with quirin check at 906a40933, each beside a valid main, all accepted: `const C: i32 7 7 = 0;`, `const C: i32 = 0 7 7;`, `type R = 7 7 fn;`, `error E { A 7 7; }`, `resource type R { repr = i32; 7 7 footprint = x; destructor = d; }` and `if 7 7 (true) { ... }`. FUNCTION-NAME-TAIL-IS-DISCARDED covers only the token after a declared name. DISCHARGE: each form is read to its end by one reader and any other token is refused at its own span, with a census of tracked sources and controls.",
+   "source": "docs/reports/mutex-fact-use-after-open-write/README.md",
+   "recorded_by": "MUTEX-FACT-USE-AFTER-OPEN-WRITE"
+  }
+ ],
+ "profiles": []
+}

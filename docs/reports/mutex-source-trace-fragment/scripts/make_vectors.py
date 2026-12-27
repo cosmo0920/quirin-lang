@@ -16,7 +16,8 @@
 """Generate crates/qcore-core/tests/vectors/source_mutex_trace.vectors.json.
 
 Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-RAISE-CONTINUES-THE-TRACE and
-MUTEX-SOURCE-TRACE-WIDER-FRAGMENT. The rows are programs of the fragment
+MUTEX-SOURCE-TRACE-WIDER-FRAGMENT; MUTEX-FACT-USE-AFTER-OPEN-WRITE ends a fact at a
+write. The rows are programs of the fragment
 `QCore.SourceMutexTrace.Program`; `expected` is this script's own transcription
 of `lower`. Neither side trusts it: `proof/QCore/Vectors/SourceMutexTraceVectors.lean`
 decides every row against the Lean `lower`, and
@@ -120,7 +121,7 @@ class Lowering:
             if op == "touch":
                 cell = self.resolve(act[1], reach)
                 self.ok &= act[1] == own and region is not None
-                wrote = True
+                wrote, known = True, set()
                 self.trace.append(("access", task, cell, "write", ("some", guard)))
             elif op == "borrow":
                 if act[1] in bound:
@@ -300,7 +301,8 @@ def random_section(rng, mutex, own, facts):
             region, wrote = None, False
         elif move != read(own) and move[0] != "useFact" and region is not None:
             region = False
-            wrote = wrote or move == write(own)
+            if move == write(own):
+                wrote, known = True, set()
     if region is not None:
         body.append(rng.choice([CLOSE, UNCHANGED]) if region else CLOSE)
         # Only a drop may follow.
@@ -582,6 +584,18 @@ def main():
         ("fact_ends_at_a_written_close", [*fact, own(known, OPEN, write(1), CLOSE, use)]),
         ("fact_used_after_a_write_in_the_open_region",
          [*fact, own(known, OPEN, write(1), use, CLOSE)]),
+        ("fact_reasserted_after_a_write_in_the_open_region",
+         [*fact, own(known, OPEN, write(1), known, use, CLOSE)]),
+        ("fact_used_after_a_second_write",
+         [*fact, own(OPEN, write(1), known, write(1), use, CLOSE)]),
+        ("fact_used_between_the_open_and_the_write",
+         [*fact, own(known, OPEN, use, write(1), CLOSE)]),
+        ("fact_not_reasserted_beside_one_that_is",
+         [*fact, ("fact", 1), own(known, ("assertFact", 2), OPEN, write(1), known, use,
+                                  ("useFact", 2), CLOSE)]),
+        ("fact_about_another_payload_survives_a_write",
+         [*two, ("fact", 1), own(known, use), own(OPEN, write(2), CLOSE, mutex=2),
+          own(known, use)]),
         ("fact_asserted_after_a_write_ends_at_the_close",
          [*fact, own(OPEN, write(1), known, CLOSE, use)]),
         ("fact_reasserted_after_a_written_close",

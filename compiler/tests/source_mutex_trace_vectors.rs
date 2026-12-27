@@ -380,7 +380,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         accepted + refused + unlowered + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((accepted, refused, unlowered), (214, 393, 382));
+    assert_eq!((accepted, refused, unlowered), (216, 396, 382));
     assert_eq!(unrouted, 2);
     assert_eq!(codes, LOWERING_REFUSALS.map(str::to_owned).into());
 }

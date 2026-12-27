@@ -169,7 +169,7 @@ def denotes (facts : List FactName) (f : Nat) : Option FactName :=
 /-- What the lowering knows inside a section. `region` is `none` while the
 invariant is closed, and otherwise says whether every statement since `open` was
 a read or a fact use. `wrote` says whether a write was since `open`, and
-`established` which facts this section asserted and no close has ended. -/
+`established` which facts this section asserted and no write or close has ended. -/
 structure Section where
   region : Option Bool
   wrote : Bool
@@ -185,7 +185,8 @@ structure Section where
 the region. -/
 def Section.spoil (σ : Section) : Section := { σ with region := σ.region.map fun _ => false }
 
-/-- Closing the region ends the established facts if the region was written. -/
+/-- Closing the region ends the established facts if the region was written: the
+ones asserted since the last write. -/
 def Section.shut (σ : Section) : Section :=
   { σ with region := none, wrote := false
            established := if σ.wrote then [] else σ.established }
@@ -214,7 +215,7 @@ def lowerAct (names : Names) (task : TaskId) (mutex : MutexId) (guard : GuardId)
       (names.resolve r).map fun f => (σ, .access task f .read (some guard))
   | .touch r .write =>
       (names.resolve r).map fun f =>
-        ({ σ.spoil with wrote := true }, .access task f .write (some guard))
+        ({ σ.spoil with wrote := true, established := [] }, .access task f .write (some guard))
   | .borrow x r =>
       if x ∈ σ.bound then none
       else (names.resolve r).map fun f =>
@@ -753,8 +754,8 @@ private theorem act_step {names : Names} (w : Wired names.sizes names.payloads n
           simp only [step, canAccessGuarded, sat]
           simp [hphase, hr]
         | some b =>
-          refine ⟨fun _ => ⟨phase, borrows, facts, true, ⟨spoiled, rfl,
-            by simp [Section.spoil, hr], hborrows, hbelow, hdistinct, hminted, hdenoted,
+          refine ⟨fun _ => ⟨phase, borrows, [], true, ⟨spoiled, rfl,
+            by simp [Section.spoil, hr], hborrows, hbelow, hdistinct, by simp, by simp,
             hnamed⟩, ?_⟩, by simp [admits, only, hr]⟩
           simp only [step, canAccessGuarded, act, sat, msat]
           simp only [hp, cover]
@@ -1972,17 +1973,20 @@ theorem entry_continues_after_a_worker_raises :
        .lock 0 1 2, .unlock 0 2, .destroyMutex 0 1, .destroy 0 1]⟩ := by
   decide
 
-/-- A fact lasts until its section ends or a written region closes, whichever is
-first. A write inside an open region does not end it before the close. -/
+/-- A fact lasts until its payload is written, a written region closes, or its
+section ends, whichever is first. One asserted after a write is usable until the
+next write or the close. -/
 theorem fact_lifetimes :
     ([[.assertFact 1, .openRegion, .touch 1 .read, .closeUnchanged, .useFact 1],
       [.assertFact 1, .openRegion, .touch 1 .read, .closeRegion, .useFact 1],
-      [.assertFact 1, .openRegion, .touch 1 .write, .useFact 1, .closeRegion],
+      [.openRegion, .touch 1 .write, .assertFact 1, .useFact 1, .closeRegion],
       [.openRegion, .touch 1 .write, .closeRegion, .assertFact 1, .useFact 1]] :
         List (List Act)).all
       (fun acts => (lower ⟨[.payload 4, .mutex 1, .fact 1, .own (.locked 1 acts false)]⟩).map
         Lowered.accepted == some true) = true ∧
     ([[.useFact 1],
+      [.assertFact 1, .openRegion, .touch 1 .write, .useFact 1, .closeRegion],
+      [.openRegion, .touch 1 .write, .assertFact 1, .touch 1 .write, .useFact 1, .closeRegion],
       [.assertFact 1, .openRegion, .touch 1 .write, .closeRegion, .useFact 1],
       [.openRegion, .touch 1 .write, .assertFact 1, .closeRegion, .useFact 1]] :
         List (List Act)).all

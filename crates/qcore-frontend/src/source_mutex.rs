@@ -84,8 +84,9 @@
 //! * `let f = fact r;` declares a refinement fact, `assert f with g;`
 //!   establishes it under one guard and `use f;` relies on it. Each assertion
 //!   mints a fresh model identity, so relying on a fact after its guard was
-//!   released is the core's `StaleProtectedFact` (`Q616`), and relying on one
-//!   never asserted is `UnknownFact`.
+//!   released, or after its resource was written, is the core's
+//!   `StaleProtectedFact` (`Q616`), and relying on one never asserted is
+//!   `UnknownFact`.
 //! * a nested `thread scope c { … }` is one child task, created where the block
 //!   opens and joined where it closes. The child receives no share and no
 //!   custody: every access it makes is either mutex-mediated or refused. A
