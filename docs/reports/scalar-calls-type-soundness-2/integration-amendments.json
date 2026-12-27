@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
   "base": "93f777dc8",
-  "measured_tip": "f2f912fbc",
+  "measured_tip": "05d0b8210",
   "increment_paragraph": "**Type soundness with errors, records and recursion (SCALAR-CALLS-TYPE-SOUNDNESS, second slice).** [The report](../../reports/scalar-calls-type-soundness-2/README.md) covers row R04. The Lean checker, evaluator and soundness theorem for `source.scalar-calls.v1` now also cover `throws<ArithmeticError>` with `?`, `match` and `raise`, records with field reads and writes under the `mut` row, and recursion. An accepted program is never stuck, an undeclared error cannot leave a function, and a library the budget and measure rules admit never reaches the nesting bound. The Rust checker, evaluator and admission are compared with these definitions on 973 more programs. That correspondence is tested, not proved. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [

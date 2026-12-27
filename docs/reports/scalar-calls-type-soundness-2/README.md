@@ -156,4 +156,20 @@ Likely to conflict: `proof/QCore.lean` and `docs/reports/INDEX.md`. Regenerate t
 
 ## Gate
 
-GATETABLE
+Scoped gate at `05d0b8210` against base `93f777dc8`. The commit after it changes
+only this section and the amendments' `measured_tip`. Logs are private, under
+`private/gate/`, `private/gate.log`, `private/clippy.log` and `private/winclippy.log`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits | 0 | 756 audits; this card adds 2 |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 12898 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `qcore-compiler` Clippy with 1.100.0, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+
+Not run: the native C of any vector program, the LLP64 fixture scan (no C fixture
+was added), the full Fluent Bit audit, and the full or landing gate.
