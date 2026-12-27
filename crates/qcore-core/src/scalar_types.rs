@@ -93,6 +93,9 @@ pub enum PointerWidth {
 }
 
 impl PointerWidth {
+    /// Every width a target can record.
+    pub const ALL: [Self; 2] = [Self::W32, Self::W64];
+
     pub fn bits(self) -> u32 {
         match self {
             Self::W32 => 32,
@@ -272,12 +275,22 @@ impl ScalarType {
         if self == Self::Bool {
             return Ok((0, 1));
         }
-        let bits = self.bits(target)?;
-        Ok(if self.is_signed() {
+        Ok(self.range_of_bits(self.bits(target)?))
+    }
+
+    /// The range `isize` or `usize` has under a target of this width, for a
+    /// check that must hold with no target recorded.
+    pub fn target_width_range(self, width: PointerWidth) -> (i128, i128) {
+        debug_assert!(self.is_target_width());
+        self.range_of_bits(width.bits())
+    }
+
+    fn range_of_bits(self, bits: u32) -> (i128, i128) {
+        if self.is_signed() {
             (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1)
         } else {
             (0, (1i128 << bits) - 1)
-        })
+        }
     }
 
     /// Whether `value` is a value of the type: a number in its range, or — for

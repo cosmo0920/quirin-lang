@@ -1208,8 +1208,9 @@ fn every_integer_site_decides_as_the_lean_reader() {
 }
 
 /// The rows the `wide` ones do not cover, at both extern argument sites: a `bool`
-/// parameter, and every type with no recorded target, where `isize`/`usize` have
-/// no range and take what an `i64` holds.
+/// parameter, and every type with no recorded target, where an `isize`/`usize`
+/// literal must be a value at both 32 and 64 bits (card
+/// `SOURCE-WRONG-ACCEPTANCES`).
 #[test]
 fn extern_arguments_decide_as_the_lean_reader_with_and_without_a_target() {
     let file = vectors();
@@ -1257,7 +1258,54 @@ fn extern_arguments_decide_as_the_lean_reader_with_and_without_a_target() {
             }
         }
     }
-    assert_eq!(rows, 2 * (11 + 2) * 4);
+    // Four rows a type and target, and ten for `isize` and `usize` with none.
+    assert_eq!(rows, 2 * ((9 + 2) * 4 + 2 * 10));
+}
+
+/// Why an `isize`/`usize` literal is refused with no recorded target: it is no
+/// value at any width, or it needs the width to be known.
+#[test]
+fn a_target_width_argument_without_a_target_says_what_is_missing() {
+    for (ty, text, reason) in [
+        (ScalarType::Usize, "8", None),
+        (ScalarType::Usize, "4294967295", None),
+        (ScalarType::Isize, "-5", None),
+        (
+            ScalarType::Usize,
+            "-5",
+            Some("`-5` is not a value of `usize`"),
+        ),
+        (
+            ScalarType::Usize,
+            "18446744073709551616",
+            Some("`18446744073709551616` is not a value of `usize`"),
+        ),
+        (ScalarType::Usize, "4294967296", Some("recorded target")),
+        (ScalarType::Isize, "2147483648", Some("recorded target")),
+    ] {
+        for source in [
+            extern_program(ty, &format!("    q_expect_{ty}({text});\n")),
+            error_arm_program(ty, text),
+        ] {
+            let compiled = compile_files_for_target(
+                &[SourceFile::new("r07_no_target.qr", source.as_str())],
+                &extern_options(),
+                None,
+            );
+            match (reason, compiled) {
+                (None, Ok(module)) => {
+                    assert!(module.c_source.unwrap().contains(text), "{ty} {text}");
+                }
+                (Some(reason), Err(errors)) => assert!(
+                    errors
+                        .iter()
+                        .any(|error| error.code == "Q024" && error.message.contains(reason)),
+                    "{ty} {text}: {errors:?}"
+                ),
+                (_, compiled) => panic!("{ty} {text}: admitted: {}", compiled.is_ok()),
+            }
+        }
+    }
 }
 
 /// A bound scalar is passed at its own type only, in a call and in an error

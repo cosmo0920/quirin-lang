@@ -584,10 +584,6 @@ def externArgumentVectors : List ((Option ScalarTypes.Width) × ScalarTypes.Ty �
   , (.none, .i64, "9223372036854775807", .some 9223372036854775807)
   , (.none, .i64, "-9223372036854775809", .none)
   , (.none, .i64, "9223372036854775808", .none)
-  , (.none, .isize, "-9223372036854775808", .some (-9223372036854775808))
-  , (.none, .isize, "9223372036854775807", .some 9223372036854775807)
-  , (.none, .isize, "-9223372036854775809", .none)
-  , (.none, .isize, "9223372036854775808", .none)
   , (.none, .u8, "0", .some 0)
   , (.none, .u8, "255", .some 255)
   , (.none, .u8, "-1", .none)
@@ -604,17 +600,33 @@ def externArgumentVectors : List ((Option ScalarTypes.Width) × ScalarTypes.Ty �
   , (.none, .u64, "18446744073709551615", .some 18446744073709551615)
   , (.none, .u64, "-1", .none)
   , (.none, .u64, "18446744073709551616", .none)
-  , (.none, .usize, "-9223372036854775808", .some (-9223372036854775808))
-  , (.none, .usize, "9223372036854775807", .some 9223372036854775807)
-  , (.none, .usize, "-9223372036854775809", .none)
-  , (.none, .usize, "9223372036854775808", .none)
+  , (.none, .isize, "-2147483648", .some (-2147483648))
+  , (.none, .isize, "2147483647", .some 2147483647)
+  , (.none, .isize, "-2147483649", .none)
+  , (.none, .isize, "2147483648", .none)
+  , (.none, .isize, "8", .some 8)
+  , (.none, .isize, "-5", .some (-5))
+  , (.none, .isize, "9223372036854775807", .none)
+  , (.none, .isize, "-9223372036854775808", .none)
+  , (.none, .isize, "9223372036854775808", .none)
+  , (.none, .isize, "-9223372036854775809", .none)
+  , (.none, .usize, "0", .some 0)
+  , (.none, .usize, "4294967295", .some 4294967295)
+  , (.none, .usize, "-1", .none)
+  , (.none, .usize, "4294967296", .none)
+  , (.none, .usize, "8", .some 8)
+  , (.none, .usize, "-5", .none)
+  , (.none, .usize, "18446744073709551615", .none)
+  , (.none, .usize, "0", .some 0)
+  , (.none, .usize, "18446744073709551616", .none)
+  , (.none, .usize, "-1", .none)
   ]
 
 theorem extern_argument_vectors_hold :
     externArgumentVectors.all (fun (a0, a1, a2, expected) => externArgumentAt a0 a1 a2 == expected) = true := by
   decide
 
-theorem extern_argument_vectors_count : externArgumentVectors.length = 52 := by decide
+theorem extern_argument_vectors_count : externArgumentVectors.length = 64 := by decide
 
 def malformedVectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .i64, "", .none)

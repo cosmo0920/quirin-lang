@@ -473,13 +473,13 @@ theorem wide_reader_extrema {w : Width} {ty : Ty} {lo hi : Int} (integer : ty �
 
 /-- `ValueTyping::integer_argument` over the `i128` reader: one literal at a
 declared `source.extern-call.v1` parameter, in a call or an error-arm
-disposition. `bool` takes `0` and `1`. Without a recorded target `isize` and
-`usize` have no range, and the literal is passed on within `i64`. -/
+disposition. `bool` takes `0` and `1`. Without a recorded target a literal must
+be a value of the type at both widths a target can record. -/
 def externArgumentAt (t : Option Width) (ty : Ty) (text : String) : Option Int :=
   (Reader.wide.carrier.read text.toList).bind fun v =>
-    if ty.range t = none then
-      if -9223372036854775808 ≤ v ∧ v ≤ 9223372036854775807 then some v else none
-    else narrow t ty v
+    match t with
+    | some w => narrow (some w) ty v
+    | none => if fits (some .w32) ty v && fits (some .w64) ty v then some v else none
 
 /-- **The extern argument reader is the range rule**: at every parameter type,
 `bool` included, under either recorded width, a literal is accepted exactly when
@@ -487,9 +487,8 @@ it spells a value of the type. -/
 theorem extern_argument_is_the_range_rule {w : Width} {ty : Ty} {text : String} {v : Int} :
     externArgumentAt (some w) ty text = some v ↔
       Denotes text.toList v ∧ fits (some w) ty v = true := by
-  have hr : ty.range (some w) ≠ none := by cases ty <;> simp [Ty.range]
   unfold externArgumentAt
-  simp only [hr, ite_false, Option.bind_eq_some_iff, carrier_read_iff]
+  simp only [Option.bind_eq_some_iff, carrier_read_iff]
   constructor
   · rintro ⟨n, ⟨hd, _⟩, hn⟩
     obtain ⟨hf, rfl⟩ := narrow_sound hn
@@ -513,26 +512,45 @@ theorem extern_argument_extrema {w : Width} {ty : Ty} {lo hi : Int} (integer : t
   simp only [extern_argument_is_the_wide_reader integer]
   exact wide_reader_extrema integer range
 
-/-- With no recorded target an `isize`/`usize` argument is not range-checked: it
-is a literal some `i64` holds. No range rule is claimed there. -/
-theorem extern_argument_without_target {ty : Ty} {text : String} {v : Int}
-    (unknown : ty.range none = none) :
+/-- **With no recorded target** a literal is accepted exactly when it spells a
+value of the type at 32 bits and at 64 bits. -/
+theorem extern_argument_without_target {ty : Ty} {text : String} {v : Int} :
     externArgumentAt none ty text = some v ↔
-      Denotes text.toList v ∧ -9223372036854775808 ≤ v ∧ v ≤ 9223372036854775807 := by
+      Denotes text.toList v ∧ fits (some .w32) ty v = true ∧ fits (some .w64) ty v = true := by
   unfold externArgumentAt
-  simp only [unknown, ite_true, Option.bind_eq_some_iff, carrier_read_iff]
+  simp only [Option.bind_eq_some_iff, carrier_read_iff, Option.ite_none_right_eq_some,
+    Bool.and_eq_true, Option.some.injEq]
   constructor
-  · rintro ⟨n, ⟨hd, _⟩, hn⟩
-    split at hn
-    · rename_i hb
-      simp only [Option.some.injEq] at hn
-      subst hn
-      exact ⟨hd, hb⟩
-    · contradiction
-  · rintro ⟨hd, hb⟩
-    refine ⟨v, ⟨hd, ?_⟩, by simp [hb]⟩
-    simp only [Carrier.holds, Reader.carrier]
-    omega
+  · rintro ⟨n, ⟨hd, _⟩, hf, rfl⟩
+    exact ⟨hd, hf⟩
+  · rintro ⟨hd, hf⟩
+    exact ⟨v, ⟨hd, wide_covers_every_type _ _ v hf.1⟩, hf, rfl⟩
+
+/-- So an argument admitted without a target is the same argument under every
+target that could be recorded, and nothing else is admitted. -/
+theorem extern_argument_without_target_is_every_target {ty : Ty} {text : String} {v : Int} :
+    externArgumentAt none ty text = some v ↔ ∀ w, externArgumentAt (some w) ty text = some v := by
+  rw [extern_argument_without_target]
+  simp only [extern_argument_is_the_range_rule]
+  constructor
+  · rintro ⟨hd, h32, h64⟩ w
+    cases w
+    · exact ⟨hd, h32⟩
+    · exact ⟨hd, h64⟩
+  · intro h
+    exact ⟨(h .w32).1, (h .w32).2, (h .w64).2⟩
+
+/-- A 32-bit value is a 64-bit value, so this is the 32-bit rule. -/
+theorem extern_argument_without_target_is_the_32_bit_rule (ty : Ty) (text : String) :
+    externArgumentAt none ty text = externArgumentAt (some .w32) ty text :=
+  Option.ext fun v => by
+    rw [extern_argument_without_target, extern_argument_is_the_range_rule]
+    refine ⟨fun h => ⟨h.1, h.2.1⟩, fun h => ⟨h.1, h.2, ?_⟩⟩
+    obtain ⟨lo, hi, hr, hl, hh⟩ := fits_bounds h.2
+    cases ty <;> simp only [Ty.range, Option.map_some, signedRange, unsignedRange,
+      Option.some.injEq, Prod.mk.injEq] at hr <;>
+      simp only [fits, Ty.range, Option.map_some, signedRange, unsignedRange, Bool.and_eq_true,
+        decide_eq_true_eq] <;> omega
 
 /-- Without a recorded target no `isize`/`usize` literal is read at all. -/
 theorem no_target_no_literal (k : Carrier) (text : String) :
