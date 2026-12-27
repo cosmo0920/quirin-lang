@@ -215,6 +215,66 @@ fn the_fold_demotes_exactly_the_rows_that_read_an_open_state() {
     }
 }
 
+/// The configured routes project a prepared unit, through another entry: its
+/// rows publish the same reads.
+#[test]
+fn a_prepared_unit_publishes_the_same_reads() {
+    use crate::compile_db::{CompileEntry, EffectiveInput, compile_task_identity};
+    use qcore_c_gateway::ClangIdentity;
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+    if !super::tests::clang_available() {
+        return;
+    }
+    let source = "void handed(void) { struct op *o = c_op_new(2); c_free(o); }\n\
+         void direct(void) { struct op *o = c_op_new(2); c_op_destroy(o); }\n\
+         void arm(int n) { struct item *it; struct op *o; it = c_item_new(n); \
+         if (!it) { return; } o = c_op_new(1); o->payload = it; c_op_destroy(o); }";
+    let plain = projected(source, OPENS_NOTHING);
+    let text = format!("{PRELUDE}{source}\n");
+    let unit = C11TranslationUnit {
+        source: &text,
+        ..Default::default()
+    };
+    let compiler = ClangIdentity::capture().expect("a compiler");
+    let root = std::env::temp_dir();
+    let entry = CompileEntry {
+        directory: root.clone(),
+        command: format!("\"{}\" -std=c11 -c unit.c", compiler.program()),
+        file: root.join("unit.c"),
+    };
+    let prepared = prepare_translation_unit(&unit);
+    let input = EffectiveInput::Accepted(prepared.preprocessed_source().expect("preprocesses"));
+    let identity = compile_task_identity(&entry, &unit, input, &compiler, BTreeMap::new())
+        .expect("an identity");
+    let mut configured = crate::report::AuditReport::new("test");
+    crate::projection::project_prepared_unit_into(
+        "l",
+        "a.c",
+        &prepared,
+        &environment(),
+        crate::projection::PreparedAuditCertificateContext {
+            compile_task_identity: &identity,
+            source_profile_sha256: &"0".repeat(64),
+        },
+        &mut configured,
+        &mut crate::projection::AuditCounts::default(),
+        &mut String::new(),
+    )
+    .expect("projects");
+    for (name, reads) in [("handed", 0), ("direct", 1), ("arm", 1)] {
+        let list = |report| {
+            function(report, name)["contract_dependencies"]
+                [crate::contract_dependencies::STATE_READS_KEY]
+                .clone()
+        };
+        assert_eq!(list(&configured), list(&plain), "{name}");
+        assert!(
+            list(&configured).as_array().unwrap().len() >= reads,
+            "{name}"
+        );
+    }
+}
+
 /// A discriminant read stands only while no other unit's flag or rewrite
 /// takes it to a value the row did not decide over; a row that read no
 /// discriminant is unaffected.

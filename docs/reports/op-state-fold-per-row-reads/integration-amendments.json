@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "OP-STATE-FOLD-PER-ROW-READS",
+ "base": "93f777dc8",
+ "measured_tip": "f0907a842",
+ "increment_paragraph": "**OP-STATE-FOLD-PER-ROW-READS** (2026-12-27; base `93f777dc8`, discharges the follow-up of the same name; gateway rule 14e amended; [report](../../reports/op-state-fold-per-row-reads/README.md)). Each unit records, per row, the constructor-stated states its derivation read (`contract_dependencies.state_reads`), and the run fold demotes only the rows that read a member the run does not keep; a missing or unreadable list reads every state. A discriminant's read carries the values it was decided over, and the fold now demotes it when another unit's rewrite or flag leaves them, a wrong `Safe` at the base on a fixture. `QCore.ConstructedStateReads` adds 16 audits. Over five librdkafka units three rows go from `Unknown` to `Safe`, read by hand: `rd_kafka_broker_wakeup`, `rd_kafka_broker_schedule_connection` and `rd_kafka_broker_start_reauth_cb`.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OP-STATE-FOLD-PER-ROW-READS",
+   "operation": "retire",
+   "why": "DISCHARGED. Each row publishes the constructor-stated states its derivation read, by declaration and member, and rule 14e's fold demotes exactly the rows that read a member the run does not keep (a missing list reads every state), or a discriminant the run takes outside the values the row decided over. QCore.ConstructedStateReads states that a row reading no state is unaffected. Measured over five librdkafka units at Fluent Bit 1a9b0d532: rd_kafka_broker_wakeup, rd_kafka_broker_schedule_connection and rd_kafka_broker_start_reauth_cb go from Unknown to Safe, no other verdict moves.",
+   "source": "docs/reports/op-state-fold-per-row-reads/README.md"
+  },
+  {
+   "id": "MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS",
+   "operation": "register",
+   "title": "A unit that is not linked and not analysed opens every constructor-stated member of the run",
+   "text": "Under --monkey-linked, lib/monkey/tls/tls_stub.c is not compiled into fluent-bit and is accounted for, not analysed. It records no member facts, so rule 14e's fold reports every stated member as not kept (an analysed unit recorded no facts), rd_kafka_op_s.rko_op_cb and rd_kafka_op_s.rko_type included, and demotes every row that reads one; rule 12n's member closure counts the same unit as one without facts. Measured over five librdkafka units at Fluent Bit 1a9b0d532; no row of them reads a state. Sound and conservative. DISCHARGE: decide, with a stated premise, whether a unit the linked configuration does not compile is outside the run's stores, and measure the rows that move.",
+   "source": "docs/reports/op-state-fold-per-row-reads/README.md",
+   "recorded_by": "OP-STATE-FOLD-PER-ROW-READS"
+  }
+ ]
+}

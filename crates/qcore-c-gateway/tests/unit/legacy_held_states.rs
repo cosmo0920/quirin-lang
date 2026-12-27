@@ -226,6 +226,18 @@ fn a_read_is_recorded_and_a_miss_or_a_silent_method_is_not() {
         record.functions["f"].state_reads,
         read_of(Some("op.type"), None)
     );
+    let record = recorded(|| {
+        let stable = Stable::default();
+        assert!(
+            held()
+                .read_discriminant("f", 7, "op.payload", &stable, 256)
+                .is_none()
+        );
+    });
+    assert_eq!(
+        record.functions["f"].state_reads,
+        read_of(Some("op.payload"), None)
+    );
     // An owned member is a read of every member its declaration states.
     let record = recorded(|| {
         assert!(held().take_owned_member("f", &BTreeSet::from([7]), "payload"));

@@ -1,0 +1,17 @@
+base 864 {'Pending': 4, 'Safe': 210, 'Unknown': 644, 'Unsafe': 6}
+tip 864 {'Pending': 4, 'Safe': 213, 'Unknown': 641, 'Unsafe': 6}
+
+lib/librdkafka-2.15.0/src/rdkafka_broker.c::rd_kafka_broker_schedule_connection: Unknown -> Safe
+  - {"category": "unsupported", "description": "call to `rd_kafka_op_new0`: the run's stores into `rd_kafka_op_s.rko_op_cb` do not keep the stated result state (constructed-state-open)", "line": 0, "origin": null}
+  reads []
+
+lib/librdkafka-2.15.0/src/rdkafka_broker.c::rd_kafka_broker_start_reauth_cb: Unknown -> Safe
+  - {"category": "unsupported", "description": "call to `rd_kafka_op_new0`: the run's stores into `rd_kafka_op_s.rko_op_cb` do not keep the stated result state (constructed-state-open)", "line": 0, "origin": null}
+  reads []
+
+lib/librdkafka-2.15.0/src/rdkafka_broker.c::rd_kafka_broker_wakeup: Unknown -> Safe
+  - {"category": "unsupported", "description": "call to `rd_kafka_op_new0`: the run's stores into `rd_kafka_op_s.rko_op_cb` do not keep the stated result state (constructed-state-open)", "line": 0, "origin": null}
+  reads []
+
+rows naming a stated member 53, with reads 0, without a list 0
+null
