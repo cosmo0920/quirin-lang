@@ -29,7 +29,7 @@ use qcore_compiler::{
 use qcore_contract::contract_loader::{PublishedModuleRef, load_published_resource_contracts};
 use qcore_contract::load_path_manifest::{LoadPathManifest, load_contract_load_path_manifest};
 
-const USAGE: &str = "quirin 0.1.0 — the Quirin language driver\n\nUsage:\n  quirin check [--contracts FILE.qv]... [--entry NAME] [--plugins CONFIG] [--native-library MANIFEST]... [--recorded-target FILE] FILE...\n  quirin check --contract-load-path MANIFEST FILE.qv\n  quirin emit [--contracts FILE.qv]... [--entry NAME] [--plugins CONFIG] [--native-library MANIFEST]... [--recorded-target FILE] [-o FILE] FILE...\n  quirin qrlib generate --library NAME --version V --linkage static|dynamic --artifact REF [--header REF]\n      --contracts FILE.qv... --recorded-target FILE --unwinding abort --allocator-custody closed\n      --thread-posture single_caller [--os-build BUILD] [--runtime-dir DIR] -o OUT.qrlib\n  quirin qrlib check STORED.qrlib (the generate flags, without -o)\n  quirin build --recorded-target FILE --contracts FILE.qv... --native-library M.qrlib... [--entry NAME]\n      [--runtime-dir DIR] -o EXE FILE...\n  A .qrlib is generated from the artifact on every build; REF resolves against the manifest's\n  directory; check and build refuse a stored manifest the regenerated one differs from.\n  Source modes: module contract; | module library; | module executable;\n  Extensions: .qv contracts; .qr runtime/library; .qrlib native ABI manifests.\n  Legacy .qcore/.qcorelib inputs remain supported with outdated-name warnings.\n  Contract load-path check validates trusted resource-v1 assumptions and published\n  includes; it does not check C bodies or establish a safety verdict.\n  quirin plugins list [--config CONFIG]\n  quirin plugins profile [--config CONFIG]\n  quirin plugins inspect PLUGIN_ID [--config CONFIG]\n  quirin plugins verify PACKAGE_DIR\n  quirin plugins enable PACKAGE_DIR --config CONFIG\n  quirin plugins disable PLUGIN_ID --config CONFIG\n\n  verify/enable read the package without executing it: manifest syntax, path\n  containment, the declared executable digest, and every other declaration\n  against the template embedded in the executable's bytes. That is a snapshot\n  binding, not a signature or an immutable-execution guarantee.\n";
+const USAGE: &str = "quirin 0.1.0 — the Quirin language driver\n\nUsage:\n  quirin check [--contracts FILE.qv]... [--entry NAME] [--plugins CONFIG] [--native-library MANIFEST]... [--recorded-target FILE] [--concurrent-tasks] FILE...\n  quirin check --contract-load-path MANIFEST FILE.qv\n  quirin emit [--contracts FILE.qv]... [--entry NAME] [--plugins CONFIG] [--native-library MANIFEST]... [--recorded-target FILE] [--concurrent-tasks] [-o FILE] FILE...\n  quirin qrlib generate --library NAME --version V --linkage static|dynamic --artifact REF [--header REF]\n      --contracts FILE.qv... --recorded-target FILE --unwinding abort --allocator-custody closed\n      --thread-posture single_caller [--os-build BUILD] [--runtime-dir DIR] -o OUT.qrlib\n  quirin qrlib check STORED.qrlib (the generate flags, without -o)\n  quirin build --recorded-target FILE --contracts FILE.qv... --native-library M.qrlib... [--entry NAME]\n      [--runtime-dir DIR] -o EXE FILE...\n  A .qrlib is generated from the artifact on every build; REF resolves against the manifest's\n  directory; check and build refuse a stored manifest the regenerated one differs from.\n  Source modes: module contract; | module library; | module executable;\n  Extensions: .qv contracts; .qr runtime/library; .qrlib native ABI manifests.\n  Legacy .qcore/.qcorelib inputs remain supported with outdated-name warnings.\n  --concurrent-tasks selects the source.task-mutex.v1 program whose tasks run together;\n  a module that breaks the task-mutex discipline, or has no such program, is refused.\n  Contract load-path check validates trusted resource-v1 assumptions and published\n  includes; it does not check C bodies or establish a safety verdict.\n  quirin plugins list [--config CONFIG]\n  quirin plugins profile [--config CONFIG]\n  quirin plugins inspect PLUGIN_ID [--config CONFIG]\n  quirin plugins verify PACKAGE_DIR\n  quirin plugins enable PACKAGE_DIR --config CONFIG\n  quirin plugins disable PLUGIN_ID --config CONFIG\n\n  verify/enable read the package without executing it: manifest syntax, path\n  containment, the declared executable digest, and every other declaration\n  against the template embedded in the executable's bytes. That is a snapshot\n  binding, not a signature or an immutable-execution guarantee.\n";
 
 fn main() -> ExitCode {
     // Card RULE-SWITCH-ENTRY-POINTS: `quirin` records no gateway rule set.
@@ -78,6 +78,7 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
     let mut contract_paths = Vec::new();
     let mut manifests = Vec::<PathBuf>::new();
     let mut recorded_target = None::<PathBuf>;
+    let mut concurrent_tasks = false;
     let mut inputs = Vec::new();
     let mut index = 1;
     while index < arguments.len() {
@@ -135,6 +136,9 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
                         .ok_or("--recorded-target requires a file path")?,
                 ));
             }
+            // Card `TASK-MUTEX-CONCURRENT-EMISSION-REACH`: refused, never
+            // ignored, for a module that has no such program.
+            "--concurrent-tasks" => concurrent_tasks = true,
             "--entry" => {
                 index += 1;
                 entry = Some(
@@ -167,9 +171,10 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
             || plugins.is_some()
             || !manifests.is_empty()
             || recorded_target.is_some()
+            || concurrent_tasks
         {
             return Err(
-                "--contract-load-path requires exactly one contract input and cannot be combined with --entry, --plugins, --native-library, --contracts or --recorded-target"
+                "--contract-load-path requires exactly one contract input and cannot be combined with --entry, --plugins, --native-library, --contracts, --recorded-target or --concurrent-tasks"
                     .into(),
             );
         }
@@ -297,6 +302,11 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
     } else {
         compile_files_with_filesystem_for_target(&files, &options, target.as_ref())
     };
+    let compiled = if concurrent_tasks {
+        compiled.and_then(qcore_compiler::CompiledModule::with_concurrent_tasks)
+    } else {
+        compiled
+    };
     let module = compiled.map_err(|diagnostics| {
         diagnostics
             .iter()
@@ -343,6 +353,9 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
                 }
                 qcore_compiler::SourceExecutionProfile::CheckedMutexGuardsV1 => {
                     "; checked mutex guards (Linux/macOS/Windows threads)"
+                }
+                qcore_compiler::SourceExecutionProfile::TaskMutexShareV1 if concurrent_tasks => {
+                    "; source.task-mutex.v1: owned buffers shared with workers under a checked mutex; every path certified; the program runs its tasks together and every interleaving of each path is admitted (Linux/macOS/Windows threads)"
                 }
                 qcore_compiler::SourceExecutionProfile::TaskMutexShareV1 => {
                     "; source.task-mutex.v1: owned buffers shared with workers under a checked mutex; every path certified; the program runs the checked order (Linux/macOS/Windows threads)"
@@ -406,6 +419,7 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
                 module.checked.function_count()
             );
         }
+        print_task_coverage(&module);
         print_declared_assumptions(&module);
     } else {
         let source = module.c_source.as_ref().ok_or(
@@ -496,6 +510,18 @@ fn selected_owned_module(
             input.display()
         )
     })
+}
+
+/// The published coverage of a selected concurrent task program, one line for
+/// each path.
+fn print_task_coverage(module: &qcore_compiler::CompiledModule) {
+    let coverage = module
+        .checked
+        .as_task_mutex_share()
+        .and_then(|checked| checked.concurrent.as_ref());
+    for path in coverage.into_iter().flatten() {
+        println!("  coverage of {path}");
+    }
 }
 
 /// Print the declared premises a checked module's result holds relative to

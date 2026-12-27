@@ -2252,6 +2252,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [task-context-contract-bundle](task-context-contract-bundle/README.md) | TASK-CONTEXT-CONTRACT-BUNDLE — task reading and pinned policy data pilot |
 
+| [task-mutex-concurrent-emission-reach](task-mutex-concurrent-emission-reach/README.md) | TASK-MUTEX-CONCURRENT-EMISSION-REACH: the concurrent task-mutex program without a bound, and an option that publishes it |
+
 | [task-route-tsan](task-route-tsan/README.md) | TASK-ROUTE-TSAN — ThreadSanitizer on the checked task route (wave 37) |
 
 | [task-trace-failure-scripts](task-trace-failure-scripts/README.md) | TASK-TRACE-FAILURE-SCRIPTS: the source-to-trace theorem with failing runs |

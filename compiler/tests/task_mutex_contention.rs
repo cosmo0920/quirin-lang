@@ -15,8 +15,9 @@
 //! Card `MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION`: the native
 //! program of `source.task-mutex.v1` without its turn protocol.
 //!
-//! * Its text is emitted only when every interleaving it allows was checked
-//!   (`qcore_core::task_mutex_interleaving`).
+//! * Its text is emitted only when every interleaving it allows is admitted:
+//!   by the enumeration, or, for a module with too many of them, by the
+//!   task-mutex discipline alone (`qcore_core::task_mutex_interleaving`).
 //! * Every run is replayed: the lines it logged are one of those
 //!   interleavings, with the values that interleaving gives.
 //! * On Linux a harness makes one task hold a generation until another has
@@ -24,8 +25,8 @@
 //!   are repeated under ASan/UBSan and ThreadSanitizer.
 //!
 //! A run is an observation of one schedule on one host. What holds of every
-//! interleaving is the enumeration's result, and it is about the checked
-//! events and not about the C text.
+//! interleaving is the result of the enumeration or of the discipline's
+//! theorem, and it is about the checked events and not about the C text.
 
 #[cfg(target_os = "linux")]
 #[path = "../../tests/support/thread_sanitizer.rs"]
@@ -40,8 +41,8 @@ mod task_mutex_native;
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
 use qcore_core::task_mutex_c_emit::{TaskMutexOutcome, TaskMutexProgram};
 use qcore_core::task_mutex_interleaving::{
-    InterleavingRefusal, MAX_INTERLEAVINGS, emit_task_mutex_concurrent_c11, interleavings,
-    realised_interleaving,
+    MAX_INTERLEAVINGS, emit_task_mutex_concurrent_c11, emit_task_mutex_disciplined_c11,
+    interleavings, realised_interleaving,
 };
 use qcore_core::task_mutex_share::{ComposedEvent, check_task_mutex_share};
 use qcore_frontend::source_task_mutex::PathExit;
@@ -69,6 +70,47 @@ fn main() -> unit effects { alloc, throws<AllocError>, throws<SpawnError>, spawn
     }
     drop a;
     return;
+}
+";
+
+/// Five workers of two sections each beside a creator of three, over two
+/// generations: far more interleavings than are enumerated.
+const CROWD: &str = "#import std.concurrency;
+concurrency checked;
+
+fn painter(cell: shared<Buffer>) -> unit {
+    with lock cell as g { open g; read cell with g; write cell with g; close g; }
+    with lock cell as h { read cell with h; }
+}
+
+fn mixer(left: shared<Buffer>, right: shared<Buffer>) -> unit {
+    with lock right as g { read right with g; }
+    with lock left as g { open g; write left with g; close g; }
+}
+
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let a = qcore_buffer_new(7)?;
+    let b = qcore_buffer_new(11)?;
+    let m = mutex guards a;
+    let n = mutex guards b;
+    thread scope s {
+        let first = spawn s painter(share a under m)?;
+        let second = spawn s painter(share a under m)?;
+        let third = spawn s mixer(share a under m, share b under n)?;
+        with lock m as g { read a with g; }
+        let fourth = spawn s mixer(share b under n, share a under m)?;
+        let fifth = spawn s painter(share b under n)?;
+        with lock n as g { open g; write b with g; close g; }
+        with lock m as g { open g; write a with g; close g; }
+        join move second;
+        join move first;
+        join move fifth;
+        join move fourth;
+        join move third;
+    }
+    drop b;
+    drop a;
+    return 0;
 }
 ";
 
@@ -174,7 +216,7 @@ fn every_free_run_is_a_checked_interleaving() {
         let (program, runs) = program(source);
         let emission = emit_task_mutex_concurrent_c11(&program).expect("every order is admitted");
         println!("{:?}", emission.coverage);
-        assert!(emission.coverage[0].contended > 0);
+        assert!(emission.coverage[0].enumerated().unwrap().contended > 0);
         for (outcome, failing) in runs {
             let instrumented = injected(
                 &task_mutex_observation::instrument(&emission.c_source),
@@ -187,22 +229,40 @@ fn every_free_run_is_a_checked_interleaving() {
     }
 }
 
-/// A module with more interleavings than are checked gets no concurrent
-/// program, and keeps the serial one.
+/// The order a run of a module with too many interleavings to enumerate
+/// logged: each task's own events in their order, admitted by the checkers.
+fn replayed_beyond_the_bound(
+    program: &TaskMutexProgram,
+    outcome: TaskMutexOutcome,
+    lines: &[String],
+) -> Vec<ComposedEvent> {
+    let realised = realised_interleaving(program, outcome, lines)
+        .unwrap_or_else(|error| panic!("{outcome:?}: {error:?}\n{}", lines.join("\n")));
+    check_task_mutex_share(&realised).expect("an admitted interleaving");
+    realised
+}
+
+/// A module with more interleavings than are enumerated is emitted on the
+/// discipline. Every path runs freely, plainly and under ASan/UBSan, and logs
+/// an order the checkers admit. Each run is one schedule of very many.
 #[test]
-fn a_module_over_the_bound_is_not_emitted() {
-    let wide = TRIO.replace(
-        "read a with g; }\n",
-        "read a with g; }\n        with lock m as h { read a with h; read a with h; }\n        with lock m as k { read a with k; read a with k; }\n",
-    )
-    .replace("open g; write cell with g; close g; }\n", "open g; write cell with g; close g; }\n    with lock cell as h { read cell with h; read cell with h; }\n");
-    let (program, _) = program(&wide);
-    assert_eq!(
-        emit_task_mutex_concurrent_c11(&program),
-        Err(InterleavingRefusal::OverBound {
-            bound: MAX_INTERLEAVINGS
-        })
-    );
+fn a_module_over_the_bound_runs_admitted_orders() {
+    let (program, runs) = program(CROWD);
+    let emission = emit_task_mutex_disciplined_c11(&program).expect("disciplined");
+    for path in &emission.coverage {
+        println!("{path}");
+    }
+    assert_eq!(emission.coverage[0].enumerated(), None);
+    assert!(interleavings(&program.normal.events, MAX_INTERLEAVINGS).is_none());
+    for (outcome, failing) in runs {
+        let instrumented = injected(
+            &task_mutex_observation::instrument(&emission.c_source),
+            failing,
+        );
+        for sanitized in [false, true] {
+            replayed_beyond_the_bound(&program, outcome, &native(&instrumented, sanitized));
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -332,6 +392,55 @@ __attribute__((destructor)) static void harness_report(void) {
         }
     }
 
+    /// The first task to lock the generation that `task` locks first.
+    fn first_acquirer_beside(trace: &[ComposedEvent], task: u32) -> u32 {
+        let locks = || {
+            trace.iter().filter_map(|event| match event {
+                ComposedEvent::Lock { task, mutex, .. } => Some((*task, *mutex)),
+                _ => None,
+            })
+        };
+        let (_, own) = locks().find(|(by, _)| *by == task).expect("a section");
+        locks().find(|(_, mutex)| *mutex == own).unwrap().0
+    }
+
+    /// The same with a module of six tasks whose interleavings are not
+    /// enumerated. The creator, or one of the three workers created before the
+    /// creator's first section, is the first to take its generation and holds
+    /// it while another task waits; the other two workers do not exist until
+    /// that section is over. The module has two generations, and the
+    /// harness holds the first task before its lock is logged, so a lock of
+    /// the other generation may stand earlier in the log.
+    /// ThreadSanitizer reports nothing about these schedules; it says nothing
+    /// about the others.
+    #[test]
+    fn tasks_contend_beyond_the_bound() {
+        let (program, _) = program(CROWD);
+        let c = emit_task_mutex_disciplined_c11(&program).unwrap().c_source;
+        let mut orders = std::collections::BTreeSet::new();
+        for first in 0..4 {
+            let text = rendezvous(&c, first, 30_000);
+            let tsan =
+                thread_sanitizer::run(&format!("contend-crowd-{first}"), &text, true).unwrap();
+            assert_eq!(tsan.races, 0, "{}", tsan.stderr);
+            assert!(tsan.clean, "{:?}\n{}", tsan.signal, tsan.stderr);
+            for output in [
+                native(&text, false),
+                native(&text, true),
+                tsan.stdout.lines().map(str::to_owned).collect(),
+            ] {
+                let (lines, waits) = split(output);
+                println!("crowd, {first} first: {waits} failed attempts");
+                assert!(waits > 0, "nothing contended");
+                let realised =
+                    replayed_beyond_the_bound(&program, TaskMutexOutcome::Normal, &lines);
+                assert_eq!(first_acquirer_beside(&realised, first), first);
+                orders.insert(format!("{realised:?}"));
+            }
+        }
+        assert!(orders.len() >= 4);
+    }
+
     /// The witness's control: the serial program under the same harness. No
     /// task ever finds the generation held.
     #[test]
@@ -349,6 +458,10 @@ __attribute__((destructor)) static void harness_report(void) {
     /// The detector's control: the emitted text with a lock removed. First
     /// every acquisition and release of the generation, then the creator's
     /// alone. Nothing else changes, and the race left must be reported.
+    ///
+    /// The child starts 50 ms late. Without that, 1 of 300 runs reported
+    /// nothing: the two accesses fell together, which ThreadSanitizer can
+    /// miss. The sleep is not intercepted, so it orders nothing for it.
     #[test]
     fn a_removed_lock_is_reported() {
         let (program, _) = program(CT46);
@@ -371,11 +484,13 @@ __attribute__((destructor)) static void harness_report(void) {
                 format!("{definitions}int main(void){}", unlocked(main)),
             ),
         ] {
-            let run = thread_sanitizer::run(
-                &format!("contend-unlocked-{what}"),
-                &rendezvous(&text, 1, 200),
-                true,
-            )
+            let run = thread_sanitizer::Row {
+                tag: &format!("contend-unlocked-{what}"),
+                source: &rendezvous(&text, 1, 200),
+                hold: Some((1, 50)),
+                ..Default::default()
+            }
+            .execute()
             .unwrap();
             assert!(run.races > 0, "{what}: the removed lock was not reported");
             // The race is the child's write against the creator's reach.

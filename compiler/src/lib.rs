@@ -141,8 +141,8 @@ pub use driver::{
     CompiledModule, ComposedEpochModule, ComposedRegionEvidence, CustodyPayloadProfile,
     EmittedSourceMap, FileDiagnostic, RecordedTarget, SourceExecutionProfile, SourceFile,
     SourceLocation, SourceResultProfile, compile_files, compile_files_for_target,
-    compile_files_with_filesystem, compile_files_with_filesystem_for_target,
-    compile_files_with_filesystem_with_registry,
+    compile_files_with_concurrent_tasks, compile_files_with_filesystem,
+    compile_files_with_filesystem_for_target, compile_files_with_filesystem_with_registry,
     compile_files_with_filesystem_with_registry_for_target, compile_files_with_registry,
     compile_files_with_registry_for_target, compile_source_bundle_with_registry, format_diagnostic,
 };

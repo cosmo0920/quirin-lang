@@ -59,7 +59,7 @@
 //! ([`fill_value`]), as the mutex route's writes do. The fill makes a reach
 //! observable; it is not a source semantics.
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write;
+use std::fmt::{self, Write};
 
 use crate::c_program::{self, Fragment, Section};
 use crate::mutex_invariant::{GuardId, MutexId};
@@ -98,6 +98,17 @@ pub enum TaskMutexOutcome {
     Normal,
     /// The fallible site with this index (source order) fails.
     SiteFails(usize),
+}
+
+impl fmt::Display for TaskMutexOutcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Normal => f.write_str("the normal path"),
+            Self::SiteFails(site) => {
+                write!(f, "the path on which fallible operation {} fails", site + 1)
+            }
+        }
+    }
 }
 
 /// One line per observable event. The reference execution and the emitted
@@ -434,15 +445,25 @@ enum TaskOrder {
     Turns,
     /// No protocol: whatever the generations, the creations and the joins
     /// allow. Emitted only through [`crate::task_mutex_interleaving`].
-    Free,
+    /// `enumerated` says whether each of those orders was checked on its own.
+    Free { enumerated: bool },
 }
 
-const FREE_ORDER: &str = r#"
+const ENUMERATED_ORDER: &str = r#"
 /* No turn protocol: the tasks run together, ordered only by their mutexes,
    creations and joins. Every interleaving of the checked events that those
    allow was enumerated, and each one was admitted by both checkers. An unlock
    is logged before it is performed, while the generation is still held, so the
    log's order of critical sections is the order in which they ran. */
+"#;
+
+const DISCIPLINED_ORDER: &str = r#"
+/* No turn protocol: the tasks run together, ordered only by their mutexes,
+   creations and joins. The checked events pass the task-mutex discipline, under
+   which both checkers admit every interleaving that those allow; the
+   interleavings were not enumerated. An unlock is logged before it is
+   performed, while the generation is still held, so the log's order of critical
+   sections is the order in which they ran. */
 "#;
 
 fn log(kind: &str, level: &str, subject: u32, related: u32, value: &str, name: &str) -> String {
@@ -490,7 +511,7 @@ fn render(
             let logged = log("MUTEX_UNLOCK", "TRACE", *guard, 0, ZERO, NO_NAME);
             match order {
                 TaskOrder::Turns => format!("{operation}\n{indent}{logged}"),
-                TaskOrder::Free => format!("{logged}\n{indent}{operation}"),
+                TaskOrder::Free { .. } => format!("{logged}\n{indent}{operation}"),
             }
         }
         // Static bookkeeping the mutex model checked; logged so the two
@@ -576,12 +597,14 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
 
 /// The same program without the turn protocol. It runs interleavings the
 /// published certificates do not cover, so its one caller is
-/// [`crate::task_mutex_interleaving::emit_task_mutex_concurrent_c11`], which
-/// checks each of them first.
+/// [`crate::task_mutex_interleaving`], which first establishes that both
+/// checkers admit each of them. `enumerated` says whether it did so by
+/// checking them one at a time, which the text then states.
 pub(crate) fn emit_without_turns(
     program: &TaskMutexProgram,
+    enumerated: bool,
 ) -> Result<String, TaskMutexEmissionRefusal> {
-    emit_ordered(program, TaskOrder::Free)
+    emit_ordered(program, TaskOrder::Free { enumerated })
 }
 
 fn emit_ordered(
@@ -740,11 +763,15 @@ fn emit_ordered(
     if turns {
         fragments.push(Fragment::new(Section::Prelude, "task_mutex.turns", TURNS));
     }
-    if order == TaskOrder::Free {
+    if let TaskOrder::Free { enumerated } = order {
         fragments.push(Fragment::new(
             Section::Prelude,
             "task_mutex.free_order",
-            FREE_ORDER,
+            if enumerated {
+                ENUMERATED_ORDER
+            } else {
+                DISCIPLINED_ORDER
+            },
         ));
     }
     fragments.push(Fragment::new(

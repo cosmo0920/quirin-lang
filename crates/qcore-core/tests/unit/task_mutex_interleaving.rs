@@ -19,6 +19,7 @@
 use super::*;
 use crate::mutex_invariant::InvariantWitness;
 use crate::task_mutex_c_emit::{CertifiedTrace, emit_task_mutex_c11, interpret_task_mutex};
+use crate::task_mutex_discipline::DisciplineRule;
 use crate::task_mutex_share::{BufferAccess, MutexShare};
 
 const SHARE: MutexShare = MutexShare {
@@ -200,10 +201,17 @@ fn every_interleaving_of_every_path_is_admitted() {
         let coverage = covered_interleavings(&program(children, reads)).expect("covered");
         println!("{children} {reads}: {coverage:?}");
         assert_eq!(coverage.len(), children as usize + 2);
-        assert!(coverage[0].contended > 0);
-        assert_eq!(coverage[1].interleavings, 1);
+        let enumerated: Vec<Enumerated> = coverage
+            .iter()
+            .map(|path| match path.ground {
+                Ground::Discipline { cross_check } => cross_check.expect("within the bound"),
+                Ground::Enumeration { undisciplined, .. } => panic!("{undisciplined:?}"),
+            })
+            .collect();
+        assert!(enumerated[0].contended > 0);
+        assert_eq!(enumerated[1].interleavings, 1);
         // Each interleaving was certified, with every child's reach in it.
-        for (site, path) in coverage.iter().enumerate() {
+        for (site, path) in enumerated.iter().enumerate() {
             let reaching = match site {
                 0 => children as usize,
                 site => site.saturating_sub(2),
@@ -238,9 +246,9 @@ fn an_interleaving_the_checkers_refuse_is_found() {
 /// The published certificates cover two child placements only, so a refusal
 /// that some other order alone draws would be missed by them. Two generations
 /// taken in opposite orders are the case: each serial order is admitted and
-/// an interleaving is stuck.
-#[test]
-fn an_order_no_certificate_covers_is_refused() {
+/// an interleaving is stuck. Taken in one order, the sections are still nested:
+/// the discipline refuses them and the enumeration alone covers them.
+fn nested_program(creator_first: u32) -> TaskMutexProgram {
     let mut two = prefix();
     two.insert(2, ComposedEvent::Acquire { buffer: 2 });
     two.insert(
@@ -295,12 +303,12 @@ fn an_order_no_certificate_covers_is_refused() {
         vec![create],
         nested(1, 1, 2, 1),
         vec![ComposedEvent::Complete { child: 1 }],
-        nested(0, 2, 1, 3),
+        nested(0, creator_first, 3 - creator_first, 3),
         vec![join(1)],
         release.clone(),
     ]
     .concat();
-    let program = TaskMutexProgram {
+    TaskMutexProgram {
         normal: certified(normal),
         failures: vec![
             certified(vec![]),
@@ -318,7 +326,12 @@ fn an_order_no_certificate_covers_is_refused() {
         ],
         initial: BTreeMap::from([(1, 7), (2, 7)]),
         result: None,
-    };
+    }
+}
+
+#[test]
+fn an_order_no_certificate_covers_is_refused() {
+    let program = nested_program(2);
     // The serial emission admits it: its one order is checked.
     assert!(emit_task_mutex_c11(&program).is_ok());
     assert!(matches!(
@@ -328,6 +341,49 @@ fn an_order_no_certificate_covers_is_refused() {
             ..
         })
     ));
+    assert!(matches!(
+        emit_task_mutex_disciplined_c11(&program),
+        Err(InterleavingRefusal::Undisciplined {
+            outcome: TaskMutexOutcome::Normal,
+            refusal: DisciplineRefusal {
+                task: 1,
+                rule: DisciplineRule::NestedInSection { guard: 1 },
+                ..
+            },
+        })
+    ));
+}
+
+/// A path the discipline refuses is covered by the enumeration or not at all.
+#[test]
+fn an_undisciplined_program_needs_the_whole_enumeration() {
+    let program = nested_program(1);
+    let emission = emit_task_mutex_concurrent_c11(&program).expect("every order is admitted");
+    let Ground::Enumeration {
+        enumerated,
+        undisciplined,
+    } = emission.coverage[0].ground
+    else {
+        panic!("{:?}", emission.coverage[0]);
+    };
+    assert_eq!(
+        undisciplined.rule,
+        DisciplineRule::NestedInSection { guard: 1 }
+    );
+    assert!(emission.c_source.contains("was enumerated"));
+    assert!(matches!(
+        emit_task_mutex_disciplined_c11(&program),
+        Err(InterleavingRefusal::Undisciplined { .. })
+    ));
+    let bound = enumerated.interleavings - 1;
+    assert_eq!(
+        covered_within(&program, bound, check_task_mutex_share),
+        Err(InterleavingRefusal::OverBound {
+            outcome: TaskMutexOutcome::Normal,
+            bound,
+            undisciplined,
+        })
+    );
 }
 
 /// One refused order refuses the program, on whichever path it is.
@@ -352,19 +408,79 @@ fn one_refused_interleaving_refuses_the_program() {
     );
 }
 
+/// A disciplined path with more interleavings than are left to enumerate is
+/// covered without them, and says so. The smaller paths are still enumerated.
 #[test]
-fn a_program_over_the_bound_is_refused() {
+fn a_disciplined_path_over_the_bound_is_covered_without_enumeration() {
     let program = program(1, true);
-    let total: usize = covered_interleavings(&program)
-        .unwrap()
+    let all = covered_interleavings(&program).unwrap();
+    let counts: Vec<usize> = all
         .iter()
-        .map(|path| path.interleavings)
-        .sum();
-    assert!(covered_within(&program, total, check_task_mutex_share).is_ok());
+        .map(|path| path.enumerated().unwrap().interleavings)
+        .collect();
+    let total: usize = counts.iter().sum();
     assert_eq!(
-        covered_within(&program, total - 1, check_task_mutex_share),
-        Err(InterleavingRefusal::OverBound { bound: total - 1 })
+        covered_within(&program, total, check_task_mutex_share),
+        Ok(all.clone())
     );
+    let fewer = covered_within(&program, counts[0] - 1, check_task_mutex_share).unwrap();
+    assert_eq!(
+        fewer[0],
+        PathCoverage {
+            outcome: TaskMutexOutcome::Normal,
+            events: program.normal.events.len(),
+            ground: Ground::Discipline { cross_check: None },
+        }
+    );
+    assert_eq!(fewer[1..], all[1..]);
+    // The last path is the one that no longer fits.
+    let last = covered_within(&program, total - 1, check_task_mutex_share).unwrap();
+    assert_eq!(last[..all.len() - 1], all[..all.len() - 1]);
+    assert_eq!(last[all.len() - 1].enumerated(), None);
+}
+
+/// Five workers and the creator have far more orders than are enumerated, and
+/// the emitted text says that they were not.
+#[test]
+fn a_wide_program_is_emitted_on_the_discipline() {
+    let program = program(5, true);
+    let emission = emit_task_mutex_disciplined_c11(&program).expect("disciplined");
+    assert_eq!(emission.coverage[0].enumerated(), None);
+    assert!(emission.coverage[1].enumerated().is_some());
+    assert!(
+        emission
+            .c_source
+            .contains("interleavings were not enumerated")
+    );
+    assert!(!emission.c_source.contains("was enumerated"));
+    let small = emit_task_mutex_disciplined_c11(&self::program(1, true)).unwrap();
+    assert!(small.c_source.contains("was enumerated"));
+    assert!(!small.c_source.contains("were not enumerated"));
+}
+
+/// The discipline is required of a failure path too.
+#[test]
+fn an_undisciplined_failure_path_is_refused() {
+    let mut control = program(1, true);
+    assert_eq!(require_discipline(&control), Ok(()));
+    let last = control.failures.len() - 1;
+    let events = &mut control.failures[last].events;
+    // The Buffer is dropped while its generation is live.
+    let release = events
+        .iter()
+        .position(|event| matches!(event, ComposedEvent::Unprotect { .. }))
+        .unwrap();
+    events.swap(release, release + 1);
+    assert!(matches!(
+        require_discipline(&control),
+        Err(InterleavingRefusal::Undisciplined {
+            outcome: TaskMutexOutcome::SiteFails(site),
+            refusal: DisciplineRefusal {
+                rule: DisciplineRule::BufferProtected { buffer: 1 },
+                ..
+            },
+        }) if site == last
+    ));
 }
 
 /// The serial backend's own gate still comes first.
@@ -374,6 +490,10 @@ fn an_edited_certificate_is_refused() {
     control.normal.certificate.ledger_acts += 1;
     assert!(matches!(
         covered_interleavings(&control),
+        Err(InterleavingRefusal::Program(_))
+    ));
+    assert!(matches!(
+        emit_task_mutex_disciplined_c11(&control),
         Err(InterleavingRefusal::Program(_))
     ));
     assert!(matches!(
