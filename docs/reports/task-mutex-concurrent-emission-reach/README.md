@@ -247,4 +247,37 @@ first run also predates that split; C05 and C06 were run again after it.
 
 ## Gate
 
-@@GATE@@
+Scoped gate, `scripts/gate_scope.py --base 93f777dc8`, on `fcfa07493`. **It
+exited 1**: one test failed.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, Clippy | 0 | |
+| Lean audits | 0 | 756 |
+| Python | 0 | 939 tests |
+| Rust suite | 101 | 12,900 passed, 1 failed, 28 ignored, 878 units |
+| reevaluation probes | 0 | |
+
+The failure was `contention::a_removed_lock_is_reported`, a control of the
+earlier card that this card had not changed: ThreadSanitizer did not report the
+race that a removed lock leaves. Run directly, the same program reported nothing
+in 1 of 300 runs. In that run the two accesses were logged side by side, which
+fits a race missed because both accesses check the shadow memory at once; that
+cause is inferred and not shown. The control now starts the child 50 ms late,
+through a sleep that ThreadSanitizer does not intercept. Both of its programs
+then reported the race in 2,000 of 2,000 runs. The change is confined to that
+test, and the whole suite was not run again after it:
+
+@@DELTA@@
+
+Clippy on the five changed crates, all targets, also exits 0 for
+`x86_64-pc-windows-msvc`; it ran before the change to that test. No program was
+compiled by MSVC, and nothing ran on macOS or Windows.
+
+**Default output.** `quirin emit` and `quirin check`, built at the base and at
+the tip, gave the same bytes and exit code for all 516 tracked `.qr` files (1,032
+runs) and for the three task-mutex modules in the tests. Four of these programs
+are serial task-mutex programs.
+
+The LLP64 scan exits 1 with five `host-include` hits, all in the native harness
+text the earlier card reported. That text is run natively and never analysed.

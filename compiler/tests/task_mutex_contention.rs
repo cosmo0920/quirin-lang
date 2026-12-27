@@ -458,6 +458,10 @@ __attribute__((destructor)) static void harness_report(void) {
     /// The detector's control: the emitted text with a lock removed. First
     /// every acquisition and release of the generation, then the creator's
     /// alone. Nothing else changes, and the race left must be reported.
+    ///
+    /// The child starts 50 ms late. Without that, 1 of 300 runs reported
+    /// nothing: the two accesses fell together, which ThreadSanitizer can
+    /// miss. The sleep is not intercepted, so it orders nothing for it.
     #[test]
     fn a_removed_lock_is_reported() {
         let (program, _) = program(CT46);
@@ -480,11 +484,13 @@ __attribute__((destructor)) static void harness_report(void) {
                 format!("{definitions}int main(void){}", unlocked(main)),
             ),
         ] {
-            let run = thread_sanitizer::run(
-                &format!("contend-unlocked-{what}"),
-                &rendezvous(&text, 1, 200),
-                true,
-            )
+            let run = thread_sanitizer::Row {
+                tag: &format!("contend-unlocked-{what}"),
+                source: &rendezvous(&text, 1, 200),
+                hold: Some((1, 50)),
+                ..Default::default()
+            }
+            .execute()
             .unwrap();
             assert!(run.races > 0, "{what}: the removed lock was not reported");
             // The race is the child's write against the creator's reach.
