@@ -176,7 +176,74 @@ and `docs/agents/concurrency.md`.
 
 ## Mutation log
 
-@@MUT@@
+Measured once, harness not shipped. G is `check_discipline`, C the coverage and
+the emitter's entry points, O the option, the recheck and the CLI. All 49
+mutations were compiled into one build behind a switch and turned on one at a
+time; with none on, every test passed. Where several tests failed, one is
+named.
+
+| Mutation | Failing test |
+|---|---|
+| G01 a nested section | `each_premise_refuses_its_own_path` |
+| G02 a generation not in the environment | `each_premise_refuses_its_own_path` |
+| G03 a use of another guard | `each_premise_refuses_its_own_path` |
+| G04 an invariant opened twice | `each_premise_refuses_its_own_path` |
+| G05 a close with another invariant | `each_premise_refuses_its_own_path` |
+| G06 an unchanged close after a write | `each_premise_refuses_its_own_path` |
+| G07 a close while closed | `an_edited_path_is_admitted_only_when_every_order_is` |
+| G08 a guard of another generation | `each_premise_refuses_its_own_path` |
+| G09 a write while closed | `each_premise_refuses_its_own_path` |
+| G10 a write is not remembered | `each_premise_refuses_its_own_path` |
+| G11 an unlock while open | `each_premise_refuses_its_own_path` |
+| G12 a completion inside a section | `each_premise_refuses_its_own_path` |
+| G13 events after the completion | `each_premise_refuses_its_own_path` |
+| G14 a reach outside the guard | `each_premise_refuses_its_own_path` |
+| G15 a child that never completes | `each_premise_refuses_its_own_path` |
+| G16 no custody | `each_premise_refuses_its_own_path` |
+| G17 a protected Buffer | `each_premise_refuses_its_own_path` |
+| G18 a scope that is not innermost | `each_premise_refuses_its_own_path` |
+| G19 an identity used twice | `each_premise_refuses_its_own_path` |
+| G20 an exit before the join | `each_premise_refuses_its_own_path` |
+| G21 the child is not read | `each_premise_refuses_its_own_path` |
+| G22 a join of no child | `each_premise_refuses_its_own_path` |
+| G23 a release of no generation | `each_premise_refuses_its_own_path` |
+| G24 a release before the join | `each_premise_refuses_its_own_path` |
+| G25 the creator completes | `each_premise_refuses_its_own_path` |
+| G26 a child created twice | `each_premise_refuses_its_own_path` |
+| G27 a creation in another scope | `each_premise_refuses_its_own_path` |
+| G28 two shares of one Buffer | `each_premise_refuses_its_own_path` |
+| G29 a share of another Buffer | `an_edited_path_is_admitted_only_when_every_order_is` |
+| G30 a guard taken twice | `each_premise_refuses_its_own_path` |
+| G31 a task that is not created | `each_premise_refuses_its_own_path` |
+| G32 a join inside a section | `each_premise_refuses_its_own_path` |
+| G33 the path ends inside a section | `each_premise_refuses_its_own_path` |
+| G34 a Buffer left | `each_premise_refuses_its_own_path` |
+| G35 a generation left | none: equivalent, see below |
+| G36 a scope left | `each_premise_refuses_its_own_path` |
+| G37 a child left | none: equivalent, see below |
+| C01 the gate is not consulted for coverage | `an_undisciplined_program_needs_the_whole_enumeration` |
+| C02 the enumeration is skipped | `a_disciplined_path_over_the_bound_is_covered_without_enumeration` |
+| C03 a refused order of a disciplined path is ignored | `one_refused_interleaving_refuses_the_program` |
+| C04 the budget is not shared | `a_disciplined_path_over_the_bound_is_covered_without_enumeration` |
+| C06 only the normal path is read by the option | `an_undisciplined_failure_path_is_refused` (added for it) |
+| C05 the option accepts an undisciplined path | `an_order_no_certificate_covers_is_refused` |
+| C07 the text says enumerated when it was not | `a_wide_program_is_emitted_on_the_discipline` |
+| O01 another route keeps its program | `the_concurrent_option_refuses_what_the_discipline_does_not_admit` |
+| O02 the serial text is kept | `the_concurrent_option_publishes_its_coverage` |
+| O03 the coverage is not published | `the_concurrent_option_publishes_its_coverage` |
+| O04 an edited coverage rechecks | `the_concurrent_option_publishes_its_coverage` |
+| O05 the flag is ignored | `cli_selects_the_concurrent_task_program_or_refuses` |
+
+47 of 49 are caught. The two others cannot change an answer. A generation
+left at the end (G35) still has its Buffer in custody, because a protected
+Buffer cannot be dropped, and a child left (G37) still has its scope open; the
+custody and scope checks refuse both. The checks stay because Lean's
+`disciplined` has them.
+
+C06 survived the first run. The serial gate admits a failure path only as a
+prefix of the normal path and its release, so no program reaches the difference
+through the public function. The check is now a function with its own test. The
+first run also predates that split; C05 and C06 were run again after it.
 
 ## Gate
 
