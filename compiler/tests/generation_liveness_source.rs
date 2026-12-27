@@ -986,6 +986,27 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
             .unwrap()
         }
 
+        /// A control: a program whose race must be reported. It runs unforced,
+        /// because the forcing header's own exit barrier orders one reader
+        /// before the other's join, which hides the race.
+        ///
+        /// The second reader, the one not yet joined, is held so that its read
+        /// is the last of the three. ThreadSanitizer keeps four accesses per
+        /// word: when that read came first, then the entry's own, then the
+        /// first reader's, it was evicted before the early write and no race
+        /// was reported (20 of 20 runs in that order). Read last, it is
+        /// reported on whichever side of the write it falls.
+        fn control(tag: &str, c_source: &str) -> Sanitized {
+            Row {
+                tag,
+                source: &diagnostic_sink::instrument(c_source),
+                hold: Some((2, 100)),
+                ..Row::default()
+            }
+            .execute()
+            .unwrap()
+        }
+
         #[test]
         fn the_readers_and_the_destruction_do_not_race() {
             let module = compile(CASE).unwrap();
@@ -997,14 +1018,9 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
                 assert!(check_facts(&facts).is_ok());
                 assert!(evidence(&module).path_of(&facts).is_some());
             }
-            // Unforced: the forcing header's own exit barrier orders one
-            // reader before the other's join, which hides this race. Whichever
-            // side runs first, the detector names the reader's own read.
-            let run = row(
-                "liveness-early-destroy",
-                &with_early_destroy(emitted),
-                Schedule::Unforced,
-            );
+            // Whichever side runs first, the detector names the reader's own
+            // read.
+            let run = control("liveness-early-destroy", &with_early_destroy(emitted));
             assert!(!run.clean, "{}", run.stderr);
             assert!(run.stderr.contains("qcore_buffer_read"), "{}", run.stderr);
         }
@@ -1020,12 +1036,7 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
                 assert!(check_facts(&facts).is_ok());
                 assert!(evidence(&module).path_of(&facts).is_some());
             }
-            // The control, unforced for the reason given above.
-            let run = row(
-                "liveness-early-write",
-                &with_early_write(emitted),
-                Schedule::Unforced,
-            );
+            let run = control("liveness-early-write", &with_early_write(emitted));
             assert!(!run.clean, "{}", run.stderr);
             assert!(
                 run.stderr.contains("qcore_buffer_read")
