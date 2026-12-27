@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "AXIS-DECLARATION-VECTORS",
+  "base": "93f777dc8",
+  "measured_tip": "TIP",
+  "increment_paragraph": "**Axis declaration checking on every short list (AXIS-DECLARATION-VECTORS).** [The report](../../reports/axis-declaration-vectors/README.md) covers row R05. `StaticEnvironment::check_all` was tied to the Lean `collectErrors` by example rows. It is now compared on every list of at most four declarations: error kinds, positions, order and the accepted environment, over 102,038 lists and 2,122 shared rows. Lean proves that those rows are the whole family and that renaming changes only the names. The Rust correspondence is compared, not proved. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "AXIS-DECLARATION-VECTORS",
+      "operation": "retire",
+      "source": "docs/reports/axis-declaration-vectors/README.md",
+      "why": "DISCHARGED: axis_declaration_cases.vectors.json holds every declaration list of at most four declarations up to renaming (2,122 rows; QCore.AxisDeclarationCoverage.rows_are_the_cases and every_short_list_is_a_row). compiler/tests/axis_declaration_vectors.rs compares error kinds, positions, order and the accepted environment on all 102,038 patterns of coinciding names, and the source spans of every row. Mutations of both Rust loops and both Lean loops are caught. No existing generated module changed."
+    }
+  ]
+}

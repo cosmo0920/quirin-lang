@@ -79,6 +79,10 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [audit-wall-time-measure](audit-wall-time-measure/README.md) | AUDIT-WALL-TIME-MEASURE: where `prepare --run` spends its time |
 
+| [axis-declaration-grammar](axis-declaration-grammar/README.md) | AXIS-DECLARATION-GRAMMAR: the token grammar of the axis declarations |
+
+| [axis-declaration-vectors](axis-declaration-vectors/README.md) | AXIS-DECLARATION-VECTORS: axis declaration checking on every short list |
+
 ## B
 
 | Card directory | Original report title |

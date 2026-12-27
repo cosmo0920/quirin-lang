@@ -1,0 +1,25 @@
+caught   first_loop_reports_the_index_before: exit 101; 3154 of 204076 runs differ from Lean
+caught   first_loop_stops_at_one_error: exit 101; 122 of 204076 runs differ from Lean
+caught   second_loop_reports_the_duplicate_first: exit 101; 77272 of 204076 runs differ from Lean
+caught   second_loop_forgets_an_invalid_axis: exit 101; 108632 of 204076 runs differ from Lean
+caught   second_loop_refuses_forward_references: exit 101; 11116 of 204076 runs differ from Lean
+caught   second_loop_reads_the_count_nominal: exit 101; 175580 of 204076 runs differ from Lean
+caught   second_loop_mixes_the_two_namespaces: exit 101; 37560 of 204076 runs differ from Lean
+caught   frontend_attributes_to_the_next_slice: exit 101; 1986 of 2122 sources differ from Lean
+caught   parser_accepts_any_word_for_ordered: exit 101; 78 of 9057 runs differ from Lean
+caught   parser_swaps_total_and_peak: exit 101; 390 of 9057 runs differ from Lean
+caught   parser_reads_count_as_a_name: exit 101; 159 of 9057 runs differ from Lean
+caught   parser_reserves_its_own_words: exit 101; 57 of 9057 runs differ from Lean
+caught   frontend_forgets_the_separator: exit 101; 2865 of 3885 runs differ from Lean
+caught   frontend_maps_to_the_last_slice: exit 101; 2865 of 3885 runs differ from Lean
+caught   lean_first_loop_forgets_names: exit 1; 25 vector theorems false
+caught   lean_second_loop_keeps_the_index: exit 1; 35 vector theorems false
+caught   lean_axis_errors_come_first: exit 1; 22 vector theorems false
+caught   lean_mode_without_the_dot: exit 1; 24 vector theorems false
+caught   lean_count_is_a_plain_name: exit 1; 20 vector theorems false
+baseline axis_declaration_vectors check_all_matches: exit 0
+baseline axis_declaration_vectors source_diagnostics: exit 0
+baseline axis_declaration_grammar_vectors parser_reads: exit 0
+baseline axis_declaration_grammar_vectors rebuilt_slices: exit 0
+baseline lean-cases: exit 0
+baseline lean-grammar: exit 0

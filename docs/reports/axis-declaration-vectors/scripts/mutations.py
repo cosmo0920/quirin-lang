@@ -154,7 +154,7 @@ def lean(side):
                          capture_output=True, text=True)
     output = run.stdout + run.stderr
     failed = len(re.findall(r"error: Tactic `decide` proved that the proposition", output))
-    others = len(re.findall(r"error", output)) - failed
+    others = len(re.findall(r": error", output)) - failed
     return run.returncode, others == 0, f"{failed} vector theorems false" if failed else ""
 
 

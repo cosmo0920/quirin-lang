@@ -214,13 +214,19 @@ fn rebuilt_slices_report_lean_errors_at_the_original_bytes() {
     let (mut mismatches, mut runs, mut tally) = (Vec::new(), 0, BTreeMap::new());
     for row in file.tables.iter().flat_map(|table| &table.vectors) {
         let lexemes = row.str_list("lexemes");
+        // An unfinished row would run on into the declaration after it.
+        if lexemes.last().is_some_and(|last| *last != "semicolon") {
+            continue;
+        }
         let want = expected(row);
         for (text, starts) in spellings(&lexemes) {
             if text.contains("|>") {
                 continue;
             }
-            // `moved` maps token starts to the source.
-            let mut source = String::from("const before: i32 = 0; // é\n");
+            // `moved` maps token starts to the source. A valid dimension on
+            // each side makes the row's slices neither first nor last.
+            let mut source =
+                String::from("dimension First : Idx + Ordered;\nconst before: i32 = 0; // é\n");
             let mut moved = Vec::new();
             for (index, lexeme) in lexemes.iter().enumerate() {
                 moved.push(source.len());
@@ -229,7 +235,7 @@ fn rebuilt_slices_report_lean_errors_at_the_original_bytes() {
                     source.push_str(&format!("const after{index}: i32 = 0;\n"));
                 }
             }
-            source.push_str("fn main() -> i32 { return 0; }\n");
+            source.push_str("dimension Last : Idx + Ordered;\nfn main() -> i32 { return 0; }\n");
             let Ok(program) = parse_source_program(&source) else {
                 continue;
             };
