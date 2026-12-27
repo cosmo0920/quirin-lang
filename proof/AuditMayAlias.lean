@@ -23,7 +23,7 @@ projection relates them not at all. This audit covers the refinement that closes
 it for one bounded relation, in both directions.
 
 * **The class relation** — symmetric, never reflexive, never across declared
-  record tags and never for a name the reader will not type
+  record keys and never for a name whose type is read and is no record pointer
   (`C02-P-ALIAS-UNTYPED`), with the positive direction audited so the refusals
   are not vacuous. Card ALIAS-LOCALS lifted v1's "at least one formal" bound, so
   two same-tagged **locals** are peers; that retired v1's
@@ -31,6 +31,10 @@ it for one bounded relation, in both directions.
   `a_formal_and_a_local_are_peers` by name, replaced by
   `two_same_tagged_names_are_peers` and `two_locals_of_one_class_are_peers`
   (`docs/reports/remaining-alias-locals/README.md` §5).
+* **Typedefs** (MAY-ALIAS-TYPEDEF-RECORD) — a typedef of a record or of its
+  pointer has the record's class, two typedefs of one record make peers, a
+  typedef with two meanings is unread, and an unread type is a peer of every
+  classed name, never of none.
 * **The refusal** — a released, undischarged peer refuses; and conversely every
   refusal names one, so the rule invents nothing.
 * **Both discharges** — provenance refuses an unbound, a dead, a caller-held and
@@ -57,6 +61,17 @@ it for one bounded relation, in both directions.
 #print axioms QCore.MayAlias.an_untyped_name_is_never_a_peer
 #print axioms QCore.MayAlias.two_same_tagged_names_are_peers
 #print axioms QCore.MayAlias.two_locals_of_one_class_are_peers
+
+-- Types spelled through typedefs (MAY-ALIAS-TYPEDEF-RECORD).
+#print axioms QCore.MayAlias.related_is_symmetric
+#print axioms QCore.MayAlias.a_typedef_of_a_record_is_the_record
+#print axioms QCore.MayAlias.a_pointer_typedef_is_the_pointer
+#print axioms QCore.MayAlias.two_typedefs_of_one_record_are_peers
+#print axioms QCore.MayAlias.a_pointer_to_a_pointer_typedef_has_no_class
+#print axioms QCore.MayAlias.disagreeing_typedefs_are_unread
+#print axioms QCore.MayAlias.an_agreeing_typedef_keeps_its_meaning
+#print axioms QCore.MayAlias.an_unread_type_relates_to_every_class
+#print axioms QCore.MayAlias.an_undeclared_typedef_is_unread
 
 -- The refusal, in both directions.
 #print axioms QCore.MayAlias.a_released_peer_refuses_the_read

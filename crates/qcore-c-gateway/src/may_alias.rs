@@ -38,9 +38,13 @@
 //! name `X` on the same path and every one of the following holds:
 //!
 //! 1. `X` and `Y` are **distinct declared names** of the same function;
-//! 2. both are declared **exactly `struct TAG *`** for the same `TAG`, read
+//! 2. the declared types of both may be **one pointer to one record**, read
 //!    from the same preprocessed token stream every other typed rule reads
-//!    (`FunctionTypes::record_pointer_names`);
+//!    ([`crate::record_pointer_class`], `FunctionTypes::pointed_records`).
+//!    A typedef is a synonym (C11 6.7.8p3), so `struct TAG *`, `S *` and a
+//!    typedef of either are one type, qualified or not, struct or union. A
+//!    type whose record is not read is related to every record pointer. Card
+//!    MAY-ALIAS-TYPEDEF-RECORD; until it, exactly `struct TAG *` was read;
 //! 3. the release of `X` **took effect on this path** and `X` has not been
 //!    rebound since;
 //! 4. neither **discharge** applies (below).
@@ -110,10 +114,15 @@
 //! * a function whose declarations the reader **refused**: no type sharing is
 //!   established there, so the precondition of the rule never holds and the
 //!   pre-existing answer stands (`C02-P-ALIAS-UNTYPED`);
-//! * names whose declared type is not exactly `struct TAG *` — `void *`,
-//!   multi-star, an unresolved typedef (`C02-P-ALIAS-UNTYPED`). A definite
+//! * an object the released name **owned**: `p = new(); release(p); q->f` is
+//!   refused though `q`'s object is older (`MAY-ALIAS-RELEASED-HERE`);
+//! * names whose declared type is read and is not one pointer to a record —
+//!   `void *`, multi-star (`C02-P-ALIAS-UNTYPED`). A definite
 //!   alias between two such names is *not* related either: the definite-alias
 //!   kind refines the peer relation, it never widens it;
+//! * a file-scope name, which is no parameter or local, and a pointer loaded
+//!   in the same expression, `h->m->n` (`MAY-ALIAS-FILE-SCOPE-NAME`,
+//!   `MAY-ALIAS-LOADED-POINTER`): both are soundness gaps of either spelling;
 //! * **consuming** an argument, as opposed to releasing it
 //!   (`C02-P-ALIAS-CONSUME`);
 //! * scalar pointers: two `int *` have no record class, so a read of `*p`
@@ -124,24 +133,10 @@
 //!
 //! Each is a *retained* pre-existing answer, never a new admission.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
+use crate::record_pointer_class::{PointedNames, related};
 use crate::typed_field_access::FunctionTypes;
-
-/// Whether `ty`, as Clang spells it, is a pointer to one record: an access
-/// through it reads that record, whichever operator dereferences it.
-pub(crate) fn points_to_record(ty: &str) -> bool {
-    let Some((pointee, _)) = ty.split_once('*').filter(|(_, rest)| {
-        rest.split_whitespace()
-            .all(|word| matches!(word, "const" | "restrict" | "volatile"))
-    }) else {
-        return false;
-    };
-    !pointee.contains(['(', '['])
-        && pointee
-            .split_whitespace()
-            .any(|word| matches!(word, "struct" | "union"))
-}
 
 /// Card **UNREAD-MEMBER-SPELLINGS**, `QCore.MayAlias.carries`: whether an
 /// access whose first step from a name is `step` reads the record the name
@@ -159,8 +154,10 @@ pub(crate) fn carries_obligation(step: &str, record_pointer: bool) -> bool {
 /// The declared record-pointer classes of one function body.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct MayAliasClasses {
-    /// Name -> declared record tag, for names declared exactly `struct TAG *`.
-    tags: BTreeMap<String, String>,
+    /// Name -> the records its declared type points to, read through typedefs
+    /// ([`crate::record_pointer_class`]). A name declared in two scopes has
+    /// both.
+    records: PointedNames,
 }
 
 impl MayAliasClasses {
@@ -174,24 +171,26 @@ impl MayAliasClasses {
     /// where it belongs — by the provenance discharge, against the entry sites
     /// the projection itself records.
     pub(crate) fn read(types: &FunctionTypes) -> Self {
-        let tags = types
-            .record_pointer_names()
-            .into_iter()
-            .map(|(name, tag)| (name.to_owned(), tag.to_owned()))
-            .collect::<BTreeMap<_, _>>();
-        Self { tags }
+        Self {
+            records: types.pointed_records().clone(),
+        }
     }
 
     /// The names whose release leaves a use of `used` unresolved, in a stable
     /// order. Empty whenever the rule's precondition does not hold, which is
     /// the pre-existing answer.
     pub(crate) fn peers(&self, used: &str) -> Vec<String> {
-        let Some(tag) = self.tags.get(used) else {
+        let Some(own) = self.records.get(used) else {
             return Vec::new();
         };
-        self.tags
+        self.records
             .iter()
-            .filter(|(name, other)| name.as_str() != used && *other == tag)
+            .filter(|(name, others)| {
+                name.as_str() != used
+                    && own
+                        .iter()
+                        .any(|one| others.iter().any(|other| related(one, other)))
+            })
             .map(|(name, _)| name.clone())
             .collect()
     }
@@ -265,6 +264,7 @@ pub(crate) fn place_root(place: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record_pointer_class::PointedRecord;
     use crate::typed_field_access::TypedAccessModel;
 
     fn texts(source: &str) -> Vec<&str> {
@@ -291,7 +291,8 @@ mod tests {
         tokens
     }
 
-    const DECLARATIONS: &str = "struct rec { int state ; } ; struct other { int state ; } ;";
+    const DECLARATIONS: &str = "struct rec { int state ; } ; struct other { int state ; } ; \
+         typedef struct rec rec_t ; typedef rec_t * rec_p ;";
 
     /// Build the classes over one parameter list and one body.
     fn classes(parameters: &str, body: &str) -> MayAliasClasses {
@@ -340,23 +341,21 @@ mod tests {
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );
+        harness.assert_table(
+            "pointed",
+            |row| crate::record_pointer_class::vector_class(row.str("outer"), row.str("base")),
+            |row| row.expected_str().to_owned(),
+        );
+        let class = |text: &str| match text {
+            "unread" => PointedRecord::Unread,
+            key => PointedRecord::Record(key.to_owned()),
+        };
+        harness.assert_table(
+            "related",
+            |row| related(&class(row.str("one")), &class(row.str("other"))),
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
         harness.finish();
-    }
-
-    #[test]
-    fn a_pointer_to_one_record_is_recognised() {
-        for (ty, expected) in [
-            ("struct s *", true),
-            ("const struct s *const", true),
-            ("union u *", true),
-            ("struct s **", false),
-            ("struct s *[4]", false),
-            ("struct s (*)[4]", false),
-            ("struct s", false),
-            ("int *", false),
-        ] {
-            assert_eq!(points_to_record(ty), expected, "{ty}");
-        }
     }
 
     #[test]
@@ -430,12 +429,25 @@ mod tests {
         assert!(classes.peers("held").is_empty());
     }
 
-    /// `void *`, a multi-star and an unresolved typedef are not `struct TAG *`.
+    /// A multi-star is not one pointer to a record.
     #[test]
     fn a_type_the_reader_will_not_commit_to_relates_nothing() {
         let classes = classes("struct rec * a , struct rec * * b", "");
         assert!(classes.peers("b").is_empty());
         assert!(classes.peers("a").is_empty());
+    }
+
+    /// Card MAY-ALIAS-TYPEDEF-RECORD: a typedef is a synonym, and a name no
+    /// typedef of the unit declares may be any record pointer.
+    #[test]
+    fn a_typedef_has_the_class_of_its_record() {
+        let of = |parameters: &str| classes(parameters, "").peers("a");
+        assert_eq!(of("struct rec * a , rec_t * b"), vec!["b".to_owned()]);
+        assert_eq!(of("rec_t * a , rec_p b"), vec!["b".to_owned()]);
+        assert!(of("rec_t * a , struct other * b").is_empty());
+        assert!(of("rec_t * a , rec_p * b").is_empty());
+        assert_eq!(of("struct rec * a , missing_t * b"), vec!["b".to_owned()]);
+        assert!(of("struct rec * a , int * b").is_empty());
     }
 
     #[test]

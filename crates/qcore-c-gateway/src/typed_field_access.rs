@@ -61,6 +61,9 @@
 //! here.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use crate::record_pointer_class::{PointedNames, Position, RecordTypes};
 
 // ---------------------------------------------------------------------------
 // Card BASE-TYPE-READER-CENSUS (wave 37): note sinks, and why they are shaped
@@ -298,6 +301,10 @@ pub(crate) struct TypedAccessModel {
     /// still answers the name unresolved.
     pointer_typedefs: BTreeMap<String, Option<Vec<String>>>,
     // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: end ---
+    /// Card **MAY-ALIAS-TYPEDEF-RECORD** (rule 5f): the unit's typedefs, read
+    /// for [`FunctionTypes::pointed_records`] only. Shared, as the model is
+    /// cloned for each function.
+    record_types: Arc<RecordTypes>,
     /// Card **BASE-TYPE-READER-CENSUS**: names this unit declares at **file
     /// scope**, read by the same declaration reader the function bodies use.
     ///
@@ -331,6 +338,11 @@ pub(crate) struct FunctionTypes {
     /// flow-refusing store keeps its domain of functions read before that
     /// (see [`scalar_member_store_base`]).
     function_pointer_formals: bool,
+    /// Card **MAY-ALIAS-TYPEDEF-RECORD** (rule 5f): the records the declared
+    /// type of each name points to, read through typedefs. A name declared in
+    /// two scopes has both answers. Empty when the reader refused this
+    /// function's declarations.
+    pointed: PointedNames,
     /// Card **BASE-TYPE-READER-CENSUS**: the rule that refused this function's
     /// declarations, and the specifier-level cause of every name the reader
     /// answered `Opaque` for. Written by the reader at the return that decided
@@ -620,6 +632,7 @@ impl TypedAccessModel {
         model.read_records(texts);
         model.read_enum_constants(texts);
         model.read_scalar_pointer_results(texts);
+        model.record_types = Arc::new(RecordTypes::read(texts));
         #[cfg(feature = "indirect-census")]
         {
             model.census_file_scope = file_scope_names(&model, texts);
@@ -1716,26 +1729,38 @@ impl FunctionTypes {
         let function_pointer_formals = parameters.contains(&"(");
         let mut variables = BTreeMap::new();
         let mut elements = BTreeMap::new();
+        let mut pointed = PointedNames::new();
         let mut census = DeclCensus::default();
         if !read_parameters(
             model,
             parameters,
             &mut variables,
             &mut elements,
+            &mut pointed,
             &mut census,
         ) {
             return Self::build(None, bound, BTreeMap::new(), false, census);
         }
-        if !read_locals(model, body, &mut variables, &mut elements, &mut census) {
+        if !read_locals(
+            model,
+            body,
+            &mut variables,
+            &mut elements,
+            &mut pointed,
+            &mut census,
+        ) {
             return Self::build(None, bound, BTreeMap::new(), false, census);
         }
-        Self::build(
-            Some(variables),
-            bound,
-            elements,
-            function_pointer_formals,
-            census,
-        )
+        Self {
+            pointed,
+            ..Self::build(
+                Some(variables),
+                bound,
+                elements,
+                function_pointer_formals,
+                census,
+            )
+        }
     }
 
     /// Assemble one reading. Split out so the census sink is carried in exactly
@@ -1753,6 +1778,7 @@ impl FunctionTypes {
             bound,
             elements,
             function_pointer_formals,
+            pointed: PointedNames::new(),
             #[cfg(feature = "indirect-census")]
             census,
         }
@@ -1838,14 +1864,20 @@ impl FunctionTypes {
         self.bound.contains(name)
     }
 
+    /// Card **MAY-ALIAS-TYPEDEF-RECORD** (rule 5f): the records each declared
+    /// name may point to, however its type is spelled. Used only by
+    /// [`crate::may_alias`]. Empty when the reader refused this function's
+    /// declarations, so no pair of names is related there.
+    pub(crate) fn pointed_records(&self) -> &PointedNames {
+        &self.pointed
+    }
+
     /// Every name this function declares as exactly `struct TAG *`, paired with
     /// `TAG`.
     ///
-    /// Empty when the reader refused this function's declarations, so a rule
-    /// reading it can establish no type sharing there. Used only by
-    /// [`crate::may_alias`], which relates *two* declared names of the same
-    /// record-pointer type; a name whose type this reader will not commit to is
-    /// absent, and therefore relates to nothing.
+    /// Empty when the reader refused this function's declarations. A name
+    /// whose type this reader will not commit to is absent. For the rules that
+    /// admit by it; the may-alias relation reads [`Self::pointed_records`].
     pub(crate) fn record_pointer_names(&self) -> Vec<(&str, &str)> {
         self.variables
             .as_ref()
@@ -2061,6 +2093,7 @@ fn read_parameters(
     parameters: &[&str],
     variables: &mut BTreeMap<String, DeclaredType>,
     elements: &mut BTreeMap<String, Option<ScalarElement>>,
+    pointed: &mut PointedNames,
     census: &mut DeclCensus,
 ) -> bool {
     // Card CG26-VARIADICS (rule 11w): a variadic definition's trailing
@@ -2082,6 +2115,9 @@ fn read_parameters(
         return true;
     }
     for group in parameter_groups(parameters) {
+        model
+            .record_types
+            .declared(group, Position::Parameter, pointed);
         // Card FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS: a function-pointer
         // formal `R ( * cb ) ( P )` declares `cb` with no committed type
         // (`Opaque`, which no typed rule admits) instead of refusing every
@@ -2139,6 +2175,7 @@ fn read_locals(
     body: &[&str],
     variables: &mut BTreeMap<String, DeclaredType>,
     elements: &mut BTreeMap<String, Option<ScalarElement>>,
+    pointed: &mut PointedNames,
     census: &mut DeclCensus,
 ) -> bool {
     // Card W45-FB-BACKLOG-CUSTODY: the declaration inside an element
@@ -2167,6 +2204,9 @@ fn read_locals(
         if !read_declaration(model, &body[start..end], variables, elements, census) {
             return false;
         }
+        model
+            .record_types
+            .declared(&body[start..end], Position::Local, pointed);
     }
     true
 }

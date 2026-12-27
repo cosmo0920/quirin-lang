@@ -352,18 +352,21 @@ pub(crate) fn local_declaration(decl: &Value) -> bool {
 }
 
 /// Whether `function` declares a name (other than the root `root_decl`) whose
-/// pointee is the record `key` (`struct TAG`): C02-P-ALIAS relates such a
-/// name to a `struct TAG *` use, and a view of a `void *` root as `struct TAG
-/// *` has no declared class to carry that obligation, so the reader refuses
-/// it there. Any other key names no may-alias class.
+/// pointee is the record `key` spells (`struct TAG`, or a typedef of it: card
+/// MAY-ALIAS-TYPEDEF-RECORD): C02-P-ALIAS relates such a name to a use of that
+/// record, and a view of a `void *` root has no declared class to carry that
+/// obligation, so the reader refuses it there. A type that is not read may be
+/// that record. Any other key names no may-alias class.
 pub(crate) fn view_has_alias_peers(
     function: Option<&Value>,
     root_decl: Option<&str>,
     key: &str,
+    aggregates: &crate::aggregate_value::AggregateFacts,
 ) -> bool {
-    if !key.starts_with("struct ") {
+    use crate::aggregate_value::ClangPointee;
+    let Some(viewed) = aggregates.record_spelled(key) else {
         return false;
-    }
+    };
     let Some(function) = function else {
         return true;
     };
@@ -372,7 +375,13 @@ pub(crate) fn view_has_alias_peers(
     walk(function, &mut parents, &mut |node, _| {
         if matches!(kind(node), "VarDecl" | "ParmVarDecl")
             && node["id"].as_str() != root_decl
-            && qual(node).and_then(pointee_key).as_deref() == Some(key)
+            && aggregates
+                .pointed_record(&node["type"])
+                .is_some_and(|other| {
+                    other == viewed
+                        || other == ClangPointee::Unread
+                        || viewed == ClangPointee::Unread
+                })
         {
             found = true;
         }

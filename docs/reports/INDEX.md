@@ -1323,6 +1323,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [main-guard-removal](archive/language-and-tooling/main-guard-removal/README.md) | MAIN-GUARD-REMOVAL |
 
+| [may-alias-typedef-record](may-alias-typedef-record/README.md) | MAY-ALIAS-TYPEDEF-RECORD |
+
 | [measure-contract-only-side-wiring](archive/language-and-tooling/measure-contract-only-side-wiring/README.md) | MEASURE-CONTRACT-ONLY-SIDE-WIRING |
 
 | [measure-lookup-record-reuse](archive/language-and-tooling/measure-lookup-record-reuse/README.md) | MEASURE-LOOKUP-RECORD-REUSE |

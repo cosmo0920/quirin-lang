@@ -17,5 +17,9 @@ import QCore.Vectors.MayAliasVectors
 
 #print axioms QCore.Vectors.MayAliasVectors.access_vectors_hold
 #print axioms QCore.Vectors.MayAliasVectors.access_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.pointed_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.pointed_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.related_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.related_vectors_count
 #print axioms QCore.MayAlias.every_dereference_is_refused_as_the_arrow
 #print axioms QCore.MayAlias.the_arrow_reading_missed_an_element

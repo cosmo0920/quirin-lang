@@ -723,6 +723,15 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     `*p` after a release of another `int *` stays unrelated
     (`MAY-ALIAS-SCALAR-POINTEE`).
     [report](../reports/unread-member-spellings/README.md).
+    **Amended by card MAY-ALIAS-TYPEDEF-RECORD:** the record class is read of the
+    type, however it is spelled: a typedef of the record, of its pointer or of
+    another typedef, a union and a qualified pointee all have it
+    (`record_pointer_class`, `QCore.MayAlias.Shape.pointed`). A type whose record
+    is not read is related to every record pointer. **Do not** answer an
+    unreadable type with "no class": that relates it to nothing and is `Safe`.
+    A file-scope name and a pointer loaded in the same expression carry no
+    class (`MAY-ALIAS-FILE-SCOPE-NAME`, `MAY-ALIAS-LOADED-POINTER`).
+    [report](../reports/may-alias-typedef-record/README.md).
 
 <a id="constraint-5g"></a>
 
@@ -4575,8 +4584,9 @@ through a raw `free` still report it (`SHAPE_VECTORS` rows
     which the view does not check), or over a pointer loaded from a place of
     a root the closure proves never bound (rule 10k's premise: every such
     load is outside the tracked graph). A view over a load from any other
-    root (`view-over-link`), a view of a root as `struct TAG *` where the body
-    declares another name of that C02-P-ALIAS class, a cast from another
+    root (`view-over-link`), a view of a root as `struct TAG *`, or as a typedef of
+    it (card MAY-ALIAS-TYPEDEF-RECORD), where the body declares another name of
+    that C02-P-ALIAS class or of a type that is not read, a cast from another
     object pointer (a pun, M22 and CG18), to a function or `void` pointer, a
     `NoOp` or any other kind, and a view over a call result or arithmetic keep
     their refusal. At a pointer
