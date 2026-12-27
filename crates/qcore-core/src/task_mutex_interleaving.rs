@@ -451,16 +451,24 @@ pub fn emit_task_mutex_concurrent_c11(
 
 /// The same emission for a program every path of which passes
 /// [`check_discipline`]; any other is refused with the premise that fails. The
-/// compile option `concurrent_tasks` uses this one.
+/// compile option for concurrent tasks uses this one.
 pub fn emit_task_mutex_disciplined_c11(
     program: &TaskMutexProgram,
 ) -> Result<ConcurrentEmission, InterleavingRefusal> {
     plan(program).map_err(InterleavingRefusal::Program)?;
+    require_discipline(program)?;
+    emit_task_mutex_concurrent_c11(program)
+}
+
+/// Every path passes [`check_discipline`]. A failure path that `plan` admits is
+/// a prefix of the normal one and its release, so today the normal path decides;
+/// this does not rely on it.
+fn require_discipline(program: &TaskMutexProgram) -> Result<(), InterleavingRefusal> {
     for (outcome, trace) in paths(program) {
         check_discipline(trace)
             .map_err(|refusal| InterleavingRefusal::Undisciplined { outcome, refusal })?;
     }
-    emit_task_mutex_concurrent_c11(program)
+    Ok(())
 }
 
 /// Why a run's lines are not one of the program's interleavings.

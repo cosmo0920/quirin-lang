@@ -458,6 +458,31 @@ fn a_wide_program_is_emitted_on_the_discipline() {
     assert!(!small.c_source.contains("were not enumerated"));
 }
 
+/// The discipline is required of a failure path too.
+#[test]
+fn an_undisciplined_failure_path_is_refused() {
+    let mut control = program(1, true);
+    assert_eq!(require_discipline(&control), Ok(()));
+    let last = control.failures.len() - 1;
+    let events = &mut control.failures[last].events;
+    // The Buffer is dropped while its generation is live.
+    let release = events
+        .iter()
+        .position(|event| matches!(event, ComposedEvent::Unprotect { .. }))
+        .unwrap();
+    events.swap(release, release + 1);
+    assert!(matches!(
+        require_discipline(&control),
+        Err(InterleavingRefusal::Undisciplined {
+            outcome: TaskMutexOutcome::SiteFails(site),
+            refusal: DisciplineRefusal {
+                rule: DisciplineRule::BufferProtected { buffer: 1 },
+                ..
+            },
+        }) if site == last
+    ));
+}
+
 /// The serial backend's own gate still comes first.
 #[test]
 fn an_edited_certificate_is_refused() {
