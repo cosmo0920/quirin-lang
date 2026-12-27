@@ -1,0 +1,177 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.AxisDeclarationGrammar
+import QCore.Vectors.AxisDeclarationGrammarVectors
+
+-- Card AXIS-DECLARATION-GRAMMAR (row R05).
+#print axioms QCore.AxisDeclarationGrammar.andThen_ok
+#print axioms QCore.AxisDeclarationGrammar.expect_ok
+#print axioms QCore.AxisDeclarationGrammar.identifier_ok
+#print axioms QCore.AxisDeclarationGrammar.atWord_iff
+#print axioms QCore.AxisDeclarationGrammar.axisMode_ok
+#print axioms QCore.AxisDeclarationGrammar.dimensionRef_ok
+#print axioms QCore.AxisDeclarationGrammar.printable_axis
+#print axioms QCore.AxisDeclarationGrammar.declaration_ok
+#print axioms QCore.AxisDeclarationGrammar.print_length
+#print axioms QCore.AxisDeclarationGrammar.program_ok
+#print axioms QCore.AxisDeclarationGrammar.parse_iff_print
+#print axioms QCore.AxisDeclarationGrammar.parse_print
+#print axioms QCore.AxisDeclarationGrammar.printAll_injective
+#print axioms QCore.AxisDeclarationGrammar.named_count_is_not_read
+#print axioms QCore.AxisDeclarationGrammar.accepted_iff_parses_without_errors
+#print axioms QCore.AxisDeclarationGrammar.accepted_iff
+#print axioms QCore.AxisDeclarationGrammar.printBody_tokens
+#print axioms QCore.AxisDeclarationGrammar.other_not_printed
+#print axioms QCore.AxisDeclarationGrammar.split_at_first
+#print axioms QCore.AxisDeclarationGrammar.slices_are_declarations
+#print axioms QCore.AxisDeclarationGrammar.error_index_is_its_slice
+#print axioms QCore.AxisDeclarationGrammar.push_grows
+#print axioms QCore.AxisDeclarationGrammar.pushes_grow
+#print axioms QCore.AxisDeclarationGrammar.getElem?_of_prefix
+#print axioms QCore.AxisDeclarationGrammar.pushes_slice
+#print axioms QCore.AxisDeclarationGrammar.pushes_length
+#print axioms QCore.AxisDeclarationGrammar.rebuild_slice
+#print axioms QCore.AxisDeclarationGrammar.pushes_ordered
+#print axioms QCore.AxisDeclarationGrammar.locate_slice
+#print axioms QCore.AxisDeclarationGrammar.lexeme_token
+#print axioms QCore.AxisDeclarationGrammar.reading_accepted_iff
+#print axioms QCore.AxisDeclarationGrammar.reading_refused_iff
+
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.forms_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.forms_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_0_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_0_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_1_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_1_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_2_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_2_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_3_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_3_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_4_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_4_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_5_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_5_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_6_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_6_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_7_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_7_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_8_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_8_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_9_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_9_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_10_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_10_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_11_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_11_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_12_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_12_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_13_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_13_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_14_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_14_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_15_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_15_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_16_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_16_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_17_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_17_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_18_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_18_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_19_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_19_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_20_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_20_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_21_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_21_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_22_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_22_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_23_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_23_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_24_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_24_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_25_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_25_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_26_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_26_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_27_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_27_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_28_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_28_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_29_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_29_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_30_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_30_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_31_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_31_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_32_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_32_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_33_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_33_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_34_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_34_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_35_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_35_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_36_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_36_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_37_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_37_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_38_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_38_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_39_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_39_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_40_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_40_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_41_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_41_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_42_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_42_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_43_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_43_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_44_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_44_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_45_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_45_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_46_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_46_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_47_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_47_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_48_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_48_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_49_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_49_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_50_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_50_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_51_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_51_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_52_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_52_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_53_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.edits_53_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_0_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_0_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_1_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_1_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_2_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_2_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_3_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_3_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_4_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_4_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_5_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_5_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_6_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_6_vectors_count
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_7_vectors_hold
+#print axioms QCore.Vectors.AxisDeclarationGrammarVectors.lists_7_vectors_count
