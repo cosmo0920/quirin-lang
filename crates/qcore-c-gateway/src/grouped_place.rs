@@ -27,7 +27,11 @@
 //! the shared vectors `tests/vectors/grouped_place.vectors.json`. That the tokens around a
 //! parenthesis are classified rightly ([`before`]) is a review premise
 //! (trust boundary 28): without types, `(f)(p)->x` is read as a cast of `p->x`
-//! rather than a call through `f`, which records an access more, not less.
+//! rather than a call through `f`, which records an access more, not less. A
+//! reader that would lose the call asks [`ungrouped_calls_kept`], where `(NAME)` before a pair makes it a call's.
+//!
+//! Card **UNREAD-MEMBER-SPELLINGS** gives the summary derivation of a declared
+//! body this stream too.
 
 use crate::legacy_c::{Token, is_identifier, matching};
 
@@ -151,12 +155,41 @@ fn before(tokens: &[Token], open: usize) -> Before {
     }
 }
 
+/// The words a cast of one word may hold; any other word may be a function.
+const TYPE_WORDS: [&str; 10] = [
+    "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "_Bool",
+];
+
+/// Whether the `)` before `open` closes `(NAME)`: a cast to a typedef name or
+/// a call through a grouped function name, which tokens cannot tell apart.
+fn after_grouped_name(tokens: &[Token], open: usize) -> bool {
+    open >= 3
+        && text(tokens, open - 1) == ")"
+        && text(tokens, open - 3) == "("
+        && is_identifier(text(tokens, open - 2))
+        && !TYPE_WORDS.contains(&text(tokens, open - 2))
+}
+
 /// `tokens` with every redundant pair of parentheses around a place removed.
 /// The kept tokens keep their lines.
-pub(crate) fn ungrouped(mut tokens: Vec<Token>) -> Vec<Token> {
+pub(crate) fn ungrouped(tokens: Vec<Token>) -> Vec<Token> {
+    ungroup(tokens, false).0
+}
+
+/// [`ungrouped`] for a reader that would lose a call: `(f)(p)->x`, which may
+/// call `f`, keeps its parentheses. `None` when nothing is redundant.
+pub(crate) fn ungrouped_calls_kept(tokens: &[Token]) -> Option<Vec<Token>> {
+    let read = ungroup(tokens.to_vec(), true).0;
+    (read != tokens).then_some(read)
+}
+
+/// The rewritten stream and the index each kept token had in `tokens`.
+fn ungroup(mut tokens: Vec<Token>, keep_calls: bool) -> (Vec<Token>, Vec<usize>) {
+    let mut origins: Vec<usize> = (0..tokens.len()).collect();
     loop {
         let mut changed = false;
         let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+        let mut kept: Vec<usize> = Vec::with_capacity(tokens.len());
         let mut at = 0;
         while at < tokens.len() {
             let close = (text(&tokens, at) == "(")
@@ -164,6 +197,7 @@ pub(crate) fn ungrouped(mut tokens: Vec<Token>) -> Vec<Token> {
                 .flatten();
             let Some(close) = close else {
                 out.push(tokens[at].clone());
+                kept.push(origins[at]);
                 at += 1;
                 continue;
             };
@@ -174,13 +208,20 @@ pub(crate) fn ungrouped(mut tokens: Vec<Token>) -> Vec<Token> {
                 && matches!(text(&tokens, at - 1), "(" | "*" | "&")
                 && text(&tokens, close + 1) == ")";
             let selected = selection(&tokens, close + 1).is_some();
-            if held == Content::Other || !(doubled || drops(before(&tokens, at), held, selected)) {
+            let before = if keep_calls && after_grouped_name(&tokens, at) {
+                Before::Call
+            } else {
+                before(&tokens, at)
+            };
+            if held == Content::Other || !(doubled || drops(before, held, selected)) {
                 out.push(tokens[at].clone());
+                kept.push(origins[at]);
                 at += 1;
                 continue;
             }
             if doubled || held != Content::Pointed {
                 out.extend_from_slice(&tokens[at + 1..close]);
+                kept.extend_from_slice(&origins[at + 1..close]);
                 at = close + 1;
                 changed = true;
                 continue;
@@ -192,11 +233,13 @@ pub(crate) fn ungrouped(mut tokens: Vec<Token>) -> Vec<Token> {
                 ("*", false) => {
                     let dot = &tokens[close + 1];
                     out.push(tokens[at + 2].clone());
+                    kept.push(origins[at + 2]);
                     for sign in ["-", ">"] {
                         out.push(Token {
                             text: sign.to_owned(),
                             ..dot.clone()
                         });
+                        kept.push(origins[close + 1]);
                     }
                     at = close + 2;
                     changed = true;
@@ -204,22 +247,26 @@ pub(crate) fn ungrouped(mut tokens: Vec<Token>) -> Vec<Token> {
                 ("&", true) => {
                     let sign = &tokens[close + 1];
                     out.push(tokens[at + 2].clone());
+                    kept.push(origins[at + 2]);
                     out.push(Token {
                         text: ".".to_owned(),
                         ..sign.clone()
                     });
+                    kept.push(origins[close + 1]);
                     at = close + 3;
                     changed = true;
                 }
                 _ => {
                     out.extend_from_slice(&tokens[at..=close]);
+                    kept.extend_from_slice(&origins[at..=close]);
                     at = close + 1;
                 }
             }
         }
         tokens = out;
+        origins = kept;
         if !changed {
-            return tokens;
+            return (tokens, origins);
         }
     }
 }
@@ -284,6 +331,26 @@ mod tests {
             "int f ( T x ) { }",
         ] {
             assert_eq!(read(&source.replace("- >", "->")), source);
+        }
+    }
+
+    /// `(f)(p)->x` may call `f`: a reader of effects keeps the parentheses.
+    #[test]
+    fn a_possible_call_keeps_its_parentheses() {
+        for (source, expected) in [
+            ("(f)(p)->x;", None),
+            ("return (f)(p)->x;", None),
+            ("p->x;", None),
+            ("(void) (p)->f;", Some("( void ) p - > f ;")),
+            ("(T *) (p)->f;", Some("( T * ) p - > f ;")),
+            ("(struct t) (p)->f;", Some("( struct t ) p - > f ;")),
+            ("g((p)->f, &(*q).m);", Some("g ( p - > f , & q - > m ) ;")),
+        ] {
+            let read = ungrouped_calls_kept(&tokenize_with_conditionals(source).0).map(|tokens| {
+                let words: Vec<String> = tokens.into_iter().map(|token| token.text).collect();
+                words.join(" ")
+            });
+            assert_eq!(read.as_deref(), expected, "{source}");
         }
     }
 

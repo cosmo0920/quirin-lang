@@ -3939,6 +3939,24 @@ impl Drop for TuScanCacheGuard {
     }
 }
 
+/// Fresh pass caches while a reading of another token stream of the same unit
+/// is under way (card UNREAD-MEMBER-SPELLINGS): the scan cache's slots and the
+/// kept builds describe the stream they were filled from. Dropping it puts the
+/// pass's own back.
+pub(crate) struct OtherStream {
+    _scan: TuScanCacheGuard,
+    _builds: cfg_reuse::Scope,
+}
+
+impl OtherStream {
+    pub(crate) fn open() -> Self {
+        Self {
+            _scan: TuScanCacheGuard::open(),
+            _builds: cfg_reuse::Scope::open(),
+        }
+    }
+}
+
 /// Fill one slot of the cache. Card UNIT-CFG-BUILD-REUSE: the build that fills
 /// a slot also records the lookups the filling makes; an equal build after it
 /// finds the slot full and records none, so the filling one is not kept.

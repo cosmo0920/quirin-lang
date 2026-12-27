@@ -551,6 +551,48 @@ fn an_ordinary_custody_declaration_cannot_erase_its_bodys_registration() {
     ));
 }
 
+/// Card PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION: a borrow declaration
+/// over a body that registers through `(c)->evl` left the caller `Safe` with no
+/// outgoing registration. `starts` itself is still refused for the spelling.
+#[test]
+fn a_parenthesised_registration_is_not_erased_by_a_custody_declaration() {
+    use qcore_c_gateway::legacy_c::{UnrestrictedLegacyResult, analyze_unrestricted_c11};
+    let mut texts = contracts().source_assumptions().clone();
+    texts.insert("protocol.qv".into(), "module contract; extern fn protocol_host(c: ptr<mut, u8>) -> unit contract { requires resource_contract_v1; ensures normal resource_borrowed(c); ensures normal resource_return_none(); quant registered #c: collector.event |-> collector.evl; }; extern fn starts(c: ptr<mut, u8>) -> unit contract { requires resource_contract_v1; ensures normal resource_borrowed(c); ensures normal resource_return_none(); };".into());
+    let env = load_resource_contract_sources(&texts).unwrap();
+    for call in [
+        "ev_add(c->evl, &c->event);",
+        "ev_add((c)->evl, &(c)->event);",
+        "ev_add((c)->evl, &c->event);",
+        "ev_add(c->evl, &(c)->event);",
+        "ev_add((*c).evl, &(*c).event);",
+        "ev_add(((c))->evl, &((c)->event));",
+    ] {
+        let source = format!(
+            "struct loop {{ int fd; }}; struct event {{ int state; }}; struct collector {{ struct loop *evl; struct event event; }}; int ev_add(struct loop *, void *);\nstatic void starts(struct collector *c) {{ {call} }}\nvoid caller(struct collector *c) {{ starts(c); }}\n"
+        );
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "caller",
+            &env,
+        )
+        .unwrap();
+        let summary = match &result {
+            UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+            UnrestrictedLegacyResult::Unsafe(summary) => summary,
+            UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref().unwrap(),
+        };
+        assert_eq!(
+            summary.functions["caller"].lifetime_effects.len(),
+            1,
+            "{call}"
+        );
+    }
+}
+
 #[test]
 fn scoped_same_spelled_record_declarations_cannot_supply_a_global_field_identity() {
     let source = "struct instance { int is_threaded; }; void target(struct instance *); void f(struct instance *p) { struct instance { char padding; int is_threaded; }; if (!p->is_threaded) target(p); }";

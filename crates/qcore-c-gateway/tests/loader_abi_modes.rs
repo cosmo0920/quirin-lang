@@ -1774,6 +1774,50 @@ fn a_derived_declaration_the_route_does_not_validate_stays_withdrawn() {
     }
 }
 
+/// Card PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION: a body that spells
+/// the member's base in parentheses derives what the plain spelling derives.
+/// Before the card it derived nothing, so a contradicted declaration stood and
+/// the caller was `Safe`, and an honest accessor was refused.
+#[test]
+fn a_parenthesised_base_is_compared_as_the_plain_spelling() {
+    if !clang_available() {
+        return;
+    }
+    let refuted = ModeOutcome::Contradicted(ModeRefusal::RefinementContradiction);
+    for body in [
+        "{ struct m_inst *o = ins + 1; return o->name; }",
+        "{ struct m_inst *o = ins + 1; return (o)->name; }",
+        "{ struct m_inst *o = ins + 1; return ((o))->name; }",
+        "{ struct m_inst *o = ins + 1; return (*o).name; }",
+        "{ struct m_inst *o = ins + 1; return ((o)->name); }",
+    ] {
+        let full = format!("const char *m_name(struct m_inst *ins) {body}");
+        let (status, reasons, census) = name_row(&full, NAME_READER);
+        assert_eq!(status, AnalysisStatus::Unknown, "{body}: {reasons:?}");
+        assert_eq!(census, Some(refuted), "{body}");
+    }
+    for body in [
+        "{ return ins->name; }",
+        "{ return (ins)->name; }",
+        "{ return ((ins)->name); }",
+        "{ if ((ins)->alias) { return (ins)->alias; } return (ins)->name; }",
+    ] {
+        let full = format!("const char *m_name(struct m_inst *ins) {body}");
+        let (status, reasons, _) = name_row(&full, NAME_READER);
+        assert_eq!(status, AnalysisStatus::Safe, "{body}: {reasons:?}");
+    }
+    // An owned result found through a grouped read of another member.
+    let owned = "const char *m_name(struct m_inst *ins) \
+                 { char *copy = m_alloc(8); int k = (ins)->id; (void) k; return copy; }";
+    let (_, _, census) = name_row(owned, NAME_READER);
+    assert_eq!(
+        census,
+        Some(ModeOutcome::Contradicted(
+            ModeRefusal::ResultCustodyContradiction
+        ))
+    );
+}
+
 /// **The `Borrowed`-declared, `Owned`-derived withdrawals stay.** The
 /// refinement touches only a `None` result against a declared `Derived` one,
 /// never a parameter, so the three census rows of that shape
@@ -2056,28 +2100,32 @@ int caller(struct ctrace_id *cid)
 
     let inlines =
         include_str!("../../../providers/quirin-provider-yyjson/contracts/yyjson/inlines.qv");
-    let (status, reasons) = reader_status(
-        "yyjson/inlines.qv",
-        inlines,
-        "typedef struct yyjson_val { int tag; } yyjson_val;
-typedef struct yyjson_doc { yyjson_val *root; } yyjson_doc;
+    // Card PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION: every grouped
+    // spelling; `(*doc).root` stays unread here (follow-up
+    // DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT).
+    for read in ["doc->root", "(doc)->root", "((doc)->root)", "((doc))->root"] {
+        let source = format!(
+            "typedef struct yyjson_val {{ int tag; }} yyjson_val;
+typedef struct yyjson_doc {{ yyjson_val *root; }} yyjson_doc;
 static inline yyjson_val *yyjson_doc_get_root(const yyjson_doc *doc)
-{
-    return doc ? doc->root : ((void *) 0);
-}
+{{
+    return doc ? {read} : ((void *) 0);
+}}
 int caller(const yyjson_doc *doc)
-{
+{{
     yyjson_val *root = yyjson_doc_get_root(doc);
     return root != 0;
-}
-",
-    );
-    assert_eq!(status, AnalysisStatus::Unknown, "{reasons:?}");
-    assert!(
-        reasons.contains(&withdrawal(
-            "yyjson_doc_get_root",
-            ModeRefusal::RefinementContradiction
-        )),
-        "{reasons:?}"
-    );
+}}
+"
+        );
+        let (status, reasons) = reader_status("yyjson/inlines.qv", inlines, &source);
+        assert_eq!(status, AnalysisStatus::Unknown, "{read}: {reasons:?}");
+        assert!(
+            reasons.contains(&withdrawal(
+                "yyjson_doc_get_root",
+                ModeRefusal::RefinementContradiction
+            )),
+            "{read}: {reasons:?}"
+        );
+    }
 }
