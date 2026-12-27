@@ -147,7 +147,7 @@ fn ends_a_cast(texts: &[&str], close: usize) -> bool {
 
 /// Where the postfix expression ending before `end` starts, or `None` for a
 /// designator (`{ .a.users = 1 }`, `{ [0].users = 1 }`), which has no object.
-fn base_start(texts: &[&str], end: usize) -> Option<usize> {
+pub(crate) fn base_start(texts: &[&str], end: usize) -> Option<usize> {
     let opens_a_list = |at: usize| at == 0 || matches!(texts[at - 1], "{" | ",");
     let mut end = end;
     loop {

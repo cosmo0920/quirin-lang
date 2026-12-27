@@ -658,6 +658,29 @@ fn element_only_names(body: &[&str], parenthesised: &BTreeSet<String>) -> BTreeS
     element.difference(&other).cloned().collect()
 }
 
+/// Every name of `argument` that is no member name.
+fn root_and_grouped_names<'a>(argument: &'a [&'a str]) -> impl Iterator<Item = &'a str> {
+    argument
+        .iter()
+        .enumerate()
+        .filter(|(index, text)| {
+            is_name(text) && (*index == 0 || !matches!(argument[index - 1], "." | ">"))
+        })
+        .map(|(_, text)| *text)
+}
+
+/// Whether two arguments spell one place but for its parentheses.
+fn same_place(left: &[&str], right: &[&str]) -> bool {
+    let plain = |argument: &[&'_ str]| {
+        argument
+            .iter()
+            .filter(|text| !matches!(**text, "(" | ")"))
+            .map(|text| (*text).to_owned())
+            .collect::<Vec<_>>()
+    };
+    left == right || plain(left) == plain(right)
+}
+
 /// P-ILI-UNTRACKED's lexical guard and the element-only names, over one body.
 pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionFacts {
     let parenthesised = crate::lexical_nested_assignment::parenthesised_names(body);
@@ -701,9 +724,19 @@ pub(crate) fn function_facts(body: &[&str], bases: &UntrackedBases) -> FunctionF
                     && matches!(rest.first(), Some(&"-") | Some(&"."))
                     && !bases.never_bound(root)
                     && !element_names.contains(*root))
+                // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:
+                // a member's address through a grouped or cast base
+                // (`&(x)->_head`, `&(*x)._head`, `&((T *) x)->_head`) or in
+                // parentheses (`&(x->_head)`) links any name it is read from.
+                || (matches!(argument, ["&", "(", ..])
+                    && (argument.contains(&".")
+                        || argument.windows(2).any(|pair| pair == ["-", ">"]))
+                    && root_and_grouped_names(argument).any(|root| {
+                        !bases.never_bound(root) && !element_names.contains(root)
+                    }))
         };
         let names_iterated_head =
-            |argument: &[&str]| heads.iter().any(|head| head.as_slice() == argument);
+            |argument: &[&str]| heads.iter().any(|head| same_place(head, argument));
         for (linked, object) in arguments.iter().enumerate() {
             if links_tracked(object)
                 && arguments

@@ -706,6 +706,35 @@ pub fn member_path(body: &[&str], arrow: usize) -> Option<(Vec<String>, usize)> 
     Some((path, at))
 }
 
+/// The member path read through the name at `index` when it stands in
+/// parentheses: `(p)->F`, `((p))->F`, `(*p).F`.
+fn grouped_member_path(body: &[&str], index: usize) -> Option<Vec<String>> {
+    let (mut open, mut close) = (index, index + 1);
+    let starred = open > 0 && body[open - 1] == "*";
+    if starred {
+        open -= 1;
+    }
+    while open > 0 && body[open - 1] == "(" && body.get(close) == Some(&")") {
+        open -= 1;
+        close += 1;
+    }
+    if close == index + 1 {
+        return None;
+    }
+    if !starred {
+        return member_path(body, close).map(|(path, _)| path);
+    }
+    let mut path = Vec::new();
+    while body.get(close) == Some(&".")
+        && let Some(member) = body.get(close + 1)
+        && crate::typed_field_access::is_name(member)
+    {
+        path.push((*member).to_owned());
+        close += 2;
+    }
+    (!path.is_empty()).then_some(path)
+}
+
 /// H1 and the formal's later mentions, over the fused body `body` with the
 /// store's left-hand base at `store_base` and its statement ending at
 /// `store_end` (the `;`). `base` is the formal, `place` its member path.
@@ -753,6 +782,13 @@ pub fn place_and_formal(
                 }
                 // The place itself used, a prefix of it used whole, or the
                 // place read through.
+                return Err(Reason::PlaceUsed);
+            }
+            // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:
+            // `(p)->F` and `(*p).F` are uses of the place too.
+            None if grouped_member_path(body, index)
+                .is_some_and(|path| path.iter().zip(place).all(|(a, b)| a == b)) =>
+            {
                 return Err(Reason::PlaceUsed);
             }
             None => {

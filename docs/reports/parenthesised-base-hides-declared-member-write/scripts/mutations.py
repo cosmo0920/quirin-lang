@@ -22,6 +22,10 @@ TRANSFER = SRC / "legacy_transfer.rs"
 PLACE = SRC / "grouped_place.rs"
 RACE = SRC / "parallel_race.rs"
 PATH = SRC / "typed_access_path.rs"
+HANDOFF = SRC / "member_handoff.rs"
+REGISTER = SRC / "registration_by_id.rs"
+MOVE = SRC / "legacy_member_move_out.rs"
+LIST = SRC / "legacy_list_iteration.rs"
 FAMILY = SRC / "legacy_return_family.rs"
 
 # A body with an unread cell write is `Unknown` already, so no summary of it is
@@ -56,6 +60,13 @@ MUTATIONS = [
     ("typed-path-star-dot", PATH, "(first.0 == \"*\" && steps.get(1).is_some_and(|s| s.0 == \".\"))", "(false && first.0 == \"*\" && steps.get(1).is_some_and(|s| s.0 == \".\"))"),
     ("return-family-untracked", FAMILY, "if starred && pointee_member(texts, index) {", "if false && starred && pointee_member(texts, index) {"),
     ("return-family-may-bind", FAMILY, "|| (next != Some(\"[\") && pointee_member(texts, index)) {", "|| (false && next != Some(\"[\") && pointee_member(texts, index)) {"),
+    # The interference scans of the census.
+    ("handoff-grouped-use", HANDOFF, "None if grouped_member_path(body, index)", "None if false && grouped_member_path(body, index)"),
+    ("register-group-is-a-test", REGISTER, "        _ => false,\n    }\n}\n\nconst STORES", "        _ => grouped,\n    }\n}\n\nconst STORES"),
+    ("move-out-grouped-address", MOVE, "crate::declared_member_write::base_start(&texts, at).unwrap_or(at)", "at - 1"),
+    ("move-out-grouped-write", MOVE, "while groups > 0 && texts.get(after)", "while false && groups > 0 && texts.get(after)"),
+    ("list-grouped-link", LIST, "|| (matches!(argument, [\"&\", \"(\", ..])", "|| (false && matches!(argument, [\"&\", \"(\", ..])"),
+    ("list-grouped-head", LIST, "left == right || plain(left) == plain(right)", "left == right || (false && plain(left) == plain(right))"),
 ]
 
 
@@ -63,9 +74,10 @@ def run(log):
     base = ["cargo", "test", "-p", "qcore-c-gateway"]
     text, code = "", 0
     for command in (base + ["--lib", "--", "--test-threads", "2", "declared_member_write", "grouped_place", "counted_users",
-                            "parallel_race", "cell_write_floor", "descriptor_cells", "return_family", "typed_access_path"],
+                            "parallel_race", "cell_write_floor", "descriptor_cells", "return_family", "typed_access_path",
+                            "member_handoff", "registration_by_id", "member_move_out"],
                     base + ["--test", "declared_member_write", "--test", "adversarial_never_safe",
-                            "--test", "descriptor_cell_protocols", "--no-fail-fast", "--", "--test-threads", "2"]):
+                            "--test", "descriptor_cell_protocols", "--test", "intrusive_list_iteration", "--no-fail-fast", "--", "--test-threads", "2"]):
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         text += "\n".join(l for l in done.stdout.splitlines()
                           if "legacy-source-extension" not in l) + "\n"

@@ -320,6 +320,35 @@ fn linking_a_tracked_object_into_the_iterated_list_declines_the_iteration() {
     );
 }
 
+/// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: the guard reads
+/// both places whatever spells their bases.
+#[test]
+fn a_grouped_link_declines_the_iteration_too() {
+    if !clang_available() {
+        return;
+    }
+    for link in [
+        "&(x)->_head, &q->items",
+        "&(x->_head), &q->items",
+        "&(*x)._head, &q->items",
+        "&((struct item *) x)->_head, &q->items",
+        "&x->_head, &(q)->items",
+        "&x->_head, &(q->items)",
+        "&(x)->_head, &((q)->items)",
+    ] {
+        let (status, diagnostics) = analyze(&format!(
+            "void subject(struct queue *q) {{ struct mk_list *it; struct item *e; struct item *x = q_alloc();
+             q_link({link});
+             mk_list_foreach(it, &q->items) {{ e = mk_list_entry(it, struct item, _head); q_use(e); }} }}",
+        ));
+        assert_ne!(status, AnalysisStatus::Safe, "{link}: {diagnostics:?}");
+        assert!(
+            has(&diagnostics, INDIRECT_REFUSAL) || has(&diagnostics, BRACED_REFUSAL),
+            "{link}: {diagnostics:?}"
+        );
+    }
+}
+
 #[test]
 fn closing_a_chunk_a_wrapper_still_refers_to_is_never_safe() {
     if !clang_available() {

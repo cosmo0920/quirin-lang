@@ -1217,6 +1217,11 @@ admission is unchanged (`QCore.MemberReleaseCallee.the_withdrawal_never_reaches_
     child is neither discharged nor settled, so a use of it after its release
     is refused, not accused. `QCore.RefusedRemoval`;
     [report](../reports/refused-removed-result-store/README.md).
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** the guard on
+    linking a tracked object reads both actuals through parentheses, a cast
+    base and `(*x).`. **Do not** compare the two places by
+    their literal tokens.
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-6"></a>
 
@@ -8420,6 +8425,10 @@ non-raw destructor withdraws the still-held child instead (`Unknown`).
     `stating_get_by_subject_never_improves_a_verdict`);
     `tests/openssl_undeclared_handshake_callbacks.rs`;
     [report](../reports/fq-31-openssl-lookup-method-handshake-invocati/README.md).
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** `( r )` is a
+    null test of the record only as a whole condition, so `(r)->cb = v` and
+    `keep(r)` refuse.
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-12o"></a>
 
@@ -14020,6 +14029,9 @@ that only when every arriving edge has it.
     more), bound by `tests/member_effect_stores.rs` and
     `tests/unit/member_handoff.rs`;
     [report](../reports/archive/gateway-and-clang/member-effect-stores/README.md).
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** a use of the
+    place through `(p)->F` or `(*p).F` before the store is `PlaceUsed` too.
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-39"></a>
 
@@ -19415,6 +19427,10 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `an_uncleared_member_is_held_twice` and eleven more), bound to
     `MOVE_OUT_VECTORS`; `crates/qcore-c-gateway/tests/op_constructor_declarations.rs`;
     [report](../reports/out-slot-member-then-fresh/README.md).
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** the member's
+    address, a store and a step are read through any base and any
+    parentheses (`&(b)->M`, `&b->x->M`, `(b->M) = v`).
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-105"></a>
 
