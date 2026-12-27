@@ -713,9 +713,16 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     `sibling_set_vectors_hold`).
     **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** `(*p).f` is
     `p->f` (C11 6.5.2.3p4) and carries the same may-alias obligation in the
-    typed access path and in family S. `p[i].f` does not yet (open finding
-    `element-member-read-released-peer` of the never-Safe corpus).
+    typed access path and in family S.
     [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
+    **Amended by card UNREAD-MEMBER-SPELLINGS:** every access whose first
+    step from a name reads the record that name points to carries the
+    obligation: `p->f`, and through a pointer to a record `p[i].f`, `p[i]` and
+    `*p` (`may_alias::carries_obligation`, `QCore.MayAlias.carries`). **Do not**
+    apply it to a pointer to a scalar: two `int *` have no record class, so
+    `*p` after a release of another `int *` stays unrelated
+    (`MAY-ALIAS-SCALAR-POINTEE`).
+    [report](../reports/unread-member-spellings/README.md).
 
 <a id="constraint-5g"></a>
 
@@ -1413,6 +1420,17 @@ summary (rule 13g `W4` evidence), and implies the mode gate withdraws nothing.
 tied by `the_conflict_checksum_is_pinned`;
 [report](../reports/fq-67-borrowed-result-summary-conflict/README.md).
 
+**Amendment (UNREAD-MEMBER-SPELLINGS):** a declared body the unit's stream
+derives no summary from is derived once more from the stream without redundant
+parentheses around places (`PlainPlaces`, `legacy_summary.rs`), so a body that
+spells `(p)->f` contradicts its declaration as `p->f` does. The second reading
+opens caches of its own (`OtherStream`): the pass's caches describe the first
+stream. **Do not** give an undeclared body the second reading, or drop the
+parentheses of `(f)(p)`, which may be a call. A body that derives nothing in
+either stream still withdraws nothing
+(`DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT`).
+[report](../reports/unread-member-spellings/README.md).
+
 <a id="constraint-9"></a>
 
 <!-- preserved:constraint-9:start -->
@@ -1726,12 +1744,22 @@ a path that tracks no custody and refused nothing.
     applies to the one name they hold. A write through any other base (a
     cast, `*pp`, `(*t).`, `t[0].`, `?:`, `&s`, a call, a chain) is of an
     object this pass does not name and leaves the clauses undecided. **Do
-    not** skip a write whose base does not resolve. A write through a pointer
-    to the counter and a whole-record store are still not read (open findings
-    of the never-Safe corpus). `QCore.DeclaredMemberWrite`
+    not** skip a write whose base does not resolve. `QCore.DeclaredMemberWrite`
     (`parentheses_change_no_reading`, `a_write_is_never_neutral`,
     `an_unresolved_write_is_never_held`);
     [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
+    **Amended by card UNREAD-MEMBER-SPELLINGS:** two uses write a counter
+    without naming it at the store, and either undecides every count of the
+    body, and of a body that calls it. (1) The counter's address, unless it is
+    dereferenced where it stands or is an actual at a declared parameter of a
+    direct callee with no body here (UC-FRAME covers that callee). (2) An
+    assignment of a whole record that holds a declared counter, in itself or in
+    a record it embeds; a record type that is not read may hold one. **Do not**
+    follow the address into a pointer to spare a body that only reads through
+    it. Not read: a record a callee fills (`memset`, `memcpy`), the record's own
+    pointer converted to another type, and a union member that shares the
+    storage. `legacy_declared_member_address.rs`; `QCore.DeclaredMemberAddress`;
+    [report](../reports/unread-member-spellings/README.md).
 
 <a id="constraint-10f"></a>
 
@@ -3168,6 +3196,14 @@ a path that tracks no custody and refused nothing.
     is initialised is not refused (`CONDVAR-REPEATED-INIT`). `QCore.CondvarJoin`
     (section `Initialisation`: `a_read_program_uses_only_initialised_condvars`);
     [report](../reports/condvar-never-initialised/README.md).
+    **Amendment (CONDVAR-CENSUS-PARENTHESISED-PLACES, card
+    UNREAD-MEMBER-SPELLINGS).** The census scans the stream without redundant
+    parentheses around a place (`grouped_place::ungrouped_with_indices`):
+    `(p)->f`, `(p->f)` and `(*p).f` are read as `p->f`, a call through a grouped
+    field included. A pair after `(NAME)` may hold arguments and stays. The
+    marks of conditional groups are mapped to the new stream. **Do not** index
+    the new stream with a mark of the old one.
+    [report](../reports/unread-member-spellings/README.md).
 
 <a id="constraint-10r"></a>
 
@@ -13422,11 +13458,17 @@ that only when every arriving edge has it.
     shows whose place is a declared protocol's member of that record type
     refuses (`descriptor-cell-undecided`) unless it is a whole statement
     this rule recorded a step for. **Do not** add a store form without its
-    step, or let a refused form pass in silence. A write through a pointer to
-    the member and a whole-record store stay outside, as stated above.
+    step, or let a refused form pass in silence.
     `QCore.DeclaredMemberWrite` (`an_unrecorded_write_is_refused`,
     `a_live_store_to_an_unknown_record_refuses`);
     [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
+    **Amended by card UNREAD-MEMBER-SPELLINGS:** the floor also refuses
+    (`descriptor-cell-undecided`) the address of a guard or cell, an array
+    member that decays included, unless it is dereferenced or subscripted where
+    it stands or handed to a declared parameter of a direct callee with no body
+    here; and an assignment of a whole record that has a declared protocol or
+    embeds one that has. The limits are those of rule 10e's amendment.
+    [report](../reports/unread-member-spellings/README.md).
 
 <a id="constraint-38d"></a>
 
