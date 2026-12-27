@@ -282,6 +282,29 @@ jobs:
       - name: Check all theorem audits and the complete QCore axiom closure
         run: python3 scripts/check_lean_audits.py --skip-build
 
+  # The proofs also build and audit on this newer Lean. proof/lean-toolchain
+  # stays the pin: only this job's checkout names another version, so the audit
+  # runner's version check and the build cache's key both follow it.
+  lean-newer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out proof sources
+        uses: actions/checkout@v4
+
+      - name: Select Lean 4.37.1 for this job
+        run: echo "leanprover/lean4:v4.37.1" > proof/lean-toolchain
+
+      - name: Build with Lean 4.37.1
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: proof
+          auto-config: false
+          build: true
+
+      - name: Check all theorem audits and the complete QCore axiom closure
+        run: python3 scripts/check_lean_audits.py --skip-build
+
   windows:
     runs-on: windows-2022
     timeout-minutes: 330

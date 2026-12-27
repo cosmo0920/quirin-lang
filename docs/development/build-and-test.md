@@ -32,7 +32,10 @@ selected through `proof/lean-toolchain` (install elan first). The audit runner
 starts Lake inside `proof`, builds incrementally, then runs every `Audit*.lean`
 with warnings treated as failures. The QCore library build also treats warnings
 as errors. The pin is Lean 4.35.0; the runner refuses to build or audit when
-`lake env lean --version` inside `proof` reports another version. Use
+`lake env lean --version` inside `proof` reports another version. The proofs
+also build and audit on Lean 4.37.1, which CI's `lean-newer` job checks. An
+`.olean` that is missing after a version change or an interrupted build is
+rebuilt after `rm -rf proof/.lake/build`. Use
 `ite_eq_left`, `ite_eq_right`, `ite_true` and `ite_false` instead of the
 deprecated `if_*` names, and never name anything `given`, `requires`,
 `ensures`, `recall` or `monotonicity_by` (Lean 4.35 syntax). The runner reports

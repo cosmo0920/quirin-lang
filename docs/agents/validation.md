@@ -103,7 +103,9 @@ Before any build or audit the runner compares `lake env lean --version`, run
 inside `proof`, with `proof/lean-toolchain` and fails naming both versions when
 they differ, so an elan override (`ELAN_TOOLCHAIN`, `+toolchain`), a non-elan
 `lake` or a moved `stable` default never checks the proofs under another
-parser. A pin move builds and audits under both versions and diffs the audit
+parser. CI's `lean-newer` job also builds and audits everything on Lean 4.37.1,
+by naming that version in its own checkout; a proof change has to pass on both.
+A pin move builds and audits under both versions and diffs the audit
 lists. Since 4.35, `given`, `requires` and `ensures` are forbidden in the
 binders and type of every `optDeclSig` signature (`def`, `abbrev`, `example`,
 `inductive`/`structure` headers, constructors, structure fields: the def
