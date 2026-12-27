@@ -144,4 +144,21 @@ same boundary sentence.
 
 ## Gate
 
-Recorded after the run, in a later commit.
+`scripts/gate_scope.py --base 93f777dc8` on `31676d3fc`: 8 steps passed, exit 0.
+The later commit changes this file only.
+
+| step | exit | count |
+|---|---|---|
+| submodules, fmt, clippy (host, all targets) | 0 | |
+| Lean, scoped | 0 | 1 audit |
+| Python suite | 0 | 939 |
+| Rust suite | 0 | 12900 passed, 0 failed, 28 ignored, 877 units |
+| two re-evaluation probes | 0 | |
+| `check_lean_audits.py`, all audits | 0 | 754 |
+| clippy 1.100.0, host and `x86_64-pc-windows-msvc`, the two changed crates and `qcore-compiler` | 0 | |
+| LLP64 scan of the changed tests | 0 | 0 found |
+| `gen_decision_vectors.py --check` | 0 | 102 files |
+
+The Windows tests were linted and not run. The provider workspace was not tested:
+the scoped gate leaves it to the landing gate, although
+`qcore-provider-conformance` depends on `qcore-core`.
