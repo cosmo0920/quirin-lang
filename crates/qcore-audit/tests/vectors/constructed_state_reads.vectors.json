@@ -1,0 +1,822 @@
+{
+  "lean_audit": "AuditConstructedStateReads.lean",
+  "lean_module": "QCore.ConstructedStateReads",
+  "module": "constructed_state_reads",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 44,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Record",
+          "name": "record"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "named"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "callback_kept"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "discriminant_kept"
+        }
+      ],
+      "lean_fn": "vectorDemotes",
+      "lean_output_type": "Bool",
+      "name": "fold",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "missing_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": true,
+          "id": "missing_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": true,
+          "id": "missing_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": true,
+          "id": "missing_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "missing_unnamed_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": false,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "missing_unnamed_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": false,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "missing_unnamed_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": false,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "missing_unnamed_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": false,
+            "record": "missing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unreadable_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unreadable_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unreadable_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unreadable_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unreadable_unnamed_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": false,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unreadable_unnamed_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": false,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unreadable_unnamed_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": false,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unreadable_unnamed_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": false,
+            "record": "unreadable"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_unnamed_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": false,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_unnamed_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": false,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_unnamed_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": false,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "nothing_unnamed_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": false,
+            "record": "nothing"
+          }
+        },
+        {
+          "expected": false,
+          "id": "callback_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "callback"
+          }
+        },
+        {
+          "expected": false,
+          "id": "callback_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "callback"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callback_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "callback"
+          }
+        },
+        {
+          "expected": true,
+          "id": "callback_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "callback"
+          }
+        },
+        {
+          "expected": false,
+          "id": "discriminant_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "discriminant"
+          }
+        },
+        {
+          "expected": true,
+          "id": "discriminant_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "discriminant"
+          }
+        },
+        {
+          "expected": false,
+          "id": "discriminant_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "discriminant"
+          }
+        },
+        {
+          "expected": true,
+          "id": "discriminant_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "discriminant"
+          }
+        },
+        {
+          "expected": false,
+          "id": "both_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "both"
+          }
+        },
+        {
+          "expected": true,
+          "id": "both_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "both"
+          }
+        },
+        {
+          "expected": true,
+          "id": "both_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "both"
+          }
+        },
+        {
+          "expected": true,
+          "id": "both_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "both"
+          }
+        },
+        {
+          "expected": false,
+          "id": "every_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "every"
+          }
+        },
+        {
+          "expected": true,
+          "id": "every_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "every"
+          }
+        },
+        {
+          "expected": true,
+          "id": "every_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "every"
+          }
+        },
+        {
+          "expected": true,
+          "id": "every_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "every"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unstated_kept_kept",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "unstated"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unstated_kept_open",
+          "input": {
+            "callback_kept": true,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "unstated"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unstated_open_kept",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": true,
+            "named": true,
+            "record": "unstated"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unstated_open_open",
+          "input": {
+            "callback_kept": false,
+            "discriminant_kept": false,
+            "named": true,
+            "record": "unstated"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 40,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Values",
+          "name": "values"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Stores",
+          "name": "stores"
+        }
+      ],
+      "lean_fn": "valuesStand",
+      "lean_output_type": "Bool",
+      "name": "values",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "asConstructed_nothing",
+          "input": {
+            "stores": "nothing",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_maskedFlag",
+          "input": {
+            "stores": "maskedFlag",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_plainFlag",
+          "input": {
+            "stores": "plainFlag",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_inside",
+          "input": {
+            "stores": "inside",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_outside",
+          "input": {
+            "stores": "outside",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_elsewhere",
+          "input": {
+            "stores": "elsewhere",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_twice",
+          "input": {
+            "stores": "twice",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "asConstructed_underMask",
+          "input": {
+            "stores": "underMask",
+            "values": "asConstructed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unrecorded_nothing",
+          "input": {
+            "stores": "nothing",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_maskedFlag",
+          "input": {
+            "stores": "maskedFlag",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_plainFlag",
+          "input": {
+            "stores": "plainFlag",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_inside",
+          "input": {
+            "stores": "inside",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_outside",
+          "input": {
+            "stores": "outside",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_elsewhere",
+          "input": {
+            "stores": "elsewhere",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_twice",
+          "input": {
+            "stores": "twice",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unrecorded_underMask",
+          "input": {
+            "stores": "underMask",
+            "values": "unrecorded"
+          }
+        },
+        {
+          "expected": true,
+          "id": "one_nothing",
+          "input": {
+            "stores": "nothing",
+            "values": "one"
+          }
+        },
+        {
+          "expected": true,
+          "id": "one_maskedFlag",
+          "input": {
+            "stores": "maskedFlag",
+            "values": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_plainFlag",
+          "input": {
+            "stores": "plainFlag",
+            "values": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_inside",
+          "input": {
+            "stores": "inside",
+            "values": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_outside",
+          "input": {
+            "stores": "outside",
+            "values": "one"
+          }
+        },
+        {
+          "expected": true,
+          "id": "one_elsewhere",
+          "input": {
+            "stores": "elsewhere",
+            "values": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_twice",
+          "input": {
+            "stores": "twice",
+            "values": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_underMask",
+          "input": {
+            "stores": "underMask",
+            "values": "one"
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_nothing",
+          "input": {
+            "stores": "nothing",
+            "values": "two"
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_maskedFlag",
+          "input": {
+            "stores": "maskedFlag",
+            "values": "two"
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_plainFlag",
+          "input": {
+            "stores": "plainFlag",
+            "values": "two"
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_inside",
+          "input": {
+            "stores": "inside",
+            "values": "two"
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_outside",
+          "input": {
+            "stores": "outside",
+            "values": "two"
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_elsewhere",
+          "input": {
+            "stores": "elsewhere",
+            "values": "two"
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_twice",
+          "input": {
+            "stores": "twice",
+            "values": "two"
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_underMask",
+          "input": {
+            "stores": "underMask",
+            "values": "two"
+          }
+        },
+        {
+          "expected": true,
+          "id": "flagged_nothing",
+          "input": {
+            "stores": "nothing",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": true,
+          "id": "flagged_maskedFlag",
+          "input": {
+            "stores": "maskedFlag",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": false,
+          "id": "flagged_plainFlag",
+          "input": {
+            "stores": "plainFlag",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": true,
+          "id": "flagged_inside",
+          "input": {
+            "stores": "inside",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": true,
+          "id": "flagged_outside",
+          "input": {
+            "stores": "outside",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": true,
+          "id": "flagged_elsewhere",
+          "input": {
+            "stores": "elsewhere",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": true,
+          "id": "flagged_twice",
+          "input": {
+            "stores": "twice",
+            "values": "flagged"
+          }
+        },
+        {
+          "expected": false,
+          "id": "flagged_underMask",
+          "input": {
+            "stores": "underMask",
+            "values": "flagged"
+          }
+        }
+      ]
+    }
+  ]
+}

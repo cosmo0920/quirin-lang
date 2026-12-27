@@ -1927,7 +1927,7 @@ pub(super) fn apply(
     // the closure refused reads the object's path state, before the call's
     // own effects.
     for use_ in &operands.member_uses {
-        match super::constructed_route::decide_member(state, use_) {
+        match super::constructed_route::decide_member(function, state, use_) {
             Ok(decided) => {
                 // Card FQ-73: the decided registration's candidates are the
                 // row's dependencies (rule 14e's read of rule 13w's state).
@@ -2023,7 +2023,7 @@ pub(super) fn apply(
     if let Some(constructed) = &operands.constructed
         && let Some(RegistryKey::Site(site)) = key_of(state, &RegistryHolder::Result, destination)
     {
-        super::constructed_route::record(state, site, constructed);
+        state.constructed.construct(site, callee, constructed);
     } else if let Some(constructed) = &operands.constructed
         && let Some(site) =
             super::member_move_out::nullable_result_site(state, destination, constructed)
@@ -2031,7 +2031,7 @@ pub(super) fn apply(
         // Card OUT-SLOT-MEMBER-THEN-FRESH (rule 96): a declaration with an
         // owned member may return null; its states describe the object on
         // the non-null branch, so they go onto the possibly-null result.
-        super::constructed_route::record(state, site, constructed);
+        state.constructed.construct(site, callee, constructed);
     }
     // The registration a use reads: the one in force before this call (an
     // unregistration does not hide it from the self-release that follows).
@@ -2356,6 +2356,7 @@ fn apply_arms(
             // Card OP-CONSTRUCTOR-DECLARATIONS (rule 12o): a decided
             // discriminant selects exactly its reachable values' arms.
             let join = match super::constructed_route::decided_arm_join(
+                function,
                 state,
                 name,
                 &arms.decided,

@@ -301,6 +301,12 @@ impl AuditReport {
         self.member_prepass = Some((facts, section));
     }
 
+    /// The unit rows, for the fold's tests.
+    #[cfg(test)]
+    pub(crate) fn unit_rows_mut(&mut self) -> &mut [Value] {
+        &mut self.units
+    }
+
     /// Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES (rule 12n): fold the run's
     /// member closure over the rows, demoting what it does not keep; the
     /// section, `Value::Null` when no declaration invokes a member, and how

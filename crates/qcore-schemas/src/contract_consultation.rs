@@ -38,6 +38,28 @@ use std::sync::Arc;
 /// [`snapshot`] and handed back to [`restore`].
 pub type ConsultedSnapshot = Option<Arc<Consulted>>;
 
+/// Card **OP-STATE-FOLD-PER-ROW-READS** (gateway rule 14e): one read of a
+/// constructor's stated result state: the declaration that stated it and the
+/// member (`TAG.PATH`) read; no member is every member it states. A read of a
+/// discriminant carries the values the work decided over.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateRead {
+    pub declaration: String,
+    pub member: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided: Option<DecidedValues>,
+}
+
+/// The values a discriminant was decided to hold, and the bits its reader
+/// clears before it compares one.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecidedValues {
+    pub values: BTreeSet<i64>,
+    pub mask: u64,
+}
+
 /// What one log noted: every name looked up, by whether the lookup found a
 /// declaration in the environment it was asked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -53,6 +75,10 @@ pub struct Consulted {
     /// invocation read (its candidates, and a composed candidate's own inner
     /// candidates), which the body need not spell.
     pub relied: BTreeSet<String>,
+    /// Card OP-STATE-FOLD-PER-ROW-READS (gateway rule 14e): the stated result
+    /// states the logged work read. Never rolled back ([`restore`]): a row
+    /// whose read was dropped would keep a verdict the run's stores void.
+    pub state_reads: BTreeSet<StateRead>,
 }
 
 impl Consulted {
@@ -63,6 +89,7 @@ impl Consulted {
         self.null_premises
             .extend(other.null_premises.iter().cloned());
         self.relied.extend(other.relied.iter().cloned());
+        self.state_reads.extend(other.state_reads.iter().cloned());
     }
 
     /// Whether the log noted nothing.
@@ -72,6 +99,7 @@ impl Consulted {
             && self.missed.is_empty()
             && self.null_premises.is_empty()
             && self.relied.is_empty()
+            && self.state_reads.is_empty()
     }
 }
 
@@ -96,6 +124,18 @@ pub fn note_relied(name: &str) {
             && !current.relied.contains(name)
         {
             Arc::make_mut(current).relied.insert(name.to_owned());
+        }
+    });
+}
+
+/// Card OP-STATE-FOLD-PER-ROW-READS (gateway rule 14e): note that the current
+/// work read a constructor's stated state, when a log is open.
+pub fn note_state_read(read: &StateRead) {
+    LOG.with(|log| {
+        if let Some(current) = log.borrow_mut().as_mut()
+            && !current.state_reads.contains(read)
+        {
+            Arc::make_mut(current).state_reads.insert(read.clone());
         }
     });
 }
@@ -176,10 +216,22 @@ pub fn snapshot() -> ConsultedSnapshot {
 }
 
 /// Restore the current log on this thread to `saved` (`None` when none was
-/// open at [`snapshot`]), dropping every consultation noted since the snapshot.
-/// O(1) (`Arc::clone`).
+/// open at [`snapshot`]), dropping every consultation noted since the snapshot
+/// but the state reads, which stay. O(1) (`Arc::clone`) when there is none.
 pub fn restore(saved: &ConsultedSnapshot) {
-    LOG.with(|log| log.borrow_mut().clone_from(saved));
+    LOG.with(|log| {
+        let mut log = log.borrow_mut();
+        let since = std::mem::replace(&mut *log, saved.clone());
+        if let Some(since) = since
+            && !since.state_reads.is_empty()
+            && let Some(current) = log.as_mut()
+            && !since.state_reads.is_subset(&current.state_reads)
+        {
+            Arc::make_mut(current)
+                .state_reads
+                .extend(since.state_reads.iter().cloned());
+        }
+    });
 }
 
 #[cfg(test)]
@@ -223,11 +275,19 @@ mod tests {
         assert!(contracts.contract("missing").is_none());
         note_null_premise("null-deref:f:1:p");
         note_relied("cb");
+        let read = StateRead {
+            declaration: "op_new".to_owned(),
+            member: Some("op.cb".to_owned()),
+            decided: None,
+        };
+        note_state_read(&read);
         restore(&saved);
         let all = close(outer);
         assert_eq!(all.found, BTreeSet::from(["free".to_owned()]));
         assert!(all.missed.is_empty());
         assert!(all.null_premises.is_empty());
         assert!(all.relied.is_empty());
+        // Card OP-STATE-FOLD-PER-ROW-READS: a state read outlives the probe.
+        assert_eq!(all.state_reads, BTreeSet::from([read]));
     }
 }

@@ -23,7 +23,7 @@
 //!    with the stated flags; a type actual that does not fold decides
 //!    nothing) and each member's state (a registered callback's candidates by
 //!    rule 11p, or `absent`).
-//! 2. [`record`]: after the call, the states go onto the tracked result's
+//! 2. [`super::held_states::HeldStates::construct`]: after the call, the states go onto the tracked result's
 //!    site, replacing whatever an earlier construction at the site left.
 //! 3. [`Parser::usable`]: a state is read at a later call only where the
 //!    unit's stores keep it ([`crate::constructed_state::stability`]) and the
@@ -32,7 +32,9 @@
 //!    type-switched release on an object whose path state is decided reads
 //!    that state (rule 13w's registration, rule 14e's `absent`, rule 12o's
 //!    decided arm) instead of the run closure and the cautious join.
-//! 5. [`join`]: a state not held alike on every arriving path is undecided.
+//! 5. [`super::held_states::HeldStates`] holds the states: a state not held
+//!    alike on every arriving path is undecided, and every read of one is
+//!    recorded for the run's fold (card OP-STATE-FOLD-PER-ROW-READS).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -46,9 +48,7 @@ use qcore_schemas::retained_by::RetainingContract;
 use super::callback_route::Registration;
 use super::{AbstractState, Parser};
 use crate::callback_contracts::{Decision, classify, decide};
-use crate::constructed_state::{
-    Stable, StateFacts, reachable, stability, stated_keys, stores_into,
-};
+use crate::constructed_state::{Stable, StateFacts, stability, stated_keys, stores_into};
 use crate::typed_c_ast::children;
 
 /// A per-path state of a tracked object's member.
@@ -109,17 +109,6 @@ pub struct DecidedArms {
     pub arms: Vec<ArmClause>,
     pub mask: u64,
     pub stable: BTreeMap<String, Stable>,
-}
-
-/// Hook 5: the join keeps a state only when every arriving path holds it.
-pub(super) fn join(
-    mine: &mut BTreeMap<(usize, String), ObjectState>,
-    incoming: &BTreeMap<(usize, String), ObjectState>,
-) {
-    if mine.is_empty() {
-        return;
-    }
-    mine.retain(|key, state| incoming.get(key) == Some(state));
 }
 
 fn path_of(key: &str) -> &str {
@@ -295,16 +284,6 @@ fn site_of(state: &AbstractState, object: &str) -> Option<usize> {
     }
 }
 
-/// Hook 2: record a constructor's states on its result's site.
-pub(super) fn record(state: &mut AbstractState, site: usize, operands: &ConstructedOperands) {
-    state
-        .constructed
-        .retain(|(at, key), _| *at != site || !operands.keys.contains(key));
-    for (key, value) in &operands.states {
-        state.constructed.insert((site, key.clone()), value.clone());
-    }
-}
-
 /// Why a member invocation read against a path state refuses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum MemberRefusal {
@@ -318,12 +297,12 @@ pub(super) enum MemberRefusal {
 /// state is decided: `Ok` when every registered candidate (none for
 /// `absent`) is the identity there.
 pub(super) fn decide_member(
+    function: &str,
     state: &AbstractState,
     use_: &MemberUse,
 ) -> Result<DecidedCandidates, MemberRefusal> {
-    let Some(ObjectState::Member(Registration::InForce { candidates, .. })) =
-        site_of(state, &use_.object)
-            .and_then(|site| state.constructed.get(&(site, use_.key.clone())))
+    let Some(Registration::InForce { candidates, .. }) = site_of(state, &use_.object)
+        .and_then(|site| state.constructed.read_member(function, site, &use_.key))
     else {
         return Err(MemberRefusal::Undecided);
     };
@@ -378,6 +357,7 @@ pub(super) type DecidedCandidates = Vec<(String, Vec<qcore_schemas::member_path:
 /// decided here (the cautious join stands), `Some(None)` when a reachable
 /// value has no arm.
 pub(super) fn decided_arm_join(
+    function: &str,
     state: &AbstractState,
     object: &str,
     decided: &DecidedArms,
@@ -385,11 +365,10 @@ pub(super) fn decided_arm_join(
 ) -> Option<Option<ArmJoin>> {
     let site = site_of(state, object)?;
     decided.stable.iter().find_map(|(key, stable)| {
-        let Some(ObjectState::Discriminant(value)) = state.constructed.get(&(site, key.clone()))
-        else {
-            return None;
-        };
-        let values = reachable(*value, stable);
+        let values =
+            state
+                .constructed
+                .read_discriminant(function, site, key, stable, decided.mask)?;
         Some(decided_join(&decided.arms, decided.mask, &values, path))
     })
 }

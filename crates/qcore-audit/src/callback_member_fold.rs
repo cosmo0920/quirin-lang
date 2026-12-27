@@ -37,14 +37,19 @@
 //! or `Pending` row whose dependencies name a constructor stating a state on
 //! a member the run's stores do not keep (`constructed-state-open`); a unit
 //! that recorded no facts opens every stated member (premise
-//! `P-OPCTOR-STORES-SEEN`).
+//! `P-OPCTOR-STORES-SEEN`). Card **OP-STATE-FOLD-PER-ROW-READS**: only a row
+//! that read such a state ([`state_reads`]), and also one that read a
+//! discriminant the run's flags or rewrites take to a value outside those the
+//! row decided over ([`NeededState::stands`]); a row whose reads are not
+//! recorded read every state of every constructor it names.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::callback_member_closure::{Closure, MemberFacts, closure};
-use qcore_c_gateway::constructed_state::{StateFacts, stability, stated_keys};
+use qcore_c_gateway::constructed_state::{Stable, StateFacts, reachable, stability, stated_keys};
 use qcore_schemas::callback::CallbackClause;
 use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::contract_consultation::{DecidedValues, StateRead};
 use serde_json::{Value, json};
 
 /// The sidecar key of the fold's section.
@@ -60,7 +65,7 @@ pub const MEANING: &str = "the run's closure of every function-pointer member a 
 
 /// What the result-state part of the section means (card
 /// OP-CONSTRUCTOR-DECLARATIONS).
-pub const CONSTRUCTED_MEANING: &str = "the run's stability of every member a constructor's stated result state names (rules 12o, 13w, 14e): every store into the member in every analysed unit is classified (a store into an object its function obtained from an owned-result call only or an automatic object, a null pointer into a function-pointer member, a constant flag-or, a case-guarded rewrite); anything else, a whole-object write of the record, or a unit that recorded no facts (premise P-OPCTOR-STORES-SEEN) leaves it not kept. `demoted` lists the Safe or Pending rows resting on a constructor whose stated member the run does not keep, now Unknown (constructed-state-open). Evidence and a demotion only: no row is promoted";
+pub const CONSTRUCTED_MEANING: &str = "the run's stability of every member a constructor's stated result state names (rules 12o, 13w, 14e): every store into the member in every analysed unit is classified (a store into an object its function obtained from an owned-result call only or an automatic object, a null pointer into a function-pointer member, a constant flag-or, a case-guarded rewrite); anything else, a whole-object write of the record, or a unit that recorded no facts (premise P-OPCTOR-STORES-SEEN) leaves it not kept. `demoted` lists the Safe or Pending rows that read a stated member the run does not keep, or a discriminant the run's flag-ors or rewrites take to a value the row did not decide over (a row's `contract_dependencies.state_reads`; a row naming the constructor with no such list read every member it states), now Unknown (constructed-state-open). Evidence and a demotion only: no row is promoted";
 
 /// Every declaration of `contracts` that invokes a member, with the members.
 #[must_use]
@@ -164,6 +169,103 @@ pub(crate) fn data_only_state(
         return None;
     }
     qcore_c_gateway::constructed_state::read_unit(preprocessed?, unit, &keys).ok()
+}
+
+/// What a row's read of a stated member needs of the run's stores beside
+/// their keeping it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReadValues {
+    /// Nothing: the state was read as the constructor left it.
+    AsConstructed,
+    /// They make none of these values into one the reader tells apart.
+    Decided(DecidedValues),
+    /// They change no value: which ones the row decided over is not recorded.
+    Unrecorded,
+}
+
+/// One member a row's read needs the run to keep.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NeededState {
+    pub declaration: String,
+    pub member: String,
+    pub values: ReadValues,
+}
+
+impl NeededState {
+    /// Whether the run's stores (`run`, `None` for a member no constructor
+    /// states) leave the row's reading standing. A unit closes a decided
+    /// discriminant under its own stores only; another unit's flag or rewrite
+    /// may take the value elsewhere.
+    #[must_use]
+    pub fn stands(&self, run: Option<&Result<Stable, BTreeSet<String>>>) -> bool {
+        let Some(Ok(stable)) = run else {
+            return false;
+        };
+        match &self.values {
+            ReadValues::AsConstructed => true,
+            ReadValues::Unrecorded => stable.rewrites.is_empty() && stable.flags.is_empty(),
+            ReadValues::Decided(DecidedValues { values, mask }) => {
+                let read = |value: i64| value & !(*mask as i64);
+                let decided = values.iter().copied().map(read).collect::<BTreeSet<_>>();
+                values
+                    .iter()
+                    .flat_map(|value| reachable(*value, stable))
+                    .all(|value| decided.contains(&read(value)))
+            }
+        }
+    }
+}
+
+/// Card **OP-STATE-FOLD-PER-ROW-READS** (rule 14e): the stated states a row
+/// read, from its `contract_dependencies` field, as what each needs of the
+/// run. A field with no list, or a list with an entry that does not read as
+/// one, is every member of every constructor the row names; a read of no
+/// named member is every member of its declaration; a read of a declaration or
+/// a member the environment does not state stays, and never stands.
+#[must_use]
+pub fn state_reads(
+    dependencies: &Value,
+    constructed: &BTreeMap<String, BTreeMap<String, bool>>,
+) -> Vec<NeededState> {
+    let every = |name: &str, values: ReadValues| {
+        constructed
+            .get(name)
+            .into_iter()
+            .flat_map(BTreeMap::keys)
+            .map(|member| NeededState {
+                declaration: name.to_owned(),
+                member: member.clone(),
+                values: values.clone(),
+            })
+            .collect::<Vec<_>>()
+    };
+    let recorded = dependencies
+        .get(crate::contract_dependencies::STATE_READS_KEY)
+        .and_then(|list| serde_json::from_value::<Vec<StateRead>>(list.clone()).ok());
+    let Some(recorded) = recorded else {
+        return dependencies["declarations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .flat_map(|name| every(name, ReadValues::Unrecorded))
+            .collect();
+    };
+    recorded
+        .into_iter()
+        .flat_map(|read| match read.member {
+            None if constructed.contains_key(&read.declaration) => {
+                every(&read.declaration, ReadValues::AsConstructed)
+            }
+            member => vec![NeededState {
+                declaration: read.declaration,
+                member: member.unwrap_or_else(|| "?".to_owned()),
+                values: read
+                    .decided
+                    .map_or(ReadValues::Unrecorded, ReadValues::Decided),
+            }],
+        })
+        .collect()
 }
 
 /// Card OP-CONSTRUCTOR-DECLARATIONS: every declaration of `contracts`
@@ -499,12 +601,12 @@ pub fn fold_in(
         .iter()
         .map(|unit| unit.and_then(|unit| unit.state.as_ref()))
         .collect::<Vec<_>>();
-    let mut state_stability: BTreeMap<String, Result<(), BTreeSet<String>>> = BTreeMap::new();
+    let mut state_stability: BTreeMap<String, Result<Stable, BTreeSet<String>>> = BTreeMap::new();
     for members in constructed.values() {
         for (member, discriminant) in members {
-            state_stability.entry(member.clone()).or_insert_with(|| {
-                stability(&state_units, member, *discriminant, &owned).map(|_| ())
-            });
+            state_stability
+                .entry(member.clone())
+                .or_insert_with(|| stability(&state_units, member, *discriminant, &owned));
         }
     }
     // The units with no facts, named for the section.
@@ -573,25 +675,16 @@ pub fn fold_in(
                 .collect::<Vec<_>>();
             // Card OP-CONSTRUCTOR-DECLARATIONS: a row resting on a
             // constructor's stated state keeps it only when the run's stores
-            // keep every member it states.
-            let opened = function["contract_dependencies"]["declarations"]
-                .as_array()
+            // keep every member it read, and a discriminant's values among
+            // those it was decided over (card OP-STATE-FOLD-PER-ROW-READS).
+            let opened = state_reads(&function["contract_dependencies"], constructed)
                 .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .filter_map(|name| {
-                    constructed
-                        .get(name)
-                        .map(|members| (name.to_owned(), members))
-                })
-                .flat_map(|(name, members)| {
-                    members
-                        .keys()
-                        .filter(|member| state_stability.get(*member).is_some_and(Result::is_err))
-                        .map(move |member| (name.clone(), member.clone()))
-                })
-                .collect::<Vec<_>>();
-            if let Some((declaration, member)) = opened.first()
+                .find(|needed| !needed.stands(state_stability.get(&needed.member)));
+            if let Some(NeededState {
+                declaration,
+                member,
+                ..
+            }) = opened
                 && function["status"].as_str() != Some("Unknown")
             {
                 function["status"] = json!("Unknown");
@@ -690,7 +783,7 @@ pub fn fold_in(
                 .iter()
                 .map(|(member, result)| {
                     let value = match result {
-                        Ok(()) => json!({"kept": true}),
+                        Ok(_) => json!({"kept": true}),
                         Err(open) => json!({"kept": false, "open": open}),
                     };
                     (member.clone(), value)
@@ -701,6 +794,10 @@ pub fn fold_in(
     }
     section
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/constructed_state_reads.rs"]
+mod constructed_state_reads_tests;
 
 #[cfg(test)]
 mod tests {
@@ -889,7 +986,7 @@ contract {
         assert_eq!(RUN_VECTORS.len(), 6);
     }
 
-    fn clang_available() -> bool {
+    pub(super) fn clang_available() -> bool {
         match qcore_c_gateway::clang_command() {
             Ok(_) => true,
             Err(reason) => {
