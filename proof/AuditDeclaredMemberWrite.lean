@@ -38,3 +38,6 @@ import QCore.Vectors.GroupedPlaceVectors
 #print axioms QCore.GroupedPlace.a_dropped_pair_holds_a_place
 #print axioms QCore.GroupedPlace.a_dereferenced_selection_is_the_arrow
 #print axioms QCore.GroupedPlace.an_address_selection_is_the_dot
+#print axioms QCore.Vectors.DeclaredMemberWriteVectors.write_vectors_count
+#print axioms QCore.Vectors.DeclaredMemberWriteVectors.cell_vectors_count
+#print axioms QCore.Vectors.GroupedPlaceVectors.grouping_vectors_count
