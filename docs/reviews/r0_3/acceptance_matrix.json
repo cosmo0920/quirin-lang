@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1196
+  "named_followups": 1199
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -689,7 +689,7 @@
     "docs/reports/r03-contract-evidence/README.md",
     "docs/reports/w5-cmetrics-unit-provider/README.md"
    ],
-   "remaining_boundary": "Resource loading, structural retention and observation replay remain separate. Bounded to the audited capability. E01-B1 is repaired by E01-F1 and E01-F1-RAW (crates/qcore-c-gateway/src/legacy_enumeration.rs; tests e01_source_enumeration.rs, e01_f1_raw_tokenizer.rs, e01_denominator_coverage.rs; proof/AuditSourceEnumeration.lean): macro-expanded definitions are enumerated and a K&R definition gets an explicit Unknown row, growing the corpus denominator 4,775 -> 4,921; K&R bodies stay unanalysed (corpus reach 0) and the residuals are E01-F1-O. E01-B2 (header definitions are outside the audited scope) is a scope statement carried by the certificate. E02-B1: admission is not evidence that a provider computed anything, so no Safe result on this route may be attributed to provider analysis. E01-F2/F3/F4 and E02-F1/F2/F3 are audited by CONF-09 (docs/reports/conf-09-conf-obligation-audits/README.md: 172 rows over the v3 unit-result, chunk-lifecycle and observation-hook capabilities and the process transport; 4 accepted mutations at base, all task/inventory mispairings in the W3 replay checkers, repaired; 0 at tip). E02-B2 holds for v3 (exactly one obligation per function, pinned). E02-B3 is unchanged. G03-F1 and G03-F2 are closed by G03-F, with flag-transport residuals in G03-F-O. The run fold of constructor-stated states (rule 14e) demotes the rows whose recorded state_reads name a member the run does not keep, or a discriminant the run takes to a value the row did not decide over; a missing record reads every state (OP-STATE-FOLD-PER-ROW-READS). That the gateway records every read is held by tests, not by a proof. Arbitrary contract theorem proving and source caller-precondition discharge remain open. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); a write through a pointer to the member and a whole-record store are not read.",
+   "remaining_boundary": "Resource loading, structural retention and observation replay remain separate. Bounded to the audited capability. E01-B1 is repaired by E01-F1 and E01-F1-RAW (crates/qcore-c-gateway/src/legacy_enumeration.rs; tests e01_source_enumeration.rs, e01_f1_raw_tokenizer.rs, e01_denominator_coverage.rs; proof/AuditSourceEnumeration.lean): macro-expanded definitions are enumerated and a K&R definition gets an explicit Unknown row, growing the corpus denominator 4,775 -> 4,921; K&R bodies stay unanalysed (corpus reach 0) and the residuals are E01-F1-O. E01-B2 (header definitions are outside the audited scope) is a scope statement carried by the certificate. E02-B1: admission is not evidence that a provider computed anything, so no Safe result on this route may be attributed to provider analysis. E01-F2/F3/F4 and E02-F1/F2/F3 are audited by CONF-09 (docs/reports/conf-09-conf-obligation-audits/README.md: 172 rows over the v3 unit-result, chunk-lifecycle and observation-hook capabilities and the process transport; 4 accepted mutations at base, all task/inventory mispairings in the W3 replay checkers, repaired; 0 at tip). E02-B2 holds for v3 (exactly one obligation per function, pinned). E02-B3 is unchanged. G03-F1 and G03-F2 are closed by G03-F, with flag-transport residuals in G03-F-O. The run fold of constructor-stated states (rule 14e) demotes the rows whose recorded state_reads name a member the run does not keep, or a discriminant the run takes to a value the row did not decide over; a missing record reads every state (OP-STATE-FOLD-PER-ROW-READS). That the gateway records every read is held by tests, not by a proof. Arbitrary contract theorem proving and source caller-precondition discharge remain open. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); keeping or handing on the address of one for anything but a declared position, and storing a whole record over one, are undecided (UNREAD-MEMBER-SPELLINGS); a callee that fills the record and a write through another type are not read.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -853,7 +853,7 @@
    "prior_evidence": [
     "docs/reports/w4-indirect-access/README.md"
    ],
-   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); a write through a pointer to the member and a whole-record store are not read.",
+   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); keeping or handing on the address of one for anything but a declared position, and storing a whole record over one, are undecided (UNREAD-MEMBER-SPELLINGS); a callee that fills the record and a write through another type are not read.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -7114,7 +7114,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 765,
+  "lean_audits": 768,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7319,6 +7319,7 @@
    "AuditCycle9.lean",
    "AuditDeclaredAbiAgreement.lean",
    "AuditDeclaredEntryCheck.lean",
+   "AuditDeclaredMemberAddress.lean",
    "AuditDeclaredMemberReleaseAndRegistryNested.lean",
    "AuditDeclaredMemberWrite.lean",
    "AuditDeclaredModeAgreement.lean",
@@ -7584,6 +7585,7 @@
    "AuditPackageIdentity.lean",
    "AuditPackageTemplateBinding.lean",
    "AuditParallelRace.lean",
+   "AuditParallelUnreadAccess.lean",
    "AuditParenthesisedCallee.lean",
    "AuditParenthesisedMemberOperand.lean",
    "AuditParenthesisedWriteReaders.lean",
@@ -7644,6 +7646,7 @@
    "AuditReasonCarrier.lean",
    "AuditReasonCategory.lean",
    "AuditReclamation.lean",
+   "AuditRecordAccessObligation.lean",
    "AuditRecordObjectPlace.lean",
    "AuditReferenceBodyValidation.lean",
    "AuditReferenceCount.lean",
@@ -16092,48 +16095,6 @@
    "recorded_by": "OP-STATE-FOLD-PER-ROW-READS"
   },
   {
-   "id": "MAY-ALIAS-ELEMENT-MEMBER-BASE",
-   "title": "p[i].f after a release of a same-typed peer is Safe",
-   "why": "SOUNDNESS. The C02-P-ALIAS obligation is attached to the root of `->` and of `(*p).`, not to a subscripted record. `long w(struct s *p, struct s *q, int i) { k_free(q); return p[i].n; }` is Safe where `return p->n;` is Unknown; `p[0].n` likewise. Open finding element-member-read-released-peer in adversarial_never_safe.json. A scalar `*p` beside a released same-typed scalar pointer is also Safe, and is outside the record class rule. DISCHARGE: a subscripted record root carries the obligation in typed_access_path.rs and legacy_return_family.rs.",
-   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
-   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
-  },
-  {
-   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ITS-ADDRESS",
-   "title": "A store through a pointer to a declared counter or protocol cell is not read",
-   "why": "SOUNDNESS, a stated premise of rules 10e and 38c. `int *u = &t->users; *u = 5;` and `int *u = &p->on; *u = 1;` are Safe. Open findings declared-counter-written-through-its-address and declared-cell-written-through-its-address in adversarial_never_safe.json. DISCHARGE: taking the address of a declared member for anything but a declared position leaves its protocol undecided.",
-   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
-   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
-  },
-  {
-   "id": "DECLARED-MEMBER-WHOLE-RECORD-STORE",
-   "title": "A whole-record store over a declared counter or protocol cell is not read",
-   "why": "SOUNDNESS, a stated premise of rules 10e and 38c. `*t = *o;`, `h->in = *o;` and `c->ch = *p;` are Safe although each overwrites the counter or the guard and cells. Open findings declared-counter-whole-record-store and declared-cell-whole-record-store in adversarial_never_safe.json. DISCHARGE: the write floor also refuses an assignment whose record type holds a declared member.",
-   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
-   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
-  },
-  {
-   "id": "PARALLEL-RACE-UNREAD-MEMBER-BASES",
-   "title": "The parallel-race extractor records no access for a member read through a cast, call, element, conditional or chain base",
-   "why": "SOUNDNESS of c.parallel.race.v1. `((struct job *) ctx)->count = 1` in a worker that holds no lock records no access (nor do `ctx[0].count`, `(c ? ctx : ctx)->count` and `id(ctx)->count`; measured with quirin-audit parallel-races), so the report is Safe where `ctx->count = 1` is Unsafe. Parenthesised and `(*ctx).` spellings are read since PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE. DISCHARGE: an access whose base does not resolve makes the unit's report Unknown.",
-   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
-   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
-  },
-  {
-   "id": "PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION",
-   "title": "A declared contract the body contradicts is not withdrawn when the body spells the base in parentheses",
-   "why": "SOUNDNESS, only where a declaration in force contradicts its own body. Fixtures: loop_lifetime_s3 with `ev_add((c)->evl, &(c)->event)` and loader_abi_modes with `m_name` and `yyjson_doc_get_root` reading `(p)->f`. The plain spelling reports the contradiction; without a declaration both are Unknown. DISCHARGE: those body checks read the place through its parentheses.",
-   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
-   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
-  },
-  {
-   "id": "CONDVAR-CENSUS-PARENTHESISED-PLACES",
-   "title": "The condvar and join census misses places and callees spelled in parentheses",
-   "why": "SOUNDNESS of rule 10q's census. Measured by rewriting the fixtures of quirin-source-analysis: (1) `(mine->hook)(i);` in a thread body is no unread call, so CONDVAR-RETAINER-PATHS takes the thread for confined and a destroy before its join is Discharged (fixture retention::a_thread_that_is_not_confined_counts); (2) `pthread_cond_wait((v->cond), (v->mutex))` where v->cond is a pointer is Discharged where the plain spelling is Unresolved (fixture initialised::a_wait_or_a_signal_needs_an_init_too); (3) a read of a result outside the mutex spelled `(b)->result` has no site, so its NotDischarged is lost (fixture a_second_signal_on_a_path_withholds_the_reinit). Every condvar operation with a grouped actual otherwise becomes Unresolved. Fluent Bit 1a9b0d532 has no such pthread actual and no parenthesised member callee in src, include, plugins and tests (source search). DISCHARGE: the census reads places through their parentheses, token indices kept.",
-   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
-   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
-  },
-  {
    "id": "GROUPED-READ-INFERS-NONNULL-FORMAL",
    "title": "A grouped read of a null-joined local makes the inferred contract assume a non-null formal",
    "why": "PRECISION AND CONSISTENCY, no hidden write. `const struct s *p = 0; if (f) p = f; return (p)->n;` is Safe under the inferred, certificate-recorded precondition that f is non-null; `p->n` is Unknown (rule 83). A body that also releases f gets the same precondition in the plain spelling. Fixtures: untracked_base_null_join and borrowed_actual_null_untracked_root rewritten. DISCHARGE: the two spellings protect the same formals.",
@@ -16167,6 +16128,69 @@
    "why": "Row R07. SourceParser finds a function's parameter list with find_symbol(start, LeftParen), which skips every token after the name. Measured with quirin emit on SOURCE-WRONG-ACCEPTANCES: `fn main 7 7 () -> i32 effects { } { return 3; }`, `fn main<T>() -> i32 effects { } { return 3; }` and `unsafe extern fn q_f 7 (x: i32) -> unit;` compile with no diagnostic for the extra tokens. The task-mutex route refuses `fn main<T>(` itself; the sequential and extern routes do not. DISCHARGE: the token after a fn or extern fn name is its `(`, and anything else is refused at its own span; a census of the tracked sources and contracts shows none relied on it; QCore.FunctionTail extended with the head; positive and negative controls, with a mutation caught.",
    "source": "docs/reports/source-wrong-acceptances/README.md",
    "recorded_by": "SOURCE-WRONG-ACCEPTANCES"
+  },
+  {
+   "id": "MAY-ALIAS-SCALAR-POINTEE",
+   "title": "*p after a release of a same-typed scalar pointer is Safe",
+   "why": "SOUNDNESS. `int w(int *p, int *q) { k_free(q); return *p; }` and `p[i]` are Safe: the may-alias obligation is kept per record class and two `int *` have none. Named in the limits of may_alias.rs. DISCHARGE: a class for scalar pointees, with the C11 6.5p7 character-type exception, measured on Fluent Bit first.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-MEMBER-FILLED-BY-CALLEE",
+   "title": "memset or memcpy over a record with a declared counter or cell is not read as a store",
+   "why": "SOUNDNESS, a stated premise of rules 10e and 38c. `memset(&t->users, 0, sizeof(int))` under a contract for memset, `memset(t, 0, sizeof(*t))` and `memcpy(t, o, sizeof(*t))` are Safe: the callee has a declaration in force that says nothing of the member. DISCHARGE: a declared write region of an actual that covers a declared member undecides its protocol; whole-record initialisation right after an allocation has to stay readable.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE",
+   "title": "A declared member written through its record recast, or through a union member that shares its storage, is not read",
+   "why": "SOUNDNESS, a stated premise of rules 10e and 38c. `int *u = (int *) t; *u = 5;` where the counter is first in the record, and `t->raw = 5` where `raw` shares a union with the counter, are Safe. DISCHARGE: a cast of a record pointer to a non-record type that is not a declared actual, and a store to a union member beside a declared member, undecide the protocol.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-PLAIN-USES",
+   "title": "The race extractor records no access for four plain uses of a shared member",
+   "why": "SOUNDNESS of c.parallel.race.v1. In a worker that holds no lock each of these leaves the report Safe (measured with quirin-audit parallel-races): `if (y && ctx->count)`, `ctx->buf[0] = 1`, `*(&ctx->count) = 1`, and `int *u = &ctx->count; *u = 1`. No base is unread in them, so UNREAD-MEMBER-SPELLINGS does not reach them. DISCHARGE: every selection of a shared root is recorded as a read, a write or unread, and a kept address of a shared member is unread.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-BASE-PRECISION",
+   "title": "A chain or element base in a worker refuses the race report even where a lock is held",
+   "why": "PRECISION. On Fluent Bit 1a9b0d532 the compile-database route goes from 5 to 104 diagnostics: 99 functions gain one Unknown for `p->a->f`, `p->a[i].f` or a cast base. Both reports were already provisional Unsafe, so no report verdict moves. DISCHARGE: the extractor resolves a chain to an object path and compares held locks on it.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT",
+   "title": "A declaration its own body contradicts stays in force when the body reads through a base no route derives",
+   "why": "SOUNDNESS, only where a declaration in force contradicts its own body. Measured: `(*doc).root` in the ternary body of `yyjson_doc_get_root` (loader_abi_modes), and `ev_add(c[0].evl, &c[0].event)` under a borrow declaration (loop_lifetime_s3): the caller stays Safe. A body whose undeclared callee spells the group is not read a second time either. DISCHARGE: a declared body no route derives a summary from, and that is not proved to agree, does not support a Safe caller.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "MAY-ALIAS-ELEMENT-INEQUALITY",
+   "title": "p != q discharges the may-alias obligation of p[i].f",
+   "why": "SOUNDNESS, measured. `int w(struct s *p, struct s *q, int i) { k_free(q); if (p != q) return p[i].n; return 0; }` is Safe, and so is `p[1].n`: the test separates `p` from `q`, not `p + i`. Without the test both are Unknown since UNREAD-MEMBER-SPELLINGS. DISCHARGE: an inequality of two names discharges the obligation of `p->f`, `*p` and `p[0]` only; an access at another index keeps it.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-MEMBER-STORE-UNNAMED-RECORD",
+   "title": "A store of an unnamed member record is refused as one that may hold a declared counter",
+   "why": "PRECISION. `dst->a = src->a;` where `a` is a member of an unnamed struct type has a type Clang spells `struct T::(unnamed at FILE:LINE:COLUMN)`, which AggregateFacts::store_reaches does not resolve, so the counts of the body are undecided. Fluent Bit 1a9b0d532: rd_kafka_ConfigEntry_copy and rd_kafka_cgrp_propagate_commit_result, both Unknown before. DISCHARGE: the member expression's own declaration resolves the record.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "MAY-ALIAS-TYPEDEF-RECORD",
+   "title": "Two pointers to one record type spelled through a typedef are not related",
+   "why": "SOUNDNESS, measured at the landing of UNREAD-MEMBER-SPELLINGS and the same at its base. After `k_free(q)`, a read of `p->n`, `(*p).n`, `p[i].n`, `p[0].n` or `(p + i)->n` is Safe when both formals are `S *` for `typedef struct s {...} S` (const, a typedef of a typedef, a typedef of an unnamed struct and a pointer typedef likewise); with `struct s *` all five are Unknown. Premise 2 of may_alias.rs relates names declared exactly `struct TAG *` only. DISCHARGE: the record class resolves typedefs to their record, points_to_record does the same (Clang gives `S *` no desugaredQualType), the five spellings are enforced cases for each kind of typedef, and Fluent Bit is measured first, because librdkafka spells most records this way.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

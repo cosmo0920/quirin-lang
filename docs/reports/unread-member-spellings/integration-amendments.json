@@ -3,7 +3,7 @@
  "card": "UNREAD-MEMBER-SPELLINGS",
  "base": "421063b13",
  "measured_tip": "e79266fc7",
- "increment_paragraph": "**UNREAD-MEMBER-SPELLINGS** (2026-12-27; base `421063b13`, discharges six soundness follow-ups; gateway rules 5f, 8, 10e, 10q and 38c amended; [report](../../reports/unread-member-spellings/README.md)). A declared user counter or protocol cell written through its address or by a whole-record store was `Safe` and is undecided. `p[i].f` carries the may-alias obligation of `p->f`. A member access through a base the parallel-race extractor does not resolve makes the report `Unknown`. A declared body and the condvar census read a place through its parentheses. `QCore.DeclaredMemberAddress` is new. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves; the parallel-race route gains 99 `Unknown` functions under an unchanged report verdict. Six narrower soundness gaps and two precision costs are registered.",
+ "increment_paragraph": "**UNREAD-MEMBER-SPELLINGS** (2026-12-27; base `421063b13`, discharges six soundness follow-ups; gateway rules 5f, 8, 10e, 10q and 38c amended; [report](../../reports/unread-member-spellings/README.md)). A declared user counter or protocol cell written through its address or by a whole-record store was `Safe` and is undecided. `p[i].f` carries the may-alias obligation of `p->f`. A member access through a base the parallel-race extractor does not resolve makes the report `Unknown`. A declared body and the condvar census read a place through its parentheses. `QCore.DeclaredMemberAddress` is new. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves; the parallel-race route gains 99 `Unknown` functions under an unchanged report verdict. Seven soundness gaps and two precision costs are registered.",
  "status_edits": [],
  "ledger": [
   {
@@ -103,6 +103,14 @@
    "operation": "register",
    "title": "A store of an unnamed member record is refused as one that may hold a declared counter",
    "text": "PRECISION. `dst->a = src->a;` where `a` is a member of an unnamed struct type has a type Clang spells `struct T::(unnamed at FILE:LINE:COLUMN)`, which AggregateFacts::store_reaches does not resolve, so the counts of the body are undecided. Fluent Bit 1a9b0d532: rd_kafka_ConfigEntry_copy and rd_kafka_cgrp_propagate_commit_result, both Unknown before. DISCHARGE: the member expression's own declaration resolves the record.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "MAY-ALIAS-TYPEDEF-RECORD",
+   "operation": "register",
+   "title": "Two pointers to one record type spelled through a typedef are not related",
+   "text": "SOUNDNESS, measured at the landing of UNREAD-MEMBER-SPELLINGS and the same at its base. After `k_free(q)`, a read of `p->n`, `(*p).n`, `p[i].n`, `p[0].n` or `(p + i)->n` is Safe when both formals are `S *` for `typedef struct s {...} S` (const, a typedef of a typedef, a typedef of an unnamed struct and a pointer typedef likewise); with `struct s *` all five are Unknown. Premise 2 of may_alias.rs relates names declared exactly `struct TAG *` only. DISCHARGE: the record class resolves typedefs to their record, points_to_record does the same (Clang gives `S *` no desugaredQualType), the five spellings are enforced cases for each kind of typedef, and Fluent Bit is measured first, because librdkafka spells most records this way.",
    "source": "docs/reports/unread-member-spellings/README.md",
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
   }

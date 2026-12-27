@@ -140,7 +140,9 @@ Each is a named follow-up in [the amendments](integration-amendments.json):
 `MAY-ALIAS-SCALAR-POINTEE`, `MAY-ALIAS-ELEMENT-INEQUALITY`,
 `DECLARED-MEMBER-FILLED-BY-CALLEE`, `DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE`,
 `PARALLEL-RACE-UNREAD-PLAIN-USES` and `DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT`
-are soundness gaps measured `Safe` today; `PARALLEL-RACE-UNREAD-BASE-PRECISION`
+are soundness gaps measured `Safe` today; so is `MAY-ALIAS-TYPEDEF-RECORD`, measured at
+the landing: a record spelled through a typedef has no may-alias class at all, before and after
+this card. `PARALLEL-RACE-UNREAD-BASE-PRECISION`
 and `DECLARED-MEMBER-STORE-UNNAMED-RECORD` are precision. `GROUPED-READ-INFERS-NONNULL-FORMAL` was not part of this card.
 
 ## 8. Proposed row sentences
