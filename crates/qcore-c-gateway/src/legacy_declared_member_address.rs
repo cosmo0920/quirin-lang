@@ -240,3 +240,30 @@ pub(super) fn counter_of(place: &Value, counters: &dyn Fn(&str) -> bool) -> Opti
     let member = found.first()?;
     (counters(&member.name) && may_count(type_of(place))).then(|| member.name.clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use qcore_contract::contract_loader::load_resource_contract_sources;
+
+    use super::declared_position;
+
+    /// A variadic actual stands at no declared parameter, and a callee whose
+    /// body is here is read, not taken on its declaration.
+    #[test]
+    fn only_a_stated_parameter_is_a_declared_position() {
+        let contracts = load_resource_contract_sources(&BTreeMap::from([(
+            "position.qv".to_owned(),
+            "module contract;\nextern fn look(p: ptr<mut, u8>) -> unit\n\
+             contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n\
+             ensures normal resource_return_none(); };"
+                .to_owned(),
+        )]))
+        .expect("the contract loads");
+        assert!(declared_position(&contracts, "look", 0, false));
+        assert!(!declared_position(&contracts, "look", 1, false));
+        assert!(!declared_position(&contracts, "look", 0, true));
+        assert!(!declared_position(&contracts, "other", 0, false));
+    }
+}

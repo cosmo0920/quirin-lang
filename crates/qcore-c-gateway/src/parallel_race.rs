@@ -2443,6 +2443,12 @@ contract {
                 "id(j)->count = 1;",
                 ParallelVerdict::Unknown,
             ),
+            // The type of a call's result is not known.
+            (
+                "struct other *j",
+                "id(j)->count = 1;",
+                ParallelVerdict::Unknown,
+            ),
             ("struct other *j", "j->count = 1;", ParallelVerdict::Safe),
             ("struct other *j", "j[0].count = 1;", ParallelVerdict::Safe),
         ] {
