@@ -38,6 +38,17 @@
       "source_sha256": "da2136b31602ff2df17fb0b034c0791b5dd9eee9c9ab86a4370b76a20cccad67",
       "verdict": "Safe"
     },
+    "a_callee_that_keeps_the_address_has_no_summary#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: in `x_do`, the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "70e46fb65976282c0023bd8b4e44118d53756837a327412a3002f8cdfcf8e4a5",
+      "verdict": "Unknown"
+    },
     "a_kept_cell_address_is_undecided#01": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",

@@ -459,6 +459,13 @@ fn a_callee_that_keeps_the_address_has_no_summary() {
         let (status, keys) = outcome(&source);
         assert_eq!(status, expected, "{parameter} {write}: {keys:?}");
     }
+    // The caller's own count is undecided by what the callee may write.
+    let (status, keys) = outcome(
+        "static void x_do(struct x_task *t) { int *u = &t->users; *u = 5; } \
+         int w(struct x_task *t) { t->users++; x_do(t); t->users--; return 0; }",
+    );
+    assert_eq!(status, "Unknown");
+    assert!(mentions(&keys, "in `x_do`, the address"), "{keys:?}");
 }
 
 #[test]
@@ -538,6 +545,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 169);
+    assert_eq!(session.len(), 170);
     session.verify_or_emit(include_str!("locks/unread_member_spellings.verdicts.lock"));
 }
