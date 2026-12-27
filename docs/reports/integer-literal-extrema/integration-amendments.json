@@ -1,0 +1,53 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "INTEGER-LITERAL-EXTREMA",
+ "base": "93f777dc8",
+ "measured_tip": "df83b79e1",
+ "increment_paragraph": "**Integer literals at the ends of their types (INTEGER-LITERAL-EXTREMA).** [The report](../../reports/integer-literal-extrema/README.md) discharges EXTERN-ARGUMENT-U64-RANGE, EXTERN-ARGUMENT-I64-MIN-RENDERING and INT32-C-MINIMUM-RENDERING for row R07. An integer literal argument of an extern call is read as an i128 and admitted exactly when it is a value of the parameter's type, so u64 and 64-bit usize arguments past the largest i64 are accepted. The i64 minimum is written INT64_MIN, a value past the largest i64 as a UINT64_C constant, and seven emitters share one i32 constant that is INT32_MIN at the minimum. Every other constant keeps its bytes: no C emitted from a tracked .qr program moves. QCore.LiteralReader proves the argument reader is the range rule, and QCore.LiteralRendering that the new forms denote their value. Integer literals in an extern error arm were not range-checked at all and now are, so a u8 argument of 300 there is refused.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "EXTERN-ARGUMENT-U64-RANGE",
+   "operation": "retire",
+   "source": "docs/reports/integer-literal-extrema/README.md",
+   "why": "ExternArgument::Data carries an i128 read by the route's wide literal reader, and extern_call.rs ValueTyping::integer_argument admits it exactly when it is a value of the declared parameter type, in calls and in error-arm dispositions. One past u64::MAX stays refused at Q024. QCore.LiteralReader.extern_argument_is_the_range_rule; compared on 588 site rows and 104 rows for bool and for no recorded target in r07_signed_literal_routes.rs, and run natively at every type in integer_literal_extrema.rs."
+  },
+  {
+   "id": "EXTERN-ARGUMENT-I64-MIN-RENDERING",
+   "operation": "retire",
+   "source": "docs/reports/integer-literal-extrema/README.md",
+   "why": "extern_c_emit.rs integer_argument writes INT64_MIN at the i64 minimum and UINT64_C(v) past the largest i64; every other argument keeps the bare number it had. QCore.LiteralRendering.extern_argument_at_its_parameter. The programs build with -Wall -Wextra -Werror -pedantic, and type-check for two LLP64/Windows and two Linux targets."
+  },
+  {
+   "id": "INT32-C-MINIMUM-RENDERING",
+   "operation": "retire",
+   "source": "docs/reports/integer-literal-extrema/README.md",
+   "why": "scalar_types::c_i32_constant is the one renderer of std_io, std_buffer, std_string, std_socket, resource_calls, task_mutex and extern i32 constants: INT32_MIN at the minimum and INT32_C(v), as before, elsewhere. QCore.LiteralRendering.shared_i32_denotes. Each route is built with -Werror and run at both extremes and one inside each."
+  },
+  {
+   "id": "EXTERN-ERROR-ARM-VALUE-TYPE",
+   "operation": "register",
+   "title": "A bound scalar passed in an extern error arm is not checked against the parameter's type",
+   "text": "Row R07, found by INTEGER-LITERAL-EXTREMA. extern_call.rs check_error_arm checks only that a value argument is bound. With `let n = 300;`, `else q_close(move a, n) raise Failure` at a u8 parameter is admitted and emits `q_close(r1, v1)`, which C truncates; the same call on the success path is refused at Q024 (ArgumentType). DISCHARGE: share the success path's type check with the arm, with a control for each direction and any moved verdict listed.",
+   "source": "docs/reports/integer-literal-extrema/README.md",
+   "recorded_by": "INTEGER-LITERAL-EXTREMA"
+  },
+  {
+   "id": "EXTERN-ARGUMENT-NO-TARGET-RANGE",
+   "operation": "register",
+   "title": "An isize or usize extern argument literal is not range-checked when no target is recorded",
+   "text": "Row R07. With no recorded target, `demo_alloc(-5)` at a usize parameter is admitted and emits -5, although no width makes it a usize. INTEGER-LITERAL-EXTREMA kept that behaviour, bounded to i64 (QCore.LiteralReader.extern_argument_without_target), because fixtures pass small literals such as 8 with no target. A declared outcome in the same position is refused instead (W48-QR-EXTERN-TARGET-WIDTH-OUTCOME). DISCHARGE: admit without a target only a literal that is a value at both recorded widths, 32 and 64, or refuse as for outcomes; list the verdicts that move.",
+   "source": "docs/reports/integer-literal-extrema/README.md",
+   "recorded_by": "INTEGER-LITERAL-EXTREMA"
+  },
+  {
+   "id": "RESOURCE-CALLS-UNUSED-LOAD-WERROR",
+   "operation": "register",
+   "title": "A source.resource-calls.v1 program that never loads a byte emits an unused static function",
+   "text": "Found by INTEGER-LITERAL-EXTREMA. resource_calls_c_emit.rs always writes the four qcore_bytes helpers, so a program with no load fails -Wall -Wextra -Werror with -Wunused-function on qcore_bytes_load. No behaviour is wrong. DISCHARGE: emit only the helpers a program calls, with the moved emission pins listed.",
+   "source": "docs/reports/integer-literal-extrema/README.md",
+   "recorded_by": "INTEGER-LITERAL-EXTREMA"
+  }
+ ],
+ "profiles": []
+}

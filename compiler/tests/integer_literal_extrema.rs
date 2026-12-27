@@ -36,9 +36,7 @@ mod task_mutex_observation;
 
 use std::collections::BTreeMap;
 
-use qcore_compiler::scalar_types::{
-    PointerWidth, RecordedTarget, ScalarType, c_i32_constant, c_type,
-};
+use qcore_compiler::scalar_types::{PointerWidth, RecordedTarget, ScalarType, c_i32_constant};
 use qcore_compiler::{
     CompileOptions, CompiledModule, SourceExecutionProfile, SourceFile, compile_files_for_target,
 };
@@ -358,7 +356,7 @@ mod native {
             let c = match ty {
                 ScalarType::Isize => "intptr_t",
                 ScalarType::Usize => "uintptr_t",
-                other => c_type(*other),
+                other => qcore_compiler::scalar_types::c_type(*other),
             };
             text.push_str(&format!(
                 "void q_take_{ty}({c} value);\nvoid q_take_{ty}({c} value)\n{{\n    printf(\"{ty} %\" {conversion} \"\\n\", ({wide})value);\n}}\n"

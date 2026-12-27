@@ -109,7 +109,7 @@ def rust():
     run = subprocess.run([sys.executable, "scripts/gate_slot.py", "build", "--", "cargo", "test",
                           *config, "-p", "qcore-compiler", "--no-fail-fast", "--test",
                           "integer_literal_extrema", "--test", "r07_signed_literal_routes",
-                          "--", "--test-threads", "4"], cwd=ROOT, capture_output=True, text=True)
+                          "--", "--test-threads", "2"], cwd=ROOT, capture_output=True, text=True)
     text = run.stdout + run.stderr
     failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", text, re.M)))
     return run.returncode, bool(re.search(r"^running \d+ tests", text, re.M)), ", ".join(failed)
