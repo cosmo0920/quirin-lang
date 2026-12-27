@@ -489,15 +489,13 @@ fn the_concurrent_option_publishes_its_coverage() {
 /// the serial program.
 #[test]
 fn the_concurrent_option_refuses_what_the_discipline_does_not_admit() {
-    // A module of another route.
-    let other = CT46.replace("spawn s painter(share buffer under m)?", "0");
+    // Modules of other routes: no task, owned tasks, a mutex.
     let sequential = "fn main() -> i32 { return 0; }\n";
-    let mutex_only = include_str!("fixtures/ct/CT27/case.qr");
-    let mut refused = 0;
-    for source in [other.as_str(), sequential, mutex_only] {
-        let Ok(module) = compile(source) else {
-            continue;
-        };
+    let owned = include_str!("fixtures/ct/CT01/case.qr");
+    let mutex_only = include_str!("fixtures/ct/CT26/case.qr");
+    let mut profiles = std::collections::BTreeSet::new();
+    for source in [sequential, owned, mutex_only] {
+        let module = compile(source).expect("admitted on its own route");
         assert!(module.checked.as_task_mutex_share().is_none());
         let profile = format!("{:?}", module.execution_profile);
         let refusal = module.with_concurrent_tasks().unwrap_err();
@@ -509,9 +507,9 @@ fn the_concurrent_option_refuses_what_the_discipline_does_not_admit() {
             "{}",
             refusal[0].message
         );
-        refused += 1;
+        profiles.insert(profile);
     }
-    assert!(refused >= 2);
+    assert_eq!(profiles.len(), 3, "{profiles:?}");
 
     // The grammar has no nested sections, so the evidence is edited: the
     // mixer's two sections overlap, on every path that has them. The checkers

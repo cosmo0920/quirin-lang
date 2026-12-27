@@ -771,7 +771,7 @@ fn cli_selects_the_concurrent_task_program_or_refuses() {
     assert!(ok && checked.contains("the program runs its tasks together"));
     assert!(!checked.contains("the program runs the checked order"));
     assert!(
-        checked.contains("coverage of the normal path: 14 event(s), disciplined; "),
+        checked.contains("coverage of the normal path: 17 event(s), disciplined; "),
         "{checked}"
     );
     assert_eq!(checked.matches("coverage of").count(), 3, "{checked}");

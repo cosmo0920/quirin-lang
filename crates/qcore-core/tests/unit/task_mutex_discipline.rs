@@ -19,7 +19,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::task_mutex_interleaving::interleavings;
+use crate::task_mutex_interleaving::{Reached, for_each_interleaving};
 use crate::task_mutex_share::check_task_mutex_share;
 
 /// One event, in the short notation the tables below use: `L t m g` a lock,
@@ -129,24 +129,25 @@ enum Orders {
     Admitted,
     /// Some order is refused, or stuck.
     Refused,
-    /// More than were looked at.
+    /// The first `bound` orders are admitted and there are more, so the
+    /// enumeration does not decide the path.
     Many,
 }
 
 fn orders(path: &[ComposedEvent], bound: usize) -> Orders {
-    // `interleavings` does not say which of the two made it stop, so a stuck
-    // path is looked at again without a bound that it could meet first.
-    match interleavings(path, bound) {
-        Some(all)
-            if all
-                .iter()
-                .all(|order| check_task_mutex_share(order).is_ok()) =>
-        {
-            Orders::Admitted
+    let mut seen = 0;
+    match for_each_interleaving(path, |order, reached| {
+        if reached == Reached::Stuck || check_task_mutex_share(order).is_err() {
+            return Err(Orders::Refused);
         }
-        Some(_) => Orders::Refused,
-        None if interleavings(path, 40 * bound).is_some() => Orders::Many,
-        None => Orders::Refused,
+        if seen == bound {
+            return Err(Orders::Many);
+        }
+        seen += 1;
+        Ok(())
+    }) {
+        Ok(()) => Orders::Admitted,
+        Err(stopped) => stopped,
     }
 }
 
@@ -227,15 +228,15 @@ fn family() -> Vec<String> {
     all
 }
 
-/// On the family the two agree exactly, and the discipline also answers for
-/// the paths that have too many orders to enumerate.
+/// On the family the two agree wherever the enumeration decides, and where it
+/// stops at its bound no order it saw is refused.
 #[test]
 fn the_discipline_agrees_with_the_enumeration_on_the_family() {
     let mut verdicts: BTreeMap<Orders, usize> = BTreeMap::new();
     for text in family() {
         let path = path(&text);
         assert_eq!(check_discipline(&path), Ok(()), "{text}");
-        let orders = orders(&path, 60);
+        let orders = orders(&path, 1_000);
         assert_ne!(orders, Orders::Refused, "{text}");
         *verdicts.entry(orders).or_default() += 1;
     }
@@ -246,7 +247,8 @@ fn the_discipline_agrees_with_the_enumeration_on_the_family() {
 
 /// Every path one edit away from a small program of the family. The
 /// discipline admits none that the enumeration refuses, and refuses few that
-/// it admits, each for a premise that the enumeration does not need.
+/// it admits, each for a premise that the enumeration does not need. The
+/// enumeration decides every one of them.
 #[test]
 fn an_edited_path_is_admitted_only_when_every_order_is() {
     let bases = [

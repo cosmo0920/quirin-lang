@@ -392,8 +392,23 @@ __attribute__((destructor)) static void harness_report(void) {
         }
     }
 
+    /// The first task to lock the generation that `task` locks first.
+    fn first_acquirer_beside(trace: &[ComposedEvent], task: u32) -> u32 {
+        let locks = || {
+            trace.iter().filter_map(|event| match event {
+                ComposedEvent::Lock { task, mutex, .. } => Some((*task, *mutex)),
+                _ => None,
+            })
+        };
+        let (_, own) = locks().find(|(by, _)| *by == task).expect("a section");
+        locks().find(|(_, mutex)| *mutex == own).unwrap().0
+    }
+
     /// The same with a module whose interleavings are not enumerated: each of
-    /// its six tasks in turn takes the first generation while another waits.
+    /// its six tasks in turn is the first to take its generation, and holds it
+    /// while another task waits. The module has two generations, and the
+    /// harness holds the first task before its lock is logged, so a lock of
+    /// the other generation may stand earlier in the log.
     /// ThreadSanitizer reports nothing about these schedules; it says nothing
     /// about the others.
     #[test]
@@ -417,7 +432,7 @@ __attribute__((destructor)) static void harness_report(void) {
                 assert!(waits > 0, "nothing contended");
                 let realised =
                     replayed_beyond_the_bound(&program, TaskMutexOutcome::Normal, &lines);
-                assert_eq!(first_acquirer(&realised), first);
+                assert_eq!(first_acquirer_beside(&realised, first), first);
                 orders.insert(format!("{realised:?}"));
             }
         }

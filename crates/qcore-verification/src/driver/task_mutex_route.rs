@@ -24,9 +24,9 @@ use qcore_frontend::source_task_mutex::{CheckedTaskMutexModule, lower_source_tas
 
 use super::source_routes::RouteInput;
 use super::{
-    CheckedSourceModule, CompileOptions, CompiledModule, CustodyPayloadProfile, FileDiagnostic,
-    SourceExecutionProfile, SourceFile, SourceResultProfile, compile_files, compile_mutex_source,
-    map_diagnostic, plain_diagnostic, select_entry,
+    CheckedSourceModule, CompiledModule, CustodyPayloadProfile, FileDiagnostic,
+    SourceExecutionProfile, SourceResultProfile, compile_mutex_source, map_diagnostic,
+    plain_diagnostic, select_entry,
 };
 
 pub(super) fn compile_task_mutex_source(
@@ -153,13 +153,4 @@ impl CompiledModule {
         self.c_source = Some(emission.c_source);
         Ok(self)
     }
-}
-
-/// [`super::compile_files`] with the concurrent task program selected; see
-/// [`CompiledModule::with_concurrent_tasks`].
-pub fn compile_files_with_concurrent_tasks(
-    files: &[SourceFile],
-    options: &CompileOptions,
-) -> Result<CompiledModule, Vec<FileDiagnostic>> {
-    compile_files(files, options)?.with_concurrent_tasks()
 }

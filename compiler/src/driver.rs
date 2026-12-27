@@ -32,6 +32,16 @@ pub fn compile_files(
     compile_files_with_registry(files, options, &registry)
 }
 
+/// [`compile_files`] with the concurrent task program selected; see
+/// [`CompiledModule::with_concurrent_tasks`]. Any module that has no such
+/// program is refused, and never compiled to the serial one instead.
+pub fn compile_files_with_concurrent_tasks(
+    files: &[SourceFile],
+    options: &CompileOptions,
+) -> Result<CompiledModule, Vec<FileDiagnostic>> {
+    compile_files(files, options)?.with_concurrent_tasks()
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/driver.rs"]
 mod tests;

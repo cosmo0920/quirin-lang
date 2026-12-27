@@ -65,7 +65,6 @@ mod loop_call;
 mod loop_summary;
 mod source_routes;
 mod task_mutex_route;
-pub use task_mutex_route::compile_files_with_concurrent_tasks;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {

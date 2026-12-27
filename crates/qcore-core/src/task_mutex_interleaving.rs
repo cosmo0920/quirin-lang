@@ -304,14 +304,14 @@ where
 
 /// Where an exploration stopped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reached {
+pub(crate) enum Reached {
     End { contended: bool },
     Stuck,
 }
 
 /// Visit every interleaving of `trace`, and every point at which none can
 /// continue. Lean twin: `explore` and `neverStuck`.
-fn for_each_interleaving<E>(
+pub(crate) fn for_each_interleaving<E>(
     trace: &[ComposedEvent],
     visit: impl FnMut(&[ComposedEvent], Reached) -> Result<(), E>,
 ) -> Result<(), E> {
