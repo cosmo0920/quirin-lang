@@ -12,8 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card MUTEX-SOURCE-TRACE-FRAGMENT: `source.mutex.guard.v1` bound to the Lean
-//! lowering `QCore.SourceMutexTrace.lower`.
+//! Cards MUTEX-SOURCE-TRACE-FRAGMENT and MUTEX-SOURCE-TRACE-WIDER-FRAGMENT:
+//! `source.mutex.guard.v1` bound to the Lean lowering
+//! `QCore.SourceMutexTrace.lower`.
 //!
 //! Each row of `source_mutex_trace.vectors.json` is a program of the Lean
 //! fragment. The Lean side decides every row in
@@ -24,7 +25,8 @@
 //!   does, and it is the same trace, event for event, also for a program the
 //!   checker then refuses;
 //! * the same decision: `check_mutex_invariant_program` and `compile_files`
-//!   accept exactly the programs `lower` accepts;
+//!   accept exactly the programs `lower` accepts. A program that declares no
+//!   mutex does not select this route, so `compile_files` is not asked there;
 //! * the same starting authority as `QCore.SourceMutexTrace.start`.
 //!
 //! What this does **not** establish: that the Rust route computes `lower` on
@@ -42,7 +44,7 @@ use qcore_core::mutex_invariant::{
 };
 use qcore_frontend::frontend::{elaborate_source, parse_source_program};
 use qcore_frontend::source_mutex::lower_source_mutex;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 /// The elements of a `cons`/`nil` constructor list.
@@ -57,25 +59,32 @@ fn elements<'a>(mut list: CtorValue<'a>, id: &str) -> Vec<CtorValue<'a>> {
 }
 
 /// One task statement. Guard names repeat across sections: they are lexical.
+/// Payloads, mutexes and facts are named by declaration number.
 fn render_item(item: CtorValue<'_>, id: &str) -> String {
     match item.ctor {
-        "bare" => format!("{} buf;", item.arg_str(0, id)),
+        "bare" => format!("{} p{};", item.arg_str(1, id), item.arg_int(0, id)),
+        "useFact" => format!("use f{};", item.arg_int(0, id)),
         "locked" => {
-            let mut text = String::from("with lock m as g { ");
-            for act in elements(item.arg_ctor(0, id), id) {
+            let mut text = format!("with lock m{} as g {{ ", item.arg_int(0, id));
+            for act in elements(item.arg_ctor(1, id), id) {
+                let name = |index| act.arg_int(index, id);
                 match act.ctor {
                     "openRegion" => text.push_str("open g; "),
                     "closeRegion" => text.push_str("close g; "),
                     "closeUnchanged" => text.push_str("close g unchanged; "),
-                    "touch" => write!(text, "{} buf with g; ", act.arg_str(0, id)).unwrap(),
-                    "borrow" => {
-                        write!(text, "let b{} = borrow buf with g; ", act.arg_int(0, id)).unwrap();
+                    "touch" => {
+                        write!(text, "{} p{} with g; ", act.arg_str(1, id), name(0)).unwrap();
                     }
-                    "drop" => write!(text, "drop b{}; ", act.arg_int(0, id)).unwrap(),
+                    "borrow" => {
+                        write!(text, "let b{} = borrow p{} with g; ", name(0), name(1)).unwrap();
+                    }
+                    "drop" => write!(text, "drop b{}; ", name(0)).unwrap(),
+                    "assertFact" => write!(text, "assert f{} with g; ", name(0)).unwrap(),
+                    "useFact" => write!(text, "use f{}; ", name(0)).unwrap(),
                     other => panic!("{id}: unknown section statement {other}"),
                 }
             }
-            if item.arg_bool(1, id) {
+            if item.arg_bool(2, id) {
                 text.push_str("raise Fault::Broken; ");
             }
             text + "}"
@@ -84,26 +93,55 @@ fn render_item(item: CtorValue<'_>, id: &str) -> String {
     }
 }
 
+/// The byte lengths the row declares payloads with, in declaration order: the
+/// Lean `Program.sizes`.
+fn sizes(row: &VectorRow) -> Vec<u32> {
+    let id = row.id.as_str();
+    elements(row.ctor("body"), id)
+        .into_iter()
+        .filter(|stmt| stmt.ctor == "payload")
+        .map(|stmt| u32::try_from(stmt.arg_int(0, id)).expect("a lowered byte length"))
+        .collect()
+}
+
 /// The row's program as source text.
 fn render(row: &VectorRow) -> String {
     let id = row.id.as_str();
-    let mut text = format!(
-        "#import std.concurrency;\nerror Fault {{ Broken; }}\n\
-         fn main() -> unit {{\nthread scope s {{\nlet buf = protected {};\n",
-        row.int("bytes")
+    let mut text = String::from(
+        "#import std.concurrency;\nerror Fault { Broken; }\n\
+         fn main() -> unit {\nthread scope s {\n",
     );
-    for kind in elements(row.ctor("before"), id) {
-        writeln!(text, "{} buf;", kind.ctor).unwrap();
-    }
-    text.push_str("let m = mutex guards buf;\n");
+    let (mut payloads, mut mutexes, mut facts) = (0, 0, 0);
     for (index, stmt) in elements(row.ctor("body"), id).into_iter().enumerate() {
         match stmt.ctor {
+            "payload" => {
+                payloads += 1;
+                writeln!(text, "let p{payloads} = protected {};", stmt.arg_int(0, id)).unwrap();
+            }
+            "mutex" => {
+                mutexes += 1;
+                writeln!(
+                    text,
+                    "let m{mutexes} = mutex guards p{};",
+                    stmt.arg_int(0, id)
+                )
+                .unwrap();
+            }
+            "fact" => {
+                facts += 1;
+                writeln!(text, "let f{facts} = fact p{};", stmt.arg_int(0, id)).unwrap();
+            }
             "own" => writeln!(text, "{}", render_item(stmt.arg_ctor(0, id), id)).unwrap(),
             "worker" => {
-                let share = if stmt.arg_bool(0, id) {
-                    " share buf under m"
-                } else {
-                    ""
+                let crossing = stmt.arg_ctor(0, id);
+                let share = match crossing.ctor {
+                    "plain" => String::new(),
+                    "share" => format!(
+                        " share p{} under m{}",
+                        crossing.arg_int(0, id),
+                        crossing.arg_int(1, id)
+                    ),
+                    other => panic!("{id}: unknown crossing {other}"),
                 };
                 writeln!(text, "thread scope c{index}{share} {{").unwrap();
                 for item in elements(stmt.arg_ctor(1, id), id) {
@@ -224,6 +262,16 @@ fn expected_event(event: CtorValue<'_>, exits: &mut u32, id: &str) -> Event {
             task: nat(0),
             borrow: nat(1),
         },
+        "assertFact" => Event::AssertFact {
+            task: nat(0),
+            guard: nat(1),
+            footprint: expected_footprint(event.arg_ctor(2, id), id),
+            fact: nat(3),
+        },
+        "useFact" => Event::UseFact {
+            task: nat(0),
+            fact: nat(1),
+        },
         other => panic!("{id}: unknown event {other}"),
     }
 }
@@ -270,7 +318,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         "../../crates/qcore-core/tests/vectors/source_mutex_trace.vectors.json"
     ));
     assert_eq!(file.lean_module, "QCore.SourceMutexTrace");
-    let (mut accepted, mut refused, mut unlowered) = (0, 0, 0);
+    let (mut accepted, mut refused, mut unlowered, mut unrouted) = (0, 0, 0, 0);
     let mut codes = BTreeSet::new();
     let mut mismatches = Vec::new();
     for row in file.tables.iter().flat_map(|table| &table.vectors) {
@@ -279,7 +327,13 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         let checks = lowered
             .as_ref()
             .is_ok_and(|program| check_mutex_invariant_program(program).is_ok());
-        let route = whole_route_accepts(&row.id, &source, lowered.as_ref().ok());
+        // Without a mutex the module selects another route.
+        let route = if source.contains("mutex guards") {
+            whole_route_accepts(&row.id, &source, lowered.as_ref().ok())
+        } else {
+            unrouted += 1;
+            checks
+        };
         let expected = expected(row);
         let found = lowered.as_ref().ok().map(|p| (checks, p.events.clone()));
         if found != expected || route != checks {
@@ -292,15 +346,20 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         match lowered {
             Ok(program) => {
                 // `QCore.SourceMutexTrace.start`.
-                let footprint =
-                    AccessFootprint::new(1, 0, u32::try_from(row.int("bytes")).unwrap());
-                let share = ShareGrant {
-                    task: 0,
-                    footprint,
-                    share: FULL_ACCESS,
-                };
-                assert_eq!(program.initial_shares, [share], "{}", row.id);
-                assert_eq!(program.initial_custody, [(1, 0)].into(), "{}", row.id);
+                let (shares, custody): (Vec<_>, BTreeMap<_, _>) = (1..)
+                    .zip(sizes(row))
+                    .map(|(resource, bytes)| {
+                        let footprint = AccessFootprint::new(resource, 0, bytes);
+                        let share = ShareGrant {
+                            task: 0,
+                            footprint,
+                            share: FULL_ACCESS,
+                        };
+                        (share, (resource, 0))
+                    })
+                    .unzip();
+                assert_eq!(program.initial_shares, shares, "{}", row.id);
+                assert_eq!(program.initial_custody, custody, "{}", row.id);
                 assert!(program.lock_ranks.is_empty(), "{}", row.id);
                 if checks {
                     accepted += 1;
@@ -321,6 +380,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         accepted + refused + unlowered + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((accepted, refused, unlowered), (99, 207, 258));
+    assert_eq!((accepted, refused, unlowered), (214, 393, 382));
+    assert_eq!(unrouted, 2);
     assert_eq!(codes, LOWERING_REFUSALS.map(str::to_owned).into());
 }
