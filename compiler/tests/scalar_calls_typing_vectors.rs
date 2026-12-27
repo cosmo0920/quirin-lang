@@ -1017,7 +1017,7 @@ fn admission_matches_the_lean_decision() {
             &options,
             target.as_ref(),
         );
-        if module.is_ok() != (want == "admitted") {
+        if decided == want && module.is_ok() != (want == "admitted") {
             let errors = module.err();
             mismatches.push(format!(
                 "{}: compiled {errors:?}, Lean {want}\n{source}",

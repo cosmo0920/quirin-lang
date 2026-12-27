@@ -620,7 +620,7 @@ def descent(ty, step, base, cap=None, where="before"):
     ok = ret(("slot", 1), *capped, ("discard", down)) if where == "inside" else \
         ret(("slot", 1), ("discard", down), *capped) if where == "after" else ret(down)
     err = ret(down) if where == "error arm" else ret(ZERO)
-    program = [(THROWS, [ty], ty, ("handle", capped if where == "before" else [], 1, [S0], True,
+    program = [(THROWS, [ty], ty, ("handle", capped if where in ("before", "error arm") else [], 1, [S0], True,
                                    ok, err)),
                guard_function(ty, *base)]
     return program + ([guard_function(ty, *cap)] if cap else [])

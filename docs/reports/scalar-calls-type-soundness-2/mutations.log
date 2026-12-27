@@ -1,0 +1,46 @@
+caught   checker_raises_without_a_row: exit 101; 18 of 714 rows differ, first use_14; 20 of 714 rows differ, first use_14
+caught   checker_propagates_without_a_row: exit 101; 20 of 714 rows differ, first use_2
+caught   checker_admits_an_unhandled_error: exit 101; 30 of 714 rows differ, first use_0
+caught   checker_matches_a_plain_call: exit 101; 20 of 714 rows differ, first use_180
+caught   evaluator_catches_an_arguments_error: exit 101; 3 of 714 rows differ, first argument_error_is_not_the_calls
+caught   evaluator_binds_the_first_error_slot: exit 101; 3 of 714 rows differ, first nested_match_rebinds
+caught   lean_raise_needs_no_row: exit 1; 5 vector theorems false
+caught   lean_faults_never_raise: exit 1; 20 vector theorems false
+caught   soundness_with_an_undeclared_raise: exit 1; fails in elabBlock_sound
+caught   soundness_with_a_plain_call_that_raises: exit 1; fails in elabExpr_sound
+caught   checker_takes_a_field_twice: exit 101; 1 of 714 rows differ, first construct_twice_beside_all
+caught   checker_ignores_the_type_of_a_returned_field: exit 101; 1 of 714 rows differ, first read_of_another_type
+caught   checker_writes_a_value_of_its_own_type: exit 101; 1 of 714 rows differ, first edited_99; 3 of 714 rows differ, first write_of_another_type
+caught   checker_ignores_the_mut_row: exit 101; 2 of 240 rows differ, first cycle_writes_under_a_row_without_mut; 6 of 714 rows differ, first row_without_mut_calls_a_writer; 8 of 714 rows differ, first row_without_mut_writes
+caught   checker_loses_a_callees_mut: exit 101; 7 of 240 rows differ, first run_through_records; 8 of 714 rows differ, first callee_writes_its_own_copy
+caught   evaluator_writes_the_next_leaf: exit 101; 2 of 19 rows differ, first record_1; 20 of 714 rows differ, first write; 9 of 714 rows differ, first row_absent_calls_a_writer
+caught   evaluator_reads_the_first_leaf: exit 101; 1 of 714 rows differ, first random_27; 2 of 240 rows differ, first run_through_records; 9 of 714 rows differ, first read_second
+caught   lean_field_order_is_the_written_one: exit 1; 12 vector theorems false
+caught   lean_whole_record_writes: exit 1; 1 vector theorems false
+caught   lean_mut_is_not_checked: exit 1; 2 vector theorems false
+caught   soundness_without_the_mut_row: exit 1; fails in check_sound
+caught   soundness_without_a_fields_type: exit 1; fails in elabExpr_sound
+caught   measure_skips_the_guards: exit 101; 19 of 240 rows differ, first guard_8
+caught   measure_guards_the_error_arm: exit 101; 1 of 240 rows differ, first guard_94
+caught   measure_reads_any_slot: exit 101; 1 of 240 rows differ, first lowers_a_copy
+caught   measure_forgets_the_callees: exit 101; 2 of 240 rows differ, first guard_81
+caught   run_skips_the_callers_of_a_cycle: exit 101; 29 of 240 rows differ, first run_never_reaches_unmeasured
+caught   library_admits_recursion: exit 101; 119 of 240 rows differ, first guard_0
+caught   lean_every_statement_guards: exit 1; 1 vector theorems false
+caught   lean_a_copy_measures: exit 1; 1 vector theorems false
+caught   lean_isize_has_a_width: exit 1; 1 vector theorems false
+caught   soundness_with_any_guard_arm: exit 1; fails in runBlock_measured
+caught   soundness_with_a_copy: exit 1; fails in argOf_admits
+caught   soundness_without_the_callees_depth: exit 1; fails in depthOf_noDepth, typed_sum_is_measured
+baseline lean: exit 0
+baseline proof: exit 0
+baseline rust: exit 0
+
+Earlier attempts that survived. The first three drop one of two guards that refuse
+the same programs; the mutants above that name a returned field and a written value
+drop both. For the last one the vectors were too weak: its row was refused for
+another reason too, and `guard_94` was corrected.
+SURVIVED checker_reads_a_field_at_another_type: exit 0;
+SURVIVED checker_writes_another_type: exit 0; (it changed the check of a `let` annotation)
+SURVIVED checker_writes_a_value_of_its_own_type: exit 0; (first version, the same place)
+SURVIVED measure_guards_the_error_arm: exit 0; (before `guard_94` was corrected)

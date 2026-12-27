@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
+  "base": "93f777dc8",
+  "measured_tip": "f2f912fbc",
+  "increment_paragraph": "**Type soundness with errors, records and recursion (SCALAR-CALLS-TYPE-SOUNDNESS, second slice).** [The report](../../reports/scalar-calls-type-soundness-2/README.md) covers row R04. The Lean checker, evaluator and soundness theorem for `source.scalar-calls.v1` now also cover `throws<ArithmeticError>` with `?`, `match` and `raise`, records with field reads and writes under the `mut` row, and recursion. An accepted program is never stuck, an undeclared error cannot leave a function, and a library the budget and measure rules admit never reaches the nesting bound. The Rust checker, evaluator and admission are compared with these definitions on 973 more programs. That correspondence is tested, not proved. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "SCALAR-CALLS-TYPE-SOUNDNESS",
+      "operation": "amend",
+      "source": "docs/reports/scalar-calls-type-soundness-2/README.md",
+      "text": "AMENDED by card SCALAR-CALLS-TYPE-SOUNDNESS, second slice: QCore.ScalarCallsTyping.checked_program_is_sound now covers the integer types, bool, unit and records of them, lets, discarded calls, checked arithmetic, comparisons, conversions, calls, throws<ArithmeticError> with ?, match and raise, field reads, field writes with the mut row, and recursion; QCore.ScalarCallsAdmission proves that a library the budget and measure rules admit never reaches the nesting bound. compiler/tests/scalar_calls_typing_vectors.rs compares the Rust checker, evaluator and admission with the Lean ones on 1771 rows, with mutations caught; Rust-Lean correspondence stays a premise. What remains of source.scalar-calls.v1 is exactly: print, the line statements and flush with the io row; and f32/f64 with the partial_eq/partial_ord rows. DISCHARGE: each of the two joins the checker, the typing relation and the evaluator, the soundness theorem is proved again, and vectors with a caught mutation cover it."
+    }
+  ]
+}

@@ -73,13 +73,20 @@ MUTATIONS = [
      "                        return Err(self.bad(&format!(",
      "                        .any(|(earlier, _)| earlier == name && earlier.is_empty())\n"
      "                    {\n                        return Err(self.bad(&format!("),
-    ("checker_reads_a_field_at_another_type", "rust", CORE,
-     "                if found != want {\n", "                if found != want && found == Type::Unit {\n"),
-    ("checker_writes_another_type", "rust", CORE,
+    # Either guard alone suffices, so each of these two drops both.
+    ("checker_ignores_the_type_of_a_returned_field", "rust", CORE,
+     ["                if found != want {\n", "Some(ty) => ty == result,"],
+     ["                if found != want && found == Type::Unit {\n", "Some(_) => true,"]),
+    ("checker_writes_a_value_of_its_own_type", "rust", CORE,
      "                    && found != ty\n                {\n"
-     "                    return Err(self.elab().mismatch(ty, found));",
+     "                    return Err(self.elab().mismatch(ty, found));\n                }\n"
+     "                let e = self.elab().elab(e, ty, 0)?;\n                *self.widened = true;\n"
+     "                self.writes = true;",
      "                    && found == Type::Unit\n                {\n"
-     "                    return Err(self.elab().mismatch(ty, found));"),
+     "                    return Err(self.elab().mismatch(ty, found));\n                }\n"
+     "                let own = self.elab().synth(e, 0)?.unwrap_or(ty);\n"
+     "                let e = self.elab().elab(e, own, 0)?;\n                *self.widened = true;\n"
+     "                self.writes = true;"),
     ("checker_ignores_the_mut_row", "rust", CORE,
      "    !row_present || declares_mut || !required", "    !row_present || declares_mut || !required || true"),
     ("checker_loses_a_callees_mut", "rust", CORE,
