@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "MUTEX-RAISE-CONTINUES-THE-TRACE",
   "base": "93f777dc8",
-  "measured_tip": "93f777dc8",
+  "measured_tip": "6dcc8d669",
   "increment_paragraph": "**A raise ends its task on the mutex route (MUTEX-RAISE-CONTINUES-THE-TRACE).** [The report](../../reports/mutex-raise-continues-the-trace/README.md) covers row R03. On `source.mutex.guard.v1`, statements after a critical section that ended in `raise` still ran in the emitted C, and a second raise replaced the recorded error; a native run shows both. By user decision the compiler now refuses (`Q600`) every later statement of the task that raised, in an enclosing section or in its own body. Emitted cleanup is unchanged, and a worker's raise still ends the worker only. `QCore.SourceMutexTrace.lower` has the same refusal, and `error_exit_is_followed_by_cleanup_only` is proved for its fragment, which has no nested sections. No tracked program, golden or CT case is newly refused; ten generated vector programs are, seven of them accepted before.",
   "status_edits": [],
   "ledger": [

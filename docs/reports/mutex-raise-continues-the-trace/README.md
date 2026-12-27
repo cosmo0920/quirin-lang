@@ -162,4 +162,23 @@ means to its parent at the join stays with
 (G02c), `goldens.json` (one case at the end), and the generated
 `docs/agents/concurrency.md`, `docs/reports/INDEX.md` and `docs/reports/README.md`.
 
-@GATE@
+## Gate
+
+Scoped gate at `6dcc8d669` against base `93f777dc8`, exit 0. The commit after it
+changes only this section and the amendments' `measured_tip`. Logs are private,
+under `private/gate/` and `private/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean, scoped | 0 | 2 modules, 1 audit |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 12895 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `check_lean_audits.py`, all | 0 | 754 audits; this card adds none |
+| Clippy 1.100.0, frontend and compiler, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Not run: the full or landing gate, the provider gate, any test on Windows or macOS.
