@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "LIVENESS-SOURCE-TRACE-FRAGMENT",
   "base": "93f777dc8",
-  "measured_tip": "13f439500",
+  "measured_tip": "9e0ffdc92",
   "increment_paragraph": "**A source-to-trace theorem for generation liveness (LIVENESS-SOURCE-TRACE-FRAGMENT).** [The report](../../reports/liveness-source-trace-fragment/README.md) covers row R01. For every program of the scoped-task grammar the generation-liveness obligation admits, Lean proves that every path of an accepted program passes the event checker model: no use of a destroyed generation, and destruction only after every borrower is joined. A program breaks no lifetime rule exactly when every path passes; acceptance itself is stricter, by rules on shares and join Results, with four counterexamples. The authority phases are proved to decide what the one-resource model decides. The compiled route agrees with the Lean lowering on 603 programs. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [

@@ -186,4 +186,21 @@ Likely to conflict: `proof/QCore.lean`, `docs/reports/INDEX.md` and
 
 ## Gate
 
-GATE_TABLE
+Scoped gate at `9e0ffdc92` against base `93f777dc8`. The commit after it changes
+only this report and the amendments. Logs are private, under `private/gate/` and
+`private/logs/`. An earlier start of the gate was stopped while its Rust suite was
+queued: its Python suite had refused a placeholder revision in the amendments.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits | 0 | 756 audits; this card adds 2 files |
+| Python suite | 0 | 939 tests |
+| Rust suite | 0 | 12893 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| Clippy 1.100.0 on `qcore-compiler`, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Not run: the native C of any vector program, and the full or landing gate.
