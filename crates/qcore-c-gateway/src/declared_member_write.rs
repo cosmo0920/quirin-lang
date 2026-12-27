@@ -358,7 +358,7 @@ mod tests {
             "address" => "( & s ) -> users",
             "starDot" => "( * t ) . users",
             "element" => "t [ 0 ] . users",
-            "object" => "s . users",
+            "object" => "t . users",
             "chain" => "h -> t -> users",
             "groupedChain" => "( h -> t ) -> users",
             "call" => "f ( t ) -> users",

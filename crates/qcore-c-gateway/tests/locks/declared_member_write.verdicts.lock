@@ -1,5 +1,47 @@
 {
   "cases": {
+    "a_callee_that_hides_a_cell_write_has_no_summary#01": {
+      "contracts": "declared_member_write",
+      "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `x_set`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "90d1944c6fcb6a992de5c7560fdfae83bd7fdf287ef1e3a384372dc29fcc13b1",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_hides_a_cell_write_has_no_summary#02": {
+      "contracts": "declared_member_write",
+      "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `x_set`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "352496862398922c53e8ca51459a7383325e7784e8682d4e7194ec6ec67df70e",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_hides_a_cell_write_has_no_summary#03": {
+      "contracts": "declared_member_write",
+      "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `x_set`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "75788de91921b48349b2e2e9335f9be2f881875a66ee29d06e3390990886de5d",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_hides_a_cell_write_has_no_summary#04": {
+      "contracts": "declared_member_write",
+      "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a72ab019a36f4b92192babedae563ebb509111d198f68779d8d6554acb4c5900",
+      "verdict": "Safe"
+    },
     "a_cell_written_through_any_other_base_is_undecided#01": {
       "contracts": "declared_member_write",
       "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
@@ -1649,7 +1691,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "e1911ac3f3be76e3b33cad3aad3e897a28cfc254c9fa5f8b90efd3d09467977b",
+      "source_sha256": "d1a11d5c7ffbd74cedd400fcbedf7af2d5e6ed93358abd4589a67128067e3800",
       "verdict": "Safe"
     },
     "what_writes_no_declared_member_keeps_its_answer#11": {
@@ -1658,7 +1700,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "7fe4df3077537c825b3c6e2dfffa2be97c83671b94ed67938d0d63e37ac6b86a",
+      "source_sha256": "e1911ac3f3be76e3b33cad3aad3e897a28cfc254c9fa5f8b90efd3d09467977b",
       "verdict": "Safe"
     },
     "what_writes_no_declared_member_keeps_its_answer#12": {
@@ -1667,7 +1709,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d323930e305a0f9cd23f80fd7028ae1d42fef16049464a3516c22af2fb5d3e3f",
+      "source_sha256": "7fe4df3077537c825b3c6e2dfffa2be97c83671b94ed67938d0d63e37ac6b86a",
       "verdict": "Safe"
     },
     "what_writes_no_declared_member_keeps_its_answer#13": {
@@ -1676,7 +1718,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "8e5dfab34d6a6a8997564d24eb7005782d8c141f8b39b98610a812ed1398f5da",
+      "source_sha256": "d323930e305a0f9cd23f80fd7028ae1d42fef16049464a3516c22af2fb5d3e3f",
       "verdict": "Safe"
     },
     "what_writes_no_declared_member_keeps_its_answer#14": {
@@ -1685,10 +1727,19 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "9a70f7dc648e737840c0071b67ba3e8e30c228676144b580dc81a2e138471e0c",
+      "source_sha256": "8e5dfab34d6a6a8997564d24eb7005782d8c141f8b39b98610a812ed1398f5da",
       "verdict": "Safe"
     },
     "what_writes_no_declared_member_keeps_its_answer#15": {
+      "contracts": "declared_member_write",
+      "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9a70f7dc648e737840c0071b67ba3e8e30c228676144b580dc81a2e138471e0c",
+      "verdict": "Safe"
+    },
+    "what_writes_no_declared_member_keeps_its_answer#16": {
       "contracts": "declared_member_write",
       "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
       "diagnostics": [],

@@ -24,7 +24,9 @@ RACE = SRC / "parallel_race.rs"
 PATH = SRC / "typed_access_path.rs"
 FAMILY = SRC / "legacy_return_family.rs"
 
-EXPECTED_SURVIVORS = set()
+# A body with an unread cell write is `Unknown` already, so no summary of it is
+# derived; the unmodeled exit is a second line of defence.
+EXPECTED_SURVIVORS = {"floor-exit-modeled"}
 
 MUTATIONS = [
     # The counter's reader.

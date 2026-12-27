@@ -319,6 +319,27 @@ fn a_cell_written_through_any_other_base_is_undecided() {
     );
 }
 
+/// No summary of a body with an unread cell write reaches its caller.
+#[test]
+fn a_callee_that_hides_a_cell_write_has_no_summary() {
+    if !clang_available() {
+        return;
+    }
+    for (write, expected) in [
+        ("p->on = 1;", "Unknown"),
+        ("(*p).on = 1;", "Unknown"),
+        ("(void) (p->on = 1);", "Unknown"),
+        ("p->other = 1;", "Safe"),
+    ] {
+        let source = format!(
+            "static void x_set(struct x_chan *p) {{ {write} }} \
+             int w(struct x_chan *p) {{ x_set(p); return 0; }}"
+        );
+        let (status, keys) = outcome(&source);
+        assert_eq!(status, expected, "{write}: {keys:?}");
+    }
+}
+
 #[test]
 fn what_writes_no_declared_member_keeps_its_answer() {
     expect_all(
@@ -332,6 +353,7 @@ fn what_writes_no_declared_member_keeps_its_answer() {
             "p->on = 0;",
             "(p)->on = 0;",
             "(k = 1, (p)->on = 0);",
+            "(k = 1,\n (p)->on = 0);",
             "(p)->n[1] = 3;",
             "(p)->other = 1;",
             "k = (p)->on;",
@@ -409,6 +431,10 @@ fn verdict_lock_matches() {
                 a_cell_written_through_any_other_base_is_undecided,
             ),
             (
+                "a_callee_that_hides_a_cell_write_has_no_summary",
+                a_callee_that_hides_a_cell_write_has_no_summary,
+            ),
+            (
                 "what_writes_no_declared_member_keeps_its_answer",
                 what_writes_no_declared_member_keeps_its_answer,
             ),
@@ -418,6 +444,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 156);
+    assert_eq!(session.len(), 161);
     session.verify_or_emit(include_str!("locks/declared_member_write.verdicts.lock"));
 }
