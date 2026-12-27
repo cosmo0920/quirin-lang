@@ -200,4 +200,22 @@ and `proof/QCore/Vectors/SourceMutexTraceVectors.lean` are generated too; rerun
 
 ## Gate
 
-@GATE@
+Scoped gate at `a88f420e6` against base `b21383924`, 8 steps passed. The commit
+after it changes only this section and the amendments' `measured_tip`. Logs are
+private, under `private/gate/` and `private/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean, scoped | 0 | 24 targets, 20 audits |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 13001 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `check_lean_audits.py`, all | 0 | 764 audits; this card adds no audit file |
+| Clippy 1.100.0, compiler, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Not run: the full or landing gate, the provider gate, the native C of any vector
+program, any test on Windows or macOS.

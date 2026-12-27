@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
   "base": "b21383924",
-  "measured_tip": "0000000",
+  "measured_tip": "a88f420e6",
   "increment_paragraph": "**The mutex source-to-trace theorem covers several payloads, mutexes and facts (MUTEX-SOURCE-TRACE-WIDER-FRAGMENT).** [The report](../../reports/mutex-source-trace-wider-fragment/README.md) covers row R03. `QCore.SourceMutexTrace` now takes any number of payloads and mutexes, guard-scoped facts, declarations anywhere in the entry and declared crossings; for every program of that flat fragment Lean proves that the checked mutex model runs the lowered trace exactly when the program is accepted, and the compiled route agrees with the Lean lowering on 989 generated programs. The Lean model of a close now ends a guard's facts only when the region was written, as the Rust checker does. Nested sections, ranks, waits, growth and nested workers stay outside. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [
