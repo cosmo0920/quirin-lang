@@ -832,7 +832,10 @@ recognize thirteen `DeclarationKind` forms:
 12. `[unsafe] extern fn ...;` external function declarations, optionally
     preceded by `[| quant #c_ffi |]` (`ExternFunction`); and
 13. `fn name(...) -> Result [effects { ... }] [contract { ... }] { ... }` source
-    functions (`Function`), plus lifted closure workers (`SourceClosure`).
+    functions (`Function`), plus lifted closure workers (`SourceClosure`). Each
+    clause occurs at most once, in either order. A function has one body, which
+    the end of the file or a declaration follows; any other token around the
+    clauses and the body is refused at its own span (`Q000`).
 
 For each declaration, the AST retains parameter lists (`SourceParameter`), exact
 result-type token slices and spans (`SourceResultType`), parsed quantitative
