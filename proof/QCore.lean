@@ -31,6 +31,8 @@ import QCore.AssignmentDestinationSuffix
 import QCore.AtomicPublication
 import QCore.AtomicSourceRoute
 import QCore.AuditComposition
+import QCore.AxisDeclarationCases
+import QCore.AxisDeclarationCoverage
 import QCore.BacklogLedger
 import QCore.BareConnectiveNullLeaf
 import QCore.BitCountBuiltins
@@ -822,6 +824,7 @@ import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.Variadics
+import QCore.Vectors.AxisDeclarationCasesVectors
 import QCore.Vectors.BorrowInsertedChildVectors
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 import QCore.Vectors.BoundsFrameAndByteViewVectors
