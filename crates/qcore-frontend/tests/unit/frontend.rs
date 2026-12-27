@@ -21,7 +21,7 @@ resource type File { repr: i32; state: Open; footprint: { files = 1 }; destructo
 error Io { Failed { code: i32 }; }
 const limit: usize = 16;
 extern fn close(file: own<File> use one) -> unit effects { unsafe } contract { requires true; };
-fn work[file_count: Idx<Count<File>>](file: own<File> use one, flag: bool) -> result<i32, {Io}> effects { throws<Io> } {
+fn work(file: own<File> use one, flag: bool) -> result<i32, {Io}> effects { throws<Io> } {
   let idx n = limit;
   let alias: borrow<'scope, const, File> = &file;
   guard n <= limit else raise Io::Failed { code: 1 };

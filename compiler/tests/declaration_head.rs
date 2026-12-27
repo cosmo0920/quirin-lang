@@ -130,9 +130,11 @@ const MARK: &str = "§";
 const MAIN: &str = "fn main() -> i32 { return 0; }";
 
 /// Heads that compiled, or parsed, with something dropped.
-const DROPPED: [&str; 14] = [
+const DROPPED: [&str; 15] = [
     "fn main §7 7 () -> i32 effects { } { return 3; }",
     "fn main§<T>() -> i32 effects { } { return 3; }",
+    // The frontend's golden source spelled this; no route ever read the binder.
+    "fn main§[file_count: Idx<Count<File>>]() -> i32 { return 3; }",
     "fn main§; () -> i32 { return 3; }",
     "fn main §pub () -> i32 { return 3; }",
     // The parameter list of the next function was taken for this one's.

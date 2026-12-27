@@ -103,10 +103,10 @@ hidden-name probe `fn main#closure1()` of `closures.rs`, whose test accepts
 either. The others were refused by the compiler already: the golden above
 (`Q038`), `fn main<T>(` and `fn painter<T>(` in `task_mutex_route.rs` (`Q600`),
 two `p<T>` contracts (`Q401` as sources; their contract check refuses them), and
-`const x = 1;`, whose `Q000` now stands at the `=`. HEAD_eight mutants, four of the
-Rust checker and four of the Lean definitions, are all caught, and both baselines
-are green afterwards. Taking the growth's call out of the Rust checker is not among
-them: a growth adds bytes no earlier fact covers, so that call ends no fact today.
+`const x = 1;`, whose `Q000` now stands at the `=`.
+
+**Decided 2026-12-28:** the golden drops the binder and the rule is in force; see
+[the declaration-head report](../declaration-head/README.md).
 
 ## Registered
 

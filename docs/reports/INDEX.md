@@ -700,6 +700,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [declaration-head](declaration-head/README.md) | FUNCTION-NAME-TAIL-IS-DISCARDED: nothing stands between a declared name and what opens the rest |
+
 | [declared-assumption-body-checks](archive/language-and-tooling/declared-assumption-body-checks/README.md) | DECLARED-ASSUMPTION-BODY-CHECKS: refinement conflicts settled by the declaration's own entry check |
 
 | [deep-ast-transports-and-wall-time](archive/language-and-tooling/deep-ast-transports-and-wall-time/README.md) | DEEP-AST-TRANSPORTS-AND-WALL-TIME: every Clang JSON transport's nesting, and `rdhttp.c`'s own time |
