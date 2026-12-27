@@ -14,33 +14,39 @@
 
 import QCore.ScalarTypedErrors
 import QCore.ScalarCallRecursion
+import QCore.ScalarCallsFieldWrite
 
 /-! Type soundness of a fragment of `source.scalar-calls.v1` (card
 SCALAR-CALLS-TYPE-SOUNDNESS, row R04).
 
-**The fragment.** Functions over `unit`, `bool` and the integer types of
-`QCore.ScalarTypes` (`isize`/`usize` under a recorded width). A body is a list of
-`let`s and discarded calls, then one `return`. Expressions are integer and
-`bool` literals, locals, unary minus, the five checked operations, comparisons,
-`as` conversions and direct calls. The call graph is acyclic.
+**The fragment.** Functions over `unit`, `bool`, the integer types of
+`QCore.ScalarTypes` (`isize`/`usize` under a recorded width) and the module's
+records of them. Statements are `let`, a discarded call and a field write. A
+block ends in `return`, in `raise` or in a `match` on a call that may raise.
+Expressions are integer and `bool` literals, locals, unary minus, the five
+checked operations, comparisons, `as` conversions, direct calls, `CALL?`,
+record constructions and field paths. The call graph is acyclic.
 
 **What is defined.** `check` follows the Rust `scalar_calls::check_for_target`
 on this fragment: `synth` finds an expression's own type, `elabExpr` types it at the
-wanted type and folds constants, and `depthOk` bounds the call graph. It returns
-the typed program. `invoke` runs a typed program. Its values carry their type,
-and every type confusion, unbound slot, wrong argument or unknown callee is the
-outcome `stuck`, so the evaluator does not assume what the checker should have
-ensured.
+wanted type and folds constants, `depthOk` bounds the call graph and `mutOk`
+decides the `mut` rows. It returns the typed program. `invoke` runs a typed
+program. Its values carry their type, and every type confusion, unbound slot,
+wrong argument, unknown callee, unhandled or undeclared error and forbidden
+write is the outcome `stuck`, so the evaluator does not assume what the checker
+should have ensured.
 
 **What is proved.** `check_sound`: an accepted program satisfies the typing
 relation. `checked_program_is_sound`: a call of any function of an accepted
 program, with arguments of its parameter types, returns a value of its declared
-result type, raises a named `ArithError`, or reaches the step or call bound.
-`checked_program_is_total`: without those bounds only the first two remain. It is
-never stuck, and it never reaches the nesting bound.
+result type, stops at a named arithmetic fault, raises an `ArithmeticError` its
+row declares, or reaches a step or call bound the caller set. The error is one
+the program's own operations and `raise` statements name. It is never stuck, and
+it never reaches the nesting bound.
 
 **What stays a premise.** That the Rust checker and evaluator compute these
-functions. `scalar_calls_typing.vectors.json` tests it on finitely many programs,
+functions. `scalar_calls_typing.vectors.json` and
+`scalar_calls_constructs.vectors.json` test it on finitely many programs,
 refused ones included. Nothing here is about the parser or the emitted C. -/
 namespace QCore.ScalarCallsTyping
 
@@ -52,9 +58,24 @@ abbrev Scalar := ScalarTypes.Ty
 inductive Ty where
   | unit
   | scalar (s : Scalar)
+  /-- A record the module declares, by its position. -/
+  | record (r : Nat)
   deriving DecidableEq, Repr
 
-/-! ## Source programs -/
+/-- A record type: each field's name and type, in declared order. Names are
+numbers; only their equality matters. -/
+abbrev Record := List (Nat × Ty)
+
+/-- What the types of a module mean: the recorded width and its records. -/
+structure World where
+  target : Option Width
+  records : List Record
+
+/-! ## Source programs
+
+A slot counts the names in scope where it is read, parameters first. The Rust
+`Expr::Local` numbers the names of the whole function, so the two differ in the
+second arm of a `match`; the Rust test translates. -/
 
 mutual
   inductive Expr where
@@ -66,27 +87,78 @@ mutual
     | compare (c : Cmp) (a b : Expr)
     | convert (e : Expr) (dst : Scalar)
     | call (f : Nat) (args : Args)
+    /-- `f(args)?` -/
+    | propagate (f : Nat) (args : Args)
+    /-- `R { name: e, … }`, in the order written. -/
+    | construct (r : Nat) (fields : Fields)
+    /-- `e.name.….name` -/
+    | field (e : Expr) (path : List Nat)
   inductive Args where
     | nil
     | cons (e : Expr) (rest : Args)
+  inductive Fields where
+    | nil
+    | cons (name : Nat) (e : Expr) (rest : Fields)
 end
 
-/-- `let` with an optional annotation binds the next slot; a discarded call
-binds none. -/
+/-- `let` with an optional annotation binds the next slot; a discarded call and
+a field write bind none. -/
 inductive Stmt where
   | bind (annotation : Option Ty) (e : Expr)
   | discard (e : Expr)
+  | write (slot : Nat) (path : List Nat) (e : Expr)
+
+/-- What `raise` raises: a variant, or the error an enclosing `Result::Err` arm
+bound, counted from the outermost. -/
+inductive Raise where
+  | variant (e : ArithError)
+  | bound (i : Nat)
+  deriving DecidableEq, Repr
+
+/-- Statements, then the block's end. A `match` has one arm per outcome, and
+`okFirst` says which is written first. -/
+inductive Block where
+  | ret (body : List Stmt) (e : Option Expr)
+  | raise (body : List Stmt) (r : Raise)
+  | handle (body : List Stmt) (f : Nat) (args : Args) (okFirst : Bool) (ok err : Block)
+
+/-- The effect row: absent, or listed with `throws<ArithmeticError>` and `mut`
+present or not. -/
+inductive Row where
+  | absent
+  | listed (throws mutates : Bool)
+  deriving DecidableEq, Repr
+
+def Row.throws : Row → Bool
+  | .absent => false
+  | .listed t _ => t
+
+def Row.present : Row → Bool
+  | .absent => false
+  | .listed _ _ => true
+
+def Row.mutates : Row → Bool
+  | .absent => false
+  | .listed _ m => m
 
 structure Sig where
   params : List Ty
   result : Ty
+  /-- Whether the row declares `throws<ArithmeticError>`. -/
+  throws : Bool := false
   deriving DecidableEq, Repr
 
-inductive Function where
-  | fn (params : List Ty) (result : Ty) (body : List Stmt) (returned : Option Expr)
+structure Function where
+  row : Row
+  params : List Ty
+  result : Ty
+  body : Block
 
-def Function.sig : Function → Sig
-  | .fn params result _ _ => ⟨params, result⟩
+/-- A function with no effect row whose body only returns. -/
+def Function.fn (params : List Ty) (result : Ty) (body : List Stmt) (returned : Option Expr) :
+    Function := ⟨.absent, params, result, .ret body returned⟩
+
+def Function.sig (f : Function) : Sig := ⟨f.params, f.result, f.row.throws⟩
 
 /-! ## Typed programs -/
 
@@ -100,6 +172,10 @@ mutual
     | compare (c : Cmp) (s : Scalar) (a b : TExpr)
     | convert (src dst : Scalar) (e : TExpr)
     | call (f : Nat) (args : TArgs)
+    | propagate (f : Nat) (args : TArgs)
+    /-- The fields in declared order. -/
+    | construct (r : Nat) (fields : TArgs)
+    | field (r : Nat) (path : List Nat) (e : TExpr)
   inductive TArgs where
     | nil
     | cons (e : TExpr) (rest : TArgs)
@@ -108,13 +184,80 @@ end
 inductive TStmt where
   | bind (e : TExpr)
   | discard (e : TExpr)
+  | write (slot : Nat) (path : List Nat) (e : TExpr)
+
+inductive TBlock where
+  | ret (body : List TStmt) (e : Option TExpr)
+  | raise (body : List TStmt) (r : Raise)
+  | handle (body : List TStmt) (f : Nat) (args : TArgs) (ok err : TBlock)
 
 structure TFunction where
   sig : Sig
-  body : List TStmt
-  returned : Option TExpr
+  row : Row
+  body : TBlock
+
+/-! ## The layout of records
+
+A record value is its scalar leaves in declared order at every level. -/
+
+def joinAll {α : Type} : List (Option (List α)) → Option (List α)
+  | [] => some []
+  | x :: rest => x.bind fun a => (joinAll rest).map fun b => a ++ b
+
+/-- The leaves of a type whose records nest at most `n` deep; `none` for `unit`,
+an undeclared record, a deeper nesting and a record that contains itself. -/
+def leavesAt (records : List Record) : Nat → Ty → Option (List Scalar)
+  | _, .unit => none
+  | _, .scalar s => some [s]
+  | 0, .record _ => none
+  | n + 1, .record r =>
+    (records[r]?).bind fun fs => joinAll (fs.map fun f => leavesAt records n f.2)
+
+/-- `MAX_RECORD_NESTING`, `MAX_RECORD_LEAVES` and `source_record::MAX_FIELDS`. -/
+def maxNesting : Nat := 8
+def maxLeaves : Nat := 256
+def maxFields : Nat := 32
+
+def layout (w : World) (ty : Ty) : Option (List Scalar) := leavesAt w.records maxNesting ty
+
+/-- The first leaf and the type of the field `name`; `start` leaves precede `fs`. -/
+def fieldAt (w : World) (name : Nat) : Nat → Record → Option (Nat × Ty)
+  | _, [] => none
+  | start, f :: fs =>
+    if f.1 = name then some (start, f.2)
+    else (layout w f.2).bind fun l => fieldAt w name (start + l.length) fs
+
+/-- The first leaf and the type of the field at a path below a type. A path
+continues only through a record. -/
+def locate (w : World) : Ty → List Nat → Option (Nat × Ty)
+  | ty, [] => some (0, ty)
+  | .record r, name :: rest =>
+    (w.records[r]?).bind fun fs => (fieldAt w name 0 fs).bind fun x =>
+      (locate w x.2 rest).map fun y => (x.1 + y.1, y.2)
+  | _, _ :: _ => none
+
+/-- A field path names at least one field. -/
+def fieldPath (w : World) (r : Nat) (path : List Nat) : Option (Nat × Ty) :=
+  if path = [] then none else locate w (.record r) path
+
+/-- The formation of the module's records (`check_records`): 1 to 32 fields of
+distinct names, a layout, at most 256 leaves, every width known. -/
+def recordsOk (w : World) : Bool :=
+  (List.range w.records.length).all fun r =>
+    match w.records[r]?, layout w (.record r) with
+    | some fs, some l =>
+      decide (0 < fs.length ∧ fs.length ≤ maxFields ∧ (fs.map (·.1)).Nodup ∧
+        l.length ≤ maxLeaves) && l.all fun s => (s.range w.target).isSome
+    | _, _ => false
 
 /-! ## The typing relation -/
+
+/-- What a function's body is typed against: the module's types and signatures,
+and whether its own row declares `throws<ArithmeticError>`. -/
+structure Scope where
+  world : World
+  sigs : List Sig
+  throws : Bool
 
 /-- A type with arithmetic: an integer type whose width is known. -/
 def Integer (t : Option Width) (s : Scalar) : Prop := s ≠ .bool ∧ (s.range t).isSome = true
@@ -124,62 +267,94 @@ def ordering : Cmp → Bool
   | _ => true
 
 mutual
-  /-- `HasTy t sigs locals e ty`: `e` has type `ty` when the slots hold `locals`
-  and the module's functions have the signatures `sigs`. -/
-  inductive HasTy (t : Option Width) (sigs : List Sig) (locals : List Ty) : TExpr → Ty → Prop where
-    | int {s n} (hs : s ≠ .bool) (hn : fits t s n = true) :
-        HasTy t sigs locals (.int s n) (.scalar s)
-    | bool {b} : HasTy t sigs locals (.bool b) (.scalar .bool)
-    | slot {i ty} (h : locals[i]? = some ty) : HasTy t sigs locals (.slot i) ty
-    | neg {s e} (hs : Integer t s) (he : HasTy t sigs locals e (.scalar s)) :
-        HasTy t sigs locals (.neg s e) (.scalar s)
-    | binary {op s a b} (hs : Integer t s) (ha : HasTy t sigs locals a (.scalar s))
-        (hb : HasTy t sigs locals b (.scalar s)) :
-        HasTy t sigs locals (.binary op s a b) (.scalar s)
+  /-- `HasTy S locals e ty`: `e` has type `ty` when the slots hold `locals`. A
+  plain call has a callee that declares no error; `CALL?` has one that does, in a
+  function that does. -/
+  inductive HasTy (S : Scope) (locals : List Ty) : TExpr → Ty → Prop where
+    | int {s n} (hs : s ≠ .bool) (hn : fits S.world.target s n = true) :
+        HasTy S locals (.int s n) (.scalar s)
+    | bool {b} : HasTy S locals (.bool b) (.scalar .bool)
+    | slot {i ty} (h : locals[i]? = some ty) : HasTy S locals (.slot i) ty
+    | neg {s e} (hs : Integer S.world.target s) (he : HasTy S locals e (.scalar s)) :
+        HasTy S locals (.neg s e) (.scalar s)
+    | binary {op s a b} (hs : Integer S.world.target s) (ha : HasTy S locals a (.scalar s))
+        (hb : HasTy S locals b (.scalar s)) :
+        HasTy S locals (.binary op s a b) (.scalar s)
     | compare {c s a b} (hs : s = .bool → ordering c = false)
-        (ha : HasTy t sigs locals a (.scalar s)) (hb : HasTy t sigs locals b (.scalar s)) :
-        HasTy t sigs locals (.compare c s a b) (.scalar .bool)
-    | convert {src dst e} (hs : Integer t src) (hd : Integer t dst)
-        (he : HasTy t sigs locals e (.scalar src)) :
-        HasTy t sigs locals (.convert src dst e) (.scalar dst)
-    | call {f args sig} (hf : sigs[f]? = some sig) (ha : HasTys t sigs locals args sig.params) :
-        HasTy t sigs locals (.call f args) sig.result
-  inductive HasTys (t : Option Width) (sigs : List Sig) (locals : List Ty) :
-      TArgs → List Ty → Prop where
-    | nil : HasTys t sigs locals .nil []
-    | cons {e rest ty tys} (he : HasTy t sigs locals e ty) (hr : HasTys t sigs locals rest tys) :
-        HasTys t sigs locals (.cons e rest) (ty :: tys)
+        (ha : HasTy S locals a (.scalar s)) (hb : HasTy S locals b (.scalar s)) :
+        HasTy S locals (.compare c s a b) (.scalar .bool)
+    | convert {src dst e} (hs : Integer S.world.target src) (hd : Integer S.world.target dst)
+        (he : HasTy S locals e (.scalar src)) :
+        HasTy S locals (.convert src dst e) (.scalar dst)
+    | call {f args sig} (hf : S.sigs[f]? = some sig) (hn : sig.throws = false)
+        (ha : HasTys S locals args sig.params) :
+        HasTy S locals (.call f args) sig.result
+    | propagate {f args sig} (hf : S.sigs[f]? = some sig) (hc : sig.throws = true)
+        (ho : S.throws = true) (ha : HasTys S locals args sig.params) :
+        HasTy S locals (.propagate f args) sig.result
+    | construct {r fs args} (hr : S.world.records[r]? = some fs)
+        (ha : HasTys S locals args (fs.map (·.2))) :
+        HasTy S locals (.construct r args) (.record r)
+    | field {r path e start ty} (hp : locate S.world (.record r) path = some (start, ty))
+        (he : HasTy S locals e (.record r)) :
+        HasTy S locals (.field r path e) ty
+  inductive HasTys (S : Scope) (locals : List Ty) : TArgs → List Ty → Prop where
+    | nil : HasTys S locals .nil []
+    | cons {e rest ty tys} (he : HasTy S locals e ty) (hr : HasTys S locals rest tys) :
+        HasTys S locals (.cons e rest) (ty :: tys)
 end
 
-/-- A body from the slots `locals` to a `return` of type `result`. A `let` binds
-a scalar, never `unit`. -/
-inductive BodyTyped (t : Option Width) (sigs : List Sig) (result : Ty) :
-    List Ty → List TStmt → Option TExpr → Prop where
-  | done {locals} (h : result = .unit) : BodyTyped t sigs result locals [] none
-  | value {locals e} (h : HasTy t sigs locals e result) :
-      BodyTyped t sigs result locals [] (some e)
-  | bind {locals s e rest r} (he : HasTy t sigs locals e (.scalar s))
-      (hr : BodyTyped t sigs result (locals ++ [.scalar s]) rest r) :
-      BodyTyped t sigs result locals (.bind e :: rest) r
-  | discard {locals ty e rest r} (he : HasTy t sigs locals e ty)
-      (hr : BodyTyped t sigs result locals rest r) :
-      BodyTyped t sigs result locals (.discard e :: rest) r
+/-- `StmtsTyped S before body after`: the statements turn the slots `before`
+into `after`. A `let` never binds `unit`, and a write replaces one scalar field
+by a value of its type. -/
+inductive StmtsTyped (S : Scope) : List Ty → List TStmt → List Ty → Prop where
+  | nil {locals} : StmtsTyped S locals [] locals
+  | bind {locals ty e rest after} (hu : ty ≠ .unit) (he : HasTy S locals e ty)
+      (hr : StmtsTyped S (locals ++ [ty]) rest after) :
+      StmtsTyped S locals (.bind e :: rest) after
+  | discard {locals ty e rest after} (he : HasTy S locals e ty)
+      (hr : StmtsTyped S locals rest after) :
+      StmtsTyped S locals (.discard e :: rest) after
+  | write {locals i r path start s e rest after} (hi : locals[i]? = some (.record r))
+      (hp : locate S.world (.record r) path = some (start, .scalar s))
+      (he : HasTy S locals e (.scalar s)) (hr : StmtsTyped S locals rest after) :
+      StmtsTyped S locals (.write i path e :: rest) after
 
-def FunctionTyped (t : Option Width) (sigs : List Sig) (f : TFunction) : Prop :=
-  BodyTyped t sigs f.sig.result f.sig.params f.body f.returned
+/-- A block with the slots `locals` and `errors` bound errors, in a function
+whose result is `result`. Only a function that declares the error raises one,
+and only a call that may raise is matched. -/
+inductive BlockTyped (S : Scope) (result : Ty) : List Ty → Nat → TBlock → Prop where
+  | unit {locals errors body after} (hb : StmtsTyped S locals body after)
+      (h : result = .unit) : BlockTyped S result locals errors (.ret body none)
+  | value {locals errors body after e} (hb : StmtsTyped S locals body after)
+      (h : HasTy S after e result) : BlockTyped S result locals errors (.ret body (some e))
+  | variant {locals errors body after e} (hb : StmtsTyped S locals body after)
+      (h : S.throws = true) : BlockTyped S result locals errors (.raise body (.variant e))
+  | bound {locals errors body after i} (hb : StmtsTyped S locals body after)
+      (h : S.throws = true) (hi : i < errors) :
+      BlockTyped S result locals errors (.raise body (.bound i))
+  | handle {locals errors body after f args ok err sig s} (hb : StmtsTyped S locals body after)
+      (hf : S.sigs[f]? = some sig) (hc : sig.throws = true) (hs : sig.result = .scalar s)
+      (ha : HasTys S after args sig.params)
+      (hok : BlockTyped S result (after ++ [.scalar s]) errors ok)
+      (herr : BlockTyped S result after (errors + 1) err) :
+      BlockTyped S result locals errors (.handle body f args ok err)
+
+def FunctionTyped (w : World) (sigs : List Sig) (f : TFunction) : Prop :=
+  BlockTyped ⟨w, sigs, f.sig.throws⟩ f.sig.result f.sig.params 0 f.body
 
 /-- Every function of the module is typed against the module's signatures. -/
-def ProgramTyped (t : Option Width) (tp : List TFunction) : Prop :=
-  ∀ (f : Nat) (tf : TFunction), tp[f]? = some tf → FunctionTyped t (tp.map (·.sig)) tf
+def ProgramTyped (w : World) (tp : List TFunction) : Prop :=
+  ∀ (f : Nat) (tf : TFunction), tp[f]? = some tf → FunctionTyped w (tp.map (·.sig)) tf
 
 /-! ## The checker -/
 
-/-- The operand rule of arithmetic: `unit` and `bool` refuse. `none` inside is a
-literal-only operand, which takes its type from context. -/
+/-- The operand rule of arithmetic: `unit`, `bool` and a record refuse. `none`
+inside is a literal-only operand, which takes its type from context. -/
 def operand : Option Ty → Option (Option Ty)
   | none => some none
-  | some .unit => none
   | some (.scalar s) => if s = .bool then none else some (some (.scalar s))
+  | some _ => none
 
 /-- No implicit conversion: two operand types must be equal. -/
 def common : Option Ty → Option Ty → Option (Option Ty)
@@ -189,28 +364,34 @@ def common : Option Ty → Option Ty → Option (Option Ty)
 
 /-- The expression's own type; `some none` for a literal-only integer
 expression, and `none` for a refusal. -/
-def synth (sigs : List Sig) (locals : List Ty) : Expr → Option (Option Ty)
+def synth (S : Scope) (locals : List Ty) : Expr → Option (Option Ty)
   | .int _ => some none
   | .bool _ => some (some (.scalar .bool))
   | .slot i => (locals[i]?).map some
-  | .neg e => (synth sigs locals e).bind operand
+  | .neg e => (synth S locals e).bind operand
   | .binary _ a b =>
-    (synth sigs locals a).bind fun x => (operand x).bind fun x =>
-      (synth sigs locals b).bind fun y => (operand y).bind fun y => common x y
+    (synth S locals a).bind fun x => (operand x).bind fun x =>
+      (synth S locals b).bind fun y => (operand y).bind fun y => common x y
   | .compare _ _ _ => some (some (.scalar .bool))
   | .convert _ dst => some (some (.scalar dst))
-  | .call f _ => (sigs[f]?).map fun sig => some sig.result
+  | .call f _ => (S.sigs[f]?).map fun sig => some sig.result
+  | .propagate f _ => (S.sigs[f]?).map fun sig => some sig.result
+  | .construct r _ => some (some (.record r))
+  | .field e path =>
+    match synth S locals e with
+    | some (some (.record r)) => (fieldPath S.world r path).map fun x => some x.2
+    | _ => none
 
 def integerAt (t : Option Width) : Ty → Option Scalar
-  | .unit => none
   | .scalar s => if s ≠ .bool ∧ (s.range t).isSome = true then some s else none
+  | _ => none
 
 /-- The type two compared operands share: literals alone default to `i32`. -/
 def comparedAt (c : Cmp) (x y : Option Ty) : Option Scalar :=
   (common x y).bind fun ty =>
     match ty.getD (.scalar .i32) with
-    | .unit => none
     | .scalar s => if s = .bool ∧ ordering c = true then none else some s
+    | _ => none
 
 /-- Fold a constant operation: an unknown operand folds to nothing, and a fault
 refuses the program. -/
@@ -229,132 +410,277 @@ def folded₂ (a b : Option Int) (op : Int → Int → Option Int) : Option (Opt
   | none => some none
   | some (x, y) => (op x y).map some
 
+/-- The values of a construction in declared order, each of the declared type. -/
+def inOrder (values : List (Nat × Ty × TExpr)) : Record → Option TArgs
+  | [] => some .nil
+  | f :: fs =>
+    (values.find? fun x => decide (x.1 = f.1 ∧ x.2.1 = f.2)).bind fun x =>
+      (inOrder values fs).map fun rest => .cons x.2.2 rest
+
 mutual
   /-- Type `e` at `want`; the second component is its value when every leaf is a
   literal. -/
-  def elabExpr (t : Option Width) (sigs : List Sig) (locals : List Ty) :
-      Expr → Ty → Option (TExpr × Option Int)
+  def elabExpr (S : Scope) (locals : List Ty) : Expr → Ty → Option (TExpr × Option Int)
     | .int n, want =>
-      (integerAt t want).bind fun s => if fits t s n = true then some (.int s n, some n) else none
+      (integerAt S.world.target want).bind fun s =>
+        if fits S.world.target s n = true then some (.int s n, some n) else none
     | .bool b, want =>
       if want = .scalar .bool then some (.bool b, some (if b then 1 else 0)) else none
     | .slot i, want => if locals[i]? = some want then some (.slot i, none) else none
     | .neg e, want =>
-      (integerAt t want).bind fun s =>
-        ((synth sigs locals e).bind operand).bind fun _ =>
-          (elabExpr t sigs locals e want).bind fun x =>
-            (folded x.2 fun v => checked t .sub s 0 v).map fun c => (.neg s x.1, c)
+      (integerAt S.world.target want).bind fun s =>
+        ((synth S locals e).bind operand).bind fun _ =>
+          (elabExpr S locals e want).bind fun x =>
+            (folded x.2 fun v => checked S.world.target .sub s 0 v).map fun c => (.neg s x.1, c)
     | .binary op a b, want =>
-      (integerAt t want).bind fun s =>
-        (synth sigs locals (.binary op a b)).bind fun _ =>
-          (elabExpr t sigs locals a want).bind fun x =>
-            (elabExpr t sigs locals b want).bind fun y =>
-              (folded₂ x.2 y.2 fun v w => checked t op s v w).map fun c =>
+      (integerAt S.world.target want).bind fun s =>
+        (synth S locals (.binary op a b)).bind fun _ =>
+          (elabExpr S locals a want).bind fun x =>
+            (elabExpr S locals b want).bind fun y =>
+              (folded₂ x.2 y.2 fun v w => checked S.world.target op s v w).map fun c =>
                 (.binary op s x.1 y.1, c)
     | .compare c a b, want =>
       if want = .scalar .bool then
-        (synth sigs locals a).bind fun sa => (synth sigs locals b).bind fun sb =>
+        (synth S locals a).bind fun sa => (synth S locals b).bind fun sb =>
           (comparedAt c sa sb).bind fun s =>
-            (elabExpr t sigs locals a (.scalar s)).bind fun x =>
-              (elabExpr t sigs locals b (.scalar s)).bind fun y =>
+            (elabExpr S locals a (.scalar s)).bind fun x =>
+              (elabExpr S locals b (.scalar s)).bind fun y =>
                 some (.compare c s x.1 y.1, (pair x.2 y.2).bind fun v =>
                   (ScalarTypes.compare c s v.1 v.2).map fun r => if r then 1 else 0)
       else none
     | .convert e dst, want =>
       if want = .scalar dst then
-        (synth sigs locals e).bind fun se =>
-          (integerAt t (se.getD (.scalar .i32))).bind fun src =>
-            (integerAt t (.scalar dst)).bind fun dst =>
-              (elabExpr t sigs locals e (.scalar src)).bind fun x =>
-                (folded x.2 fun v => ScalarTypes.convert t src dst v).map fun c =>
+        (synth S locals e).bind fun se =>
+          (integerAt S.world.target (se.getD (.scalar .i32))).bind fun src =>
+            (integerAt S.world.target (.scalar dst)).bind fun dst =>
+              (elabExpr S locals e (.scalar src)).bind fun x =>
+                (folded x.2 fun v => ScalarTypes.convert S.world.target src dst v).map fun c =>
                   (.convert src dst x.1, c)
       else none
+    -- A call that may raise is propagated or matched, never plain.
     | .call f args, want =>
-      match sigs[f]? with
+      match S.sigs[f]? with
       | none => none
       | some sig =>
-        if sig.result = want then
-          (elabArgs t sigs locals args sig.params).map fun xs => (.call f xs, none)
+        if sig.result = want ∧ sig.throws = false then
+          (elabArgs S locals args sig.params).map fun xs => (.call f xs, none)
         else none
-  def elabArgs (t : Option Width) (sigs : List Sig) (locals : List Ty) :
-      Args → List Ty → Option TArgs
+    | .propagate f args, want =>
+      match S.sigs[f]? with
+      | none => none
+      | some sig =>
+        if sig.result = want ∧ sig.throws = true ∧ S.throws = true then
+          (elabArgs S locals args sig.params).map fun xs => (.propagate f xs, none)
+        else none
+    -- Every declared field exactly once, and no other.
+    | .construct r fields, want =>
+      if want = .record r then
+        (S.world.records[r]?).bind fun fs =>
+          (elabFields S locals fs fields).bind fun values =>
+            if values.length = fs.length then
+              (inOrder values fs).map fun xs => (.construct r xs, none)
+            else none
+      else none
+    | .field e path, want =>
+      match synth S locals e with
+      | some (some (.record r)) =>
+        (fieldPath S.world r path).bind fun x =>
+          if x.2 = want then
+            (elabExpr S locals e (.record r)).map fun y => (.field r path y.1, none)
+          else none
+      | _ => none
+  def elabArgs (S : Scope) (locals : List Ty) : Args → List Ty → Option TArgs
     | .nil, [] => some .nil
     | .cons e rest, ty :: tys =>
-      (synth sigs locals e).bind fun found =>
+      (synth S locals e).bind fun found =>
         if found.getD ty = ty then
-          (elabExpr t sigs locals e ty).bind fun x =>
-            (elabArgs t sigs locals rest tys).map fun xs => .cons x.1 xs
+          (elabExpr S locals e ty).bind fun x =>
+            (elabArgs S locals rest tys).map fun xs => .cons x.1 xs
         else none
     | _, _ => none
+  /-- The values as written, each with its field's declared type. -/
+  def elabFields (S : Scope) (locals : List Ty) (fs : Record) :
+      Fields → Option (List (Nat × Ty × TExpr))
+    | .nil => some []
+    | .cons name e rest =>
+      (fs.find? fun f => decide (f.1 = name)).bind fun f =>
+        (synth S locals e).bind fun found =>
+          if found.getD f.2 = f.2 then
+            (elabExpr S locals e f.2).bind fun x =>
+              (elabFields S locals fs rest).map fun xs => (name, f.2, x.1) :: xs
+          else none
 end
 
-/-- A type the target gives a meaning: `isize`/`usize` need a recorded width. -/
-def known (t : Option Width) : Ty → Bool
+/-- A type the module gives a meaning: `isize`/`usize` need a recorded width, and
+a record needs its declaration. -/
+def known (w : World) : Ty → Bool
   | .unit => true
-  | .scalar s => (s.range t).isSome
+  | .scalar s => (s.range w.target).isSome
+  | .record r => (layout w (.record r)).isSome
 
-/-- The slots grow by one per `let`; `returned` is typed after the last one. -/
-def elabBody (t : Option Width) (sigs : List Sig) (result : Ty) (returned : Option Expr) :
-    List Ty → List Stmt → Option (List TStmt × Option TExpr)
-  | locals, [] =>
-    match returned with
-    | none => if result = .unit then some ([], none) else none
-    | some e =>
-      (synth sigs locals e).bind fun found =>
-        if found.getD result = result then
-          (elabExpr t sigs locals e result).map fun x => ([], some x.1)
-        else none
-  | locals, .bind annotation e :: rest =>
-    (synth sigs locals e).bind fun found =>
-      match annotation.getD (found.getD (.scalar .i32)) with
-      | .unit => none
-      | .scalar s =>
-        if found.getD (.scalar s) = .scalar s ∧ known t (.scalar s) = true then
-          (elabExpr t sigs locals e (.scalar s)).bind fun x =>
-            (elabBody t sigs result returned (locals ++ [.scalar s]) rest).map fun r =>
-              (.bind x.1 :: r.1, r.2)
-        else none
-  | locals, .discard e :: rest =>
-    (synth sigs locals e).bind fun found =>
-      (elabExpr t sigs locals e (found.getD (.scalar .i32))).bind fun x =>
-        (elabBody t sigs result returned locals rest).map fun r => (.discard x.1 :: r.1, r.2)
+/-- One statement, and the slots after it. -/
+def elabStmt (S : Scope) (locals : List Ty) : Stmt → Option (TStmt × List Ty)
+  | .bind annotation e =>
+    (synth S locals e).bind fun found =>
+      let ty := annotation.getD (found.getD (.scalar .i32))
+      if ty ≠ .unit ∧ found.getD ty = ty ∧ known S.world ty = true then
+        (elabExpr S locals e ty).map fun x => (.bind x.1, locals ++ [ty])
+      else none
+  | .discard e =>
+    (synth S locals e).bind fun found =>
+      (elabExpr S locals e (found.getD (.scalar .i32))).map fun x => (.discard x.1, locals)
+  -- One scalar field: a path to a whole record field refuses.
+  | .write i path e =>
+    match locals[i]? with
+    | some (.record r) =>
+      match fieldPath S.world r path with
+      | some (_, .scalar s) =>
+        (synth S locals e).bind fun found =>
+          if found.getD (.scalar s) = .scalar s then
+            (elabExpr S locals e (.scalar s)).map fun x => (.write i path x.1, locals)
+          else none
+      | _ => none
+    | _ => none
 
-def elabFunction (t : Option Width) (sigs : List Sig) : Function → Option TFunction
-  | .fn params result body returned =>
-    if params.all (fun ty => decide (ty ≠ .unit) && known t ty) && known t result then
-      (elabBody t sigs result returned params body).map fun r => ⟨⟨params, result⟩, r.1, r.2⟩
-    else none
+def elabStmts (S : Scope) : List Ty → List Stmt → Option (List TStmt × List Ty)
+  | locals, [] => some ([], locals)
+  | locals, s :: rest =>
+    (elabStmt S locals s).bind fun x =>
+      (elabStmts S x.2 rest).map fun r => (x.1 :: r.1, r.2)
 
-def elabFunctions (t : Option Width) (sigs : List Sig) : List Function → Option (List TFunction)
+def elabBlock (S : Scope) (result : Ty) : Block → List Ty → Nat → Option TBlock
+  | .ret body returned, locals, _ =>
+    (elabStmts S locals body).bind fun b =>
+      match returned with
+      | none => if result = .unit then some (.ret b.1 none) else none
+      | some e =>
+        (synth S b.2 e).bind fun found =>
+          if found.getD result = result then
+            (elabExpr S b.2 e result).map fun x => .ret b.1 (some x.1)
+          else none
+  | .raise body r, locals, errors =>
+    (elabStmts S locals body).bind fun b =>
+      if S.throws = true then
+        match r with
+        | .variant e => some (.raise b.1 (.variant e))
+        | .bound i => if i < errors then some (.raise b.1 (.bound i)) else none
+      else none
+  | .handle body f args _ ok err, locals, errors =>
+    (elabStmts S locals body).bind fun b =>
+      match S.sigs[f]? with
+      | none => none
+      | some sig =>
+        match sig.result with
+        | .scalar s =>
+          if sig.throws = true then
+            (elabArgs S b.2 args sig.params).bind fun xs =>
+              (elabBlock S result ok (b.2 ++ [.scalar s]) errors).bind fun x =>
+                (elabBlock S result err b.2 (errors + 1)).map fun y => .handle b.1 f xs x y
+          else none
+        | _ => none
+
+/-- A parameter is not `unit`, and a function that may raise returns no record
+(`W48-QR-RECORD-THROWS-RESULT`). -/
+def signatureOk (w : World) (sig : Sig) : Bool :=
+  sig.params.all (fun ty => decide (ty ≠ .unit) && known w ty) && known w sig.result &&
+    match sig.result with
+    | .record _ => !sig.throws
+    | _ => true
+
+def elabFunction (w : World) (sigs : List Sig) (f : Function) : Option TFunction :=
+  if signatureOk w f.sig = true then
+    (elabBlock ⟨w, sigs, f.row.throws⟩ f.result f.body f.params 0).map fun b => ⟨f.sig, f.row, b⟩
+  else none
+
+def elabFunctions (w : World) (sigs : List Sig) : List Function → Option (List TFunction)
   | [] => some []
   | f :: rest =>
-    (elabFunction t sigs f).bind fun x => (elabFunctions t sigs rest).map fun xs => x :: xs
+    (elabFunction w sigs f).bind fun x => (elabFunctions w sigs rest).map fun xs => x :: xs
 
-/-! The call graph, read off the typed bodies. -/
+/-! What a typed body calls, writes and may raise. -/
 
 mutual
-  /-- Whether every function `e` calls satisfies `ok`. -/
-  def TExpr.callsAll (ok : Nat → Bool) : TExpr → Bool
-    | .int _ _ => true
-    | .bool _ => true
-    | .slot _ => true
-    | .neg _ e => e.callsAll ok
-    | .binary _ _ a b => a.callsAll ok && b.callsAll ok
-    | .compare _ _ a b => a.callsAll ok && b.callsAll ok
-    | .convert _ _ e => e.callsAll ok
-    | .call f args => ok f && args.callsAll ok
-  def TArgs.callsAll (ok : Nat → Bool) : TArgs → Bool
-    | .nil => true
-    | .cons e rest => e.callsAll ok && rest.callsAll ok
+  /-- The functions `e` calls. -/
+  def TExpr.calls : TExpr → List Nat
+    | .int _ _ => []
+    | .bool _ => []
+    | .slot _ => []
+    | .neg _ e => e.calls
+    | .binary _ _ a b => a.calls ++ b.calls
+    | .compare _ _ a b => a.calls ++ b.calls
+    | .convert _ _ e => e.calls
+    | .call f args => f :: args.calls
+    | .propagate f args => f :: args.calls
+    | .construct _ args => args.calls
+    | .field _ _ e => e.calls
+  def TArgs.calls : TArgs → List Nat
+    | .nil => []
+    | .cons e rest => e.calls ++ rest.calls
 end
 
-def TStmt.callsAll (ok : Nat → Bool) : TStmt → Bool
-  | .bind e => e.callsAll ok
-  | .discard e => e.callsAll ok
+/-- The errors an operation can fault with. -/
+def faultsOf : Op → List ArithError
+  | .div | .rem => [.overflow, .divisionByZero]
+  | _ => [.overflow]
 
-def returnedCallsAll (ok : Nat → Bool) : Option TExpr → Bool
-  | none => true
-  | some e => e.callsAll ok
+mutual
+  /-- The errors the operations of `e` can fault with, its callees' left out. -/
+  def TExpr.errors : TExpr → List ArithError
+    | .int _ _ => []
+    | .bool _ => []
+    | .slot _ => []
+    | .neg _ e => .overflow :: e.errors
+    | .binary op _ a b => faultsOf op ++ (a.errors ++ b.errors)
+    | .compare _ _ a b => a.errors ++ b.errors
+    | .convert _ _ e => .outOfRange :: e.errors
+    | .call _ args => args.errors
+    | .propagate _ args => args.errors
+    | .construct _ args => args.errors
+    | .field _ _ e => e.errors
+  def TArgs.errors : TArgs → List ArithError
+    | .nil => []
+    | .cons e rest => e.errors ++ rest.errors
+end
+
+def TStmt.expr : TStmt → TExpr
+  | .bind e => e
+  | .discard e => e
+  | .write _ _ e => e
+
+def stmtCalls (body : List TStmt) : List Nat := body.flatMap (·.expr.calls)
+def stmtErrors (body : List TStmt) : List ArithError := body.flatMap (·.expr.errors)
+
+def TStmt.writes : TStmt → Bool
+  | .write _ _ _ => true
+  | _ => false
+
+def TBlock.calls : TBlock → List Nat
+  | .ret body none => stmtCalls body
+  | .ret body (some e) => stmtCalls body ++ e.calls
+  | .raise body _ => stmtCalls body
+  | .handle body f args ok err => stmtCalls body ++ (f :: args.calls ++ (ok.calls ++ err.calls))
+
+/-- The errors of the block's operations and of its `raise ArithmeticError::…`.
+A re-raised error is a callee's. -/
+def TBlock.errors : TBlock → List ArithError
+  | .ret body none => stmtErrors body
+  | .ret body (some e) => stmtErrors body ++ e.errors
+  | .raise body (.variant e) => e :: stmtErrors body
+  | .raise body (.bound _) => stmtErrors body
+  | .handle body _ args ok err => stmtErrors body ++ (args.errors ++ (ok.errors ++ err.errors))
+
+def TBlock.writes : TBlock → Bool
+  | .ret body _ => body.any (·.writes)
+  | .raise body _ => body.any (·.writes)
+  | .handle body _ _ ok err => body.any (·.writes) || (ok.writes || err.writes)
+
+/-- Every error an operation or a `raise` of the program names. -/
+def programErrors (tp : List TFunction) : List ArithError := tp.flatMap (·.body.errors)
+
+def callees (tp : List TFunction) (f : Nat) : List Nat :=
+  match tp[f]? with
+  | none => []
+  | some tf => tf.body.calls
 
 /-- Every call chain from `f`, `f` counted, has at most `n` functions. False for
 a function that reaches a cycle, whatever `n` is. -/
@@ -363,55 +689,108 @@ def depthOk (tp : List TFunction) : Nat → Nat → Bool
   | n + 1, f =>
     match tp[f]? with
     | none => false
-    | some tf => tf.body.all (·.callsAll (depthOk tp n)) && returnedCallsAll (depthOk tp n) tf.returned
+    | some tf => tf.body.calls.all (depthOk tp n)
+
+/-! The `mut` rows. -/
+
+/-- `seen` and what it calls, repeated until nothing is new or `n` rounds ran. -/
+def spread (tp : List TFunction) : Nat → List Nat → List Nat
+  | 0, seen => seen
+  | n + 1, seen =>
+    let next := ((seen.flatMap (callees tp)).filter fun f => !seen.contains f).eraseDups
+    if next = [] then seen else spread tp n (seen ++ next)
+
+/-- The functions `f` reaches, itself included. -/
+def reached (tp : List TFunction) (f : Nat) : List Nat := spread tp tp.length [f]
+
+def writer (tp : List TFunction) (f : Nat) : Bool :=
+  match tp[f]? with
+  | none => false
+  | some tf => tf.body.writes
+
+/-- `f` writes a field or reaches a function that does. -/
+def derivesMut (tp : List TFunction) (f : Nat) : Bool := (reached tp f).any (writer tp)
+
+/-- The derived `mut` is closed under every call, as the Rust `effects_closed`
+checks again, and every row admits it. -/
+def mutOk (tp : List TFunction) : Bool :=
+  !(tp.any (·.body.writes)) ||
+    (List.range tp.length).all fun f =>
+      match tp[f]? with
+      | none => true
+      | some tf =>
+        (!tf.body.writes || derivesMut tp f) &&
+          (ScalarCallRecursion.closedCheck (derivesMut tp) (tf.body.calls.map fun g => (f, g)) &&
+            ScalarCallsFieldWrite.mutRowAdmitted tf.row.present tf.row.mutates (derivesMut tp f))
 
 /-- The most functions of one module (`MAX_FUNCTIONS`). -/
 def maxFunctions : Nat := 256
 
 /-- The checker. `some` is acceptance, with the typed program. -/
-def check (t : Option Width) (p : List Function) : Option (List TFunction) :=
-  if p.length = 0 ∨ maxFunctions < p.length then none
+def check (w : World) (p : List Function) : Option (List TFunction) :=
+  if p.length = 0 ∨ maxFunctions < p.length ∨ recordsOk w = false then none
   else
-    (elabFunctions t (p.map Function.sig) p).bind fun tp =>
-      if (List.range tp.length).all (depthOk tp ScalarCallRecursion.maxDepth) then some tp else none
+    (elabFunctions w (p.map Function.sig) p).bind fun tp =>
+      if (List.range tp.length).all (depthOk tp ScalarCallRecursion.maxDepth) = true ∧
+          mutOk tp = true then some tp else none
 
 /-! ## The evaluator -/
 
-/-- A value with its type. The Rust evaluator carries the bare number. -/
+/-- A value with its type; a record is its leaves. The Rust evaluator carries
+the bare numbers. -/
 inductive Value where
   | unit
   | scalar (s : Scalar) (n : Int)
+  | record (r : Nat) (leaves : List Int)
   deriving DecidableEq, Repr
 
-def Value.is (t : Option Width) : Value → Ty → Bool
+def fitsAll (t : Option Width) : List Int → List Scalar → Bool
+  | [], [] => true
+  | n :: ns, s :: ss => fits t s n && fitsAll t ns ss
+  | _, _ => false
+
+def Value.is (w : World) : Value → Ty → Bool
   | .unit, .unit => true
-  | .scalar s n, .scalar s' => decide (s = s') && fits t s n
+  | .scalar s n, .scalar s' => decide (s = s') && fits w.target s n
+  | .record r ns, .record r' =>
+    decide (r = r') &&
+      match layout w (.record r) with
+      | some l => fitsAll w.target ns l
+      | none => false
   | _, _ => false
 
 /-- The values are of the types, position by position, and as many. -/
-def valuesAre (t : Option Width) : List Value → List Ty → Bool
+def valuesAre (w : World) : List Value → List Ty → Bool
   | [], [] => true
-  | v :: vs, ty :: tys => v.is t ty && valuesAre t vs tys
+  | v :: vs, ty :: tys => v.is w ty && valuesAre w vs tys
   | _, _ => false
 
-/-- Why a run ends without a value. `stuck` is a state no rule covers: an
-operand of another type, an unbound slot, an unknown callee, a wrong argument
-list, arithmetic at a type that has none. -/
+/-- What is left of the run's step and call bounds, `none` being unbounded, and
+the functions the run has invoked, the latest first. -/
+structure Fuel where
+  steps : Option Nat
+  calls : Option Nat
+  invoked : List Nat := []
+  deriving DecidableEq, Repr
+
+def Fuel.unlimited : Fuel := ⟨none, none, []⟩
+
+/-- No bound is set. -/
+def Fuel.Free (fuel : Fuel) : Prop := fuel.steps = none ∧ fuel.calls = none
+
+/-- Why a run ends without a value. `fault` is an operation's error in a
+function that declares none: it ends the whole run. `raised` is an error on its
+way to a caller. `stuck` is a state no rule covers: an operand of another type,
+an unbound slot, an unknown callee, a wrong argument list, arithmetic at a type
+that has none, an unhandled or undeclared error, a write no row permits. -/
 inductive Stop where
   | fault (e : ArithError)
+  | raised (e : ArithError) (rest : Fuel)
   | steps
   | calls
   | depth
   | stuck
   deriving DecidableEq, Repr
-
-/-- What is left of the run's step and call bounds; `none` is unbounded. -/
-structure Fuel where
-  steps : Option Nat
-  calls : Option Nat
-  deriving DecidableEq, Repr
-
-def Fuel.unlimited : Fuel := ⟨none, none⟩
 
 abbrev Run (α : Type) := Except Stop (α × Fuel)
 
@@ -425,29 +804,61 @@ def Fuel.step (fuel : Fuel) : Run Unit :=
   | none => .ok ((), fuel)
   | some n => if n = 0 then .error .steps else .ok ((), { fuel with steps := some (n - 1) })
 
-def Fuel.call (fuel : Fuel) : Run Unit :=
+def Fuel.call (f : Nat) (fuel : Fuel) : Run Unit :=
   match fuel.calls with
-  | none => .ok ((), fuel)
-  | some n => if n = 0 then .error .calls else .ok ((), { fuel with calls := some (n - 1) })
+  | none => .ok ((), { fuel with invoked := f :: fuel.invoked })
+  | some n =>
+    if n = 0 then .error .calls
+    else .ok ((), { fuel with calls := some (n - 1), invoked := f :: fuel.invoked })
 
 /-- The number of a value of type `s`, or `stuck`. -/
 def number (s : Scalar) (v : Value) (fuel : Fuel) : Run Int :=
   match v with
-  | .unit => .error .stuck
   | .scalar s' n => if s' = s then .ok (n, fuel) else .error .stuck
+  | _ => .error .stuck
 
-def raised (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) : Run Value :=
+/-- An operation's result. Its error is raised in a function that declares one,
+and ends the run elsewhere. -/
+def settle (throws : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) : Run Value :=
   match r with
   | .ok n => .ok (.scalar s n, fuel)
-  | .error e => .error (.fault e)
+  | .error e => if throws then .error (.raised e fuel) else .error (.fault e)
+
+/-- An error that leaves `r` where nothing may raise is `stuck`: a plain call
+does not handle one, and a function that declares none lets none out. -/
+def confined (throws : Bool) (r : Run Value) : Run Value :=
+  match r with
+  | .error (.raised e rest) => if throws then .error (.raised e rest) else .error .stuck
+  | r => r
 
 def isInteger (t : Option Width) (s : Scalar) : Bool := decide (s ≠ .bool) && (s.range t).isSome
 
+def Value.leaves : Value → Option (List Int)
+  | .unit => none
+  | .scalar _ n => some [n]
+  | .record _ ns => some ns
+
+/-- The part of a record's leaves that is a field of type `ty`. -/
+def extract (w : World) (ns : List Int) (start : Nat) : Ty → Option Value
+  | .unit => none
+  | .scalar s => (ns[start]?).map (Value.scalar s)
+  | .record r =>
+    (layout w (.record r)).bind fun l =>
+      if start + l.length ≤ ns.length then some (.record r ((ns.drop start).take l.length))
+      else none
+
+/-- Where a body runs: its module, whether its row declares the error, whether
+it and its callers permit a field write, and the meaning of a direct call. -/
+structure Host where
+  world : World
+  throws : Bool
+  mayWrite : Bool
+  call : Nat → List Value → Fuel → Run Value
+
 mutual
-  /-- `call` is the meaning of a direct call. Operands and arguments run left to
-  right, and every expression costs one step before its operands run. -/
-  def eval (t : Option Width) (call : Nat → List Value → Fuel → Run Value) (frame : List Value) :
-      TExpr → Fuel → Run Value
+  /-- Operands and arguments run left to right, a construction's in declared
+  order, and every expression costs one step before its operands run. -/
+  def eval (H : Host) (frame : List Value) : TExpr → Fuel → Run Value
     | .int s n, fuel => andThen fuel.step fun _ fuel => .ok (.scalar s n, fuel)
     | .bool b, fuel =>
       andThen fuel.step fun _ fuel => .ok (.scalar .bool (if b then 1 else 0), fuel)
@@ -458,88 +869,176 @@ mutual
         | none => .error .stuck
     | .neg s e, fuel =>
       andThen fuel.step fun _ fuel =>
-        andThen (eval t call frame e fuel) fun v fuel => andThen (number s v fuel) fun x fuel =>
-          if isInteger t s then raised s (checkedE t .sub s 0 x) fuel else .error .stuck
+        andThen (eval H frame e fuel) fun v fuel => andThen (number s v fuel) fun x fuel =>
+          if isInteger H.world.target s then
+            settle H.throws s (checkedE H.world.target .sub s 0 x) fuel
+          else .error .stuck
     | .binary op s a b, fuel =>
       andThen fuel.step fun _ fuel =>
-        andThen (eval t call frame a fuel) fun v fuel => andThen (number s v fuel) fun x fuel =>
-          andThen (eval t call frame b fuel) fun w fuel => andThen (number s w fuel) fun y fuel =>
-            if isInteger t s then raised s (checkedE t op s x y) fuel else .error .stuck
+        andThen (eval H frame a fuel) fun v fuel => andThen (number s v fuel) fun x fuel =>
+          andThen (eval H frame b fuel) fun w fuel => andThen (number s w fuel) fun y fuel =>
+            if isInteger H.world.target s then
+              settle H.throws s (checkedE H.world.target op s x y) fuel
+            else .error .stuck
     | .compare c s a b, fuel =>
       andThen fuel.step fun _ fuel =>
-        andThen (eval t call frame a fuel) fun v fuel => andThen (number s v fuel) fun x fuel =>
-          andThen (eval t call frame b fuel) fun w fuel => andThen (number s w fuel) fun y fuel =>
+        andThen (eval H frame a fuel) fun v fuel => andThen (number s v fuel) fun x fuel =>
+          andThen (eval H frame b fuel) fun w fuel => andThen (number s w fuel) fun y fuel =>
             match ScalarTypes.compare c s x y with
             | some r => .ok (.scalar .bool (if r then 1 else 0), fuel)
             | none => .error .stuck
     | .convert src dst e, fuel =>
       andThen fuel.step fun _ fuel =>
-        andThen (eval t call frame e fuel) fun v fuel => andThen (number src v fuel) fun x fuel =>
-          if isInteger t src && isInteger t dst then raised dst (convertE t src dst x) fuel
+        andThen (eval H frame e fuel) fun v fuel => andThen (number src v fuel) fun x fuel =>
+          if isInteger H.world.target src && isInteger H.world.target dst then
+            settle H.throws dst (convertE H.world.target src dst x) fuel
           else .error .stuck
     | .call f args, fuel =>
       andThen fuel.step fun _ fuel =>
-        andThen (evalArgs t call frame args fuel) fun vs fuel => call f vs fuel
-  def evalArgs (t : Option Width) (call : Nat → List Value → Fuel → Run Value)
-      (frame : List Value) : TArgs → Fuel → Run (List Value)
+        andThen (evalArgs H frame args fuel) fun vs fuel => confined false (H.call f vs fuel)
+    | .propagate f args, fuel =>
+      andThen fuel.step fun _ fuel =>
+        andThen (evalArgs H frame args fuel) fun vs fuel => H.call f vs fuel
+    | .construct r args, fuel =>
+      andThen fuel.step fun _ fuel =>
+        andThen (evalArgs H frame args fuel) fun vs fuel =>
+          match H.world.records[r]?, joinAll (vs.map Value.leaves) with
+          | some fs, some ns =>
+            if valuesAre H.world vs (fs.map (·.2)) then .ok (.record r ns, fuel)
+            else .error .stuck
+          | _, _ => .error .stuck
+    | .field r path e, fuel =>
+      andThen fuel.step fun _ fuel =>
+        andThen (eval H frame e fuel) fun v fuel =>
+          match v, locate H.world (.record r) path with
+          | .record r' ns, some (start, ty) =>
+            if r' = r then
+              match extract H.world ns start ty with
+              | some v => .ok (v, fuel)
+              | none => .error .stuck
+            else .error .stuck
+          | _, _ => .error .stuck
+  def evalArgs (H : Host) (frame : List Value) : TArgs → Fuel → Run (List Value)
     | .nil, fuel => .ok ([], fuel)
     | .cons e rest, fuel =>
-      andThen (eval t call frame e fuel) fun v fuel =>
-        andThen (evalArgs t call frame rest fuel) fun vs fuel => .ok (v :: vs, fuel)
+      andThen (eval H frame e fuel) fun v fuel =>
+        andThen (evalArgs H frame rest fuel) fun vs fuel => .ok (v :: vs, fuel)
 end
 
-/-- A `let` appends its value to the frame; a `unit` value cannot be bound. -/
-def runBody (t : Option Width) (call : Nat → List Value → Fuel → Run Value)
-    (returned : Option TExpr) : List Value → List TStmt → Fuel → Run Value
-  | frame, [], fuel =>
-    match returned with
-    | none => .ok (.unit, fuel)
-    | some e => eval t call frame e fuel
-  | frame, .bind e :: rest, fuel =>
-    andThen (eval t call frame e fuel) fun v fuel =>
-      if v = .unit then .error .stuck else runBody t call returned (frame ++ [v]) rest fuel
-  | frame, .discard e :: rest, fuel =>
-    andThen (eval t call frame e fuel) fun _ fuel => runBody t call returned frame rest fuel
+/-- The frame with the number `n` at the scalar field `path` of the record in
+slot `i` (`QCore.ScalarCallsFieldWrite.writeLeaf`). -/
+def writeField (w : World) (frame : List Value) (i : Nat) (path : List Nat) (v : Value) :
+    Option (List Value) :=
+  match frame[i]? with
+  | some (.record r ns) =>
+    match locate w (.record r) path, v with
+    | some (start, .scalar s), .scalar s' n =>
+      if s' = s ∧ start < ns.length then
+        some (frame.set i (.record r (ScalarCallsFieldWrite.writeLeaf ns start n)))
+      else none
+    | _, _ => none
+  | _ => none
 
-/-- One invocation, with at most `d` nested frames, this one counted. -/
-def invoke (t : Option Width) (tp : List TFunction) : Nat → Nat → List Value → Fuel → Run Value
-  | 0, _, _, _ => .error .depth
-  | d + 1, f, args, fuel =>
-    andThen fuel.call fun _ fuel =>
+/-- One statement, and the frame after it. A `let` appends its value; a `unit`
+value cannot be bound. -/
+def runStmt (H : Host) (frame : List Value) : TStmt → Fuel → Run (List Value)
+  | .bind e, fuel =>
+    andThen (eval H frame e fuel) fun v fuel =>
+      if v = .unit then .error .stuck else .ok (frame ++ [v], fuel)
+  | .discard e, fuel => andThen (eval H frame e fuel) fun _ fuel => .ok (frame, fuel)
+  | .write i path e, fuel =>
+    andThen (eval H frame e fuel) fun v fuel =>
+      if H.mayWrite then
+        match writeField H.world frame i path v with
+        | some frame => .ok (frame, fuel)
+        | none => .error .stuck
+      else .error .stuck
+
+def runStmts (H : Host) : List Value → List TStmt → Fuel → Run (List Value)
+  | frame, [], fuel => .ok (frame, fuel)
+  | frame, s :: rest, fuel =>
+    andThen (runStmt H frame s fuel) fun frame fuel => runStmts H frame rest fuel
+
+/-- A block. A `match` runs the arm its call's outcome names, with the value or
+the error bound; an error raised by an argument is not the call's. -/
+def runBlock (H : Host) : TBlock → List Value → List ArithError → Fuel → Run Value
+  | .ret body e, frame, _, fuel =>
+    andThen (runStmts H frame body fuel) fun frame fuel =>
+      match e with
+      | none => .ok (.unit, fuel)
+      | some e => eval H frame e fuel
+  | .raise body r, frame, errors, fuel =>
+    andThen (runStmts H frame body fuel) fun _ fuel =>
+      match r with
+      | .variant e => .error (.raised e fuel)
+      | .bound i =>
+        match errors[i]? with
+        | some e => .error (.raised e fuel)
+        | none => .error .stuck
+  | .handle body f args ok err, frame, errors, fuel =>
+    andThen (runStmts H frame body fuel) fun frame fuel =>
+      andThen (evalArgs H frame args fuel) fun vs fuel =>
+        match H.call f vs fuel with
+        | .ok (.scalar s n, fuel) => runBlock H ok (frame ++ [.scalar s n]) errors fuel
+        | .ok (_, _) => .error .stuck
+        | .error (.raised e fuel) => runBlock H err frame (errors ++ [e]) fuel
+        | .error stop => .error stop
+
+/-- Whether the row lets the function and what it calls write a field. -/
+def Row.permitsMut (r : Row) : Bool := !r.present || r.mutates
+
+/-- One invocation, with at most `d` nested frames, this one counted. `may` is
+whether every caller's row permits a field write. -/
+def invoke (w : World) (tp : List TFunction) :
+    Nat → Bool → Nat → List Value → Fuel → Run Value
+  | 0, _, _, _, _ => .error .depth
+  | d + 1, may, f, args, fuel =>
+    andThen (fuel.call f) fun _ fuel =>
       match tp[f]? with
       | none => .error .stuck
       | some tf =>
-        if valuesAre t args tf.sig.params then
-          runBody t (invoke t tp d) tf.returned args tf.body fuel
+        if valuesAre w args tf.sig.params then
+          confined tf.sig.throws
+            (runBlock ⟨w, tf.sig.throws, may && tf.row.permitsMut,
+              invoke w tp d (may && tf.row.permitsMut)⟩ tf.body args [] fuel)
         else .error .stuck
 
 /-- The most expressions one run evaluates (`MAX_STEPS`). -/
 def maxSteps : Nat := 100000
 
-def Fuel.route : Fuel := ⟨some maxSteps, some ScalarCallRecursion.maxCalls⟩
+def Fuel.route : Fuel := ⟨some maxSteps, some ScalarCallRecursion.maxCalls, []⟩
 
 /-- The frames the route's evaluator admits: it refuses an invocation nested
 deeper than `maxDepth`, and the entry is at depth 0. -/
 def frames : Nat := ScalarCallRecursion.maxDepth + 1
+
+/-- A call from outside the module. -/
+def run (w : World) (tp : List TFunction) (f : Nat) (args : List Value) (fuel : Fuel) : Run Value :=
+  invoke w tp frames true f args fuel
 
 /-! ## Soundness of the operations -/
 
 theorem isInteger_iff {t : Option Width} {s : Scalar} : isInteger t s = true ↔ Integer t s := by
   simp [isInteger, Integer]
 
-/-- What a run may be: a value satisfying `P`, a named arithmetic error, or a
-bound the caller set. `stuck` and `depth` are excluded. -/
-def Sound {α : Type} (fuel : Fuel) (P : α → Prop) : Run α → Prop
-  | .ok (a, rest) => P a ∧ (fuel = .unlimited → rest = .unlimited)
-  | .error (.fault _) => True
-  | .error .steps => fuel ≠ .unlimited
-  | .error .calls => fuel ≠ .unlimited
-  | .error .depth => False
+/-- What a run may be: a value satisfying `P`; a fault, or in a function that
+declares it a raised error, that satisfies `E`; or a bound. `stuck` is excluded.
+The nesting bound is dealt with apart, in `NoDepth`. -/
+def Sound {α : Type} (E : ArithError → Prop) (throws : Bool) (fuel : Fuel) (P : α → Prop) :
+    Run α → Prop
+  | .ok (a, rest) => P a ∧ (fuel.Free → rest.Free)
+  | .error (.fault e) => E e
+  | .error (.raised e rest) => throws = true ∧ E e ∧ (fuel.Free → rest.Free)
+  | .error .steps => ¬ fuel.Free
+  | .error .calls => ¬ fuel.Free
+  | .error .depth => True
   | .error .stuck => False
 
-theorem Sound.andThen {α β : Type} {fuel : Fuel} {P : α → Prop} {Q : β → Prop} {r : Run α}
-    {k : α → Fuel → Run β} (hr : Sound fuel P r)
-    (hk : ∀ a rest, P a → Sound rest Q (k a rest)) : Sound fuel Q (andThen r k) := by
+theorem Sound.andThen {α β : Type} {E : ArithError → Prop} {throws : Bool} {fuel : Fuel}
+    {P : α → Prop} {Q : β → Prop} {r : Run α} {k : α → Fuel → Run β}
+    (hr : Sound E throws fuel P r)
+    (hk : ∀ a rest, P a → Sound E throws rest Q (k a rest)) :
+    Sound E throws fuel Q (andThen r k) := by
   match r, hr with
   | .ok (a, rest), ⟨ha, hrest⟩ =>
     have h := hk a rest ha
@@ -547,57 +1046,107 @@ theorem Sound.andThen {α β : Type} {fuel : Fuel} {P : α → Prop} {Q : β →
     revert h
     match k a rest with
     | .ok (b, last) => exact fun h => ⟨h.1, fun hf => h.2 (hrest hf)⟩
-    | .error (.fault _) => exact fun _ => trivial
+    | .error (.fault _) => exact fun h => h
+    | .error (.raised _ _) => exact fun h => ⟨h.1, h.2.1, fun hf => h.2.2 (hrest hf)⟩
     | .error .steps => exact fun h hf => h (hrest hf)
     | .error .calls => exact fun h hf => h (hrest hf)
     | .error .depth => exact fun h => h
     | .error .stuck => exact fun h => h
-  | .error (.fault _), _ => trivial
+  | .error (.fault _), h => exact h
+  | .error (.raised _ _), h => exact h
   | .error .steps, h => exact h
   | .error .calls, h => exact h
+  | .error .depth, _ => trivial
 
-theorem sound_ok {α : Type} {fuel : Fuel} {P : α → Prop} {a : α} (h : P a) :
-    Sound fuel P (.ok (a, fuel)) := ⟨h, id⟩
+/-- A run that goes on after a part of the fuel was spent. -/
+theorem Sound.after {α : Type} {E : ArithError → Prop} {throws : Bool} {fuel rest : Fuel}
+    {P : α → Prop} {r : Run α} (hrest : fuel.Free → rest.Free) (h : Sound E throws rest P r) :
+    Sound E throws fuel P r := by
+  match r, h with
+  | .ok _, h => exact ⟨h.1, fun hf => h.2 (hrest hf)⟩
+  | .error (.fault _), h => exact h
+  | .error (.raised _ _), h => exact ⟨h.1, h.2.1, fun hf => h.2.2 (hrest hf)⟩
+  | .error .steps, h => exact fun hf => h (hrest hf)
+  | .error .calls, h => exact fun hf => h (hrest hf)
+  | .error .depth, _ => trivial
 
-theorem step_sound (fuel : Fuel) : Sound fuel (fun _ => True) fuel.step := by
+theorem sound_ok {α : Type} {E : ArithError → Prop} {throws : Bool} {fuel : Fuel} {P : α → Prop}
+    {a : α} (h : P a) : Sound E throws fuel P (.ok (a, fuel)) := ⟨h, id⟩
+
+theorem step_sound {E : ArithError → Prop} {throws : Bool} (fuel : Fuel) :
+    Sound E throws fuel (fun _ => True) fuel.step := by
   unfold Fuel.step
   split
   · exact sound_ok trivial
   · rename_i n hn
-    have hf : fuel ≠ .unlimited := by intro h; simp [h, Fuel.unlimited] at hn
+    have hf : ¬ fuel.Free := by intro h; simp [h.1] at hn
     split
     · exact hf
     · exact ⟨trivial, fun h => absurd h hf⟩
 
-theorem call_sound (fuel : Fuel) : Sound fuel (fun _ => True) fuel.call := by
+theorem call_sound {E : ArithError → Prop} {throws : Bool} (f : Nat) (fuel : Fuel) :
+    Sound E throws fuel (fun _ => True) (fuel.call f) := by
   unfold Fuel.call
   split
-  · exact sound_ok trivial
+  · exact ⟨trivial, id⟩
   · rename_i n hn
-    have hf : fuel ≠ .unlimited := by intro h; simp [h, Fuel.unlimited] at hn
+    have hf : ¬ fuel.Free := by intro h; simp [h.2] at hn
     split
     · exact hf
     · exact ⟨trivial, fun h => absurd h hf⟩
 
-theorem number_sound {t : Option Width} {s : Scalar} {v : Value} (fuel : Fuel)
-    (h : v.is t (.scalar s) = true) : Sound fuel (fun n => fits t s n = true) (number s v fuel) := by
+theorem number_sound {E : ArithError → Prop} {throws : Bool} {w : World} {s : Scalar} {v : Value}
+    (fuel : Fuel) (h : v.is w (.scalar s) = true) :
+    Sound E throws fuel (fun n => fits w.target s n = true) (number s v fuel) := by
   cases v with
   | unit => simp [Value.is] at h
+  | record _ _ => simp [Value.is] at h
   | scalar s' n =>
     simp only [Value.is, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨rfl, hn⟩ := h
     simp only [number, ↓reduceIte]
     exact sound_ok hn
 
-theorem raised_sound {t : Option Width} {s : Scalar} {r : Except ArithError Int} (fuel : Fuel)
-    (h : ∀ n, r = .ok n → fits t s n = true) :
-    Sound fuel (fun v => v.is t (.scalar s) = true) (raised s r fuel) := by
+theorem settle_sound {E : ArithError → Prop} {throws : Bool} {w : World} {s : Scalar}
+    {r : Except ArithError Int} (fuel : Fuel) (h : ∀ n, r = .ok n → fits w.target s n = true)
+    (he : ∀ e, r = .error e → E e) :
+    Sound E throws fuel (fun v => v.is w (.scalar s) = true) (settle throws s r fuel) := by
   cases r with
-  | error e => trivial
+  | error e =>
+    cases throws
+    · exact he e rfl
+    · exact ⟨rfl, he e rfl, id⟩
   | ok n => exact sound_ok (by simp [Value.is, h n rfl])
 
-theorem bool_is_bool (t : Option Width) (b : Bool) :
-    (Value.scalar .bool (if b then 1 else 0)).is t (.scalar .bool) = true := by
+/-- A call whose callee declares no error raises none. -/
+theorem confined_sound {E : ArithError → Prop} {throws inner : Bool} {fuel : Fuel}
+    {P : Value → Prop} {r : Run Value} (h : Sound E inner fuel P r) (hi : inner = false) :
+    Sound E throws fuel P (confined inner r) := by
+  subst hi
+  match r, h with
+  | .ok _, h => exact h
+  | .error (.fault _), h => exact h
+  | .error (.raised _ _), h => exact absurd h.1 (by simp)
+  | .error .steps, h => exact h
+  | .error .calls, h => exact h
+  | .error .depth, _ => trivial
+
+/-- Nothing is lost where the error may leave. -/
+theorem confined_self {E : ArithError → Prop} {throws : Bool} {fuel : Fuel} {P : Value → Prop}
+    {r : Run Value} (h : Sound E throws fuel P r) : Sound E throws fuel P (confined throws r) := by
+  cases throws with
+  | false => exact confined_sound h rfl
+  | true =>
+    match r, h with
+    | .ok _, h => exact h
+    | .error (.fault _), h => exact h
+    | .error (.raised _ _), h => exact h
+    | .error .steps, h => exact h
+    | .error .calls, h => exact h
+    | .error .depth, _ => trivial
+
+theorem bool_is_bool (w : World) (b : Bool) :
+    (Value.scalar .bool (if b then 1 else 0)).is w (.scalar .bool) = true := by
   cases b <;> simp [Value.is, fits, ScalarTypes.Ty.range]
 
 theorem compare_total {c : Cmp} {s : Scalar} (h : s = .bool → ordering c = false) (x y : Int) :
@@ -638,190 +1187,842 @@ theorem arithmetic_fault_is_genuine {t : Option Width} {op : Op} {s : Scalar} {a
       · exact .inr ⟨by simp, hm.1, hm.2.2, hi, by rw [hm.2.1]; exact hr⟩
       · exact .inl (out _ (by simp [ScalarTypes.raw, hz, hm]))
 
+/-- An operation faults with one of the errors `faultsOf` lists. -/
+theorem fault_is_listed {t : Option Width} {op : Op} {s : Scalar} {a b : Int} {e : ArithError}
+    (h : checkedE t op s a b = .error e) : e ∈ faultsOf op := by
+  rw [ScalarTypedErrors.checkedE_raises_classified h]
+  cases op <;> simp [ScalarTypedErrors.classify, faultsOf] <;> omega
+
+/-! ## The layout of record values -/
+
+theorem joinAll_mono {α β : Type} {g h : β → Option (List α)} :
+    ∀ (fs : List β) (l : List α), (∀ f ∈ fs, ∀ l, g f = some l → h f = some l) →
+      joinAll (fs.map g) = some l → joinAll (fs.map h) = some l
+  | [], _, _, hl => hl
+  | f :: fs, l, hgh, hl => by
+    simp only [List.map_cons, joinAll, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hl ⊢
+    obtain ⟨a, ha, b, hb, rfl⟩ := hl
+    exact ⟨a, hgh f (by simp) a ha, b, joinAll_mono fs b (fun f hf => hgh f (by simp [hf])) hb, rfl⟩
+
+theorem leavesAt_mono {records : List Record} :
+    ∀ (n : Nat) (ty : Ty) (l : List Scalar), leavesAt records n ty = some l →
+      leavesAt records (n + 1) ty = some l
+  | _, .unit, _, h => by simp [leavesAt] at h
+  | _, .scalar _, _, h => by simpa [leavesAt] using h
+  | 0, .record _, _, h => by simp [leavesAt] at h
+  | n + 1, .record r, l, h => by
+    rw [leavesAt] at h ⊢
+    simp only [Option.bind_eq_some_iff] at h ⊢
+    obtain ⟨fs, hfs, h⟩ := h
+    exact ⟨fs, hfs, joinAll_mono fs l (fun f _ l hl => leavesAt_mono n f.2 l hl) h⟩
+
+/-- The leaves of a list of fields. -/
+def fieldLeaves (w : World) (fs : Record) : Option (List Scalar) :=
+  joinAll (fs.map fun f => layout w f.2)
+
+/-- A record's leaves are its fields' leaves, one field after the other. -/
+theorem record_layout {w : World} {r : Nat} {l : List Scalar}
+    (h : layout w (.record r) = some l) :
+    ∃ fs, w.records[r]? = some fs ∧ fieldLeaves w fs = some l := by
+  simp only [layout, maxNesting, leavesAt, Option.bind_eq_some_iff] at h
+  obtain ⟨fs, hfs, h⟩ := h
+  exact ⟨fs, hfs, joinAll_mono fs l (fun f _ l hl => leavesAt_mono 7 f.2 l hl) h⟩
+
+theorem fieldAt_spec {w : World} {name : Nat} : ∀ (fs : Record) (base start : Nat) (ty : Ty)
+    (l : List Scalar), fieldAt w name base fs = some (start, ty) → fieldLeaves w fs = some l →
+      ∃ before inner after, l = before ++ (inner ++ after) ∧ start = base + before.length ∧
+        layout w ty = some inner
+  | [], _, _, _, _, h, _ => by simp [fieldAt] at h
+  | f :: fs, base, start, ty, l, h, hl => by
+    simp only [fieldLeaves, List.map_cons, joinAll, Option.bind_eq_some_iff,
+      Option.map_eq_some_iff] at hl
+    obtain ⟨a, ha, b, hb, rfl⟩ := hl
+    simp only [fieldAt] at h
+    split at h
+    · cases h
+      exact ⟨[], a, b, by simp, by simp, ha⟩
+    · simp only [ha, Option.bind_some] at h
+      obtain ⟨before, inner, after, rfl, hs, hi⟩ := fieldAt_spec fs _ start ty b h hb
+      exact ⟨a ++ before, inner, after, by simp, by simp [hs]; omega, hi⟩
+
+/-- The leaves of the field at a path lie in the record's leaves at the offset
+`locate` gives. -/
+theorem locate_spec {w : World} : ∀ (path : List Nat) (whole ty : Ty) (start : Nat)
+    (l : List Scalar), locate w whole path = some (start, ty) → layout w whole = some l →
+      ∃ before inner after, l = before ++ (inner ++ after) ∧ start = before.length ∧
+        layout w ty = some inner
+  | [], whole, ty, start, l, h, hl => by
+    simp only [locate, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨[], l, [], by simp, rfl, hl⟩
+  | _ :: _, .unit, _, _, _, h, _ => by simp [locate] at h
+  | _ :: _, .scalar _, _, _, _, h, _ => by simp [locate] at h
+  | name :: rest, .record r, ty, start, l, h, hl => by
+    simp only [locate, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨fs, hfs, ⟨at1, ty1⟩, h1, ⟨at2, ty2⟩, h2, h⟩ := h
+    simp only [Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨fs', hfs', hleaves⟩ := record_layout hl
+    rw [hfs] at hfs'
+    cases hfs'
+    obtain ⟨b1, i1, a1, rfl, hs1, hi1⟩ := fieldAt_spec fs 0 at1 ty1 l h1 hleaves
+    obtain ⟨b2, i2, a2, rfl, hs2, hi2⟩ := locate_spec rest ty1 ty2 at2 i1 h2 hi1
+    exact ⟨b1 ++ b2, i2, a2 ++ a1, by simp, by simp [hs1, hs2], hi2⟩
+
+theorem fitsAll_length {t : Option Width} : ∀ {ns : List Int} {l : List Scalar},
+    fitsAll t ns l = true → ns.length = l.length
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp [fitsAll] at h
+  | _ :: _, [], h => by simp [fitsAll] at h
+  | _ :: ns, _ :: l, h => by
+    simp only [fitsAll, Bool.and_eq_true] at h
+    simp [fitsAll_length h.2]
+
+theorem fitsAll_append {t : Option Width} : ∀ {xs ys : List Int} {a b : List Scalar},
+    fitsAll t xs a = true → fitsAll t ys b = true → fitsAll t (xs ++ ys) (a ++ b) = true
+  | [], _, [], _, _, hb => hb
+  | [], _, _ :: _, _, ha, _ => by simp [fitsAll] at ha
+  | _ :: _, _, [], _, ha, _ => by simp [fitsAll] at ha
+  | _ :: xs, _, _ :: a, _, ha, hb => by
+    simp only [fitsAll, Bool.and_eq_true, List.cons_append] at ha ⊢
+    exact ⟨ha.1, fitsAll_append ha.2 hb⟩
+
+theorem fitsAll_split {t : Option Width} : ∀ (a : List Scalar) {ns : List Int} {b : List Scalar},
+    fitsAll t ns (a ++ b) = true →
+      fitsAll t (ns.take a.length) a = true ∧ fitsAll t (ns.drop a.length) b = true
+  | [], ns, b, h => by simpa [fitsAll] using h
+  | s :: a, [], b, h => by simp [fitsAll] at h
+  | s :: a, n :: ns, b, h => by
+    simp only [List.cons_append, fitsAll, Bool.and_eq_true] at h
+    simpa [fitsAll, h.1] using fitsAll_split a h.2
+
+theorem fitsAll_get {t : Option Width} : ∀ {ns : List Int} {l : List Scalar} {i : Nat} {s : Scalar},
+    fitsAll t ns l = true → l[i]? = some s → ∃ n, ns[i]? = some n ∧ fits t s n = true
+  | [], [], _, _, _, hi => by simp at hi
+  | [], _ :: _, _, _, h, _ => by simp [fitsAll] at h
+  | _ :: _, [], _, _, h, _ => by simp [fitsAll] at h
+  | n :: _, _ :: _, 0, _, h, hi => by
+    simp only [fitsAll, Bool.and_eq_true] at h
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+    exact ⟨n, by simp, hi ▸ h.1⟩
+  | _ :: _, _ :: _, i + 1, _, h, hi => by
+    simp only [fitsAll, Bool.and_eq_true] at h
+    simpa using fitsAll_get h.2 (by simpa using hi)
+
+theorem fitsAll_set {t : Option Width} : ∀ {ns : List Int} {l : List Scalar} {i : Nat} {s : Scalar}
+    {n : Int}, fitsAll t ns l = true → l[i]? = some s → fits t s n = true →
+      fitsAll t (ns.set i n) l = true
+  | [], [], _, _, _, _, hi, _ => by simp at hi
+  | [], _ :: _, _, _, _, h, _, _ => by simp [fitsAll] at h
+  | _ :: _, [], _, _, _, h, _, _ => by simp [fitsAll] at h
+  | _ :: _, _ :: _, 0, _, _, h, hi, hn => by
+    simp only [fitsAll, Bool.and_eq_true] at h
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+    subst hi
+    simp [fitsAll, hn, h.2]
+  | _ :: _, _ :: _, i + 1, _, _, h, hi, hn => by
+    simp only [fitsAll, Bool.and_eq_true] at h
+    simp only [List.set_cons_succ, fitsAll, h.1, Bool.true_and]
+    exact fitsAll_set h.2 (by simpa using hi) hn
+
+theorem record_is {w : World} {v : Value} {r : Nat} (h : v.is w (.record r) = true) :
+    ∃ ns l, v = .record r ns ∧ layout w (.record r) = some l ∧ fitsAll w.target ns l = true := by
+  cases v with
+  | unit => simp [Value.is] at h
+  | scalar _ _ => simp [Value.is] at h
+  | record r' ns =>
+    simp only [Value.is, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨rfl, h⟩ := h
+    split at h
+    · rename_i l hl
+      exact ⟨ns, l, rfl, hl, h⟩
+    · contradiction
+
+theorem scalar_is {w : World} {v : Value} {s : Scalar} (h : v.is w (.scalar s) = true) :
+    ∃ n, v = .scalar s n ∧ fits w.target s n = true := by
+  cases v with
+  | unit => simp [Value.is] at h
+  | record _ _ => simp [Value.is] at h
+  | scalar s' n =>
+    simp only [Value.is, Bool.and_eq_true, decide_eq_true_eq] at h
+    exact ⟨n, by rw [h.1], h.1 ▸ h.2⟩
+
+/-- **A field read is typed**: the leaves at a field's offset are a value of the
+field's type. -/
+theorem extract_typed {w : World} {r : Nat} {path : List Nat} {start : Nat} {ty : Ty}
+    {ns : List Int} {l : List Scalar} (hp : locate w (.record r) path = some (start, ty))
+    (hl : layout w (.record r) = some l) (hn : fitsAll w.target ns l = true) :
+    ∃ v, extract w ns start ty = some v ∧ v.is w ty = true := by
+  obtain ⟨before, inner, after, rfl, hs, hi⟩ := locate_spec path _ ty start l hp hl
+  have hlen := fitsAll_length hn
+  simp only [List.length_append] at hlen
+  cases ty with
+  | unit => simp [layout, maxNesting, leavesAt] at hi
+  | scalar s =>
+    simp only [layout, maxNesting, leavesAt, Option.some.injEq] at hi
+    subst hi
+    obtain ⟨n, hget, hfit⟩ := fitsAll_get (i := start) (s := s) hn (by simp [hs])
+    exact ⟨.scalar s n, by simp [extract, hget], by simp [Value.is, hfit]⟩
+  | record r' =>
+    have h := (fitsAll_split inner (fitsAll_split before hn).2).1
+    refine ⟨.record r' ((ns.drop start).take inner.length), ?_, ?_⟩
+    · simp only [extract, hi, Option.bind_some]
+      rw [ite_eq_left (by omega)]
+    · simp only [Value.is, hi, hs]
+      simpa using h
+
+/-- **A field write keeps the record's type.** -/
+theorem write_typed {w : World} {r : Nat} {path : List Nat} {start : Nat} {s : Scalar}
+    {ns : List Int} {n : Int} (hp : locate w (.record r) path = some (start, .scalar s))
+    (hr : (Value.record r ns).is w (.record r) = true) (hn : fits w.target s n = true) :
+    start < ns.length ∧
+      (Value.record r (ScalarCallsFieldWrite.writeLeaf ns start n)).is w (.record r) = true := by
+  obtain ⟨ns', l, he, hl, h⟩ := record_is hr
+  cases he
+  obtain ⟨before, inner, after, rfl, hs, hi⟩ := locate_spec path _ _ start l hp hl
+  simp only [layout, maxNesting, leavesAt, Option.some.injEq] at hi
+  subst hi
+  have hlen := fitsAll_length h
+  simp only [List.length_append, List.length_cons, List.length_nil] at hlen
+  refine ⟨by omega, ?_⟩
+  have hw := fitsAll_set (i := start) (s := s) h (by simp [hs]) hn
+  simp only [Value.is, hl, ScalarCallsFieldWrite.writeLeaf, hw, decide_true, Bool.and_self]
+
+/-- **A construction is typed**: the leaves of values of the fields' types are
+the record's. -/
+theorem construct_typed {w : World} : ∀ {vs : List Value} {fs : Record} {l : List Scalar},
+    valuesAre w vs (fs.map (·.2)) = true → fieldLeaves w fs = some l →
+      ∃ ns, joinAll (vs.map Value.leaves) = some ns ∧ fitsAll w.target ns l = true
+  | [], [], l, _, hl => by
+    simp only [fieldLeaves, List.map_nil, joinAll, Option.some.injEq] at hl
+    subst hl
+    exact ⟨[], rfl, rfl⟩
+  | [], _ :: _, _, h, _ => by simp [valuesAre] at h
+  | _ :: _, [], _, h, _ => by simp [valuesAre] at h
+  | v :: vs, f :: fs, l, h, hl => by
+    simp only [List.map_cons, valuesAre, Bool.and_eq_true] at h
+    simp only [fieldLeaves, List.map_cons, joinAll, Option.bind_eq_some_iff,
+      Option.map_eq_some_iff] at hl
+    obtain ⟨a, ha, b, hb, rfl⟩ := hl
+    obtain ⟨ns, hns, hfit⟩ := construct_typed h.2 hb
+    have hv : ∃ m, v.leaves = some m ∧ fitsAll w.target m a = true := by
+      cases hty : f.2 with
+      | unit => rw [hty] at ha; simp [layout, maxNesting, leavesAt] at ha
+      | scalar s =>
+        rw [hty] at ha h
+        simp only [layout, maxNesting, leavesAt, Option.some.injEq] at ha
+        subst ha
+        obtain ⟨n, rfl, hn⟩ := scalar_is h.1
+        exact ⟨[n], rfl, by simp [fitsAll, hn]⟩
+      | record r =>
+        rw [hty] at ha h
+        obtain ⟨m, l', rfl, hl', hm⟩ := record_is h.1
+        rw [ha] at hl'
+        cases hl'
+        exact ⟨m, rfl, hm⟩
+    obtain ⟨m, hm, hma⟩ := hv
+    exact ⟨m ++ ns, by simp [joinAll, hm, hns], fitsAll_append hma hfit⟩
+
 /-! ## Soundness of the evaluator on typed terms -/
 
-theorem slot_typed {t : Option Width} : ∀ {frame : List Value} {locals : List Ty} {i : Nat} {ty : Ty},
-    valuesAre t frame locals = true → locals[i]? = some ty →
-      ∃ v, frame[i]? = some v ∧ v.is t ty = true := by
-  intro frame
-  induction frame with
-  | nil =>
-    intro locals i ty h hi
-    cases locals with
-    | nil => simp at hi
-    | cons _ _ => simp [valuesAre] at h
-  | cons v vs ih =>
-    intro locals i ty h hi
-    cases locals with
-    | nil => simp [valuesAre] at h
-    | cons ty' tys =>
-      simp only [valuesAre, Bool.and_eq_true] at h
-      cases i with
-      | zero =>
-        simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
-        exact ⟨v, by simp, hi ▸ h.1⟩
-      | succ j =>
-        simp only [List.getElem?_cons_succ] at hi ⊢
-        exact ih h.2 hi
+theorem slot_typed {w : World} : ∀ {frame : List Value} {locals : List Ty} {i : Nat} {ty : Ty},
+    valuesAre w frame locals = true → locals[i]? = some ty →
+      ∃ v, frame[i]? = some v ∧ v.is w ty = true
+  | [], [], _, _, _, hi => by simp at hi
+  | [], _ :: _, _, _, h, _ => by simp [valuesAre] at h
+  | _ :: _, [], _, _, h, _ => by simp [valuesAre] at h
+  | v :: _, _ :: _, 0, _, h, hi => by
+    simp only [valuesAre, Bool.and_eq_true] at h
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+    exact ⟨v, by simp, hi ▸ h.1⟩
+  | _ :: _, _ :: _, i + 1, _, h, hi => by
+    simp only [valuesAre, Bool.and_eq_true] at h
+    simpa using slot_typed h.2 (by simpa using hi)
 
-theorem frame_push {t : Option Width} {v : Value} {ty : Ty} (hv : v.is t ty = true) :
-    ∀ {frame : List Value} {locals : List Ty}, valuesAre t frame locals = true →
-      valuesAre t (frame ++ [v]) (locals ++ [ty]) = true
+theorem frame_push {w : World} {v : Value} {ty : Ty} (hv : v.is w ty = true) :
+    ∀ {frame : List Value} {locals : List Ty}, valuesAre w frame locals = true →
+      valuesAre w (frame ++ [v]) (locals ++ [ty]) = true
   | [], [], _ => by simp [valuesAre, hv]
   | [], _ :: _, h => by simp [valuesAre] at h
   | _ :: _, [], h => by simp [valuesAre] at h
-  | w :: ws, ty' :: tys, h => by
+  | _ :: _, _ :: _, h => by
     simp only [valuesAre, Bool.and_eq_true, List.cons_append] at h ⊢
     exact ⟨h.1, frame_push hv h.2⟩
 
-/-- The meaning of a call is sound for every callee `ok` admits. -/
-def CallSound (t : Option Width) (sigs : List Sig) (ok : Nat → Bool)
+theorem frame_set {w : World} {v : Value} {ty : Ty} (hv : v.is w ty = true) :
+    ∀ {frame : List Value} {locals : List Ty} {i : Nat}, valuesAre w frame locals = true →
+      locals[i]? = some ty → valuesAre w (frame.set i v) locals = true
+  | [], [], _, _, hi => by simp at hi
+  | [], _ :: _, _, h, _ => by simp [valuesAre] at h
+  | _ :: _, [], _, h, _ => by simp [valuesAre] at h
+  | _ :: _, _ :: _, 0, h, hi => by
+    simp only [valuesAre, Bool.and_eq_true] at h
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+    subst hi
+    simp [valuesAre, hv, h.2]
+  | _ :: _, _ :: _, i + 1, h, hi => by
+    simp only [valuesAre, Bool.and_eq_true, List.set_cons_succ] at h ⊢
+    exact ⟨h.1, frame_set hv h.2 (by simpa using hi)⟩
+
+/-- Every declared record has a layout. -/
+def RecordsLaid (w : World) : Prop :=
+  ∀ r fs, w.records[r]? = some fs → ∃ l, layout w (.record r) = some l
+
+/-- The meaning of a call is sound for every callee `ok` admits: it raises only
+when the callee's signature declares the error. -/
+def CallSound (E : ArithError → Prop) (w : World) (sigs : List Sig) (ok : Nat → Prop)
     (call : Nat → List Value → Fuel → Run Value) : Prop :=
-  ∀ f sig args fuel, ok f = true → sigs[f]? = some sig → valuesAre t args sig.params = true →
-    Sound fuel (fun v => v.is t sig.result = true) (call f args fuel)
+  ∀ f sig args fuel, ok f → sigs[f]? = some sig → valuesAre w args sig.params = true →
+    Sound E sig.throws fuel (fun v => v.is w sig.result = true) (call f args fuel)
+
+/-- A host that runs the scope's bodies. -/
+structure HostSound (E : ArithError → Prop) (S : Scope) (ok : Nat → Prop) (H : Host) : Prop where
+  world : H.world = S.world
+  throws : H.throws = S.throws
+  laid : RecordsLaid S.world
+  call : CallSound E S.world S.sigs ok H.call
 
 mutual
-  theorem eval_sound {t : Option Width} {sigs : List Sig} {locals : List Ty} {ok : Nat → Bool}
-      {call : Nat → List Value → Fuel → Run Value} {frame : List Value}
-      (hc : CallSound t sigs ok call) (hf : valuesAre t frame locals = true) :
-      ∀ (e : TExpr) (ty : Ty) (fuel : Fuel), HasTy t sigs locals e ty → e.callsAll ok = true →
-        Sound fuel (fun v => v.is t ty = true) (eval t call frame e fuel)
-    | .int s n, ty, fuel, h, _ => by
+  theorem eval_sound {E : ArithError → Prop} {S : Scope} {locals : List Ty} {ok : Nat → Prop}
+      {H : Host} {frame : List Value} (hh : HostSound E S ok H)
+      (hf : valuesAre S.world frame locals = true) :
+      ∀ (e : TExpr) (ty : Ty) (fuel : Fuel), HasTy S locals e ty → (∀ f ∈ e.calls, ok f) →
+        (∀ x ∈ e.errors, E x) →
+        Sound E S.throws fuel (fun v => v.is S.world ty = true) (eval H frame e fuel)
+    | .int s n, ty, fuel, h, _, _ => by
       cases h with
       | int hs hn =>
         exact (step_sound fuel).andThen fun _ _ _ => sound_ok (by simp [Value.is, hn])
-    | .bool b, ty, fuel, h, _ => by
+    | .bool b, ty, fuel, h, _, _ => by
       cases h
-      exact (step_sound fuel).andThen fun _ _ _ => sound_ok (bool_is_bool t b)
-    | .slot i, ty, fuel, h, _ => by
+      exact (step_sound fuel).andThen fun _ _ _ => sound_ok (bool_is_bool S.world b)
+    | .slot i, ty, fuel, h, _, _ => by
       cases h with
       | slot hi =>
         obtain ⟨v, hv, hty⟩ := slot_typed hf hi
         refine (step_sound fuel).andThen fun _ _ _ => ?_
         simp only [hv]
         exact sound_ok hty
-    | .neg s e, ty, fuel, h, ho => by
+    | .neg s e, ty, fuel, h, ho, hx => by
+      simp only [TExpr.errors, List.mem_cons, forall_eq_or_imp] at hx
       cases h with
       | neg hs he =>
         refine (step_sound fuel).andThen fun _ fuel _ => ?_
-        refine (eval_sound hc hf e _ fuel he ho).andThen fun v fuel hv => ?_
+        refine (eval_sound hh hf e _ fuel he ho hx.2).andThen fun v fuel hv => ?_
         refine (number_sound fuel hv).andThen fun x fuel _ => ?_
-        simp only [isInteger_iff.mpr hs, ↓reduceIte]
-        exact raised_sound fuel fun n => ScalarTypedErrors.checkedE_in_range
-    | .binary op s a b, ty, fuel, h, ho => by
-      simp only [TExpr.callsAll, Bool.and_eq_true] at ho
+        simp only [hh.world, hh.throws, isInteger_iff.mpr hs, ↓reduceIte]
+        refine settle_sound fuel (fun n => ScalarTypedErrors.checkedE_in_range) fun e he => ?_
+        have := fault_is_listed he
+        simp only [faultsOf, List.mem_singleton] at this
+        exact this ▸ hx.1
+    | .binary op s a b, ty, fuel, h, ho, hx => by
+      simp only [TExpr.calls, TExpr.errors, List.mem_append, or_imp, forall_and] at ho hx
       cases h with
       | binary hs ha hb =>
         refine (step_sound fuel).andThen fun _ fuel _ => ?_
-        refine (eval_sound hc hf a _ fuel ha ho.1).andThen fun v fuel hv => ?_
+        refine (eval_sound hh hf a _ fuel ha ho.1 hx.2.1).andThen fun v fuel hv => ?_
         refine (number_sound fuel hv).andThen fun x fuel _ => ?_
-        refine (eval_sound hc hf b _ fuel hb ho.2).andThen fun w fuel hw => ?_
+        refine (eval_sound hh hf b _ fuel hb ho.2 hx.2.2).andThen fun w fuel hw => ?_
         refine (number_sound fuel hw).andThen fun y fuel _ => ?_
-        simp only [isInteger_iff.mpr hs, ↓reduceIte]
-        exact raised_sound fuel fun n => ScalarTypedErrors.checkedE_in_range
-    | .compare c s a b, ty, fuel, h, ho => by
-      simp only [TExpr.callsAll, Bool.and_eq_true] at ho
+        simp only [hh.world, hh.throws, isInteger_iff.mpr hs, ↓reduceIte]
+        exact settle_sound fuel (fun n => ScalarTypedErrors.checkedE_in_range)
+          fun e he => hx.1 e (fault_is_listed he)
+    | .compare c s a b, ty, fuel, h, ho, hx => by
+      simp only [TExpr.calls, TExpr.errors, List.mem_append, or_imp, forall_and] at ho hx
       cases h with
       | compare hs ha hb =>
         refine (step_sound fuel).andThen fun _ fuel _ => ?_
-        refine (eval_sound hc hf a _ fuel ha ho.1).andThen fun v fuel hv => ?_
+        refine (eval_sound hh hf a _ fuel ha ho.1 hx.1).andThen fun v fuel hv => ?_
         refine (number_sound fuel hv).andThen fun x fuel _ => ?_
-        refine (eval_sound hc hf b _ fuel hb ho.2).andThen fun w fuel hw => ?_
+        refine (eval_sound hh hf b _ fuel hb ho.2 hx.2).andThen fun w fuel hw => ?_
         refine (number_sound fuel hw).andThen fun y fuel _ => ?_
         obtain ⟨r, hr⟩ := compare_total hs x y
         simp only [hr]
-        exact sound_ok (bool_is_bool t r)
-    | .convert src dst e, ty, fuel, h, ho => by
+        exact sound_ok (bool_is_bool S.world r)
+    | .convert src dst e, ty, fuel, h, ho, hx => by
+      simp only [TExpr.errors, List.mem_cons, forall_eq_or_imp] at hx
       cases h with
       | convert hs hd he =>
         refine (step_sound fuel).andThen fun _ fuel _ => ?_
-        refine (eval_sound hc hf e _ fuel he ho).andThen fun v fuel hv => ?_
-        refine (number_sound fuel hv).andThen fun x fuel hx => ?_
-        simp only [isInteger_iff.mpr hs, isInteger_iff.mpr hd, Bool.and_self, ↓reduceIte]
-        refine raised_sound fuel fun n hn => ?_
-        unfold convertE at hn
-        split at hn
-        · rename_i w hw
-          cases hn
-          exact (ScalarTypes.convert_value hw).2
-        · contradiction
-    | .call f args, ty, fuel, h, ho => by
-      simp only [TExpr.callsAll, Bool.and_eq_true] at ho
+        refine (eval_sound hh hf e _ fuel he ho hx.2).andThen fun v fuel hv => ?_
+        refine (number_sound fuel hv).andThen fun x fuel _ => ?_
+        simp only [hh.world, hh.throws, isInteger_iff.mpr hs, isInteger_iff.mpr hd, Bool.and_self,
+          ↓reduceIte]
+        refine settle_sound fuel (fun n hn => ?_) fun e he => ?_
+        · unfold convertE at hn
+          split at hn
+          · rename_i w hw
+            cases hn
+            exact (ScalarTypes.convert_value hw).2
+          · contradiction
+        · exact ScalarTypedErrors.convertE_raises_out_of_range he ▸ hx.1
+    | .call f args, ty, fuel, h, ho, hx => by
+      simp only [TExpr.calls, List.mem_cons, forall_eq_or_imp] at ho
       cases h with
-      | call hsig ha =>
+      | call hsig hn ha =>
         refine (step_sound fuel).andThen fun _ fuel _ => ?_
-        refine (evalArgs_sound hc hf args _ fuel ha ho.2).andThen fun vs fuel hvs => ?_
-        exact hc f _ vs fuel ho.1 hsig hvs
-  theorem evalArgs_sound {t : Option Width} {sigs : List Sig} {locals : List Ty} {ok : Nat → Bool}
-      {call : Nat → List Value → Fuel → Run Value} {frame : List Value}
-      (hc : CallSound t sigs ok call) (hf : valuesAre t frame locals = true) :
-      ∀ (args : TArgs) (tys : List Ty) (fuel : Fuel), HasTys t sigs locals args tys →
-        args.callsAll ok = true →
-        Sound fuel (fun vs => valuesAre t vs tys = true) (evalArgs t call frame args fuel)
-    | .nil, tys, fuel, h, _ => by
+        refine (evalArgs_sound hh hf args _ fuel ha ho.2 hx).andThen fun vs fuel hvs => ?_
+        have hr := hh.call f _ vs fuel ho.1 hsig hvs
+        rw [hn] at hr
+        exact confined_sound hr rfl
+    | .propagate f args, ty, fuel, h, ho, hx => by
+      simp only [TExpr.calls, List.mem_cons, forall_eq_or_imp] at ho
+      cases h with
+      | propagate hsig hc hs ha =>
+        refine (step_sound fuel).andThen fun _ fuel _ => ?_
+        refine (evalArgs_sound hh hf args _ fuel ha ho.2 hx).andThen fun vs fuel hvs => ?_
+        have hr := hh.call f _ vs fuel ho.1 hsig hvs
+        rw [hc] at hr
+        rw [hs]
+        exact hr
+    | .construct r args, ty, fuel, h, ho, hx => by
+      cases h with
+      | construct hr ha =>
+        refine (step_sound fuel).andThen fun _ fuel _ => ?_
+        refine (evalArgs_sound hh hf args _ fuel ha ho hx).andThen fun vs fuel hvs => ?_
+        obtain ⟨l, hl⟩ := hh.laid r _ hr
+        obtain ⟨fs, hfs, hleaves⟩ := record_layout hl
+        rw [hr] at hfs
+        cases hfs
+        obtain ⟨ns, hns, hfit⟩ := construct_typed hvs hleaves
+        simp only [hh.world, hr, hns, hvs, ↓reduceIte]
+        exact sound_ok (by simp [Value.is, hl, hfit])
+    | .field r path e, ty, fuel, h, ho, hx => by
+      cases h with
+      | field hp he =>
+        refine (step_sound fuel).andThen fun _ fuel _ => ?_
+        refine (eval_sound hh hf e _ fuel he ho hx).andThen fun v fuel hv => ?_
+        obtain ⟨ns, l, rfl, hl, hfit⟩ := record_is hv
+        obtain ⟨v, hx, hty⟩ := extract_typed hp hl hfit
+        simp only [hh.world, hp, ↓reduceIte, hx]
+        exact sound_ok hty
+  theorem evalArgs_sound {E : ArithError → Prop} {S : Scope} {locals : List Ty} {ok : Nat → Prop}
+      {H : Host} {frame : List Value} (hh : HostSound E S ok H)
+      (hf : valuesAre S.world frame locals = true) :
+      ∀ (args : TArgs) (tys : List Ty) (fuel : Fuel), HasTys S locals args tys →
+        (∀ f ∈ args.calls, ok f) → (∀ x ∈ args.errors, E x) →
+        Sound E S.throws fuel (fun vs => valuesAre S.world vs tys = true)
+          (evalArgs H frame args fuel)
+    | .nil, tys, fuel, h, _, _ => by
       cases h
       exact sound_ok (by simp [valuesAre])
-    | .cons e rest, tys, fuel, h, ho => by
-      simp only [TArgs.callsAll, Bool.and_eq_true] at ho
+    | .cons e rest, tys, fuel, h, ho, hx => by
+      simp only [TArgs.calls, TArgs.errors, List.mem_append, or_imp, forall_and] at ho hx
       cases h with
       | cons he hr =>
-        refine (eval_sound hc hf e _ fuel he ho.1).andThen fun v fuel hv => ?_
-        refine (evalArgs_sound hc hf rest _ fuel hr ho.2).andThen fun vs fuel hvs => ?_
+        refine (eval_sound hh hf e _ fuel he ho.1 hx.1).andThen fun v fuel hv => ?_
+        refine (evalArgs_sound hh hf rest _ fuel hr ho.2 hx.2).andThen fun vs fuel hvs => ?_
         exact sound_ok (by simp [valuesAre, hv, hvs])
 end
 
-theorem runBody_sound {t : Option Width} {sigs : List Sig} {ok : Nat → Bool}
-    {call : Nat → List Value → Fuel → Run Value} {result : Ty} (hc : CallSound t sigs ok call)
-    {locals : List Ty} {body : List TStmt} {returned : Option TExpr}
-    (h : BodyTyped t sigs result locals body returned) :
-    ∀ (frame : List Value) (fuel : Fuel), valuesAre t frame locals = true →
-      body.all (·.callsAll ok) = true → returnedCallsAll ok returned = true →
-      Sound fuel (fun v => v.is t result = true) (runBody t call returned frame body fuel) := by
+theorem runStmts_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop} {H : Host}
+    (hh : HostSound E S ok H) {locals after : List Ty} {body : List TStmt}
+    (h : StmtsTyped S locals body after) :
+    ∀ (frame : List Value) (fuel : Fuel), valuesAre S.world frame locals = true →
+      (∀ f ∈ stmtCalls body, ok f) → (∀ x ∈ stmtErrors body, E x) →
+      (body.any (·.writes) = true → H.mayWrite = true) →
+      Sound E S.throws fuel (fun frame => valuesAre S.world frame after = true)
+        (runStmts H frame body fuel) := by
   induction h with
-  | done hr =>
-    intro frame fuel _ _ _
-    subst hr
-    exact sound_ok (by simp [Value.is])
-  | value he =>
-    intro frame fuel hf _ ho
-    exact eval_sound hc hf _ _ fuel he ho
-  | bind he _ ih =>
-    intro frame fuel hf ho hr
-    simp only [List.all_cons, Bool.and_eq_true] at ho
-    refine (eval_sound hc hf _ _ fuel he ho.1).andThen fun v fuel hv => ?_
-    have hu : v ≠ .unit := by intro hu; simp [hu, Value.is] at hv
-    simp only [hu, ↓reduceIte]
-    exact ih _ fuel (frame_push hv hf) ho.2 hr
+  | nil => intro frame fuel hf _ _ _; exact sound_ok hf
+  | bind hu he _ ih =>
+    intro frame fuel hf ho hx hw
+    simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
+      TStmt.expr] at ho hx
+    simp only [List.any_cons, TStmt.writes, Bool.false_or] at hw
+    refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
+      ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun v fuel hv => ?_)
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 hw
+    have hn : v ≠ .unit := by
+      rintro rfl
+      revert hv hu
+      cases ‹Ty› <;> simp [Value.is]
+    simp only [hn, ↓reduceIte]
+    exact sound_ok (frame_push hv hf)
   | discard he _ ih =>
-    intro frame fuel hf ho hr
-    simp only [List.all_cons, Bool.and_eq_true] at ho
-    exact (eval_sound hc hf _ _ fuel he ho.1).andThen fun _ fuel _ => ih _ fuel hf ho.2 hr
+    intro frame fuel hf ho hx hw
+    simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
+      TStmt.expr] at ho hx
+    simp only [List.any_cons, TStmt.writes, Bool.false_or] at hw
+    exact Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
+      ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun _ fuel _ => sound_ok hf)
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 hw
+  | write hi hp he _ ih =>
+    intro frame fuel hf ho hx hw
+    simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
+      TStmt.expr] at ho hx
+    simp only [List.any_cons, TStmt.writes, Bool.true_or, forall_const] at hw
+    refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
+      ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun v fuel hv => ?_)
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 fun _ => hw
+    obtain ⟨n, rfl, hn⟩ := scalar_is hv
+    obtain ⟨v, hslot, hv⟩ := slot_typed hf hi
+    obtain ⟨ns, _, rfl, _, _⟩ := record_is hv
+    obtain ⟨hlt, hv⟩ := write_typed hp hv hn
+    simp only [hw, ↓reduceIte, writeField, hslot, hh.world, hp, hlt, and_self]
+    exact sound_ok (frame_set hv hf hi)
 
-/-- An invocation of a typed program is sound whenever the frames allowed cover
-the callee's longest call chain. -/
-theorem invoke_sound {t : Option Width} {tp : List TFunction} (hp : ProgramTyped t tp) :
-    ∀ d n, n ≤ d → CallSound t (tp.map (·.sig)) (depthOk tp n) (invoke t tp d) := by
+theorem runBlock_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop} {H : Host}
+    (hh : HostSound E S ok H) {result : Ty} {locals : List Ty} {errors : Nat} {b : TBlock}
+    (h : BlockTyped S result locals errors b) :
+    ∀ (frame : List Value) (bound : List ArithError) (fuel : Fuel),
+      valuesAre S.world frame locals = true → bound.length = errors → (∀ e ∈ bound, E e) →
+      (∀ f ∈ b.calls, ok f) → (∀ x ∈ b.errors, E x) → (b.writes = true → H.mayWrite = true) →
+      Sound E S.throws fuel (fun v => v.is S.world result = true)
+        (runBlock H b frame bound fuel) := by
+  induction h with
+  | unit hb hr =>
+    intro frame bound fuel hf _ _ ho hx hw
+    subst hr
+    exact (runStmts_sound hh hb frame fuel hf ho hx hw).andThen fun _ _ _ =>
+      sound_ok (by simp [Value.is])
+  | value hb he =>
+    intro frame bound fuel hf _ _ ho hx hw
+    simp only [TBlock.calls, TBlock.errors, List.mem_append, or_imp, forall_and] at ho hx
+    exact (runStmts_sound hh hb frame fuel hf ho.1 hx.1 hw).andThen fun _ fuel hf =>
+      eval_sound hh hf _ _ fuel he ho.2 hx.2
+  | variant hb ht =>
+    intro frame bound fuel hf _ _ ho hx hw
+    simp only [TBlock.errors, List.mem_cons, forall_eq_or_imp] at hx
+    exact (runStmts_sound hh hb frame fuel hf ho hx.2 hw).andThen fun _ _ _ => ⟨ht, hx.1, id⟩
+  | @bound _ _ _ _ i hb ht hi =>
+    intro frame bound fuel hf hl hbound ho hx hw
+    refine (runStmts_sound hh hb frame fuel hf ho hx hw).andThen fun _ _ _ => ?_
+    have hlt : i < bound.length := by omega
+    simp only [List.getElem?_eq_getElem hlt]
+    exact ⟨ht, hbound _ (List.getElem_mem hlt), id⟩
+  | @handle _ _ _ _ f _ _ _ sig _ hb hsig hc hs ha _ _ ihok iherr =>
+    intro frame bound fuel hf hl hbound ho hx hw
+    simp only [TBlock.calls, TBlock.errors, List.mem_append, List.mem_cons, or_imp, forall_and,
+      forall_eq] at ho hx
+    simp only [TBlock.writes, Bool.or_eq_true, or_imp] at hw
+    refine (runStmts_sound hh hb frame fuel hf ho.1 hx.1 hw.1).andThen fun frame fuel hf => ?_
+    refine (evalArgs_sound hh hf _ _ fuel ha ho.2.1.2 hx.2.1).andThen fun vs fuel hvs => ?_
+    have hr := hh.call f sig vs fuel ho.2.1.1 hsig hvs
+    revert hr
+    match H.call f vs fuel with
+    | .ok (v, rest) =>
+      rintro ⟨hv, hrest⟩
+      rw [hs] at hv
+      obtain ⟨n, rfl, hn⟩ := scalar_is hv
+      exact (ihok (frame ++ [_]) bound rest (frame_push hv hf) hl hbound ho.2.2.1 hx.2.2.1
+        hw.2.1).after hrest
+    | .error (.raised e rest) =>
+      rintro ⟨_, he, hrest⟩
+      refine (iherr frame (bound ++ [e]) rest hf (by simp [hl]) ?_ ho.2.2.2 hx.2.2.2
+        hw.2.2).after hrest
+      intro x hx
+      rcases List.mem_append.mp hx with hx | hx
+      · exact hbound x hx
+      · exact List.mem_singleton.mp hx ▸ he
+    | .error (.fault _) => exact fun h => h
+    | .error .steps => exact fun h => h
+    | .error .calls => exact fun h => h
+    | .error .depth => exact fun h => h
+    | .error .stuck => exact fun h => h
+
+/-- What the derived `mut` row guarantees, for some set `D` of functions: a
+function that writes is in it, a caller of a member is, and a function whose row
+forbids `mut` is not. -/
+def MutDerived (tp : List TFunction) (D : Nat → Bool) : Prop :=
+  ∀ f tf, tp[f]? = some tf → (tf.body.writes = true → D f = true) ∧
+    (∀ g ∈ tf.body.calls, D g = true → D f = true) ∧ (D f = true → tf.row.permitsMut = true)
+
+theorem mutOk_sound {tp : List TFunction} (h : mutOk tp = true) : ∃ D, MutDerived tp D := by
+  simp only [mutOk, Bool.or_eq_true, Bool.not_eq_true'] at h
+  rcases h with h | h
+  · refine ⟨fun _ => false, fun f tf hf => ⟨fun hw => ?_, by simp, by simp⟩⟩
+    have := List.any_eq_false.mp h tf (List.mem_of_getElem? hf)
+    exact absurd hw this
+  · refine ⟨derivesMut tp, fun f tf hf => ?_⟩
+    have hlt := (List.getElem?_eq_some_iff.mp hf).1
+    have h := List.all_eq_true.mp h f (List.mem_range.mpr hlt)
+    simp only [hf, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨hw, hc, hr⟩ := h
+    refine ⟨fun h => by simpa [h] using hw, fun g hg hd => ?_, fun hd => ?_⟩
+    · exact ScalarCallRecursion.closedCheck_sound _ _ hc (f, g) (List.mem_map.mpr ⟨g, hg, rfl⟩) hd
+    · simpa [ScalarCallsFieldWrite.mutRowAdmitted, hd, Row.permitsMut] using hr
+
+/-- An invocation of a typed program is sound at every nesting. Where a caller
+forbids a field write, only a function outside `D` is called. -/
+theorem invoke_sound {w : World} {tp : List TFunction} {D : Nat → Bool} (hp : ProgramTyped w tp)
+    (hl : RecordsLaid w) (hd : MutDerived tp D) :
+    ∀ d may, CallSound (· ∈ programErrors tp) w (tp.map (·.sig))
+      (fun f => may = true ∨ D f = false) (invoke w tp d may) := by
+  intro d
+  induction d with
+  | zero => intro may f sig args fuel _ _ _; exact trivial
+  | succ d ih =>
+    intro may f sig args fuel ho hsig hargs
+    refine (call_sound f fuel).andThen fun _ fuel _ => ?_
+    simp only [List.getElem?_map, Option.map_eq_some_iff] at hsig
+    obtain ⟨tf, htf, rfl⟩ := hsig
+    obtain ⟨hw, hcalls, hrow⟩ := hd f tf htf
+    have out : (may && tf.row.permitsMut) = false → D f = false := by
+      intro h
+      rcases ho with ho | ho
+      · cases hf : D f with
+        | false => rfl
+        | true => simp [ho, hrow hf] at h
+      · exact ho
+    simp only [htf, hargs, ↓reduceIte]
+    refine confined_self (runBlock_sound ⟨rfl, rfl, hl, ih _⟩ (hp f tf htf) args [] fuel hargs rfl
+      (by simp) (fun g hg => ?_) (fun e he => ?_) fun h => ?_)
+    · cases hm : may && tf.row.permitsMut with
+      | true => exact .inl rfl
+      | false =>
+        refine .inr ?_
+        cases hg' : D g with
+        | false => rfl
+        | true => exact absurd (hcalls g hg hg') (by simp [out hm])
+    · exact List.mem_flatMap.mpr ⟨tf, List.mem_of_getElem? htf, he⟩
+    · cases hm : may && tf.row.permitsMut with
+      | true => rfl
+      | false => exact absurd (hw h) (by simp [out hm])
+
+/-! ## The nesting bound -/
+
+/-- The run did not end at the nesting bound. -/
+def NoDepth {α : Type} (r : Run α) : Prop := r ≠ .error .depth
+
+theorem NoDepth.andThen {α β : Type} {r : Run α} {k : α → Fuel → Run β} (hr : NoDepth r)
+    (hk : ∀ a rest, r = .ok (a, rest) → NoDepth (k a rest)) : NoDepth (andThen r k) := by
+  match r, hr with
+  | .ok (a, rest), _ => exact hk a rest rfl
+  | .error stop, h => intro he; exact h (by cases he; rfl)
+
+theorem noDepth_ok {α : Type} (x : α × Fuel) : NoDepth (.ok x : Run α) := by simp [NoDepth]
+
+theorem noDepth_step (fuel : Fuel) : NoDepth fuel.step := by
+  unfold Fuel.step NoDepth; split <;> (try split) <;> simp
+
+theorem noDepth_call (f : Nat) (fuel : Fuel) : NoDepth (fuel.call f) := by
+  unfold Fuel.call NoDepth; split <;> (try split) <;> simp
+
+theorem noDepth_number (s : Scalar) (v : Value) (fuel : Fuel) : NoDepth (number s v fuel) := by
+  unfold number NoDepth; split <;> (try split) <;> simp
+
+theorem noDepth_settle (throws : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) :
+    NoDepth (settle throws s r fuel) := by
+  unfold settle NoDepth; split <;> (try split) <;> simp
+
+theorem noDepth_confined {throws : Bool} {r : Run Value} (h : NoDepth r) :
+    NoDepth (confined throws r) := by
+  unfold confined
+  split
+  · unfold NoDepth; split <;> simp
+  · exact h
+
+mutual
+  /-- Every call `e` makes in this frame is one `ok` admits, for whatever values
+  its arguments have. -/
+  def TExpr.Safe (H : Host) (frame : List Value) (ok : Nat → List Value → Prop) : TExpr → Prop
+    | .int _ _ => True
+    | .bool _ => True
+    | .slot _ => True
+    | .neg _ e => e.Safe H frame ok
+    | .binary _ _ a b => a.Safe H frame ok ∧ b.Safe H frame ok
+    | .compare _ _ a b => a.Safe H frame ok ∧ b.Safe H frame ok
+    | .convert _ _ e => e.Safe H frame ok
+    | .call f args => args.Safe H frame ok ∧
+        ∀ vs fuel rest, evalArgs H frame args fuel = .ok (vs, rest) → ok f vs
+    | .propagate f args => args.Safe H frame ok ∧
+        ∀ vs fuel rest, evalArgs H frame args fuel = .ok (vs, rest) → ok f vs
+    | .construct _ args => args.Safe H frame ok
+    | .field _ _ e => e.Safe H frame ok
+  def TArgs.Safe (H : Host) (frame : List Value) (ok : Nat → List Value → Prop) : TArgs → Prop
+    | .nil => True
+    | .cons e rest => e.Safe H frame ok ∧ rest.Safe H frame ok
+end
+
+mutual
+  theorem safe_of_calls {H : Host} {frame : List Value} {ok : Nat → List Value → Prop} :
+      ∀ (e : TExpr), (∀ f ∈ e.calls, ∀ vs, ok f vs) → e.Safe H frame ok
+    | .int _ _, _ => trivial
+    | .bool _, _ => trivial
+    | .slot _, _ => trivial
+    | .neg _ e, h => safe_of_calls e h
+    | .binary _ _ a b, h => by
+      simp only [TExpr.calls, List.mem_append, or_imp, forall_and] at h
+      exact ⟨safe_of_calls a h.1, safe_of_calls b h.2⟩
+    | .compare _ _ a b, h => by
+      simp only [TExpr.calls, List.mem_append, or_imp, forall_and] at h
+      exact ⟨safe_of_calls a h.1, safe_of_calls b h.2⟩
+    | .convert _ _ e, h => safe_of_calls e h
+    | .call f args, h => by
+      simp only [TExpr.calls, List.mem_cons, forall_eq_or_imp] at h
+      exact ⟨safe_args_of_calls args h.2, fun vs _ _ _ => h.1 vs⟩
+    | .propagate f args, h => by
+      simp only [TExpr.calls, List.mem_cons, forall_eq_or_imp] at h
+      exact ⟨safe_args_of_calls args h.2, fun vs _ _ _ => h.1 vs⟩
+    | .construct _ args, h => safe_args_of_calls args h
+    | .field _ _ e, h => safe_of_calls e h
+  theorem safe_args_of_calls {H : Host} {frame : List Value} {ok : Nat → List Value → Prop} :
+      ∀ (args : TArgs), (∀ f ∈ args.calls, ∀ vs, ok f vs) → args.Safe H frame ok
+    | .nil, _ => trivial
+    | .cons e rest, h => by
+      simp only [TArgs.calls, List.mem_append, or_imp, forall_and] at h
+      exact ⟨safe_of_calls e h.1, safe_args_of_calls rest h.2⟩
+end
+
+/-- The calls `ok` admits end above the nesting bound. -/
+def CallNoDepth (H : Host) (ok : Nat → List Value → Prop) : Prop :=
+  ∀ f vs fuel, ok f vs → NoDepth (H.call f vs fuel)
+
+mutual
+  theorem eval_noDepth {H : Host} {frame : List Value} {ok : Nat → List Value → Prop}
+      (hc : CallNoDepth H ok) :
+      ∀ (e : TExpr) (fuel : Fuel), e.Safe H frame ok → NoDepth (eval H frame e fuel)
+    | .int _ _, fuel, _ => (noDepth_step fuel).andThen fun _ _ _ => noDepth_ok _
+    | .bool _, fuel, _ => (noDepth_step fuel).andThen fun _ _ _ => noDepth_ok _
+    | .slot _, fuel, _ => (noDepth_step fuel).andThen fun _ _ _ => by
+      split
+      · exact noDepth_ok _
+      · simp [NoDepth]
+    | .neg _ e, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (eval_noDepth hc e fuel h).andThen fun _ _ _ => (noDepth_number _ _ _).andThen fun _ _ _ => by
+        split
+        · exact noDepth_settle _ _ _ _
+        · simp [NoDepth]
+    | .binary _ _ a b, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (eval_noDepth hc a fuel h.1).andThen fun _ _ _ => (noDepth_number _ _ _).andThen fun _ fuel _ =>
+        (eval_noDepth hc b fuel h.2).andThen fun _ _ _ =>
+          (noDepth_number _ _ _).andThen fun _ _ _ => by
+            split
+            · exact noDepth_settle _ _ _ _
+            · simp [NoDepth]
+    | .compare _ _ a b, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (eval_noDepth hc a fuel h.1).andThen fun _ _ _ => (noDepth_number _ _ _).andThen fun _ fuel _ =>
+        (eval_noDepth hc b fuel h.2).andThen fun _ _ _ =>
+          (noDepth_number _ _ _).andThen fun _ _ _ => by
+            split
+            · exact noDepth_ok _
+            · simp [NoDepth]
+    | .convert _ _ e, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (eval_noDepth hc e fuel h).andThen fun _ _ _ => (noDepth_number _ _ _).andThen fun _ _ _ => by
+        split
+        · exact noDepth_settle _ _ _ _
+        · simp [NoDepth]
+    | .call _ args, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (evalArgs_noDepth hc args fuel h.1).andThen fun vs _ hr =>
+        noDepth_confined (hc _ vs _ (h.2 vs _ _ hr))
+    | .propagate _ args, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (evalArgs_noDepth hc args fuel h.1).andThen fun vs _ hr => hc _ vs _ (h.2 vs _ _ hr)
+    | .construct _ args, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (evalArgs_noDepth hc args fuel h).andThen fun _ _ _ => by
+        split
+        · split
+          · exact noDepth_ok _
+          · simp [NoDepth]
+        · simp [NoDepth]
+    | .field _ _ e, fuel, h => (noDepth_step fuel).andThen fun _ fuel _ =>
+      (eval_noDepth hc e fuel h).andThen fun _ _ _ => by
+        split
+        · split
+          · split
+            · exact noDepth_ok _
+            · simp [NoDepth]
+          · simp [NoDepth]
+        · simp [NoDepth]
+  theorem evalArgs_noDepth {H : Host} {frame : List Value} {ok : Nat → List Value → Prop}
+      (hc : CallNoDepth H ok) :
+      ∀ (args : TArgs) (fuel : Fuel), args.Safe H frame ok → NoDepth (evalArgs H frame args fuel)
+    | .nil, _, _ => noDepth_ok _
+    | .cons e rest, fuel, h => (eval_noDepth hc e fuel h.1).andThen fun _ fuel _ =>
+      (evalArgs_noDepth hc rest fuel h.2).andThen fun _ _ _ => noDepth_ok _
+end
+
+theorem runStmt_noDepth {H : Host} {frame : List Value} {ok : Nat → List Value → Prop}
+    (hc : CallNoDepth H ok) (s : TStmt) (fuel : Fuel) (h : s.expr.Safe H frame ok) :
+    NoDepth (runStmt H frame s fuel) := by
+  cases s with
+  | bind e =>
+    refine (eval_noDepth hc e fuel h).andThen fun _ _ _ => ?_
+    split
+    · simp [NoDepth]
+    · exact noDepth_ok _
+  | discard e => exact (eval_noDepth hc e fuel h).andThen fun _ _ _ => noDepth_ok _
+  | write i path e =>
+    refine (eval_noDepth hc e fuel h).andThen fun _ _ _ => ?_
+    split
+    · split
+      · exact noDepth_ok _
+      · simp [NoDepth]
+    · simp [NoDepth]
+
+theorem runStmts_noDepth {H : Host} {ok : Nat → List Value → Prop} (hc : CallNoDepth H ok) :
+    ∀ (body : List TStmt) (frame : List Value) (fuel : Fuel),
+      (∀ f ∈ stmtCalls body, ∀ vs, ok f vs) → NoDepth (runStmts H frame body fuel)
+  | [], _, _, _ => noDepth_ok _
+  | s :: rest, frame, fuel, h => by
+    simp only [stmtCalls, List.flatMap_cons, List.mem_append, or_imp, forall_and] at h
+    exact (runStmt_noDepth hc s fuel (safe_of_calls _ h.1)).andThen fun frame fuel _ =>
+      runStmts_noDepth hc rest frame fuel h.2
+
+/-- The branch a `match` takes keeps clear of the bound when both arms do. -/
+theorem noDepth_handle {r : Run Value} {onOk : Scalar → Int → Fuel → Run Value}
+    {onErr : ArithError → Fuel → Run Value} (hr : NoDepth r)
+    (hok : ∀ s n fuel, r = .ok (.scalar s n, fuel) → NoDepth (onOk s n fuel))
+    (herr : ∀ e fuel, r = .error (.raised e fuel) → NoDepth (onErr e fuel)) :
+    NoDepth (match (motive := Run Value → Run Value) r with
+      | .ok (.scalar s n, fuel) => onOk s n fuel
+      | .ok (_, _) => .error .stuck
+      | .error (.raised e fuel) => onErr e fuel
+      | .error stop => .error stop) := by
+  split
+  · exact hok _ _ _ rfl
+  · simp [NoDepth]
+  · exact herr _ _ rfl
+  · intro he; cases he; exact hr rfl
+
+theorem runBlock_noDepth {H : Host} {ok : Nat → List Value → Prop} (hc : CallNoDepth H ok) :
+    ∀ (b : TBlock) (frame : List Value) (errors : List ArithError) (fuel : Fuel),
+      (∀ f ∈ b.calls, ∀ vs, ok f vs) → NoDepth (runBlock H b frame errors fuel)
+  | .ret body none, frame, _, fuel, h =>
+    (runStmts_noDepth hc body frame fuel h).andThen fun _ _ _ => noDepth_ok _
+  | .ret body (some e), frame, _, fuel, h => by
+    simp only [TBlock.calls, List.mem_append, or_imp, forall_and] at h
+    exact (runStmts_noDepth hc body frame fuel h.1).andThen fun _ fuel _ =>
+      eval_noDepth hc e fuel (safe_of_calls e h.2)
+  | .raise body r, frame, _, fuel, h => by
+    refine (runStmts_noDepth hc body frame fuel h).andThen fun _ _ _ => ?_
+    split
+    · simp [NoDepth]
+    · split <;> simp [NoDepth]
+  | .handle body f args ok' err, frame, errors, fuel, h => by
+    simp only [TBlock.calls, List.mem_append, List.mem_cons, or_imp, forall_and, forall_eq] at h
+    refine (runStmts_noDepth hc body frame fuel h.1).andThen fun frame fuel _ => ?_
+    refine (evalArgs_noDepth hc args fuel (safe_args_of_calls args h.2.1.2)).andThen
+      fun vs fuel _ => ?_
+    exact noDepth_handle (hc f vs fuel (h.2.1.1 vs))
+      (fun _ _ _ _ => runBlock_noDepth hc ok' _ _ _ h.2.2.1)
+      (fun _ _ _ => runBlock_noDepth hc err _ _ _ h.2.2.2)
+
+/-- A function whose call chains are short enough never reaches the bound. -/
+theorem invoke_noDepth {w : World} {tp : List TFunction} :
+    ∀ d n may f args fuel, n ≤ d → depthOk tp n f = true →
+      NoDepth (invoke w tp d may f args fuel) := by
   intro d
   induction d with
   | zero =>
-    intro n hn f sig args fuel ho _ _
+    intro n _ f _ _ hn ho
     obtain rfl : n = 0 := by omega
     simp [depthOk] at ho
   | succ d ih =>
-    intro n hn f sig args fuel ho hsig hargs
+    intro n may f args fuel hn ho
     cases n with
     | zero => simp [depthOk] at ho
     | succ m =>
-      refine (call_sound fuel).andThen fun _ fuel _ => ?_
+      refine (noDepth_call f fuel).andThen fun _ fuel _ => ?_
       simp only [depthOk] at ho
-      cases htf : tp[f]? with
-      | none => simp [htf] at ho
-      | some tf =>
-        simp only [htf, Bool.and_eq_true] at ho
-        simp only [List.getElem?_map, htf, Option.map_some, Option.some.injEq] at hsig
-        subst hsig
-        simp only [hargs, ↓reduceIte]
-        exact runBody_sound (ih m (by omega)) (hp f tf htf) args fuel hargs ho.1 ho.2
+      split at ho
+      · contradiction
+      · rename_i tf htf
+        split
+        · refine noDepth_confined (runBlock_noDepth (ok := fun g _ => depthOk tp m g = true)
+            (fun g vs fuel hg => ih m _ g vs fuel (by omega) hg) tf.body args [] fuel ?_)
+          exact fun g hg _ => List.all_eq_true.mp ho g hg
+        · simp [NoDepth]
 
 /-! ## Soundness of the checker -/
 
@@ -829,6 +2030,7 @@ theorem integerAt_some {t : Option Width} {ty : Ty} {s : Scalar} (h : integerAt 
     ty = .scalar s ∧ Integer t s := by
   cases ty with
   | unit => simp [integerAt] at h
+  | record _ => simp [integerAt] at h
   | scalar s' =>
     simp only [integerAt] at h
     split at h
@@ -842,18 +2044,43 @@ theorem comparedAt_some {c : Cmp} {x y : Option Ty} {s : Scalar} (h : comparedAt
   simp only [comparedAt, Option.bind_eq_some_iff] at h
   obtain ⟨ty, _, h⟩ := h
   split at h
-  · contradiction
   · split at h
     · contradiction
     · rename_i hn
       cases h
       intro hs
       simpa [hs] using hn
+  · contradiction
+
+theorem fieldPath_some {w : World} {r : Nat} {path : List Nat} {x : Nat × Ty}
+    (h : fieldPath w r path = some x) : locate w (.record r) path = some x := by
+  unfold fieldPath at h
+  split at h
+  · contradiction
+  · exact h
+
+/-- The values put in declared order have the declared types. -/
+theorem inOrder_typed {S : Scope} {locals : List Ty} {values : List (Nat × Ty × TExpr)}
+    (hv : ∀ x ∈ values, HasTy S locals x.2.2 x.2.1) :
+    ∀ (fs : Record) (args : TArgs), inOrder values fs = some args →
+      HasTys S locals args (fs.map (·.2))
+  | [], args, h => by
+    simp only [inOrder, Option.some.injEq] at h
+    subst h
+    exact .nil
+  | f :: fs, args, h => by
+    simp only [inOrder, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨x, hx, rest, hrest, rfl⟩ := h
+    have hp := List.find?_some hx
+    simp only [decide_eq_true_eq] at hp
+    have hx := hv x (List.mem_of_find?_eq_some hx)
+    rw [hp.2] at hx
+    exact .cons hx (inOrder_typed hv fs rest hrest)
 
 mutual
-  theorem elabExpr_sound {t : Option Width} {sigs : List Sig} {locals : List Ty} :
-      ∀ (e : Expr) (want : Ty) (x : TExpr × Option Int), elabExpr t sigs locals e want = some x →
-        HasTy t sigs locals x.1 want
+  theorem elabExpr_sound {S : Scope} {locals : List Ty} :
+      ∀ (e : Expr) (want : Ty) (x : TExpr × Option Int), elabExpr S locals e want = some x →
+        HasTy S locals x.1 want
     | .int n, want, x, h => by
       simp only [elabExpr, Option.bind_eq_some_iff] at h
       obtain ⟨s, hs, h⟩ := h
@@ -918,12 +2145,50 @@ mutual
         · rename_i hr
           simp only [Option.map_eq_some_iff] at h
           obtain ⟨xs, hxs, rfl⟩ := h
-          subst hr
-          exact .call hsig (elabArgs_sound args _ xs hxs)
+          obtain ⟨rfl, hn⟩ := hr
+          exact .call hsig hn (elabArgs_sound args _ xs hxs)
         · contradiction
-  theorem elabArgs_sound {t : Option Width} {sigs : List Sig} {locals : List Ty} :
-      ∀ (args : Args) (tys : List Ty) (xs : TArgs), elabArgs t sigs locals args tys = some xs →
-        HasTys t sigs locals xs tys
+    | .propagate f args, want, x, h => by
+      simp only [elabExpr] at h
+      split at h
+      · contradiction
+      · rename_i sig hsig
+        split at h
+        · rename_i hr
+          simp only [Option.map_eq_some_iff] at h
+          obtain ⟨xs, hxs, rfl⟩ := h
+          obtain ⟨rfl, hc, ho⟩ := hr
+          exact .propagate hsig hc ho (elabArgs_sound args _ xs hxs)
+        · contradiction
+    | .construct r fields, want, x, h => by
+      simp only [elabExpr] at h
+      split at h
+      · rename_i hw
+        subst hw
+        simp only [Option.bind_eq_some_iff] at h
+        obtain ⟨fs, hfs, values, hv, h⟩ := h
+        split at h
+        · simp only [Option.map_eq_some_iff] at h
+          obtain ⟨xs, hxs, rfl⟩ := h
+          exact .construct hfs (inOrder_typed (elabFields_sound fs fields values hv) fs xs hxs)
+        · contradiction
+      · contradiction
+    | .field e path, want, x, h => by
+      simp only [elabExpr] at h
+      split at h
+      · simp only [Option.bind_eq_some_iff] at h
+        obtain ⟨⟨start, ty⟩, hp, h⟩ := h
+        split at h
+        · rename_i ht
+          simp only [Option.map_eq_some_iff] at h
+          obtain ⟨y, hy, rfl⟩ := h
+          subst ht
+          exact .field (fieldPath_some hp) (elabExpr_sound e _ y hy)
+        · contradiction
+      · contradiction
+  theorem elabArgs_sound {S : Scope} {locals : List Ty} :
+      ∀ (args : Args) (tys : List Ty) (xs : TArgs), elabArgs S locals args tys = some xs →
+        HasTys S locals xs tys
     | .nil, [], xs, h => by
       simp only [elabArgs, Option.some.injEq] at h
       subst h
@@ -938,62 +2203,133 @@ mutual
         obtain ⟨y, hy, ys, hys, rfl⟩ := h
         exact .cons (elabExpr_sound e _ y hy) (elabArgs_sound rest _ ys hys)
       · contradiction
+  theorem elabFields_sound {S : Scope} {locals : List Ty} (fs : Record) :
+      ∀ (fields : Fields) (values : List (Nat × Ty × TExpr)),
+        elabFields S locals fs fields = some values →
+        ∀ x ∈ values, HasTy S locals x.2.2 x.2.1
+    | .nil, values, h => by
+      simp only [elabFields, Option.some.injEq] at h
+      subst h
+      simp
+    | .cons name e rest, values, h => by
+      simp only [elabFields, Option.bind_eq_some_iff] at h
+      obtain ⟨f, _, _, _, h⟩ := h
+      split at h
+      · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+        obtain ⟨y, hy, ys, hys, rfl⟩ := h
+        intro x hx
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact elabExpr_sound e _ y hy
+        · exact elabFields_sound fs rest ys hys x hx
+      · contradiction
 end
 
-theorem elabBody_sound {t : Option Width} {sigs : List Sig} {result : Ty}
-    {returned : Option Expr} : ∀ (body : List Stmt) (locals : List Ty)
-      (r : List TStmt × Option TExpr), elabBody t sigs result returned locals body = some r →
-        BodyTyped t sigs result locals r.1 r.2 := by
-  intro body
-  induction body with
-  | nil =>
-    intro locals r h
-    simp only [elabBody] at h
+theorem elabStmts_sound {S : Scope} : ∀ (body : List Stmt) (locals : List Ty)
+    (r : List TStmt × List Ty), elabStmts S locals body = some r → StmtsTyped S locals r.1 r.2
+  | [], locals, r, h => by
+    simp only [elabStmts, Option.some.injEq] at h
+    subst h
+    exact .nil
+  | s :: rest, locals, r, h => by
+    simp only [elabStmts, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨x, hx, y, hy, rfl⟩ := h
+    have ih := elabStmts_sound rest x.2 y hy
+    cases s with
+    | bind annotation e =>
+      simp only [elabStmt, Option.bind_eq_some_iff] at hx
+      obtain ⟨_, _, hx⟩ := hx
+      split at hx
+      · rename_i hc
+        simp only [Option.map_eq_some_iff] at hx
+        obtain ⟨z, hz, rfl⟩ := hx
+        exact .bind hc.1 (elabExpr_sound e _ z hz) ih
+      · contradiction
+    | discard e =>
+      simp only [elabStmt, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hx
+      obtain ⟨_, _, z, hz, rfl⟩ := hx
+      exact .discard (elabExpr_sound e _ z hz) ih
+    | write i path e =>
+      simp only [elabStmt] at hx
+      split at hx
+      · rename_i r hr
+        split at hx
+        · rename_i start s hp
+          simp only [Option.bind_eq_some_iff] at hx
+          obtain ⟨_, _, hx⟩ := hx
+          split at hx
+          · simp only [Option.map_eq_some_iff] at hx
+            obtain ⟨z, hz, rfl⟩ := hx
+            exact .write hr (fieldPath_some hp) (elabExpr_sound e _ z hz) ih
+          · contradiction
+        · contradiction
+      · contradiction
+
+theorem elabBlock_sound {S : Scope} {result : Ty} : ∀ (b : Block) (locals : List Ty) (errors : Nat)
+    (x : TBlock), elabBlock S result b locals errors = some x →
+      BlockTyped S result locals errors x
+  | .ret body returned, locals, errors, x, h => by
+    simp only [elabBlock, Option.bind_eq_some_iff] at h
+    obtain ⟨b, hb, h⟩ := h
+    have hb := elabStmts_sound body locals b hb
     split at h
     · split at h
       · rename_i hr
         cases h
-        exact .done hr
+        exact .unit hb hr
       · contradiction
     · simp only [Option.bind_eq_some_iff] at h
       obtain ⟨_, _, h⟩ := h
       split at h
       · simp only [Option.map_eq_some_iff] at h
-        obtain ⟨x, hx, rfl⟩ := h
-        exact .value (elabExpr_sound _ _ x hx)
+        obtain ⟨y, hy, rfl⟩ := h
+        exact .value hb (elabExpr_sound _ _ y hy)
       · contradiction
-  | cons s rest ih =>
-    intro locals r h
-    cases s with
-    | bind annotation e =>
-      simp only [elabBody, Option.bind_eq_some_iff] at h
-      obtain ⟨_, _, h⟩ := h
-      split at h
-      · contradiction
-      · split at h
-        · simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-          obtain ⟨x, hx, y, hy, rfl⟩ := h
-          exact .bind (elabExpr_sound e _ x hx) (ih _ y hy)
-        · contradiction
-    | discard e =>
-      simp only [elabBody, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-      obtain ⟨_, _, x, hx, y, hy, rfl⟩ := h
-      exact .discard (elabExpr_sound e _ x hx) (ih _ y hy)
-
-theorem elabFunction_sound {t : Option Width} {sigs : List Sig} {f : Function} {x : TFunction}
-    (h : elabFunction t sigs f = some x) : FunctionTyped t sigs x ∧ x.sig = f.sig := by
-  cases f with
-  | fn params result body returned =>
-    simp only [elabFunction] at h
+  | .raise body r, locals, errors, x, h => by
+    simp only [elabBlock, Option.bind_eq_some_iff] at h
+    obtain ⟨b, hb, h⟩ := h
+    have hb := elabStmts_sound body locals b hb
     split at h
-    · simp only [Option.map_eq_some_iff] at h
-      obtain ⟨r, hr, rfl⟩ := h
-      exact ⟨elabBody_sound body params r hr, rfl⟩
+    · rename_i ht
+      split at h
+      · cases h
+        exact .variant hb ht
+      · split at h
+        · rename_i hi
+          cases h
+          exact .bound hb ht hi
+        · contradiction
     · contradiction
+  | .handle body f args _ ok err, locals, errors, x, h => by
+    simp only [elabBlock, Option.bind_eq_some_iff] at h
+    obtain ⟨b, hb, h⟩ := h
+    have hb := elabStmts_sound body locals b hb
+    split at h
+    · contradiction
+    · rename_i sig hsig
+      split at h
+      · rename_i s hs
+        split at h
+        · rename_i hc
+          simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+          obtain ⟨xs, hxs, y, hy, z, hz, rfl⟩ := h
+          exact .handle hb hsig hc hs (elabArgs_sound args _ xs hxs)
+            (elabBlock_sound ok _ _ y hy) (elabBlock_sound err _ _ z hz)
+        · contradiction
+      · contradiction
 
-theorem elabFunctions_sound {t : Option Width} {sigs : List Sig} :
-    ∀ (p : List Function) (tp : List TFunction), elabFunctions t sigs p = some tp →
-      tp.map (·.sig) = p.map Function.sig ∧ ∀ (f : Nat) (tf : TFunction), tp[f]? = some tf → FunctionTyped t sigs tf
+theorem elabFunction_sound {w : World} {sigs : List Sig} {f : Function} {x : TFunction}
+    (h : elabFunction w sigs f = some x) : FunctionTyped w sigs x ∧ x.sig = f.sig := by
+  simp only [elabFunction] at h
+  split at h
+  · simp only [Option.map_eq_some_iff] at h
+    obtain ⟨b, hb, rfl⟩ := h
+    exact ⟨elabBlock_sound f.body f.params 0 b hb, rfl⟩
+  · contradiction
+
+theorem elabFunctions_sound {w : World} {sigs : List Sig} :
+    ∀ (p : List Function) (tp : List TFunction), elabFunctions w sigs p = some tp →
+      tp.map (·.sig) = p.map Function.sig ∧
+        ∀ (f : Nat) (tf : TFunction), tp[f]? = some tf → FunctionTyped w sigs tf
   | [], tp, h => by
     simp only [elabFunctions, Option.some.injEq] at h
     subst h
@@ -1010,74 +2346,118 @@ theorem elabFunctions_sound {t : Option Width} {sigs : List Sig} :
       exact hf ▸ hty
     | succ f => exact hrest f tf (by simpa using hf)
 
+theorem recordsOk_sound {w : World} (h : recordsOk w = true) : RecordsLaid w := by
+  intro r fs hr
+  have hlt := (List.getElem?_eq_some_iff.mp hr).1
+  have h := List.all_eq_true.mp h r (List.mem_range.mpr hlt)
+  simp only [hr] at h
+  cases hl : layout w (.record r) with
+  | some l => exact ⟨l, rfl⟩
+  | none => simp [hl] at h
+
 /-- **An accepted program is typed**, its functions keep their declared
-signatures, and no function reaches a call cycle: every chain of calls has at
-most `maxDepth` functions. -/
-theorem check_sound {t : Option Width} {p : List Function} {tp : List TFunction}
-    (h : check t p = some tp) :
-    ProgramTyped t tp ∧ tp.map (·.sig) = p.map Function.sig ∧
+signatures, its records have a layout, its `mut` rows are derived, and no
+function reaches a call cycle: every chain of calls has at most `maxDepth`
+functions. -/
+theorem check_sound {w : World} {p : List Function} {tp : List TFunction}
+    (h : check w p = some tp) :
+    ProgramTyped w tp ∧ tp.map (·.sig) = p.map Function.sig ∧ RecordsLaid w ∧
+      (∃ D, MutDerived tp D) ∧
       ∀ f, f < tp.length → depthOk tp ScalarCallRecursion.maxDepth f = true := by
   simp only [check] at h
   split at h
   · contradiction
-  · simp only [Option.bind_eq_some_iff] at h
+  · rename_i hsize
+    simp only [Option.bind_eq_some_iff] at h
     obtain ⟨tp', helab, h⟩ := h
     split at h
     · rename_i hd
       cases h
       obtain ⟨hsigs, hty⟩ := elabFunctions_sound p tp helab
-      refine ⟨fun f tf hf => hsigs ▸ hty f tf hf, hsigs, fun f hf => ?_⟩
-      exact List.all_eq_true.mp hd f (List.mem_range.mpr hf)
+      have hrec : recordsOk w = true := by
+        cases hr : recordsOk w with
+        | true => rfl
+        | false => exact absurd (.inr (.inr hr)) hsize
+      refine ⟨fun f tf hf => hsigs ▸ hty f tf hf, hsigs, recordsOk_sound hrec, mutOk_sound hd.2,
+        fun f hf => ?_⟩
+      exact List.all_eq_true.mp hd.1 f (List.mem_range.mpr hf)
     · contradiction
 
 /-! ## Type soundness -/
 
-theorem checked_invocation_is_sound {t : Option Width} {p : List Function} {tp : List TFunction}
-    (accepted : check t p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
-    {args : List Value} (typed : valuesAre t args fn.sig.params = true) (fuel : Fuel) :
-    Sound fuel (fun v => v.is t fn.sig.result = true) (invoke t tp frames f args fuel) := by
-  obtain ⟨hty, hsigs, hdepth⟩ := check_sound accepted
+theorem checked_run_is_sound {w : World} {p : List Function} {tp : List TFunction}
+    (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
+    {args : List Value} (typed : valuesAre w args fn.params = true) (fuel : Fuel) :
+    Sound (· ∈ programErrors tp) fn.row.throws fuel (fun v => v.is w fn.result = true)
+        (run w tp f args fuel) ∧ NoDepth (run w tp f args fuel) := by
+  obtain ⟨hty, hsigs, hl, ⟨D, hd⟩, hdepth⟩ := check_sound accepted
   have hsig : (tp.map (·.sig))[f]? = some fn.sig := by rw [hsigs]; simp [hf]
   have hlt : f < tp.length := by
     have := (List.getElem?_eq_some_iff.mp hsig).1
     simpa using this
-  exact invoke_sound hty frames ScalarCallRecursion.maxDepth (by simp [frames]) f fn.sig args fuel
-    (hdepth f hlt) hsig typed
+  exact ⟨invoke_sound hty hl hd frames true f fn.sig args fuel (.inl rfl) hsig typed,
+    invoke_noDepth frames ScalarCallRecursion.maxDepth true f args fuel (by simp [frames])
+      (hdepth f hlt)⟩
 
 /-- **Type soundness of the fragment.** Call any function of an accepted program
 with arguments of its parameter types, under any step and call bounds. The run
-returns a value of the declared result type, or raises a named arithmetic error,
-or reaches one of the bounds that were set. No other outcome exists: the run is
-never stuck and never nests deeper than the route allows. -/
-theorem checked_program_is_sound {t : Option Width} {p : List Function} {tp : List TFunction}
-    (accepted : check t p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
-    {args : List Value} (typed : valuesAre t args fn.sig.params = true) (fuel : Fuel) :
-    (∃ v rest, invoke t tp frames f args fuel = .ok (v, rest) ∧ v.is t fn.sig.result = true) ∨
-      (∃ e, invoke t tp frames f args fuel = .error (.fault e)) ∨
-      (fuel ≠ .unlimited ∧ (invoke t tp frames f args fuel = .error .steps ∨
-        invoke t tp frames f args fuel = .error .calls)) := by
-  have h := checked_invocation_is_sound accepted hf typed fuel
-  revert h
-  match invoke t tp frames f args fuel with
-  | .ok (v, rest) => exact fun h => .inl ⟨v, rest, rfl, h.1⟩
-  | .error (.fault e) => exact fun _ => .inr (.inl ⟨e, rfl⟩)
-  | .error .steps => exact fun h => .inr (.inr ⟨h, .inl rfl⟩)
-  | .error .calls => exact fun h => .inr (.inr ⟨h, .inr rfl⟩)
-  | .error .depth => exact fun h => h.elim
-  | .error .stuck => exact fun h => h.elim
 
-/-- **Without the resource bounds** every call of an accepted program ends, in a
-value of the declared result type or in a named arithmetic error. -/
-theorem checked_program_is_total {t : Option Width} {p : List Function} {tp : List TFunction}
-    (accepted : check t p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
-    {args : List Value} (typed : valuesAre t args fn.sig.params = true) :
-    (∃ v rest, invoke t tp frames f args .unlimited = .ok (v, rest) ∧
-        v.is t fn.sig.result = true) ∨
-      (∃ e, invoke t tp frames f args .unlimited = .error (.fault e)) := by
-  rcases checked_program_is_sound accepted hf typed .unlimited with h | h | ⟨h, _⟩
+* returns a value of the declared result type, or
+* stops at an arithmetic fault, in a function whose row declares no error, or
+* raises an `ArithmeticError`, and then the called function's own row declares
+  `throws<ArithmeticError>`: an undeclared error cannot leave it, or
+* reaches one of the bounds that were set.
+
+The error of either kind is one that an operation of the program can fault with
+or that a `raise ArithmeticError::…` of it names. No other outcome exists: the
+run is never stuck, so no error is left unhandled and no field is written under
+a row that forbids it, and it never nests deeper than the route allows. -/
+theorem checked_program_is_sound {w : World} {p : List Function} {tp : List TFunction}
+    (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
+    {args : List Value} (typed : valuesAre w args fn.params = true) (fuel : Fuel) :
+    (∃ v rest, run w tp f args fuel = .ok (v, rest) ∧ v.is w fn.result = true) ∨
+      (∃ e, run w tp f args fuel = .error (.fault e) ∧ e ∈ programErrors tp) ∨
+      (∃ e rest, run w tp f args fuel = .error (.raised e rest) ∧ fn.row.throws = true ∧
+        e ∈ programErrors tp) ∨
+      (¬ fuel.Free ∧
+        (run w tp f args fuel = .error .steps ∨ run w tp f args fuel = .error .calls)) := by
+  obtain ⟨h, hd⟩ := checked_run_is_sound accepted hf typed fuel
+  revert h hd
+  match run w tp f args fuel with
+  | .ok (v, rest) => exact fun h _ => .inl ⟨v, rest, rfl, h.1⟩
+  | .error (.fault e) => exact fun h _ => .inr (.inl ⟨e, rfl, h⟩)
+  | .error (.raised e rest) => exact fun h _ => .inr (.inr (.inl ⟨e, rest, rfl, h.1, h.2.1⟩))
+  | .error .steps => exact fun h _ => .inr (.inr (.inr ⟨h, .inl rfl⟩))
+  | .error .calls => exact fun h _ => .inr (.inr (.inr ⟨h, .inr rfl⟩))
+  | .error .depth => exact fun _ h => absurd rfl h
+  | .error .stuck => exact fun h _ => h.elim
+
+/-- **Without the resource bounds** every call of an accepted program ends: in a
+value of the declared result type, at a fault, or in a declared error. -/
+theorem checked_program_is_total {w : World} {p : List Function} {tp : List TFunction}
+    (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
+    {args : List Value} (typed : valuesAre w args fn.params = true) :
+    (∃ v rest, run w tp f args .unlimited = .ok (v, rest) ∧ v.is w fn.result = true) ∨
+      (∃ e, run w tp f args .unlimited = .error (.fault e) ∧ e ∈ programErrors tp) ∨
+      (∃ e rest, run w tp f args .unlimited = .error (.raised e rest) ∧ fn.row.throws = true ∧
+        e ∈ programErrors tp) := by
+  rcases checked_program_is_sound accepted hf typed .unlimited with h | h | h | ⟨h, _⟩
   · exact .inl h
-  · exact .inr h
-  · exact absurd rfl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr h)
+  · exact absurd ⟨rfl, rfl⟩ h
+
+/-- **An undeclared error cannot escape.** No run of a function whose row does
+not declare `throws<ArithmeticError>` ends in a raised error. -/
+theorem undeclared_error_cannot_escape {w : World} {p : List Function} {tp : List TFunction}
+    (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
+    (undeclared : fn.row.throws = false) {args : List Value}
+    (typed : valuesAre w args fn.params = true) (fuel : Fuel) (e : ArithError) (rest : Fuel) :
+    run w tp f args fuel ≠ .error (.raised e rest) := by
+  intro h
+  have hs := (checked_run_is_sound accepted hf typed fuel).1
+  rw [h] at hs
+  exact absurd hs.1 (by simp [undeclared])
 
 /-! ## The decision the vectors compare -/
 
@@ -1089,50 +2469,51 @@ inductive Outcome where
   | badArguments
   | unit
   | value (n : Int)
+  | record (leaves : List Int)
   | fault (e : ArithError)
+  | raised (e : ArithError)
   | steps
   | calls
   | depth
   | stuck
   deriving DecidableEq, Repr
 
-/-- Bare numbers as values of the parameter types. -/
+/-- Bare numbers as values of the parameter types. A record has no bare number. -/
 def supply : List Int → List Ty → List Value
   | n :: ns, .scalar s :: tys => .scalar s n :: supply ns tys
-  | _ :: ns, .unit :: tys => .unit :: supply ns tys
+  | _ :: ns, _ :: tys => .unit :: supply ns tys
   | _, _ => []
 
 def outcome : Run Value → Outcome
   | .ok (.unit, _) => .unit
   | .ok (.scalar _ n, _) => .value n
+  | .ok (.record _ ns, _) => .record ns
   | .error (.fault e) => .fault e
+  | .error (.raised e _) => .raised e
   | .error .steps => .steps
   | .error .calls => .calls
   | .error .depth => .depth
   | .error .stuck => .stuck
 
-structure Case where
-  target : Option Width
-  program : List Function
-  entry : Nat
-  arguments : List Int
-
-def decideCase (c : Case) : Outcome :=
-  match check c.target c.program with
+/-- The program checked in the world `w`, and one run of `entry`. -/
+def decideIn (w : World) (program : List Function) (entry : Nat) (arguments : List Int) :
+    Outcome :=
+  match check w program with
   | none => .refused
   | some tp =>
-    match tp[c.entry]? with
+    match tp[entry]? with
     | none => .noEntry
     | some tf =>
-      let args := supply c.arguments tf.sig.params
-      if c.arguments.length = tf.sig.params.length ∧
-          valuesAre c.target args tf.sig.params = true then
-        outcome (invoke c.target tp frames c.entry args .route)
+      let args := supply arguments tf.sig.params
+      if arguments.length = tf.sig.params.length ∧ valuesAre w args tf.sig.params = true then
+        outcome (run w tp entry args .route)
       else .badArguments
 
-/-- **No case is decided `stuck` or `depth`.** -/
-theorem decideCase_never_stuck (c : Case) : decideCase c ≠ .stuck ∧ decideCase c ≠ .depth := by
-  unfold decideCase
+/-- **No program is decided `stuck` or `depth`.** -/
+theorem decideIn_never_stuck (w : World) (program : List Function) (entry : Nat)
+    (arguments : List Int) :
+    decideIn w program entry arguments ≠ .stuck ∧ decideIn w program entry arguments ≠ .depth := by
+  unfold decideIn
   split
   · simp
   · rename_i tp hc
@@ -1143,21 +2524,36 @@ theorem decideCase_never_stuck (c : Case) : decideCase c ≠ .stuck ∧ decideCa
       split
       · rename_i ha
         obtain ⟨_, hsigs, _⟩ := check_sound hc
-        have hsig : (c.program.map Function.sig)[c.entry]? = some tf.sig := by
+        have hsig : (program.map Function.sig)[entry]? = some tf.sig := by
           rw [← hsigs]; simp [htf]
         simp only [List.getElem?_map, Option.map_eq_some_iff] at hsig
         obtain ⟨fn, hfn, hsig⟩ := hsig
-        have h := checked_program_is_sound hc hfn (args := supply c.arguments tf.sig.params)
-          (by rw [hsig]; exact ha.2) .route
-        rcases h with ⟨v, rest, h, _⟩ | ⟨e, h⟩ | ⟨_, h | h⟩ <;> rw [h]
+        have h := checked_program_is_sound hc hfn (args := supply arguments tf.sig.params)
+          (by have := ha.2; rw [← hsig] at this ⊢; exact this) .route
+        rcases h with ⟨v, rest, h, _⟩ | ⟨e, h, _⟩ | ⟨e, rest, h, _⟩ | ⟨_, h | h⟩ <;> rw [h]
         · cases v <;> simp [outcome]
         all_goals simp [outcome]
       · simp
+
+/-- A program without records. -/
+structure Case where
+  target : Option Width
+  program : List Function
+  entry : Nat
+  arguments : List Int
+
+def decideCase (c : Case) : Outcome := decideIn ⟨c.target, []⟩ c.program c.entry c.arguments
+
+theorem decideCase_never_stuck (c : Case) : decideCase c ≠ .stuck ∧ decideCase c ≠ .depth :=
+  decideIn_never_stuck _ _ _ _
 
 /-! ## The hypotheses are needed, and the statement is not vacuous -/
 
 def i32 : Ty := .scalar .i32
 def boolTy : Ty := .scalar .bool
+
+/-- A world without a recorded width or a record. -/
+def bare : World := ⟨none, []⟩
 
 /-- `fn inc(x: i32) -> i32 { let y = x + 1; return y; }`, `fn main() -> i32 { return inc(41); }`. -/
 def incProgram : List Function :=
@@ -1167,20 +2563,82 @@ def incProgram : List Function :=
 theorem inc_is_accepted_and_returns_42 : decideCase ⟨none, incProgram, 1, []⟩ = .value 42 := by
   decide
 
-/-- The same accepted program raises when the argument is the type's maximum. -/
-theorem inc_of_the_maximum_raises_overflow :
+/-- The same accepted program faults when the argument is the type's maximum. -/
+theorem inc_of_the_maximum_faults :
     decideCase ⟨none, incProgram, 0, [2147483647]⟩ = .fault .overflow := by decide
+
+def throwing : Row := .listed true false
+
+/-- `div` raises, `twice` propagates with `?`, and `main` handles both outcomes
+with `match` and declares nothing. -/
+def raisingProgram : List Function :=
+  [⟨throwing, [i32, i32], i32, .ret [] (some (.binary .div (.slot 0) (.slot 1)))⟩,
+   ⟨throwing, [i32], i32,
+    .ret [.bind none (.propagate 0 (.cons (.int 84) (.cons (.slot 0) .nil)))] (some (.slot 1))⟩,
+   ⟨.absent, [i32], i32, .handle [] 1 (.cons (.slot 0) .nil) true
+      (.ret [] (some (.slot 1))) (.ret [] (some (.neg (.int 1))))⟩,
+   ⟨throwing, [i32], i32, .handle [] 1 (.cons (.slot 0) .nil) false
+      (.raise [] (.variant .overflow)) (.raise [] (.bound 0))⟩]
+
+/-- A raised error is propagated, handled, raised again and replaced. -/
+theorem raised_errors_travel :
+    decideCase ⟨none, raisingProgram, 1, [2]⟩ = .value 42 ∧
+      decideCase ⟨none, raisingProgram, 1, [0]⟩ = .raised .divisionByZero ∧
+      decideCase ⟨none, raisingProgram, 2, [2]⟩ = .value 42 ∧
+      decideCase ⟨none, raisingProgram, 2, [0]⟩ = .value (-1) ∧
+      decideCase ⟨none, raisingProgram, 3, [0]⟩ = .raised .divisionByZero ∧
+      decideCase ⟨none, raisingProgram, 3, [2]⟩ = .raised .overflow := by decide
+
+/-- `type P { a: i32, b: u8 }`, `type Q { p: P, c: bool }`. -/
+def pairs : List Record := [[(0, i32), (1, .scalar .u8)], [(2, .record 0), (3, boolTy)]]
+
+/-- `make` builds a `Q` with its fields in another order, `set` writes a field of
+its own copy, and `main` reads the caller's record after the call. -/
+def recordProgram : List Function :=
+  [.fn [i32] (.record 1) [] (some (.construct 1 (.cons 3 (.bool true) (.cons 2
+     (.construct 0 (.cons 1 (.int 7) (.cons 0 (.slot 0) .nil))) .nil)))),
+   .fn [.record 1] (.record 1) [.write 0 [2, 0] (.int 9)] (some (.slot 0)),
+   .fn [i32] i32 [.bind none (.call 0 (.cons (.slot 0) .nil)),
+     .bind none (.call 1 (.cons (.slot 1) .nil))]
+     (some (.binary .sub (.field (.slot 1) [2, 0]) (.field (.field (.slot 2) [2]) [0])))]
+
+theorem records_are_values :
+    decideIn ⟨none, pairs⟩ recordProgram 0 [5] = .record [5, 7, 1] ∧
+      decideIn ⟨none, pairs⟩ recordProgram 2 [5] = .value (-4) := by decide
 
 /-- The evaluator does get stuck on terms the checker does not produce: a `bool`
 operand of an `i32` addition, an unbound slot, an unknown callee, a wrong
-argument count, a `unit` operand. -/
+argument count, a `unit` operand, an error a plain call lets through, one a
+function without the row raises, one no arm bound, a construction of a value of
+another type, a field of another record, a write to a scalar. -/
 theorem untyped_terms_get_stuck :
-    let run := fun (body : TExpr) =>
-      outcome (invoke none [⟨⟨[], i32⟩, [], some body⟩, ⟨⟨[], .unit⟩, [], none⟩] frames 0 []
-        .unlimited)
-    run (.binary .add .i32 (.bool true) (.int .i32 1)) = .stuck ∧ run (.slot 0) = .stuck ∧
-      run (.call 7 .nil) = .stuck ∧ run (.call 1 (.cons (.int .i32 1) .nil)) = .stuck ∧
-      run (.neg .i32 (.call 1 .nil)) = .stuck := by decide
+    let run := fun (body : TBlock) =>
+      outcome (run ⟨none, pairs⟩ [⟨⟨[], i32, false⟩, .absent, body⟩,
+        ⟨⟨[], .unit, false⟩, .absent, .ret [] none⟩,
+        ⟨⟨[], i32, true⟩, throwing, .raise [] (.variant .overflow)⟩] 0 [] .unlimited)
+    let value := fun (e : TExpr) => run (.ret [] (some e))
+    let p : TExpr := .construct 0 (.cons (.int .i32 1) (.cons (.int .u8 1) .nil))
+    value (.binary .add .i32 (.bool true) (.int .i32 1)) = .stuck ∧ value (.slot 0) = .stuck ∧
+      value (.call 7 .nil) = .stuck ∧ value (.call 1 (.cons (.int .i32 1) .nil)) = .stuck ∧
+      value (.neg .i32 (.call 1 .nil)) = .stuck ∧
+      value (.call 2 .nil) = .stuck ∧ value (.propagate 2 .nil) = .stuck ∧
+      run (.raise [] (.bound 0)) = .stuck ∧
+      value (.construct 0 (.cons (.int .i32 1) (.cons (.int .i32 1) .nil))) = .stuck ∧
+      value (.field 1 [3] p) = .stuck ∧ value (.field 0 [0] p) = .value 1 ∧
+      run (.ret [.bind (.int .i32 1), .write 0 [0] (.int .i32 1)] none) = .stuck := by decide
+
+/-- A write under a row that forbids `mut` is `stuck`, in the function itself or
+in a callee, and the same write without the row runs. -/
+theorem a_forbidden_write_gets_stuck :
+    let p : TExpr := .construct 0 (.cons (.int .i32 1) (.cons (.int .u8 1) .nil))
+    let write : TBlock := .ret [.bind p, .write 0 [1] (.int .u8 3)] (some (.field 0 [1] (.slot 0)))
+    let u8 : Ty := .scalar .u8
+    let run := fun (tp : List TFunction) => outcome (run ⟨none, pairs⟩ tp 0 [] .unlimited)
+    let quiet : Row := .listed false false
+    run [⟨⟨[], u8, false⟩, .absent, write⟩] = .value 3 ∧
+      run [⟨⟨[], u8, false⟩, quiet, write⟩] = .stuck ∧
+      run [⟨⟨[], u8, false⟩, quiet, .ret [] (some (.call 1 .nil))⟩,
+        ⟨⟨[], u8, false⟩, .absent, write⟩] = .stuck := by decide
 
 /-- A self-call and a mutual call are refused by the call-graph rule alone: both
 programs elaborate. The compiler decides recursion by its own budget rule
@@ -1190,10 +2648,10 @@ def mutualCall : List Function :=
   [.fn [] i32 [] (some (.call 1 .nil)), .fn [] i32 [] (some (.call 0 .nil))]
 
 theorem recursion_is_outside_the_fragment :
-    (elabFunctions none (selfCall.map Function.sig) selfCall).isSome = true ∧
-      (check none selfCall).isNone = true ∧
-      (elabFunctions none (mutualCall.map Function.sig) mutualCall).isSome = true ∧
-      (check none mutualCall).isNone = true := by decide
+    (elabFunctions bare (selfCall.map Function.sig) selfCall).isSome = true ∧
+      (check bare selfCall).isNone = true ∧
+      (elabFunctions bare (mutualCall.map Function.sig) mutualCall).isSome = true ∧
+      (check bare mutualCall).isNone = true := by decide
 
 /-- A chain of calls: function `i` calls function `i + 1`, and the last returns 7. -/
 def chain (n : Nat) : List Function :=
@@ -1210,8 +2668,8 @@ set_option maxRecDepth 4000 in
 /-- Without the call-graph rule the nesting bound is reached, so the rule is
 needed for the soundness statement. -/
 theorem recursion_reaches_the_nesting_bound :
-    (elabFunctions none (selfCall.map Function.sig) selfCall).map
-      (fun tp => outcome (invoke none tp frames 0 [] .unlimited)) = some .depth := by decide
+    (elabFunctions bare (selfCall.map Function.sig) selfCall).map
+      (fun tp => outcome (run bare tp 0 [] .unlimited)) = some .depth := by decide
 
 /-- One refused program per rule: a `bool` returned as `i32`, a `unit` bound by
 a `let`, mixed operand types, a wrong argument count, a literal outside its type,
@@ -1226,15 +2684,15 @@ theorem defective_programs_are_refused :
        [.fn [boolTy] boolTy [] (some (.compare .lt (.slot 0) (.slot 0)))],
        [.fn [] i32 [] (some (.binary .div (.int 1) (.int 0)))],
        [.fn [.scalar .usize] .unit [] none] ] : List (List Function)).all
-      (fun p => (check none p).isNone) = true := by decide
+      (fun p => (check bare p).isNone) = true := by decide
 
 /-- The step bound is charged before the call bound, and each stops the run. -/
 theorem bounds_stop_the_run :
-    ((check none incProgram).map fun tp =>
-      [outcome (invoke none tp frames 1 [] ⟨some 5, some 2⟩),
-       outcome (invoke none tp frames 1 [] ⟨some 6, some 2⟩),
-       outcome (invoke none tp frames 1 [] ⟨some 6, some 1⟩),
-       outcome (invoke none tp frames 1 [] ⟨some 0, some 1⟩)]) =
+    ((check bare incProgram).map fun tp =>
+      [outcome (run bare tp 1 [] ⟨some 5, some 2, []⟩),
+       outcome (run bare tp 1 [] ⟨some 6, some 2, []⟩),
+       outcome (run bare tp 1 [] ⟨some 6, some 1, []⟩),
+       outcome (run bare tp 1 [] ⟨some 0, some 1, []⟩)]) =
       some [.steps, .value 42, .calls, .steps] := by decide
 
 end QCore.ScalarCallsTyping

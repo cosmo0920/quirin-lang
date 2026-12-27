@@ -28,6 +28,11 @@
 //! * rendered to source, the program lowers to the same `Program`, and the whole
 //!   compiler accepts or refuses it as Lean does.
 //!
+//! `scalar_calls_constructs.vectors.json` (second slice) adds typed errors, records
+//! and field writes, decided in `QCore.Vectors.ScalarCallsConstructsVectors` and
+//! compared the same way. Its programs raise by themselves, so they need no
+//! throwing twin.
+//!
 //! What this does **not** establish: that the Rust functions compute the Lean
 //! ones outside these rows (a sample, not a proof), or anything about the
 //! emitted C.
@@ -41,7 +46,8 @@ use qcore_compiler::{
 };
 use qcore_core::cfg::ExecutionOutcome;
 use qcore_core::scalar_calls::{
-    self as sc, Block, End, Expr, Function, Op, Outcome, Program, Refusal, Statement, Type,
+    self as sc, Arm, Block, End, Expr, Function, Match, Op, Outcome, Pattern, Program, Raise,
+    RecordDecl, Refusal, Statement, Type,
 };
 use qcore_core::scalar_types::{ArithmeticError, Cmp, PointerWidth, RecordedTarget, ScalarType};
 use qcore_frontend::{frontend::parse_source_program, source_scalar_calls};
@@ -83,16 +89,62 @@ fn ty(value: CtorValue<'_>, id: &str) -> Type {
     match value.ctor {
         "unit" => Type::Unit,
         "scalar" => Type::Scalar(scalar(value.arg_str(0, id))),
+        "record" => Type::Record(index(value.arg_int(0, id))),
         other => panic!("{id}: unknown type {other}"),
     }
 }
 
-fn expr(value: CtorValue<'_>, id: &str) -> Expr {
-    let sub = |i| Box::new(expr(value.arg_ctor(i, id), id));
+/// The names in scope. Lean counts them, and the compiler's slots number the
+/// bindings of the whole function, so a name of one arm keeps its slot from the
+/// other. A name out of scope becomes a slot nothing binds.
+#[derive(Clone, Default)]
+struct Names {
+    slots: Vec<usize>,
+    errors: Vec<usize>,
+    next_slot: usize,
+    next_error: usize,
+}
+impl Names {
+    fn slot(&self, level: usize) -> usize {
+        self.slots.get(level).copied().unwrap_or(1000 + level)
+    }
+    fn error(&self, level: usize) -> usize {
+        self.errors.get(level).copied().unwrap_or(1000 + level)
+    }
+    fn bind(&mut self) -> usize {
+        self.slots.push(self.next_slot);
+        self.next_slot += 1;
+        self.next_slot - 1
+    }
+    fn bind_error(&mut self) -> usize {
+        self.errors.push(self.next_error);
+        self.next_error += 1;
+        self.next_error - 1
+    }
+}
+
+fn field_name(name: i128) -> String {
+    format!("g{name}")
+}
+
+fn path(value: CtorValue<'_>, id: &str) -> Vec<String> {
+    integers(value, id).into_iter().map(field_name).collect()
+}
+
+fn call_of(value: CtorValue<'_>, id: &str, names: &Names) -> Expr {
+    let args = elements(value.arg_ctor(1, id), id);
+    Expr::Call(
+        index(value.arg_int(0, id)),
+        args.into_iter().map(|arg| expr(arg, id, names)).collect(),
+    )
+}
+
+fn expr(value: CtorValue<'_>, id: &str, names: &Names) -> Expr {
+    let sub = |i| Box::new(expr(value.arg_ctor(i, id), id, names));
     match value.ctor {
         "int" => Expr::Literal(value.arg_int(0, id)),
         "bool" => Expr::Bool(value.arg_bool(0, id)),
-        "slot" => Expr::Local(index(value.arg_int(0, id))),
+        "slot" => Expr::Local(names.slot(index(value.arg_int(0, id)))),
         "neg" => Expr::Neg(sub(0)),
         "binary" => {
             let op = match value.arg_str(0, id) {
@@ -118,15 +170,90 @@ fn expr(value: CtorValue<'_>, id: &str) -> Expr {
             Expr::Compare(cmp, sub(1), sub(2))
         }
         "convert" => Expr::Convert(sub(0), scalar(value.arg_str(1, id))),
-        "call" => Expr::Call(
-            index(value.arg_int(0, id)),
-            elements(value.arg_ctor(1, id), id)
-                .into_iter()
-                .map(|arg| expr(arg, id))
-                .collect(),
-        ),
+        "call" => call_of(value, id, names),
+        "propagate" => Expr::Try(Box::new(call_of(value, id, names))),
+        "construct" => {
+            let mut fields = Vec::new();
+            let mut list = value.arg_ctor(1, id);
+            while list.ctor == "cons" {
+                let field = expr(list.arg_ctor(1, id), id, names);
+                fields.push((field_name(list.arg_int(0, id)), field));
+                list = list.arg_ctor(2, id);
+            }
+            Expr::Construct(index(value.arg_int(0, id)), fields)
+        }
+        "field" => Expr::Field(sub(0), path(value.arg_ctor(1, id), id)),
         other => panic!("{id}: unknown expression {other}"),
     }
+}
+
+fn statements(value: CtorValue<'_>, id: &str, names: &mut Names) -> Vec<Statement> {
+    elements(value, id)
+        .into_iter()
+        .map(|s| match s.ctor {
+            "bind" => {
+                let e = expr(s.arg_ctor(1, id), id, names);
+                names.bind();
+                Statement::Let(option(s.arg_ctor(0, id), id).map(|t| ty(t, id)), e)
+            }
+            "discard" => Statement::Evaluate(expr(s.arg_ctor(0, id), id, names)),
+            "write" => Statement::Write(
+                names.slot(index(s.arg_int(0, id))),
+                path(s.arg_ctor(1, id), id),
+                expr(s.arg_ctor(2, id), id, names),
+            ),
+            other => panic!("{id}: unknown statement {other}"),
+        })
+        .collect()
+}
+
+fn arithmetic_error(name: &str, id: &str) -> ArithmeticError {
+    match name {
+        "overflow" => ArithmeticError::Overflow,
+        "divisionByZero" => ArithmeticError::DivisionByZero,
+        "outOfRange" => ArithmeticError::OutOfRange,
+        other => panic!("{id}: unknown error {other}"),
+    }
+}
+
+fn block(value: CtorValue<'_>, id: &str, names: &mut Names) -> Block {
+    let statements = statements(value.arg_ctor(0, id), id, names);
+    let end = match value.ctor {
+        "ret" => End::Return(option(value.arg_ctor(1, id), id).map(|e| expr(e, id, names))),
+        "raise" => {
+            let raise = value.arg_ctor(1, id);
+            End::Raise(match raise.ctor {
+                "variant" => Raise::Variant(arithmetic_error(raise.arg_str(0, id), id)),
+                "bound" => Raise::Bound(names.error(index(raise.arg_int(0, id)))),
+                other => panic!("{id}: unknown raise {other}"),
+            })
+        }
+        "handle" => {
+            let args = elements(value.arg_ctor(2, id), id);
+            let call = Expr::Call(
+                index(value.arg_int(1, id)),
+                args.into_iter().map(|arg| expr(arg, id, names)).collect(),
+            );
+            let ok_first = value.arg_bool(3, id);
+            let arms = [ok_first, !ok_first].map(|ok| {
+                let (slots, errors) = (names.slots.clone(), names.errors.clone());
+                let pattern = if ok {
+                    Pattern::Ok(names.bind())
+                } else {
+                    Pattern::Err(names.bind_error())
+                };
+                let body = block(value.arg_ctor(if ok { 4 } else { 5 }, id), id, names);
+                (names.slots, names.errors) = (slots, errors);
+                Arm { pattern, body }
+            });
+            End::Match(Box::new(Match {
+                call,
+                arms: arms.into(),
+            }))
+        }
+        other => panic!("{id}: unknown block {other}"),
+    };
+    Block { statements, end }
 }
 
 fn plain(parameters: Vec<Type>, result: Type, statements: Vec<Statement>, end: End) -> Function {
@@ -141,36 +268,60 @@ fn plain(parameters: Vec<Type>, result: Type, statements: Vec<Statement>, end: E
     }
 }
 
+/// A function of the first slice's spelling (`fn`: no row, a body that returns)
+/// or with its row and block (`mk`).
+fn function(f: CtorValue<'_>, id: &str) -> Function {
+    let mut names = Names::default();
+    let types = |list, names: &mut Names| {
+        let types = elements(list, id).into_iter().map(|t| ty(t, id));
+        let types: Vec<Type> = types.collect();
+        types.iter().for_each(|_| {
+            names.bind();
+        });
+        types
+    };
+    if f.ctor == "fn" {
+        let parameters = types(f.arg_ctor(0, id), &mut names);
+        let body = statements(f.arg_ctor(2, id), id, &mut names);
+        let returned = option(f.arg_ctor(3, id), id).map(|e| expr(e, id, &names));
+        let result = ty(f.arg_ctor(1, id), id);
+        return plain(parameters, result, body, End::Return(returned));
+    }
+    let row = f.arg_ctor(0, id);
+    let listed = row.ctor == "listed";
+    Function {
+        declared_io: listed.then_some(false),
+        throws: listed && row.arg_bool(0, id),
+        float_effects: BTreeSet::new(),
+        declares_mut: listed && row.arg_bool(1, id),
+        parameters: types(f.arg_ctor(1, id), &mut names),
+        result: ty(f.arg_ctor(2, id), id),
+        body: block(f.arg_ctor(3, id), id, &mut names),
+    }
+}
+
 fn program(row: &VectorRow) -> Program {
     let id = row.id.as_str();
-    let functions = elements(row.ctor("program"), id)
-        .into_iter()
-        .map(|f| {
-            let statements = elements(f.arg_ctor(2, id), id)
-                .into_iter()
-                .map(|s| match s.ctor {
-                    "bind" => Statement::Let(
-                        option(s.arg_ctor(0, id), id).map(|t| ty(t, id)),
-                        expr(s.arg_ctor(1, id), id),
-                    ),
-                    "discard" => Statement::Evaluate(expr(s.arg_ctor(0, id), id)),
-                    other => panic!("{id}: unknown statement {other}"),
-                })
-                .collect();
-            plain(
-                elements(f.arg_ctor(0, id), id)
+    let records = match row.input.get("records") {
+        None => Vec::new(),
+        Some(_) => elements(row.ctor("records"), id)
+            .into_iter()
+            .enumerate()
+            .map(|(r, fields)| RecordDecl {
+                name: format!("R{r}"),
+                fields: elements(fields, id)
                     .into_iter()
-                    .map(|t| ty(t, id))
+                    .map(|f| (field_name(f.arg_int(0, id)), ty(f.arg_ctor(1, id), id)))
                     .collect(),
-                ty(f.arg_ctor(1, id), id),
-                statements,
-                End::Return(option(f.arg_ctor(3, id), id).map(|e| expr(e, id))),
-            )
-        })
-        .collect();
+            })
+            .collect(),
+    };
     Program {
-        functions,
-        records: Vec::new(),
+        functions: elements(row.ctor("program"), id)
+            .into_iter()
+            .map(|f| function(f, id))
+            .collect(),
+        records,
     }
 }
 
@@ -188,13 +339,17 @@ fn target(row: &VectorRow) -> Option<RecordedTarget> {
 }
 
 /// `QCore.ScalarCallsTyping.Outcome`, without the three the compiler never shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Decision {
     Refused,
     BadArguments,
     Unit,
     Value(i128),
+    Record(Vec<i128>),
+    /// An operation's error in a function that declares none.
     Fault(ArithmeticError),
+    /// An error the entry's own row declares.
+    Raised(ArithmeticError),
 }
 
 fn expected(row: &VectorRow) -> Decision {
@@ -204,12 +359,9 @@ fn expected(row: &VectorRow) -> Decision {
         "badArguments" => Decision::BadArguments,
         "unit" => Decision::Unit,
         "value" => Decision::Value(value.arg_int(0, &row.id)),
-        "fault" => Decision::Fault(match value.arg_str(0, &row.id) {
-            "overflow" => ArithmeticError::Overflow,
-            "divisionByZero" => ArithmeticError::DivisionByZero,
-            "outOfRange" => ArithmeticError::OutOfRange,
-            other => panic!("{}: unknown fault {other}", row.id),
-        }),
+        "record" => Decision::Record(integers(value.arg_ctor(0, &row.id), &row.id)),
+        "fault" => Decision::Fault(arithmetic_error(value.arg_str(0, &row.id), &row.id)),
+        "raised" => Decision::Raised(arithmetic_error(value.arg_str(0, &row.id), &row.id)),
         other => panic!("{}: undecided row {other}", row.id),
     }
 }
@@ -217,7 +369,7 @@ fn expected(row: &VectorRow) -> Decision {
 /// Whether a run's refusal is the one `want` names. The text of a refused
 /// operation does not say which of its two faults happened; the throwing twin
 /// compares that.
-fn refusal_names(refusal: &Refusal, want: Decision) -> bool {
+fn refusal_names(refusal: &Refusal, want: &Decision) -> bool {
     let text = refusal.message.as_str();
     match want {
         Decision::BadArguments => {
@@ -233,15 +385,16 @@ fn refusal_names(refusal: &Refusal, want: Decision) -> bool {
         Decision::Fault(ArithmeticError::OutOfRange) => {
             text.starts_with("conversion of") && text.ends_with("is out of range")
         }
-        Decision::Refused | Decision::Unit | Decision::Value(_) => false,
+        _ => false,
     }
 }
 
-fn agrees(run: &Result<Outcome, Refusal>, want: Decision) -> bool {
+fn agrees(run: &Result<Outcome, Refusal>, want: &Decision) -> bool {
     match run {
-        Ok(Outcome::Value(None)) => want == Decision::Unit,
-        Ok(Outcome::Value(Some(value))) => want == Decision::Value(*value),
-        Ok(Outcome::Raised(_) | Outcome::Record(_)) => false,
+        Ok(Outcome::Value(None)) => *want == Decision::Unit,
+        Ok(Outcome::Value(Some(value))) => *want == Decision::Value(*value),
+        Ok(Outcome::Raised(error)) => *want == Decision::Raised(*error),
+        Ok(Outcome::Record(leaves)) => *want == Decision::Record(leaves.clone()),
         Err(refusal) => refusal_names(refusal, want),
     }
 }
@@ -300,42 +453,104 @@ fn text(e: &Expr) -> String {
             let args = args.iter().map(text).collect::<Vec<_>>();
             format!("f{f}({})", args.join(", "))
         }
+        Expr::Try(call) => format!("{}?", text(call)),
+        Expr::Construct(r, fields) => {
+            let fields = fields
+                .iter()
+                .map(|(name, e)| format!("{name}: {}", text(e)));
+            format!("R{r} {{ {} }}", fields.collect::<Vec<_>>().join(", "))
+        }
+        Expr::Field(base, path) => {
+            // A path read in two steps keeps its parentheses.
+            let base = match base.as_ref() {
+                inner @ Expr::Field(..) => format!("({})", text(inner)),
+                other => text(other),
+            };
+            format!("{base}.{}", path.join("."))
+        }
         other => panic!("outside the fragment: {other:?}"),
     }
 }
 
-/// The program as source text; slot `i` is `xi` and function `i` is `fi`.
+fn type_text(ty: Type) -> String {
+    match ty {
+        Type::Record(r) => format!("R{r}"),
+        other => other.to_string(),
+    }
+}
+
+/// `{ … }`; a `let` binds the next slot, as the reader numbers them.
+fn block_text(block: &Block, slot: &mut usize) -> String {
+    let mut out = String::from("{ ");
+    for statement in &block.statements {
+        match statement {
+            Statement::Let(annotation, e) => {
+                let annotation =
+                    annotation.map_or(String::new(), |ty| format!(": {}", type_text(ty)));
+                out += &format!("let x{slot}{annotation} = {}; ", text(e));
+                *slot += 1;
+            }
+            Statement::Evaluate(e) => out += &format!("{}; ", text(e)),
+            Statement::Write(slot, path, e) => {
+                out += &format!("x{slot}.{} = {}; ", path.join("."), text(e));
+            }
+            other => panic!("outside the fragment: {other:?}"),
+        }
+    }
+    out += &match &block.end {
+        End::Return(Some(e)) => format!("return {}; ", text(e)),
+        End::Return(None) => "return; ".into(),
+        End::Raise(Raise::Bound(error)) => format!("raise e{error}; "),
+        End::Raise(Raise::Variant(error)) => format!("raise {error}; "),
+        End::Match(m) => {
+            let arms = m.arms.iter().map(|arm| {
+                let pattern = match arm.pattern {
+                    Pattern::Ok(bound) => {
+                        *slot += 1;
+                        format!("Result::Ok {{ value: x{bound} }}")
+                    }
+                    Pattern::Err(bound) => format!("Result::Err {{ error: e{bound} }}"),
+                };
+                format!("{pattern} => {} ", block_text(&arm.body, slot))
+            });
+            format!("match {} {{ {}}} ", text(&m.call), arms.collect::<String>())
+        }
+    };
+    out + "}"
+}
+
+/// The program as source text; slot `i` is `xi`, error `i` is `ei`, function `i`
+/// is `fi` and record `i` is `Ri`.
 fn render(program: &Program, library: bool) -> String {
     let mut out = String::from(if library { "module library;\n" } else { "" });
+    let named = |list: Vec<(String, Type)>| {
+        let list = list.into_iter();
+        let list = list.map(|(name, ty)| format!("{name}: {}", type_text(ty)));
+        list.collect::<Vec<_>>().join(", ")
+    };
+    for record in &program.records {
+        let fields = named(record.fields.clone());
+        out += &format!("type {} {{ {fields} }}\n", record.name);
+    }
     for (id, function) in program.functions.iter().enumerate() {
-        let parameters = function
-            .parameters
-            .iter()
-            .enumerate()
-            .map(|(slot, ty)| format!("x{slot}: {ty}"))
-            .collect::<Vec<_>>();
-        out += &format!(
-            "fn f{id}({}) -> {} {{ ",
-            parameters.join(", "),
-            function.result
-        );
-        let mut slot = parameters.len();
-        for statement in &function.body.statements {
-            match statement {
-                Statement::Let(annotation, e) => {
-                    let annotation = annotation.map_or(String::new(), |ty| format!(": {ty}"));
-                    out += &format!("let x{slot}{annotation} = {}; ", text(e));
-                    slot += 1;
-                }
-                Statement::Evaluate(e) => out += &format!("{}; ", text(e)),
-                other => panic!("outside the fragment: {other:?}"),
-            }
+        let slots = function.parameters.iter().enumerate();
+        let parameters = named(slots.map(|(i, ty)| (format!("x{i}"), *ty)).collect());
+        let mut effects = Vec::new();
+        if function.throws {
+            effects.push("throws<ArithmeticError>");
         }
-        out += &match &function.body.end {
-            End::Return(Some(e)) => format!("return {}; }}\n", text(e)),
-            End::Return(None) => "return; }\n".into(),
-            other => panic!("outside the fragment: {other:?}"),
+        if function.declares_mut {
+            effects.push("mut");
+        }
+        let row = match function.declared_io {
+            None => String::new(),
+            Some(_) => format!("effects {{ {} }} ", effects.join(", ")),
         };
+        out += &format!(
+            "fn f{id}({parameters}) -> {} {row}{}\n",
+            type_text(function.result),
+            block_text(&function.body, &mut function.parameters.len())
+        );
     }
     out
 }
@@ -348,18 +563,27 @@ fn vectors() -> VectorFile {
     file
 }
 
+fn construct_vectors() -> VectorFile {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/scalar_calls_constructs.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.ScalarCallsConstructs");
+    file
+}
+
 fn report(mismatches: &[String], rows: usize) {
     assert!(
         mismatches.is_empty(),
         "{} of {rows} rows differ from the Lean decision; first:\n{}",
         mismatches.len(),
-        mismatches[0]
+        mismatches.join("\n")
     );
 }
 
-#[test]
-fn checker_and_evaluator_match_the_lean_decision() {
-    let file = vectors();
+type Tally = BTreeMap<&'static str, usize>;
+
+/// Every row through the checker and the evaluator; `twin` adds the throwing twin.
+fn compare_runs(file: &VectorFile, twin: bool) -> Tally {
     let mut mismatches = Vec::new();
     let mut tally = BTreeMap::new();
     for row in file.tables.iter().flat_map(|table| &table.vectors) {
@@ -369,8 +593,9 @@ fn checker_and_evaluator_match_the_lean_decision() {
         let kind = match want {
             Decision::Refused => "refused",
             Decision::BadArguments => "arguments",
-            Decision::Unit | Decision::Value(_) => "returned",
+            Decision::Unit | Decision::Value(_) | Decision::Record(_) => "returned",
             Decision::Fault(error) => error.variant(),
+            Decision::Raised(_) => "raised",
         };
         *tally.entry(kind).or_insert(0) += 1;
 
@@ -378,15 +603,18 @@ fn checker_and_evaluator_match_the_lean_decision() {
             .map(|checked| checked.invoke(entry, &arguments));
         let same = match &run {
             Err(_) => want == Decision::Refused,
-            Ok(run) => agrees(run, want),
+            Ok(run) => agrees(run, &want),
         };
-        let twin = sc::check_for_target(throwing(&program), target.as_ref())
-            .map(|checked| checked.invoke(entry, &arguments));
-        let twin_same = match (&twin, want) {
-            (Err(_), want) => want == Decision::Refused,
-            (Ok(Ok(Outcome::Raised(error))), want) => want == Decision::Fault(*error),
-            (Ok(_), Decision::Fault(_)) => false,
-            (Ok(run), want) => agrees(run, want),
+        let twin = twin.then(|| {
+            sc::check_for_target(throwing(&program), target.as_ref())
+                .map(|checked| checked.invoke(entry, &arguments))
+        });
+        let twin_same = match (&twin, &want) {
+            (None, _) => true,
+            (Some(Err(_)), want) => *want == Decision::Refused,
+            (Some(Ok(Ok(Outcome::Raised(error)))), want) => *want == Decision::Fault(*error),
+            (Some(Ok(_)), Decision::Fault(_)) => false,
+            (Some(Ok(run)), want) => agrees(run, want),
         };
         if !same || !twin_same {
             mismatches.push(format!(
@@ -396,8 +624,13 @@ fn checker_and_evaluator_match_the_lean_decision() {
         }
     }
     report(&mismatches, tally.values().sum());
+    tally
+}
+
+#[test]
+fn checker_and_evaluator_match_the_lean_decision() {
     assert_eq!(
-        tally,
+        compare_runs(&vectors(), true),
         BTreeMap::from([
             ("DivisionByZero", 31),
             ("OutOfRange", 67),
@@ -410,8 +643,28 @@ fn checker_and_evaluator_match_the_lean_decision() {
 }
 
 #[test]
-fn rendered_source_matches_the_lean_decision() {
-    let file = vectors();
+fn constructs_match_the_lean_decision() {
+    assert_eq!(
+        compare_runs(&construct_vectors(), false),
+        BTreeMap::from([
+            ("DivisionByZero", 8),
+            ("OutOfRange", 6),
+            ("Overflow", 14),
+            ("arguments", 1),
+            ("raised", 148),
+            ("refused", 367),
+            ("returned", 170)
+        ])
+    );
+}
+
+/// The rows with a function, and how many of them the reader lowers to the same
+/// program, the selector takes, and the compiler runs as a closed entry.
+type SourceCounts = (usize, usize, usize, usize);
+
+/// Every row as source text, through the reader and the whole compiler. Returns
+/// the counts and the refusal codes.
+fn compare_sources(file: &VectorFile) -> (SourceCounts, BTreeSet<String>) {
     let mut mismatches = Vec::new();
     let mut codes = BTreeSet::new();
     let (mut rows, mut lowered_rows, mut compiled, mut closed) = (0, 0, 0, 0);
@@ -436,7 +689,9 @@ fn rendered_source_matches_the_lean_decision() {
             Err(_) if want == Decision::Refused => {}
             Err(error) => fail(format!("the reader refused: {}", error.message)),
         }
-        if !source_scalar_calls::has_scalar_calls(&parsed) {
+        // A module of one function with a record is `source.buffer.v1`'s.
+        let elsewhere = !program.records.is_empty() && program.functions.len() == 1;
+        if elsewhere || !source_scalar_calls::has_scalar_calls(&parsed) {
             continue;
         }
         compiled += 1;
@@ -464,29 +719,45 @@ fn rendered_source_matches_the_lean_decision() {
                 }
             }
             Ok(module) => {
-                let value = match module.reference_observation.map(|run| run.outcome) {
-                    Some(ExecutionOutcome::Ok { value, .. }) => Some(i128::from(value)),
-                    _ => None,
-                };
-                let result = match want {
-                    _ if !runs => None,
-                    Decision::Unit => Some(0),
-                    Decision::Value(value) => Some(value),
-                    _ => None,
+                // A closed entry publishes its value, `unit` as 0, or its error's tag.
+                let published = module.reference_observation.map(|run| run.outcome);
+                let same = match (&published, &want) {
+                    (None, _) => !runs,
+                    (Some(ExecutionOutcome::Ok { value, .. }), Decision::Unit) => *value == 0,
+                    (Some(ExecutionOutcome::Ok { value, .. }), Decision::Value(want)) => {
+                        i128::from(*value) == *want
+                    }
+                    (Some(ExecutionOutcome::Error { tag, .. }), Decision::Raised(error)) => {
+                        *tag == u32::from(error.tag())
+                    }
+                    _ => false,
                 };
                 if !accepted
-                    || value != result
+                    || !same
                     || module.execution_profile != SourceExecutionProfile::ScalarCallsV1
                 {
-                    fail(format!("the compiler accepted with {value:?}"));
+                    fail(format!("the compiler accepted with {published:?}"));
                 }
             }
         }
     }
     report(&mismatches, rows);
+    ((rows, lowered_rows, compiled, closed), codes)
+}
+
+#[test]
+fn rendered_source_matches_the_lean_decision() {
+    let (counts, codes) = compare_sources(&vectors());
     // An unbound name or callee is `Q013`, every other refusal is the route's.
     assert_eq!(codes, ["Q013", "Q020"].map(str::to_owned).into());
-    assert_eq!((rows, lowered_rows, compiled, closed), (797, 784, 796, 45));
+    assert_eq!(counts, (797, 784, 796, 45));
+}
+
+#[test]
+fn rendered_constructs_match_the_lean_decision() {
+    let (counts, codes) = compare_sources(&construct_vectors());
+    assert_eq!(codes, ["Q013", "Q020"].map(str::to_owned).into());
+    assert_eq!(counts, (714, 649, 643, 63));
 }
 
 fn call(f: usize) -> Expr {
@@ -514,6 +785,71 @@ fn the_longest_admitted_call_chain_is_the_lean_bound() {
     assert_eq!(run, Ok(Outcome::Value(Some(7))));
     let refusal = sc::check(chain(65)).unwrap_err();
     assert_eq!(refusal.message, "scalar call depth exceeded");
+}
+
+/// The core checker does not end a `match` arm's scope: a hand-built program
+/// whose second arm reads the first arm's slot passes it and reads the 0 the frame
+/// starts with. Lean's checker refuses the name, and so does the reader, so no
+/// source program gets here.
+#[test]
+fn only_the_reader_scopes_an_arms_names() {
+    let arm = |pattern, e| Arm {
+        pattern,
+        body: Block {
+            statements: vec![],
+            end: End::Return(Some(e)),
+        },
+    };
+    let handled = End::Match(Box::new(Match {
+        call: call(1),
+        arms: vec![
+            arm(Pattern::Ok(0), Expr::Local(0)),
+            arm(Pattern::Err(0), Expr::Local(0)),
+        ],
+    }));
+    let raise = End::Raise(Raise::Variant(ArithmeticError::Overflow));
+    let mut raising = plain(vec![], Type::I32, vec![], raise);
+    raising.throws = true;
+    raising.declared_io = Some(false);
+    let program = Program {
+        functions: vec![plain(vec![], Type::I32, vec![], handled), raising],
+        records: vec![],
+    };
+    let source = render(&program, false);
+    let run = sc::check(program).unwrap().invoke(0, &[]);
+    assert_eq!(run, Ok(Outcome::Value(Some(0))));
+    let parsed = parse_source_program(&source).unwrap();
+    assert!(source_scalar_calls::lower(&parsed).is_err(), "{source}");
+}
+
+/// `QCore.ScalarCallsConstructs.leaf_bound`: a record of 256 leaves is accepted
+/// and one of 257 is refused.
+#[test]
+fn the_largest_admitted_record_is_the_lean_bound() {
+    let wide = |extra: i128| {
+        let u8 = Type::Scalar(ScalarType::U8);
+        let outer = (0..8).map(|n| (field_name(n), Type::Record(1)));
+        let more = (0..extra).map(|n| (field_name(n + 8), u8));
+        let record = |r, fields| RecordDecl {
+            name: format!("R{r}"),
+            fields,
+        };
+        let one = End::Return(Some(Expr::Literal(1)));
+        sc::check(Program {
+            functions: vec![plain(vec![], Type::I32, vec![], one)],
+            records: vec![
+                record(0, outer.chain(more).collect()),
+                record(1, (0..32).map(|n| (field_name(n), u8)).collect()),
+            ],
+        })
+    };
+    let run = wide(0).unwrap().invoke(0, &[]);
+    assert_eq!(run, Ok(Outcome::Value(Some(1))));
+    let refusal = wide(1).unwrap_err();
+    assert_eq!(
+        refusal.message,
+        "record `R0` holds more than 256 fields once expanded"
+    );
 }
 
 /// The two resource outcomes of `checked_program_is_sound`. The programs are
