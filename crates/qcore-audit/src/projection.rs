@@ -1147,6 +1147,8 @@ pub(crate) fn project_prepared_unit_observed(
                 definitions: prepared.definitions().to_vec(),
                 preprocessor_options: prepared.preprocessor_options().to_vec(),
                 dialect: prepared.dialect(),
+                // Rule 11ab: a FILE builtin is answered as admitted.
+                input: prepared.frontend_input(),
                 ..Default::default()
             };
             let facts = crate::callback_member_fold::data_only_facts(
@@ -1236,6 +1238,8 @@ pub(crate) fn project_prepared_unit_observed(
             definitions: prepared.definitions().to_vec(),
             preprocessor_options: prepared.preprocessor_options().to_vec(),
             dialect: prepared.dialect(),
+            // Rule 11ab: a FILE builtin is answered as admitted.
+            input: prepared.frontend_input(),
             ..Default::default()
         };
         record_bounds(

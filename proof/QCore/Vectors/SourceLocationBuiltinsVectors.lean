@@ -22,44 +22,76 @@ namespace QCore.Vectors.SourceLocationBuiltinsVectors
 open QCore.SourceLocationBuiltins
 
 def decideVectors : List (Facts × Decision) :=
-  [ (⟨.declaredFile, false, false, false, true, true, false, false, false, true⟩, .noOccurrence)
-  , (⟨.anonymousText, false, false, false, false, false, false, false, false, false⟩, .noOccurrence)
-  , (⟨.historicalStdin, false, false, false, false, false, false, false, false, false⟩, .noOccurrence)
-  , (⟨.historicalStdin, true, false, false, false, false, false, false, false, false⟩, .historicalExemption)
-  , (⟨.historicalStdin, true, false, false, false, false, true, true, false, false⟩, .historicalExemption)
-  , (⟨.anonymousText, true, false, false, false, false, false, false, false, false⟩, .refusedAnonymousText)
-  , (⟨.anonymousText, true, false, false, true, true, false, false, false, false⟩, .refusedAnonymousText)
-  , (⟨.declaredFile, true, false, false, true, true, false, false, false, true⟩, .answered)
-  , (⟨.declaredFile, true, false, false, true, true, false, true, false, true⟩, .answered)
-  , (⟨.declaredFile, true, false, false, true, true, true, false, false, true⟩, .answered)
-  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true⟩, .refusedFileNameWithDirectory)
-  , (⟨.declaredFile, true, false, false, true, false, false, false, false, true⟩, .refusedPresumedElsewhere)
-  , (⟨.declaredFile, true, false, false, true, false, true, false, false, true⟩, .refusedPresumedElsewhere)
-  , (⟨.declaredFile, true, false, false, false, true, false, false, false, true⟩, .refusedUnpairedStreams)
-  , (⟨.declaredFile, true, false, false, false, false, false, false, false, true⟩, .refusedUnpairedStreams)
-  , (⟨.declaredFile, true, false, true, true, true, false, false, false, true⟩, .refusedForgedMarker)
-  , (⟨.declaredFile, true, false, true, false, false, false, false, false, true⟩, .refusedForgedMarker)
-  , (⟨.declaredFile, true, true, false, true, true, false, false, false, true⟩, .refusedLineColumnCoordinates)
-  , (⟨.declaredFile, true, true, false, false, false, false, false, false, true⟩, .refusedLineColumnCoordinates)
-  , (⟨.declaredFile, true, true, true, true, true, false, false, false, true⟩, .refusedLineColumnCoordinates)
-  , (⟨.declaredFile, true, true, false, true, true, true, true, false, true⟩, .refusedLineColumnCoordinates)
-  , (⟨.anonymousText, true, true, false, false, false, false, false, false, false⟩, .refusedLineColumnCoordinates)
-  , (⟨.historicalStdin, true, true, false, false, false, false, false, false, false⟩, .historicalExemption)
-  , (⟨.declaredFile, false, true, false, true, true, false, false, false, true⟩, .noOccurrence)
-  , (⟨.declaredFile, true, false, false, true, true, true, true, true, true⟩, .answered)
-  , (⟨.declaredFile, true, false, false, true, true, true, true, true, false⟩, .refusedFileNameWithDirectory)
-  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true⟩, .refusedFileNameWithDirectory)
-  , (⟨.declaredFile, true, false, false, true, false, true, true, true, true⟩, .refusedPresumedElsewhere)
-  , (⟨.declaredFile, true, false, false, false, true, true, true, true, true⟩, .refusedUnpairedStreams)
-  , (⟨.declaredFile, true, false, true, true, true, true, true, true, true⟩, .refusedForgedMarker)
-  , (⟨.declaredFile, true, true, false, true, true, true, true, true, true⟩, .refusedLineColumnCoordinates)
-  , (⟨.anonymousText, true, false, false, false, false, true, false, true, false⟩, .refusedAnonymousText)
+  [ (⟨.declaredFile, false, false, false, true, true, false, false, false, true, false, false⟩, .noOccurrence)
+  , (⟨.anonymousText, false, false, false, false, false, false, false, false, false, false, false⟩, .noOccurrence)
+  , (⟨.historicalStdin, false, false, false, false, false, false, false, false, false, false, false⟩, .noOccurrence)
+  , (⟨.historicalStdin, true, false, false, false, false, false, false, false, false, false, false⟩, .historicalExemption)
+  , (⟨.historicalStdin, true, false, false, false, false, true, true, false, false, false, false⟩, .historicalExemption)
+  , (⟨.anonymousText, true, false, false, false, false, false, false, false, false, false, false⟩, .refusedAnonymousText)
+  , (⟨.anonymousText, true, false, false, true, true, false, false, false, false, false, false⟩, .refusedAnonymousText)
+  , (⟨.declaredFile, true, false, false, true, true, false, false, false, true, false, false⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, false, true, false, true, false, false⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, true, false, false, true, false, false⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true, false, false⟩, .refusedFileNameWithDirectory)
+  , (⟨.declaredFile, true, false, false, true, false, false, false, false, true, false, false⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, true, false, true, false, false, true, false, false⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, false, true, false, false, false, true, false, false⟩, .refusedUnpairedStreams)
+  , (⟨.declaredFile, true, false, false, false, false, false, false, false, true, false, false⟩, .refusedUnpairedStreams)
+  , (⟨.declaredFile, true, false, true, true, true, false, false, false, true, false, false⟩, .refusedForgedMarker)
+  , (⟨.declaredFile, true, false, true, false, false, false, false, false, true, false, false⟩, .refusedForgedMarker)
+  , (⟨.declaredFile, true, true, false, true, true, false, false, false, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.declaredFile, true, true, false, false, false, false, false, false, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.declaredFile, true, true, true, true, true, false, false, false, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.declaredFile, true, true, false, true, true, true, true, false, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.anonymousText, true, true, false, false, false, false, false, false, false, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.historicalStdin, true, true, false, false, false, false, false, false, false, false, false⟩, .historicalExemption)
+  , (⟨.declaredFile, false, true, false, true, true, false, false, false, true, false, false⟩, .noOccurrence)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, true, true, false, false⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, true, false, false, false⟩, .refusedFileNameWithDirectory)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true, false, false⟩, .refusedFileNameWithDirectory)
+  , (⟨.declaredFile, true, false, false, true, false, true, true, true, true, false, false⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, false, true, true, true, true, true, false, false⟩, .refusedUnpairedStreams)
+  , (⟨.declaredFile, true, false, true, true, true, true, true, true, true, false, false⟩, .refusedForgedMarker)
+  , (⟨.declaredFile, true, true, false, true, true, true, true, true, true, false, false⟩, .refusedLineColumnCoordinates)
+  , (⟨.anonymousText, true, false, false, false, false, true, false, true, false, false, false⟩, .refusedAnonymousText)
+  , (⟨.declaredFile, true, false, false, true, false, false, true, false, true, true, true⟩, .answeredByCopy)
+  , (⟨.declaredFile, true, false, false, true, false, true, true, true, true, true, true⟩, .answeredByCopy)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true, true, true⟩, .answeredByCopy)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, true, false, true, true⟩, .answeredByCopy)
+  , (⟨.declaredFile, true, false, false, true, false, false, true, false, true, false, true⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, true, false, false, true, false, true, true, false⟩, .refusedPresumedElsewhere)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true, true, false⟩, .refusedFileNameWithDirectory)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, false, true, false, true⟩, .refusedFileNameWithDirectory)
+  , (⟨.declaredFile, true, false, false, true, true, false, true, false, true, true, true⟩, .answered)
+  , (⟨.declaredFile, true, false, false, true, true, true, true, true, true, true, true⟩, .answered)
+  , (⟨.declaredFile, true, false, true, true, false, false, true, false, true, true, true⟩, .refusedForgedMarker)
+  , (⟨.declaredFile, true, false, false, false, false, false, true, false, true, true, true⟩, .refusedUnpairedStreams)
+  , (⟨.declaredFile, true, true, false, true, false, false, true, false, true, true, true⟩, .refusedLineColumnCoordinates)
+  , (⟨.anonymousText, true, false, false, true, false, false, true, false, true, true, true⟩, .refusedAnonymousText)
+  , (⟨.historicalStdin, true, false, false, true, false, false, true, false, true, true, true⟩, .historicalExemption)
   ]
 
 theorem decide_vectors_hold :
     decideVectors.all (fun (i, expected) => admission i == expected) = true := by
   decide
 
-theorem decide_vectors_count : decideVectors.length = 32 := by decide
+theorem decide_vectors_count : decideVectors.length = 47 := by decide
+
+def escapeLevelsVectors : List ((List Step) × Nat) :=
+  [ ([], 0)
+  , ([.down, .down], 0)
+  , ([.up, .down], 1)
+  , ([.down, .up, .down], 0)
+  , ([.down, .up, .up, .down], 1)
+  , ([.up, .up, .down, .down], 2)
+  , ([.up, .down, .down, .up, .up, .up, .down], 2)
+  , ([.down, .down, .up, .up, .down], 0)
+  ]
+
+theorem escape_levels_vectors_hold :
+    escapeLevelsVectors.all (fun (a0, expected) => escapeLevels a0 == expected) = true := by
+  decide
+
+theorem escape_levels_vectors_count : escapeLevelsVectors.length = 8 := by decide
 
 end QCore.Vectors.SourceLocationBuiltinsVectors

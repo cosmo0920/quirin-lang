@@ -154,7 +154,7 @@ pub fn target_model(
     target: NumericTarget<'_>,
 ) -> Result<TargetIntegerModel, String> {
     let mut command = crate::clang::command()?;
-    unit.append_frontend_flags(&mut command, "");
+    unit.append_frontend_flags(&mut command);
     let declared = match target {
         NumericTarget::Default => None,
         NumericTarget::Declared(triple) => Some(triple),
@@ -232,30 +232,30 @@ pub fn typed_ast(
     target: NumericTarget<'_>,
 ) -> Result<Value, String> {
     let mut command = crate::clang::command()?;
-    unit.append_frontend_flags(&mut command, unit.source);
+    let frontend = unit.append_frontend_text(&mut command, unit.source)?;
     if let Some(flag) = target.flag() {
         command.arg(flag);
     }
     let dialect = unit.dialect.clang_invocation_argument()?;
+    command.args([
+        "-x",
+        "c",
+        dialect,
+        "-fsyntax-only",
+        "-Xclang",
+        "-ast-dump=json",
+    ]);
+    frontend.append_operand(&mut command);
     let mut child = command
-        .args([
-            "-x",
-            "c",
-            dialect,
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-",
-        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("Clang AST unavailable: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("Clang stdin unavailable")?;
-    let source = unit.source;
+    let bytes = frontend.stdin();
     let output = std::thread::scope(|scope| {
-        let writer = scope.spawn(move || stdin.write_all(source.as_bytes()));
+        let writer = scope.spawn(move || stdin.write_all(bytes));
         let output = child.wait_with_output();
         writer
             .join()

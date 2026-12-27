@@ -42,6 +42,7 @@ fn decision_name(decision: Decision) -> &'static str {
         Decision::NoOccurrence => "noOccurrence",
         Decision::HistoricalExemption => "historicalExemption",
         Decision::Answered => "answered",
+        Decision::AnsweredByCopy => "answeredByCopy",
         Decision::RefusedAnonymousText => "refusedAnonymousText",
         Decision::RefusedForgedMarker => "refusedForgedMarker",
         Decision::RefusedUnpairedStreams => "refusedUnpairedStreams",
@@ -72,18 +73,39 @@ fn decide_vectors_hold() {
                 spelled_has_directory: row.bool("spelled_has_directory"),
                 file_name_only: row.bool("file_name_only"),
                 last_component_portable: row.bool("last_component_portable"),
+                one_presumed_file: row.bool("one_presumed_file"),
+                copy_transportable: row.bool("copy_transportable"),
             });
             // `Decision::admits` is `QCore.SourceLocationBuiltins.admits`.
             assert_eq!(
                 decision.admits(),
                 matches!(
                     decision,
-                    Decision::NoOccurrence | Decision::HistoricalExemption | Decision::Answered
+                    Decision::NoOccurrence
+                        | Decision::HistoricalExemption
+                        | Decision::Answered
+                        | Decision::AnsweredByCopy
                 )
             );
             decision_name(decision).to_owned()
         },
         |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "escape_levels",
+        |row| {
+            let steps = row
+                .str_list("steps")
+                .into_iter()
+                .map(|step| match step {
+                    "down" => frontend_copy::Step::Down,
+                    "up" => frontend_copy::Step::Up,
+                    other => panic!("unknown step `{other}`"),
+                })
+                .collect::<Vec<_>>();
+            frontend_copy::escape_levels(&steps) as u64
+        },
+        |row| row.expected_nat(),
     );
     harness.finish();
 }
@@ -183,12 +205,13 @@ fn declared_file_facts_follow_both_streams() {
         )),
         Decision::Answered
     );
-    // A different spelling of the same file is not the spelled input.
+    // A different spelling of the same file is not the spelled input, so the
+    // map does not answer it; the copy presents the presumed spelling.
     assert_eq!(
         decide(declared_file_facts("./src/unit.c", &plain, Some(&marked))),
-        Decision::RefusedPresumedElsewhere
+        Decision::AnsweredByCopy
     );
-    // The header, `#line` and `FILE_NAME`-with-directory occurrences refuse.
+    // Occurrences presumed in more than one file refuse.
     let plain = scan(&plain_of(MARKED), false).unwrap();
     let marked = scan(MARKED, true).unwrap();
     assert_eq!(
@@ -222,14 +245,16 @@ fn declared_file_facts_follow_both_streams() {
         decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
         Decision::Answered
     );
-    // A last component two hosts would split differently still refuses.
+    // A last component two hosts would split differently is not the map's;
+    // the copy lets this host's Clang answer it, as the direct compile does.
     let name_backslash = name.replace("\"unit.c\"", "\"src/a\\\\unit.c\"");
     let marked = scan(&name_backslash, true).unwrap();
     assert_eq!(
         decide(declared_file_facts("src/a\\unit.c", &plain, Some(&marked))),
-        Decision::RefusedFileNameWithDirectory
+        Decision::AnsweredByCopy
     );
-    // Both builtins against a directory part: one map cannot answer both.
+    // Both builtins against a directory part: one map cannot answer both,
+    // the copy can, unless it cannot present the input's spelling.
     let both = "# 1 \"src/unit.c\"\nconst char *f(void) { return __builtin_FILE_NAME(); }\n\
                 const char *g(void) { return __builtin_FILE(); }\n";
     let plain = scan(&plain_of(both), false).unwrap();
@@ -237,12 +262,18 @@ fn declared_file_facts_follow_both_streams() {
     let marked = scan(both, true).unwrap();
     assert_eq!(
         decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::AnsweredByCopy
+    );
+    let unplaced = both.replace("src/unit.c", "a dir/unit.c");
+    let marked = scan(&unplaced, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("a dir/unit.c", &plain, Some(&marked))),
         Decision::RefusedFileNameWithDirectory
     );
     // A `__builtin_FILE` spelled only in a literal is no occurrence, but the
-    // substring test still sees it, so the answer stays the whole spelling
-    // and the `FILE_NAME` occurrence refuses: the admission and every
-    // launch read the same test.
+    // substring test still sees it, so the map's answer stays the whole
+    // spelling and the unit takes the copy: the admission and every launch
+    // read the same test.
     let literal = "# 1 \"src/unit.c\"\nconst char *f(void) { return __builtin_FILE_NAME(); }\n\
                    const char *s = \"__builtin_FILE\";\n";
     let plain = scan(&plain_of(literal), false).unwrap();
@@ -251,7 +282,7 @@ fn declared_file_facts_follow_both_streams() {
     let marked = scan(literal, true).unwrap();
     assert_eq!(
         decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
-        Decision::RefusedFileNameWithDirectory
+        Decision::AnsweredByCopy
     );
 }
 
@@ -358,10 +389,7 @@ fn only_a_declared_file_carries_the_prefix_map() {
 fn clang_available() -> bool {
     match std::env::var("QCORE_CLANG") {
         Ok(path) => !path.trim().is_empty(),
-        Err(_) => std::process::Command::new("clang")
-            .arg("--version")
-            .output()
-            .is_ok_and(|output| output.status.success()),
+        Err(_) => crate::clang::command().is_ok(),
     }
 }
 
@@ -534,9 +562,9 @@ fn builtin_file_name_answers_a_bare_spelling_and_a_directory() {
     let absolute = absolute.to_str().unwrap();
     if portable_last_component(absolute) == Some("unit.c") {
         validate_unrestricted_c11(&fixture.declared(absolute, &source)).unwrap();
-    } else {
-        // A Windows host's temporary directory spells `\\`: refused, not guessed.
-        assert!(refusal(&fixture.declared(absolute, &source)).contains("directory part"));
+    } else if frontend_copy::transportable(absolute) {
+        // A Windows host's temporary directory spells `\\`: the copy answers.
+        answers_as_the_direct_compile(&fixture, absolute, &source);
     }
     // The twin asserting the CONF-08 answer, the whole spelling, is rejected
     // by the syntax phase: the frontend no longer answers it.
@@ -548,12 +576,37 @@ fn builtin_file_name_answers_a_bare_spelling_and_a_directory() {
         validate_unrestricted_c11(&fixture.declared("src/unit.c", &whole)),
         Err(LegacyCError::ProductionParserRejected(_))
     ));
-    // Both builtins against a directory part: one map cannot answer both,
-    // so the unit is still refused before any phase runs.
-    let both = format!("{source}const char *file(void) {{ return __builtin_FILE(); }}\n");
-    let reason = refusal(&fixture.declared("src/unit.c", &both));
+    // Both builtins against a directory part: one map cannot answer both, so
+    // the frontend phases read the copy.
+    let both = format!(
+        "{source}{}const char *file(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE()", "src/unit.c")
+    );
+    answers_as_the_direct_compile(&fixture, "src/unit.c", &both);
+    // An input the copy cannot present (a space in its spelling) refuses.
+    std::fs::create_dir(fixture.directory.join("a dir")).unwrap();
+    let reason = refusal(&fixture.declared("a dir/unit.c", &both));
     assert!(reason.contains("__builtin_FILE_NAME"), "{reason}");
     assert!(reason.contains("directory part"), "{reason}");
+}
+
+/// The direct compile accepts the unit, whose assertions spell its answers,
+/// and so do the gateway's phases, reading the copy.
+fn answers_as_the_direct_compile(fixture: &Fixture, spelled: &str, source: &str) -> String {
+    let unit = fixture.declared(spelled, source);
+    assert!(
+        direct_compile_accepts(&fixture.directory, spelled),
+        "{spelled}: the control is wrong\n{source}"
+    );
+    let preprocessed =
+        validate_unrestricted_c11(&unit).unwrap_or_else(|error| panic!("{spelled}: {error:?}"));
+    assert!(
+        frontend_copy::admitted(&unit.input, &preprocessed)
+            .unwrap()
+            .is_some(),
+        "{spelled}: not the copy transport"
+    );
+    preprocessed
 }
 
 /// Card CONF-17: the typed AST folds the last component for a text naming
@@ -575,7 +628,7 @@ fn the_typed_ast_phase_folds_the_last_component() {
 }
 
 /// Card CONF-17 (rule 11ab's "do not read a declared unit's text in a
-/// frontend phase without `append_frontend_flags`"): the analysed source
+/// frontend phase without `append_frontend_text`"): the analysed source
 /// context's own Clang reads carry the request's input identity. At base
 /// they were built with the default (anonymous) input, so the analysis AST
 /// answered `<stdin>` (7 characters, `char[8]`) for a unit admitted with
@@ -607,23 +660,343 @@ fn the_analysed_source_context_answers_as_the_admitted_frontend() {
     assert!(!text.contains("\"char[8]\""), "{text}");
 }
 
+/// The declarations every copy control uses: the two answers, asserted, an
+/// anonymous record, and an array whose extent folds the answer.
+fn presumed_body(file: &str, name: &str) -> String {
+    format!(
+        "{}{}struct {{ int a; }} anonymous;\n\
+         char probe[__builtin_strlen(__builtin_FILE()) + 1];\n\
+         static inline const char *in_header(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE()", file),
+        asserts_answer("__builtin_FILE_NAME()", name),
+    )
+}
+
+/// The type Clang spells for `variable` in the typed AST of `unit`.
+fn spelled_type(preprocessed: &str, unit: &C11TranslationUnit<'_>, variable: &str) -> String {
+    let ast = crate::typed_c_ast::translation_unit_ast(preprocessed, unit).unwrap();
+    let node = ast["inner"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["name"] == variable)
+        .unwrap();
+    node["type"]["qualType"].as_str().unwrap().to_owned()
+}
+
 #[test]
-fn an_occurrence_presumed_in_a_header_is_refused() {
+fn an_occurrence_presumed_in_a_header_is_answered_from_the_copy() {
     if !clang_available() {
         return;
     }
     let fixture = Fixture::new("header");
+    std::fs::create_dir(fixture.directory.join("inc")).unwrap();
+    std::fs::create_dir(fixture.directory.join("work")).unwrap();
+    let extent = |presumed: &str| format!("char[{}]", presumed.len() + 1);
+    // Clang names a quoted include by its includer's directory.
+    for (include, header, presumed) in [
+        ("h.h", "src/h.h", "src/h.h"),
+        ("../inc/g.h", "inc/g.h", "src/../inc/g.h"),
+    ] {
+        fixture.write(header, &presumed_body(presumed, &header[4..]));
+        let source = format!("#include \"{include}\"\nint unit;\n");
+        let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", &source);
+        let unit = fixture.declared("src/unit.c", &source);
+        assert_eq!(
+            spelled_type(&preprocessed, &unit, "probe"),
+            extent(presumed)
+        );
+        // An anonymous record is spelled in the presumed file, at the analysed
+        // text's coordinates.
+        assert!(
+            spelled_type(&preprocessed, &unit, "anonymous").contains(&format!(" at {presumed}:")),
+            "{presumed}"
+        );
+    }
+
+    // A unit built from another directory presumes a climbing path.
+    let climbing = "../src/h.h";
+    fixture.write("src/h.h", &presumed_body(climbing, "h.h"));
+    let source = "#include \"h.h\"\nint unit;\n";
+    let unit = fixture.declared_from("work", "../src/unit.c", source);
+    assert!(direct_compile_accepts(
+        &fixture.directory.join("work"),
+        "../src/unit.c"
+    ));
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    assert_eq!(
+        spelled_type(&preprocessed, &unit, "probe"),
+        extent(climbing)
+    );
+
+    // An absolute header is remapped, and the header itself is not read: its
+    // bytes are not the analysed text's.
+    let absolute = fixture.directory.join("inc/abs.h");
+    let absolute = absolute.to_str().unwrap();
+    if frontend_copy::transportable(absolute) {
+        fixture.write("inc/abs.h", &presumed_body(absolute, "abs.h"));
+        let source = format!("#include \"{absolute}\"\nint only_in_the_unit;\n");
+        let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", &source);
+        let unit = fixture.declared("src/unit.c", &source);
+        assert_eq!(
+            spelled_type(&preprocessed, &unit, "probe"),
+            extent(absolute)
+        );
+        assert_eq!(
+            spelled_type(&preprocessed, &unit, "only_in_the_unit"),
+            "int"
+        );
+    }
+}
+
+/// The twin asserting the map's answer is rejected: the frontend no longer
+/// answers the unit's spelling for a header's occurrence.
+#[test]
+fn a_header_occurrence_is_not_answered_with_the_unit() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("header-twin");
+    for wrong in ["src/unit.c", "<stdin>"] {
+        fixture.write("src/h.h", &asserts_answer("__builtin_FILE()", wrong));
+        let unit = fixture.declared("src/unit.c", "#include \"h.h\"\nint unit;\n");
+        assert!(!direct_compile_accepts(&fixture.directory, "src/unit.c"));
+        assert!(
+            matches!(
+                validate_unrestricted_c11(&unit),
+                Err(LegacyCError::ProductionParserRejected(_))
+            ),
+            "{wrong}"
+        );
+    }
+}
+
+/// Every frontend phase of a copied unit reads the copy: the analysis
+/// context's reads, a probe appended to the unit, the layout dump, the link
+/// reader's view and a reader that lost the unit's input.
+#[test]
+fn every_phase_of_a_copied_unit_reads_the_copy() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("copy-phases");
     fixture.write(
         "src/h.h",
-        "static inline const char *in_header(void) { return __builtin_FILE(); }\n",
+        "struct box { char name[__builtin_strlen(__builtin_FILE()) + 1]; };\n\
+         int take(char (*p)[__builtin_strlen(__builtin_FILE()) + 1]);\n\
+         static inline void f(void) { char probe[__builtin_strlen(__builtin_FILE()) + 1]; \
+         probe[0] = 0; }\n",
+    );
+    // `src/h.h` has 7 characters, as `<stdin>` has; name the unit so that no
+    // wrong answer has the right length.
+    let source = "#include \"../src/h.h\"\nint unit;\n";
+    let presumed = "src/../src/h.h";
+    let unit = fixture.declared("src/unit.c", source);
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    let extent = presumed.len() + 1;
+    let request = crate::legacy_c::LegacyCertificateRequest {
+        include_paths: Vec::new(),
+        definitions: Vec::new(),
+        preprocessor_options: Vec::new(),
+        input: unit.input.clone(),
+    };
+    let expected = format!("\"char[{extent}]\"");
+    {
+        let _scope = crate::typed_access_path::enter_source(
+            &preprocessed,
+            crate::legacy_c::CCompilerDialect::C11,
+            Some(&request),
+        );
+        let definition = crate::typed_access_path::definition_ast("f").unwrap();
+        assert!(definition.to_string().contains(&expected), "{definition}");
+        assert_eq!(
+            crate::typed_access_path::analysed_unit_constants(&["sizeof(struct box)".to_owned()])
+                .get("sizeof(struct box)"),
+            Some(&(extent as i128))
+        );
+        let layouts = crate::typed_access_path::record_layout_dump().unwrap();
+        assert!(layouts.contains(&format!("[sizeof={extent},")), "{layouts}");
+        assert!(crate::typed_access_path::appended_declarations("int added;", "added").is_some());
+    }
+    let call = crate::link_call_type::read(
+        &preprocessed,
+        &request,
+        crate::legacy_c::CCompilerDialect::C11,
+        "take",
+    )
+    .unwrap();
+    assert!(call.signature.contains(&extent.to_string()), "{call:?}");
+    let anonymous = C11TranslationUnit {
+        source: &preprocessed,
+        ..C11TranslationUnit::default()
+    };
+    let ast = crate::typed_c_ast::translation_unit_ast(&preprocessed, &anonymous).unwrap();
+    assert!(ast.to_string().contains(&expected));
+    let numeric = crate::c_numeric_obligations::typed_ast(
+        &C11TranslationUnit {
+            source: &preprocessed,
+            input: unit.input.clone(),
+            ..C11TranslationUnit::default()
+        },
+        crate::c_numeric_obligations::NumericTarget::Default,
+    )
+    .unwrap();
+    assert!(numeric.to_string().contains(&expected));
+    // A text of the same unit that is not the admitted one is refused.
+    let changed = preprocessed.replace("unit", "other");
+    let error = crate::typed_c_ast::translation_unit_ast(&changed, &unit).unwrap_err();
+    assert!(error.contains("digest differs"), "{error}");
+}
+
+/// A copied unit's certificate context is reproducible, and one analysed text
+/// of one input cannot be admitted under two presumed files.
+#[test]
+fn a_copied_unit_binds_its_presumed_file() {
+    if !clang_available() {
+        return;
+    }
+    let body = "static inline int in_header(void) { return __builtin_FILE()[0] != 0; }\n";
+    let context = |fixture: &Fixture, header: &str| {
+        fixture.write(header, body);
+        let source = format!("#include \"{}\"\nint unit;\n", &header[4..]);
+        let unit = fixture.declared("src/unit.c", &source);
+        crate::legacy_c::legacy_certificate_expected_context(&unit)
+            .unwrap()
+            .input_identity
+    };
+    let fixture = Fixture::new("copy-identity");
+    let first = context(&fixture, "src/a.h");
+    assert_eq!(first, context(&fixture, "src/a.h"));
+    // The same analysed text presumed elsewhere is refused in this process:
+    // a launch cache keyed on input and text could not tell the two apart.
+    fixture.write("src/b.h", body);
+    let source = "#include \"b.h\"\nint unit;\n";
+    let reason = refusal(&fixture.declared("src/unit.c", source));
+    assert!(reason.contains("another presumed file"), "{reason}");
+}
+
+/// A reader that rebuilds a prepared unit takes its input from the
+/// preparation: the declared one when the analysed text names the builtin,
+/// and the anonymous one such readers always used otherwise.
+#[test]
+fn a_rebuilt_unit_answers_as_the_prepared_one() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("rebuilt");
+    let rebuilt = |source: &str| {
+        let prepared =
+            crate::legacy_c::prepare_translation_unit(&fixture.declared("src/unit.c", source));
+        let text = prepared.preprocessed_source().unwrap().to_owned();
+        let input = prepared.frontend_input();
+        let unit = C11TranslationUnit {
+            source,
+            input: input.clone(),
+            ..C11TranslationUnit::default()
+        };
+        (input, spelled_type(&text, &unit, "probe"))
+    };
+    let probe = "char probe[__builtin_strlen(__builtin_FILE()) + 1];\n";
+    // The map's answer, then the copy's.
+    assert_eq!(rebuilt(probe).1, "char[11]");
+    let renamed = format!("#line 1 \"generated/unit.c\"\n{probe}");
+    assert_eq!(rebuilt(&renamed).1, "char[17]");
+    assert_eq!(
+        rebuilt("char probe[3];\n"),
+        (CSourceInput::AnonymousText, "char[3]".to_owned())
+    );
+}
+
+/// What the copy changes in the typed AST: node ids aside, only the spelling
+/// of the analysed text's file (`<stdin>` before, the presumed file now), in
+/// locations and in anonymous type names. Offsets, lines, columns and every
+/// other type are the standard-input frontend's.
+#[test]
+fn the_copy_changes_only_the_file_spelling() {
+    if !clang_available() {
+        return;
+    }
+    fn normal(node: &serde_json::Value, file: &str) -> String {
+        fn strip(node: &mut serde_json::Value) {
+            match node {
+                serde_json::Value::Object(map) => {
+                    map.retain(|key, _| {
+                        !matches!(
+                            key.as_str(),
+                            "id" | "previousDecl" | "parentDeclContextId" | "referencedMemberDecl"
+                        )
+                    });
+                    map.values_mut().for_each(strip);
+                }
+                serde_json::Value::Array(items) => items.iter_mut().for_each(strip),
+                _ => {}
+            }
+        }
+        let mut node = node.clone();
+        strip(&mut node);
+        node.to_string().replace(file, "@")
+    }
+    let fixture = Fixture::new("copy-ast");
+    let body = "struct { int a; } anonymous;\nenum { ONE = 1 } one;\n\
+                struct outer { union { int x; char y; } in; } outer;\n\
+                static inline int get(struct outer *o) { return o->in.x + anonymous.a; }\n";
+    fixture.write(
+        "src/h.h",
+        &format!("{body}const char *where(void) {{ return __builtin_FILE(); }}\n"),
     );
     let unit = fixture.declared("src/unit.c", "#include \"h.h\"\nint unit;\n");
-    let reason = refusal(&unit);
-    assert!(reason.contains("__builtin_FILE"), "{reason}");
-    assert!(reason.contains("other than the declared input"), "{reason}");
+    let preprocessed = validate_unrestricted_c11(&unit).unwrap();
+    let copied = crate::typed_c_ast::translation_unit_ast(&preprocessed, &unit).unwrap();
+    let historical = C11TranslationUnit {
+        source: &preprocessed,
+        input: CSourceInput::HistoricalStdin,
+        ..C11TranslationUnit::default()
+    };
+    let piped = crate::typed_c_ast::translation_unit_ast(&preprocessed, &historical).unwrap();
+    assert!(normal(&copied, "src/h.h") == normal(&piped, "<stdin>"));
+    assert!(
+        copied
+            .to_string()
+            .contains("(unnamed struct at src/h.h:1:1)")
+    );
+    assert!(!copied.to_string().contains("<stdin>"));
+}
 
-    // A macro defined in the header but expanded in the unit is presumed in
-    // the unit, as the direct compile presumes it.
+/// Occurrences presumed in two files stay refused: a header's and the
+/// unit's, or two headers'.
+#[test]
+fn occurrences_presumed_in_two_files_are_refused() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("two-files");
+    for name in ["src/a.h", "src/b.h"] {
+        let function = &name[4..5];
+        fixture.write(
+            name,
+            &format!("static inline const char *{function}(void) {{ return __builtin_FILE(); }}\n"),
+        );
+    }
+    for source in [
+        "#include \"a.h\"\n#include \"b.h\"\nint unit;\n",
+        "#include \"a.h\"\nconst char *own(void) { return __builtin_FILE(); }\n",
+        "const char *own(void) { return __builtin_FILE_NAME(); }\n\
+         #line 9 \"other.c\"\nconst char *other(void) { return __builtin_FILE_NAME(); }\n",
+    ] {
+        let reason = refusal(&fixture.declared("src/unit.c", source));
+        assert!(reason.contains("__builtin_FILE"), "{reason}");
+        assert!(reason.contains("other than the declared input"), "{reason}");
+        assert!(reason.contains("more than one file"), "{reason}");
+    }
+}
+
+/// A macro defined in a header is presumed where it is expanded.
+#[test]
+fn a_header_macro_is_presumed_in_the_unit() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("header-macro");
     fixture.write("src/m.h", "#define HERE __builtin_FILE()\n");
     let source = format!(
         "#include \"m.h\"\n{}const char *here(void) {{ return HERE; }}\n",
@@ -634,14 +1007,45 @@ fn an_occurrence_presumed_in_a_header_is_refused() {
 }
 
 #[test]
-fn a_line_rename_is_refused_and_a_renumbering_is_not() {
+fn a_line_rename_is_answered_from_the_copy_and_a_renumbering_from_the_map() {
     if !clang_available() {
         return;
     }
     let fixture = Fixture::new("line");
-    let renamed = "#line 40 \"other.c\"\nconst char *f(void) { return __builtin_FILE(); }\n";
-    let reason = refusal(&fixture.declared("src/unit.c", renamed));
-    assert!(reason.contains("`#line` rename"), "{reason}");
+    for (renamed, name) in [
+        ("other.c", "other.c"),
+        ("gen/../lib/parse.y", "parse.y"),
+        // The rename is source text: it climbs, and nothing is written there.
+        ("../../../../escaped.c", "escaped.c"),
+    ] {
+        let source = format!("#line 40 \"{renamed}\"\n{}", presumed_body(renamed, name));
+        let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", &source);
+        let unit = fixture.declared("src/unit.c", &source);
+        assert_eq!(
+            spelled_type(&preprocessed, &unit, "probe"),
+            format!("char[{}]", renamed.len() + 1)
+        );
+    }
+    let mut above = fixture.directory.clone();
+    while above.pop() {
+        assert!(!above.join("escaped.c").exists(), "{}", above.display());
+    }
+    // A rename the transport cannot present keeps its refusal: an absolute
+    // file the host has not, standard input's own name, an option.
+    for renamed in [
+        "/no/such/dir/x.c",
+        "<stdin>",
+        "-x.c",
+        "@x.c",
+        "a b.c",
+        "",
+        "caf\\351.c",
+    ] {
+        let source =
+            format!("#line 40 \"{renamed}\"\nconst char *f(void) {{ return __builtin_FILE(); }}\n");
+        let reason = refusal(&fixture.declared("src/unit.c", &source));
+        assert!(reason.contains("`#line` rename"), "{renamed}: {reason}");
+    }
     let renumbered = format!(
         "#line 40\n{}const char *f(void) {{ return __builtin_FILE(); }}\n",
         asserts_answer("__builtin_FILE()", "src/unit.c")
@@ -733,11 +1137,8 @@ fn the_scan_reads_the_coordinate_builtins() {
 
 /// Whether a direct compile of `spelled` from `directory` accepts the unit.
 fn direct_compile_accepts(directory: &std::path::Path, spelled: &str) -> bool {
-    let clang = std::env::var("QCORE_CLANG")
-        .ok()
-        .filter(|path| !path.trim().is_empty())
-        .unwrap_or_else(|| "clang".to_owned());
-    std::process::Command::new(clang)
+    crate::clang::command()
+        .unwrap()
         .args(["-x", "c", "-std=c11", "-fsyntax-only", spelled])
         .current_dir(directory)
         .output()

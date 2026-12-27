@@ -167,6 +167,24 @@ impl PreparedTranslationUnit {
         &self.input
     }
 
+    /// The input for a unit a caller rebuilds to read this preparation's
+    /// analysed text with Clang: the declared input when that text names a
+    /// deferred FILE builtin, which only it answers as admitted (rule 11ab),
+    /// and otherwise the anonymous input such readers have always used, so
+    /// their arguments and launch-cache keys are unchanged.
+    #[must_use]
+    pub fn frontend_input(&self) -> CSourceInput {
+        if self
+            .preprocessed_source
+            .as_deref()
+            .is_some_and(|text| text.contains("__builtin_FILE"))
+        {
+            self.input.clone()
+        } else {
+            CSourceInput::AnonymousText
+        }
+    }
+
     #[must_use]
     pub const fn metrics(&self) -> &PreparationMetrics {
         &self.metrics
@@ -255,13 +273,16 @@ fn validate_syntax(
         let mut command =
             crate::clang::command().map_err(LegacyCError::ProductionParserUnavailable)?;
         crate::clang::append_clang_cl_syntax_compat(&mut command);
-        unit.append_frontend_flags(&mut command, preprocessed_source);
+        let frontend = unit
+            .append_frontend_text(&mut command, preprocessed_source)
+            .map_err(LegacyCError::UnsupportedInputIdentity)?;
         let dialect = unit
             .dialect
             .clang_invocation_argument()
             .map_err(LegacyCError::ProductionParserUnavailable)?;
+        command.args(["-x", "c", dialect, "-fsyntax-only"]);
+        frontend.append_operand(&mut command);
         let mut child = command
-            .args(["-x", "c", dialect, "-fsyntax-only", "-"])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -274,7 +295,7 @@ fn validate_syntax(
             .ok_or_else(|| {
                 LegacyCError::ProductionParserUnavailable("missing syntax stdin".into())
             })?
-            .write_all(preprocessed_source.as_bytes())
+            .write_all(frontend.stdin())
             .map_err(|error| LegacyCError::ProductionParserUnavailable(error.to_string()))?;
         let output = child
             .wait_with_output()

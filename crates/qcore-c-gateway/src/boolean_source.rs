@@ -148,6 +148,11 @@ pub(crate) fn input_identity(
         configuration.extend_from_slice(b"\nqcore.declared-input.v1:");
         configuration
             .extend(serde_json::to_vec(&(spelled, directory)).map_err(|error| error.to_string())?);
+        // And the presumed file its frontend read a copy as, when it did.
+        configuration.extend(crate::legacy_c::frontend_copy::identity_bytes(
+            &unit.input,
+            preprocessed,
+        ));
     }
     let mut dependencies = BTreeMap::new();
     for helper in helpers {
