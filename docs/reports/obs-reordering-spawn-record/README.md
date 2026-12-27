@@ -96,7 +96,10 @@ atomics, which add no edge that could hide a race.
 The walk that assigns windows and steps is tested, not modelled. None of this is a
 refinement theorem, and no CT case is mapped.
 
-**Mutations.** [`scripts/mutate.py`](scripts/mutate.py), [log](mutations.log): MUTCOUNT
+**Mutations.** [`scripts/mutate.py`](scripts/mutate.py), [log](mutations.log): 18 mutations (14 of the
+derivation and the order, 4 of the Lean model), all caught; the baseline after the last
+restore is green. A first run left `join-counted-at-the-creation` alive;
+`a_worker_the_root_never_joined_precedes_nothing` was added for it.
 
 ## Pins checked
 
