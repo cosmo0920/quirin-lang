@@ -676,11 +676,9 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
             {
                 let mut next = s.clone();
                 for g in &mut next.guards {
-                    if g.id == *guard {
-                        if *kind == AccessKind::Write {
-                            g.wrote_while_open = true;
-                            g.facts.clear();
-                        }
+                    if g.id == *guard && *kind == AccessKind::Write {
+                        g.wrote_while_open = true;
+                        g.facts.clear();
                     }
                 }
                 Some(next)
