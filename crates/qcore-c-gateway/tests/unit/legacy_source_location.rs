@@ -399,11 +399,8 @@ struct Fixture {
 
 impl Fixture {
     fn new(tag: &str) -> Self {
-        let directory = std::env::temp_dir().join(format!(
-            "qcore-conf08-{tag}-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("qcore-conf08-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(directory.join("src")).unwrap();
         Self { directory }
@@ -562,7 +559,7 @@ fn builtin_file_name_answers_a_bare_spelling_and_a_directory() {
     let absolute = absolute.to_str().unwrap();
     if portable_last_component(absolute) == Some("unit.c") {
         validate_unrestricted_c11(&fixture.declared(absolute, &source)).unwrap();
-    } else if frontend_copy::transportable(absolute) {
+    } else if copies_absolute_paths() {
         // A Windows host's temporary directory spells `\\`: the copy answers.
         answers_as_the_direct_compile(&fixture, absolute, &source);
     }
@@ -660,6 +657,16 @@ fn the_analysed_source_context_answers_as_the_admitted_frontend() {
     assert!(!text.contains("\"char[8]\""), "{text}");
 }
 
+/// Whether the temporary directory's own path is one the copy transport
+/// presents. The fixtures add only characters it accepts, so a control that
+/// asks this is skipped for the host's spelling and never for its own.
+fn copies_absolute_paths() -> bool {
+    let probe = std::env::temp_dir().join("unit.c");
+    probe
+        .to_str()
+        .is_some_and(|probe| frontend_copy::placement(probe).is_some())
+}
+
 /// The declarations every copy control uses: the two answers, asserted, an
 /// anonymous record, and an array whose extent folds the answer.
 fn presumed_body(file: &str, name: &str) -> String {
@@ -733,7 +740,7 @@ fn an_occurrence_presumed_in_a_header_is_answered_from_the_copy() {
     // bytes are not the analysed text's.
     let absolute = fixture.directory.join("inc/abs.h");
     let absolute = absolute.to_str().unwrap();
-    if frontend_copy::transportable(absolute) {
+    if copies_absolute_paths() {
         fixture.write("inc/abs.h", &presumed_body(absolute, "abs.h"));
         let source = format!("#include \"{absolute}\"\nint only_in_the_unit;\n");
         let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", &source);
@@ -899,7 +906,8 @@ fn a_rebuilt_unit_answers_as_the_prepared_one() {
     let probe = "char probe[__builtin_strlen(__builtin_FILE()) + 1];\n";
     // The map's answer, then the copy's.
     assert_eq!(rebuilt(probe).1, "char[11]");
-    let renamed = format!("#line 1 \"generated/unit.c\"\n{probe}");
+    // Another text: one input and text keep one presumed file per process.
+    let renamed = format!("#line 1 \"generated/unit.c\"\n{probe}int renamed;\n");
     assert_eq!(rebuilt(&renamed).1, "char[17]");
     assert_eq!(
         rebuilt("char probe[3];\n"),

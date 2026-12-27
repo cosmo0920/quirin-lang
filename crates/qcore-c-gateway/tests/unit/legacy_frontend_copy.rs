@@ -27,11 +27,7 @@ struct Parent(PathBuf);
 
 impl Parent {
     fn new(tag: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "qcore-copy-{tag}-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let path = std::env::temp_dir().join(format!("qcore-copy-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(path.join("private")).unwrap();
         std::fs::write(path.join("victim.h"), "untouched\n").unwrap();
@@ -180,8 +176,9 @@ fn an_absolute_path_is_never_written() {
     let parent = Parent::new("absolute");
     let victim = parent.0.join("victim.h");
     let presumed = victim.to_str().unwrap();
-    if placement(presumed).is_none() {
-        // A temporary directory outside the portable alphabet is refused.
+    let host = std::env::temp_dir().join("victim.h");
+    if placement(host.to_str().unwrap()).is_none() {
+        // The host's temporary directory is outside the portable alphabet.
         assert!(FrontendCopy::create_in(&parent.private(), presumed, TEXT).is_err());
         return;
     }

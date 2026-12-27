@@ -4,8 +4,8 @@ copy transport in turn and require a control to fail.
 
 Usage: mutations.py OUT_DIR [NAME...]   (worktree root, inside the toolchain env)
 
-Inputs are restored by rewriting their bytes, and a green run follows the last
-mutation. A mutation counts as caught only when the crate built and a named
+A green baseline is required first, inputs are restored by rewriting their
+bytes, and a green run follows the last mutation. A mutation counts as caught only when the crate built and a named
 test failed.
 """
 
@@ -63,7 +63,7 @@ MUTATIONS = [
     # The launches.
     ("layout-copy-dropped-early", GATEWAY, AST,
      "            \"-fdump-record-layouts-complete\",\n        ])\n        .args(extra.iter().flat_map(|flag| [\"-Xclang\", flag]));\n    frontend.append_operand(&mut command);\n",
-     "            \"-fdump-record-layouts-complete\",\n        ])\n        .args(extra.iter().flat_map(|flag| [\"-Xclang\", flag]));\n    frontend.append_operand(&mut command);\n    let frontend = unit.append_frontend_text(&mut std::process::Command::new(\"unused\"), source)?;\n"),
+     "            \"-fdump-record-layouts-complete\",\n        ])\n        .args(extra.iter().flat_map(|flag| [\"-Xclang\", flag]));\n    frontend.append_operand(&mut command);\n    drop(frontend);\n    let frontend = unit.append_frontend_text(&mut std::process::Command::new(\"unused\"), source)?;\n"),
     ("rebuilt-unit-anonymous", GATEWAY, PREPARATION, ".is_some_and(|text| text.contains(\"__builtin_FILE\"))", ".is_some_and(|text| text.is_empty())"),
     ("bounds-view-anonymous", AUDIT, PROJECTION,
      "            // Rule 11ab: a FILE builtin is answered as admitted.\n            input: prepared.frontend_input(),\n            ..Default::default()\n        };\n        record_bounds(",
@@ -87,6 +87,11 @@ def run(commands, log):
 def main():
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
+    # A red baseline would make every mutation look caught.
+    code, _, failed = run(GATEWAY + AUDIT, out / "baseline.log")
+    print(f"baseline: exit {code} {failed}", flush=True)
+    if code:
+        return 1
     survived = 0
     for name, tests, *edits in MUTATIONS:
         if sys.argv[2:] and name not in sys.argv[2:]:
