@@ -1565,6 +1565,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [package-bytes-depend-on-checkout](archive/language-and-tooling/package-bytes-depend-on-checkout/README.md) | PACKAGE-BYTES-DEPEND-ON-CHECKOUT |
 
+| [parenthesised-base-hides-declared-member-write](parenthesised-base-hides-declared-member-write/README.md) | PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE |
+
 | [pin-live-route-revisions](pin-live-route-revisions/README.md) | PIN-LIVE-ROUTE-REVISIONS |
 
 | [pin-regenerate-stamp-monotonicity](archive/language-and-tooling/pin-regenerate-stamp-monotonicity/README.md) | PIN-REGENERATE-STAMP-MONOTONICITY |

@@ -1,0 +1,273 @@
+a_callee_that_hides_a_cell_write_has_no_summary#02 
+    base Safe []
+    now  Unknown ["unsupported:call to uncontracted function `x_set`"]
+a_callee_that_hides_a_cell_write_has_no_summary#03 
+    base Safe []
+    now  Unknown ["unsupported:call to uncontracted function `x_set`"]
+a_cell_written_through_any_other_base_is_undecided#01 ((struct x_chan *) p)->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#02 (*p).on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#03 X_SET(p, on, 1);
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)", "unsupported:indirect memory access is outside the resource projection"]
+a_cell_written_through_any_other_base_is_undecided#04 p[0].on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#05 (k ? p : p)->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#06 (&*p)->on = 1;
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)", "unsupported:indirect memory access is outside the resource projection"]
+a_cell_written_through_any_other_base_is_undecided#07 { struct x_chan **pp = &p; (*pp)->on = 1; }
+    base Unknown ["unsupported:indirect memory access is outside the resource projection", "unsupported:unsupported assignment expression"]
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)", "unsupported:indirect memory access is outside the resource projection", "unsupported:unsupported assignment expression"]
+a_cell_written_through_any_other_base_is_undecided#08 { struct x_chan s; (&s)->on = 1; }
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#09 { struct x_chan s; s.on = 1; }
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#10 c->ch.on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#11 (&c->ch)->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#12 c->cp->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#13 (c)->cp->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#14 { struct x_chan *q = c->cp; q->on = 1; }
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `q->on` is not decided (descriptor-cell-protocol-broken)"]
+a_cell_written_through_any_other_base_is_undecided#15 { struct x_chan *q = &c->ch; (q)->on = 1; }
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:descriptor cell `q->on` is not decided (descriptor-cell-protocol-broken)", "unsupported:indirect memory access is outside the resource projection"]
+a_cell_written_through_any_other_base_is_undecided#16 p = c->cp; p->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_cell_written_through_any_other_base_is_undecided#17 p = c->cp; ++(p)->on;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_cell_written_through_any_other_base_is_undecided#18 *p->n = 3;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.n[0]` is not decided (descriptor-cell-undecided)"]
+a_cell_written_through_any_other_base_is_undecided#19 0[p->n] = 3;
+    base Unknown ["unsupported:unrecognized assignment destination"]
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.n[0]` is not decided (descriptor-cell-undecided)", "unsupported:unrecognized assignment destination"]
+a_cell_written_through_any_other_base_is_undecided#20 (void) (p->on = 1);
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_counter_written_through_any_other_base_is_undecided#01 ((struct x_task *) t)->users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( ( struct x_task * ) t ) -> users =` on `( ( struct x_task * ) t ) -> users =`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#02 (*t).users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( * t ) . users =` on `( * t ) . users =`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#03 X_SET(t, users, 5);
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`", "unsupported:indirect memory access is outside the resource projection"]
+a_counter_written_through_any_other_base_is_undecided#04 X_SET(t, users, t->users + 1);
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`", "unsupported:indirect memory access is outside the resource projection"]
+a_counter_written_through_any_other_base_is_undecided#05 (*t).users++;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( * t ) . users ++` on `( * t ) . users ++`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#06 t[0].users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `t [ 0 ] . users =` on `t [ 0 ] . users =`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#07 (k ? t : t)->users++;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( k ? t : t ) -> users ++` on `( k ? t : t ) -> users ++`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#08 (&*t)->users = 5;
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:counted-user operation `( & * t ) -> users =` on `( & * t ) -> users =`, which is not a formal this function never rebinds", "unsupported:indirect memory access is outside the resource projection"]
+a_counter_written_through_any_other_base_is_undecided#09 { struct x_task **pp = &t; (*pp)->users = 5; }
+    base Unknown ["unsupported:indirect memory access is outside the resource projection", "unsupported:unsupported assignment expression"]
+    now  Unknown ["unsupported:counted-user operation `( * pp ) -> users =` on `( * pp ) -> users =`, which is not a formal this function never rebinds", "unsupported:indirect memory access is outside the resource projection", "unsupported:unsupported assignment expression"]
+a_counter_written_through_any_other_base_is_undecided#10 { struct x_task s; (&s)->users = 5; }
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( & s ) -> users =` on `( & s ) -> users =`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#11 h->task->users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `h -> task -> users =` on `h -> task -> users =`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#12 (h->task)->users++;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( h -> task ) -> users ++` on `( h -> task ) -> users ++`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#13 h->in.users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `h -> in . users =` on `h -> in . users =`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#14 (&h->in)->users--;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `( & h -> in ) -> users --` on `( & h -> in ) -> users --`, which is not a formal this function never rebinds"]
+a_counter_written_through_any_other_base_is_undecided#15 x_idt(t)->users = 5;
+    base Unknown ["unsupported:indirect memory access is outside the resource projection"]
+    now  Unknown ["unsupported:counted-user operation `x_idt ( t ) -> users =` on `x_idt ( t ) -> users =`, which is not a formal this function never rebinds", "unsupported:indirect memory access is outside the resource projection"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#25 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#27 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#29 
+    base Safe []
+    now  Unknown ["unknown_alias:q", "unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#31 
+    base Safe []
+    now  Unknown ["unknown_alias:q", "unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#33 
+    base Safe []
+    now  Unknown ["unknown_alias:q", "unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#35 
+    base Safe []
+    now  Unknown ["unknown_alias:q", "unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#37 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#39 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#41 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#43 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#45 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_dereferenced_member_read_keeps_the_may_alias_obligation#47 
+    base Safe []
+    now  Unknown ["unknown_alias:q/t", "unknown_alias:t"]
+a_grouped_cell_base_has_the_plain_answer#02 (p)->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#03 ((p))->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#05 ((p)->on) = 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#06 X_PUT(p, on, 1);
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#07 p->on++;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#08 (p)->on++;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#09 (p->on)++;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#10 ++p->on;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#11 ++(p)->on;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#13 (p)->on += 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#14 p->on <<= 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#15 (p)->on <<= 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#16 p->n[k] = 3;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.n[?]` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#17 (p)->n[k] = 3;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.n[?]` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#18 (p->n)[k] = 3;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.n[?]` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#19 k = (p->on = 1);
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#20 k = ((p)->on = 1);
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#22 if (k) (p)->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_cell_base_has_the_plain_answer#23 for (; k < 3; p->on = 1) k++;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#24 for (; k < 3; (p)->on = 1) k++;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#25 return p->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#26 return (p)->on = 1;
+    base Safe []
+    now  Unknown ["unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"]
+a_grouped_cell_base_has_the_plain_answer#28 if ((p)->on == 1) { (p)->on = 0; }
+    base Safe []
+    now  Unknown ["unsupported:`p` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)", "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"]
+a_grouped_counter_base_has_the_plain_answer#02 (t)->users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`"]
+a_grouped_counter_base_has_the_plain_answer#03 ((t))->users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( ( t ) ) -> users =`"]
+a_grouped_counter_base_has_the_plain_answer#04 (t->users) = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t -> users ) =`"]
+a_grouped_counter_base_has_the_plain_answer#05 ((t)->users) = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( ( t ) -> users ) =`"]
+a_grouped_counter_base_has_the_plain_answer#06 X_PUT(t, users, 5);
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`"]
+a_grouped_counter_base_has_the_plain_answer#08 (t)->users++;
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#09 (t->users)++;
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#10 X_INC(t);
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#12 ((t))->users--;
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#13 ((t)->users)--;
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#15 ++(t)->users;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `++ ( t ) -> users` on `t`, which is not a formal this function never rebinds"]
+a_grouped_counter_base_has_the_plain_answer#16 ++((t)->users);
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `++ ( ( t ) -> users )` on `t`, which is not a formal this function never rebinds"]
+a_grouped_counter_base_has_the_plain_answer#18 --(t)->users;
+    base Safe []
+    now  Unknown ["unsupported:counted-user operation `-- ( t ) -> users` on `t`, which is not a formal this function never rebinds"]
+a_grouped_counter_base_has_the_plain_answer#20 (t)->users += 1;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users +=`"]
+a_grouped_counter_base_has_the_plain_answer#22 (t)->users <<= 1;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users <<=`"]
+a_grouped_counter_base_has_the_plain_answer#24 k = (t)->users++;
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#26 if ((t)->users++) k = 1;
+    base Safe []
+    now  Unsafe ["CountedUser"]
+a_grouped_counter_base_has_the_plain_answer#28 for (; k < 3; (t)->users++) k++;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: the body contains a loop, which this pass does not model"]
+a_grouped_counter_base_has_the_plain_answer#30 return (t)->users = 5;
+    base Safe []
+    now  Unknown ["unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`"]
