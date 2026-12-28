@@ -1654,6 +1654,36 @@ fn printf_format_literal_has_no_percent_n(arg: &Value) -> bool {
     true
 }
 
+/// Whether a desugared type is spelled only with the words of C's arithmetic
+/// types, or is a named enumeration.
+fn is_builtin_scalar_type(ty: &str) -> bool {
+    let words = || {
+        ty.split_whitespace()
+            .filter(|word| !matches!(*word, "const" | "volatile" | "register"))
+    };
+    if words().next() == Some("enum") {
+        return words().count() == 2;
+    }
+    words().next().is_some()
+        && words().all(|word| {
+            matches!(
+                word,
+                "char"
+                    | "short"
+                    | "int"
+                    | "long"
+                    | "signed"
+                    | "unsigned"
+                    | "float"
+                    | "double"
+                    | "_Bool"
+                    | "bool"
+                    | "__int64"
+                    | "__int128"
+            )
+        })
+}
+
 fn is_scalar_non_pointer_arg(node: &Value) -> bool {
     let ty = node["type"]["desugaredQualType"]
         .as_str()
@@ -3962,11 +3992,9 @@ impl Review<'_> {
         let trimmed = resolved_local.trim();
         // A standalone pointer (`char *`, `void *`) or scalar (`size_t`, `int`,
         // `long`) automatic variable on the stack cannot contain a `struct T`.
-        if trimmed.contains('*')
-            || (!trimmed.contains("struct ")
-                && !trimmed.contains("union ")
-                && !trimmed.contains('['))
-        {
+        // Any other name may be a typedef of an unnamed structure or union,
+        // which Clang prints without either word.
+        if trimmed.contains('*') || is_builtin_scalar_type(trimmed) {
             return true;
         }
         // A standalone `struct S` automatic variable can only contain `struct T`
@@ -11713,5 +11741,93 @@ void unk_own_snprintf(struct ins_s *ins) {{
                 .any(|r| r.kind == ObservationKind::UninitializedCallArgument)),
             "{own:?}"
         );
+    }
+
+    /// Card ARRAY-BOUNDS-INDEX-INVALIDATION: a local whose address a loop hands
+    /// out stays apart from the guarded object only where its type cannot hold
+    /// one. A typedef of an unnamed structure or union prints as its own name.
+    #[test]
+    fn a_local_that_may_hold_the_guarded_struct_ends_the_guard_in_a_loop() {
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "local_holds.qv".to_owned(),
+                r#"
+module contract;
+extern fn wipe(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+extern fn use_int(v: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            )]))
+            .expect("parse contracts");
+        // name, the local, what `b` points to, what the call is given.
+        let cases = [
+            ("ok_number", "int z;", "ins", "&z"),
+            ("ok_size", "__SIZE_TYPE__ z;", "ins", "&z"),
+            ("ok_pointer", "char *z;", "ins", "&z"),
+            ("ok_enum", "enum e_s z;", "ins", "&z"),
+            ("ok_other_struct", "struct other_s z;", "ins", "&z"),
+            ("unk_same_struct", "struct ins_s z;", "&z", "&z"),
+            ("unk_box", "struct box_s z;", "&z.in", "&z"),
+            ("unk_named_typedef", "nbox z;", "&z.in", "&z"),
+            (
+                "unk_unnamed_struct",
+                "struct { int n; struct ins_s in; } z;",
+                "&z.in",
+                "&z",
+            ),
+            ("unk_unnamed_struct_typedef", "ubox z;", "&z.in", "&z"),
+            ("unk_unnamed_union_typedef", "uuni z;", "&z.in", "&z"),
+            ("unk_unnamed_typedef_twice", "ubox2 z;", "&z.in", "&z"),
+            ("unk_union", "union u_s z;", "&z.in", "&z"),
+            ("unk_array", "struct ins_s z[2];", "&z[1]", "z"),
+            ("unk_array_typedef", "arr z;", "&z[1]", "&z"),
+            ("unk_unnamed_typedef_array", "ubox z[2];", "&z[1].in", "z"),
+        ];
+        let mut source = r#"
+struct ins_s { int flags; int n; };
+struct other_s { int n; };
+struct box_s { int n; struct ins_s in; };
+enum e_s { E_A, E_B };
+union u_s { struct ins_s in; int n; };
+typedef struct box_s nbox;
+typedef struct { int n; struct ins_s in; } ubox;
+typedef ubox ubox2;
+typedef union { struct ins_s in; int n; } uuni;
+typedef struct ins_s arr[2];
+void wipe(void *p);
+void use_int(int v);
+"#
+        .to_owned();
+        for (name, local, pointee, handed) in cases {
+            source.push_str(&format!(
+                "void {name}(struct ins_s *ins, int k) {{ {local} int v; int i;
+                 struct ins_s *b = {pointee};
+                 for (i = 0; i < 2; i++) {{ if (b->flags & 2) {{ v = k; }} wipe({handed});
+                 if (b->flags & 2) {{ use_int(v); }} }} }}\n"
+            ));
+        }
+        let obs = observe(&source, &contracts);
+        for (name, ..) in cases {
+            let refused = obs.get(name).is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| row.kind == ObservationKind::UninitializedCallArgument)
+            });
+            assert_eq!(
+                refused,
+                name.starts_with("unk_"),
+                "{name}: {:?}",
+                obs.get(name)
+            );
+        }
     }
 }

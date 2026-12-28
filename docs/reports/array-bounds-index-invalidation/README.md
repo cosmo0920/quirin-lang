@@ -474,6 +474,17 @@ reports are the same byte for byte, with the bounds contracts of the 13 provider
 `store_to_fresh_reaches_reassigned_parameter`, `writes_to_arguments_keep_other_object`,
 `reassigned_callee_parameter_reaches_other_object`.
 
+## At landing: locals whose address a loop hands out
+
+Main `a94e4668f` keeps a guard when a call in a loop is given the address of a
+local whose type cannot hold the guarded structure. A typedef of an unnamed
+structure or union prints as its own name, so it passed as a scalar and
+`wipe(&z)` with `b = &z.in` kept the guard on `b->flags`. Only pointers, the
+arithmetic types and named enumerations now pass without a structure to compare
+(`is_builtin_scalar_type`). Sixteen controls, 11 bad and 5 good, are in
+`a_local_that_may_hold_the_guarded_struct_ends_the_guard_in_a_loop`. Main's own
+test is unchanged and passes.
+
 ## Fluent Bit at landing
 
 Token auditor, `array-bounds --source-dir`, checkout `e7117a6d3`, read only, debug
