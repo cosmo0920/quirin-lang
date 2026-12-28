@@ -480,4 +480,67 @@ theorem addr_of_one_past_end_sound (r : IndexRefinement) (n : Nat) (v : Int)
   rcases h with ⟨h0, hlt⟩
   exact ⟨h0, by omega⟩
 
+-- ---------------------------------------------------------------------------
+-- Modular / block-scaled extent refinements (`check_block_scaled_write`,
+-- `base64_decoded_len_exact` in `crates/qcore-core/src/array_refinement.rs`)
+-- and Fluent Bit `flb_base64_decode` patch validation.
+-- ---------------------------------------------------------------------------
+
+def flbBase64Formula (n : Nat) : Nat :=
+  6 * (n / 8) + (6 * (n % 8) + 7) / 8
+
+def decodedBytesEmitted (n j : Nat) : Nat :=
+  let blocks := n / 4
+  if blocks = 0 then 0 else 3 * (blocks - 1) + (3 - j)
+
+def blockScaledSafe (divisible : Bool) (inBlock outBlock padSub lo : Nat)
+    (dstMinForDecoded : Bool) : Bool :=
+  divisible && decide (inBlock > 0) && decide (outBlock > 0) &&
+    decide (padSub < outBlock) && decide (lo ≥ inBlock) && dstMinForDecoded
+
+theorem patched_formula_exact (k : Nat) :
+    flbBase64Formula (4 * k) = 3 * k := by
+  unfold flbBase64Formula
+  omega
+
+theorem patched_no_underflow (k j : Nat) (hk : k ≥ 1) (hj : j ≤ 2) :
+    flbBase64Formula (4 * k) - j ≥ 1 ∧ j ≤ flbBase64Formula (4 * k) := by
+  rw [patched_formula_exact]
+  omega
+
+theorem patched_probe_equals_emitted (k j : Nat) (hk : k ≥ 1) (hj : j ≤ 2) :
+    decodedBytesEmitted (4 * k) j = flbBase64Formula (4 * k) - j := by
+  rw [patched_formula_exact]
+  unfold decodedBytesEmitted
+  have hb : 4 * k / 4 = k := by omega
+  rw [hb]
+  have hne : k ≠ 0 := by omega
+  simp [hne]
+  omega
+
+theorem patched_writes_within_dlen (k j dlen : Nat) (hk : k ≥ 1) (hj : j ≤ 2)
+    (hdlen : dlen ≥ flbBase64Formula (4 * k) - j) :
+    decodedBytesEmitted (4 * k) j ≤ dlen := by
+  rw [patched_probe_equals_emitted k j hk hj]
+  exact hdlen
+
+theorem unpatched_counterexample_n5 :
+    flbBase64Formula 5 - 0 = 4 ∧ decodedBytesEmitted 5 0 = 3 := by
+  decide
+
+theorem unpatched_counterexample_n2_j1 :
+    flbBase64Formula 2 - 1 = 1 ∧ decodedBytesEmitted 2 1 = 0 := by
+  decide
+
+theorem blockScaledSafe_requires_divisibility (inBlock outBlock padSub lo : Nat)
+    (dstMinForDecoded : Bool) :
+    blockScaledSafe false inBlock outBlock padSub lo dstMinForDecoded = false := rfl
+
+theorem blockScaledSafe_requires_pad_lt_out (divisible : Bool) (inBlock outBlock padSub lo : Nat)
+    (dstMinForDecoded : Bool) (hpad : padSub ≥ outBlock) :
+    blockScaledSafe divisible inBlock outBlock padSub lo dstMinForDecoded = false := by
+  unfold blockScaledSafe
+  have h : ¬(padSub < outBlock) := by omega
+  simp [h]
+
 end QCore.ArrayRefinement

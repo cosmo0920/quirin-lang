@@ -326,6 +326,167 @@ impl IndexRefinement {
             ArrayExtent::Unknown => RefinementVerdict::Unknown,
         }
     }
+
+    /// Lift this interval/symbolic refinement into a [`ModularIndexRefinement`]
+    /// with congruence constraint `v % modulus == remainder` (fail-closed:
+    /// invalid `modulus == 0 || remainder >= modulus` drops the congruence).
+    pub fn with_modulus(self, modulus: u64, remainder: u64) -> ModularIndexRefinement {
+        ModularIndexRefinement {
+            base: self,
+            modular: ModularConstraint::new(modulus, remainder),
+        }
+    }
+}
+
+/// Congruence refinement `v >= 0 && v % modulus == remainder`
+/// (with invariant `modulus > 0 && remainder < modulus`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ModularConstraint {
+    pub modulus: u64,
+    pub remainder: u64,
+}
+
+impl ModularConstraint {
+    /// Construct a valid modular constraint, returning `None` fail-closed if
+    /// `modulus == 0` or `remainder >= modulus`.
+    #[must_use]
+    pub const fn new(modulus: u64, remainder: u64) -> Option<Self> {
+        if modulus == 0 || remainder >= modulus {
+            None
+        } else {
+            Some(Self { modulus, remainder })
+        }
+    }
+
+    /// True iff every integer satisfying `self` is divisible by `d` (`d > 0`).
+    #[must_use]
+    pub const fn implies_divisible_by(self, d: u64) -> bool {
+        d > 0 && self.modulus.is_multiple_of(d) && self.remainder.is_multiple_of(d)
+    }
+}
+
+/// Composable extension of [`IndexRefinement`] carrying an optional modular
+/// congruence constraint (e.g. `n % 4 == 0` for Base64 decoding).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ModularIndexRefinement {
+    pub base: IndexRefinement,
+    pub modular: Option<ModularConstraint>,
+}
+
+impl ModularIndexRefinement {
+    #[must_use]
+    pub const fn from_base(base: IndexRefinement) -> Self {
+        Self {
+            base,
+            modular: None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_divisible_by(&self, d: u64) -> bool {
+        self.modular.is_some_and(|m| m.implies_divisible_by(d))
+    }
+
+    #[must_use]
+    pub fn join(&self, other: &Self) -> Self {
+        Self {
+            base: self.base.join(&other.base),
+            modular: if self.modular == other.modular {
+                self.modular
+            } else {
+                None
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn subsumes(&self, required: &Self) -> bool {
+        if !self.base.subsumes(&required.base) {
+            return false;
+        }
+        match required.modular {
+            None => true,
+            Some(req) => self.modular.is_some_and(|mine| {
+                mine.modulus.is_multiple_of(req.modulus)
+                    && mine.remainder % req.modulus == req.remainder
+            }),
+        }
+    }
+}
+
+/// Exact Base64 decoded byte length for a valid 4-aligned quantum count
+/// (`n >= 4`, `n % 4 == 0`, padding `j <= 2`). Returns `None` fail-closed on
+/// non-multiple-of-4 or over-padded inputs (`QCore.ArrayRefinement.patched_formula_exact`).
+#[must_use]
+pub const fn base64_decoded_len_exact(n: u64, j: u64) -> Option<u64> {
+    if n < 4 || !n.is_multiple_of(4) || j > 2 {
+        return None;
+    }
+    let blocks = n / 4;
+    let raw = match blocks.checked_mul(3) {
+        Some(v) => v,
+        None => return None,
+    };
+    raw.checked_sub(j)
+}
+
+/// Fail-closed block-scaled output-buffer bounds check
+/// (`QCore.ArrayRefinement.blockScaledSafe`), e.g. Base64 (`in_block = 4`,
+/// `out_block = 3`, `pad_sub <= 2`) or hex (`in_block = 2`, `out_block = 1`,
+/// `pad_sub = 0`):
+/// - Returns `Unsafe` when `dst_extent` is `Const(cap)` and the proven minimum
+///   decoded length strictly exceeds `cap`.
+/// - Returns `Safe` only when `input_len` is proven divisible by `in_block`,
+///   `input_len.lo >= in_block`, `pad_sub < out_block` (no unsigned underflow),
+///   and either the runtime `dlen >= decoded_len` guard holds
+///   (`dst_min_for_decoded`) or `dst_extent` is `Const(cap)` covering the proven
+///   maximum decoded length.
+/// - Otherwise returns `Unknown` (fail-closed).
+#[must_use]
+pub fn check_block_scaled_write(
+    input_len: &ModularIndexRefinement,
+    in_block: u64,
+    out_block: u64,
+    pad_sub: u64,
+    dst_extent: &ArrayExtent,
+    dst_min_for_decoded: bool,
+) -> RefinementVerdict {
+    if in_block == 0 || out_block == 0 || pad_sub >= out_block {
+        return RefinementVerdict::Unknown;
+    }
+    if !input_len.is_divisible_by(in_block) {
+        return RefinementVerdict::Unknown;
+    }
+    let Some(lo) = input_len.base.lo else {
+        return RefinementVerdict::Unknown;
+    };
+    if lo < i128::from(in_block) {
+        return RefinementVerdict::Unknown;
+    }
+    let min_blocks = (lo as u128) / u128::from(in_block);
+    let min_decoded = min_blocks
+        .saturating_mul(u128::from(out_block))
+        .saturating_sub(u128::from(pad_sub));
+    if let ArrayExtent::Const(cap) = dst_extent
+        && min_decoded > u128::from(*cap)
+    {
+        return RefinementVerdict::Unsafe;
+    }
+    if dst_min_for_decoded {
+        return RefinementVerdict::Safe;
+    }
+    if let (ArrayExtent::Const(cap), Some(hi)) = (dst_extent, input_len.base.hi)
+        && hi >= lo
+    {
+        let max_blocks = (hi as u128) / u128::from(in_block);
+        let max_decoded = max_blocks
+            .saturating_mul(u128::from(out_block))
+            .saturating_sub(u128::from(pad_sub));
+        if max_decoded <= u128::from(*cap) {
+            return RefinementVerdict::Safe;
+        }
+    }
+    RefinementVerdict::Unknown
 }
 
 #[cfg(test)]
@@ -383,5 +544,71 @@ mod tests {
 
         assert!(IndexRefinement::range(0, 15).subsumes(&IndexRefinement::range(0, 31)));
         assert!(!IndexRefinement::range(0, 32).subsumes(&IndexRefinement::range(0, 31)));
+    }
+
+    #[test]
+    fn modular_block_scaled_refinement_validates_patched_flb_base64_decode_and_refuses_unpatched() {
+        // Patched flb_base64_decode: `n >= 4`, `n % 4 == 0`, `j <= 2`, and
+        // `dlen >= decoded_len` guard passed -> Safe.
+        let patched_n = IndexRefinement::non_negative()
+            .narrow_ge(4)
+            .with_modulus(4, 0);
+        assert!(patched_n.is_divisible_by(4));
+        assert_eq!(
+            check_block_scaled_write(&patched_n, 4, 3, 2, &ArrayExtent::symbolic("dlen", 1), true),
+            RefinementVerdict::Safe
+        );
+
+        // Unpatched flb_base64_decode: missing `n % 4 == 0` guard -> Unknown (fail-closed).
+        let unpatched_n =
+            ModularIndexRefinement::from_base(IndexRefinement::non_negative().narrow_ge(1));
+        assert_eq!(
+            check_block_scaled_write(
+                &unpatched_n,
+                4,
+                3,
+                0,
+                &ArrayExtent::symbolic("dlen", 1),
+                true
+            ),
+            RefinementVerdict::Unknown
+        );
+
+        // Over-padded (`j == 3 >= out_block`) -> Unknown (refuses potential underflow).
+        assert_eq!(
+            check_block_scaled_write(&patched_n, 4, 3, 3, &ArrayExtent::symbolic("dlen", 1), true),
+            RefinementVerdict::Unknown
+        );
+
+        // Static buffer too small (`n >= 8`, `j = 0` => at least 6 bytes, `Const(5)`) -> Unsafe.
+        let min8 = IndexRefinement::non_negative()
+            .narrow_ge(8)
+            .with_modulus(4, 0);
+        assert_eq!(
+            check_block_scaled_write(&min8, 4, 3, 0, &ArrayExtent::Const(5), false),
+            RefinementVerdict::Unsafe
+        );
+
+        // Static buffer large enough (`n in [4, 16]`, `j = 0` => at most 12 bytes, `Const(12)`) -> Safe.
+        let bounded = IndexRefinement::range(4, 16).with_modulus(4, 0);
+        assert_eq!(
+            check_block_scaled_write(&bounded, 4, 3, 0, &ArrayExtent::Const(12), false),
+            RefinementVerdict::Safe
+        );
+
+        // Exact Base64 decoded length helper.
+        assert_eq!(base64_decoded_len_exact(4, 0), Some(3));
+        assert_eq!(base64_decoded_len_exact(4, 2), Some(1));
+        assert_eq!(base64_decoded_len_exact(8, 1), Some(5));
+        assert_eq!(base64_decoded_len_exact(5, 0), None);
+        assert_eq!(base64_decoded_len_exact(2, 1), None);
+        assert_eq!(base64_decoded_len_exact(4, 3), None);
+
+        // Join drops disagreeing moduli; subsumption checks divisibility.
+        let mod8 = IndexRefinement::range(8, 16).with_modulus(8, 0);
+        let mod4 = IndexRefinement::range(4, 16).with_modulus(4, 0);
+        assert!(mod8.subsumes(&mod4));
+        assert!(!mod4.subsumes(&mod8));
+        assert_eq!(mod8.join(&mod4).modular, None);
     }
 }
