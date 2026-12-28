@@ -15,10 +15,9 @@ commas that follow no parameter. No tracked source, contract or golden program m
 - **Census.** None of the 1,446 tracked `.qr`, `.qv`, `.qrlib` and `.qcore` files
   relies on a dropped token, and neither does the parser's golden source. Of 17,549
   other texts (string literals of the tracked Rust and Python files, fenced blocks of
-  the Markdown), 63 get another message or position. All 63 were refused by the compiler before and are
-  refused now.
-  Ten of them were accepted by the parser alone: six `format!` templates with `{{` and
-  four Rust constants.
+  the Markdown), 63 get another message or position. All 63 were refused by the compiler
+  before and are refused now. Ten of them were accepted by the parser alone: six
+  `format!` templates with `{{` and four Rust constants.
 - **Sweep.** One of six stray tokens (`7`, `zz`, `,`, `;`, `<`, `fn`) was put before
   every token of each of the 438 texts that compile: 256,548 programs. 3,519 of them
   still compiled before the change and 2,130 do after it. With the extern fixtures and
@@ -102,3 +101,21 @@ not at the declaration.
   reads the row and refuses with its own code, so the parser leaves it to them. Likewise
   nobody reads the clause text of an `extern fn` contract inside a `.qr` file.
 - The grammar page shows `error NAME;` in five examples. The parser never read that form.
+
+## Gate
+
+`scripts/gate_scope.py --base 6db2669db` at `4c818b76c`, exit 0, nine steps. The commit
+after it changes only this report.
+
+| step | exit | count |
+|---|---|---|
+| fmt, Clippy (2) | 0 | |
+| Lean 4.35.0 | 0 | 770 audits |
+| Python | 0 | 939 tests |
+| Rust | 0 | 11,388 passed, 0 failed, 27 ignored |
+| probes (2) | 0 | |
+
+Two earlier runs were killed at the 16 GB memory cap, where Lean modules of other cards
+were built beside Clippy; the six modules not yet built were then built one at a time.
+Outside the gate: Clippy 1.100.0 on the host and `x86_64-pc-windows-msvc`, and the model,
+vectors and audit on Lean 4.37.1, all exit 0. The provider gate was not in scope.

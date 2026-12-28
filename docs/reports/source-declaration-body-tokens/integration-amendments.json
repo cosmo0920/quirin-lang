@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
  "base": "6db2669db",
- "measured_tip": "6db2669db",
+ "measured_tip": "4c818b76c",
  "increment_paragraph": "**A declaration is read to its end (SOURCE-DECLARATION-BODY-TOKENS-UNREAD).** [The report](../../reports/source-declaration-body-tokens/README.md) covers row R07. A constant, a type alias, an error type and a resource type, the clauses of an extern function, the parameter list and the opening of an if condition go through one reader, and any other token is refused at its own span with Q000, where the parser used to drop it. QCore.DeclarationBody states the same table and proves that a form that is read is derived from its grammar and that later text cannot change a refusal; 1,676 shared item lists are compared with the parser. None of 1,446 tracked source and contract files moves. The card registers SOURCE-STATEMENT-HEAD-TOKENS-UNREAD, where a stray token between two blocks drops the first one, and SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER.",
  "status_edits": [],
  "ledger": [
