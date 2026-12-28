@@ -385,6 +385,24 @@ theorem runStmt_slot {H : Host} {frame after : List Value} {st : TStmt} {fuel re
         · contradiction
       · contradiction
     · contradiction
+  | print e =>
+    obtain ⟨_, _, _, h⟩ := andThen_ok h
+    obtain ⟨_, _, _, h⟩ := andThen_ok h
+    split at h
+    · cases h; exact hi
+    · contradiction
+  | line l e =>
+    obtain ⟨_, _, _, h⟩ := andThen_ok h
+    split at h
+    · split at h
+      · cases h; exact hi
+      · contradiction
+    · contradiction
+  | flush =>
+    simp only [runStmt] at h
+    split at h
+    · cases h; exact hi
+    · contradiction
 
 theorem runStmts_slot {H : Host} {i : Nat} {s : Scalar} {n : Int} :
     ∀ (body : List TStmt) {frame after : List Value} {fuel rest : Fuel},
@@ -420,7 +438,7 @@ theorem divisor_nonzero {t : Option Width} {s : Scalar} {a b r : Int} {op : Scal
 `n`, its checked operation completed on `n`. -/
 theorem invoke_guard {w : World} {tp : List TFunction} {g : Nat} {tg : TFunction} {gd : Guard}
     {s : Scalar} {lo hi n : Int} (hs : s.range none = some (lo, hi)) (hg : tp[g]? = some tg)
-    (hgd : guardOf w.target tg = some gd) {d : Nat} {may : Bool} {fuel rest : Fuel} {v : Value}
+    (hgd : guardOf w.target tg = some gd) {d : Nat} {may : Permit} {fuel rest : Fuel} {v : Value}
     (h : invoke w tp d may g [.scalar s n] fuel = .ok (v, rest)) : gd.completes lo hi n := by
   cases d with
   | zero => contradiction
@@ -623,15 +641,18 @@ theorem propagate_ok {H : Host} {frame : List Value} {g : Nat} {args : TArgs} {f
 
 theorem runStmt_expr {H : Host} {frame after : List Value} {st : TStmt} {fuel rest : Fuel}
     (h : runStmt H frame st fuel = .ok (after, rest)) :
-    ∃ v last, eval H frame st.expr fuel = .ok (v, last) := by
-  cases st <;> obtain ⟨v, last, he, _⟩ := andThen_ok h <;> exact ⟨v, last, he⟩
+    st = .flush ∨ ∃ v last, eval H frame st.expr fuel = .ok (v, last) := by
+  cases st <;> first
+    | exact .inl rfl
+    | (obtain ⟨v, last, he, _⟩ := andThen_ok h; exact .inr ⟨v, last, he⟩)
 
 theorem guardStmt_completes {H : Host} {tp : List TFunction} {ok : Nat → List Value → Prop}
     {s : Scalar} {lo hi n : Int} (hh : Measuring H tp ok s lo hi n) {frame after : List Value}
     {slot : Nat} (hn : frame[slot]? = some (.scalar s n)) {st : TStmt} {gd : Guard}
     (hgd : guardStmt H.world.target tp slot st.expr = some gd) {fuel rest : Fuel}
     (h : runStmt H frame st fuel = .ok (after, rest)) : gd.completes lo hi n := by
-  obtain ⟨v, last, he⟩ := runStmt_expr h
+  obtain rfl | ⟨v, last, he⟩ := runStmt_expr h
+  · contradiction
   unfold guardStmt at hgd
   split at hgd
   · rename_i hst
@@ -709,7 +730,7 @@ theorem runBlock_measured {H : Host} {tp : List TFunction} {f slot : Nat} {s : S
 
 /-- An invocation, one frame in. -/
 theorem invoke_enter {w : World} {tp : List TFunction} {f : Nat} {tf : TFunction}
-    (htf : tp[f]? = some tf) {d : Nat} {may : Bool} {args : List Value} {fuel : Fuel}
+    (htf : tp[f]? = some tf) {d : Nat} {may : Permit} {args : List Value} {fuel : Fuel}
     (h : valuesAre w args tf.sig.params = true → ∀ may fuel,
       NoDepth (runBlock ⟨w, tf.sig.throws, may, invoke w tp d may⟩ tf.body args [] fuel)) :
     NoDepth (invoke w tp (d + 1) may f args fuel) := by
@@ -728,7 +749,7 @@ theorem self_noDepth {w : World} {tp : List TFunction} {f slot : Nat} {tf : TFun
     (hb : bodyFrames lo hi (bodyOf w.target tp f slot tf.body) ≠ 0) {below : Nat}
     (hbelow : ∀ g ∈ tf.body.calls, g ≠ f → ∀ d may args fuel, below ≤ d →
       NoDepth (invoke w tp d may g args fuel)) :
-    ∀ (k d : Nat) (may : Bool) (args : List Value) (fuel : Fuel) (n : Int), k + below ≤ d →
+    ∀ (k d : Nat) (may : Permit) (args : List Value) (fuel : Fuel) (n : Int), k + below ≤ d →
       args[slot]? = some (.scalar s n) →
       (∀ r, Nested lo hi (bodyOf w.target tp f slot tf.body) n r → r + 1 ≤ k) →
       NoDepth (invoke w tp d may f args fuel) := by
@@ -810,7 +831,7 @@ theorem ownFrames_some {t : Option Width} {tp : List TFunction} {f : Nat} {tf : 
 measured depth never needs more frames. -/
 theorem depthOf_noDepth {w : World} {tp : List TFunction} :
     ∀ (n f depth : Nat), depthOf w.target tp n f = some depth →
-      ∀ d may args fuel, depth ≤ d → NoDepth (invoke w tp d may f args fuel) := by
+      ∀ d (may : Permit) args fuel, depth ≤ d → NoDepth (invoke w tp d may f args fuel) := by
   intro n
   induction n with
   | zero => intro f depth h; simp [depthOf] at h
@@ -887,7 +908,7 @@ theorem measured_noDepth {w : World} {tp : List TFunction} {f : Nat}
     (h : measured w.target tp f = true) (args : List Value) (fuel : Fuel) :
     NoDepth (run w tp f args fuel) := by
   obtain ⟨depth, h⟩ := Option.isSome_iff_exists.mp h
-  exact depthOf_noDepth _ f depth h frames true args fuel
+  exact depthOf_noDepth _ f depth h frames .all args fuel
     (Nat.le_trans (depthOf_le h) (by simp [frames]))
 
 /-! ## Admission -/

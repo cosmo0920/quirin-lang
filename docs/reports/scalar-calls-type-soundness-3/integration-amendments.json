@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
+  "base": "6db2669db",
+  "measured_tip": "c46950f9f",
+  "increment_paragraph": "**Type soundness with printing (SCALAR-CALLS-TYPE-SOUNDNESS, third slice).** [The report](../../reports/scalar-calls-type-soundness-3/README.md) covers row R04. The Lean checker, evaluator and soundness theorem for `source.scalar-calls.v1` now also cover `print(EXPR);`, the line statements, `flush;` and the `io` row. An accepted program that prints is never stuck, a function whose row does not list `io` writes nothing, and every line is the text of a value. The Rust checker, evaluator and compiler are compared with these definitions on 556 more programs, output included. That correspondence is tested, not proved. `f32` and `f64` stay outside: no axiom blocks them, but literals, their effect rows and their texts are not joined yet. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "SCALAR-CALLS-TYPE-SOUNDNESS",
+      "operation": "amend",
+      "source": "docs/reports/scalar-calls-type-soundness-3/README.md",
+      "text": "AMENDED by card SCALAR-CALLS-TYPE-SOUNDNESS, third slice: QCore.ScalarCallsTyping.checked_program_is_sound now also covers print(EXPR), the line statements and flush with the io row; undeclared_output_cannot_happen proves that a function whose row does not list io writes nothing, and QCore.ScalarCallsOutput states the text of every integer and bool value. compiler/tests/scalar_calls_typing_vectors.rs compares the Rust checker, evaluator, admission and output with the Lean ones on 2327 rows, with mutations caught; Rust-Lean correspondence stays a premise. What remains of source.scalar-calls.v1 is exactly f32/f64 with the partial_eq/partial_ord rows. No axiom and no claim about the target blocks them: QCore.Ieee754Ops defines their arithmetic, comparisons and conversions on bit patterns. What is missing is (1) joining those operations to the checker, the evaluator and the soundness proof; (2) a Lean definition of a decimal literal's value at its type, with the overflow and underflow refusals; (3) the partial_eq/partial_ord rows on typed programs, which QCore.FloatTypes.Admitted states for a bare call graph only; (4) the hex text; and (5) the dec text, which needs the shortest-digit search tracked by W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF. (1) to (4) are a sound slice without (5), if a dec line of a float stays outside the fragment. DISCHARGE: floats join the checker, the typing relation and the evaluator, the soundness theorem is proved again, and vectors that compare a NaN as a NaN, with a caught mutation, cover them."
+    }
+  ]
+}

@@ -680,6 +680,8 @@ import QCore.ScalarCalls
 import QCore.ScalarCallsAdmission
 import QCore.ScalarCallsConstructs
 import QCore.ScalarCallsFieldWrite
+import QCore.ScalarCallsOutput
+import QCore.ScalarCallsPrinting
 import QCore.ScalarCallsTyping
 import QCore.ScalarComposedString
 import QCore.ScalarEpochTasks
@@ -926,6 +928,7 @@ import QCore.Vectors.ScalarCallRecursionVectors
 import QCore.Vectors.ScalarCallsAdmissionVectors
 import QCore.Vectors.ScalarCallsConstructsVectors
 import QCore.Vectors.ScalarCallsFieldWriteVectors
+import QCore.Vectors.ScalarCallsPrintingVectors
 import QCore.Vectors.ScalarCallsTypingVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors

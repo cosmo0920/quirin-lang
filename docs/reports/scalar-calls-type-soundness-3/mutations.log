@@ -1,0 +1,36 @@
+caught   lean_io_is_not_checked: exit 1; 9 vector theorems false, 1 undecided
+caught   lean_print_beside_newer_forms: exit 1; 7 vector theorems false
+caught   lean_flush_needs_no_io: exit 1; 2 vector theorems false
+caught   lean_lines_are_backwards: exit 1; 11 vector theorems false
+caught   lean_hex_is_one_short: exit 1; 10 vector theorems false
+caught   lean_dec_has_nineteen_digits: exit 1; 2 vector theorems false
+caught   lean_hex_of_the_magnitude: exit 1; 16 vector theorems false
+caught   soundness_without_the_io_row: exit 1; fails in check_sound
+caught   soundness_with_a_flush_without_io: exit 1; fails in runStmts_sound
+caught   soundness_with_a_bool_in_hex: exit 1; fails in elabStmts_sound
+caught   soundness_with_a_print_of_any_type: exit 1; fails in elabStmts_sound
+caught   rendering_with_nineteen_digits: exit 1; fails in render_dec_value
+caught   rendering_hex_of_the_magnitude: exit 1; fails in pattern_spec, render_examples
+baseline lean: exit 0
+baseline proof: exit 0
+caught   checker_ignores_the_io_row: exit 101; 133 of 556 rows differ, first row_2; 67 of 543 rows differ, first row_2
+caught   checker_loses_a_callees_io: exit 101; 198 of 543 rows differ, first text_0; 388 of 556 rows differ, first text_0
+caught   checker_prints_without_io: exit 101; 11 of 543 rows differ, first row_2; 27 of 556 rows differ, first row_2
+caught   checker_writes_a_line_without_io: exit 101; 43 of 543 rows differ, first row_22; 86 of 556 rows differ, first row_22
+caught   checker_flushes_without_io: exit 101; 10 of 543 rows differ, first row_62; 13 of 556 rows differ, first row_62
+caught   checker_prints_beside_newer_forms: exit 101; 26 of 543 rows differ, first number_bool; 59 of 556 rows differ, first number_bool
+caught   checker_prints_beside_a_line: exit 101; 4 of 556 rows differ, first number_line
+caught   checker_prints_beside_a_flush: exit 101; 4 of 556 rows differ, first number_flush
+caught   checker_renders_a_bool_in_hex: exit 101; 4 of 556 rows differ, first text_2
+caught   evaluator_writes_lines_backwards: exit 101; 6 of 543 rows differ, first random_28; 62 of 556 rows differ, first raise_keeps_the_lines
+caught   evaluator_prints_numbers_backwards: exit 101; 4 of 556 rows differ, first number_maximum
+caught   evaluator_forgets_the_level: exit 101; 147 of 543 rows differ, first text_1; 253 of 556 rows differ, first text_1
+caught   evaluator_loses_the_lines_of_a_raise: exit 101; 50 of 556 rows differ, first raise_keeps_the_lines; 6 of 543 rows differ, first raise_block_prints
+caught   rendering_drops_leading_zeros: exit 101; 112 of 556 rows differ, first text_12; 51 of 543 rows differ, first text_12
+caught   rendering_shows_the_magnitude: exit 101; 19 of 543 rows differ, first text_11; 46 of 556 rows differ, first text_11
+caught   rendering_shows_a_bool_as_a_number: exit 101; 17 of 556 rows differ, first text_0; 2 of 543 rows differ, first text_0
+caught   reader_reads_a_log_as_a_print: exit 101; 492 of 543 rows differ, first text_1
+caught   compiler_publishes_no_single_line: exit 101; 170 of 543 rows differ, first text_0
+baseline rust: exit 0
+
+The Rust counts are of mismatches: a row can give two, for its run and for its output.

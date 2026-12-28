@@ -39,6 +39,10 @@
 //! `admit_library` and `observe_admitted` must give the same answer for the same
 //! reason, and the whole compiler must accept exactly the admitted modules.
 //!
+//! `scalar_calls_printing.vectors.json` (third slice) adds `print(EXPR);`, the line
+//! statements, `flush;` and the `io` row. Its rows, decided by
+//! `QCore.ScalarCallsPrinting.observe`, also compare every line of the run.
+//!
 //! What this does **not** establish: that the Rust functions compute the Lean
 //! ones outside these rows (a sample, not a proof), or anything about the
 //! emitted C.
@@ -52,10 +56,11 @@ use qcore_compiler::{
 };
 use qcore_core::cfg::ExecutionOutcome;
 use qcore_core::scalar_calls::{
-    self as sc, Arm, Block, End, Expr, Function, Match, Op, Outcome, Pattern, Program, Raise,
+    self as sc, Arm, Block, End, Expr, Function, Line, Match, Op, Outcome, Pattern, Program, Raise,
     RecordDecl, Refusal, Statement, Type,
 };
 use qcore_core::scalar_types::{ArithmeticError, Cmp, PointerWidth, RecordedTarget, ScalarType};
+use qcore_core::std_io::{Level, Rendering};
 use qcore_frontend::{frontend::parse_source_program, source_scalar_calls};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -193,6 +198,25 @@ fn expr(value: CtorValue<'_>, id: &str, names: &Names) -> Expr {
     }
 }
 
+fn rendering(name: &str, id: &str) -> Rendering {
+    match name {
+        "dec" => Rendering::Dec,
+        "hex" => Rendering::Hex,
+        other => panic!("{id}: unknown rendering {other}"),
+    }
+}
+
+fn line(value: CtorValue<'_>, id: &str) -> Line {
+    match value.ctor {
+        "print" => Line::Print(rendering(value.arg_str(0, id), id)),
+        "log" => {
+            let level = Level::parse(value.arg_str(0, id)).expect("a level");
+            Line::Log(level, rendering(value.arg_str(1, id), id))
+        }
+        other => panic!("{id}: unknown line {other}"),
+    }
+}
+
 fn statements(value: CtorValue<'_>, id: &str, names: &mut Names) -> Vec<Statement> {
     elements(value, id)
         .into_iter()
@@ -208,6 +232,12 @@ fn statements(value: CtorValue<'_>, id: &str, names: &mut Names) -> Vec<Statemen
                 path(s.arg_ctor(1, id), id),
                 expr(s.arg_ctor(2, id), id, names),
             ),
+            "print" => Statement::Print(expr(s.arg_ctor(0, id), id, names)),
+            "line" => Statement::Line(
+                line(s.arg_ctor(0, id), id),
+                expr(s.arg_ctor(1, id), id, names),
+            ),
+            "flush" => Statement::Flush,
             other => panic!("{id}: unknown statement {other}"),
         })
         .collect()
@@ -296,7 +326,8 @@ fn function(f: CtorValue<'_>, id: &str) -> Function {
     let row = f.arg_ctor(0, id);
     let listed = row.ctor == "listed";
     Function {
-        declared_io: listed.then_some(false),
+        // The earlier slices' rows do not state `io`.
+        declared_io: listed.then(|| row.args.len() > 2 && row.arg_bool(2, id)),
         throws: listed && row.arg_bool(0, id),
         float_effects: BTreeSet::new(),
         declares_mut: listed && row.arg_bool(1, id),
@@ -360,6 +391,12 @@ enum Decision {
 
 fn expected(row: &VectorRow) -> Decision {
     let value = row.expected_ctor();
+    // A printing row expects an outcome and its output.
+    let value = if value.ctor == "mk" {
+        value.arg_ctor(0, &row.id)
+    } else {
+        value
+    };
     match value.ctor {
         "refused" => Decision::Refused,
         "badArguments" => Decision::BadArguments,
@@ -370,6 +407,38 @@ fn expected(row: &VectorRow) -> Decision {
         "raised" => Decision::Raised(arithmetic_error(value.arg_str(0, &row.id), &row.id)),
         other => panic!("{}: undecided row {other}", row.id),
     }
+}
+
+/// What a run wrote: the numbers of `print(EXPR);`, and the lines of the line
+/// statements, each with its stream. No module has both.
+type Written = (Vec<i128>, Vec<String>);
+
+/// The output Lean expects of a printing row, with the tag and the stream the
+/// route gives a line.
+fn expected_output(row: &VectorRow) -> Option<Written> {
+    let value = row.expected_ctor();
+    if value.ctor != "mk" {
+        return None;
+    }
+    let id = row.id.as_str();
+    let (mut numbers, mut lines) = (Vec::new(), Vec::new());
+    for event in elements(value.arg_ctor(1, id), id) {
+        if event.ctor == "number" {
+            numbers.push(event.arg_int(0, id));
+            continue;
+        }
+        assert_eq!(event.ctor, "text", "{id}");
+        let codes = integers(event.arg_ctor(1, id), id).into_iter();
+        let body: String = codes
+            .map(|code| char::from(u8::try_from(code).expect("a character code")))
+            .collect();
+        let level = event.arg_ctor(0, id);
+        lines.push(match level.ctor {
+            "none" => format!("out: {body}"),
+            _ => format!("err: [{}] {body}", level.arg_str(0, id).to_uppercase()),
+        });
+    }
+    Some((numbers, lines))
 }
 
 /// Whether a run's refusal is the one `want` names. The text of a refused
@@ -485,6 +554,42 @@ fn type_text(ty: Type) -> String {
     }
 }
 
+/// The source has a line statement's operand as a literal or a name only.
+fn has_a_spelling(block: &Block) -> bool {
+    let spelled = |s: &Statement| !matches!(s, Statement::Line(_, e) if !matches!(e, Expr::Literal(_) | Expr::Local(_)));
+    block.statements.iter().all(spelled)
+        && match &block.end {
+            End::Match(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
+            _ => true,
+        }
+}
+
+fn prints(block: &Block) -> bool {
+    let shows = |s: &Statement| {
+        matches!(
+            s,
+            Statement::Print(_) | Statement::Line(..) | Statement::Flush
+        )
+    };
+    block.statements.iter().any(shows)
+        || matches!(&block.end, End::Match(m) if m.arms.iter().any(|arm| prints(&arm.body)))
+}
+
+fn line_text(line: Line, e: &Expr) -> String {
+    let name = |rendering| match rendering {
+        Rendering::Dec => "dec",
+        Rendering::Hex => "hex",
+    };
+    let operand = match e {
+        Expr::Literal(n) => n.to_string(),
+        other => text(other),
+    };
+    match line {
+        Line::Print(r) => format!("print {} {operand}; ", name(r)),
+        Line::Log(level, r) => format!("log {} {} {operand}; ", level.keyword(), name(r)),
+    }
+}
+
 /// `{ … }`; a `let` binds the next slot, as the reader numbers them.
 fn block_text(block: &Block, slot: &mut usize) -> String {
     let mut out = String::from("{ ");
@@ -500,7 +605,9 @@ fn block_text(block: &Block, slot: &mut usize) -> String {
             Statement::Write(slot, path, e) => {
                 out += &format!("x{slot}.{} = {}; ", path.join("."), text(e));
             }
-            other => panic!("outside the fragment: {other:?}"),
+            Statement::Print(e) => out += &format!("print({}); ", text(e)),
+            Statement::Line(line, e) => out += &line_text(*line, e),
+            Statement::Flush => out += "flush; ",
         }
     }
     out += &match &block.end {
@@ -529,6 +636,9 @@ fn block_text(block: &Block, slot: &mut usize) -> String {
 /// is `fi` and record `i` is `Ri`.
 fn render(program: &Program, library: bool) -> String {
     let mut out = String::from(if library { "module library;\n" } else { "" });
+    if program.functions.iter().any(|f| prints(&f.body)) {
+        out += "#import std.io;\n#import std.fmt;\n#import std.logger;\n";
+    }
     let named = |list: Vec<(String, Type)>| {
         let list = list.into_iter();
         let list = list.map(|(name, ty)| format!("{name}: {}", type_text(ty)));
@@ -547,6 +657,9 @@ fn render(program: &Program, library: bool) -> String {
         }
         if function.declares_mut {
             effects.push("mut");
+        }
+        if function.declared_io == Some(true) {
+            effects.push("io");
         }
         let row = match function.declared_io {
             None => String::new(),
@@ -574,6 +687,14 @@ fn construct_vectors() -> VectorFile {
         "../../crates/qcore-core/tests/vectors/scalar_calls_constructs.vectors.json"
     ));
     assert_eq!(file.lean_module, "QCore.ScalarCallsConstructs");
+    file
+}
+
+fn printing_vectors() -> VectorFile {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/scalar_calls_printing.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.ScalarCallsPrinting");
     file
 }
 
@@ -622,6 +743,27 @@ fn compare_runs(file: &VectorFile, twin: bool) -> Tally {
             (Some(Ok(_)), Decision::Fault(_)) => false,
             (Some(Ok(run)), want) => agrees(run, want),
         };
+        // A run that refuses has no output on either side.
+        let output = expected_output(row).map(|want| {
+            let run = sc::check_for_target(program.clone(), target.as_ref())
+                .and_then(|checked| checked.observe_values(entry, &arguments));
+            let found = run.map_or_else(
+                |_| Written::default(),
+                |run| {
+                    let lines = run.lines.iter();
+                    let lines = lines.map(|l| format!("{}: {}", l.stream.label(), l.text));
+                    let numbers = run.stdout.iter().map(|n| i128::from(*n));
+                    (numbers.collect(), lines.collect())
+                },
+            );
+            (found, want)
+        });
+        if let Some((found, want)) = output.filter(|(found, want)| found != want) {
+            mismatches.push(format!(
+                "{}: wrote {found:?}, Lean {want:?}\n{program:?}",
+                row.id
+            ));
+        }
         if !same || !twin_same {
             mismatches.push(format!(
                 "{}: Lean {want:?}, run {run:?}, throwing twin {twin:?}\n{program:?}",
@@ -664,6 +806,22 @@ fn constructs_match_the_lean_decision() {
     );
 }
 
+#[test]
+fn printing_matches_the_lean_decision() {
+    assert_eq!(
+        compare_runs(&printing_vectors(), false),
+        BTreeMap::from([
+            ("DivisionByZero", 5),
+            ("OutOfRange", 3),
+            ("Overflow", 12),
+            ("arguments", 1),
+            ("raised", 50),
+            ("refused", 169),
+            ("returned", 316),
+        ])
+    );
+}
+
 /// The rows with a function, and how many of them the reader lowers to the same
 /// program, the selector takes, and the compiler runs as a closed entry.
 type SourceCounts = (usize, usize, usize, usize);
@@ -676,7 +834,8 @@ fn compare_sources(file: &VectorFile) -> (SourceCounts, BTreeSet<String>) {
     let (mut rows, mut lowered_rows, mut compiled, mut closed) = (0, 0, 0, 0);
     for row in file.tables.iter().flat_map(|table| &table.vectors) {
         let (program, target, want) = (program(row), target(row), expected(row));
-        if program.functions.is_empty() {
+        let spelled = program.functions.iter().all(|f| has_a_spelling(&f.body));
+        if program.functions.is_empty() || !spelled {
             continue;
         }
         rows += 1;
@@ -725,6 +884,13 @@ fn compare_sources(file: &VectorFile) -> (SourceCounts, BTreeSet<String>) {
                 }
             }
             Ok(module) => {
+                // A closed entry publishes its lines, if there are any.
+                if let Some((_, lines)) = expected_output(row) {
+                    let want = (runs && !lines.is_empty()).then_some(lines);
+                    if module.extern_observation != want {
+                        fail(format!("published {:?}", module.extern_observation));
+                    }
+                }
                 // A closed entry publishes its value, `unit` as 0, or its error's tag.
                 let published = module.reference_observation.map(|run| run.outcome);
                 let same = match (&published, &want) {
@@ -764,6 +930,14 @@ fn rendered_constructs_match_the_lean_decision() {
     let (counts, codes) = compare_sources(&construct_vectors());
     assert_eq!(codes, ["Q013", "Q020"].map(str::to_owned).into());
     assert_eq!(counts, (714, 649, 643, 63));
+}
+
+/// The rows whose line statements have a literal or a name for an operand.
+#[test]
+fn rendered_printing_matches_the_lean_decision() {
+    let (counts, codes) = compare_sources(&printing_vectors());
+    assert_eq!(codes, ["Q013", "Q020"].map(str::to_owned).into());
+    assert_eq!(counts, (543, 525, 495, 206));
 }
 
 fn call(f: usize) -> Expr {
