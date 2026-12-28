@@ -706,6 +706,49 @@
       "source_sha256": "5765d20af4e03c552315bfff1de0c058bf3a35ef5eab2e8322a03da9b831d91a",
       "verdict": "Unknown"
     },
+    "a_typedef_declared_twice_is_read_through_every_declaration#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b47a4994bc13e96301dfb564c613e0c4338d23130c78336c364396dc1bb21639",
+      "verdict": "Safe"
+    },
+    "a_typedef_declared_twice_is_read_through_every_declaration#02": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ffb697998475d37c53b98c41c9098c32b099d7747496235667cae6e6da8b22b4",
+      "verdict": "Unknown"
+    },
+    "a_typedef_declared_twice_is_read_through_every_declaration#03": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7fe17f4404eebc1695f63b547cfb681dd4198af15385a2c4db6a2698745b2888",
+      "verdict": "Unknown"
+    },
+    "a_typedef_declared_twice_is_read_through_every_declaration#04": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b8390480a490a862ae084f335b034e7a41081ea634224280c6e5adf2fff8ca70",
+      "verdict": "Unknown"
+    },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#01": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",

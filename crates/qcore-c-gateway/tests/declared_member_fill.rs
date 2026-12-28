@@ -256,6 +256,32 @@ fn the_shared_birth_vectors_hold() {
     );
 }
 
+/// C11 6.7p3: librdkafka declares `rd_kafka_Node_t` in two headers. Every
+/// declaration of the name counts, whichever is in scope.
+#[test]
+fn a_typedef_declared_twice_is_read_through_every_declaration() {
+    let twice = |record: &str| format!("typedef {record} x_twice; typedef {record} x_twice;");
+    let filled = "int w(x_twice *r) { x_fill(r, 0, sizeof(*r)); return 0; }";
+    expect(
+        [format!("{} {filled}", twice("struct x_plain"))],
+        "Safe",
+        "",
+    );
+    expect(
+        [
+            format!("{} {filled}", twice("struct x_task")),
+            format!("{} {filled}", twice("struct x_hold")),
+            // Another scope gives the name another type.
+            "typedef struct x_plain x_twice; int w(struct x_task *t) { \
+             typedef struct x_task x_twice; x_twice *u = t; \
+             x_fill(u, 0, sizeof(*u)); return 0; }"
+                .to_owned(),
+        ],
+        "Unknown",
+        "a counter may be written through argument 1 of x_fill",
+    );
+}
+
 #[test]
 fn verdict_lock_matches() {
     if !verdict_lock::require_clang_if_emitting(clang_available()) {
@@ -293,8 +319,12 @@ fn verdict_lock_matches() {
                 "a_body_that_fills_the_record_has_no_neutral_summary",
                 a_body_that_fills_the_record_has_no_neutral_summary,
             ),
+            (
+                "a_typedef_declared_twice_is_read_through_every_declaration",
+                a_typedef_declared_twice_is_read_through_every_declaration,
+            ),
         ],
     );
-    assert_eq!(session.len(), 92);
+    assert_eq!(session.len(), 96);
     session.verify_or_emit(include_str!("locks/declared_member_fill.verdicts.lock"));
 }

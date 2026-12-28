@@ -120,6 +120,9 @@ pub(crate) struct AggregateFacts {
     /// Card CG10-READER-GAPS (rule 71b): a typedef's name → whether every
     /// declaration of it is directly a function type.
     function_typedefs: BTreeMap<String, bool>,
+    /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: a typedef name declared more
+    /// than once → every declaration's id.
+    repeated_typedefs: BTreeMap<String, Vec<String>>,
     /// Card UNREAD-MEMBER-SPELLINGS: a named `RecordDecl` id → its tag.
     tags: BTreeMap<String, String>,
     /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: the functions C declares to
@@ -314,7 +317,10 @@ impl AggregateFacts {
                     .insert(name.to_owned(), Some(id.to_owned()));
             }
             Some(Some(existing)) if existing == id => {}
-            Some(_) => {
+            Some(previous) => {
+                let every = self.repeated_typedefs.entry(name.to_owned()).or_default();
+                every.extend(previous.clone());
+                every.push(id.to_owned());
                 self.typedef_names.insert(name.to_owned(), None);
             }
         }
@@ -440,6 +446,7 @@ impl AggregateFacts {
 }
 
 /// What a type is to a store of a whole value of it.
+#[derive(PartialEq, Eq)]
 enum Stored<'a> {
     /// No record: the store names its place.
     Plain,
@@ -581,11 +588,27 @@ impl AggregateFacts {
             ["struct" | "union", ..] => Stored::Unread,
             [name] => match self.typedef_names.get(*name) {
                 Some(Some(typedef)) => self.stored_alias(typedef, depth + 1),
-                Some(None) => Stored::Unread,
+                Some(None) => self.stored_repeated(name, depth + 1),
                 // A builtin's name.
                 None => Stored::Plain,
             },
             _ => Stored::Plain,
+        }
+    }
+
+    /// A typedef name with several declarations: C11 6.7p3 lets one scope
+    /// repeat it for the same type, and another scope give it another. What
+    /// all of them agree on holds whichever is in scope.
+    fn stored_repeated(&self, name: &str, depth: usize) -> Stored<'_> {
+        let mut every = self
+            .repeated_typedefs
+            .get(name)
+            .into_iter()
+            .flatten()
+            .map(|id| self.stored_alias(id, depth));
+        match every.next() {
+            Some(first) if every.all(|other| other == first) => first,
+            _ => Stored::Unread,
         }
     }
 
