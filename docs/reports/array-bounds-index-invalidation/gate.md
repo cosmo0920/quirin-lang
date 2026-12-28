@@ -105,7 +105,12 @@ from `python3 scripts/gate_scope.py --base integrate/six-resumed`.
 
 | Command | Exit | Result | Log |
 |---|---|---|---|
-| scoped gate | | running | |
+| scoped gate, 8 steps | 0 | all passed | `private/gate-merge3.log` |
+| its format step | 0 | clean | `private/gate-merge3/fmt.log` |
+| its clippy step | 0 | no warning | `private/gate-merge3/clippy.log` |
+| its Lean 4.35.0 build and audits | 0 | 773 audits | `private/gate-merge3/lean.log` |
+| its Python suite | 0 | 939 tests | `private/gate-merge3/python.log` |
+| its Rust suite | 0 | 892 units, 13,128 passed, 0 failed, 28 ignored, 153 filtered out | `private/gate-merge3/rust-suite.log` |
 | clippy 1.100.0, workspace, Linux and `x86_64-pc-windows-msvc` | 0 | no warning | `private/clip.log` |
 | Lean 4.37.1 on the two modules changed since the fourth step, `ArrayRefinement` and `ParallelRace` | 0 | no error | |
 | `scripts/mutants.py`, in three copies of the tree | | 109 of 120 killed; 11 listed as `SECOND_CHECKS` | `mutations/` |
@@ -116,5 +121,7 @@ The whole tree was built with Lean 4.37.1 in the fourth step (773 audits); neith
 module above imports another. The mutants ran in parts, on the sources of these
 commits. After most had run, three controls were added to `prefixes.c`, and `m107`,
 `m109` and `m110` were run again with them.
+
+The commit that records these rows changes only this file.
 
 Not run: the full and landing gates and the full audit.
