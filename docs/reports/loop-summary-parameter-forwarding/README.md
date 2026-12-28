@@ -61,7 +61,7 @@ Each has a control in `compiler/tests/source_loop_emission.rs`.
 ## Evidence, by kind
 
 - **Source route and native runs** (`source_loop_emission.rs`, ASan and UBSan,
-  nine new tests; Linux host, 64 bits):
+  ten new tests; Linux host, 64 bits):
   - 14 runs through both calls: `u8` at 0, 1, 128 and 255; the maxima of `i8` and
     `u16`; `u8` to `u16` and `i16`, `i8` to `i64`, `u16` to `i32`, `u32` to `u64`.
     Each native trace is the reference, and the reference is the direct call's;
