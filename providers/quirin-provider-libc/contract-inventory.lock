@@ -874,8 +874,8 @@
       "sha256": "4a43e3071b5dac23b89965cca00794f529b5640237ee05f14ca5651786ca9d19"
     },
     "libc/socket.qv": {
-      "clause_count": 159,
-      "declaration_count": 25,
+      "clause_count": 171,
+      "declaration_count": 28,
       "declarations": [
         {
           "clauses": 8,
@@ -971,6 +971,39 @@
         {
           "clauses": 4,
           "name": "htons",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "__bswap_16",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "__bswap_32",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "__bswap_64",
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -1224,7 +1257,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6688a5c15afe7beb33a003d1baa4b04797cc1823ffe4370063a71d1d15aac911"
+      "sha256": "e1c27c2c3f968b6595d4c2b6611e8cb7625781cb7b7ccb724ef6601ca2821ab8"
     },
     "libc/stdio.qv": {
       "clause_count": 87,

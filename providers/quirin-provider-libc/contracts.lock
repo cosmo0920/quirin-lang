@@ -410,6 +410,24 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "__bswap_16",
+      "module": "libc/socket.qv",
+      "contract_sha256": "25995ead476528c16f4986b72cc7cf0437f657ad8cbe28dbd8e21f6f30ce6f98",
+      "pinned_at": "2026-12-28T03:55:25Z"
+    },
+    {
+      "function": "__bswap_32",
+      "module": "libc/socket.qv",
+      "contract_sha256": "ba631819b216a091f34ae8fd7b4c11640a2fcef110363e475e32b38834afdba3",
+      "pinned_at": "2026-12-28T03:55:25Z"
+    },
+    {
+      "function": "__bswap_64",
+      "module": "libc/socket.qv",
+      "contract_sha256": "411bbada8ff3f0e3a6890fcb6586ad90659e2ab0237f446dfc90843d4d9b3398",
+      "pinned_at": "2026-12-28T03:55:25Z"
+    },
+    {
       "function": "__builtin_isfinite",
       "module": "libc/math.qv",
       "contract_sha256": "7579e91da011255ca98c686b33a7e6f88adc0837b8f34a0f00771d5975be3fec",
