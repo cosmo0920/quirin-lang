@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "TASK-TRACE-LEDGER-ACCEPTANCE",
   "base": "6db2669db",
-  "measured_tip": "f9d1cfd28",
+  "measured_tip": "1ae51c08b",
   "increment_paragraph": "**The scoped-task ledger is one Lean definition, and accepted programs settle it (TASK-TRACE-LEDGER-ACCEPTANCE).** [The report](../../reports/task-trace-ledger-acceptance/README.md) defines ScopedTaskLedger in Lean and proves that, for every accepted program of the straight-line task fragment of row R02, the ledger admits every step of every path the checker follows and nothing is outstanding at any exit. The Rust ledger is compared with the Lean one on 167 histories of 2,623 steps, and the checker's own ledger calls with the Lean paths on 266 programs. The correspondence is measured, not proved, and nothing is claimed of the emitted C. TASK-TRACE-LEDGER-ACCEPTANCE is retired. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [

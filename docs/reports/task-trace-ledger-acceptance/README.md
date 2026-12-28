@@ -148,3 +148,27 @@ Likely to conflict: `task_execution.rs` with a card that changes the task
 checker, and `proof/QCore.lean` with any card that adds a Lean module (regenerate
 it).
 
+## Gate
+
+Scoped gate at `1ae51c08b` against base `6db2669db`. The commit after it changes
+only this report, the amendments' `measured_tip` and the generated index. Logs
+are private, under `private/gate/`, `private/clippy.log` and
+`private/l4371.log`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits, 4.35.0 | 0 | 770 audits, `AuditTaskLedger` among them |
+| Python suite | 0 | 939 tests |
+| Rust suite | 0 | 13056 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| Clippy 1.100.0 on `qcore-core` and `qcore-compiler`, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| the new Lean modules and `AuditTaskLedger` on 4.37.1 | 0 | in a private copy; the pin is unchanged |
+| LLP64 fixture scan of the changed tests | 0 | 0 counted |
+
+The audits use `propext`, `Classical.choice` and `Quot.sound` only.
+
+Not run: the native C of any vector program, the provider gate, a Fluent Bit
+audit, and the full or landing gate.
