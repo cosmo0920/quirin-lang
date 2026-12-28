@@ -167,6 +167,15 @@ pub fn format_parallel_report(report: &ParallelAuditReport) -> String {
                     } => format!(
                         "unsynchronized concurrent access to `{field}` (conflicts with {other_function}:{other_line})"
                     ),
+                    ParallelDiagnosticKind::DetachedThreadUnsynchronizedWrite {
+                        field,
+                        spawner,
+                    } => format!(
+                        "detached thread performs unsynchronized write to `{field}` (spawned by {spawner})"
+                    ),
+                    ParallelDiagnosticKind::GlobalMutexReinit { mutex } => format!(
+                        "non-main re-initialization of file-scope mutex `{mutex}` via `pthread_mutex_init`"
+                    ),
                     ParallelDiagnosticKind::AsyncSignalUnsafeCall { .. }
                     | ParallelDiagnosticKind::Unmodeled { .. } => unreachable!(),
                 };

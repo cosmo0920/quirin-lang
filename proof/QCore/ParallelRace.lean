@@ -438,4 +438,45 @@ theorem unread_refuses_with_read_only_preserves_unsafe
   cases position <;> cases shared <;> cases live <;>
     cases isWrite <;> cases guarded <;> cases hasWriter <;> rfl
 
+/-! ## Detached-thread unlocked writes, global mutex re-init, and global races
+
+Mirrors `qcore_core::parallel_race::{detached_unlocked_write_unsafe,
+global_mutex_reinit_unsafe, unsynchronized_global_write_unsafe}`. -/
+
+def detachedUnlockedWriteUnsafe (isDetached isWrite mayBeShared hasLock : Bool) : Bool :=
+  isDetached && isWrite && mayBeShared && !hasLock
+
+theorem detached_unlocked_write_flags_unsafe (isWrite mayBeShared : Bool)
+    (hw : isWrite = true) (hs : mayBeShared = true) :
+    detachedUnlockedWriteUnsafe true isWrite mayBeShared false = true := by
+  subst hw; subst hs; rfl
+
+theorem detached_locked_write_not_flagged (isDetached isWrite mayBeShared : Bool) :
+    detachedUnlockedWriteUnsafe isDetached isWrite mayBeShared true = false := by
+  cases isDetached <;> cases isWrite <;> cases mayBeShared <;> rfl
+
+theorem detached_read_not_flagged (isDetached mayBeShared hasLock : Bool) :
+    detachedUnlockedWriteUnsafe isDetached false mayBeShared hasLock = false := by
+  cases isDetached <;> cases mayBeShared <;> cases hasLock <;> rfl
+
+def globalMutexReinitUnsafe (isGlobalMutex isMain : Bool) : Bool :=
+  isGlobalMutex && !isMain
+
+theorem global_mutex_reinit_outside_main_unsafe :
+    globalMutexReinitUnsafe true false = true := rfl
+
+theorem global_mutex_init_in_main_safe (isGlobalMutex : Bool) :
+    globalMutexReinitUnsafe isGlobalMutex true = false := by
+  cases isGlobalMutex <;> rfl
+
+def unsynchronizedGlobalWriteUnsafe (concurrent hasWrite commonLock : Bool) : Bool :=
+  concurrent && hasWrite && !commonLock
+
+theorem unsynchronized_global_write_is_unsafe :
+    unsynchronizedGlobalWriteUnsafe true true false = true := rfl
+
+theorem synchronized_global_write_not_unsafe (concurrent hasWrite : Bool) :
+    unsynchronizedGlobalWriteUnsafe concurrent hasWrite true = false := by
+  cases concurrent <;> cases hasWrite <;> rfl
+
 end QCore.ParallelRace

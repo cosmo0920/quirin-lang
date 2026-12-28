@@ -108,6 +108,11 @@ pub fn extract_unit_parallel_summaries(
     // `descriptor_concurrent`), keeping `qcore-c-gateway` project-agnostic.
     extract_descriptor_spawns(&tokens, unit_path, contracts, &mut file_spawns);
 
+    // Scan file-scope non-`const` globals and `pthread_mutex_t` variables so
+    // concurrent global writes (Probe P3) and non-`main` `pthread_mutex_init`
+    // re-initializations (TH1) are tracked fail-closed.
+    let (file_globals, file_global_mutexes) = extract_file_scope_globals(&tokens);
+
     let mut idx = 0usize;
     while idx < tokens.len() {
         // Locate top-level function definitions: `NAME ( params ) { body }`.
@@ -129,9 +134,13 @@ pub fn extract_unit_parallel_summaries(
                 formal_params: params.clone(),
                 ..Default::default()
             };
+            let local_vars: BTreeSet<String> = params.iter().cloned().collect();
             let mut state = FlowState {
                 param_aliases: params.into_iter().collect(),
                 var_types,
+                local_vars,
+                file_globals: file_globals.clone(),
+                file_global_mutexes: file_global_mutexes.clone(),
                 ..Default::default()
             };
             let mut gotos = GotoTable::default();
@@ -403,6 +412,14 @@ struct FlowState {
     active_foreach_event: Option<(String, String)>,
     /// Simple pointer/handle aliases for thread-id containers (`thi.th <-> th`).
     tid_handle_aliases: BTreeMap<String, BTreeSet<String>>,
+    /// `pthread_attr_t` variables configured with `PTHREAD_CREATE_DETACHED`.
+    detached_attrs: BTreeSet<String>,
+    /// Formal parameters and local variables shadowing file-scope globals.
+    local_vars: BTreeSet<String>,
+    /// File-scope non-`const` globals in this translation unit.
+    file_globals: BTreeSet<String>,
+    /// File-scope `pthread_mutex_t` variables in this translation unit.
+    file_global_mutexes: BTreeSet<String>,
 }
 
 impl FlowState {
@@ -455,6 +472,9 @@ impl FlowState {
                 .or_default()
                 .extend(v.iter().cloned());
         }
+        self.detached_attrs
+            .extend(other.detached_attrs.iter().cloned());
+        self.local_vars.extend(other.local_vars.iter().cloned());
     }
 
     fn record_joined_tid(&mut self, tid: String) {
@@ -866,7 +886,12 @@ fn scan_expr_tokens(
             .unwrap_or(tokens.len());
         let decl_slice: Vec<&str> = tokens[..decl_end].iter().map(|t| t.text.as_str()).collect();
         if let Some((name, ty)) = parse_decl_var_type(&decl_slice) {
+            state.local_vars.insert(name.clone());
             state.var_types.insert(name, ty);
+        } else if is_local_decl_prefix(&decl_slice)
+            && let Some(name) = last_ident(&decl_slice)
+        {
+            state.local_vars.insert(name.to_owned());
         }
     }
 
@@ -1054,6 +1079,7 @@ fn scan_expr_tokens(
                         thread_id: tid,
                         in_loop,
                         arg_is_indexed_slot,
+                        detached: false,
                     });
                 } else {
                     summary.unmodeled_reasons.insert(format!(
@@ -1093,6 +1119,29 @@ fn scan_expr_tokens(
                 continue;
             }
 
+            if callee == "pthread_attr_setdetachstate" && args.len() >= 2 {
+                let sets_detached = args[1]
+                    .iter()
+                    .any(|t| t.text == "PTHREAD_CREATE_DETACHED" || t.text == "1");
+                if sets_detached && let Some(attr) = extract_simple_ident(args[0]) {
+                    state.detached_attrs.insert(attr);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if callee == "pthread_mutex_init" && !args.is_empty() {
+                if let Some(mutex) = extract_simple_ident(args[0])
+                    && state.file_global_mutexes.contains(&mutex)
+                    && !state.local_vars.contains(&mutex)
+                    && function != "main"
+                {
+                    summary.global_mutex_reinits.push((mutex, call_line));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
             if let Some((entry_idx, arg_idx, tid_idx)) = contracts.spawn_of(callee) {
                 // Skip internal spawn wrapper implementations (e.g. `flb_tp_thread_start`,
                 // `flb_worker_create`, `mk_utils_worker_spawn`) which are already
@@ -1102,7 +1151,14 @@ fn scan_expr_tokens(
                     continue;
                 }
                 let entry_fn = args.get(entry_idx).and_then(|a| extract_simple_ident(a));
-                let arg_root = args.get(arg_idx).and_then(|a| extract_simple_ident(a));
+                let arg_root = args.get(arg_idx).and_then(|a| {
+                    extract_simple_ident(a).or_else(|| is_null_ptr_arg(a).then(String::new))
+                });
+                let detached = callee == "pthread_create"
+                    && args
+                        .get(1)
+                        .and_then(|a| extract_simple_ident(a))
+                        .is_some_and(|attr| state.detached_attrs.contains(&attr));
                 let arg_is_indexed_slot = args
                     .get(arg_idx)
                     .is_some_and(|a| arg_has_array_subscript(a))
@@ -1135,6 +1191,7 @@ fn scan_expr_tokens(
                         thread_id: tid,
                         in_loop,
                         arg_is_indexed_slot,
+                        detached,
                     });
                 } else {
                     summary.unmodeled_reasons.insert(format!(
@@ -1411,9 +1468,55 @@ fn scan_expr_tokens(
                 owner_types,
                 after_spawn_before_join: roots.iter().any(|root| live(root))
                     || (calls && state.spawned_roots.keys().any(|root| live(root))),
+                must_held_locks: state.must_held_locks.clone(),
             });
             i = after;
             continue;
+        }
+
+        // File-scope mutable global access (Probe P3): unshadowed identifier
+        // declared at file scope, not a call, member name, tag, or `&g`.
+        if is_ident(&tokens[i].text)
+            && state.file_globals.contains(&tokens[i].text)
+            && !state.local_vars.contains(&tokens[i].text)
+            && tokens.get(i + 1).is_none_or(|t| t.text != "(")
+            && (i == 0
+                || !matches!(
+                    tokens[i - 1].text.as_str(),
+                    "." | ">" | "&" | "struct" | "union" | "enum"
+                ))
+        {
+            let is_write = is_write_context(tokens, i, i + 1);
+            let live_worker_entries: BTreeSet<String> = state
+                .spawned_roots
+                .keys()
+                .flat_map(|root| state.live_concurrent_entries(root))
+                .collect();
+            let after_spawn_before_join = !live_worker_entries.is_empty();
+            let acc_idx = summary.accesses.len();
+            summary.accesses.push(FieldAccess {
+                function: function.to_owned(),
+                line: tokens[i].line,
+                root: "__global__".to_owned(),
+                owner_type: Some("__global__".to_owned()),
+                field: tokens[i].text.clone(),
+                kind: if is_write {
+                    AccessKind::Write
+                } else {
+                    AccessKind::Read
+                },
+                must_held_locks: state.must_held_locks.clone(),
+                after_spawn_before_join,
+                live_worker_entries,
+                is_shared_root: true,
+                before_send_channels: BTreeSet::new(),
+                must_received_channels: state.must_received_channels.clone(),
+            });
+            if !in_loop {
+                state
+                    .pre_send_accesses
+                    .insert(acc_idx, state.may_sent_channels.clone());
+            }
         }
 
         i += 1;
@@ -1713,6 +1816,7 @@ fn extract_descriptor_spawns(
                                 thread_id: None,
                                 in_loop: true,
                                 arg_is_indexed_slot: false,
+                                detached: false,
                             });
                         }
                     }
@@ -1728,6 +1832,7 @@ fn extract_descriptor_spawns(
                                 thread_id: None,
                                 in_loop: true,
                                 arg_is_indexed_slot: false,
+                                detached: false,
                             });
                         }
                     }
@@ -1747,6 +1852,7 @@ fn extract_descriptor_spawns(
                                 thread_id: None,
                                 in_loop: false,
                                 arg_is_indexed_slot: false,
+                                detached: false,
                             });
                         }
                     }
@@ -1757,6 +1863,143 @@ fn extract_descriptor_spawns(
         }
         i += 1;
     }
+}
+
+/// Return true when `arg` is a null pointer literal (`0`, `NULL`, `(void *)0`,
+/// `((void *)0)`), common in preprocessed C `pthread_create(..., NULL)` calls.
+fn is_null_ptr_arg(arg: &[Token]) -> bool {
+    let mut slice = arg;
+    loop {
+        if slice.len() >= 2
+            && slice.first().is_some_and(|t| t.text == "(")
+            && matching(slice, 0, "(", ")").is_some_and(|close| close + 1 == slice.len())
+        {
+            slice = &slice[1..slice.len() - 1];
+            continue;
+        }
+        if slice.first().is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(slice, 0, "(", ")")
+            && close + 1 < slice.len()
+        {
+            slice = &slice[close + 1..];
+            continue;
+        }
+        break;
+    }
+    slice.len() == 1 && matches!(slice[0].text.as_str(), "0" | "NULL")
+}
+
+/// Return true when `slice` begins with a C declaration specifier/type token.
+fn is_local_decl_prefix(slice: &[&str]) -> bool {
+    if slice.len() < 2 {
+        return false;
+    }
+    matches!(
+        slice[0],
+        "int"
+            | "long"
+            | "short"
+            | "char"
+            | "unsigned"
+            | "signed"
+            | "float"
+            | "double"
+            | "bool"
+            | "_Bool"
+            | "const"
+            | "static"
+            | "volatile"
+            | "struct"
+            | "union"
+            | "enum"
+            | "void"
+            | "size_t"
+            | "ssize_t"
+            | "uint8_t"
+            | "uint16_t"
+            | "uint32_t"
+            | "uint64_t"
+            | "int8_t"
+            | "int16_t"
+            | "int32_t"
+            | "int64_t"
+            | "pthread_t"
+            | "pthread_mutex_t"
+            | "pthread_attr_t"
+    )
+}
+
+/// Scan top-level (file-scope) variable declarations in a C translation unit,
+/// returning `(mutable_globals, global_pthread_mutexes)`.
+fn extract_file_scope_globals(tokens: &[Token]) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut globals = BTreeSet::new();
+    let mut mutexes = BTreeSet::new();
+    let mut i = 0usize;
+    let mut stmt_start = 0usize;
+    while i < tokens.len() {
+        // Skip function definitions: `NAME ( ... ) { ... }`.
+        if is_ident(&tokens[i].text)
+            && tokens.get(i + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_paren) = matching(tokens, i + 1, "(", ")")
+            && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
+            && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}")
+        {
+            i = close_brace + 1;
+            stmt_start = i;
+            continue;
+        }
+        // Skip balanced brace blocks (struct/union/enum bodies or initializers).
+        if tokens[i].text == "{"
+            && let Some(close_brace) = matching(tokens, i, "{", "}")
+        {
+            i = close_brace + 1;
+            continue;
+        }
+        if tokens[i].text == ";" {
+            let stmt = &tokens[stmt_start..i];
+            if !stmt.is_empty() && stmt[0].text != "typedef" && !stmt.iter().any(|t| t.text == "(")
+            {
+                let decl_end = stmt
+                    .iter()
+                    .position(|t| t.text == "=" || t.text == "[")
+                    .unwrap_or(stmt.len());
+                let decl = &stmt[..decl_end];
+                // Exclude bare `struct foo { ... };` / `enum bar { ... };` with no declarator.
+                let after_brace = decl
+                    .iter()
+                    .rposition(|t| t.text == "}")
+                    .map_or(0, |pos| pos + 1);
+                let tail = &decl[after_brace..];
+                let is_mutex = decl.iter().any(|t| t.text == "pthread_mutex_t");
+                let is_const = decl.iter().any(|t| t.text == "const");
+                if let Some(name) = tail
+                    .iter()
+                    .rev()
+                    .find(|t| is_ident(&t.text))
+                    .map(|t| t.text.as_str())
+                {
+                    // Guard against `struct Tag;` forward declarations (`tail` has `struct Tag`).
+                    let is_bare_tag = tail.len() >= 2
+                        && matches!(
+                            tail[tail.len() - 2].text.as_str(),
+                            "struct" | "union" | "enum"
+                        );
+                    if !is_bare_tag && name != "pthread_mutex_t" {
+                        if is_mutex {
+                            mutexes.insert(name.to_owned());
+                        } else if !is_const {
+                            globals.insert(name.to_owned());
+                        }
+                    }
+                }
+            }
+            i += 1;
+            stmt_start = i;
+            continue;
+        }
+        i += 1;
+    }
+    (globals, mutexes)
 }
 
 /// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`,
@@ -3748,6 +3991,136 @@ int bad_destroy_before_join(struct thi *thi, void *cfg) {
         assert!(bad.diagnostics.iter().any(|d| matches!(
             &d.kind,
             ParallelDiagnosticKind::FreeBeforeJoin { target } if target == "thi"
+        )));
+    }
+
+    #[test]
+    fn file_scope_global_race_is_unsafe_and_mutex_guarded_is_safe() {
+        let contracts = contracts_with_worker("");
+        let racy_src = r#"
+static int shared_counter = 0;
+
+static void *worker(void *arg) {
+    shared_counter++;
+    return 0;
+}
+
+int main(void) {
+    pthread_t t1, t2;
+    pthread_create(&t1, ((void *)0), worker, ((void *)0));
+    pthread_create(&t2, ((void *)0), worker, ((void *)0));
+    pthread_join(t1, ((void *)0));
+    pthread_join(t2, ((void *)0));
+    return shared_counter;
+}
+"#;
+        let racy = analyze_c_units_parallel(&[("probe_p3.c".into(), racy_src.into())], &contracts);
+        assert_eq!(
+            racy.verdict,
+            ParallelVerdict::Unsafe,
+            "Probe P3: two workers writing a file-scope global without a lock must be Unsafe: {:?}",
+            racy.diagnostics
+        );
+        assert!(racy.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "shared_counter"
+        )));
+
+        let safe_src = r#"
+static int shared_counter = 0;
+static pthread_mutex_t g_lock;
+
+static void *worker(void *arg) {
+    pthread_mutex_lock(&g_lock);
+    shared_counter++;
+    pthread_mutex_unlock(&g_lock);
+    return 0;
+}
+
+int main(void) {
+    pthread_t t1, t2;
+    pthread_mutex_init(&g_lock, ((void *)0));
+    pthread_create(&t1, ((void *)0), worker, ((void *)0));
+    pthread_create(&t2, ((void *)0), worker, ((void *)0));
+    pthread_join(t1, ((void *)0));
+    pthread_join(t2, ((void *)0));
+    return 0;
+}
+"#;
+        let safe =
+            analyze_c_units_parallel(&[("probe_p3_safe.c".into(), safe_src.into())], &contracts);
+        assert_eq!(
+            safe.verdict,
+            ParallelVerdict::Safe,
+            "mutex-guarded file-scope global with init in main must be Safe: {:?}",
+            safe.diagnostics
+        );
+    }
+
+    #[test]
+    fn global_pthread_mutex_reinit_in_non_main_is_unsafe() {
+        let contracts = contracts_with_worker("");
+        let src = r#"
+static pthread_mutex_t throttle_mut;
+
+int cb_throttle_init(void) {
+    pthread_mutex_init(&throttle_mut, ((void *)0));
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("throttle.c".into(), src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Unsafe,
+            "TH1: pthread_mutex_init on file-scope mutex outside main must be Unsafe: {:?}",
+            report.diagnostics
+        );
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::GlobalMutexReinit { mutex } if mutex == "throttle_mut"
+        )));
+    }
+
+    #[test]
+    fn detached_thread_unlocked_chained_write_is_unsafe() {
+        let contracts = contracts_with_worker("");
+        let src = r#"
+struct flb_config {
+    int enable_hot_reload;
+};
+struct flb_ctx {
+    struct flb_config *config;
+};
+struct reload_ctx {
+    struct flb_ctx *flb;
+};
+
+static void *do_reload(void *data) {
+    struct reload_ctx *reload = data;
+    reload->flb->config->enable_hot_reload = 1;
+    return 0;
+}
+
+int trigger_reload(struct reload_ctx *reload) {
+    pthread_t tid;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_create(&tid, &attr, do_reload, reload);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("fleet.c".into(), src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Unsafe,
+            "S2: detached thread performing unlocked chained write must be Unsafe: {:?}",
+            report.diagnostics
+        );
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::DetachedThreadUnsynchronizedWrite { field, spawner }
+                if field == "enable_hot_reload" && spawner == "trigger_reload"
         )));
     }
 }

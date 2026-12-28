@@ -109,6 +109,9 @@ pub struct SpawnSite {
     /// (e.g. `&runtime->workers[i]`), so sibling workers do not alias each
     /// other's per-slot fields.
     pub arg_is_indexed_slot: bool,
+    /// True when the thread is created detached (e.g. via
+    /// `pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED)`).
+    pub detached: bool,
 }
 
 /// One free/destroy site on a tracked root.
@@ -165,6 +168,8 @@ pub struct UnreadAccess {
     pub owner_types: BTreeSet<String>,
     /// A worker that may share the base is live here (master side).
     pub after_spawn_before_join: bool,
+    /// Locks guaranteed held on every path reaching this unread access.
+    pub must_held_locks: BTreeSet<String>,
 }
 
 /// Where an [`UnreadAccess`] stands.
@@ -205,6 +210,41 @@ pub const fn unread_read_only_field_exempt(
     field_has_any_writer: bool,
 ) -> bool {
     !is_write && !guarded_by_discipline && !field_has_any_writer
+}
+
+/// Whether an unlocked write to potentially shared state from a detached thread
+/// is immediately `Unsafe` (`QCore.ParallelRace.detachedUnlockedWriteUnsafe`):
+/// a detached thread has no join edge back to its spawner, so an unlocked write
+/// to shared state cannot be ordered by join-based custody.
+#[must_use]
+pub const fn detached_unlocked_write_unsafe(
+    is_detached: bool,
+    is_write: bool,
+    may_be_shared: bool,
+    has_lock: bool,
+) -> bool {
+    is_detached && is_write && may_be_shared && !has_lock
+}
+
+/// Whether re-initializing a file-scope `pthread_mutex_t` outside `main` is
+/// `Unsafe` (`QCore.ParallelRace.globalMutexReinitUnsafe`): calling
+/// `pthread_mutex_init` on an already-initialized/in-use global mutex is
+/// undefined behavior in POSIX.
+#[must_use]
+pub const fn global_mutex_reinit_unsafe(is_global_mutex: bool, is_main: bool) -> bool {
+    is_global_mutex && !is_main
+}
+
+/// Whether two concurrent accesses to a file-scope global (with at least one
+/// write and no common lock) are `Unsafe`
+/// (`QCore.ParallelRace.unsynchronizedGlobalWriteUnsafe`).
+#[must_use]
+pub const fn unsynchronized_global_write_unsafe(
+    concurrent: bool,
+    has_write: bool,
+    common_lock: bool,
+) -> bool {
+    concurrent && has_write && !common_lock
 }
 
 /// One refusal for the unread accesses of a function that `refuses` selects.
@@ -290,6 +330,10 @@ pub struct ParallelFunctionSummary {
     /// Channel handle aliases declared by `mk_event_channel_create` /
     /// `mk_event_add` (`(alias, target)`).
     pub channel_aliases: Vec<(String, String)>,
+    /// File-scope `pthread_mutex_t` re-initialization sites `(mutex_name, line)`
+    /// inside a non-`main` function (POSIX UB when invoked concurrently or
+    /// multiple times).
+    pub global_mutex_reinits: Vec<(String, usize)>,
     pub unmodeled_reasons: BTreeSet<String>,
 }
 
@@ -324,6 +368,12 @@ pub enum ParallelDiagnosticKind {
         call_chain: Vec<String>,
         terminal_crash_path: bool,
     },
+    /// Detached worker thread performs an unlocked write to shared state
+    /// without a join edge or mutex custody.
+    DetachedThreadUnsynchronizedWrite { field: String, spawner: String },
+    /// Non-`main` function calls `pthread_mutex_init` on a file-scope
+    /// `pthread_mutex_t`, risking re-initialization of a live mutex.
+    GlobalMutexReinit { mutex: String },
     /// Fail-closed refusal (`Unknown`).
     Unmodeled { reason: String },
 }
@@ -531,12 +581,19 @@ pub fn check_parallel_program(
     // Map each entry -> whether multiple concurrent instances can run (loop spawn or >1 spawn).
     let mut entry_spawn_count: BTreeMap<String, usize> = BTreeMap::new();
     let mut entry_multi: BTreeSet<String> = BTreeSet::new();
+    // Map each detached worker entry -> spawner function name.
+    let mut detached_entries: BTreeMap<String, String> = BTreeMap::new();
 
     // Map each worker-reachable function -> intersection of caller-held locks
     // across all reaching call paths from worker entries (empty for entries).
     let mut propagated_locks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for spawn in &spawns {
         worker_entries.insert(spawn.entry_function.clone());
+        if spawn.detached {
+            detached_entries
+                .entry(spawn.entry_function.clone())
+                .or_insert_with(|| spawn.caller.clone());
+        }
         let count = entry_spawn_count
             .entry(spawn.entry_function.clone())
             .or_insert(0);
@@ -627,6 +684,29 @@ pub fn check_parallel_program(
 
     let mut checked_functions = BTreeSet::new();
 
+    // 1b. Check file-scope global `pthread_mutex_init` re-initialization hazards.
+    for summary in summaries.values() {
+        if summary.global_mutex_reinits.is_empty() {
+            continue;
+        }
+        checked_functions.insert(summary.function.clone());
+        for (mutex, line) in &summary.global_mutex_reinits {
+            if global_mutex_reinit_unsafe(true, summary.function == "main") {
+                verdict = verdict.join(ParallelVerdict::Unsafe);
+                diagnostics.push(ParallelDiagnostic {
+                    function: summary.function.clone(),
+                    unit_path: summary.unit_path.clone(),
+                    line: *line,
+                    verdict: ParallelVerdict::Unsafe,
+                    severity: None,
+                    kind: ParallelDiagnosticKind::GlobalMutexReinit {
+                        mutex: mutex.clone(),
+                    },
+                });
+            }
+        }
+    }
+
     for (func, entries) in &worker_reachable {
         let is_worker_entry = worker_entries.contains(func);
         let Some(summary) = summaries.get(func) else {
@@ -708,7 +788,49 @@ pub fn check_parallel_program(
                     )
             })
             .collect();
+        let detached_spawner = entries.iter().find_map(|e| detached_entries.get(e));
+        if let Some(spawner) = detached_spawner {
+            for unread in &summary.unread_accesses {
+                let mut effective_locks = unread.must_held_locks.clone();
+                if let Some(caller_locks) = propagated_locks.get(func) {
+                    effective_locks.extend(caller_locks.iter().cloned());
+                }
+                if detached_unlocked_write_unsafe(
+                    true,
+                    unread.kind == AccessKind::Write,
+                    unread.may_be_shared,
+                    !effective_locks.is_empty(),
+                ) {
+                    verdict = verdict.join(ParallelVerdict::Unsafe);
+                    diagnostics.push(ParallelDiagnostic {
+                        function: summary.function.clone(),
+                        unit_path: summary.unit_path.clone(),
+                        line: unread.line,
+                        verdict: ParallelVerdict::Unsafe,
+                        severity: None,
+                        kind: ParallelDiagnosticKind::DetachedThreadUnsynchronizedWrite {
+                            field: unread.field.clone(),
+                            spawner: spawner.clone(),
+                        },
+                    });
+                }
+            }
+        }
         let unread = unread_diagnostic(summary, |unread| {
+            let mut effective_locks = unread.must_held_locks.clone();
+            if let Some(caller_locks) = propagated_locks.get(func) {
+                effective_locks.extend(caller_locks.iter().cloned());
+            }
+            if detached_spawner.is_some()
+                && detached_unlocked_write_unsafe(
+                    true,
+                    unread.kind == AccessKind::Write,
+                    unread.may_be_shared,
+                    !effective_locks.is_empty(),
+                )
+            {
+                return false;
+            }
             let guarded_by_discipline = active.iter().any(|discipline| {
                 matches!(
                     discipline,
@@ -800,6 +922,32 @@ pub fn check_parallel_program(
                 }
             }
             if !covered_by_discipline {
+                let mut effective_locks = access.must_held_locks.clone();
+                if let Some(caller_locks) = propagated_locks.get(func) {
+                    effective_locks.extend(caller_locks.iter().cloned());
+                }
+                if let Some(spawner) = detached_spawner
+                    && detached_unlocked_write_unsafe(
+                        true,
+                        access.kind == AccessKind::Write,
+                        access.is_shared_root,
+                        !effective_locks.is_empty(),
+                    )
+                {
+                    verdict = verdict.join(ParallelVerdict::Unsafe);
+                    diagnostics.push(ParallelDiagnostic {
+                        function: summary.function.clone(),
+                        unit_path: summary.unit_path.clone(),
+                        line: access.line,
+                        verdict: ParallelVerdict::Unsafe,
+                        severity: None,
+                        kind: ParallelDiagnosticKind::DetachedThreadUnsynchronizedWrite {
+                            field: access.field.clone(),
+                            spawner: spawner.clone(),
+                        },
+                    });
+                }
+                let is_file_global = access.owner_type.as_deref() == Some("__global__");
                 let helper_touches_shared_context = !is_worker_entry
                     && entries.iter().any(|e| entry_multi.contains(e))
                     && access.owner_type.as_deref().is_some_and(|ot| {
@@ -810,11 +958,7 @@ pub fn check_parallel_program(
                                     .is_some_and(|es| es.shared_param_types.contains(ot))
                         })
                     });
-                if is_worker_entry || helper_touches_shared_context {
-                    let mut effective_locks = access.must_held_locks.clone();
-                    if let Some(caller_locks) = propagated_locks.get(func) {
-                        effective_locks.extend(caller_locks.iter().cloned());
-                    }
+                if is_worker_entry || helper_touches_shared_context || is_file_global {
                     worker_accesses_by_field
                         .entry(access.field.clone())
                         .or_default()
@@ -1307,6 +1451,7 @@ mod tests {
             thread_id: Some("tid".into()),
             in_loop: false,
             arg_is_indexed_slot: false,
+            detached: false,
         });
         master.releases.push(ReleaseSite {
             function: "master".into(),
@@ -1373,6 +1518,7 @@ mod tests {
             thread_id: Some("tid".into()),
             in_loop: false,
             arg_is_indexed_slot: false,
+            detached: false,
         });
         master.releases.push(ReleaseSite {
             function: "master".into(),
@@ -1402,6 +1548,7 @@ mod tests {
             thread_id: Some("tid".into()),
             in_loop: false,
             arg_is_indexed_slot: false,
+            detached: false,
         });
         let mut worker = mk_summary("worker");
         worker
@@ -1423,6 +1570,7 @@ mod tests {
             thread_id: Some("tid".into()),
             in_loop: false,
             arg_is_indexed_slot: false,
+            detached: false,
         });
         master.sent_channels.insert("ch_event".into(), 1);
         master.accesses.push(FieldAccess {
