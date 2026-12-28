@@ -532,6 +532,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "publication::indirect_publications",
         adversarial_case_ids: &["unbraced-nested-publication-then-release"],
     },
+    // --- Card ARRAY-BOUNDS-INDEX-INVALIDATION (rule 11rd) ---
+    RuleEntryPoint {
+        rule_id: "11rd",
+        entry_point: "index_invalidation::range_survives",
+        adversarial_case_ids: &[
+            "index-rewritten-through-its-address-before-release",
+            "index-stepped-past-the-array-before-release",
+        ],
+    },
     // --- Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a) ---
     RuleEntryPoint {
         rule_id: "77a",

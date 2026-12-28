@@ -1,0 +1,58 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "ARRAY-BOUNDS-INDEX-INVALIDATION",
+  "base": "b3c776287",
+  "measured_tip": "4cd118817",
+  "profiles": [],
+  "increment_paragraph": "**ARRAY-BOUNDS-INDEX-INVALIDATION** (base `b3c776287`, discharges `RETURN-CORRELATED-WRITE-FOR-CONDITION`; new rule 11rd; [report](../../reports/array-bounds-index-invalidation/README.md)). A known range of an array index now ends wherever something other than a plain assignment may change the index. Before, a store through a pointer, a call that has the address, a `volatile` object, assembly, a narrowing or a loop body read once left the old range, and an out-of-bounds write was `Safe`. `quirin-audit array-bounds` and the source review's `FixedArrayWrite` find the events separately and share one decision (`index_invalidation.rs`). Of 239 functions that may leave their array the auditor called 159 `Safe`, now none; the review left 67 writes out, now none. On Fluent Bit, `array-bounds` over `src` and `plugins` goes from 450 to 430 `Safe`, and `FixedArrayWrite` rows on `1a9b0d532` from 196 to 200 (12 new, 8 in-bounds loops proved). The report classes each moved row as unfounded before or lost precision. The increment of a `for` reads the condition's true edge too. `QCore.ArrayRefinement` and `QCore.SourceReviewForIncrementOrder`, 14 theorems and 92 decision vectors; 22 of 22 mutants killed. Registers five follow-ups.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "RETURN-CORRELATED-WRITE-FOR-CONDITION",
+      "operation": "retire",
+      "why": "DISCHARGED by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). The base already read a for condition's true edge into the body; the increment, and so the next test after it, now reads it too. Lean QCore.SourceReviewForIncrementOrder.for_true_edge_holds_in_every_body, for_true_edge_holds_in_increment and the counterexample rewritten_witness_is_no_fact. Locked controls in out_param_on_return_writers_2: the body rewrites the witness (before the use and before the increment), the condition steps or assigns the witness, a condition without the call, a comma that discards the call. add_labels rows of cmt_encode_prometheus.c at Fluent Bit 1a9b0d532: 9 uninitialised-argument observations without the shipped contract, 0 with it.",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    },
+    {
+      "id": "FIXED-ARRAY-WRITE-BOUND-SHAPES",
+      "operation": "append",
+      "text": "NOTE by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287): a write in a counted `for` whose index is the counter or a constant plus the counter is now proved, because the increment reads the condition's true edge; rdkafka.c:7231 (`8 + i`) is one of the 17 and is gone at Fluent Bit 1a9b0d532. The other shapes are open.",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    },
+    {
+      "id": "ARRAY-BOUNDS-UNSEEN-PREPROCESSING",
+      "operation": "register",
+      "title": "array-bounds --source-dir reads both arms of an #if in order and sees no header macro or volatile member",
+      "text": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). `array-bounds --source-dir` reads raw tokens. Measured on a fixture: `#if FOO / i = 9; / #else / i = 1; / #endif / a[i] = 0;` with `int a[4]` is Safe, because the second arm overwrites the first. By reading, a macro defined in a header that writes its argument, and a member declared volatile in a header, are not seen either. DISCHARGE: join the arms of a conditional and drop facts at an identifier the unit cannot resolve as a function, or read preprocessed text, with controls and the moved Fluent Bit rows listed.",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    },
+    {
+      "id": "ARRAY-ACCESS-SHAPES-NOT-INVENTORIED",
+      "operation": "register",
+      "title": "Some array accesses are reported by neither bounds reader",
+      "text": "Coverage, rule 11rd. Measured by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287) on fixtures: neither `array-bounds` nor the source review's FixedArrayWrite reports `*(a + i) = 1`, `p[i] = 1` with `p = a`, or the inner index of `a[0][i] = 1`; the review also omits `a[i][0] = 1`, `a[i] += 1` and `a[i]++`. An omitted access is not in the denominator, so no verdict is claimed for it, but a clean function reads as if it had none. DISCHARGE: inventory each shape in both readers, at least as Unknown, with controls and the moved rows listed.",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    },
+    {
+      "id": "SOURCE-REVIEW-NESTED-CASE-INITIALIZATION",
+      "operation": "register",
+      "title": "A case label nested in a statement of the switch body is not joined by the must-initialize walk",
+      "text": "Soundness, found by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287), not changed by it. Measured on a fixture: `switch (n) { case 0: k = p; if (c()) { case 1: sink(k); } break; }` leaves no UninitializedCallArgument for k, while the unnested label does. walk_switch_stmt in index_extent/source_observations.rs joins the entry state only at labels directly in the body. DISCHARGE: join the switch entry's state at every label of that switch, at any depth, with controls and the moved rows measured.",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    },
+    {
+      "id": "ARRAY-INDEX-CALLEE-WRITE-SET",
+      "operation": "register",
+      "title": "No contract says that a callee writes only its destination, so memcpy ends an index's range",
+      "text": "Precision, rule 11rd. ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287) drops a pointer-reached or address-taken index at every call. Fluent Bit rows lost to it: flb_http_client.c:234 and kubernetes_events.c:261 (263 at 1a9b0d532), where memcpy runs between the guard and the access; zstd huf_compress.c:317,331; http_server/api/v1/trace.c:605. DISCHARGE: a cited contract clause for the callee's complete write set, used only where the destination provably does not overlap the index object, with Lean parity and controls (overlap, unknown destination).",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    },
+    {
+      "id": "ARRAY-INDEX-RANGE-PRECISION",
+      "operation": "register",
+      "title": "In-bounds accesses the bounds readers do not prove after rule 11rd",
+      "text": "Precision. Named by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). The source review: a separate counter, a count-down loop, an unsigned `for`, a `while` with a step, a loop left by break or goto (six ok_* cases in tests/array_index_invalidation.rs). The token auditor: `8 + i` (ok_for_sum); an array or index whose address is given out anywhere in the function is treated as given out from the start (flb_opentelemetry_logs.c:105,301,401); a label with any jump behind it drops every fact. DISCHARGE: add the readings that are sound, with controls, and record the rest as boundaries.",
+      "source": "docs/reports/array-bounds-index-invalidation/README.md"
+    }
+  ]
+}

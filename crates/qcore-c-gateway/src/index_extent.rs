@@ -454,6 +454,44 @@ struct TuIndex<'a> {
     typedefs: BTreeMap<String, String>,
 }
 
+/// The functions a selected AST's unit defines, a header's included.
+fn defined_names(ast: &Value) -> BTreeSet<String> {
+    kids(ast)
+        .filter(|decl| kind(decl) == "FunctionDecl")
+        .filter(|decl| {
+            decl["defined"] == true || kids(decl).any(|child| kind(child) == "CompoundStmt")
+        })
+        .filter_map(|decl| decl["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The functions a selected AST names anywhere but in a kept body: in a
+/// file-scope initializer, or in a definition the consumer did not select.
+fn named_outside_bodies(ast: &Value) -> BTreeSet<String> {
+    kids(ast)
+        .filter_map(|decl| decl["functionRefs"].as_array())
+        .flatten()
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The functions an AST node names, once per reference.
+fn function_references(node: &Value) -> Vec<String> {
+    fn visit(node: &Value, out: &mut Vec<String>) {
+        if kind(node) == "DeclRefExpr"
+            && let Some((_, "FunctionDecl", name)) = decl_ref(node)
+        {
+            out.push(name.to_owned());
+        }
+        for child in crate::typed_c_ast::children(node) {
+            visit(child, out);
+        }
+    }
+    let mut out = Vec::new();
+    visit(node, &mut out);
+    out
+}
+
 fn index_unit(ast: &Value) -> TuIndex<'_> {
     let mut unit = TuIndex {
         functions: BTreeMap::new(),
@@ -710,6 +748,15 @@ fn read_of(node: &Value) -> Option<&str> {
 
 fn call_count(node: &Value) -> usize {
     usize::from(kind(node) == "CallExpr") + kids(node).map(call_count).sum::<usize>()
+}
+
+/// Card ARRAY-BOUNDS-INDEX-INVALIDATION: a call control may return from again,
+/// with the variables' later values.
+fn has_second_return(node: &Value) -> bool {
+    (kind(node) == "CallExpr"
+        && callee_name(node)
+            .is_some_and(|callee| crate::index_invalidation::returns_again(&callee)))
+        || kids(node).any(has_second_return)
 }
 
 fn has_call(node: &Value) -> bool {
@@ -2258,6 +2305,9 @@ impl<'a> Analysis<'a> {
         for (id, update) in updates {
             self.apply(state, &id, update);
         }
+        if calls && has_second_return(node) {
+            *state = self.top_state();
+        }
         if calls || !clear {
             state.definite = false;
         }
@@ -2951,7 +3001,9 @@ impl<'a> Analysis<'a> {
             }
             other => {
                 self.reason(format!("bounds-unsupported-form: statement `{other}`"));
-                state.definite = false;
+                // Card ARRAY-BOUNDS-INDEX-INVALIDATION: an unread statement
+                // (assembly with outputs) may write any variable.
+                *state = self.top_state();
             }
         }
     }
@@ -3203,9 +3255,16 @@ impl<'a> Analysis<'a> {
                 match (opcode, truth) {
                     ("&&", true) | ("||", false) => {
                         self.guard(left, truth, state);
+                        // Card ARRAY-BOUNDS-INDEX-INVALIDATION: the right
+                        // operand runs after the left one's test.
+                        for id in &self.written(right) {
+                            state.write(id);
+                        }
                         self.guard(right, truth, state);
                     }
-                    ("<" | "<=" | ">" | ">=" | "==" | "!=", _) => {
+                    ("<" | "<=" | ">" | ">=" | "==" | "!=", _)
+                        if self.written(condition).is_empty() =>
+                    {
                         self.comparison(opcode, left, right, truth, state);
                     }
                     _ => {}
@@ -3943,10 +4002,13 @@ impl<'de> serde::de::Visitor<'de> for InnerSeed<'_> {
                         .collect::<Vec<_>>();
                     self.kept.push(serde_json::json!({
                         "kind": "FunctionDecl", "name": name, "inner": parameters,
+                        "functionRefs": function_references(&decl),
+                        "defined": kids(&decl).any(|c| kind(c) == "CompoundStmt"),
                     }));
                 }
                 "VarDecl" => self.kept.push(serde_json::json!({
                     "kind": "VarDecl", "id": decl["id"].clone(), "name": name, "type": decl["type"].clone(),
+                    "functionRefs": function_references(&decl),
                 })),
                 "EnumDecl" => self.kept.push(decl),
                 // Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (rule

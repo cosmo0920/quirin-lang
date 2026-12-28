@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts of `facts.c` and `redefined.c`.
+module contract;
+
+extern fn small() -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on ensures range(ret, 1..6);
+    ensures normal resource_return_none();
+};
+
+extern fn fill(out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != -1 ensures initialized(#out);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_return_none();
+};
+
+extern fn find(s: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures in_bounds(ret, #s);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+extern fn ok_dep(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn ok_dep_call(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_zone_assigned(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_base_moved(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_exposed_call(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_exposed_store(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_loop(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_label(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_moved(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_result_moved(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_result_steps(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_exposed(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_result_exposed(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_global(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_reused(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_same(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_skipped(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_ternary(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_or(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_loop(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_loop_base(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_label(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_after_return(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_switch(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_caller_address(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_table(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_function_pointer(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_dep_function_passed(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn ok_dep_caller_early(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn ok_dep_caller_stores(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn open_dep_in_int(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn bad_redefined_producer(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};

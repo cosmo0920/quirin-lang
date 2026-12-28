@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "ARRAY-BOUNDS-INDEX-INVALIDATION",
+ "base": "e7d03fc67",
+ "measured_tip": "0ffe82ffa",
+ "profiles": [],
+ "increment_paragraph": "**ARRAY-BOUNDS-INDEX-INVALIDATION, second step** (merged with main `e1f022803`; rule 11rd clause 6; [report](../../reports/array-bounds-index-invalidation/README.md)). The ranges main taught the source review in the meantime (the bound after a `for`, the second pass of a `do`, the length of a formatted buffer, `x + k < n`, guards on constants, `quant #depends_on` facts) now end at the events of rule 11rd and pass its conversions. Of 145 new functions that may leave their array or read an uninitialized variable, main alone cleared 86, now none; all 33 good ones stay cleared. A `depends_on` fact is discharged only if every reference to its static consumer in the unit is a direct call that meets the clause. On Fluent Bit `1a9b0d532`, with contracts, `FixedArrayWrite` goes from 178 to 190: the same 12 rows as in the first step. Three clearances without a foundation are kept and registered, two of them pinned by a test of main. Eight Lean theorems; `QCore.CrossFunctionDependsOn` gets its missing audit file; 38 of 38 mutants killed. Registers one follow-up.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "DEPENDS-ON-UNFOUNDED-CLEARANCES",
+   "operation": "register",
+   "title": "Three clearances from quant #depends_on facts have no foundation, two pinned by a unit test",
+   "text": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION when merged with main e1f022803; kept until decided. (1) quant_depends_on_discharges_verified_static_callers_and_refuses_violations expects copy_prefix_in_bounds clear: `int len = (int)(zone - base); if (len < 46) addr_buf[len] = 0;`. A difference above INT_MAX is negative as an int (Lean nonneg_difference_narrows_to_negative). Only a known difference converted directly to int is kept. (2) The same test expects parse_subseconds_ok clear: its clause gives nonneg(#len) when flb_strptime returned non-null, but caller_ok passes its own unchecked s_len, and -100 writes buf[-98]; the clause relates nothing to len. The shipped contract of parse_subseconds has the same form. (3) An initialized(#out) clause of a function whose body is in the unit is not checked against that body (control open_redefined_initialized). DISCHARGE: decide the two expectations, for instance a ptrdiff_t length and a clause that names the checked value; check a clause against a body in the unit; turn the open_ controls of array_index_facts into bad_ ones.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  },
+  {
+   "id": "ARRAY-INDEX-RANGE-PRECISION",
+   "operation": "append",
+   "text": "NOTE by the second step of ARRAY-BOUNDS-INDEX-INVALIDATION (main e1f022803): the source review now proves ok_loop_break, by the bound after a for; ok_counter, ok_goto_cleanup, ok_loop_down, ok_unsigned_for and ok_while_step stay unproved.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  }
+ ]
+}

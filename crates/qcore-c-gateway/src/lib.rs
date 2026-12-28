@@ -225,6 +225,7 @@ mod elaboration;
 // Card CG16-INDEX-AND-OFFSET-EXTENTS (rule 11s): the separately selected
 // bounds property; no custody route reads it.
 pub mod index_extent;
+mod index_invalidation;
 mod index_traversal;
 // Card NULL-SAFETY-PROPERTY (rules 14k-14p): the separately selected
 // null-dereference property; no custody route reads it.

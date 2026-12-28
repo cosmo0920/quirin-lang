@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1205
+  "named_followups": 1210
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7115,7 +7115,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 775,
+  "lean_audits": 776,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7260,6 +7260,7 @@
    "AuditCountedLoopMeasure.lean",
    "AuditCountedUsers.lean",
    "AuditCountedUsersConditioned.lean",
+   "AuditCrossFunctionDependsOn.lean",
    "AuditCrossUnitElementRelease.lean",
    "AuditCrossUnitObligationCarry.lean",
    "AuditCrossUnitRelationalImport.lean",
@@ -15482,8 +15483,8 @@
   {
    "id": "FIXED-ARRAY-WRITE-BOUND-SHAPES",
    "title": "17 FixedArrayWrite sites refused bounds-unsupported-range for index shapes the interval model does not read",
-   "why": "UNINIT-ARG-CENSUS classified the 20 FixedArrayWrite sites of the core-throttle and current function-linker routes (Fluent Bit 26af7778b). Three are `vsnprintf`-return indices (LOG-VSNPRINTF-OVERRUN-WITNESS). The other 17 are:\n- 7 post-incremented counters with no fact tying them to the array (`seen[seen_count++]`, nanopb pb_encode_varint_32 x3, rdkafka_mock_handlers.c:4589,5067, mk_lib.c:645).\n- 5 loop counters bounded by a symbolic count.\n- 3 indices from a call bounded by an argument or by a guard the model does not read: rdkafka_offset.c:209 `r = fread(buf, 1, sizeof(buf) - 1, ...)`; mk_user.c:60 `limit + offset >= user_len` then return; mk_http_parser.c:601 `(unsigned long) len > sizeof(tmp) - 1 || len == 0` then return.\n- 1 callback-loop counter (ctr_mpack_utils.c:429).\n- 1 `8 + i` (rdkafka.c:7231).\nDISCHARGE: pick the shapes with a sound reading (the cast-and-`||` sizeof guard, the guard on a sum, and a call whose return is bounded by its size argument by contract), implement them with Lean parity and controls, and record the rest as boundaries.",
-   "source": "docs/reports/uninit-arg-census/README.md",
+   "why": "UNINIT-ARG-CENSUS classified the 20 FixedArrayWrite sites of the core-throttle and current function-linker routes (Fluent Bit 26af7778b). Three are `vsnprintf`-return indices (LOG-VSNPRINTF-OVERRUN-WITNESS). The other 17 are:\n- 7 post-incremented counters with no fact tying them to the array (`seen[seen_count++]`, nanopb pb_encode_varint_32 x3, rdkafka_mock_handlers.c:4589,5067, mk_lib.c:645).\n- 5 loop counters bounded by a symbolic count.\n- 3 indices from a call bounded by an argument or by a guard the model does not read: rdkafka_offset.c:209 `r = fread(buf, 1, sizeof(buf) - 1, ...)`; mk_user.c:60 `limit + offset >= user_len` then return; mk_http_parser.c:601 `(unsigned long) len > sizeof(tmp) - 1 || len == 0` then return.\n- 1 callback-loop counter (ctr_mpack_utils.c:429).\n- 1 `8 + i` (rdkafka.c:7231).\nDISCHARGE: pick the shapes with a sound reading (the cast-and-`||` sizeof guard, the guard on a sum, and a call whose return is bounded by its size argument by contract), implement them with Lean parity and controls, and record the rest as boundaries. NOTE by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287): a write in a counted `for` whose index is the counter or a constant plus the counter is now proved, because the increment reads the condition's true edge; rdkafka.c:7231 (`8 + i`) is one of the 17 and is gone at Fluent Bit 1a9b0d532. The other shapes are open.",
+   "source": "docs/reports/uninit-arg-census/README.md, docs/reports/array-bounds-index-invalidation/README.md",
    "recorded_by": "UNINIT-ARG-CENSUS"
   },
   {
@@ -15497,13 +15498,6 @@
    "id": "OUT-PARAM-ON-RETURN-WRITERS-REMAINDER",
    "title": "Census A-direct writers still without a return-correlated write, by writer",
    "why": "Of UNINIT-ARG-CENSUS's 269 A-direct sites (79 writers, Fluent Bit 26af7778b), OUT-PARAM-ON-RETURN-INIT and OUT-PARAM-ON-RETURN-WRITERS-2 move 63. Open by writer: (a) acquisitions needing a C04.13 resource_out disposition and releaser kind, not a written clause: cprof_mpack_consume_binary_tag 12, unpack_basic_type 6, flb_notification_receive 6 (also a possibly partial pipe read), build_profiles_dictionary 3, clone_variant 2 (seven same-named statics), cprof_mpack_consume_string_tag 2, unpack_cfl_kvlist 1, LZ4F_createCompressionContext 4, LZ4F_createDecompressionContext 3, PKCS12_parse 4, rd_kafka_mock_connection_read_request 2, flb_wasm_load_wasm_binary 1; (b) result not a signed integer (pointer, bool, size_t, unsigned long, enum): cmt_double_non_finite_name 3, rd_kafka_txn_curr_api_begin 7, rd_http_get 6, rd_kafka_consumer_group_metadata_write 9, pb_decode_tag 5, pb_decode_varint32 3, pb_get_encoded_size 3, rd_slice_reader 5 and the other rdbuf readers, ERR_get_error_all 3, ERR_peek_last_error_all 3, wasm_runtime_module_malloc 1, rd_kafka_share_find_ack_entry 2 and others in the report's table; (c) cast actual or byte count: flb_ring_buffer_read 1, read 1, sasl_getprop 3, flb_random_bytes 1, rd_kafka_transport_get_socket_error 1; (d) unreviewed librdkafka writers: rd_kafka_cgrp_metadata_refresh 1, rd_kafka_broker_ApiVersion_supported 1, rd_kafka_transport_framed_recv 1, rd_string_split 1, rd_buf_get_write_iov 1, sasl_client_start 2, sasl_client_step 2; (e) already C04.13 dispositions whose rows remain: ctr_mpack_consume_string_or_nil_tag 10, ctr_/cmt_mpack_consume_string_tag 2+2. Unconditional writers (flb_input_chunk_drop_task_route 4, input_metrics_encode 3, request_data_point_count 1) belong to OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER. DISCHARGE: per group, the C04.13 dispositions with kinds, a reading for non-int results or counted writes where sound, review of (d), and the audit of (e); each measured against the census.",
-   "source": "docs/reports/out-param-on-return-writers-2/README.md",
-   "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2"
-  },
-  {
-   "id": "RETURN-CORRELATED-WRITE-FOR-CONDITION",
-   "title": "The must-initialize walk reads no for-loop condition edge",
-   "why": "In index_extent/source_observations.rs, ForStmt takes the generic loop arm, which walks the condition without on_edge, so for (i = 0; f(&k, &v); i++) use(k) keeps k missing although rule 123 would discharge the same test in a while. Measured: 7 UNINIT-ARG-CENSUS A-direct sites of prom_label_iter_next in add_labels (lib/cmetrics/src/cmt_encode_prometheus.c:450, :469 at Fluent Bit 26af7778b); locked as control prom_label_iter_for_condition_not_read. DISCHARGE: read a for condition's true edge into the body (the increment and the next test after it), with loop-witness protection, Lean parity for the loop shape, controls (body rewrites the witness, condition with side effects) and the add_labels rows measured.",
    "source": "docs/reports/out-param-on-return-writers-2/README.md",
    "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2"
   },
@@ -16239,6 +16233,42 @@
    "why": "PRECISION. Handing on or converting a pointer to a record the unit does not define (`OPENSSL_STACK *`, `struct cfl_arena *`) or to an unnamed struct undecides the counts, because AggregateFacts::pointee_reaches does not read the type. Fluent Bit 1a9b0d532: 14 rows, all Unknown before (report section 4). The unnamed half has the cause of DECLARED-MEMBER-STORE-UNNAMED-RECORD. DISCHARGE: the unnamed record is resolved from the place Clang prints or the member's own declaration, and what a record the unit does not define may hold is decided by a stated rule.",
    "source": "docs/reports/declared-member-indirect-writes/README.md",
    "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
+  },
+  {
+   "id": "ARRAY-BOUNDS-UNSEEN-PREPROCESSING",
+   "title": "array-bounds --source-dir reads both arms of an #if in order and sees no header macro or volatile member",
+   "why": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). `array-bounds --source-dir` reads raw tokens. Measured on a fixture: `#if FOO / i = 9; / #else / i = 1; / #endif / a[i] = 0;` with `int a[4]` is Safe, because the second arm overwrites the first. By reading, a macro defined in a header that writes its argument, and a member declared volatile in a header, are not seen either. DISCHARGE: join the arms of a conditional and drop facts at an identifier the unit cannot resolve as a function, or read preprocessed text, with controls and the moved Fluent Bit rows listed.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  },
+  {
+   "id": "ARRAY-ACCESS-SHAPES-NOT-INVENTORIED",
+   "title": "Some array accesses are reported by neither bounds reader",
+   "why": "Coverage, rule 11rd. Measured by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287) on fixtures: neither `array-bounds` nor the source review's FixedArrayWrite reports `*(a + i) = 1`, `p[i] = 1` with `p = a`, or the inner index of `a[0][i] = 1`; the review also omits `a[i][0] = 1`, `a[i] += 1` and `a[i]++`. An omitted access is not in the denominator, so no verdict is claimed for it, but a clean function reads as if it had none. DISCHARGE: inventory each shape in both readers, at least as Unknown, with controls and the moved rows listed.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  },
+  {
+   "id": "SOURCE-REVIEW-NESTED-CASE-INITIALIZATION",
+   "title": "A case label nested in a statement of the switch body is not joined by the must-initialize walk",
+   "why": "Soundness, found by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287), not changed by it. Measured on a fixture: `switch (n) { case 0: k = p; if (c()) { case 1: sink(k); } break; }` leaves no UninitializedCallArgument for k, while the unnested label does. walk_switch_stmt in index_extent/source_observations.rs joins the entry state only at labels directly in the body. DISCHARGE: join the switch entry's state at every label of that switch, at any depth, with controls and the moved rows measured.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  },
+  {
+   "id": "ARRAY-INDEX-CALLEE-WRITE-SET",
+   "title": "No contract says that a callee writes only its destination, so memcpy ends an index's range",
+   "why": "Precision, rule 11rd. ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287) drops a pointer-reached or address-taken index at every call. Fluent Bit rows lost to it: flb_http_client.c:234 and kubernetes_events.c:261 (263 at 1a9b0d532), where memcpy runs between the guard and the access; zstd huf_compress.c:317,331; http_server/api/v1/trace.c:605. DISCHARGE: a cited contract clause for the callee's complete write set, used only where the destination provably does not overlap the index object, with Lean parity and controls (overlap, unknown destination).",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  },
+  {
+   "id": "ARRAY-INDEX-RANGE-PRECISION",
+   "title": "In-bounds accesses the bounds readers do not prove after rule 11rd",
+   "why": "Precision. Named by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). The source review: a separate counter, a count-down loop, an unsigned `for`, a `while` with a step, a loop left by break or goto (six ok_* cases in tests/array_index_invalidation.rs). The token auditor: `8 + i` (ok_for_sum); an array or index whose address is given out anywhere in the function is treated as given out from the start (flb_opentelemetry_logs.c:105,301,401); a label with any jump behind it drops every fact. DISCHARGE: add the readings that are sound, with controls, and record the rest as boundaries. NOTE by the second step of ARRAY-BOUNDS-INDEX-INVALIDATION (main e1f022803): the source review now proves ok_loop_break, by the bound after a for; ok_counter, ok_goto_cleanup, ok_loop_down, ok_unsigned_for and ok_while_step stay unproved.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
+  },
+  {
+   "id": "DEPENDS-ON-UNFOUNDED-CLEARANCES",
+   "title": "Three clearances from quant #depends_on facts have no foundation, two pinned by a unit test",
+   "why": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION when merged with main e1f022803; kept until decided. (1) quant_depends_on_discharges_verified_static_callers_and_refuses_violations expects copy_prefix_in_bounds clear: `int len = (int)(zone - base); if (len < 46) addr_buf[len] = 0;`. A difference above INT_MAX is negative as an int (Lean nonneg_difference_narrows_to_negative). Only a known difference converted directly to int is kept. (2) The same test expects parse_subseconds_ok clear: its clause gives nonneg(#len) when flb_strptime returned non-null, but caller_ok passes its own unchecked s_len, and -100 writes buf[-98]; the clause relates nothing to len. The shipped contract of parse_subseconds has the same form. (3) An initialized(#out) clause of a function whose body is in the unit is not checked against that body (control open_redefined_initialized). DISCHARGE: decide the two expectations, for instance a ptrdiff_t length and a clause that names the checked value; check a clause against a body in the unit; turn the open_ controls of array_index_facts into bad_ ones.",
+   "source": "docs/reports/array-bounds-index-invalidation/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

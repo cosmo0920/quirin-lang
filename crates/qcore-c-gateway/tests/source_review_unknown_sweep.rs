@@ -618,8 +618,31 @@ int s1_x509_digest_too_small_unknown(const void *cert, const void *md_type) {
     return hex[0];
 }
 
-/* Site 11 honest: mk_string_char_search ret_range -1..2147483647 proves user[limit] < 255. */
+/* Site 11 honest: mk_string_char_search ret_range -1..2147483647 proves user[limit] < 255,
+   and a bounded length read once is the same positive number as an int. */
 int s1_mk_user_ok(struct mk_ptr *uri) {
+    int limit;
+    const int offset = 2;
+    const int user_len = 255;
+    char user[255];
+    const __SIZE_TYPE__ len = uri->len;
+    if (len <= 2 || len > 4096) {
+        return -1;
+    }
+    limit = mk_string_char_search(uri->data + offset, '/', (int)(len - offset));
+    if (limit == -1) {
+        limit = (int)(len - offset);
+    }
+    if (limit + offset >= user_len) {
+        return -1;
+    }
+    user[limit] = '\0';
+    return user[0];
+}
+
+/* Site 11 fail-closed control c: a length above INT_MAX + 2 is negative as an int
+   (rule 11rd), so user[limit] may lie before the array. */
+int s1_mk_user_length_wraps_unknown(struct mk_ptr *uri) {
     int limit;
     const int offset = 2;
     const int user_len = 255;
@@ -697,6 +720,10 @@ int s1_mk_user_too_small_unknown(struct mk_ptr *uri) {
         !obs.contains_key("s1_mk_user_ok"),
         "expected s1_mk_user_ok to discharge, got: {:?}",
         obs.get("s1_mk_user_ok")
+    );
+    assert!(
+        obs.contains_key("s1_mk_user_length_wraps_unknown"),
+        "a size_t length narrowed to int must stay Unknown"
     );
     assert!(
         obs.contains_key("s1_mk_user_uncontracted_unknown"),

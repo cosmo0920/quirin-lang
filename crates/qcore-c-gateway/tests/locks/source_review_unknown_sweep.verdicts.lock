@@ -73,6 +73,7 @@
       "contracts": "fluent_bit/flb_mp+flb_notification+wamr/memory",
       "contracts_sha256": "ee509bc8093f5364bd7a314bbd28991554bf2876f0c164dd59e8378132a99896",
       "diagnostics": [
+        "s1_mk_user_length_wraps_unknown: write to automatic array user: bounds-unsupported-range: user[Unknown] of Const(255) elements",
         "s1_mk_user_ok: clear",
         "s1_mk_user_too_small_unknown: write to automatic array user: bounds-unsupported-range: user[Unknown] of Const(252) elements",
         "s1_mk_user_uncontracted_unknown: write to automatic array user: bounds-unsupported-range: user[Unknown] of Const(255) elements",
@@ -81,8 +82,9 @@
         "s1_x509_digest_uncontracted_unknown: write to automatic array hex: bounds-unsupported-range: hex[Unknown] of Const(129) elements"
       ],
       "entry": "unit",
+      "input_rewritten_under": "11rd",
       "rule_citation": null,
-      "source_sha256": "a65cccc5a5b0800ae9233c7a63b31effef182c377bcea53d611c721d1e65ef73",
+      "source_sha256": "e903944897167a136c1bd60b09061e9bd8705cf619e15cf13e51f8f22d4ae0b1",
       "verdict": "Unknown"
     },
     "s2_preserved_fail_closed_rule_11rb_sites_stay_unknown#01": {

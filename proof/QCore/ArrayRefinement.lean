@@ -581,4 +581,257 @@ theorem two_pass_validated_prefix_in_bounds
   have ⟨h0, hle⟩ := hpass1 m hm
   exact ⟨⟨h0, hle⟩, h0, by omega⟩
 
+-- ---------------------------------------------------------------------------
+-- What ends a known range (card ARRAY-BOUNDS-INDEX-INVALIDATION,
+-- `crates/qcore-c-gateway/src/index_invalidation.rs`).
+-- ---------------------------------------------------------------------------
+
+/-- What a function shows of an object: its storage and qualifiers, whether the
+function takes its address, and whether the path reading it goes through a
+pointer. -/
+structure IndexObject where
+  automatic : Bool
+  isVolatile : Bool
+  addressTaken : Bool
+  throughPointer : Bool
+  deriving DecidableEq, Repr
+
+/-- Something that may change an object without a plain assignment to it. -/
+inductive IndexEvent where
+  | pointerStore
+  | call
+  | asm
+  | entry
+  deriving DecidableEq, Repr
+
+/-- What C lets the event change: a store through a pointer and a callee reach
+an object with static storage, one whose address was taken, one found through a
+pointer, and one the program marks as changing on its own. Assembly may write
+its outputs, and a label or a second return may be entered with any values. -/
+def mayChange (o : IndexObject) : IndexEvent → Prop
+  | .pointerStore | .call =>
+      o.automatic = false ∨ o.isVolatile = true ∨ o.addressTaken = true ∨ o.throughPointer = true
+  | .asm | .entry => True
+
+/-- Mirrors `index_invalidation::range_survives`. -/
+def rangeSurvives (automatic isVolatile addressTaken throughPointer : Bool) :
+    IndexEvent → Bool
+  | .pointerStore | .call => automatic && !isVolatile && !addressTaken && !throughPointer
+  | .asm | .entry => false
+
+/-- A range kept across an event still holds of the object's value after it. -/
+theorem range_survives_sound (o : IndexObject) (e : IndexEvent) (r : IndexRefinement)
+    (v v' : Int)
+    (hframe : v' ≠ v → mayChange o e)
+    (hkept : rangeSurvives o.automatic o.isVolatile o.addressTaken o.throughPointer e = true)
+    (hsat : satisfies r v) :
+    satisfies r v' := by
+  by_cases h : v' = v
+  · rw [h]; exact hsat
+  · have hm := hframe h
+    cases e <;> simp [rangeSurvives, mayChange] at hkept hm <;> simp_all
+
+/-- Every object an event may change loses its range: `rangeSurvives` is not
+only sound, it drops exactly what `mayChange` allows. -/
+theorem range_survives_iff_unchangeable (o : IndexObject) (e : IndexEvent) :
+    rangeSurvives o.automatic o.isVolatile o.addressTaken o.throughPointer e = true ↔
+      ¬ mayChange o e := by
+  rcases o with ⟨a, v, t, p⟩
+  cases a <;> cases v <;> cases t <;> cases p <;> cases e <;>
+    simp [rangeSurvives, mayChange]
+
+/-- The reading before the card kept every range across every event. For each
+event there are an object, a range proved safe and a change C allows after which
+the access is out of bounds. -/
+theorem kept_range_admits_out_of_bounds (e : IndexEvent) :
+    ∃ (o : IndexObject) (r : IndexRefinement) (v v' : Int),
+      checkBounds r (.constLen 10) = .safe ∧ satisfies r v ∧ mayChange o e ∧
+        ¬ inBounds v' (.constLen 10) := by
+  refine ⟨⟨true, false, true, false⟩, ⟨some 0, some 9⟩, 3, 50, by decide, ?_, ?_, ?_⟩
+  · constructor <;> simp
+  · cases e <;> simp [mayChange]
+  · simp [inBounds]
+
+/-- The value a two's-complement type of `size` values from `min` up holds after
+`v` is converted to it (C11 §6.3.1.3; the signed case as every supported target
+defines it) or computed in it (§6.2.5p9). -/
+def wrapTo (min size v : Int) : Int :=
+  (v - min) % size + min
+
+theorem wrapTo_of_in_range (min size v : Int) (hlo : min ≤ v) (hhi : v < min + size) :
+    wrapTo min size v = v := by
+  unfold wrapTo
+  rw [Int.emod_eq_of_lt (by omega) (by omega)]
+  omega
+
+theorem wrapTo_in_range (min size v : Int) (hsize : 0 < size) :
+    min ≤ wrapTo min size v ∧ wrapTo min size v < min + size := by
+  unfold wrapTo
+  have h1 := Int.emod_nonneg (v - min) (Int.ne_of_gt hsize)
+  have h2 := Int.emod_lt_of_pos (v - min) hsize
+  constructor <;> omega
+
+/-- Mirrors `index_invalidation::converted` for a range with both bounds: kept
+when the type `[min, max]` holds every value in it, and the type's otherwise. -/
+def converted (min max lo hi : Int) : Int × Int :=
+  if min ≤ lo ∧ hi ≤ max then (lo, hi) else (min, max)
+
+theorem converted_sound (min max lo hi v : Int)
+    (htype : min ≤ max) (hlo : lo ≤ v) (hhi : v ≤ hi) :
+    satisfies { lo := some (converted min max lo hi).1, hi := some (converted min max lo hi).2 }
+      (wrapTo min (max - min + 1) v) := by
+  unfold converted
+  split
+  · rename_i h
+    rw [wrapTo_of_in_range min (max - min + 1) v (by omega) (by omega)]
+    constructor <;> simp <;> omega
+  · have h := wrapTo_in_range min (max - min + 1) v (by omega)
+    constructor <;> simp <;> omega
+
+/-- The reading before the card kept the range of `200` stored in a
+`signed char`, and proved `a[c]` of 256 elements in bounds; the index is -56. -/
+theorem kept_range_across_narrowing_is_out_of_bounds :
+    checkBounds ⟨some 200, some 200⟩ (.constLen 256) = .safe ∧
+      wrapTo (-128) 256 200 = -56 ∧ ¬ inBounds (wrapTo (-128) 256 200) (.constLen 256) := by
+  refine ⟨by decide, by decide, ?_⟩
+  simp [wrapTo, inBounds]
+
+/-- `i - 1` of an unsigned `i = 0` is the greatest value, not `-1`. -/
+theorem unsigned_decrement_wraps : wrapTo 0 (2 ^ 32) (0 - 1) = 2 ^ 32 - 1 := by
+  decide
+
+/-- An increment of an unsigned counter may wrap to zero, so a lower bound above
+zero is lost where a signed counter keeps it (`monotone_loop_preserves_lo_sound`). -/
+theorem unsigned_increment_loses_lower_bound :
+    wrapTo 0 (2 ^ 32) ((2 ^ 32 - 1) + 1) = 0 := by
+  decide
+
+/-- The state a loop is read from: a range that holds at the entry, and again
+after any pass from a value in it, holds at the head on every pass, and so does
+the entry's range joined with a pass's. -/
+theorem loop_invariant_sound (entry head after : IndexRefinement) (run : Nat → Int)
+    (hentry : satisfies entry (run 0))
+    (hpass : ∀ n, satisfies head (run n) → satisfies after (run (n + 1)))
+    (hin : subsumes entry head = true)
+    (hback : subsumes after head = true) :
+    ∀ n, satisfies head (run n) ∧ satisfies (joinRef entry after) (run n) := by
+  intro n
+  induction n with
+  | zero => exact ⟨subsumes_sound entry head _ hin hentry, join_sound_left entry after _ hentry⟩
+  | succ n ih =>
+      have h := hpass n ih.1
+      exact ⟨subsumes_sound after head _ hback h, join_sound_right entry after _ h⟩
+
+/-- The reading before the card walked a `while` body once, from the entry's
+range: that range need not hold on the second pass. -/
+theorem first_pass_range_is_not_invariant :
+    ∃ (entry : IndexRefinement) (run : Nat → Int),
+      satisfies entry (run 0) ∧ checkBounds entry (.constLen 1) = .safe ∧
+        ¬ inBounds (run 1) (.constLen 1) := by
+  refine ⟨⟨some 0, some 0⟩, fun n => (n : Int), ?_, by decide, ?_⟩
+  · constructor <;> simp
+  · simp [inBounds]
+
+/-- The bound after `for (i = init; i <= c && ...; i++)` whose body leaves `i`
+alone: at every test `i` is `init`'s value or one past a value the condition
+admitted. The passes of the loop are the steps up to `passes`. -/
+theorem post_loop_bound_sound (lo hi c : Int) (passes : Nat) (run : Nat → Int)
+    (hentry : lo ≤ run 0 ∧ run 0 ≤ hi)
+    (hpass : ∀ n, n < passes → run n ≤ c ∧ run (n + 1) = run n + 1) :
+    ∀ n, n ≤ passes → satisfies ⟨some lo, some (max hi (c + 1))⟩ (run n) := by
+  intro n hn
+  have h : lo ≤ run n ∧ run n ≤ max hi (c + 1) := by
+    induction n with
+    | zero => omega
+    | succ n ih =>
+        have hstep := hpass n (by omega)
+        have hlow := (ih (by omega)).1
+        omega
+  exact ⟨h.1, h.2⟩
+
+/-- A body that reaches the counter through a pointer keeps no such bound: the
+condition admits `0`, the body stores `50`, the increment leaves `51`. -/
+theorem post_loop_bound_needs_an_unwritten_counter :
+    ∃ (run : Nat → Int) (stored : Int),
+      run 0 = 0 ∧ run 0 ≤ 9 ∧ run 1 = stored + 1 ∧ ¬ inBounds (run 1) (.constLen 11) := by
+  refine ⟨fun n => if n = 0 then 0 else 51, 50, ?_, ?_, ?_, ?_⟩ <;> simp [inBounds]
+
+/-- A signed sum compared below `b` bounds its operand below `b - k`. -/
+theorem compared_sum_sound (r : IndexRefinement) (k b v : Int)
+    (h : satisfies r v) (hcmp : v + k < b) : satisfies (narrowLt r (b - k)) v :=
+  narrowLt_sound r (b - k) v h (by omega)
+
+/-- An unsigned sum wraps, so the same comparison says nothing of its operand. -/
+theorem compared_wrapped_sum_is_no_bound :
+    ∃ v : Int, 0 ≤ v ∧ wrapTo 0 (2 ^ 32) (v + 1) < 10 ∧ ¬ inBounds v (.constLen 10) := by
+  refine ⟨2 ^ 32 - 1, by decide, by decide, ?_⟩
+  simp [inBounds]
+
+/-- A buffer holds a terminator among its first `max + 1` bytes. -/
+def terminatedWithin (buf : Nat → Nat) (max : Nat) : Prop :=
+  ∃ i, i ≤ max ∧ buf i = 0
+
+/-- The length of a string is the index of its first terminator, so it is at
+most `max` while the buffer holds one there. -/
+theorem terminated_length_bounded (buf : Nat → Nat) (max len : Nat)
+    (h : terminatedWithin buf max) (hlen : ∀ i, i < len → buf i ≠ 0) : len ≤ max := by
+  obtain ⟨i, hi, hz⟩ := h
+  by_cases hlt : i < len
+  · exact absurd hz (hlen i hlt)
+  · omega
+
+/-- One store may take the terminator, and the bound with it. -/
+theorem store_ends_the_length :
+    ∃ (buf : Nat → Nat) (at_ byte : Nat),
+      terminatedWithin buf 7 ∧
+        ¬ terminatedWithin (fun i => if i = at_ then byte else buf i) 7 := by
+  refine ⟨fun i => if i = 7 then 0 else 1, 7, 1, ⟨7, by omega, by simp⟩, ?_⟩
+  rintro ⟨i, _, hz⟩
+  by_cases h : i = 7 <;> simp [h] at hz
+
+/-- The bits a mask keeps of a nonnegative value are no more than either. -/
+theorem masked_le_both (v m : Nat) : v &&& m ≤ min v m :=
+  Nat.le_min.mpr ⟨Nat.and_le_left, Nat.and_le_right⟩
+
+/-- A bound on `*p` or `a[i]` is a bound on whatever object that is: a store
+through any pointer may be to it, and leave the element out of the table. -/
+theorem store_ends_an_element_bound :
+    ∃ (mem : Nat → Int) (at_ : Nat) (stored : Int),
+      satisfies ⟨some 0, some 127⟩ (mem at_) ∧
+        ¬ inBounds ((fun i => if i = at_ then stored else mem i) at_) (.constLen 128) := by
+  refine ⟨fun _ => 0, 0, 200, ?_, ?_⟩ <;> simp [satisfies, inBounds]
+
+/-- A prefix one loop validated speaks of memory: a store between the loops may
+be to an element of it, and the next loop's index leaves the table. -/
+theorem store_ends_a_validated_prefix :
+    ∃ (buf : Nat → Int) (len at_ : Nat) (stored : Int),
+      (∀ k, k < len → 0 ≤ buf k ∧ buf k ≤ 127) ∧ at_ < len ∧
+        ¬ inBounds ((fun k => if k = at_ then stored else buf k) at_) (.constLen 128) := by
+  refine ⟨fun _ => 0, 1, 0, 200, ?_, by decide, ?_⟩ <;> simp [inBounds]
+
+/-- A pass that steps over two elements tests one: the prefix up to the counter
+holds an element no test saw. -/
+theorem stepped_over_element_is_not_validated :
+    ∃ (buf : Nat → Int) (len : Nat),
+      buf 0 ≤ 127 ∧ ¬ (∀ k, k < len → buf k ≤ 127) := by
+  refine ⟨fun k => if k = 0 then 0 else 200, 2, by simp, ?_⟩
+  intro h
+  exact absurd (h 1 (by decide)) (by decide)
+
+/-- `!x + 5` is a sum, not a truth value: it leaves an array of two. -/
+theorem negated_operand_sum_is_out_of_bounds (b : Bool) :
+    ¬ inBounds ((if b then 1 else 0 : Int) + 5) (.constLen 2) := by
+  cases b <;> simp [inBounds]
+
+/-- A counter that starts at zero and is only incremented may still turn
+negative in a type narrower than `int`, where the sum is converted back. -/
+theorem narrow_counter_turns_negative : wrapTo (-128) 256 (127 + 1) = -128 := by
+  decide
+
+/-- A pointer difference known to be nonnegative may be negative once stored in
+an `int`: the open point of the card. -/
+theorem nonneg_difference_narrows_to_negative :
+    ∃ d : Int, 0 ≤ d ∧ d < 2 ^ 63 ∧ wrapTo (-(2 ^ 31)) (2 ^ 32) d < 0 :=
+  ⟨2 ^ 31, by decide, by decide, by decide⟩
+
 end QCore.ArrayRefinement

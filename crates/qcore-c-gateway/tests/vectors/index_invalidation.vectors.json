@@ -1,0 +1,1145 @@
+{
+  "lean_audit": "AuditArrayRefinement.lean",
+  "lean_module": "QCore.ArrayRefinement",
+  "module": "index_invalidation",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 64,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "automatic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "isVolatile"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "addressTaken"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "throughPointer"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "IndexEvent",
+          "name": "event"
+        }
+      ],
+      "lean_fn": "rangeSurvives",
+      "lean_output_type": "Bool",
+      "name": "range_survives",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_through_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_through_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_through_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_through_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_direct_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_direct_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_direct_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_private_direct_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_private_through_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_private_through_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_private_through_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_private_through_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "auto_plain_private_direct_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "auto_plain_private_direct_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_private_direct_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_private_direct_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_through_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_through_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_through_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_through_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_direct_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_direct_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_direct_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_addressed_direct_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_through_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_through_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_through_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_through_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_direct_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_direct_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_direct_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_volatile_private_direct_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_through_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_through_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_through_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_through_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_direct_pointerStore",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_direct_call",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_direct_asm",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_addressed_direct_entry",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_through_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_through_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_through_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_through_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_direct_pointerStore",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "pointerStore",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_direct_call",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "call",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_direct_asm",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "asm",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_plain_private_direct_entry",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "event": "entry",
+            "isVolatile": false,
+            "throughPointer": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 28,
+      "fields": [
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "min"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "max"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "lo"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "hi"
+        }
+      ],
+      "lean_fn": "converted",
+      "lean_output_type": "Int × Int",
+      "name": "converted",
+      "output_kind": "pair_int",
+      "vectors": [
+        {
+          "expected": [
+            1,
+            9
+          ],
+          "id": "u8_inside",
+          "input": {
+            "hi": 9,
+            "lo": 1,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            255
+          ],
+          "id": "u8_edges",
+          "input": {
+            "hi": 255,
+            "lo": 0,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            255
+          ],
+          "id": "u8_above",
+          "input": {
+            "hi": 256,
+            "lo": 255,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            255
+          ],
+          "id": "u8_below",
+          "input": {
+            "hi": 0,
+            "lo": -1,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            200,
+            200
+          ],
+          "id": "u8_narrowed_200",
+          "input": {
+            "hi": 200,
+            "lo": 200,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            255
+          ],
+          "id": "u8_minus_one",
+          "input": {
+            "hi": -1,
+            "lo": -1,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            255
+          ],
+          "id": "u8_wide",
+          "input": {
+            "hi": 256,
+            "lo": -1,
+            "max": 255,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            1,
+            9
+          ],
+          "id": "i8_inside",
+          "input": {
+            "hi": 9,
+            "lo": 1,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            127
+          ],
+          "id": "i8_edges",
+          "input": {
+            "hi": 127,
+            "lo": -128,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            127
+          ],
+          "id": "i8_above",
+          "input": {
+            "hi": 128,
+            "lo": 127,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            127
+          ],
+          "id": "i8_below",
+          "input": {
+            "hi": -128,
+            "lo": -129,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            127
+          ],
+          "id": "i8_narrowed_200",
+          "input": {
+            "hi": 200,
+            "lo": 200,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            -1,
+            -1
+          ],
+          "id": "i8_minus_one",
+          "input": {
+            "hi": -1,
+            "lo": -1,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            127
+          ],
+          "id": "i8_wide",
+          "input": {
+            "hi": 128,
+            "lo": -129,
+            "max": 127,
+            "min": -128
+          }
+        },
+        {
+          "expected": [
+            1,
+            9
+          ],
+          "id": "u16_inside",
+          "input": {
+            "hi": 9,
+            "lo": 1,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            65535
+          ],
+          "id": "u16_edges",
+          "input": {
+            "hi": 65535,
+            "lo": 0,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            65535
+          ],
+          "id": "u16_above",
+          "input": {
+            "hi": 65536,
+            "lo": 65535,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            65535
+          ],
+          "id": "u16_below",
+          "input": {
+            "hi": 0,
+            "lo": -1,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            200,
+            200
+          ],
+          "id": "u16_narrowed_200",
+          "input": {
+            "hi": 200,
+            "lo": 200,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            65535
+          ],
+          "id": "u16_minus_one",
+          "input": {
+            "hi": -1,
+            "lo": -1,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            65535
+          ],
+          "id": "u16_wide",
+          "input": {
+            "hi": 65536,
+            "lo": -1,
+            "max": 65535,
+            "min": 0
+          }
+        },
+        {
+          "expected": [
+            1,
+            9
+          ],
+          "id": "i16_inside",
+          "input": {
+            "hi": 9,
+            "lo": 1,
+            "max": 32767,
+            "min": -32768
+          }
+        },
+        {
+          "expected": [
+            -32768,
+            32767
+          ],
+          "id": "i16_edges",
+          "input": {
+            "hi": 32767,
+            "lo": -32768,
+            "max": 32767,
+            "min": -32768
+          }
+        },
+        {
+          "expected": [
+            -32768,
+            32767
+          ],
+          "id": "i16_above",
+          "input": {
+            "hi": 32768,
+            "lo": 32767,
+            "max": 32767,
+            "min": -32768
+          }
+        },
+        {
+          "expected": [
+            -32768,
+            32767
+          ],
+          "id": "i16_below",
+          "input": {
+            "hi": -32768,
+            "lo": -32769,
+            "max": 32767,
+            "min": -32768
+          }
+        },
+        {
+          "expected": [
+            200,
+            200
+          ],
+          "id": "i16_narrowed_200",
+          "input": {
+            "hi": 200,
+            "lo": 200,
+            "max": 32767,
+            "min": -32768
+          }
+        },
+        {
+          "expected": [
+            -1,
+            -1
+          ],
+          "id": "i16_minus_one",
+          "input": {
+            "hi": -1,
+            "lo": -1,
+            "max": 32767,
+            "min": -32768
+          }
+        },
+        {
+          "expected": [
+            -32768,
+            32767
+          ],
+          "id": "i16_wide",
+          "input": {
+            "hi": 32768,
+            "lo": -32769,
+            "max": 32767,
+            "min": -32768
+          }
+        }
+      ]
+    }
+  ]
+}

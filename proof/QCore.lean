@@ -850,6 +850,7 @@ import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.Variadics
+import QCore.Vectors.ArrayRefinementVectors
 import QCore.Vectors.AxisDeclarationCasesVectors
 import QCore.Vectors.AxisDeclarationGrammarVectors
 import QCore.Vectors.BorrowInsertedChildVectors

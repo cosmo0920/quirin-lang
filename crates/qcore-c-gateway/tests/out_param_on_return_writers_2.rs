@@ -21,11 +21,11 @@
 //! time, so a change to a shipped clause moves this suite's contract digest.
 //! Each writer has one admitted shape (the Fluent Bit 26af7778b caller the
 //! card measured) and one control whose test does not imply the declared
-//! relation. `prom_label_iter_next` has a third case: a `for` condition,
-//! which rule 123's walk does not read (its measured remainder). Rows are
-//! the source review's: `Safe` when it leaves no observation, `Unknown` with
-//! every message otherwise, pinned by
-//! `locks/out_param_on_return_writers_2.verdicts.lock`.
+//! relation. `prom_label_iter_next` has more: a `for` condition, true in the
+//! loop's body and increment and not after the loop, with the ways a body, a
+//! step or the condition itself may lose it. Rows are the source review's:
+//! `Safe` when it leaves no observation, `Unknown` with every message
+//! otherwise, pinned by `locks/out_param_on_return_writers_2.verdicts.lock`.
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
@@ -142,6 +142,12 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; int i; \
              for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } }",
         ),
+        // The increment runs after a pass, so after a true condition.
+        (
+            "prom_label_iter_for_increment",
+            "void subject(void *it) { char *k; char *v; \
+             for (; prom_label_iter_next(it, &k, &v); sink_ptr(k)) { sink_ptr(v); } }",
+        ),
         // `pack_complex_metric_sample`
         // (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:904-912`).
         (
@@ -171,6 +177,43 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
 
 fn controls() -> Vec<(&'static str, &'static str)> {
     vec![
+        // RETURN-CORRELATED-WRITE-FOR-CONDITION: the body rewrites the
+        // witness, so the next pass's test says nothing of the call.
+        (
+            "for_body_rewrites_witness",
+            "void subject(void *it) { char *k; char *v; int i; \
+             int ok = prom_label_iter_next(it, &k, &v); \
+             for (i = 0; i < 3; i++) { if (ok) { sink_ptr(k); } ok = 1; } }",
+        ),
+        (
+            "for_condition_witness_rewritten_by_body",
+            "void subject(void *it) { char *k; char *v; int i; \
+             int ok = prom_label_iter_next(it, &k, &v); \
+             for (i = 0; ok || i < 3; i++) { if (ok) { sink_ptr(k); } ok = 1; } }",
+        ),
+        // The condition itself changes the witness or is true without it.
+        (
+            "for_condition_steps_witness",
+            "void subject(void *it) { char *k; char *v; \
+             int ok = prom_label_iter_next(it, &k, &v); \
+             for (; ok++ < 5; ) { sink_ptr(k); } }",
+        ),
+        (
+            "for_condition_assigns_witness",
+            "void subject(void *it, int n) { char *k; char *v; \
+             int ok = prom_label_iter_next(it, &k, &v); \
+             for (; (ok = n); n--) { sink_ptr(k); } }",
+        ),
+        (
+            "for_condition_true_without_call",
+            "void subject(void *it, int n) { char *k; char *v; \
+             for (; n > 0 || prom_label_iter_next(it, &k, &v); n--) { sink_ptr(k); } }",
+        ),
+        (
+            "for_condition_comma_discards_call",
+            "void subject(void *it, int n) { char *k; char *v; \
+             for (; prom_label_iter_next(it, &k, &v), n > 0; n--) { sink_ptr(k); } }",
+        ),
         // `>= -1` admits the failing `-1`.
         (
             "cio_meta_read_weaker_relation",
@@ -436,7 +479,7 @@ fn verdict_lock_matches() {
             messages,
         );
     }
-    assert_eq!(session.len(), 16);
+    assert_eq!(session.len(), 23);
     session.verify_or_emit(include_str!(
         "locks/out_param_on_return_writers_2.verdicts.lock"
     ));

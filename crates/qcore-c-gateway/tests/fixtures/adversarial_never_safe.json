@@ -1981,6 +1981,38 @@
       "rule_refs": [
         "5f"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void seti(int *p); void subject(void) { void *a[2]; int i = 0; a[0] = q_alloc(); a[1] = 0; seti(&i); q_free(a[i]); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "index-rewritten-through-its-address-before-release",
+      "origin": "card ARRAY-BOUNDS-INDEX-INVALIDATION negative control (rule 11rd)",
+      "reason": "The callee has the index's address and may change it, so the released slot is not the one i = 0 named: what is known of an index ends at a call that may write it (rule 11rd).",
+      "rule_refs": [
+        "11rd",
+        "QCore.ArrayRefinement"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { void *a[2]; int i = 1; int *p = &i; a[1] = q_alloc(); *p = 5; q_free(a[i]); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "index-stepped-past-the-array-before-release",
+      "origin": "card ARRAY-BOUNDS-INDEX-INVALIDATION negative control (rule 11rd)",
+      "reason": "A store through a pointer moves the index outside the array before the release: the slot of i = 1 is not the one released (rule 11rd).",
+      "rule_refs": [
+        "11rd",
+        "QCore.ArrayRefinement"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

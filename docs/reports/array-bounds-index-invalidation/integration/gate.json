@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/index-invalidation (USER DECISION 2026-12-24: \"land the false-Safe card when its full gate passes\"): merges ARRAY-BOUNDS-INDEX-INVALIDATION ec518ed64 onto integrate/condvar-destroy f3aa528ea (main f2c2fc6e0 plus the two cards landed with it), with its integration amendments (one follow-up retired, one appended, five registered; 1,156 -> 1,160). Conflicts in index_extent/source_observations.rs (main's known_bool and sizeof edges beside the card's range events; both kept, no added line of either side lost) and the header of out_param_on_return_writers_2.rs (the card's text). The nine reproductions of private/array-bounds-false-safe were run by the integrator with the card's own binary at its branch tip: all Unknown, the in-bounds control Safe. Fluent Bit rows as the card measured them on its own base b3c776287, not remeasured on this tip: array-bounds src Safe 206 -> 199, src and plugins 450 -> 430; source review FixedArrayWrite 196 -> 200 (12 new, 8 gone, the 8 read as in-bounds loops). Full landing gate on dae0d3061 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh (raw record private/gate-index-invalidation/gate/gate.json, exit 0, 14 steps, clean tree): Rust 840 units / 886 summaries, 12057 passed, 0 failed, 27 ignored; Lean 717 audits; providers 243 passed, 0 failed, 1 ignored; Python 939 tests, 0 failed; fmt, Clippy, provider packages, submodules and both reevaluation examples exit 0. Run separately: Clippy 1.100.0 for Linux and x86_64-pc-windows-msvc on fd78217be (records only since); providers/contracts.py check, providers/tests, package.py checkers and check_sdk_release.py on the same tip, exit 0. No full Fluent Bit audit was run before the landing. Pinned-route parity (quirin-audit measure --declared) was not run.",
+  "workspace_tests": 12057,
+  "provider_tests": 243,
+  "python_evidence_validator_tests": 939,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on dae0d3061 (base f2c2fc6e0): 14 steps exit 0; Rust 12057 passed, 0 failed, 27 ignored; Lean 717; providers 243; Python 939 tests",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 717
+}

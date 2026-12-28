@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ArrayRefinement
+import QCore.Vectors.ArrayRefinementVectors
 
 #print axioms QCore.ArrayRefinement.safe_implies_in_bounds
 #print axioms QCore.ArrayRefinement.unknown_extent_never_safe
@@ -39,3 +40,34 @@ import QCore.ArrayRefinement
 #print axioms QCore.ArrayRefinement.do_while_monotone_entry_sound
 #print axioms QCore.ArrayRefinement.monotone_loop_preserves_lo_sound
 #print axioms QCore.ArrayRefinement.addr_of_one_past_end_sound
+#print axioms QCore.ArrayRefinement.range_survives_sound
+#print axioms QCore.ArrayRefinement.range_survives_iff_unchangeable
+#print axioms QCore.ArrayRefinement.kept_range_admits_out_of_bounds
+#print axioms QCore.ArrayRefinement.wrapTo_of_in_range
+#print axioms QCore.ArrayRefinement.wrapTo_in_range
+#print axioms QCore.ArrayRefinement.converted_sound
+#print axioms QCore.ArrayRefinement.kept_range_across_narrowing_is_out_of_bounds
+#print axioms QCore.ArrayRefinement.unsigned_decrement_wraps
+#print axioms QCore.ArrayRefinement.unsigned_increment_loses_lower_bound
+#print axioms QCore.ArrayRefinement.loop_invariant_sound
+#print axioms QCore.ArrayRefinement.first_pass_range_is_not_invariant
+#print axioms QCore.ArrayRefinement.post_loop_bound_sound
+#print axioms QCore.ArrayRefinement.post_loop_bound_needs_an_unwritten_counter
+#print axioms QCore.ArrayRefinement.compared_sum_sound
+#print axioms QCore.ArrayRefinement.compared_wrapped_sum_is_no_bound
+#print axioms QCore.ArrayRefinement.terminated_length_bounded
+#print axioms QCore.ArrayRefinement.store_ends_the_length
+#print axioms QCore.ArrayRefinement.masked_le_both
+#print axioms QCore.ArrayRefinement.store_ends_an_element_bound
+#print axioms QCore.ArrayRefinement.narrow_counter_turns_negative
+#print axioms QCore.ArrayRefinement.nonneg_difference_narrows_to_negative
+
+#print axioms QCore.Vectors.ArrayRefinementVectors.range_survives_vectors_count
+#print axioms QCore.Vectors.ArrayRefinementVectors.range_survives_vectors_hold
+#print axioms QCore.Vectors.ArrayRefinementVectors.converted_vectors_count
+#print axioms QCore.Vectors.ArrayRefinementVectors.converted_vectors_hold
+#print axioms QCore.ArrayRefinement.c_bool_index_in_bounds
+#print axioms QCore.ArrayRefinement.two_pass_validated_prefix_in_bounds
+#print axioms QCore.ArrayRefinement.store_ends_a_validated_prefix
+#print axioms QCore.ArrayRefinement.stepped_over_element_is_not_validated
+#print axioms QCore.ArrayRefinement.negated_operand_sum_is_out_of_bounds

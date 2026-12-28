@@ -49,6 +49,10 @@ intersection, as `State::join` unions the missing sets.
   `continue_reaches_do_condition`, `break_never_rejoins`,
   `leave_never_rejoins`: the pass ends the Rust decision routes.
 
+* `for_true_edge_holds_in_every_body`, `for_true_edge_holds_in_increment` and
+  `rewritten_witness_is_no_fact`: what a true `for` condition establishes
+  reaches the body and the increment, and a witness the body rewrites does not.
+
 Faithful Clang extraction of a `for` statement's five parts and of every
 `continue`'s target loop is a premise (trust boundary 28).
 -/
@@ -404,5 +408,49 @@ theorem before_join_refused_the_init_probe :
 theorem body_only_probe_stays_refused :
     exitAfterInit { initProbe with body := [.use 0, .write 1] } 1 = false := by
   decide
+
+/-! ### The true edge of a `for` condition
+
+A pass of `for (init; cond; inc) body` starts only after `cond` was true
+(C11 §6.8.5p4). What the true test establishes (an output written when the call
+in the condition returned non-zero) therefore holds at the start of every
+body, and in the increment after it, as long as the body keeps it. A witness
+the body rewrites is not such a fact: its value at the next test is not the
+call's. -/
+
+/-- The states a `for` loop's bodies start from. `test s` is the state after
+the condition when it is true, and `none` when it is false. -/
+def bodyStart {S : Type} (test : S → Option S) (body inc : S → S) (s : S) : Nat → Option S
+  | 0 => test s
+  | n + 1 => (bodyStart test body inc s n).bind fun t => test (inc (body t))
+
+/-- What a true condition establishes holds where every body starts, whatever
+the body and the increment do. -/
+theorem for_true_edge_holds_in_every_body {S : Type} (test : S → Option S) (body inc : S → S)
+    (Fact : S → Prop) (htest : ∀ s t, test s = some t → Fact t) (s : S) (n : Nat) (t : S)
+    (h : bodyStart test body inc s n = some t) : Fact t := by
+  cases n with
+  | zero => exact htest s t h
+  | succ n =>
+      simp only [bodyStart, Option.bind_eq_some_iff] at h
+      obtain ⟨u, _, hu⟩ := h
+      exact htest _ t hu
+
+/-- The increment runs after a body, so it reads the fact when the body keeps
+it (a written object stays written). -/
+theorem for_true_edge_holds_in_increment {S : Type} (test : S → Option S) (body inc : S → S)
+    (Fact : S → Prop) (htest : ∀ s t, test s = some t → Fact t)
+    (hbody : ∀ s, Fact s → Fact (body s)) (s : S) (n : Nat) (t : S)
+    (h : bodyStart test body inc s n = some t) : Fact (body t) :=
+  hbody t (for_true_edge_holds_in_every_body test body inc Fact htest s n t h)
+
+/-- **Why the witness is protected.** State: (output written, witness value).
+The call before the loop failed, so nothing is written and the witness is 0;
+the condition tests only a counter; the body sets the witness. On the second
+pass the witness says "written" of an output that is not. -/
+theorem rewritten_witness_is_no_fact :
+    ∃ t : Bool × Nat, bodyStart (fun s : Bool × Nat => some s) (fun s => (s.1, 1)) id (false, 0) 1
+      = some t ∧ t.2 ≠ 0 ∧ t.1 = false :=
+  ⟨(false, 1), rfl, by decide, rfl⟩
 
 end QCore.SourceReviewForIncrementOrder

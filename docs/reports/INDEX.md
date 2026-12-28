@@ -45,6 +45,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [arm-obligations-unit-grain](archive/language-and-tooling/arm-obligations-unit-grain/README.md) | ARM-OBLIGATIONS-UNIT-GRAIN: carrying an admission only into the rows that rest on it |
 
+| [array-bounds-index-invalidation](array-bounds-index-invalidation/README.md) | ARRAY-BOUNDS-INDEX-INVALIDATION: a known index range ends where something else may change the index |
+
 | [audit-canonical-paths](audit-canonical-paths/README.md) | AUDIT-CANONICAL-PATHS: unit selection by canonical path |
 
 | [audit-checkpoint-files](archive/language-and-tooling/audit-checkpoint-files/README.md) | Per-configuration audit checkpoints |

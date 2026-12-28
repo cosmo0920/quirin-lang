@@ -177,4 +177,10 @@ theorem initialized_transfer_sound
   have ⟨h1, h2, h3⟩ := hAll s hs
   exact hProducer s h1 h2 h3
 
+/-- `in_bounds(#PTR, #BASE)` is a fact about the two values the producer saw. A
+caller that moves its base in between passes another pair. -/
+theorem moved_base_breaks_in_bounds :
+    ∃ base ptr step : Int, base ≤ ptr ∧ ¬ (base + step ≤ ptr) :=
+  ⟨0, 0, 5, by decide, by decide⟩
+
 end QCore.CrossFunctionDependsOn

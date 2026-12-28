@@ -1,0 +1,48 @@
+cargo test --no-fail-fast --offline -p qcore-c-gateway --lib --test array_index_invalidation --test array_index_facts --test out_param_on_return_writers_2 -- index_invalidation proves_no keeps_every measured_shapes every_control --skip a_null_constant_arena_is_the_heap_arm
+exit 101
+test bit_count_builtins_tests::a_condition_that_says_nothing_of_x_proves_nothing ... ok
+test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
+test index_invalidation::tests::plain_char_has_no_sign_here ... FAILED
+test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ... FAILED
+test index_invalidation::tests::a_long_is_read_at_both_widths ... FAILED
+test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
+test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
+test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
+test index_invalidation::tests::decision_vectors_hold ... FAILED
+thread 'index_invalidation::tests::plain_char_has_no_sign_here' (427182) panicked at crates/qcore-c-gateway/src/index_invalidation.rs:372:9:
+assertion `left == right` failed
+  left: (Some(200), Some(200))
+thread 'index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not' (427183) panicked at crates/qcore-c-gateway/src/index_invalidation.rs:379:9:
+assertion `left == right` failed
+  left: IndexRefinement { lo: Some(-1), hi: Some(8), symbolic_lt: [] }
+thread 'index_invalidation::tests::a_long_is_read_at_both_widths' (427180) panicked at crates/qcore-c-gateway/src/index_invalidation.rs:361:9:
+assertion `left == right` failed
+  left: IndexRefinement { lo: Some(1099511627776), hi: Some(1099511627776), symbolic_lt: [] }
+thread 'index_invalidation::tests::decision_vectors_hold' (427181) panicked at crates/qcore-c-gateway/src/../tests/support/decision_vectors.rs:794:13:
+assertion `left == right` failed: decision vector mismatch in `index_invalidation.converted` id `u8_above`
+  left: (255, 256)
+test result: FAILED. 5 passed; 4 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p qcore-c-gateway --lib`
+test the_token_reader_proves_no_changed_fact ... FAILED
+test the_source_review_proves_no_changed_fact ... FAILED
+test the_source_review_keeps_every_unchanged_fact ... ok
+thread 'the_token_reader_proves_no_changed_fact' (427191) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:217:9:
+proved Safe: ["bad_do_wrap", "bad_post_signed_wrap", "bad_post_unsigned_wrap"]
+thread 'the_source_review_proves_no_changed_fact' (427190) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:233:9:
+proved Safe or not read: ["bad_find_int_variable", "bad_find_narrowed", "bad_init_flag_wrap", "bad_post_signed_wrap", "bad_post_unsigned_wrap"]
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out; finished in 10.16s
+error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
+test the_token_reader_keeps_every_unchanged_index ... ok
+test the_token_reader_proves_no_changed_index ... FAILED
+test the_source_review_proves_no_changed_index ... FAILED
+test the_source_review_keeps_every_unchanged_index ... ok
+thread 'the_token_reader_proves_no_changed_index' (427619) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:153:9:
+proved Safe: ["bad_cast_narrow_index", "bad_char_assign", "bad_char_trunc", "bad_for_schar_wrap", "bad_for_short_wrap", "bad_narrow_var", "bad_size_down", "bad_static_return", "bad_uchar_inc", "bad_uchar_inc_2"]
+thread 'the_source_review_proves_no_changed_index' (427617) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
+proved Safe or not read: ["bad_cast_narrow_index", "bad_char_assign", "bad_char_trunc", "bad_narrow_var", "bad_uchar_inc"]
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.68s
+error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_invalidation`
+test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
+test every_control_keeps_the_refusal ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.00s
+error: 3 targets failed:

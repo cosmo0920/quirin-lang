@@ -1,0 +1,24 @@
+cargo test --no-fail-fast --offline -p qcore-c-gateway --lib --test array_index_invalidation --test array_index_facts --test out_param_on_return_writers_2 -- index_invalidation proves_no keeps_every measured_shapes every_control --skip a_null_constant_arena_is_the_heap_arm
+exit 0
+test bit_count_builtins_tests::a_condition_that_says_nothing_of_x_proves_nothing ... ok
+test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
+test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ... ok
+test index_invalidation::tests::plain_char_has_no_sign_here ... ok
+test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
+test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
+test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
+test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
+test index_invalidation::tests::decision_vectors_hold ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test the_token_reader_proves_no_changed_fact ... ok
+test the_source_review_keeps_every_unchanged_fact ... ok
+test the_source_review_proves_no_changed_fact ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 23.36s
+test the_token_reader_proves_no_changed_index ... ok
+test the_token_reader_keeps_every_unchanged_index ... ok
+test the_source_review_proves_no_changed_index ... ok
+test the_source_review_keeps_every_unchanged_index ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.32s
+test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
+test every_control_keeps_the_refusal ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.08s
