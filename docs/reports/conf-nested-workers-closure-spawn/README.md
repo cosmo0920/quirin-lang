@@ -114,3 +114,28 @@ The row's status does not change.
 §L16.4.1, §G02v of the grammars, `nested_task_workers.rs` (helpers of its `native`
 module are now visible to the new file), `obs_reordering/nested.rs`, and generated
 files.
+
+## Gate
+
+Scoped gate at `49820b208`: `scripts/gate_scope.py --base 6db2669db`, exit 0, 9
+steps passed. Logs are under the worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy (2) | 0 | |
+| lean (all) | 0 | 770 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 839 units, 11,396 passed, 0 failed, 27 ignored |
+| probes (2) | 0 | |
+
+An earlier start at `9396e74e7` failed its Python step, because the audit file did
+not print the four vector theorems. It was stopped during its Rust suite, and the
+audits were added.
+
+Also run: this card's two Lean modules and its audit on 4.35.0 and 4.37.1, exit 0;
+Clippy 1.100.0 on `qcore-frontend` and `qcore-compiler`, all targets, with
+`-D warnings`, for the host and for `x86_64-pc-windows-msvc`, exit 0. The mutations
+ran at `a308f53e2`, before the twin test also checked Buffer counts. The LLP64 scan
+exits 1 on `#include` lines in host programs of the native runs: three older ones and
+the `threads.h` of the late start. Those runs are not compiled on Windows. Nothing
+was run on macOS or Windows.
