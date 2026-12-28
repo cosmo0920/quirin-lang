@@ -1,0 +1,40 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "PARALLEL-RACE-UNREAD-PLAIN-USES",
+ "base": "6db2669db",
+ "measured_tip": "ba8482e02",
+ "increment_paragraph": "**PARALLEL-RACE-UNREAD-PLAIN-USES** (2026-12-28; base `6db2669db`, discharges the soundness follow-up of the same name; [report](../../reports/parallel-race-unread-plain-uses/README.md)). The parallel-race extractor recorded nothing, or a read, for a member after `&&`, a write of an element, a dereferenced address, a kept address, an address handed to a call and the arguments of modelled calls, so a worker without a lock was `Safe`. Each selection of a shared root is now a read, a write, a write through the member, a passed address or unread. `QCore.ParallelRace` models the uses. On Fluent Bit `1a9b0d532` both report verdicts stay provisional `Unsafe`; 10 functions gain an `Unknown` on the compile-database route and 1 on `src/`. Two soundness gaps and one precision cost are registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "PARALLEL-RACE-UNREAD-PLAIN-USES",
+   "operation": "retire",
+   "why": "DISCHARGED. All four spellings are recorded: a member after && or a binary & is a read, ctx->buf[0] = 1 a write through the member, *(&ctx->count) = 1 a write, and a kept address is unread and refuses the report (record_selection and member_use in parallel_race.rs, QCore.ParallelRace.MemberUse). The same uses under the lock stay Safe except a kept address. Array members used as values are PARALLEL-RACE-ARRAY-MEMBER-DECAY.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md"
+  },
+  {
+   "id": "PARALLEL-RACE-ARRAY-MEMBER-DECAY",
+   "operation": "register",
+   "title": "An array member used as a value is recorded as a read",
+   "text": "SOUNDNESS of c.parallel.race.v1, measured. In a worker without a lock `memcpy(ctx->buf, x, 4)` and `int *q = ctx->buf; q[0] = 1` beside a spawner that reads `ctx->buf[0]` leave the report Safe when `buf` is an array: its value is the address of shared storage, and the extractor does not read member types. DISCHARGE: the member's declared type is looked up; an array member used as a value is a kept or passed address, and a member whose type is not read is refused.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md",
+   "recorded_by": "PARALLEL-RACE-UNREAD-PLAIN-USES"
+  },
+  {
+   "id": "PARALLEL-RACE-WHOLE-OBJECT-WRITES",
+   "operation": "register",
+   "title": "A write of the whole shared object names no member and is not recorded",
+   "text": "SOUNDNESS of c.parallel.race.v1, measured. `*ctx = other`, `memset(ctx, 0, sizeof(*ctx))` and `undefined_elsewhere(ctx)` in a worker without a lock, beside a spawner that reads `ctx->n`, leave the report Safe: nothing is selected. DISCHARGE: a store through the root is a write of every member, and a shared root handed to a callee with neither body nor contract refuses the report.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md",
+   "recorded_by": "PARALLEL-RACE-UNREAD-PLAIN-USES"
+  },
+  {
+   "id": "PARALLEL-RACE-ADDRESS-TAKING-CALLEES",
+   "operation": "register",
+   "title": "An address handed to a synchronising or read-only callee refuses the report",
+   "text": "PRECISION. `pthread_cond_signal(&ctx->cv)` and `__atomic_store_n(&ctx->n, 1, 5)` without a lock are Unknown, and so is a callee with a body that only reads the member (flb_stream_is_async(&u->base), Fluent Bit 1a9b0d532; 5 of the 10 new rows are a passed address). DISCHARGE: the parallel contracts name the atomic and synchronisation callees, and an analysed callee's own accesses decide the actual.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md",
+   "recorded_by": "PARALLEL-RACE-UNREAD-PLAIN-USES"
+  }
+ ]
+}
