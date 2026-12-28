@@ -158,4 +158,19 @@ decision of section 4. No follow-up is retired or added.
 
 ## 7. Gate
 
-Pending.
+Scoped gate at `2122bc91d` (`gate_scope.py --base 6db2669db`): 12 steps, all
+exit 0. The commit that adds this table changes only this page.
+
+| Step | Result |
+|---|---|
+| submodules, format, five Clippy steps | exit 0 |
+| Lean 4.35.0 | exit 0; 2 modules, 1 audit file |
+| Python suite | exit 0; 939 tests, 0 skipped |
+| Rust suite | exit 0; 3,318 passed, 0 failed, 9 ignored |
+| two probes | exit 0 |
+
+Outside the gate, all exit 0: Clippy 1.100.0 on `qcore-audit` with
+`--all-targets -- -D warnings` for Linux and `x86_64-pc-windows-msvc`, and the
+Lean modules and audit file on 4.37.1. Not run: the full 185-unit pinned route,
+and the full Lean audit set. Logs are under the worktree's `private/gate` and
+`private/conf-rec`.
