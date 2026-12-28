@@ -3,14 +3,14 @@
  "card": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
  "base": "6db2669db",
  "measured_tip": "6db2669db",
- "increment_paragraph": "**A declaration is read to its end (SOURCE-DECLARATION-BODY-TOKENS-UNREAD).** [The report](../../reports/source-declaration-body-tokens/README.md) covers row R07. A constant, a type alias, an error type and a resource type, the clauses of an extern function, the parameter list and the opening of an if condition go through one reader, and any other token is refused at its own span with Q000, where the parser used to drop it. QCore.DeclarationBody states the same table and proves that a form that is read is derived from its grammar and that later text cannot change a refusal; 1,603 shared item lists are compared with the parser. None of 1,446 tracked source and contract files moves. The card registers SOURCE-STATEMENT-HEAD-TOKENS-UNREAD, where a stray token between two blocks drops the first one, and SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER.",
+ "increment_paragraph": "**A declaration is read to its end (SOURCE-DECLARATION-BODY-TOKENS-UNREAD).** [The report](../../reports/source-declaration-body-tokens/README.md) covers row R07. A constant, a type alias, an error type and a resource type, the clauses of an extern function, the parameter list and the opening of an if condition go through one reader, and any other token is refused at its own span with Q000, where the parser used to drop it. QCore.DeclarationBody states the same table and proves that a form that is read is derived from its grammar and that later text cannot change a refusal; 1,676 shared item lists are compared with the parser. None of 1,446 tracked source and contract files moves. The card registers SOURCE-STATEMENT-HEAD-TOKENS-UNREAD, where a stray token between two blocks drops the first one, and SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER.",
  "status_edits": [],
  "ledger": [
   {
    "id": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
    "operation": "retire",
    "source": "docs/reports/source-declaration-body-tokens/README.md",
-   "why": "declaration_body.rs reads each of the six measured forms to its end and refuses any other token at its own span (Q000); extern clauses and empty parameters, found by a sweep, are covered too. QCore.DeclarationBody.reading_derives, other_is_never_read and refusal_ignores_what_follows. compiler/tests/declaration_body.rs compares the parser with Lean on 1,603 item lists and refuses 40 whole programs in the parser and the driver. No tracked source relied on a dropped token. Mutations in the report's mutations.log."
+   "why": "declaration_body.rs reads each of the six measured forms to its end and refuses any other token at its own span (Q000); extern clauses and empty parameters, found by a sweep, are covered too. QCore.DeclarationBody.reading_derives, other_is_never_read and refusal_ignores_what_follows. compiler/tests/declaration_body.rs compares the parser with Lean on 1,676 item lists and refuses 40 whole programs in the parser and the driver. No tracked source relied on a dropped token. Mutations in the report's mutations.log."
   },
   {
    "id": "SOURCE-STATEMENT-HEAD-TOKENS-UNREAD",

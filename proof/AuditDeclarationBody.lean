@@ -86,6 +86,8 @@ import QCore.Vectors.DeclarationBodyVectors
 #print axioms QCore.Vectors.DeclarationBodyVectors.resource_6_vectors_count
 #print axioms QCore.Vectors.DeclarationBodyVectors.resource_7_vectors_hold
 #print axioms QCore.Vectors.DeclarationBodyVectors.resource_7_vectors_count
+#print axioms QCore.Vectors.DeclarationBodyVectors.resource_8_vectors_hold
+#print axioms QCore.Vectors.DeclarationBodyVectors.resource_8_vectors_count
 #print axioms QCore.Vectors.DeclarationBodyVectors.externTail_0_vectors_hold
 #print axioms QCore.Vectors.DeclarationBodyVectors.externTail_0_vectors_count
 #print axioms QCore.Vectors.DeclarationBodyVectors.externTail_1_vectors_hold

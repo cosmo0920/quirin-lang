@@ -1150,9 +1150,80 @@ theorem error_4_vectors_hold :
 theorem error_4_vectors_count : error4Vectors.length = 27 := by decide
 
 def resource0Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .read 19)
+  [ (.resource, [.leftBrace, .semicolon, .rightBrace], .refused 1)
+  , (.resource, [.leftBrace, .rightBrace], .refused 1)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .rightBrace], .refused 5)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .rightBrace], .refused 4)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .rightBrace], .refused 5)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .rightBrace], .refused 4)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 5)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .rightBrace], .refused 4)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .read 14)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .read 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .rightBrace], .read 14)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .rightBrace], .read 13)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .read 14)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .read 13)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .rightBrace], .read 14)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .rightBrace], .read 13)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .rightBrace], .read 14)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .rightBrace], .read 13)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .rightBrace], .read 14)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .rightBrace], .read 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .footprint, .colon, .word, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .state, .colon, .word, .semicolon, .rightBrace], .read 18)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .state, .colon, .word, .rightBrace], .read 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .copy, .colon, .word, .semicolon, .rightBrace], .read 18)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .copy, .colon, .word, .rightBrace], .read 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .move, .colon, .word, .semicolon, .rightBrace], .read 18)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .read 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 5)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .refused 5)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .footprint, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .refused 9)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .state, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .read 18)
+  , (.resource, [.leftBrace, .state, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .read 17)
+  , (.resource, [.leftBrace, .copy, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .read 18)
+  , (.resource, [.leftBrace, .copy, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .read 17)
+  , (.resource, [.leftBrace, .move, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .rightBrace], .read 18)
+  , (.resource, [.leftBrace, .move, .colon, .word, .semicolon, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .rightBrace], .read 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .state, .colon, .word, .semicolon, .state, .colon, .word, .semicolon, .rightBrace], .refused 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .state, .colon, .word, .semicolon, .state, .colon, .word, .rightBrace], .refused 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .copy, .colon, .word, .semicolon, .copy, .colon, .word, .semicolon, .rightBrace], .refused 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .copy, .colon, .word, .semicolon, .copy, .colon, .word, .rightBrace], .refused 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .move, .colon, .word, .semicolon, .move, .colon, .word, .semicolon, .rightBrace], .refused 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .word, .semicolon, .destructor, .colon, .word, .semicolon, .move, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 17)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .read 19)
   , (.resource, [.leftBrace, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 1)
-  , (.resource, [.leftBrace, .repr, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 2)
+  ]
+
+theorem resource_0_vectors_hold :
+    resource0Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+  decide
+
+theorem resource_0_vectors_count : resource0Vectors.length = 64 := by decide
+
+def resource1Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .repr, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 2)
   , (.resource, [.leftBrace, .repr, .colon, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 3)
   , (.resource, [.leftBrace, .repr, .colon, .word, .footprint, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 4)
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .colon, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 5)
@@ -1214,18 +1285,18 @@ def resource0Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .noexcept, .leftBrace, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 9)
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .integer, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .other, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
   ]
 
-theorem resource_0_vectors_hold :
-    resource0Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_1_vectors_hold :
+    resource1Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_0_vectors_count : resource0Vectors.length = 64 := by decide
+theorem resource_1_vectors_count : resource1Vectors.length = 64 := by decide
 
-def resource1Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .other, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
-  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
-  , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .semicolon, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
+def resource2Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .semicolon, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 8)
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .noexcept, .word, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 9)
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .integer, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 9)
   , (.resource, [.leftBrace, .repr, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .other, .equals, .integer, .rightBrace, .semicolon, .destructor, .colon, .word, .noexcept, .semicolon, .rightBrace], .refused 9)
@@ -1287,18 +1358,18 @@ def resource1Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .repr, .equals, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 3)
   , (.resource, [.leftBrace, .repr, .equals, .word, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 4)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 5)
+  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 6)
+  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 7)
   ]
 
-theorem resource_1_vectors_hold :
-    resource1Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_2_vectors_hold :
+    resource2Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_1_vectors_count : resource1Vectors.length = 64 := by decide
+theorem resource_2_vectors_count : resource2Vectors.length = 64 := by decide
 
-def resource2Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 6)
-  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 7)
-  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
+def resource3Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 9)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 10)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 11)
@@ -1360,18 +1431,18 @@ def resource2Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .comma, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 7)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .semicolon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 7)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .noexcept, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .integer, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
+  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .other, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
   ]
 
-theorem resource_2_vectors_hold :
-    resource2Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_3_vectors_hold :
+    resource3Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_2_vectors_count : resource2Vectors.length = 64 := by decide
+theorem resource_3_vectors_count : resource3Vectors.length = 64 := by decide
 
-def resource3Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .integer, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
-  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .other, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
-  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .comma, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
+def resource4Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .comma, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 9)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .noexcept, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 8)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .word, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 9)
@@ -1433,18 +1504,18 @@ def resource3Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .integer, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 19)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .other, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 19)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .comma, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 19)
+  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .semicolon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 19)
+  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .noexcept, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 20)
   ]
 
-theorem resource_3_vectors_hold :
-    resource3Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_4_vectors_hold :
+    resource4Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_3_vectors_count : resource3Vectors.length = 64 := by decide
+theorem resource_4_vectors_count : resource4Vectors.length = 64 := by decide
 
-def resource4Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .semicolon, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 19)
-  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .noexcept, .word, .semicolon, .move, .colon, .word, .rightBrace], .refused 20)
-  , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .integer, .semicolon, .move, .colon, .word, .rightBrace], .refused 20)
+def resource5Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .integer, .semicolon, .move, .colon, .word, .rightBrace], .refused 20)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .other, .semicolon, .move, .colon, .word, .rightBrace], .refused 20)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .comma, .semicolon, .move, .colon, .word, .rightBrace], .refused 20)
   , (.resource, [.leftBrace, .repr, .equals, .word, .semicolon, .state, .colon, .word, .semicolon, .footprint, .equals, .word, .semicolon, .destructor, .equals, .word, .semicolon, .copy, .colon, .word, .semicolon, .semicolon, .move, .colon, .word, .rightBrace], .refused 21)
@@ -1506,18 +1577,18 @@ def resource4Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .other, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 1)
   , (.resource, [.leftBrace, .comma, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 1)
   , (.resource, [.leftBrace, .semicolon, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 1)
+  , (.resource, [.leftBrace, .noexcept, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 1)
+  , (.resource, [.leftBrace, .destructor, .word, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
   ]
 
-theorem resource_4_vectors_hold :
-    resource4Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_5_vectors_hold :
+    resource5Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_4_vectors_count : resource4Vectors.length = 64 := by decide
+theorem resource_5_vectors_count : resource5Vectors.length = 64 := by decide
 
-def resource5Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .noexcept, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 1)
-  , (.resource, [.leftBrace, .destructor, .word, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
-  , (.resource, [.leftBrace, .destructor, .integer, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
+def resource6Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .destructor, .integer, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
   , (.resource, [.leftBrace, .destructor, .other, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
   , (.resource, [.leftBrace, .destructor, .comma, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
   , (.resource, [.leftBrace, .destructor, .semicolon, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 2)
@@ -1579,18 +1650,18 @@ def resource5Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .noexcept, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .integer, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .other, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .comma, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .semicolon, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
   ]
 
-theorem resource_5_vectors_hold :
-    resource5Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_6_vectors_hold :
+    resource6Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_5_vectors_count : resource5Vectors.length = 64 := by decide
+theorem resource_6_vectors_count : resource6Vectors.length = 64 := by decide
 
-def resource6Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .comma, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
-  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .semicolon, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
-  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .noexcept, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
+def resource7Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .noexcept, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 13)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .word, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 15)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 15)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .other, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .rightBrace], .refused 14)
@@ -1652,18 +1723,18 @@ def resource6Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .semicolon, .greater, .semicolon, .rightBrace], .refused 24)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .noexcept, .greater, .semicolon, .rightBrace], .refused 24)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .word, .semicolon, .rightBrace], .refused 25)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .integer, .semicolon, .rightBrace], .refused 25)
+  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .other, .semicolon, .rightBrace], .refused 25)
   ]
 
-theorem resource_6_vectors_hold :
-    resource6Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_7_vectors_hold :
+    resource7Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_6_vectors_count : resource6Vectors.length = 64 := by decide
+theorem resource_7_vectors_count : resource7Vectors.length = 64 := by decide
 
-def resource7Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .integer, .semicolon, .rightBrace], .refused 25)
-  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .other, .semicolon, .rightBrace], .refused 25)
-  , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .comma, .semicolon, .rightBrace], .refused 25)
+def resource8Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .comma, .semicolon, .rightBrace], .refused 25)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .semicolon, .rightBrace], .refused 26)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .noexcept, .semicolon, .rightBrace], .refused 25)
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .word, .rightBrace], .refused 26)
@@ -1673,14 +1744,28 @@ def resource7Vectors : List (Kind × (List Item) × Reading) :=
   , (.resource, [.leftBrace, .destructor, .colon, .word, .semicolon, .footprint, .colon, .leftBrace, .word, .equals, .word, .comma, .word, .equals, .integer, .rightBrace, .semicolon, .repr, .colon, .word, .less, .word, .comma, .word, .greater, .semicolon, .noexcept, .rightBrace], .refused 26)
   ]
 
-theorem resource_7_vectors_hold :
-    resource7Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+theorem resource_8_vectors_hold :
+    resource8Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem resource_7_vectors_count : resource7Vectors.length = 10 := by decide
+theorem resource_8_vectors_count : resource8Vectors.length = 8 := by decide
 
 def externTail0Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.externTail, [.semicolon], .read 1)
+  [ (.externTail, [.effects, .leftBrace, .word, .rightBrace, .semicolon], .read 5)
+  , (.externTail, [.contract, .block, .semicolon], .read 3)
+  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 4)
+  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .contract, .block, .semicolon], .read 7)
+  , (.externTail, [.contract, .block, .effects, .leftBrace, .word, .rightBrace, .semicolon], .read 7)
+  , (.externTail, [.contract, .block, .contract, .block, .semicolon], .refused 2)
+  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .effects, .leftBrace, .word, .rightBrace, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 4)
+  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .effects, .leftBrace, .word, .rightBrace, .contract, .block, .semicolon], .refused 4)
+  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .contract, .block, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 6)
+  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .contract, .block, .contract, .block, .semicolon], .refused 6)
+  , (.externTail, [.contract, .block, .effects, .leftBrace, .word, .rightBrace, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 6)
+  , (.externTail, [.contract, .block, .effects, .leftBrace, .word, .rightBrace, .contract, .block, .semicolon], .refused 6)
+  , (.externTail, [.contract, .block, .contract, .block, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
+  , (.externTail, [.contract, .block, .contract, .block, .contract, .block, .semicolon], .refused 2)
+  , (.externTail, [.semicolon], .read 1)
   , (.externTail, [.effects, .leftBrace, .rightBrace, .semicolon], .read 4)
   , (.externTail, [.effects, .leftBrace, .rightBrace], .refused 3)
   , (.externTail, [.effects, .word, .leftBrace, .rightBrace, .semicolon], .refused 1)
@@ -1689,7 +1774,6 @@ def externTail0Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.effects, .comma, .leftBrace, .rightBrace, .semicolon], .refused 1)
   , (.externTail, [.effects, .semicolon, .leftBrace, .rightBrace, .semicolon], .refused 1)
   , (.externTail, [.effects, .noexcept, .leftBrace, .rightBrace, .semicolon], .refused 1)
-  , (.externTail, [.effects, .leftBrace, .word, .rightBrace, .semicolon], .read 5)
   , (.externTail, [.effects, .leftBrace, .integer, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.effects, .leftBrace, .other, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.effects, .leftBrace, .comma, .rightBrace, .semicolon], .refused 2)
@@ -1700,7 +1784,6 @@ def externTail0Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.effects, .leftBrace, .rightBrace, .other, .semicolon], .refused 3)
   , (.externTail, [.effects, .leftBrace, .rightBrace, .comma, .semicolon], .refused 3)
   , (.externTail, [.effects, .leftBrace, .rightBrace, .noexcept, .semicolon], .refused 3)
-  , (.externTail, [.contract, .block, .semicolon], .read 3)
   , (.externTail, [.contract, .semicolon], .refused 1)
   , (.externTail, [.contract, .block], .refused 2)
   , (.externTail, [.contract, .word, .block, .semicolon], .refused 1)
@@ -1732,7 +1815,16 @@ def externTail0Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.effects, .noexcept, .leftBrace, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 1)
   , (.externTail, [.effects, .leftBrace, .word, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 3)
   , (.externTail, [.effects, .leftBrace, .integer, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 2)
-  , (.externTail, [.effects, .leftBrace, .other, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 2)
+  ]
+
+theorem externTail_0_vectors_hold :
+    externTail0Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+  decide
+
+theorem externTail_0_vectors_count : externTail0Vectors.length = 64 := by decide
+
+def externTail1Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.externTail, [.effects, .leftBrace, .other, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 2)
   , (.externTail, [.effects, .leftBrace, .comma, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 2)
   , (.externTail, [.effects, .leftBrace, .semicolon, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 2)
   , (.externTail, [.effects, .leftBrace, .noexcept, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 3)
@@ -1744,16 +1836,7 @@ def externTail0Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.effects, .leftBrace, .word, .comma, .word, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 5)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .integer, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 4)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .other, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 4)
-  ]
-
-theorem externTail_0_vectors_hold :
-    externTail0Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
-  decide
-
-theorem externTail_0_vectors_count : externTail0Vectors.length = 64 := by decide
-
-def externTail1Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.externTail, [.effects, .leftBrace, .word, .comma, .semicolon, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 4)
+  , (.externTail, [.effects, .leftBrace, .word, .comma, .semicolon, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 4)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .noexcept, .word, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 5)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .word, .integer, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 5)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .word, .other, .less, .word, .greater, .rightBrace, .contract, .block, .semicolon], .refused 5)
@@ -1793,7 +1876,6 @@ def externTail1Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.effects, .leftBrace, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .other, .semicolon], .refused 11)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .comma, .semicolon], .refused 11)
   , (.externTail, [.effects, .leftBrace, .word, .comma, .word, .less, .word, .greater, .rightBrace, .contract, .block, .noexcept, .semicolon], .refused 11)
-  , (.externTail, [.contract, .block, .effects, .leftBrace, .word, .rightBrace, .semicolon], .read 7)
   , (.externTail, [.contract, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 1)
   , (.externTail, [.contract, .block, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.contract, .block, .effects, .leftBrace, .rightBrace, .semicolon], .read 6)
@@ -1806,7 +1888,16 @@ def externTail1Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.contract, .noexcept, .block, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 1)
   , (.externTail, [.contract, .block, .word, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.contract, .block, .integer, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
-  , (.externTail, [.contract, .block, .other, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
+  ]
+
+theorem externTail_1_vectors_hold :
+    externTail1Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+  decide
+
+theorem externTail_1_vectors_count : externTail1Vectors.length = 64 := by decide
+
+def externTail2Vectors : List (Kind × (List Item) × Reading) :=
+  [ (.externTail, [.contract, .block, .other, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.contract, .block, .comma, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.contract, .block, .noexcept, .effects, .leftBrace, .word, .rightBrace, .semicolon], .refused 2)
   , (.externTail, [.contract, .block, .effects, .word, .leftBrace, .word, .rightBrace, .semicolon], .refused 3)
@@ -1817,16 +1908,7 @@ def externTail1Vectors : List (Kind × (List Item) × Reading) :=
   , (.externTail, [.contract, .block, .effects, .noexcept, .leftBrace, .word, .rightBrace, .semicolon], .refused 3)
   , (.externTail, [.contract, .block, .effects, .leftBrace, .word, .word, .rightBrace, .semicolon], .refused 5)
   , (.externTail, [.contract, .block, .effects, .leftBrace, .integer, .word, .rightBrace, .semicolon], .refused 4)
-  ]
-
-theorem externTail_1_vectors_hold :
-    externTail1Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
-  decide
-
-theorem externTail_1_vectors_count : externTail1Vectors.length = 64 := by decide
-
-def externTail2Vectors : List (Kind × (List Item) × Reading) :=
-  [ (.externTail, [.contract, .block, .effects, .leftBrace, .other, .word, .rightBrace, .semicolon], .refused 4)
+  , (.externTail, [.contract, .block, .effects, .leftBrace, .other, .word, .rightBrace, .semicolon], .refused 4)
   , (.externTail, [.contract, .block, .effects, .leftBrace, .comma, .word, .rightBrace, .semicolon], .refused 4)
   , (.externTail, [.contract, .block, .effects, .leftBrace, .semicolon, .word, .rightBrace, .semicolon], .refused 4)
   , (.externTail, [.contract, .block, .effects, .leftBrace, .noexcept, .word, .rightBrace, .semicolon], .refused 5)
@@ -1846,7 +1928,7 @@ theorem externTail_2_vectors_hold :
     externTail2Vectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
   decide
 
-theorem externTail_2_vectors_count : externTail2Vectors.length = 14 := by decide
+theorem externTail_2_vectors_count : externTail2Vectors.length = 25 := by decide
 
 def parameters0Vectors : List (Kind × (List Item) × Reading) :=
   [ (.parameters, [.leftParen, .rightParen], .read 2)

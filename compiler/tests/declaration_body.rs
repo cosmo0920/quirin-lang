@@ -148,7 +148,7 @@ fn the_parser_reads_every_form_as_lean_does() {
         mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((rows, read), (1603, 78));
+    assert_eq!((rows, read), (1676, 103));
 }
 
 /// `MARK` is where the refusal must point.
@@ -271,6 +271,16 @@ fn the_same_forms_without_the_tokens_compile() {
 fn an_unfinished_form_and_a_missing_member_are_named() {
     for (source, at, message) in [
         ("const C: i32 = 0", 16, "the declaration is not finished"),
+        (
+            "module contract; extern fn f() -> i32",
+            17,
+            "statement or declaration requires `;`",
+        ),
+        (
+            "module contract; extern fn f() -> i32 effects { io }",
+            52,
+            "the declaration is not finished",
+        ),
         (
             "resource type R { repr = i32; destructor = d; }",
             46,

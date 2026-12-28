@@ -22,6 +22,7 @@ lexer refuses it first. Run from the repository root, then
 `python3 scripts/gen_lean_roots.py` and `python3 scripts/gen_decision_vectors.py`.
 """
 
+import itertools
 import json
 from pathlib import Path
 
@@ -247,8 +248,31 @@ def neighbours(row):
     return [list(pair) for pair in zip(row, row[1:])]
 
 
+MEMBER = {"repr": "repr : w", "footprint": "footprint : w", "destructor": "destructor : w",
+          "state": "state : w", "copy": "copy : w", "move": "move : w"}
+CLAUSE = {"effects": "effects { w }", "contract": "contract b"}
+
+
+def parts(kind):
+    """Whole members and clauses left out, repeated or in another order. An edit of
+    one token never makes these."""
+    if kind == "resource":
+        need = ("repr", "footprint", "destructor")
+        chosen = [some for size in range(4) for some in itertools.permutations(need, size)]
+        chosen += [(*need, more) for more in MEMBER] + [(more, *need) for more in MEMBER]
+        chosen += [(*need, more, more) for more in ("state", "copy", "move")]
+        rows = ["{ " + " ; ".join(MEMBER[part] for part in some) + end
+                for some in chosen for end in (" ; }", " }")]
+    elif kind == "externTail":
+        rows = [" ".join(CLAUSE[part] for part in some) + " ;"
+                for size in (1, 2, 3) for some in itertools.product(CLAUSE, repeat=size)]
+    else:
+        rows = []
+    return [[SHORT.get(item, item) for item in row.split()] for row in rows]
+
+
 def lists(kind):
-    rows = []
+    rows = parts(kind)
     for sample in SAMPLES[kind]:
         items = [SHORT.get(item, item) for item in sample.split()]
         assert reading(kind, items)["ctor"] == "read", (kind, sample)

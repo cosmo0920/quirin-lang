@@ -15,7 +15,8 @@ commas that follow no parameter. No tracked source, contract or golden program m
 - **Census.** None of the 1,446 tracked `.qr`, `.qv`, `.qrlib` and `.qcore` files
   relies on a dropped token, and neither does the parser's golden source. Of 17,549
   other texts (string literals of the tracked Rust and Python files, fenced blocks of
-  the Markdown), 61 change their answer. All 61 were refused by the compiler before.
+  the Markdown), 63 get another message or position. All 63 were refused by the compiler before and are
+  refused now.
   Ten of them were accepted by the parser alone: six `format!` templates with `{{` and
   four Rust constants.
 - **Sweep.** One of six stray tokens (`7`, `zz`, `,`, `;`, `<`, `fn`) was put before
@@ -54,7 +55,7 @@ so its head was not measured; `verify scope` was not tried.
   `constant_shape`, `alias_shape`, `condition_shape`: the exact parts of these forms.
   `repeated_member_is_refused`, `incomplete_resource_is_refused`,
   `repeated_clause_is_refused`.
-- 1,603 shared item lists, 78 of them read, are decided by Lean and compared with the
+- 1,676 shared item lists, 103 of them read, are decided by Lean and compared with the
   parser in `compiler/tests/declaration_body.rs`. The expected values come from a
   third, separately written reader in `scripts/make_vectors.py`.
 - Premises: the lexer, the delimiter matching, the readers of `quant` types, contract
@@ -69,19 +70,23 @@ no meaning.
 
 - 40 whole programs with a dropped token, each refused at `Q000` at the marked place in
   the parser and the driver; 15 without it compile.
-- Mutations: `mutations.log`.
+- 18 mutations, 12 of the Rust reader and 6 of the Lean table, all caught
+  (`mutations.log`). In a first run two Lean mutants survived, a missing `repr` and a
+  repeated clause, because no shared vector left out or repeated a whole member or
+  clause. 73 vectors were added for this.
 
 ## Moves
 
 No verdict, lock, pin, contract count or emitted C moves. Refusals that move: a missing
 member of a resource type is reported at its `}`, not at `resource`; an `extern fn`
-without its `;` is reported where the clauses stop.
+with a clause and no `;` before the end of the file is reported where the clauses stop,
+not at the declaration.
 
 ## Proposed text for row R07
 
 > A constant, a type alias, an error type, a resource type and the clauses of an extern
 > function are read to their end by one reader, and any other token is refused at its own
-> span (`QCore.DeclarationBody`, 1,603 shared vectors). Statement heads are not covered
+> span (`QCore.DeclarationBody`, 1,676 shared vectors). Statement heads are not covered
 > (SOURCE-STATEMENT-HEAD-TOKENS-UNREAD).
 
 ## Left open

@@ -1604,8 +1604,15 @@ impl<'a> SourceParser<'a> {
         if !self.symbol(arrow, Symbol::Arrow) {
             return Err(self.error(arrow, "function requires `->` return type"));
         }
-        let limit = self.semicolon(start).unwrap_or(self.tokens.len());
-        let (_, after) = self.result_type_extent(start, limit)?;
+        let after = match self.semicolon(start) {
+            Ok(semicolon) => self.result_type_extent(start, semicolon)?.1,
+            // With no `;` left in the file only a clause says where the result
+            // type ends; without one the declaration itself is unfinished.
+            Err(unfinished) => match self.result_type_extent(start, self.tokens.len()) {
+                Ok((_, after)) if after < self.tokens.len() => after,
+                _ => return Err(unfinished),
+            },
+        };
         self.form(declaration_body::EXTERN_TAIL, after)
     }
 
