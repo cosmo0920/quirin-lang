@@ -436,6 +436,8 @@ struct SourceContext {
     frontend_debug: Arc<String>,
     dialect: CCompilerDialect,
     request: LegacyCertificateRequest,
+    /// Entered for a certificate, so Clang accepts this source.
+    certifies: bool,
     ast: OnceCell<Option<Rc<AstIndex>>>,
     lifetime_source: LifetimeSourceCache,
 }
@@ -741,6 +743,7 @@ pub(crate) fn enter_source(
     dialect: CCompilerDialect,
     request: Option<&LegacyCertificateRequest>,
 ) -> SourceScope {
+    let certifies = request.is_some();
     let request = request
         .cloned()
         .unwrap_or_else(|| LegacyCertificateRequest {
@@ -758,10 +761,22 @@ pub(crate) fn enter_source(
             frontend_debug,
             dialect,
             request,
+            certifies,
             ast: OnceCell::new(),
             lifetime_source: LifetimeSourceCache::default(),
         }))
     }))
+}
+
+/// Card MAY-ALIAS-LOADED-POINTER (rule 5f): whether a source Clang accepts is
+/// being analysed for a certificate. A function of it that
+/// [`StatementIndex::read`] does not find is not read, which is no answer.
+pub(crate) fn a_certificate_is_analysed() -> bool {
+    ANALYSED_SOURCE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .is_some_and(|context| context.certifies)
+    })
 }
 
 impl Drop for SourceScope {

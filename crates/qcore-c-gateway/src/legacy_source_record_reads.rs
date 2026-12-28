@@ -1,0 +1,842 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Cards **MAY-ALIAS-FILE-SCOPE-NAME** and **MAY-ALIAS-LOADED-POINTER** (rule
+//! 5f): the record reads whose pointer is no parameter or local.
+//!
+//! The typed rules relate a read to the released names through the declared
+//! class of the *name* it starts from. A file-scope name has no class there,
+//! and a pointer read from memory in the same expression has no name. This
+//! reader finds both in Clang's tree, for every statement at once, however the
+//! statement was lowered: each record a statement reads, writes or passes to a
+//! call is kept with the released names that may point to it
+//! ([`crate::may_alias::source_read_obliges`]), on the nodes of that
+//! statement. A release through a file-scope name is related to the reads of
+//! parameters and locals the same way.
+//!
+//! It only ever adds an `UnknownAlias`. A name whose record is not read is
+//! related to every record, and a function whose tree is not read is taken to
+//! read one everywhere.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::Value;
+
+use super::{LegacyCfg, LegacyInstruction, LegacyNodeId};
+use crate::aggregate_value::{AggregateFacts, ClangPointee};
+use crate::may_alias::{NameScope, ReadThrough, source_read_obliges};
+use crate::typed_access_path::{StatementIndex, a_certificate_is_analysed, offset};
+use crate::typed_c_ast::{children, kind};
+
+/// A record read of the source and the released names that may be its object.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SourceRead {
+    pub place: String,
+    pub peers: Vec<String>,
+    /// The pointer is a parameter or local, so what this body bound to it can
+    /// show that it is another object.
+    pub bound_name: bool,
+    /// It is read at the pointer itself, and every peer is a name of the body
+    /// too, so an inequality of the two names shows the same.
+    pub comparable: bool,
+    /// The node may release a peer before it reads: its own release counts.
+    pub after_own_release: bool,
+}
+
+struct Read {
+    through: ReadThrough,
+    place: String,
+    pointee: ClangPointee,
+    exact: bool,
+    at: usize,
+    statement: Statement,
+}
+
+/// The whole statement or controlling expression a read stands in.
+#[derive(Clone, Copy, Debug)]
+struct Statement {
+    lines: (usize, usize),
+    end: usize,
+}
+
+/// A call of the body: its callee, its extent and the names it mentions.
+struct Call {
+    callee: String,
+    span: (usize, usize),
+    line: usize,
+    names: BTreeSet<String>,
+}
+
+struct Walk<'a> {
+    index: &'a StatementIndex,
+    aggregates: &'a AggregateFacts,
+    own: BTreeSet<String>,
+    own_ids: BTreeSet<String>,
+    file_scope: BTreeSet<String>,
+    classes: BTreeMap<String, Vec<ClangPointee>>,
+    reads: Vec<Read>,
+    calls: Vec<Call>,
+    statement: Statement,
+    /// Inside a statement expression, whose statements the enclosing full
+    /// expression does not order.
+    nested: bool,
+    /// In an expression that only loads the pointer of an outer read.
+    loading: bool,
+}
+
+fn bare(mut node: &Value) -> &Value {
+    while matches!(kind(node), "ParenExpr" | "ConstantExpr") {
+        let Some(inner) = children(node).first() else {
+            break;
+        };
+        node = inner;
+    }
+    node
+}
+
+fn past_casts(mut node: &Value) -> &Value {
+    while matches!(
+        kind(node),
+        "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr"
+    ) {
+        let Some(inner) = children(node).last() else {
+            break;
+        };
+        node = inner;
+    }
+    node
+}
+
+/// The type of `node` with no typedef at its top.
+fn type_of(node: &Value) -> &str {
+    let ty = &node["type"];
+    ty["desugaredQualType"]
+        .as_str()
+        .or_else(|| ty["qualType"].as_str())
+        .unwrap_or_default()
+}
+
+fn is_array(node: &Value) -> bool {
+    type_of(node).ends_with(']')
+}
+
+fn is_zero(node: &Value) -> bool {
+    let node = past_casts(node);
+    kind(node) == "IntegerLiteral" && node["value"].as_str() == Some("0")
+}
+
+impl Walk<'_> {
+    fn span(&self, node: &Value) -> (usize, usize) {
+        let start = offset(&node["range"]["begin"]).unwrap_or(0);
+        let end = offset(&node["range"]["end"])
+            .and_then(|end| end.checked_add(node["range"]["end"]["tokLen"].as_u64()? as usize))
+            .unwrap_or(usize::MAX);
+        (start, end)
+    }
+
+    fn extent(&self, node: &Value) -> (usize, usize) {
+        let first = self.index.node_line(node).unwrap_or(0);
+        (
+            first,
+            self.index.node_end_line(node).unwrap_or(first).max(first),
+        )
+    }
+
+    /// A name declared in the body and at file scope is in both sets, and has
+    /// the record of each.
+    fn declare(&mut self, node: &Value, scope: NameScope) {
+        let Some(name) = node["name"].as_str() else {
+            return;
+        };
+        match scope {
+            NameScope::Own => self.own.insert(name.to_owned()),
+            NameScope::File => self.file_scope.insert(name.to_owned()),
+        };
+        if let Some(class) = self.aggregates.pointed_record(&node["type"]) {
+            let known = self.classes.entry(name.to_owned()).or_default();
+            if !known.contains(&class) {
+                known.push(class);
+            }
+        }
+    }
+
+    /// Whether a release through `name` leaves `read` unresolved.
+    fn obliges(&self, read: &Read, name: &str) -> bool {
+        let scope = if self.file_scope.contains(name) {
+            NameScope::File
+        } else {
+            NameScope::Own
+        };
+        // The name itself is judged by its own rule, unless it is two names.
+        let itself = read.through != ReadThrough::Loaded
+            && read.place == name
+            && !(self.own.contains(name) && self.file_scope.contains(name));
+        !itself
+            && source_read_obliges(read.through, scope)
+            && self
+                .classes
+                .get(name)
+                .is_some_and(|known| known.iter().any(|one| may_be_one(one, &read.pointee)))
+    }
+
+    fn scope(&self, decl: &Value) -> NameScope {
+        match decl["id"].as_str() {
+            Some(id) if self.own_ids.contains(id) => NameScope::Own,
+            _ => NameScope::File,
+        }
+    }
+
+    fn enter(&mut self, lines: (usize, usize), node: &Value) {
+        let end = if self.nested {
+            self.statement.end
+        } else {
+            self.span(node).1
+        };
+        self.statement = Statement { lines, end };
+    }
+
+    fn declarations(&mut self, node: &Value) {
+        if matches!(kind(node), "VarDecl" | "ParmVarDecl") {
+            self.declare(node, NameScope::Own);
+            if let Some(id) = node["id"].as_str() {
+                self.own_ids.insert(id.to_owned());
+            }
+        }
+        for child in children(node) {
+            self.declarations(child);
+        }
+    }
+
+    fn text(&self, node: &Value) -> String {
+        let mut out = String::new();
+        for token in self.index.node_tokens(node).unwrap_or_default() {
+            let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            if out.ends_with(word) && token.starts_with(word) {
+                out.push(' ');
+            }
+            out.push_str(&token);
+        }
+        out
+    }
+
+    /// The object `pointer` points to is read as the record its type names.
+    /// `exact`: it is read at the pointer itself, not at another element.
+    fn note(&mut self, pointer: &Value, exact: bool) {
+        if let Some(pointee) = self.aggregates.pointed_record(&pointer["type"]) {
+            self.note_as(pointer, &pointee, exact);
+        }
+    }
+
+    fn note_as(&mut self, pointer: &Value, pointee: &ClangPointee, exact: bool) {
+        let node = past_casts(pointer);
+        let inner = children(node);
+        match (kind(node), node["opcode"].as_str()) {
+            ("IntegerLiteral" | "GNUNullExpr" | "StringLiteral", _) => return,
+            // `(&x)->f` is `x.f`.
+            ("UnaryOperator", Some("&")) => {
+                self.interior(node);
+                return;
+            }
+            ("UnaryOperator", Some("++" | "--")) => {
+                if let Some(operand) = inner.first() {
+                    self.note_as(operand, pointee, false);
+                }
+                return;
+            }
+            ("BinaryOperator", Some("+" | "-")) => {
+                for operand in inner {
+                    if !is_arithmetic(type_of(operand)) {
+                        self.note_as(operand, pointee, false);
+                    }
+                }
+                return;
+            }
+            ("BinaryOperator", Some(",")) => {
+                if let Some(operand) = inner.last() {
+                    self.note_as(operand, pointee, exact);
+                }
+                return;
+            }
+            ("ConditionalOperator", _) => {
+                for operand in inner.iter().skip(1) {
+                    self.note_as(operand, pointee, exact);
+                }
+                return;
+            }
+            _ => {}
+        }
+        if is_array(node) {
+            self.interior(node);
+            return;
+        }
+        let (through, place) = if kind(node) == "DeclRefExpr" {
+            let decl = &node["referencedDecl"];
+            let Some(name) = decl["name"].as_str() else {
+                return;
+            };
+            let scope = self.scope(decl);
+            let viewed = self.aggregates.pointed_record(&decl["type"]).as_ref() != Some(pointee);
+            let through = if scope == NameScope::Own && (self.loading || viewed) {
+                ReadThrough::NameToLoad
+            } else {
+                ReadThrough::Name(scope)
+            };
+            (through, name.to_owned())
+        } else {
+            (ReadThrough::Loaded, self.text(node))
+        };
+        self.reads.push(Read {
+            through,
+            place,
+            pointee: pointee.clone(),
+            exact,
+            at: self.span(node).0,
+            statement: self.statement,
+        });
+    }
+
+    /// The operand `pointer` of a dereference, itself an expression. What it
+    /// reads only loads the pointer.
+    fn operand(&mut self, pointer: &Value) {
+        let loading = self.loading;
+        self.loading |= kind(past_casts(pointer)) != "DeclRefExpr";
+        self.expression(pointer);
+        self.loading = loading;
+    }
+
+    /// The address of `place` is computed: its own object is not read.
+    fn address(&mut self, place: &Value) {
+        let place = bare(place);
+        let inner = children(place);
+        match kind(place) {
+            "MemberExpr" => {
+                if let Some(base) = inner.first() {
+                    if place["isArrow"].as_bool() == Some(true) {
+                        self.expression(base);
+                    } else {
+                        self.address(base);
+                    }
+                }
+            }
+            "UnaryOperator" if place["opcode"].as_str() == Some("*") => {
+                if let Some(base) = inner.first() {
+                    self.expression(base);
+                }
+            }
+            "ArraySubscriptExpr" => {
+                for operand in inner {
+                    self.expression(operand);
+                }
+            }
+            _ => self.expression(place),
+        }
+    }
+
+    fn expression(&mut self, node: &Value) {
+        let inner = children(node);
+        match kind(node) {
+            "UnaryExprOrTypeTraitExpr" | "OffsetOfExpr" => return,
+            "UnaryOperator" if node["opcode"].as_str() == Some("&") => {
+                if let Some(place) = inner.first() {
+                    self.address(place);
+                }
+                return;
+            }
+            "UnaryOperator" if node["opcode"].as_str() == Some("*") => {
+                if let Some(base) = inner.first() {
+                    self.note(base, true);
+                    self.operand(base);
+                }
+                return;
+            }
+            "MemberExpr" if node["isArrow"].as_bool() == Some(true) => {
+                if let Some(base) = inner.first() {
+                    self.note(base, true);
+                    self.operand(base);
+                }
+                return;
+            }
+            "ArraySubscriptExpr" => {
+                let first = inner.iter().any(is_zero);
+                for operand in inner {
+                    self.note(operand, first);
+                    self.operand(operand);
+                }
+                return;
+            }
+            "DeclRefExpr" => {
+                let decl = &node["referencedDecl"];
+                if decl["kind"].as_str() == Some("VarDecl") && self.scope(decl) == NameScope::File {
+                    self.declare(decl, NameScope::File);
+                }
+            }
+            "CallExpr" => {
+                for argument in inner.iter().skip(1) {
+                    self.argument(argument);
+                }
+                let mut names = BTreeSet::new();
+                mentioned(node, &mut names);
+                self.calls.push(Call {
+                    callee: inner
+                        .first()
+                        .map(past_casts)
+                        .and_then(|callee| callee["referencedDecl"]["name"].as_str())
+                        .unwrap_or_default()
+                        .to_owned(),
+                    span: self.span(node),
+                    line: self.extent(node).0,
+                    names,
+                });
+            }
+            "StmtExpr" => {
+                let (statement, nested) = (self.statement, self.nested);
+                self.nested = true;
+                for child in inner {
+                    self.statement(child);
+                }
+                (self.statement, self.nested) = (statement, nested);
+                return;
+            }
+            _ => {}
+        }
+        for child in inner {
+            self.expression(child);
+        }
+    }
+
+    /// The callee may read what an argument points to, and the object an
+    /// address or an array lies in.
+    fn argument(&mut self, argument: &Value) {
+        let node = past_casts(argument);
+        if self.aggregates.pointed_record(&node["type"]).is_some() {
+            self.note(node, true);
+        } else {
+            self.interior(node);
+        }
+    }
+
+    /// `&p->m` and `p->array` lie in what `p` points to.
+    fn interior(&mut self, node: &Value) {
+        let mut node = node;
+        if kind(node) == "UnaryOperator" && node["opcode"].as_str() == Some("&") {
+            let Some(place) = children(node).first() else {
+                return;
+            };
+            node = place;
+        } else if !is_array(node) {
+            return;
+        }
+        loop {
+            node = bare(node);
+            let inner = children(node);
+            let Some(base) = inner.first() else {
+                return;
+            };
+            match kind(node) {
+                "MemberExpr" if node["isArrow"].as_bool() == Some(true) => {
+                    self.note(base, true);
+                    return;
+                }
+                "MemberExpr" => node = base,
+                "UnaryOperator" if node["opcode"].as_str() == Some("*") => {
+                    self.note(base, true);
+                    return;
+                }
+                "ArraySubscriptExpr" => {
+                    let Some(array) = inner.iter().map(past_casts).find(|one| is_array(one)) else {
+                        for operand in inner {
+                            self.note(operand, false);
+                        }
+                        return;
+                    };
+                    node = array;
+                }
+                _ => return,
+            }
+        }
+    }
+
+    fn within(&mut self, node: &Value, head: usize) {
+        let (first, last) = self.extent(node);
+        self.enter((head.min(first), last.max(head)), node);
+        self.expression(node);
+    }
+
+    fn statement(&mut self, node: &Value) {
+        let (first, last) = self.extent(node);
+        let inner = children(node);
+        match kind(node) {
+            "" | "NullStmt" => {}
+            "CompoundStmt" => {
+                for child in inner {
+                    self.statement(child);
+                }
+            }
+            "IfStmt" | "SwitchStmt" => {
+                let bodies = if node["hasElse"].as_bool() == Some(true) {
+                    2
+                } else {
+                    1
+                };
+                let split = inner.len().saturating_sub(bodies);
+                for head in &inner[..split] {
+                    self.within(head, first);
+                }
+                for body in &inner[split..] {
+                    self.statement(body);
+                }
+            }
+            "WhileStmt" | "DoStmt" | "ForStmt" => {
+                let body = if kind(node) == "DoStmt" {
+                    0
+                } else {
+                    inner.len().saturating_sub(1)
+                };
+                for (at, child) in inner.iter().enumerate() {
+                    if at == body {
+                        self.statement(child);
+                    } else {
+                        self.within(child, first);
+                    }
+                }
+            }
+            "CaseStmt" | "DefaultStmt" | "LabelStmt" => {
+                if let Some(body) = inner.last() {
+                    self.statement(body);
+                }
+            }
+            _ => {
+                self.enter((first, last), node);
+                self.expression(node);
+            }
+        }
+    }
+}
+
+fn is_arithmetic(ty: &str) -> bool {
+    ty.split_whitespace().all(|word| {
+        matches!(
+            word,
+            "const"
+                | "volatile"
+                | "signed"
+                | "unsigned"
+                | "short"
+                | "long"
+                | "char"
+                | "int"
+                | "_Bool"
+                | "bool"
+        )
+    })
+}
+
+fn mentioned(node: &Value, names: &mut BTreeSet<String>) {
+    if kind(node) == "DeclRefExpr"
+        && let Some(name) = node["referencedDecl"]["name"].as_str()
+    {
+        names.insert(name.to_owned());
+    }
+    for child in children(node) {
+        mentioned(child, names);
+    }
+}
+
+/// Whether two types may point to one record (`QCore.MayAlias.related`).
+fn may_be_one(one: &ClangPointee, other: &ClangPointee) -> bool {
+    one == other || *one == ClangPointee::Unread || *other == ClangPointee::Unread
+}
+
+/// After the CFG is built: each record read of the body goes to the nodes of
+/// its statement, with the released names that may be its object.
+pub(super) fn settle(cfg: &mut LegacyCfg) {
+    let released = cfg
+        .nodes
+        .iter()
+        .flat_map(|node| super::released_names(&node.instruction))
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    if released.is_empty() {
+        return;
+    }
+    let Some(index) = StatementIndex::read(&cfg.function) else {
+        if a_certificate_is_analysed() {
+            unread(cfg, released);
+        }
+        return;
+    };
+    let mut walk = Walk {
+        index: &index,
+        aggregates: &index.aggregates,
+        own: BTreeSet::new(),
+        own_ids: BTreeSet::new(),
+        file_scope: BTreeSet::new(),
+        classes: BTreeMap::new(),
+        reads: Vec::new(),
+        calls: Vec::new(),
+        statement: Statement {
+            lines: (0, 0),
+            end: 0,
+        },
+        nested: false,
+        loading: false,
+    };
+    walk.declarations(&index.function);
+    for child in children(&index.function) {
+        if kind(child) == "CompoundStmt" {
+            walk.statement(child);
+        }
+    }
+    let mut found: BTreeMap<LegacyNodeId, Vec<SourceRead>> = BTreeMap::new();
+    for read in &walk.reads {
+        let peers = released
+            .iter()
+            .filter(|name| walk.obliges(read, name))
+            .cloned()
+            .collect::<Vec<_>>();
+        if peers.is_empty() {
+            continue;
+        }
+        let bound_name = read.through != ReadThrough::Loaded
+            && !walk.file_scope.contains(&read.place)
+            && read.through != ReadThrough::Name(NameScope::File);
+        let (nodes, after_own_release) = placed(cfg, read, &peers, &walk.calls);
+        let entry = SourceRead {
+            place: read.place.clone(),
+            comparable: bound_name
+                && read.exact
+                && peers.iter().all(|peer| !walk.file_scope.contains(peer)),
+            peers,
+            bound_name,
+            after_own_release,
+        };
+        for id in nodes {
+            let known = found.entry(id).or_default();
+            if !known.contains(&entry) {
+                known.push(entry.clone());
+            }
+        }
+    }
+    for (id, reads) in found {
+        cfg.nodes[id].source_reads = reads;
+    }
+}
+
+/// A function of the source whose tree is not read may read any record after
+/// any release.
+fn unread(cfg: &mut LegacyCfg, released: BTreeSet<String>) {
+    let read = SourceRead {
+        place: "an unread function body".to_owned(),
+        peers: released.into_iter().collect(),
+        bound_name: false,
+        comparable: false,
+        after_own_release: true,
+    };
+    for node in &mut cfg.nodes {
+        node.source_reads = vec![read.clone()];
+    }
+}
+
+/// The nodes `read` may run at, and whether it may follow, there, a release
+/// of a peer that these same nodes make.
+fn placed(
+    cfg: &LegacyCfg,
+    read: &Read,
+    peers: &[String],
+    calls: &[Call],
+) -> (BTreeSet<LegacyNodeId>, bool) {
+    let (first, last) = read.statement.lines;
+    let nodes = cfg
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.line != 0 && first <= node.line && node.line <= last)
+        .map(|(id, _)| id)
+        .collect::<BTreeSet<_>>();
+    // A statement that no node stands for may run anywhere.
+    if nodes.is_empty() {
+        return ((0..cfg.nodes.len()).collect(), true);
+    }
+    let releases = nodes
+        .iter()
+        .filter(|&&id| {
+            super::released_names(&cfg.nodes[id].instruction)
+                .iter()
+                .any(|name| peers.iter().any(|peer| peer == name))
+        })
+        .copied()
+        .collect::<Vec<_>>();
+    if releases
+        .iter()
+        .any(|&id| repeats(cfg, &nodes, id) || !read_first(cfg, id, read, peers, calls))
+    {
+        return (nodes, true);
+    }
+    if releases.is_empty() {
+        return (nodes, false);
+    }
+    // The read precedes every release on its lines: it runs on entry to them.
+    let inside = nodes
+        .iter()
+        .flat_map(|&id| cfg.nodes[id].successors.iter().map(move |&next| (id, next)))
+        .filter(|(from, _)| nodes.contains(from))
+        .map(|(_, next)| next)
+        .collect::<BTreeSet<_>>();
+    let entered = cfg
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(id, _)| !nodes.contains(id))
+        .flat_map(|(_, node)| node.successors.iter().copied())
+        .collect::<BTreeSet<_>>();
+    let entry = nodes
+        .iter()
+        .filter(|&&id| id == cfg.entry || entered.contains(&id) || !inside.contains(&id))
+        .copied()
+        .collect();
+    (entry, false)
+}
+
+/// Whether `id` can run again without leaving `nodes`.
+fn repeats(cfg: &LegacyCfg, nodes: &BTreeSet<LegacyNodeId>, id: LegacyNodeId) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut work = cfg.nodes[id].successors.clone();
+    while let Some(next) = work.pop() {
+        if next == id {
+            return true;
+        }
+        if nodes.contains(&next) && seen.insert(next) {
+            work.extend(cfg.nodes[next].successors.iter().copied());
+        }
+    }
+    false
+}
+
+/// Whether the source runs `read` before the release at `id`: it is an operand
+/// of that call, or its whole statement ends before the call. C orders the
+/// other operands of one full expression in no way this reader uses.
+fn read_first(
+    cfg: &LegacyCfg,
+    id: LegacyNodeId,
+    read: &Read,
+    peers: &[String],
+    calls: &[Call],
+) -> bool {
+    let LegacyInstruction::ContractCall { function, .. } = &cfg.nodes[id].instruction else {
+        return false;
+    };
+    let (first, last) = read.statement.lines;
+    let mut seen = calls
+        .iter()
+        .filter(|call| {
+            call.callee == *function
+                && first <= call.line
+                && call.line <= last
+                && peers.iter().any(|peer| call.names.contains(peer))
+        })
+        .peekable();
+    seen.peek().is_some()
+        && seen.all(|call| {
+            read.statement.end <= call.span.0 || (call.span.0 <= read.at && read.at < call.span.1)
+        })
+}
+
+/// At the node: refuse each read whose object a released peer may have been.
+pub(super) fn require(
+    function: &str,
+    node: &super::LegacyCfgNode,
+    state: &super::AbstractState,
+    caller_sites: &BTreeSet<usize>,
+    alias: &super::NodeAliasFacts,
+    diagnostics: &mut BTreeSet<super::LegacyDiagnostic>,
+) {
+    if node.source_reads.is_empty() {
+        return;
+    }
+    let own = super::released_names(&node.instruction);
+    for read in &node.source_reads {
+        if read.bound_name && super::distinct_by_provenance(state, caller_sites, &read.place) {
+            continue;
+        }
+        for peer in &read.peers {
+            // A file-scope name can change without a statement of this body
+            // that names it, so no inequality of one is kept.
+            if read.comparable && super::distinct_by_guard(state, alias, &read.place, peer) {
+                continue;
+            }
+            if alias.released.contains(peer)
+                || (read.after_own_release && own.iter().any(|name| name == peer))
+            {
+                diagnostics.insert(super::LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line: node.line,
+                    kind: super::LegacyDiagnosticKind::UnknownAlias {
+                        variable: format!("{}/{peer}", read.place),
+                    },
+                });
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::legacy_c::LegacyCfgNode;
+
+    fn releases_q() -> LegacyCfg {
+        LegacyCfg::fixture(
+            "w",
+            0,
+            vec![
+                LegacyCfgNode::fixture(
+                    LegacyInstruction::Release {
+                        source: "q".to_owned(),
+                    },
+                    vec![1],
+                    1,
+                    false,
+                ),
+                LegacyCfgNode::fixture(LegacyInstruction::NoOp, vec![], 1, true),
+            ],
+        )
+    }
+
+    /// A function the analysed source does not show is not read, and that is
+    /// no permission to relate nothing.
+    #[test]
+    fn a_function_whose_tree_is_not_read_is_refused_everywhere() {
+        let mut cfg = releases_q();
+        settle(&mut cfg);
+        assert!(cfg.nodes.iter().all(|node| node.source_reads.is_empty()));
+        if crate::clang_command().is_err() {
+            return;
+        }
+        let _scope = crate::typed_access_path::enter_source(
+            "int other(void) { return 0; }",
+            crate::legacy_c::CCompilerDialect::C11,
+            Some(&crate::legacy_c::LegacyCertificateRequest {
+                include_paths: Vec::new(),
+                definitions: Vec::new(),
+                preprocessor_options: Vec::new(),
+                input: Default::default(),
+            }),
+        );
+        settle(&mut cfg);
+        for node in &cfg.nodes {
+            assert_eq!(node.source_reads[0].peers, ["q"]);
+            assert!(node.source_reads[0].after_own_release);
+        }
+    }
+}

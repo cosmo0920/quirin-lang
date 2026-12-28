@@ -21,5 +21,11 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.Vectors.MayAliasVectors.pointed_vectors_count
 #print axioms QCore.Vectors.MayAliasVectors.related_vectors_hold
 #print axioms QCore.Vectors.MayAliasVectors.related_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.source_read_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.source_read_vectors_count
 #print axioms QCore.MayAlias.every_dereference_is_refused_as_the_arrow
 #print axioms QCore.MayAlias.the_arrow_reading_missed_an_element
+#print axioms QCore.MayAlias.classes_of_one_object_are_related
+#print axioms QCore.MayAlias.a_nameless_read_of_a_released_object_is_refused
+#print axioms QCore.MayAlias.a_source_read_of_another_record_is_not_refused
+#print axioms QCore.MayAlias.no_release_refuses_no_source_read

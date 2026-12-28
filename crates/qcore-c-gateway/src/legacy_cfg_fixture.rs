@@ -39,6 +39,7 @@ impl LegacyCfgNode {
         Self {
             lookup: None,
             lookup_read: None,
+            source_reads: Vec::new(),
             instruction,
             successors,
             line,

@@ -1234,6 +1234,7 @@ fn insert_before(cfg: &mut LegacyCfg, id: usize, instruction: LegacyInstruction,
     cfg.nodes.push(LegacyCfgNode {
         lookup: None,
         lookup_read: None,
+        source_reads: Vec::new(),
         instruction,
         successors: vec![id],
         line,

@@ -5210,6 +5210,14 @@ pub(super) fn transfer_base(
     // neither discharge applies. Reported before the instruction's own effects,
     // which still apply unchanged: this can only add an `UnknownAlias`, never
     // suppress a leak or a double release.
+    super::source_record_reads::require(
+        function,
+        node,
+        &state,
+        &context.caller_sites,
+        alias,
+        diagnostics,
+    );
     match &node.instruction {
         LegacyInstruction::ContractCall { alias_reads, .. } => require_unaliased_reads(
             function,

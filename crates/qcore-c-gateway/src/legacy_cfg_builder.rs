@@ -726,6 +726,7 @@ impl CfgBuilder {
         self.nodes.push(LegacyCfgNode {
             lookup: None,
             lookup_read: None,
+            source_reads: Vec::new(),
             instruction,
             successors,
             line,

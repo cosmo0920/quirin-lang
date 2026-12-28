@@ -1146,6 +1146,7 @@ pub(crate) fn verify_mentions(cfg: &mut LegacyCfg, mentions: &BodyMentions) {
     cfg.nodes.push(LegacyCfgNode {
         lookup: None,
         lookup_read: None,
+        source_reads: Vec::new(),
         instruction: LegacyInstruction::Unknown {
             description,
             writes: RefusedWrites::Unbounded,

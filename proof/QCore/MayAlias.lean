@@ -890,4 +890,107 @@ theorem the_arrow_reading_missed_an_element :
     (Step.element == .arrow) = false ∧ carries .element true = true := by
   decide
 
+/-! ## Record reads that start from no parameter or local
+
+Cards **MAY-ALIAS-FILE-SCOPE-NAME** and **MAY-ALIAS-LOADED-POINTER**. Rust
+`legacy_source_record_reads` and `may_alias::source_read_obliges`, shared vectors
+`tests/vectors/record_access_obligation.vectors.json`. That Clang's tree gives
+each read, its record and its place among the releases is a review premise
+(trust boundary 28). -/
+
+/-- Where a name is declared. -/
+inductive Scope where
+  | own
+  | file
+  deriving DecidableEq, Repr
+
+/-- What a record is read through: a name of the body, a file-scope name, a
+    name of the body that only loads the pointer or is viewed as another
+    record, and a pointer that has no name. -/
+inductive Through where
+  | own
+  | file
+  | toLoad
+  | loaded
+  deriving DecidableEq, Repr
+
+/-- Whether a release through a name of `peer` can leave the read unresolved
+    here. Two names of the body are the typed rules' own question. -/
+def sourceReadObliges : Through → Scope → Bool
+  -- MAY-ALIAS-FILE-SCOPE-NAME
+  | .file, _ => false
+  | .own, .file => false
+  | .toLoad, .file => false
+
+  | .own, .own => false
+
+  -- MAY-ALIAS-LOADED-POINTER
+  | .toLoad, .own => false
+  | .loaded, _ => false
+
+/-- One record read of the source. -/
+structure SourceRead where
+  through : Through
+  pointee : Pointed
+  /-- The parameter or local it is read through, if any. -/
+  name : Option Name
+  /-- It is read at that name's own value, and its peers are names of the body. -/
+  comparable : Bool
+
+/-- Whether releasing `x` can compromise the read. -/
+def sourcePeer (c : Classes) (scope : Name → Scope) (r : SourceRead) (x : Name) : Bool :=
+  sourceReadObliges r.through (scope x) && (c.pointed x).any (related r.pointee)
+
+/-- Whether the read is refused here. -/
+def refusesSource (c : Classes) (scope : Name → Scope) (s : State) (r : SourceRead) : Bool :=
+  !(r.name.elim false (dischargedByProvenance s))
+    && s.released.any (fun x => sourcePeer c scope r x
+      && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x)))
+
+/-- A class names the record `t`, or does not say which record it is. -/
+def Pointed.mayBe : Pointed → Tag → Prop
+  | .record u, t => u = t
+  | .unread, _ => True
+
+theorem classes_of_one_object_are_related {a b : Pointed} {t : Tag}
+    (ha : a.mayBe t) (hb : b.mayBe t) : related a b = true := by
+  cases a <;> cases b <;> simp_all [Pointed.mayBe, related]
+
+/-- **Fail-closed**: a read with no name of the body has no discharge. When a
+    released name and the read may point to one object, of record `t`, the read
+    is refused. -/
+theorem a_nameless_read_of_a_released_object_is_refused {c : Classes} {scope : Name → Scope}
+    {s : State} {r : SourceRead} {x : Name} {p : Pointed} {t : Tag}
+    (hname : r.name = none) (hobliges : sourceReadObliges r.through (scope x) = true)
+    (hreleased : x ∈ s.released) (hx : p ∈ c.pointed x)
+    (hp : p.mayBe t) (hr : r.pointee.mayBe t) : refusesSource c scope s r = true := by
+  have hany : (c.pointed x).any (related r.pointee) = true :=
+    List.any_eq_true.mpr ⟨p, hx, classes_of_one_object_are_related hr hp⟩
+  have hall : s.released.any (fun x => sourcePeer c scope r x) = true :=
+    List.any_eq_true.mpr ⟨x, hreleased, by simp [sourcePeer, hobliges, hany]⟩
+  simpa [refusesSource, hname] using hall
+
+/-- Another record is never refused. -/
+theorem a_source_read_of_another_record_is_not_refused {c : Classes} {scope : Name → Scope}
+    {s : State} {r : SourceRead} {t : Tag} (hr : r.pointee = .record t)
+    (h : ∀ x ∈ s.released, ∀ p ∈ c.pointed x, ∃ u, p = .record u ∧ t ≠ u) :
+    refusesSource c scope s r = false := by
+  have hnone : ∀ x ∈ s.released, (c.pointed x).any (related r.pointee) = false := by
+    intro x hx
+    rw [List.any_eq_false]
+    intro p hp
+    obtain ⟨u, rfl, hne⟩ := h x hx p hp
+    simp [hr, related, hne]
+  have : s.released.any (fun x => sourcePeer c scope r x
+      && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x))) = false := by
+    rw [List.any_eq_false]
+    intro x hx
+    simp [sourcePeer, hnone x hx]
+  rw [refusesSource, this, Bool.and_false]
+
+/-- With no release on the path nothing is refused. -/
+theorem no_release_refuses_no_source_read (c : Classes) (scope : Name → Scope) (s : State)
+    (r : SourceRead) (h : s.released = []) : refusesSource c scope s r = false := by
+  simp [refusesSource, h]
+
 end QCore.MayAlias

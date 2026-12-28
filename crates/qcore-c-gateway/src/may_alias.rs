@@ -120,9 +120,6 @@
 //!   `void *`, multi-star (`C02-P-ALIAS-UNTYPED`). A definite
 //!   alias between two such names is *not* related either: the definite-alias
 //!   kind refines the peer relation, it never widens it;
-//! * a file-scope name, which is no parameter or local, and a pointer loaded
-//!   in the same expression, `h->m->n` (`MAY-ALIAS-FILE-SCOPE-NAME`,
-//!   `MAY-ALIAS-LOADED-POINTER`): both are soundness gaps of either spelling;
 //! * **consuming** an argument, as opposed to releasing it
 //!   (`C02-P-ALIAS-CONSUME`);
 //! * scalar pointers: two `int *` have no record class, so a read of `*p`
@@ -132,6 +129,15 @@
 //!   branch condition, an `Out` slot address (`C02-P-ALIAS-USES`).
 //!
 //! Each is a *retained* pre-existing answer, never a new admission.
+//!
+//! ## Reads that start from no name of the body
+//!
+//! A file-scope name has no class here, and a pointer loaded in the same
+//! expression (`h->m->n`) has no name. `legacy_source_record_reads` finds those
+//! reads in Clang's tree and relates them by [`source_read_obliges`].
+//!
+//! * a file-scope name: found, and not yet related (`MAY-ALIAS-FILE-SCOPE-NAME`);
+//! * a loaded pointer: found, and not yet related (`MAY-ALIAS-LOADED-POINTER`).
 
 use std::collections::BTreeSet;
 
@@ -148,6 +154,48 @@ pub(crate) fn carries_obligation(step: &str, record_pointer: bool) -> bool {
         "->" => true,
         "*" | "[]" => record_pointer,
         _ => false,
+    }
+}
+
+/// Where a name is declared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NameScope {
+    /// A parameter or local of the body.
+    Own,
+    File,
+}
+
+/// What a record is read through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReadThrough {
+    Name(NameScope),
+    /// A name of the body, read only to load the pointer of another read
+    /// (`h` in `h->m->n`) or viewed as another record. The typed rules relate
+    /// no such read.
+    NameToLoad,
+    /// A pointer read from memory, returned by a call or computed.
+    Loaded,
+}
+
+/// Cards **MAY-ALIAS-FILE-SCOPE-NAME** and **MAY-ALIAS-LOADED-POINTER**,
+/// `QCore.MayAlias.sourceReadObliges`: whether the reader of Clang's tree
+/// (`legacy_source_record_reads`) relates a record read to a release through a
+/// name of `peer`, when the two may be one record. Two names of the body are
+/// the typed rules' own question ([`MayAliasClasses::peers`]).
+pub(crate) fn source_read_obliges(read: ReadThrough, peer: NameScope) -> bool {
+    use NameScope::{File, Own};
+    use ReadThrough::{Loaded, Name, NameToLoad};
+    match (read, peer) {
+        // The follow-up MAY-ALIAS-FILE-SCOPE-NAME: either name is declared at
+        // file scope.
+        (Name(File), _) | (Name(Own) | NameToLoad, File) => false,
+
+        // Two names of the body, which the typed rules relate.
+        (Name(Own), Own) => false,
+
+        // The follow-up MAY-ALIAS-LOADED-POINTER: the pointer has no name, or
+        // the typed rules do not ask about the name.
+        (NameToLoad, Own) | (Loaded, _) => false,
     }
 }
 
@@ -353,6 +401,23 @@ mod tests {
         harness.assert_table(
             "related",
             |row| related(&class(row.str("one")), &class(row.str("other"))),
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        let scope = |text: &str| match text {
+            "own" => NameScope::Own,
+            "file" => NameScope::File,
+            other => panic!("unknown scope `{other}`"),
+        };
+        harness.assert_table(
+            "source_read",
+            |row| {
+                let read = match row.str("through") {
+                    "toLoad" => ReadThrough::NameToLoad,
+                    "loaded" => ReadThrough::Loaded,
+                    name => ReadThrough::Name(scope(name)),
+                };
+                source_read_obliges(read, scope(row.str("peer")))
+            },
             crate::decision_vectors::VectorRow::expected_bool,
         );
         harness.finish();
