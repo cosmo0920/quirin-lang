@@ -217,6 +217,7 @@ import QCore.CtLegacyCRefusalCompleteness
 import QCore.CtMutexGuardProofs
 import QCore.CtReasons
 import QCore.CtTaskRefusals
+import QCore.CustodyFpClassifier
 import QCore.CustodyFreeCopy
 import QCore.CustodySummary
 import QCore.CustodyTrait

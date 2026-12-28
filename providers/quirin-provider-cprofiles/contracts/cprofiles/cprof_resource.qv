@@ -39,6 +39,7 @@ extern fn cprof_resource_profiles_add(context: ptr<mut, u8>,
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(context);
-    ensures normal resource_consumed(resource_profiles, nonnull);
+    ensures normal resource_on_return(eq, 0, resource_consumed(resource_profiles, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(resource_profiles));
     ensures normal resource_return_none();
 };

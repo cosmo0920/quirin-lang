@@ -167,6 +167,7 @@ fn a_refused_release_records_its_marks() {
         &mut state,
         &before,
         Some(&BTreeSet::from([2])),
+        false,
         [refusal()].iter(),
     );
     assert_eq!(state.refused_release_sites, BTreeSet::from([1, 2]));
@@ -176,7 +177,24 @@ fn a_refused_release_records_its_marks() {
         &mut clean,
         &BTreeSet::from([2]),
         Some(&BTreeSet::from([2])),
+        false,
         std::iter::empty(),
     );
     assert!(clean.refused_release_sites.is_empty());
+
+    // When the released pointer is unknown (`pointer_unknown = true`), every
+    // live site already marked in `unresolved_effect_sites` is recorded in
+    // `refused_release_sites` even if `targets` is empty/None.
+    let mut unknown_rel = AbstractState::default();
+    unknown_rel.resources.insert(7, super::super::LIVE);
+    unknown_rel.unresolved_effect_sites.insert(7);
+    let already_marked = BTreeSet::from([7]);
+    record_refused_release(
+        &mut unknown_rel,
+        &already_marked,
+        None,
+        true,
+        [refusal()].iter(),
+    );
+    assert!(unknown_rel.refused_release_sites.contains(&7));
 }

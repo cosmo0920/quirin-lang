@@ -1162,7 +1162,6 @@
       "cprofiles/cprof_mapping.qv",
       "cprofiles/cprof_mpack_utils.qv",
       "cprofiles/cprof_profile.qv",
-      "cprofiles/cprof_resource.qv",
       "cprofiles/cprof_resource_profiles.qv",
       "cprofiles/cprof_sample.qv",
       "cprofiles/cprofiles.qv"
@@ -1740,37 +1739,6 @@
         "i32"
       ],
       "result": "usize",
-      "variadic": false
-    },
-    {
-      "arity": 1,
-      "function": "cprof_resource_create",
-      "module": "cprofiles/cprof_resource.qv",
-      "parameters": [
-        "ptr<mut, u8>"
-      ],
-      "result": "ptr<mut, u8>",
-      "variadic": false
-    },
-    {
-      "arity": 1,
-      "function": "cprof_resource_destroy",
-      "module": "cprofiles/cprof_resource.qv",
-      "parameters": [
-        "ptr<mut, u8>"
-      ],
-      "result": "unit",
-      "variadic": false
-    },
-    {
-      "arity": 2,
-      "function": "cprof_resource_profiles_add",
-      "module": "cprofiles/cprof_resource.qv",
-      "parameters": [
-        "ptr<mut, u8>",
-        "ptr<mut, u8>"
-      ],
-      "result": "i32",
       "variadic": false
     },
     {

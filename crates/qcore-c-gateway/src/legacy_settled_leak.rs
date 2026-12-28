@@ -100,6 +100,7 @@ pub(super) fn record_refused_release<'a>(
     state: &mut AbstractState,
     marked: &BTreeSet<usize>,
     targets: Option<&BTreeSet<usize>>,
+    pointer_unknown: bool,
     reported: impl Iterator<Item = &'a LegacyDiagnostic>,
 ) {
     let fresh = state
@@ -112,6 +113,13 @@ pub(super) fn record_refused_release<'a>(
         .into_iter()
         .any(|diagnostic| super::verdict::diagnostic_verdict(&diagnostic.kind) == UNKNOWN);
     if refused {
+        if pointer_unknown {
+            for &site in state.resources.keys() {
+                if state.unresolved_effect_sites.contains(&site) {
+                    state.refused_release_sites.insert(site);
+                }
+            }
+        }
         for site in targets.into_iter().flatten() {
             if state.unresolved_effect_sites.contains(site) {
                 state.refused_release_sites.insert(*site);

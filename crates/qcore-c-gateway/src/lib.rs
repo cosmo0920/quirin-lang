@@ -313,6 +313,7 @@ pub mod thread_entry_census;
 pub mod thread_local_read;
 // Card AG2-UNRESOLVED-ALIAS (rule 62): copy sources that carry no resource
 // identity (literals, enumerators, read-only copies of unbound formals).
+pub mod custody_fp_classifier;
 pub mod custody_free_copy;
 // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rules 10e and 38c):
 // the writes of a declared member, whatever spells their base.

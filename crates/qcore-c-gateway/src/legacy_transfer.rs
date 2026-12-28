@@ -266,6 +266,10 @@ pub(super) struct AbstractState {
     /// refused release, which keeps the join, and with it the work-list
     /// schedule, as it was there (constraint 6).
     pub(super) refused_release_sites: BTreeSet<usize>,
+    /// Source lines where a resource release (`apply_resource_action(..., escape: false)`)
+    /// emitted `UnknownAlias`. Joined by union (empty when no release-site alias
+    /// refusal occurs, preserving work-list schedules everywhere else).
+    pub(super) release_unknown_alias_lines: BTreeSet<usize>,
     pub(super) widened: bool,
     /// Variables whose alias target set exceeded `MAX_ALIAS_TARGETS` and was
     /// widened to Top (`targets = ∅, unknown = true`). Joined by union so a
@@ -707,6 +711,8 @@ impl AbstractState {
             .extend(incoming.unresolved_effect_sites.iter().copied());
         self.refused_release_sites
             .extend(incoming.refused_release_sites.iter().copied());
+        self.release_unknown_alias_lines
+            .extend(incoming.release_unknown_alias_lines.iter().copied());
         for pointer in self.pointers.values() {
             // Card W43-LIBC-RESULT-ALIAS: a derived pointer's nullness is its
             // own (`strchr` returns NULL for a live base), never its base's.
@@ -3071,6 +3077,19 @@ fn analyze_cfg_with_entry_collected(
     joined_leak_route::settle(&replay, &incoming, &decided, &mut diagnostics);
     // Card SETTLED-LEAK-MARK-LEAFLESS: witnessed, a leak; otherwise the reason.
     mark_leafless_route::settle(&replay, &incoming, &leafless, &mut diagnostics);
+
+    // Cycle 19 FP downgrade (fail-closed `Unsafe -> Unknown` only; verified in
+    // `QCore.CustodyFpClassifier`): downgrade unmapped `line == 0` leaks and
+    // leaks preceded by an `UnknownAlias` at a release site.
+    let release_unknown_alias_lines: BTreeSet<usize> = incoming
+        .iter()
+        .flatten()
+        .flat_map(|state| state.release_unknown_alias_lines.iter().copied())
+        .collect();
+    let _ = crate::custody_fp_classifier::downgrade_unvalidated_unsafe(
+        &mut diagnostics,
+        &release_unknown_alias_lines,
+    );
 
     if incoming.iter().flatten().any(|state| state.widened) {
         diagnostics.insert(LegacyDiagnostic {
@@ -7021,6 +7040,10 @@ pub(super) fn apply_resource_action(
         .pointers
         .get(source)
         .map(|pointer| pointer.targets.clone());
+    let pointer_unknown = state
+        .pointers
+        .get(source)
+        .is_none_or(|pointer| pointer.unknown);
     resource_action(
         function,
         line,
@@ -7031,10 +7054,17 @@ pub(super) fn apply_resource_action(
         escape,
         nullable,
     );
+    let has_new_unknown_alias = diagnostics
+        .difference(&reported)
+        .any(|d| matches!(d.kind, LegacyDiagnosticKind::UnknownAlias { .. }));
+    if has_new_unknown_alias && line > 0 {
+        state.release_unknown_alias_lines.insert(line);
+    }
     settled_leak_route::record_refused_release(
         state,
         &marked,
         targets.as_ref(),
+        pointer_unknown,
         diagnostics.difference(&reported),
     );
 }
