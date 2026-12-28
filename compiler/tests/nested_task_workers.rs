@@ -1450,8 +1450,8 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
                 matches(&module, &run_text(&text, None, flags), vec![]);
             }
         }
-        // Only CT03 carries the claim.
-        assert_eq!(plain, 8);
+        // Only CT01 and CT03 carry the claim.
+        assert_eq!(plain, 7);
     }
 
     #[test]

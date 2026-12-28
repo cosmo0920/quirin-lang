@@ -107,8 +107,15 @@ const COMPILE_FLAGS: [&str; 7] = [
 // in this same change, and the `is_reference_order` and refusal-code
 // assertions are untouched. The record is
 // `docs/reports/write-lend-tasks/README.md` §6.
-const ROUND_TRIP_C_DIGEST: &str = "bfa572914cb96413";
-const CONCURRENT_C_DIGEST: &str = "9cbe67a70a420d52";
+//
+// Deliberate pin update (card `CONF-LIFETIME-SOURCE-SHAPES`, 2026-12-28), the
+// sixth move: both programs move a Buffer into a worker, which now carries the
+// generation-liveness claim, and a module with that claim is emitted with every
+// Buffer use named by its handle. Neither program's printed bytes moved; the
+// relation below ran again on Linux. The record is
+// `docs/reports/conf-lifetime-moved-buffers/README.md`.
+const ROUND_TRIP_C_DIGEST: &str = "47863fb261c12ed5";
+const CONCURRENT_C_DIGEST: &str = "4979b4bf9c3f2f75";
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 

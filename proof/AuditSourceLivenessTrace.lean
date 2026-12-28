@@ -20,6 +20,7 @@ import QCore.Vectors.SourceLivenessTraceVectors
 -- Lean checker model; the Rust route is bound to that lowering by
 -- `source_liveness_trace.vectors.json`, and nothing here is about the emitted C.
 #print axioms QCore.SourceLivenessTrace.path_sound_iff_admitted
+#print axioms QCore.SourceLivenessTrace.path_is_plain
 #print axioms QCore.SourceLivenessTrace.accepted_program_is_admitted
 #print axioms QCore.SourceLivenessTrace.accepted_program_is_certified
 #print axioms QCore.SourceLivenessTrace.accepted_program_has_no_use_after_destroy

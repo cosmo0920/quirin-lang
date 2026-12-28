@@ -22,9 +22,11 @@
 //! nothing checked that they did. This test reads both files as text (so it
 //! runs on every host, Windows `cfg` notwithstanding) and compares the pins.
 //!
-//! The Windows native row now passes with the fifth-move pair
-//! (`bfa572914cb96413` / `9cbe67a70a420d52`). This comparison runs in the
-//! ordinary gate on every host, so future drift fails without a Windows run.
+//! The Windows native row passed with the fifth-move pair
+//! (`bfa572914cb96413` / `9cbe67a70a420d52`). The sixth move
+//! (`47863fb261c12ed5` / `4979b4bf9c3f2f75`) was measured on Linux and awaits
+//! CI's Windows run. This comparison runs in the ordinary gate on every host,
+//! so future drift fails without a Windows run.
 
 const LINUX_FILE: &str = include_str!("f02_trace_relation.rs");
 const WINDOWS_FILE: &str = include_str!("windows_threads.rs");

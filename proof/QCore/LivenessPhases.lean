@@ -28,9 +28,11 @@ vectors tied the two.
 `program` is the phase lowering, event for event. `state` is what
 `QCore.Concurrency.check` is given for it: the lifetime events, whether each
 access is authorized by the fixed shares, and whether two accesses conflict.
-`admitted_program_is_certified` proves, for every fact list, that a list
-`decideFacts` admits passes that check, and `admitted_iff_certified` that,
-inside the structural windows, no other list does. -/
+`admitted_program_is_certified` proves, for every fact list that moves no
+generation into a worker (`Plain`), that a list `decideFacts` admits passes that
+check, and `admitted_iff_certified` that, inside the structural windows, no
+other list does. The phases of a moved generation are tied to the model by the
+decision vectors only. -/
 
 namespace QCore.LivenessPhases
 
@@ -70,7 +72,9 @@ inductive Move where
   | destroy (task phase : Nat)
   deriving DecidableEq, Repr
 
-/-- The next phases, the events of one fact, and the shares it adds. -/
+/-- The next phases, the events of one fact, and the shares it adds. The phases
+of a generation moved into a worker are not lowered here: every theorem below
+that speaks of `program` asks for a `Plain` list, or for a monitored one. -/
 def Phases.step (p : Phases) : Fact → Phases × List Move × List (Nat × Nat)
   | .create g => (p.put g ⟨g, false, false⟩, [], [(g, 0)])
   | .spawn c => (p, [.spawn c], [])
@@ -92,6 +96,7 @@ def Phases.step (p : Phases) : Fact → Phases × List Move × List (Nat × Nat)
   | .giveBack _ g => (p, [.access 0 (p.current g).id false], [])
   | .access t g => (p, [.access t ((p.reader t g).getD (p.current g).id) false], [])
   | .destroy t g => (p, [.destroy t (p.current g).id], [])
+  | .move _ _ | .workerWrite _ _ | .moveBack _ _ => (p, [], [])
 
 def Phases.lower (p : Phases) : List Fact → List Move × List (Nat × Nat)
   | [] => ([], [])
@@ -243,6 +248,9 @@ private theorem inv_step {top : Nat} {past : List (Nat × Nat)} {p : Phases} {d 
     rootReads, root, lentSpawned, joinedSpawned, seen, wrote, joins, distinct,
     deadMade, lentMade⟩ := inv
   cases f
+  case move => cases guarded
+  case workerWrite => cases guarded
+  case moveBack => cases guarded
   case spawn c =>
     simp only [scanStep, Except.ok.injEq] at scanned
     simp only [bury] at buried
@@ -467,6 +475,9 @@ private theorem shut_step {top : Nat} {p : Phases} {d d' : Mon} {f : Fact} {i : 
   obtain ⟨behind, first, dirty⟩ := shut
   cases f <;> simp only [scanStep] at scanned <;> simp only [bury] at buried <;>
     simp only [Phases.step]
+  case move => cases guarded
+  case workerWrite => cases guarded
+  case moveBack => cases guarded
   case create g =>
     split at scanned
     · cases scanned
@@ -666,6 +677,9 @@ private theorem life_step {top : Nat} {past S : List (Nat × Nat)} {p : Phases} 
   have next : ∀ i ∈ gone, i ≠ p.last + 1 := fun i h => by
     have := (inv.bound i 0 (inv.gonePast i h)).1; omega
   cases f <;> simp only [scanStep] at scanned <;> simp only [bury] at buried
+  case move => cases guarded
+  case workerWrite => cases guarded
+  case moveBack => cases guarded
   case create g =>
     split at scanned
     · cases scanned
@@ -1001,12 +1015,12 @@ private theorem sim_start (facts : List Fact) :
 phases included: its accesses are authorized by shares fixed for the whole
 program, no two of them conflict unordered, every task is joined, every phase is
 destroyed once and only when quiescent, and `Lifetime.run` takes every event. -/
-theorem admitted_program_is_certified {facts : List Fact}
+theorem admitted_program_is_certified {facts : List Fact} (plain : Plain facts)
     (ok : decideFacts facts = .admitted) :
     ∃ certificate, check (program facts).state = some certificate ∧
       certificate.checked = (program facts).state ∧
       certificate.premises = [.initialAuthorityAndUniqueLifetimeIds] := by
-  have monitored' := (monitored_iff_admitted facts).mpr ok
+  have monitored' := (monitored_iff_admitted plain).mpr ok
   simp only [monitored] at monitored'
   split at monitored'
   · cases monitored'
@@ -1067,7 +1081,8 @@ private theorem aged_step {top : Nat} {past : List (Nat × Nat)} {p : Phases} {d
   cases f <;> simp only [scanStep] at scanned
   all_goals repeat' split at scanned
   all_goals cases scanned
-  all_goals simp only [Mon.guard, decide_eq_true_eq, Bool.and_eq_true, back_iff] at guarded
+  all_goals simp only [Mon.guard, Bool.false_eq_true, decide_eq_true_eq, Bool.and_eq_true,
+    back_iff] at guarded
   all_goals simp only [Phases.step]
   all_goals try split
   all_goals simp only [ended, bury, Phases.advance, Phases.put, Phases.serve]
@@ -1078,7 +1093,7 @@ private theorem guard_of_life {top : Nat} {past S : List (Nat × Nat)} {p : Phas
     {gone : List Nat} {r : Replay} {f : Fact} {life life' : Lifetime.State} {s : Scan}
     (inv : Inv top past p d gone r) (aged : Aged p d gone) (sim : Sim S d gone life) (sub : ∀ x ∈ past, x ∈ S)
     (scanned : scanStep d.scan f = .ok s)
-    (share : ∀ t g, f = .access t g → t = 0 ∨ (g, t) ∈ d.scan.lent)
+    (share : ∀ t g, f = .access t g → t = 0 ∨ (g, t) ∈ d.scan.lent) (plain : Plain [f])
     (ran : Lifetime.run life (r.events (p.step f).2.1) = some life') : d.guard f = true := by
   have live {t i : Nat} {rest : List Lifetime.Event}
       (ok : Lifetime.run life (.access t i :: rest) = some life') :
@@ -1111,7 +1126,9 @@ private theorem guard_of_life {top : Nat} {past S : List (Nat × Nat)} {p : Phas
       rcases quiet b (sub _ held) with rfl | h
       · exact absurd (inv.lentSpawned g 0 lent) inv.root
       · exact h
-  cases f <;> simp only [Mon.guard, decide_eq_true_eq, Bool.and_eq_true, back_iff]
+  replace plain := plain f (by simp)
+  cases f <;> simp only at plain <;>
+    simp only [Mon.guard, decide_eq_true_eq, Bool.and_eq_true, back_iff]
   case spawn c =>
     simp only [Phases.step, Replay.events, Replay.event, Lifetime.run, Lifetime.step] at ran
     split at ran
@@ -1188,6 +1205,9 @@ private theorem sim_follows {S : List (Nat × Nat)} {d d' : Mon} {f : Fact} {p :
   simp only at scanned buried
   subst buried
   cases f <;> simp only [scanStep] at scanned
+  case move => cases guarded
+  case workerWrite => cases guarded
+  case moveBack => cases guarded
   all_goals simp only [Phases.step] at ran ⊢
   all_goals repeat' split at scanned
   all_goals cases scanned
@@ -1207,20 +1227,20 @@ private theorem replay_back {top : Nat} {S : List (Nat × Nat)} (facts : List Fa
       Sim S d gone life →
       S = past ++ (p.lower facts).2 →
       Lifetime.run life (r.events (p.lower facts).1) = some final →
-      scan d.scan facts = .ok s →
+      scan d.scan facts = .ok s → Plain facts →
       (∀ t g, .access t g ∈ facts → t = 0 ∨ (g, t) ∈ d.scan.lent ∨ .lend t g ∈ facts) →
       (∀ g, .create g ∈ facts → g ≤ top) →
       ∃ last p' gone' r', d.run facts = some last ∧ Sim S last gone' final ∧
         Inv top S p' last gone' r' := by
   induction facts with
   | nil =>
-    intro past p d gone r life final s inv _ sim all ran _ _ _
+    intro past p d gone r life final s inv _ sim all ran _ _ _ _
     simp only [Phases.lower, List.append_nil] at all
     subst all
     cases ran
     exact ⟨d, p, gone, r, rfl, sim, inv⟩
   | cons f rest ih =>
-    intro past p d gone r life final s inv aged sim all ran scanned shares low
+    intro past p d gone r life final s inv aged sim all ran scanned plain shares low
     simp only [Phases.lower, events_append, life_append] at ran
     cases here : Lifetime.run life (r.events (p.step f).2.1) with
     | none => simp [here] at ran
@@ -1244,13 +1264,15 @@ private theorem replay_back {top : Nat} {S : List (Nat × Nat)} (facts : List Fa
             split at one <;> cases one
             simp
       have guarded := guard_of_life inv aged sim
-        (fun x h => by rw [all]; exact List.mem_append_left _ h) one share here
+        (fun x h => by rw [all]; exact List.mem_append_left _ h) one share
+        (fun g h => plain g (by simp_all)) here
       have stepped : d.step f = some ⟨s', bury d.dead f⟩ := by simp [Mon.step, one, guarded]
       have inv' := inv_step inv stepped fun g h => low g (by simp [h])
       have sim' := sim_follows sim stepped here
       simp only [Phases.lower] at all
       rw [← List.append_assoc] at all
-      obtain ⟨last, p', gone', r', done, simEnd, invEnd⟩ := ih inv' (aged_step inv aged stepped) sim' all ran scanned (by
+      obtain ⟨last, p', gone', r', done, simEnd, invEnd⟩ := ih inv' (aged_step inv aged stepped) sim' all ran scanned
+        (fun f h => plain f (List.mem_cons_of_mem _ h)) (by
           intro t g member
           have now : scan d.scan [f] = .ok s' := by simp [scan, one]
           rcases shares t g (List.mem_cons_of_mem _ member) with h | h | h
@@ -1263,18 +1285,18 @@ private theorem replay_back {top : Nat} {S : List (Nat × Nat)} (facts : List Fa
       exact ⟨last, p', gone', r', by simp [Mon.run, stepped, done], simEnd, invEnd⟩
 
 /-- **What `decideFacts` admits is exactly what the phase program passes**, for
-every fact list inside the windows whose reads were lent. This is the Rust
+every plain fact list inside the windows whose reads were lent. This is the Rust
 decision, `check_windows` and then `check_concurrent` on the phases with every
 phase destroyed, against the model's one resource per generation. A read by a
 task that was lent nothing is `authorized`'s to refuse here; the Rust checker
 refuses it for want of a share. -/
-theorem admitted_iff_certified (facts : List Fact) :
+theorem admitted_iff_certified {facts : List Fact} (plain : Plain facts) :
     decideFacts facts = .admitted ↔ (∃ s, scan {} facts = .ok s) ∧ authorized facts = true ∧
       (check (program facts).state).isSome = true := by
   constructor
   · intro ok
     obtain ⟨scanned, allowed, _⟩ := admitted_facts ok
-    obtain ⟨c, checked, _⟩ := admitted_program_is_certified ok
+    obtain ⟨c, checked, _⟩ := admitted_program_is_certified plain ok
     exact ⟨scanned, allowed, by simp [checked]⟩
   · rintro ⟨⟨s, scanned⟩, allowed, checked⟩
     have valid : (program facts).state.Valid := by
@@ -1290,14 +1312,15 @@ theorem admitted_iff_certified (facts : List Fact) :
     rename_i final ran
     obtain ⟨last, p', gone, r', done, sim, inv⟩ := replay_back facts
       (inv_start (ceiling facts)) (by constructor <;> simp [Phases.start, Live])
-      (sim_start facts) (by simp [program]) ran scanned (by
+      (sim_start facts) (by simp [program]) ran scanned plain (by
         intro t g member
         have held := List.all_eq_true.mp allowed _ member
         simp only [decide_eq_true_eq] at held
-        rcases mem_holders.mp held with h | h
-        · exact .inl h.1
-        · exact .inr (.inr h)) fun g h => below_ceiling h
-    refine (monitored_iff_admitted facts).mp ?_
+        rcases held with h | h | h
+        · exact .inl h
+        · exact .inr (.inr (mem_holders.mp h))
+        · exact (plain _ h).elim) fun g h => below_ceiling h
+    refine (monitored_iff_admitted plain).mp ?_
     simp only [monitored, done, Mon.closed, Bool.and_eq_true, List.all_eq_true,
       decide_eq_true_eq]
     have seen := run_scans done
@@ -1317,9 +1340,10 @@ theorem admitted_iff_certified (facts : List Fact) :
         cases held
 
 /-- The lifetime half on its own: the phase events of an admitted list replay. -/
-theorem admitted_program_replays {facts : List Fact} (ok : decideFacts facts = .admitted) :
+theorem admitted_program_replays {facts : List Fact} (plain : Plain facts)
+    (ok : decideFacts facts = .admitted) :
     (Lifetime.run (program facts).initial (program facts).events).isSome = true := by
-  obtain ⟨_, checked, _⟩ := admitted_program_is_certified ok
+  obtain ⟨_, checked, _⟩ := admitted_program_is_certified plain ok
   exact accepted_lifetimes_replay checked
 
 /-- The converse is false: `check` alone does not imply `decideFacts`. Here a
