@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1199
+  "named_followups": 1201
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -16107,13 +16107,6 @@
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
   },
   {
-   "id": "PARALLEL-RACE-UNREAD-PLAIN-USES",
-   "title": "The race extractor records no access for four plain uses of a shared member",
-   "why": "SOUNDNESS of c.parallel.race.v1. In a worker that holds no lock each of these leaves the report Safe (measured with quirin-audit parallel-races): `if (y && ctx->count)`, `ctx->buf[0] = 1`, `*(&ctx->count) = 1`, and `int *u = &ctx->count; *u = 1`. No base is unread in them, so UNREAD-MEMBER-SPELLINGS does not reach them. DISCHARGE: every selection of a shared root is recorded as a read, a write or unread, and a kept address of a shared member is unread.",
-   "source": "docs/reports/unread-member-spellings/README.md",
-   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
-  },
-  {
    "id": "PARALLEL-RACE-UNREAD-BASE-PRECISION",
    "title": "A chain or element base in a worker refuses the race report even where a lock is held",
    "why": "PRECISION. On Fluent Bit 1a9b0d532 the compile-database route goes from 5 to 104 diagnostics: 99 functions gain one Unknown for `p->a->f`, `p->a[i].f` or a cast base. Both reports were already provisional Unsafe, so no report verdict moves. DISCHARGE: the extractor resolves a chain to an object path and compares held locks on it.",
@@ -16195,6 +16188,27 @@
    "why": "Row R03. QCore.SourceMutexTrace covers payloads, mutexes, lock ranks, facts, ranked nested sections and leaf workers. It leaves out protected TYPE, wait, grow, nested workers, guard-local children and a scope-level name bound twice. DISCHARGE: add wait first, then grow against stepGrowProtection (the model ends every fact of the guard at a growth, the checker only the overlapping ones, so the rule must say which facts end), then nested workers and guard-local children against stepGuardLocalJoin; keep lowered_trace_runs_exactly_when_accepted over the wider fragment, and extend the vectors with a mutation caught.",
    "source": "docs/reports/mutex-source-trace-nested-forms/README.md",
    "recorded_by": "MUTEX-SOURCE-TRACE-NESTED-FORMS"
+  },
+  {
+   "id": "PARALLEL-RACE-ARRAY-MEMBER-DECAY",
+   "title": "An array member used as a value is recorded as a read",
+   "why": "SOUNDNESS of c.parallel.race.v1, measured. In a worker without a lock `memcpy(ctx->buf, x, 4)` and `int *q = ctx->buf; q[0] = 1` beside a spawner that reads `ctx->buf[0]` leave the report Safe when `buf` is an array: its value is the address of shared storage, and the extractor does not read member types. DISCHARGE: the member's declared type is looked up; an array member used as a value is a kept or passed address, and a member whose type is not read is refused.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md",
+   "recorded_by": "PARALLEL-RACE-UNREAD-PLAIN-USES"
+  },
+  {
+   "id": "PARALLEL-RACE-WHOLE-OBJECT-WRITES",
+   "title": "A write of the whole shared object names no member and is not recorded",
+   "why": "SOUNDNESS of c.parallel.race.v1, measured. `*ctx = other`, `memset(ctx, 0, sizeof(*ctx))` and `undefined_elsewhere(ctx)` in a worker without a lock, beside a spawner that reads `ctx->n`, leave the report Safe: nothing is selected. DISCHARGE: a store through the root is a write of every member, and a shared root handed to a callee with neither body nor contract refuses the report.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md",
+   "recorded_by": "PARALLEL-RACE-UNREAD-PLAIN-USES"
+  },
+  {
+   "id": "PARALLEL-RACE-ADDRESS-TAKING-CALLEES",
+   "title": "An address handed to a synchronising or read-only callee refuses the report",
+   "why": "PRECISION. `pthread_cond_signal(&ctx->cv)` and `__atomic_store_n(&ctx->n, 1, 5)` without a lock are Unknown, and so is a callee with a body that only reads the member (flb_stream_is_async(&u->base), Fluent Bit 1a9b0d532; 5 of the 10 new rows are a passed address). DISCHARGE: the parallel contracts name the atomic and synchronisation callees, and an analysed callee's own accesses decide the actual.",
+   "source": "docs/reports/parallel-race-unread-plain-uses/README.md",
+   "recorded_by": "PARALLEL-RACE-UNREAD-PLAIN-USES"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
