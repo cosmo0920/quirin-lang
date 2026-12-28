@@ -1,0 +1,37 @@
+# Run 1: the Rust mutants. Its first Lean mutant passed the 16 GB cap (exit 137): on a
+# false row `decide +kernel` evaluates the row again for its message. The script now
+# evaluates the vector rows instead, and the Lean mutants run in run 2.
+caught   route_asserts_about_a_payload_not_shared: 4 of 1567 rows differ from the Lean lowering; first: edited_7
+caught   route_enters_an_unranked_nested_section: 52 of 1567 rows differ from the Lean lowering; first: nested_11
+caught   route_keeps_the_region_decidable_over_a_nested_section: 3 of 1567 rows differ from the Lean lowering; first: nested_12
+caught   route_goes_on_in_an_enclosing_section: 22 of 1567 rows differ from the Lean lowering; first: nested_4
+caught   route_unlocks_at_an_inner_raise: 87 of 1567 rows differ from the Lean lowering; first: nested_21
+caught   route_skips_the_enclosing_unlock: 87 of 1567 rows differ from the Lean lowering; first: nested_21
+caught   route_forgets_the_rank: compiler/tests/source_mutex_trace_vectors.rs:405:17: assertion `left == right` failed: nested_0
+caught   checker_admits_an_equal_rank: 1 of 1567 rows differ from the Lean lowering; first: ranks_equal
+caught   checker_compares_one_held_mutex: 1 of 1567 rows differ from the Lean lowering; first: three_deep_past_a_middle_rank
+caught   checker_creates_an_unranked_mutex: 11 of 1567 rows differ from the Lean lowering; first: reranked_26
+caught   checker_uses_the_innermost_guards_facts_only: 21 of 1567 rows differ from the Lean lowering; first: nested_127
+# Run 2. The INVALID mutant broke the layout of a structure literal, and the last-raise
+# mutant was caught by the proofs only: no vector had a raise of the middle one of three
+# sections after the innermost raised. The mutant's layout is fixed and the row
+# nested_raise_then_the_raise_of_the_section_between is added; run 3 repeats both.
+caught   lean_rule_nests_at_an_equal_rank: proof exit 1; 5 of 57 vector tables false, first reranked_0
+caught   lean_rule_ignores_enclosing_facts: proof exit 1; 8 of 57 vector tables false, first nested_4
+caught   lean_nested_section_forgets_the_outer_facts: proof exit 1; 2 of 57 vector tables false, first ranked_3
+INVALID  lean_nested_section_keeps_the_region_read_only: proof exit 1; 0 of 57 vector tables false
+caught   lean_nested_section_may_end_unsettled: proof exit 1; 9 of 57 vector tables false, first nested_0
+caught   lean_nested_section_needs_no_order: proof exit 1; 8 of 57 vector tables false, first reranked_0
+caught   lean_unranked_nested_section_is_accepted: proof exit 1; 14 of 57 vector tables false, first nested_0
+caught   lean_unranked_mutex_in_a_ranked_program: proof exit 1; 3 of 57 vector tables false, first reranked_6
+caught   lean_enclosing_section_goes_on_after_a_raise: proof exit 1; 8 of 57 vector tables false, first nested_0
+caught   lean_enclosing_section_raises_after_a_raise: proof exit 1; 0 of 57 vector tables false
+caught   lean_inner_raise_does_not_end_the_task: proof exit 1; 2 of 57 vector tables false, first reranked_0
+caught   lean_asserts_about_a_payload_not_shared: proof exit 0; 3 of 57 vector tables false, first edited_0
+caught   model_nests_at_an_equal_rank: the model's own theorems fail
+# Run 3, over 1568 rows
+caught   lean_nested_section_keeps_the_region_read_only: proof exit 0; 2 of 57 vector tables false, first reranked_6
+caught   lean_enclosing_section_raises_after_a_raise: proof exit 1; 1 of 57 vector tables false, first named
+baseline model: green; fragment module exit 0
+baseline rust: green; 
+baseline lean: green; proof exit 0; 0 of 57 vector tables false

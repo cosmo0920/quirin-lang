@@ -962,6 +962,8 @@ def main():
          [*order, own(nest(2, nest(3, raises=True)), read(1))]),
         ("nested_raise_then_the_enclosing_raise",
          [*order, own(nest(2, raises=True), raises=True)]),
+        ("nested_raise_then_the_raise_of_the_section_between",
+         [*order, own(nest(2, nest(3, raises=True), raises=True))]),
         ("nested_raise_then_another_section", [*order, own(nest(2, raises=True)), own()]),
         ("nested_raise_then_the_worker_goes_on",
          [*order, worker(lock(1, nest(2, raises=True)), lock(1), declared=False)]),

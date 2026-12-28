@@ -19,15 +19,15 @@ MUTEX-SHARE-CHILD-FACT-REACH.
 One wrong rule at a time, on lock ranks, nested sections, a raise inside one and
 an assertion under a declared crossing. A Rust mutant must fail
 `source_mutex_trace_vectors`. A Lean mutant of the lowering runs the proofs and the
-vector theorems separately, through the harness of MUTEX-SOURCE-TRACE-FRAGMENT; a
-mutant of the checker model rebuilds the fragment module over it. A mutant that
-does not compile is INVALID, not caught. Bytes are restored and compared, and a
-green baseline runs last.
+vector rows separately; a mutant of the checker model rebuilds the fragment module
+over it. A mutant that does not compile is INVALID, not caught. Bytes are restored
+and compared, and a green baseline runs last.
 
 Usage (repository root, toolchain on PATH): python3 mutations.py [NAME...]
 """
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -108,7 +108,7 @@ MUTATIONS = [
     ("lean_nested_section_forgets_the_outer_facts", "lean", LEAN,
      "enclosing := σ.established ++ σ.enclosing", "enclosing := σ.established"),
     ("lean_nested_section_keeps_the_region_read_only", "lean", LEAN,
-     "  { σ.spoil with nextBorrow := τ.nextBorrow", "  { σ with nextBorrow := τ.nextBorrow"),
+     "  { σ.spoil with nextBorrow := τ.nextBorrow", "  { σ       with nextBorrow := τ.nextBorrow"),
     ("lean_nested_section_may_end_unsettled", "lean", LEAN,
      "ordered names.ranks (mutex :: held) m && (ok && τ.settled)",
      "ordered names.ranks (mutex :: held) m && ok"),
@@ -141,6 +141,30 @@ def harness():
     return module
 
 
+def lean():
+    """The module's own proofs, then its definitions with the vectors evaluated.
+
+    The harness's `decide` is not used: on a false row the elaborator evaluates the
+    row again for its message, and that passes 16 GB over this recursion."""
+    source = (ROOT / LEAN).read_text()
+    proofs, _ = harness().check_lean(source[:source.index("/-! ## Named programs -/")]
+                                     + "end QCore.SourceMutexTrace\n")
+    vectors = (ROOT / "proof/QCore/Vectors/SourceMutexTraceVectors.lean").read_text()
+    vectors = vectors.split("open QCore.SourceMutexTrace\n", 1)[1]
+    vectors = re.sub(r"theorem \w+_vectors_count .*\n", "", vectors)
+    vectors, tables = re.subn(r"theorem (\w+)_vectors_hold :\n(.*) = true := by\n  decide \+kernel",
+                              r'#eval if \2 then "holds \1" else "FALSE \1"', vectors)
+    cut = source.index("/-! ## The checker states a lowered trace passes through -/")
+    code, text = harness().check_lean(source[:cut] + "end QCore.SourceMutexTrace\n"
+                                      "namespace QCore.Vectors.SourceMutexTraceVectors\n"
+                                      "open QCore QCore.SourceMutexTrace\n" + vectors)
+    failed = re.findall(r'"FALSE (\w+)"', text)
+    valid = code == 0 and len(failed) + text.count('"holds ') == tables > 0
+    first = f", first {failed[0]}" if failed else ""
+    detail = f"proof exit {proofs}; {len(failed)} of {tables} vector tables false{first}"
+    return proofs or len(failed), valid, detail
+
+
 def model():
     """The definitions must still build; the fragment's proofs must not."""
     source = (ROOT / MODEL).read_text()
@@ -157,7 +181,7 @@ def model():
 
 def main():
     chosen, survived, shared = sys.argv[1:], 0, harness()
-    sides = {"rust": shared.rust, "lean": shared.lean, "model": model}
+    sides = {"rust": shared.rust, "lean": lean, "model": model}
     for name, side, path, old, new in MUTATIONS:
         if chosen and name not in chosen:
             continue

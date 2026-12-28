@@ -1,0 +1,30 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MUTEX-SOURCE-TRACE-NESTED-FORMS",
+ "base": "6db2669db",
+ "measured_tip": "a59e8ca90",
+ "increment_paragraph": "**MUTEX-SOURCE-TRACE-NESTED-FORMS** and **MUTEX-SHARE-CHILD-FACT-REACH** (2026-12-28; base `6db2669db`, row R03; [report](../../reports/mutex-source-trace-nested-forms/README.md)). The source-to-trace theorem of the mutex route covers declared lock ranks and critical sections nested to any depth: `QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted` is stated against `runRanked` where a rank is declared and against `run` otherwise, an error exit is followed by enclosing unlocks and compiler cleanup only, and no statement of an enclosing section follows an inner raise. The route agrees with the Lean lowering on 1,568 vectors. A child that declared `share p under m` can no longer assert a fact about another payload (`Q600`); one vector relied on it, and no tracked source did. These are theorems about Lean definitions and a measured comparison, not a refinement of the Rust code or the emitted C.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-SOURCE-TRACE-NESTED-FORMS",
+   "operation": "retire",
+   "why": "DISCHARGED for ranked nested sections: the theorem is stated against runRanked, the three listed obligations are theorems (enclosing_statement_after_an_inner_raise_is_refused, error_exit_is_followed_by_cleanup_only with the enclosing unlocks, a fact use resting on an enclosing guard), the vectors grow to 1,568 and the mutations are caught. The forms it still listed are registered as MUTEX-SOURCE-TRACE-REMAINING-FORMS.",
+   "source": "docs/reports/mutex-source-trace-nested-forms/README.md"
+  },
+  {
+   "id": "MUTEX-SOURCE-TRACE-REMAINING-FORMS",
+   "operation": "register",
+   "title": "The mutex source-to-trace theorem leaves out waits, growth, nested workers, guard-local children and typed payloads",
+   "text": "Row R03. QCore.SourceMutexTrace covers payloads, mutexes, lock ranks, facts, ranked nested sections and leaf workers. It leaves out protected TYPE, wait, grow, nested workers, guard-local children and a scope-level name bound twice. DISCHARGE: add wait first, then grow against stepGrowProtection (the model ends every fact of the guard at a growth, the checker only the overlapping ones, so the rule must say which facts end), then nested workers and guard-local children against stepGuardLocalJoin; keep lowered_trace_runs_exactly_when_accepted over the wider fragment, and extend the vectors with a mutation caught.",
+   "source": "docs/reports/mutex-source-trace-nested-forms/README.md",
+   "recorded_by": "MUTEX-SOURCE-TRACE-NESTED-FORMS"
+  },
+  {
+   "id": "MUTEX-SHARE-CHILD-FACT-REACH",
+   "operation": "retire",
+   "why": "DISCHARGED. lower_assert_fact applies Frame::admits_reach and QCore.SourceMutexTrace.lowerAct the same test, so a declaring child that asserts a fact about another payload is refused at Q600. Census: none of 59 tracked crossings asserts a fact; of 994 vectors one accepted program, the one that recorded the gap, moves. Control: a_declaring_child_asserts_facts_about_its_own_payload_only. Spec L16.3 states it.",
+   "source": "docs/reports/mutex-source-trace-nested-forms/README.md"
+  }
+ ]
+}

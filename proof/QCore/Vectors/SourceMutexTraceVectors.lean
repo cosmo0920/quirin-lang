@@ -2088,6 +2088,7 @@ def namedVectors : List (Program × (Option Lowered)) :=
   , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.own (.locked 1 (.cons (.nested 2 .nil true) (.cons (.nested 3 .nil false) .nil)) false)) .nil)))))))))⟩, .none)
   , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.own (.locked 1 (.cons (.nested 2 (.cons (.nested 3 .nil true) .nil) false) (.cons (.act (.touch 1 .read)) .nil)) false)) .nil)))))))))⟩, .none)
   , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.own (.locked 1 (.cons (.nested 2 .nil true) .nil) true)) .nil)))))))))⟩, .none)
+  , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.own (.locked 1 (.cons (.nested 2 (.cons (.nested 3 .nil true) .nil) true) .nil) false)) .nil)))))))))⟩, .none)
   , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.own (.locked 1 (.cons (.nested 2 .nil true) .nil) false)) (.cons (.own (.locked 1 .nil false)) .nil))))))))))⟩, .none)
   , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.worker .plain (.cons (.locked 1 (.cons (.nested 2 .nil true) .nil) false) (.cons (.locked 1 .nil false) .nil))) .nil)))))))))⟩, .none)
   , (⟨.cons (.payload 4) (.cons (.payload 4) (.cons (.payload 4) (.cons (.mutex 1 (.some 1)) (.cons (.mutex 2 (.some 2)) (.cons (.mutex 3 (.some 3)) (.cons (.fact 1) (.cons (.fact 2) (.cons (.fact 3) (.cons (.own (.locked 1 (.cons (.act .openRegion) (.cons (.nested 2 .nil true) .nil)) false)) .nil)))))))))⟩, .some (.mk false (.cons (.createMutex 0 1 (.cons (.mk 1 0 4) .nil) 1) (.cons (.createMutex 0 2 (.cons (.mk 2 0 4) .nil) 2) (.cons (.createMutex 0 3 (.cons (.mk 3 0 4) .nil) 3) (.cons (.lock 0 1 1) (.cons (.openInvariant 0 1) (.cons (.lock 0 2 2) (.cons (.errorExit 0 2) (.cons (.unlock 0 1) (.cons (.destroyMutex 0 3) (.cons (.destroyMutex 0 2) (.cons (.destroyMutex 0 1) (.cons (.destroy 0 3) (.cons (.destroy 0 2) (.cons (.destroy 0 1) .nil))))))))))))))))
@@ -2099,6 +2100,6 @@ theorem named_vectors_hold :
     namedVectors.all (fun (i, expected) => lower i == expected) = true := by
   decide +kernel
 
-theorem named_vectors_count : namedVectors.length = 142 := by decide +kernel
+theorem named_vectors_count : namedVectors.length = 143 := by decide +kernel
 
 end QCore.Vectors.SourceMutexTraceVectors
