@@ -15,26 +15,29 @@
 import QCore.ScalarTypedErrors
 import QCore.ScalarCallRecursion
 import QCore.ScalarCallsFieldWrite
+import QCore.ScalarCallsOutput
 
 /-! Type soundness of a fragment of `source.scalar-calls.v1` (card
 SCALAR-CALLS-TYPE-SOUNDNESS, row R04).
 
 **The fragment.** Functions over `unit`, `bool`, the integer types of
 `QCore.ScalarTypes` (`isize`/`usize` under a recorded width) and the module's
-records of them. Statements are `let`, a discarded call and a field write. A
-block ends in `return`, in `raise` or in a `match` on a call that may raise.
-Expressions are integer and `bool` literals, locals, unary minus, the five
+records of them. Statements are `let`, a discarded call, a field write,
+`print(EXPR);`, the line statements `print dec|hex X;` and `log LEVEL dec|hex X;`,
+and `flush;`. A block ends in `return`, in `raise` or in a `match` on a call that may
+raise. Expressions are integer and `bool` literals, locals, unary minus, the five
 checked operations, comparisons, `as` conversions, direct calls, `CALL?`,
 record constructions and field paths. Functions may call themselves and each
 other.
 
 **What is defined.** `check` follows the Rust `scalar_calls::check_for_target`
 on this fragment: `synth` finds an expression's own type, `elabExpr` types it at the
-wanted type and folds constants, `chainOk` bounds the call graph and `mutOk`
-decides the `mut` rows. It returns the typed program. `invoke` runs a typed
+wanted type and folds constants, `chainOk` bounds the call graph, `mutOk` and
+`ioOk` decide the `mut` and `io` rows, and `printOk` keeps `print(EXPR);` out of a
+module that uses anything newer. It returns the typed program. `invoke` runs a typed
 program. Its values carry their type, and every type confusion, unbound slot,
 wrong argument, unknown callee, unhandled or undeclared error and forbidden
-write is the outcome `stuck`, so the evaluator does not assume what the checker
+write or line is the outcome `stuck`, so the evaluator does not assume what the checker
 should have ensured.
 
 **What is proved.** `check_sound`: an accepted program satisfies the typing
@@ -43,18 +46,20 @@ program, with arguments of its parameter types, returns a value of its declared
 result type, stops at a named arithmetic fault, raises an `ArithmeticError` its
 row declares, or reaches a step or call bound the caller set. The error is one
 the program's own operations and `raise` statements name. It is never stuck. It
-reaches the nesting bound only from a function that reaches a call cycle.
+reaches the nesting bound only from a function that reaches a call cycle. A
+function whose row does not list `io` prints nothing (`undeclared_output_cannot_happen`).
 `QCore.ScalarCallsAdmission` adds the budget and measure rules, under which the
 compiler publishes a module with a cycle.
 
 **What stays a premise.** That the Rust checker and evaluator compute these
-functions. `scalar_calls_typing.vectors.json` and
-`scalar_calls_constructs.vectors.json` test it on finitely many programs,
-refused ones included. Nothing here is about the parser or the emitted C. -/
+functions. `scalar_calls_typing.vectors.json`, `scalar_calls_constructs.vectors.json`
+and `scalar_calls_printing.vectors.json` test it on finitely many programs, refused
+ones included. Nothing here is about the parser or the emitted C. -/
 namespace QCore.ScalarCallsTyping
 
 open QCore.ScalarTypes (Width Op Cmp fits checked)
 open QCore.ScalarTypedErrors (ArithError checkedE convertE)
+open QCore.ScalarCallsOutput (Line Event render render_total)
 
 abbrev Scalar := ScalarTypes.Ty
 
@@ -105,11 +110,16 @@ mutual
 end
 
 /-- `let` with an optional annotation binds the next slot; a discarded call and
-a field write bind none. -/
+the others bind none. -/
 inductive Stmt where
   | bind (annotation : Option Ty) (e : Expr)
   | discard (e : Expr)
   | write (slot : Nat) (path : List Nat) (e : Expr)
+  /-- `print(e);`, of an `i32` -/
+  | print (e : Expr)
+  /-- `print dec|hex e;` and `log LEVEL dec|hex e;` -/
+  | line (l : Line) (e : Expr)
+  | flush
 
 /-- What `raise` raises: a variant, or the error an enclosing `Result::Err` arm
 bound, counted from the outermost. -/
@@ -125,24 +135,28 @@ inductive Block where
   | raise (body : List Stmt) (r : Raise)
   | handle (body : List Stmt) (f : Nat) (args : Args) (okFirst : Bool) (ok err : Block)
 
-/-- The effect row: absent, or listed with `throws<ArithmeticError>` and `mut`
-present or not. -/
+/-- The effect row: absent, or listed with `throws<ArithmeticError>`, `mut` and
+`io` present or not. -/
 inductive Row where
   | absent
-  | listed (mayThrow mutates : Bool)
+  | listed (mayThrow mutates : Bool) (io : Bool := false)
   deriving DecidableEq, Repr
 
 def Row.throws : Row → Bool
   | .absent => false
-  | .listed t _ => t
+  | .listed t _ _ => t
 
 def Row.present : Row → Bool
   | .absent => false
-  | .listed _ _ => true
+  | .listed _ _ _ => true
 
 def Row.mutates : Row → Bool
   | .absent => false
-  | .listed _ m => m
+  | .listed _ m _ => m
+
+def Row.io : Row → Bool
+  | .absent => false
+  | .listed _ _ i => i
 
 structure Sig where
   params : List Ty
@@ -188,6 +202,9 @@ inductive TStmt where
   | bind (e : TExpr)
   | discard (e : TExpr)
   | write (slot : Nat) (path : List Nat) (e : TExpr)
+  | print (e : TExpr)
+  | line (l : Line) (e : TExpr)
+  | flush
 
 inductive TBlock where
   | ret (body : List TStmt) (e : Option TExpr)
@@ -309,7 +326,8 @@ end
 
 /-- `StmtsTyped S before body after`: the statements turn the slots `before`
 into `after`. A `let` never binds `unit`, and a write replaces one scalar field
-by a value of its type. -/
+by a value of its type. `print(e);` takes an `i32`, and a line statement any scalar
+that has the rendering: `bool` has no `hex`. -/
 inductive StmtsTyped (S : Scope) : List Ty → List TStmt → List Ty → Prop where
   | nil {locals} : StmtsTyped S locals [] locals
   | bind {locals ty e rest after} (hu : ty ≠ .unit) (he : HasTy S locals e ty)
@@ -322,6 +340,13 @@ inductive StmtsTyped (S : Scope) : List Ty → List TStmt → List Ty → Prop w
       (hp : locate S.world (.record r) path = some (start, .scalar s))
       (he : HasTy S locals e (.scalar s)) (hr : StmtsTyped S locals rest after) :
       StmtsTyped S locals (.write i path e :: rest) after
+  | print {locals e rest after} (he : HasTy S locals e (.scalar .i32))
+      (hr : StmtsTyped S locals rest after) : StmtsTyped S locals (.print e :: rest) after
+  | line {locals l s e rest after} (hl : l.rendering = .hex → s ≠ .bool)
+      (he : HasTy S locals e (.scalar s)) (hr : StmtsTyped S locals rest after) :
+      StmtsTyped S locals (.line l e :: rest) after
+  | flush {locals rest after} (hr : StmtsTyped S locals rest after) :
+      StmtsTyped S locals (.flush :: rest) after
 
 /-- A block with the slots `locals` and `errors` bound errors, in a function
 whose result is `result`. Only a function that declares the error raises one,
@@ -544,6 +569,19 @@ def elabStmt (S : Scope) (locals : List Ty) : Stmt → Option (TStmt × List Ty)
           else none
       | _ => none
     | _ => none
+  | .print e =>
+    (synth S locals e).bind fun found =>
+      if found.getD (.scalar .i32) = .scalar .i32 then
+        (elabExpr S locals e (.scalar .i32)).map fun x => (.print x.1, locals)
+      else none
+  | .line l e =>
+    (synth S locals e).bind fun found =>
+      match found.getD (.scalar .i32) with
+      | .scalar s =>
+        if l.rendering = .hex ∧ s = .bool then none
+        else (elabExpr S locals e (.scalar s)).map fun x => (.line l x.1, locals)
+      | _ => none
+  | .flush => some (.flush, locals)
 
 def elabStmts (S : Scope) : List Ty → List Stmt → Option (List TStmt × List Ty)
   | locals, [] => some ([], locals)
@@ -645,16 +683,27 @@ mutual
     | .cons e rest => e.errors ++ rest.errors
 end
 
+/-- The expression a statement evaluates. `flush` has none: `false` stands for it, which
+calls nothing and cannot fail. -/
 def TStmt.expr : TStmt → TExpr
   | .bind e => e
   | .discard e => e
   | .write _ _ e => e
+  | .print e => e
+  | .line _ e => e
+  | .flush => .bool false
 
 def stmtCalls (body : List TStmt) : List Nat := body.flatMap (·.expr.calls)
 def stmtErrors (body : List TStmt) : List ArithError := body.flatMap (·.expr.errors)
 
 def TStmt.writes : TStmt → Bool
   | .write _ _ _ => true
+  | _ => false
+
+def TStmt.prints : TStmt → Bool
+  | .print _ => true
+  | .line _ _ => true
+  | .flush => true
   | _ => false
 
 def TBlock.calls : TBlock → List Nat
@@ -677,6 +726,12 @@ def TBlock.writes : TBlock → Bool
   | .raise body _ => body.any (·.writes)
   | .handle body _ _ ok err => body.any (·.writes) || (ok.writes || err.writes)
 
+/-- Whether the block has a statement that needs `io`, `flush` included. -/
+def TBlock.prints : TBlock → Bool
+  | .ret body _ => body.any (·.prints)
+  | .raise body _ => body.any (·.prints)
+  | .handle body _ _ ok err => body.any (·.prints) || (ok.prints || err.prints)
+
 /-- Every error an operation or a `raise` of the program names. -/
 def programErrors (tp : List TFunction) : List ArithError := tp.flatMap (·.body.errors)
 
@@ -694,7 +749,7 @@ def depthOk (tp : List TFunction) : Nat → Nat → Bool
     | none => false
     | some tf => tf.body.calls.all (depthOk tp n)
 
-/-! The `mut` rows. -/
+/-! The `mut` and `io` rows. -/
 
 /-- `seen` and what it calls, repeated until nothing is new or `n` rounds ran. -/
 def spread (tp : List TFunction) : Nat → List Nat → List Nat
@@ -706,25 +761,81 @@ def spread (tp : List TFunction) : Nat → List Nat → List Nat
 /-- The functions `f` reaches, itself included. -/
 def reached (tp : List TFunction) (f : Nat) : List Nat := spread tp tp.length [f]
 
-def writer (tp : List TFunction) (f : Nat) : Bool :=
+/-- `f`'s own body has the effect that `own` finds in a body. -/
+def holder (tp : List TFunction) (own : TBlock → Bool) (f : Nat) : Bool :=
   match tp[f]? with
   | none => false
-  | some tf => tf.body.writes
+  | some tf => own tf.body
 
-/-- `f` writes a field or reaches a function that does. -/
-def derivesMut (tp : List TFunction) (f : Nat) : Bool := (reached tp f).any (writer tp)
+/-- `f` has the effect or reaches a function that does. -/
+def derives (tp : List TFunction) (own : TBlock → Bool) (f : Nat) : Bool :=
+  (reached tp f).any (holder tp own)
 
-/-- The derived `mut` is closed under every call, as the Rust `effects_closed`
-checks again, and every row admits it. -/
-def mutOk (tp : List TFunction) : Bool :=
-  !(tp.any (·.body.writes)) ||
+/-- The derived effect is closed under every call, as the Rust `effects_closed`
+checks again, and every row admits it: a row that `lists` it, or none. -/
+def rowsOk (own : TBlock → Bool) (lists : Row → Bool) (tp : List TFunction) : Bool :=
+  !(tp.any fun tf => own tf.body) ||
     (List.range tp.length).all fun f =>
       match tp[f]? with
       | none => true
       | some tf =>
-        (!tf.body.writes || derivesMut tp f) &&
-          (ScalarCallRecursion.closedCheck (derivesMut tp) (tf.body.calls.map fun g => (f, g)) &&
-            ScalarCallsFieldWrite.mutRowAdmitted tf.row.present tf.row.mutates (derivesMut tp f))
+        (!own tf.body || derives tp own f) &&
+          (ScalarCallRecursion.closedCheck (derives tp own) (tf.body.calls.map fun g => (f, g)) &&
+            ScalarCallsFieldWrite.mutRowAdmitted tf.row.present (lists tf.row) (derives tp own f))
+
+def mutOk : List TFunction → Bool := rowsOk TBlock.writes Row.mutates
+def ioOk : List TFunction → Bool := rowsOk TBlock.prints Row.io
+
+/-! `print(EXPR);` is the form of modules that use `i32` alone: a module that uses
+anything newer prints by line statements. -/
+
+mutual
+  /-- `e` has a part of another type than `i32`, or one of the newer forms. A slot of
+  another type was bound by one. -/
+  def TExpr.widened : TExpr → Bool
+    | .int s _ => decide (s ≠ .i32)
+    | .bool _ => true
+    | .slot _ => false
+    | .neg _ e => e.widened
+    | .binary _ _ a b => a.widened || b.widened
+    | .compare _ _ _ _ => true
+    | .convert _ _ _ => true
+    | .call _ args => args.widened
+    | .propagate _ _ => true
+    | .construct _ _ => true
+    | .field _ _ _ => true
+  def TArgs.widened : TArgs → Bool
+    | .nil => false
+    | .cons e rest => e.widened || rest.widened
+end
+
+def TStmt.widened : TStmt → Bool
+  | .bind e => e.widened
+  | .discard e => e.widened
+  | .print e => e.widened
+  | _ => true
+
+def TBlock.widened : TBlock → Bool
+  | .ret body none => body.any (·.widened)
+  | .ret body (some e) => body.any (·.widened) || e.widened
+  | _ => true
+
+def TFunction.widened (f : TFunction) : Bool :=
+  (f.sig.throws || (f.sig.result :: f.sig.params).any fun ty =>
+    decide (ty ≠ .unit ∧ ty ≠ .scalar .i32)) || f.body.widened
+
+def TStmt.number : TStmt → Bool
+  | .print _ => true
+  | _ => false
+
+def TBlock.numbers : TBlock → Bool
+  | .ret body _ => body.any (·.number)
+  | .raise body _ => body.any (·.number)
+  | .handle body _ _ ok err => body.any (·.number) || (ok.numbers || err.numbers)
+
+/-- No module has both `print(EXPR);` and something newer. -/
+def printOk (tp : List TFunction) : Bool :=
+  !(tp.any (·.body.numbers)) || !(tp.any (·.widened))
 
 /-! The call graph. -/
 
@@ -758,7 +869,7 @@ def check (w : World) (p : List Function) : Option (List TFunction) :=
   else
     (elabFunctions w (p.map Function.sig) p).bind fun tp =>
       if (List.range tp.length).all (chainOk tp) = true ∧
-          mutOk tp = true then some tp else none
+          mutOk tp = true ∧ ioOk tp = true ∧ printOk tp = true then some tp else none
 
 /-! ## The evaluator -/
 
@@ -791,15 +902,19 @@ def valuesAre (w : World) : List Value → List Ty → Bool
   | v :: vs, ty :: tys => v.is w ty && valuesAre w vs tys
   | _, _ => false
 
-/-- What is left of the run's step and call bounds, `none` being unbounded, and
-the functions the run has invoked, the latest first. -/
+/-- What is left of the run's step and call bounds, `none` being unbounded, the
+functions the run has invoked, the latest first, and the lines it has written. -/
 structure Fuel where
   steps : Option Nat
   calls : Option Nat
   invoked : List Nat := []
+  output : List Event := []
   deriving DecidableEq, Repr
 
-def Fuel.unlimited : Fuel := ⟨none, none, []⟩
+def Fuel.unlimited : Fuel := {steps := none, calls := none}
+
+def Fuel.write (fuel : Fuel) (line : Event) : Fuel :=
+  { fuel with output := fuel.output ++ [line] }
 
 /-- No bound is set. -/
 def Fuel.Free (fuel : Fuel) : Prop := fuel.steps = none ∧ fuel.calls = none
@@ -808,7 +923,7 @@ def Fuel.Free (fuel : Fuel) : Prop := fuel.steps = none ∧ fuel.calls = none
 function that declares none: it ends the whole run. `raised` is an error on its
 way to a caller. `stuck` is a state no rule covers: an operand of another type,
 an unbound slot, an unknown callee, a wrong argument list, arithmetic at a type
-that has none, an unhandled or undeclared error, a write no row permits. -/
+that has none, an unhandled or undeclared error, a write or a line no row permits. -/
 inductive Stop where
   | fault (e : ArithError)
   | raised (e : ArithError) (rest : Fuel)
@@ -873,12 +988,17 @@ def extract (w : World) (ns : List Int) (start : Nat) : Ty → Option Value
       if start + l.length ≤ ns.length then some (.record r ((ns.drop start).take l.length))
       else none
 
-/-- Where a body runs: its module, whether its row declares the error, whether
-it and its callers permit a field write, and the meaning of a direct call. -/
+/-- The effects a function's row and its callers' rows all permit. -/
+structure Permit where
+  write : Bool
+  io : Bool
+
+/-- Where a body runs: its module, whether its row declares the error, the effects
+permitted there, and the meaning of a direct call. -/
 structure Host where
   world : World
   throws : Bool
-  mayWrite : Bool
+  may : Permit
   call : Nat → List Value → Fuel → Run Value
 
 mutual
@@ -965,6 +1085,11 @@ def writeField (w : World) (frame : List Value) (i : Nat) (path : List Nat) (v :
     | _, _ => none
   | _ => none
 
+/-- The line `l` writes for a value: none for a value without that rendering. -/
+def lineOf (t : Option Width) (l : Line) : Value → Option Event
+  | .scalar s n => (render t l.rendering s n).map (.text l.level)
+  | _ => none
+
 /-- One statement, and the frame after it. A `let` appends its value; a `unit`
 value cannot be bound. -/
 def runStmt (H : Host) (frame : List Value) : TStmt → Fuel → Run (List Value)
@@ -974,11 +1099,22 @@ def runStmt (H : Host) (frame : List Value) : TStmt → Fuel → Run (List Value
   | .discard e, fuel => andThen (eval H frame e fuel) fun _ fuel => .ok (frame, fuel)
   | .write i path e, fuel =>
     andThen (eval H frame e fuel) fun v fuel =>
-      if H.mayWrite then
+      if H.may.write then
         match writeField H.world frame i path v with
         | some frame => .ok (frame, fuel)
         | none => .error .stuck
       else .error .stuck
+  | .print e, fuel =>
+    andThen (eval H frame e fuel) fun v fuel => andThen (number .i32 v fuel) fun n fuel =>
+      if H.may.io then .ok (frame, fuel.write (.number n)) else .error .stuck
+  | .line l e, fuel =>
+    andThen (eval H frame e fuel) fun v fuel =>
+      if H.may.io then
+        match lineOf H.world.target l v with
+        | some line => .ok (frame, fuel.write line)
+        | none => .error .stuck
+      else .error .stuck
+  | .flush, fuel => if H.may.io then .ok (frame, fuel) else .error .stuck
 
 def runStmts (H : Host) : List Value → List TStmt → Fuel → Run (List Value)
   | frame, [], fuel => .ok (frame, fuel)
@@ -1013,10 +1149,18 @@ def runBlock (H : Host) : TBlock → List Value → List ArithError → Fuel →
 /-- Whether the row lets the function and what it calls write a field. -/
 def Row.permitsMut (r : Row) : Bool := !r.present || r.mutates
 
+/-- Whether the row lets the function and what it calls print. -/
+def Row.permitsIo (r : Row) : Bool := !r.present || r.io
+
+/-- What is still permitted in a function with the row `r`. -/
+def Permit.under (p : Permit) (r : Row) : Permit := ⟨p.write && r.permitsMut, p.io && r.permitsIo⟩
+
+def Permit.all : Permit := ⟨true, true⟩
+
 /-- One invocation, with at most `d` nested frames, this one counted. `may` is
-whether every caller's row permits a field write. -/
+what every caller's row permits. -/
 def invoke (w : World) (tp : List TFunction) :
-    Nat → Bool → Nat → List Value → Fuel → Run Value
+    Nat → Permit → Nat → List Value → Fuel → Run Value
   | 0, _, _, _, _ => .error .depth
   | d + 1, may, f, args, fuel =>
     andThen (fuel.call f) fun _ fuel =>
@@ -1025,14 +1169,14 @@ def invoke (w : World) (tp : List TFunction) :
       | some tf =>
         if valuesAre w args tf.sig.params then
           confined tf.sig.throws
-            (runBlock ⟨w, tf.sig.throws, may && tf.row.permitsMut,
-              invoke w tp d (may && tf.row.permitsMut)⟩ tf.body args [] fuel)
+            (runBlock ⟨w, tf.sig.throws, may.under tf.row, invoke w tp d (may.under tf.row)⟩
+              tf.body args [] fuel)
         else .error .stuck
 
 /-- The most expressions one run evaluates (`MAX_STEPS`). -/
 def maxSteps : Nat := 100000
 
-def Fuel.route : Fuel := ⟨some maxSteps, some ScalarCallRecursion.maxCalls, []⟩
+def Fuel.route : Fuel := ⟨some maxSteps, some ScalarCallRecursion.maxCalls, [], []⟩
 
 /-- The frames the route's evaluator admits: it refuses an invocation nested
 deeper than `maxDepth`, and the entry is at depth 0. -/
@@ -1040,7 +1184,7 @@ def frames : Nat := ScalarCallRecursion.maxDepth + 1
 
 /-- A call from outside the module. -/
 def run (w : World) (tp : List TFunction) (f : Nat) (args : List Value) (fuel : Fuel) : Run Value :=
-  invoke w tp frames true f args fuel
+  invoke w tp frames .all f args fuel
 
 /-! ## Soundness of the operations -/
 
@@ -1641,12 +1785,25 @@ mutual
         exact sound_ok (by simp [valuesAre, hv, hvs])
 end
 
+/-- A scalar has the line of a statement that may render its type. -/
+theorem lineOf_total {w : World} {l : Line} {s : Scalar} {v : Value}
+    (hl : l.rendering = .hex → s ≠ .bool) (hv : v.is w (.scalar s) = true) :
+    ∃ line, lineOf w.target l v = some line := by
+  obtain ⟨n, rfl, hn⟩ := scalar_is hv
+  obtain ⟨text, ht⟩ := render_total hl hn
+  exact ⟨.text l.level text, by simp only [lineOf, ht, Option.map_some]⟩
+
+/-- The effects a body has are permitted where it runs. -/
+structure Permitted (H : Host) (writes prints : Bool) : Prop where
+  write : writes = true → H.may.write = true
+  io : prints = true → H.may.io = true
+
 theorem runStmts_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop} {H : Host}
     (hh : HostSound E S ok H) {locals after : List Ty} {body : List TStmt}
     (h : StmtsTyped S locals body after) :
     ∀ (frame : List Value) (fuel : Fuel), valuesAre S.world frame locals = true →
       (∀ f ∈ stmtCalls body, ok f) → (∀ x ∈ stmtErrors body, E x) →
-      (body.any (·.writes) = true → H.mayWrite = true) →
+      Permitted H (body.any (·.writes)) (body.any (·.prints)) →
       Sound E S.throws fuel (fun frame => valuesAre S.world frame after = true)
         (runStmts H frame body fuel) := by
   induction h with
@@ -1655,7 +1812,7 @@ theorem runStmts_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     intro frame fuel hf ho hx hw
     simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
       TStmt.expr] at ho hx
-    simp only [List.any_cons, TStmt.writes, Bool.false_or] at hw
+    simp only [List.any_cons, TStmt.writes, TStmt.prints, Bool.false_or] at hw
     refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
       ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun v fuel hv => ?_)
       fun frame fuel hf => ih frame fuel hf ho.2 hx.2 hw
@@ -1669,7 +1826,7 @@ theorem runStmts_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     intro frame fuel hf ho hx hw
     simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
       TStmt.expr] at ho hx
-    simp only [List.any_cons, TStmt.writes, Bool.false_or] at hw
+    simp only [List.any_cons, TStmt.writes, TStmt.prints, Bool.false_or] at hw
     exact Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
       ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun _ fuel _ => sound_ok hf)
       fun frame fuel hf => ih frame fuel hf ho.2 hx.2 hw
@@ -1677,23 +1834,60 @@ theorem runStmts_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     intro frame fuel hf ho hx hw
     simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
       TStmt.expr] at ho hx
-    simp only [List.any_cons, TStmt.writes, Bool.true_or, forall_const] at hw
+    simp only [List.any_cons, TStmt.writes, TStmt.prints, Bool.true_or, Bool.false_or] at hw
     refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
       ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun v fuel hv => ?_)
-      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 fun _ => hw
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 ⟨fun _ => hw.write rfl, hw.io⟩
     obtain ⟨n, rfl, hn⟩ := scalar_is hv
     obtain ⟨v, hslot, hv⟩ := slot_typed hf hi
     obtain ⟨ns, _, rfl, _, _⟩ := record_is hv
     obtain ⟨hlt, hv⟩ := write_typed hp hv hn
-    simp only [hw, ↓reduceIte, writeField, hslot, hh.world, hp, hlt, and_self]
+    simp only [hw.write rfl, ↓reduceIte, writeField, hslot, hh.world, hp, hlt, and_self]
     exact sound_ok (frame_set hv hf hi)
+  | print he _ ih =>
+    intro frame fuel hf ho hx hw
+    simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
+      TStmt.expr] at ho hx
+    simp only [List.any_cons, TStmt.writes, TStmt.prints, Bool.true_or, Bool.false_or] at hw
+    refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
+      ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun v fuel hv =>
+        (number_sound fuel hv).andThen fun n fuel _ => ?_)
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 ⟨hw.write, fun _ => hw.io rfl⟩
+    simp only [hw.io rfl, ↓reduceIte]
+    exact ⟨hf, id⟩
+  | line hl he _ ih =>
+    intro frame fuel hf ho hx hw
+    simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and,
+      TStmt.expr] at ho hx
+    simp only [List.any_cons, TStmt.writes, TStmt.prints, Bool.true_or, Bool.false_or] at hw
+    refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true)
+      ((eval_sound hh hf _ _ fuel he ho.1 hx.1).andThen fun v fuel hv => ?_)
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 ⟨hw.write, fun _ => hw.io rfl⟩
+    obtain ⟨line, hline⟩ := lineOf_total hl hv
+    simp only [hw.io rfl, ↓reduceIte, hh.world, hline]
+    exact ⟨hf, id⟩
+  | flush _ ih =>
+    intro frame fuel hf ho hx hw
+    simp only [stmtCalls, stmtErrors, List.flatMap_cons, List.mem_append, or_imp, forall_and]
+      at ho hx
+    simp only [List.any_cons, TStmt.writes, TStmt.prints, Bool.true_or, Bool.false_or] at hw
+    refine Sound.andThen (P := fun frame => valuesAre S.world frame _ = true) ?_
+      fun frame fuel hf => ih frame fuel hf ho.2 hx.2 ⟨hw.write, fun _ => hw.io rfl⟩
+    simp only [runStmt, hw.io rfl, ↓reduceIte]
+    exact sound_ok hf
+
+theorem Permitted.split {H : Host} {a b c d e f : Bool}
+    (h : Permitted H (a || (b || c)) (d || (e || f))) :
+    Permitted H a d ∧ Permitted H b e ∧ Permitted H c f := by
+  refine ⟨⟨fun x => h.write ?_, fun x => h.io ?_⟩, ⟨fun x => h.write ?_, fun x => h.io ?_⟩,
+    ⟨fun x => h.write ?_, fun x => h.io ?_⟩⟩ <;> simp [x]
 
 theorem runBlock_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop} {H : Host}
     (hh : HostSound E S ok H) {result : Ty} {locals : List Ty} {errors : Nat} {b : TBlock}
     (h : BlockTyped S result locals errors b) :
     ∀ (frame : List Value) (bound : List ArithError) (fuel : Fuel),
       valuesAre S.world frame locals = true → bound.length = errors → (∀ e ∈ bound, E e) →
-      (∀ f ∈ b.calls, ok f) → (∀ x ∈ b.errors, E x) → (b.writes = true → H.mayWrite = true) →
+      (∀ f ∈ b.calls, ok f) → (∀ x ∈ b.errors, E x) → Permitted H b.writes b.prints →
       Sound E S.throws fuel (fun v => v.is S.world result = true)
         (runBlock H b frame bound fuel) := by
   induction h with
@@ -1721,7 +1915,7 @@ theorem runBlock_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     intro frame bound fuel hf hl hbound ho hx hw
     simp only [TBlock.calls, TBlock.errors, List.mem_append, List.mem_cons, or_imp, forall_and,
       forall_eq] at ho hx
-    simp only [TBlock.writes, Bool.or_eq_true, or_imp] at hw
+    have hw := hw.split
     refine (runStmts_sound hh hb frame fuel hf ho.1 hx.1 hw.1).andThen fun frame fuel hf => ?_
     refine (evalArgs_sound hh hf _ _ fuel ha ho.2.1.2 hx.2.1).andThen fun vs fuel hvs => ?_
     have hr := hh.call f sig vs fuel ho.2.1.1 hsig hvs
@@ -1747,34 +1941,59 @@ theorem runBlock_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     | .error .depth => exact fun h => h
     | .error .stuck => exact fun h => h
 
-/-- What the derived `mut` row guarantees, for some set `D` of functions: a
-function that writes is in it, a caller of a member is, and a function whose row
-forbids `mut` is not. -/
-def MutDerived (tp : List TFunction) (D : Nat → Bool) : Prop :=
-  ∀ f tf, tp[f]? = some tf → (tf.body.writes = true → D f = true) ∧
-    (∀ g ∈ tf.body.calls, D g = true → D f = true) ∧ (D f = true → tf.row.permitsMut = true)
+/-- What a derived row guarantees, for some set `D` of functions: a function whose
+own body has the effect is in it, a caller of a member is, and a function whose row
+is there and does not list the effect is not. -/
+def RowDerived (own : TBlock → Bool) (lists : Row → Bool) (tp : List TFunction)
+    (D : Nat → Bool) : Prop :=
+  ∀ f tf, tp[f]? = some tf → (own tf.body = true → D f = true) ∧
+    (∀ g ∈ tf.body.calls, D g = true → D f = true) ∧
+      (D f = true → (!tf.row.present || lists tf.row) = true)
 
-theorem mutOk_sound {tp : List TFunction} (h : mutOk tp = true) : ∃ D, MutDerived tp D := by
-  simp only [mutOk, Bool.or_eq_true, Bool.not_eq_true'] at h
+def MutDerived : List TFunction → (Nat → Bool) → Prop := RowDerived TBlock.writes Row.mutates
+def IoDerived : List TFunction → (Nat → Bool) → Prop := RowDerived TBlock.prints Row.io
+
+theorem rowsOk_sound {own : TBlock → Bool} {lists : Row → Bool} {tp : List TFunction}
+    (h : rowsOk own lists tp = true) : ∃ D, RowDerived own lists tp D := by
+  simp only [rowsOk, Bool.or_eq_true, Bool.not_eq_true'] at h
   rcases h with h | h
   · refine ⟨fun _ => false, fun f tf hf => ⟨fun hw => ?_, by simp, by simp⟩⟩
     have := List.any_eq_false.mp h tf (List.mem_of_getElem? hf)
     exact absurd hw this
-  · refine ⟨derivesMut tp, fun f tf hf => ?_⟩
+  · refine ⟨derives tp own, fun f tf hf => ?_⟩
     have hlt := (List.getElem?_eq_some_iff.mp hf).1
     have h := List.all_eq_true.mp h f (List.mem_range.mpr hlt)
     simp only [hf, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h
     obtain ⟨hw, hc, hr⟩ := h
     refine ⟨fun h => by simpa [h] using hw, fun g hg hd => ?_, fun hd => ?_⟩
     · exact ScalarCallRecursion.closedCheck_sound _ _ hc (f, g) (List.mem_map.mpr ⟨g, hg, rfl⟩) hd
-    · simpa [ScalarCallsFieldWrite.mutRowAdmitted, hd, Row.permitsMut] using hr
+    · simpa [ScalarCallsFieldWrite.mutRowAdmitted, hd] using hr
+
+/-- Under callers that permit the effect in `b`, or for a function without it, the
+function's row keeps a body with the effect permitted and passes that on. -/
+theorem RowDerived.enter {own : TBlock → Bool} {lists : Row → Bool} {tp : List TFunction}
+    {D : Nat → Bool} (hd : RowDerived own lists tp D) {f : Nat} {tf : TFunction}
+    (hf : tp[f]? = some tf) {b : Bool} (h : b = true ∨ D f = false) :
+    (own tf.body = true → (b && (!tf.row.present || lists tf.row)) = true) ∧
+      ∀ g ∈ tf.body.calls, (b && (!tf.row.present || lists tf.row)) = true ∨ D g = false := by
+  obtain ⟨hw, hcalls, hrow⟩ := hd f tf hf
+  have inside : D f = true → (b && (!tf.row.present || lists tf.row)) = true := by
+    intro hD
+    rcases h with rfl | h
+    · simpa using hrow hD
+    · rw [hD] at h; contradiction
+  refine ⟨fun h => inside (hw h), fun g hg => ?_⟩
+  cases hD : D g with
+  | false => exact .inr rfl
+  | true => exact .inl (inside (hcalls g hg hD))
 
 /-- An invocation of a typed program is sound at every nesting. Where a caller
-forbids a field write, only a function outside `D` is called. -/
-theorem invoke_sound {w : World} {tp : List TFunction} {D : Nat → Bool} (hp : ProgramTyped w tp)
-    (hl : RecordsLaid w) (hd : MutDerived tp D) :
+forbids an effect, only a function that does not derive it is called. -/
+theorem invoke_sound {w : World} {tp : List TFunction} {D I : Nat → Bool} (hp : ProgramTyped w tp)
+    (hl : RecordsLaid w) (hd : MutDerived tp D) (hi : IoDerived tp I) :
     ∀ d may, CallSound (· ∈ programErrors tp) w (tp.map (·.sig))
-      (fun f => may = true ∨ D f = false) (invoke w tp d may) := by
+      (fun f => (may.write = true ∨ D f = false) ∧ (may.io = true ∨ I f = false))
+      (invoke w tp d may) := by
   intro d
   induction d with
   | zero => intro may f sig args fuel _ _ _; exact trivial
@@ -1783,28 +2002,292 @@ theorem invoke_sound {w : World} {tp : List TFunction} {D : Nat → Bool} (hp : 
     refine (call_sound f fuel).andThen fun _ fuel _ => ?_
     simp only [List.getElem?_map, Option.map_eq_some_iff] at hsig
     obtain ⟨tf, htf, rfl⟩ := hsig
-    obtain ⟨hw, hcalls, hrow⟩ := hd f tf htf
-    have out : (may && tf.row.permitsMut) = false → D f = false := by
-      intro h
-      rcases ho with ho | ho
-      · cases hf : D f with
-        | false => rfl
-        | true => simp [ho, hrow hf] at h
-      · exact ho
+    obtain ⟨hw, hwc⟩ := hd.enter htf ho.1
+    obtain ⟨hp', hpc⟩ := hi.enter htf ho.2
     simp only [htf, hargs, ↓reduceIte]
-    refine confined_self (runBlock_sound ⟨rfl, rfl, hl, ih _⟩ (hp f tf htf) args [] fuel hargs rfl
-      (by simp) (fun g hg => ?_) (fun e he => ?_) fun h => ?_)
-    · cases hm : may && tf.row.permitsMut with
-      | true => exact .inl rfl
-      | false =>
-        refine .inr ?_
-        cases hg' : D g with
-        | false => rfl
-        | true => exact absurd (hcalls g hg hg') (by simp [out hm])
-    · exact List.mem_flatMap.mpr ⟨tf, List.mem_of_getElem? htf, he⟩
-    · cases hm : may && tf.row.permitsMut with
-      | true => rfl
-      | false => exact absurd (hw h) (by simp [out hm])
+    exact confined_self (runBlock_sound ⟨rfl, rfl, hl, ih _⟩ (hp f tf htf) args [] fuel hargs rfl
+      (by simp) (fun g hg => ⟨hwc g hg, hpc g hg⟩)
+      (fun e he => List.mem_flatMap.mpr ⟨tf, List.mem_of_getElem? htf, he⟩) ⟨hw, hp'⟩)
+
+/-! ## The output -/
+
+/-- The run kept the lines written before it and added only lines that `P` admits.
+A raised error keeps them; a run that a fault or a bound ends has no output. -/
+def Adds {α : Type} (P : Event → Prop) (fuel : Fuel) : Run α → Prop
+  | .ok (_, rest) => ∃ more, rest.output = fuel.output ++ more ∧ ∀ line ∈ more, P line
+  | .error (.raised _ rest) => ∃ more, rest.output = fuel.output ++ more ∧ ∀ line ∈ more, P line
+  | _ => True
+
+theorem Adds.after {α : Type} {P : Event → Prop} {fuel mid : Fuel} {r : Run α}
+    (hm : ∃ more, mid.output = fuel.output ++ more ∧ ∀ line ∈ more, P line) (h : Adds P mid r) :
+    Adds P fuel r := by
+  obtain ⟨m₁, h₁, p₁⟩ := hm
+  have join : ∀ {rest : Fuel}, (∃ more, rest.output = mid.output ++ more ∧ ∀ line ∈ more, P line) →
+      ∃ more, rest.output = fuel.output ++ more ∧ ∀ line ∈ more, P line := by
+    rintro rest ⟨m₂, h₂, p₂⟩
+    refine ⟨m₁ ++ m₂, by rw [h₂, h₁, List.append_assoc], fun line hl => ?_⟩
+    exact (List.mem_append.mp hl).elim (p₁ line) (p₂ line)
+  match r, h with
+  | .ok _, h => exact join h
+  | .error (.raised _ _), h => exact join h
+  | .error (.fault _), _ | .error .steps, _ | .error .calls, _ | .error .depth, _
+  | .error .stuck, _ => trivial
+
+theorem Adds.andThen {α β : Type} {P : Event → Prop} {fuel : Fuel} {r : Run α}
+    {k : α → Fuel → Run β} (hr : Adds P fuel r) (hk : ∀ a rest, Adds P rest (k a rest)) :
+    Adds P fuel (andThen r k) := by
+  match r, hr with
+  | .ok (a, rest), hr => exact (hk a rest).after hr
+  | .error (.raised _ _), hr => exact hr
+  | .error (.fault _), _ | .error .steps, _ | .error .calls, _ | .error .depth, _
+  | .error .stuck, _ => trivial
+
+theorem adds_none {P : Event → Prop} {fuel rest : Fuel} (h : rest.output = fuel.output) :
+    ∃ more, rest.output = fuel.output ++ more ∧ ∀ line ∈ more, P line :=
+  ⟨[], by simp [h], by simp⟩
+
+theorem adds_line {α : Type} {P : Event → Prop} (a : α) (fuel : Fuel) {line : Event} (h : P line) :
+    Adds P fuel (.ok (a, fuel.write line) : Run α) := ⟨[line], rfl, by simpa using h⟩
+
+theorem adds_ok {α : Type} {P : Event → Prop} (a : α) (fuel : Fuel) : Adds P fuel (.ok (a, fuel) : Run α) := adds_none rfl
+
+theorem adds_step {P : Event → Prop} (fuel : Fuel) : Adds P fuel fuel.step := by
+  unfold Fuel.step; split <;> (try split) <;> first | exact adds_none rfl | trivial
+
+theorem adds_call {P : Event → Prop} (f : Nat) (fuel : Fuel) : Adds P fuel (fuel.call f) := by
+  unfold Fuel.call; split <;> (try split) <;> first | exact adds_none rfl | trivial
+
+theorem adds_number {P : Event → Prop} (s : Scalar) (v : Value) (fuel : Fuel) : Adds P fuel (number s v fuel) := by
+  unfold number; split <;> (try split) <;> first | exact adds_none rfl | trivial
+
+theorem adds_settle {P : Event → Prop} (mayThrow : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) :
+    Adds P fuel (settle mayThrow s r fuel) := by
+  unfold settle; split <;> (try split) <;> first | exact adds_none rfl | trivial
+
+theorem adds_confined {P : Event → Prop} {throws : Bool} {fuel : Fuel} {r : Run Value} (h : Adds P fuel r) :
+    Adds P fuel (confined throws r) := by
+  unfold confined
+  split
+  · split
+    · exact h
+    · trivial
+  · exact h
+
+/-- The calls of `H` write only lines that `P` admits. -/
+def CallAdds (P : Event → Prop) (H : Host) : Prop := ∀ f vs fuel, Adds P fuel (H.call f vs fuel)
+
+mutual
+  /-- Only a statement prints. -/
+  theorem eval_adds {P : Event → Prop} {H : Host} {frame : List Value} (hc : CallAdds P H) :
+      ∀ (e : TExpr) (fuel : Fuel), Adds P fuel (eval H frame e fuel)
+    | .int _ _, fuel => (adds_step fuel).andThen fun _ _ => adds_ok _ _
+    | .bool _, fuel => (adds_step fuel).andThen fun _ _ => adds_ok _ _
+    | .slot _, fuel => (adds_step fuel).andThen fun _ _ => by
+      split
+      · exact adds_ok _ _
+      · trivial
+    | .neg _ e, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (eval_adds hc e fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ _ => by
+        split
+        · exact adds_settle _ _ _ _
+        · trivial
+    | .binary _ _ a b, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (eval_adds hc a fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ fuel =>
+        (eval_adds hc b fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ _ => by
+          split
+          · exact adds_settle _ _ _ _
+          · trivial
+    | .compare _ _ a b, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (eval_adds hc a fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ fuel =>
+        (eval_adds hc b fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ _ => by
+          split
+          · exact adds_ok _ _
+          · trivial
+    | .convert _ _ e, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (eval_adds hc e fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ _ => by
+        split
+        · exact adds_settle _ _ _ _
+        · trivial
+    | .call _ args, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (evalArgs_adds hc args fuel).andThen fun _ _ => adds_confined (hc _ _ _)
+    | .propagate _ args, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (evalArgs_adds hc args fuel).andThen fun _ _ => hc _ _ _
+    | .construct _ args, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (evalArgs_adds hc args fuel).andThen fun _ _ => by
+        split
+        · split
+          · exact adds_ok _ _
+          · trivial
+        · trivial
+    | .field _ _ e, fuel => (adds_step fuel).andThen fun _ fuel =>
+      (eval_adds hc e fuel).andThen fun _ _ => by
+        split
+        · split
+          · split
+            · exact adds_ok _ _
+            · trivial
+          · trivial
+        · trivial
+  theorem evalArgs_adds {P : Event → Prop} {H : Host} {frame : List Value} (hc : CallAdds P H) :
+      ∀ (args : TArgs) (fuel : Fuel), Adds P fuel (evalArgs H frame args fuel)
+    | .nil, _ => adds_ok _ _
+    | .cons e rest, fuel => (eval_adds hc e fuel).andThen fun _ fuel =>
+      (evalArgs_adds hc rest fuel).andThen fun _ _ => adds_ok _ _
+end
+
+/-- `P` admits what a line statement in the world `w` can write: any number, and the
+text of a value. -/
+def Admits (w : World) (P : Event → Prop) : Prop :=
+  (∀ n, P (.number n)) ∧ ∀ l v line, lineOf w.target l v = some line → P line
+
+theorem runStmt_adds {P : Event → Prop} {H : Host} {frame : List Value} (hc : CallAdds P H) (hi : H.may.io = true → Admits H.world P)
+    (s : TStmt) (fuel : Fuel) : Adds P fuel (runStmt H frame s fuel) := by
+  cases s with
+  | bind e =>
+    refine (eval_adds hc e fuel).andThen fun _ _ => ?_
+    split
+    · trivial
+    · exact adds_ok _ _
+  | discard e => exact (eval_adds hc e fuel).andThen fun _ _ => adds_ok _ _
+  | write i path e =>
+    refine (eval_adds hc e fuel).andThen fun _ _ => ?_
+    split
+    · split
+      · exact adds_ok _ _
+      · trivial
+    · trivial
+  | print e =>
+    refine (eval_adds hc e fuel).andThen fun _ _ => (adds_number _ _ _).andThen fun _ _ => ?_
+    split
+    · exact adds_line _ _ ((hi ‹_›).1 _)
+    · trivial
+  | line l e =>
+    refine (eval_adds hc e fuel).andThen fun _ _ => ?_
+    split
+    · split
+      · exact adds_line _ _ ((hi ‹_›).2 _ _ _ ‹_›)
+      · trivial
+    · trivial
+  | flush =>
+    simp only [runStmt]
+    split
+    · exact adds_ok _ _
+    · trivial
+
+theorem runStmts_adds {P : Event → Prop} {H : Host} (hc : CallAdds P H) (hi : H.may.io = true → Admits H.world P) :
+    ∀ (body : List TStmt) (frame : List Value) (fuel : Fuel),
+      Adds P fuel (runStmts H frame body fuel)
+  | [], _, _ => adds_ok _ _
+  | s :: rest, _, fuel => (runStmt_adds hc hi s fuel).andThen fun frame fuel =>
+    runStmts_adds hc hi rest frame fuel
+
+/-- What follows a call. -/
+theorem adds_handle {P : Event → Prop} {fuel : Fuel} {r : Run Value}
+    {onOk : Scalar → Int → Fuel → Run Value} {onErr : ArithError → Fuel → Run Value}
+    (hr : Adds P fuel r) (hok : ∀ s n rest, Adds P rest (onOk s n rest))
+    (herr : ∀ e rest, Adds P rest (onErr e rest)) :
+    Adds P fuel (match (motive := Run Value → Run Value) r with
+      | .ok (.scalar s n, fuel) => onOk s n fuel
+      | .ok (_, _) => .error .stuck
+      | .error (.raised e fuel) => onErr e fuel
+      | .error stop => .error stop) := by
+  split
+  · exact (hok _ _ _).after hr
+  · trivial
+  · exact (herr _ _).after hr
+  · rename_i stop hne
+    cases stop <;> first | trivial | exact absurd rfl (hne _ _)
+
+theorem runBlock_adds {P : Event → Prop} {H : Host} (hc : CallAdds P H) (hi : H.may.io = true → Admits H.world P) :
+    ∀ (b : TBlock) (frame : List Value) (errors : List ArithError) (fuel : Fuel),
+      Adds P fuel (runBlock H b frame errors fuel)
+  | .ret body e, frame, _, fuel => (runStmts_adds hc hi body frame fuel).andThen fun _ _ => by
+    split
+    · exact adds_ok _ _
+    · exact eval_adds hc _ _
+  | .raise body r, frame, _, fuel => (runStmts_adds hc hi body frame fuel).andThen fun _ _ => by
+    split
+    · exact adds_none rfl
+    · split
+      · exact adds_none rfl
+      · trivial
+  | .handle body f args ok err, frame, errors, fuel =>
+    (runStmts_adds hc hi body frame fuel).andThen fun _ fuel =>
+      (evalArgs_adds hc args fuel).andThen fun vs fuel =>
+        adds_handle (hc f vs fuel) (fun _ _ _ => runBlock_adds hc hi ok _ _ _)
+          (fun _ _ => runBlock_adds hc hi err _ _ _)
+
+/-- An invocation adds only lines that `P` admits, and none where a caller forbids it. -/
+theorem invoke_adds {P : Event → Prop} {w : World} {tp : List TFunction} :
+    ∀ d (may : Permit) f args fuel, (may.io = true → Admits w P) →
+      Adds P fuel (invoke w tp d may f args fuel) := by
+  intro d
+  induction d with
+  | zero => intro _ _ _ _ _; trivial
+  | succ d ih =>
+    intro may f args fuel hi
+    refine (adds_call f fuel).andThen fun _ fuel => ?_
+    split
+    · trivial
+    · rename_i tf _
+      have hi : (may.under tf.row).io = true → Admits w P := fun h => by
+        simp only [Permit.under, Bool.and_eq_true] at h
+        exact hi h.1
+      split
+      · exact adds_confined (runBlock_adds (fun g vs fuel => ih _ g vs fuel hi) hi _ _ _ _)
+      · trivial
+
+/-- A line of output: a number, or the text of a value of some type. -/
+def Printed (w : World) : Event → Prop
+  | .number _ => True
+  | .text _ body => ∃ r s n, fits w.target s n = true ∧ render w.target r s n = some body
+
+theorem printed_admits (w : World) : Admits w (Printed w) := by
+  refine ⟨fun _ => trivial, fun l v line h => ?_⟩
+  cases v with
+  | scalar s n =>
+    obtain ⟨body, hb, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ⟨_, s, n, (ScalarCallsOutput.render_fits hb).1, hb⟩
+  | unit | record _ _ => contradiction
+
+/-- **Output is only appended to**, in the order the statements ran, and every line of
+text is a value's rendering. What was written before an error was raised is kept. -/
+theorem run_output {w : World} {tp : List TFunction} (f : Nat) (args : List Value) (fuel : Fuel) :
+    Adds (Printed w) fuel (run w tp f args fuel) :=
+  invoke_adds _ _ f args fuel fun _ => printed_admits w
+
+/-- The run wrote no line. -/
+def Quiet {α : Type} (fuel : Fuel) : Run α → Prop
+  | .ok (_, rest) => rest.output = fuel.output
+  | .error (.raised _ rest) => rest.output = fuel.output
+  | _ => True
+
+theorem Adds.quiet {α : Type} {fuel : Fuel} {r : Run α} (h : Adds (fun _ => False) fuel r) :
+    Quiet fuel r := by
+  have none : ∀ {rest : Fuel}, (∃ more, rest.output = fuel.output ++ more ∧ ∀ line ∈ more, False) →
+      rest.output = fuel.output := by
+    rintro rest ⟨more, h, no⟩
+    cases more with
+    | nil => simpa using h
+    | cons line _ => exact (no line (by simp)).elim
+  match r, h with
+  | .ok _, h => exact none h
+  | .error (.raised _ _), h => exact none h
+  | .error (.fault _), _ | .error .steps, _ | .error .calls, _ | .error .depth, _
+  | .error .stuck, _ => trivial
+
+/-- **A function prints only under a row that lists `io`**, or under none. Whatever it
+calls is under that row too. -/
+theorem run_quiet {w : World} {tp : List TFunction} {f : Nat} {tf : TFunction}
+    (hf : tp[f]? = some tf) (undeclared : tf.row.permitsIo = false) (args : List Value)
+    (fuel : Fuel) : Quiet fuel (run w tp f args fuel) := by
+  refine Adds.quiet ((adds_call f fuel).andThen fun _ fuel => ?_)
+  have hi : (Permit.all.under tf.row).io = true → Admits w (fun _ => False) := by
+    simp [Permit.under, undeclared]
+  simp only [hf]
+  split
+  · exact adds_confined (runBlock_adds (fun g vs fuel => invoke_adds _ _ g vs fuel hi) hi _ _ _ _)
+  · trivial
 
 /-! ## The nesting bound -/
 
@@ -1975,6 +2458,24 @@ theorem runStmt_noDepth {H : Host} {frame : List Value} {ok : Nat → List Value
       · exact noDepth_ok _
       · simp [NoDepth]
     · simp [NoDepth]
+  | print e =>
+    refine (eval_noDepth hc e fuel h).andThen fun _ _ _ =>
+      (noDepth_number _ _ _).andThen fun _ _ _ => ?_
+    split
+    · exact noDepth_ok _
+    · simp [NoDepth]
+  | line l e =>
+    refine (eval_noDepth hc e fuel h).andThen fun _ _ _ => ?_
+    split
+    · split
+      · exact noDepth_ok _
+      · simp [NoDepth]
+    · simp [NoDepth]
+  | flush =>
+    simp only [runStmt]
+    split
+    · exact noDepth_ok _
+    · simp [NoDepth]
 
 theorem runStmts_noDepth {H : Host} {ok : Nat → List Value → Prop} (hc : CallNoDepth H ok) :
     ∀ (body : List TStmt) (frame : List Value) (fuel : Fuel),
@@ -2026,7 +2527,7 @@ theorem runBlock_noDepth {H : Host} {ok : Nat → List Value → Prop} (hc : Cal
 
 /-- A function whose call chains are short enough never reaches the bound. -/
 theorem invoke_noDepth {w : World} {tp : List TFunction} :
-    ∀ d n may f args fuel, n ≤ d → depthOk tp n f = true →
+    ∀ d n (may : Permit) f args fuel, n ≤ d → depthOk tp n f = true →
       NoDepth (invoke w tp d may f args fuel) := by
   intro d
   induction d with
@@ -2289,6 +2790,29 @@ theorem elabStmts_sound {S : Scope} : ∀ (body : List Stmt) (locals : List Ty)
           · contradiction
         · contradiction
       · contradiction
+    | print e =>
+      simp only [elabStmt, Option.bind_eq_some_iff] at hx
+      obtain ⟨_, _, hx⟩ := hx
+      split at hx
+      · simp only [Option.map_eq_some_iff] at hx
+        obtain ⟨z, hz, rfl⟩ := hx
+        exact .print (elabExpr_sound e _ z hz) ih
+      · contradiction
+    | line l e =>
+      simp only [elabStmt, Option.bind_eq_some_iff] at hx
+      obtain ⟨_, _, hx⟩ := hx
+      split at hx
+      · split at hx
+        · contradiction
+        · rename_i hl
+          simp only [Option.map_eq_some_iff] at hx
+          obtain ⟨z, hz, rfl⟩ := hx
+          exact .line (fun h hs => hl ⟨h, hs⟩) (elabExpr_sound e _ z hz) ih
+      · contradiction
+    | flush =>
+      simp only [elabStmt, Option.some.injEq] at hx
+      subst hx
+      exact .flush ih
 
 theorem elabBlock_sound {S : Scope} {result : Ty} : ∀ (b : Block) (locals : List Ty) (errors : Nat)
     (x : TBlock), elabBlock S result b locals errors = some x →
@@ -2382,13 +2906,13 @@ theorem recordsOk_sound {w : World} (h : recordsOk w = true) : RecordsLaid w := 
   | none => simp [hl] at h
 
 /-- **An accepted program is typed**, its functions keep their declared
-signatures, its records have a layout, its `mut` rows are derived, and no
+signatures, its records have a layout, its `mut` and `io` rows are derived, and no
 function reaches a call cycle: every chain of calls has at most `maxDepth`
 functions. -/
 theorem check_sound {w : World} {p : List Function} {tp : List TFunction}
     (h : check w p = some tp) :
     ProgramTyped w tp ∧ tp.map (·.sig) = p.map Function.sig ∧ RecordsLaid w ∧
-      (∃ D, MutDerived tp D) ∧
+      (∃ D, MutDerived tp D) ∧ (∃ D, IoDerived tp D) ∧
       ∀ f, f < tp.length → recurs tp f = false →
         depthOk tp ScalarCallRecursion.maxDepth f = true := by
   simp only [check] at h
@@ -2405,8 +2929,8 @@ theorem check_sound {w : World} {p : List Function} {tp : List TFunction}
         cases hr : recordsOk w with
         | true => rfl
         | false => exact absurd (.inr (.inr hr)) hsize
-      refine ⟨fun f tf hf => hsigs ▸ hty f tf hf, hsigs, recordsOk_sound hrec, mutOk_sound hd.2,
-        fun f hf hr => ?_⟩
+      refine ⟨fun f tf hf => hsigs ▸ hty f tf hf, hsigs, recordsOk_sound hrec, rowsOk_sound hd.2.1,
+        rowsOk_sound hd.2.2.1, fun f hf hr => ?_⟩
       simpa [chainOk, hr] using List.all_eq_true.mp hd.1 f (List.mem_range.mpr hf)
     · contradiction
 
@@ -2417,13 +2941,13 @@ theorem checked_run_is_sound {w : World} {p : List Function} {tp : List TFunctio
     {args : List Value} (typed : valuesAre w args fn.params = true) (fuel : Fuel) :
     Sound (· ∈ programErrors tp) fn.row.throws fuel (fun v => v.is w fn.result = true)
         (run w tp f args fuel) ∧ (recurs tp f = false → NoDepth (run w tp f args fuel)) := by
-  obtain ⟨hty, hsigs, hl, ⟨D, hd⟩, hdepth⟩ := check_sound accepted
+  obtain ⟨hty, hsigs, hl, ⟨D, hd⟩, ⟨I, hi⟩, hdepth⟩ := check_sound accepted
   have hsig : (tp.map (·.sig))[f]? = some fn.sig := by rw [hsigs]; simp [hf]
   have hlt : f < tp.length := by
     have := (List.getElem?_eq_some_iff.mp hsig).1
     simpa using this
-  exact ⟨invoke_sound hty hl hd frames true f fn.sig args fuel (.inl rfl) hsig typed,
-    fun hr => invoke_noDepth frames ScalarCallRecursion.maxDepth true f args fuel
+  exact ⟨invoke_sound hty hl hd hi frames .all f fn.sig args fuel ⟨.inl rfl, .inl rfl⟩ hsig typed,
+    fun hr => invoke_noDepth frames ScalarCallRecursion.maxDepth .all f args fuel
       (by simp [frames]) (hdepth f hlt hr)⟩
 
 /-- **Type soundness of the fragment.** Call any function of an accepted program
@@ -2438,8 +2962,8 @@ with arguments of its parameter types, under any step and call bounds. The run
 
 The error of either kind is one that an operation of the program can fault with
 or that a `raise ArithmeticError::…` of it names. No other outcome exists: the
-run is never stuck, so no error is left unhandled and no field is written under
-a row that forbids it. -/
+run is never stuck, so no error is left unhandled, no field is written and no line
+printed under a row that forbids it, and every printed value has its rendering. -/
 theorem checked_program_is_sound {w : World} {p : List Function} {tp : List TFunction}
     (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
     {args : List Value} (typed : valuesAre w args fn.params = true) (fuel : Fuel) :
@@ -2495,6 +3019,39 @@ theorem undeclared_error_cannot_escape {w : World} {p : List Function} {tp : Lis
   have hs := (checked_run_is_sound accepted hf typed fuel).1
   rw [h] at hs
   exact absurd hs.1 (by simp [undeclared])
+
+theorem elabFunctions_rows {w : World} {sigs : List Sig} :
+    ∀ (p : List Function) (tp : List TFunction), elabFunctions w sigs p = some tp →
+      tp.map (·.row) = p.map (·.row)
+  | [], tp, h => by simp only [elabFunctions, Option.some.injEq] at h; subst h; rfl
+  | f :: rest, tp, h => by
+    simp only [elabFunctions, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨x, hx, xs, hxs, rfl⟩ := h
+    simp only [elabFunction] at hx
+    split at hx
+    · obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hx
+      simp [elabFunctions_rows rest xs hxs]
+    · contradiction
+
+/-- **Undeclared output cannot happen.** A run of a function whose row is there and
+does not list `io` writes no line, whatever it calls. The run is not stuck either
+(`checked_program_is_sound`): the checker refused every function that would print. -/
+theorem undeclared_output_cannot_happen {w : World} {p : List Function} {tp : List TFunction}
+    (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
+    (undeclared : fn.row.permitsIo = false) (args : List Value) (fuel : Fuel) :
+    Quiet fuel (run w tp f args fuel) := by
+  have hrows : tp.map (·.row) = p.map (·.row) := by
+    simp only [check] at accepted
+    split at accepted
+    · contradiction
+    · obtain ⟨_, helab, h⟩ := Option.bind_eq_some_iff.mp accepted
+      split at h
+      · cases h; exact elabFunctions_rows p _ helab
+      · contradiction
+  have h : (tp.map (·.row))[f]? = some fn.row := by rw [hrows]; simp [hf]
+  simp only [List.getElem?_map, Option.map_eq_some_iff] at h
+  obtain ⟨tf, htf, hr⟩ := h
+  exact run_quiet htf (hr ▸ undeclared) args fuel
 
 /-! ## The decision the vectors compare -/
 
@@ -2725,10 +3282,10 @@ theorem defective_programs_are_refused :
 /-- The step bound is charged before the call bound, and each stops the run. -/
 theorem bounds_stop_the_run :
     ((check bare incProgram).map fun tp =>
-      [outcome (run bare tp 1 [] ⟨some 5, some 2, []⟩),
-       outcome (run bare tp 1 [] ⟨some 6, some 2, []⟩),
-       outcome (run bare tp 1 [] ⟨some 6, some 1, []⟩),
-       outcome (run bare tp 1 [] ⟨some 0, some 1, []⟩)]) =
+      [outcome (run bare tp 1 [] ⟨some 5, some 2, [], []⟩),
+       outcome (run bare tp 1 [] ⟨some 6, some 2, [], []⟩),
+       outcome (run bare tp 1 [] ⟨some 6, some 1, [], []⟩),
+       outcome (run bare tp 1 [] ⟨some 0, some 1, [], []⟩)]) =
       some [.steps, .value 42, .calls, .steps] := by decide
 
 end QCore.ScalarCallsTyping
