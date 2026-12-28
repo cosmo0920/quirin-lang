@@ -16,7 +16,8 @@ import QCore.PinnedConfigurationSelection
 import QCore.Vectors.PinnedConfigurationSelectionVectors
 
 /-! Audit of `QCore.PinnedConfigurationSelection`: card CONF-07
-(`CONF-PINNED-ROUTE-CONFIGURATION`). -/
+(`CONF-PINNED-ROUTE-CONFIGURATION`) and card
+CONF-PINNED-ROUTE-CONFIGURATION-RECORD. -/
 
 #print axioms QCore.PinnedConfigurationSelection.selects_iff
 #print axioms QCore.PinnedConfigurationSelection.undeclared_many_refuses
@@ -29,3 +30,11 @@ import QCore.Vectors.PinnedConfigurationSelectionVectors
 #print axioms QCore.PinnedConfigurationSelection.declared_one_of_two_is_chosen
 #print axioms QCore.Vectors.PinnedConfigurationSelectionVectors.decide_configuration_vectors_hold
 #print axioms QCore.Vectors.PinnedConfigurationSelectionVectors.decide_configuration_vectors_count
+#print axioms QCore.PinnedConfigurationSelection.recorded_is_selected
+#print axioms QCore.PinnedConfigurationSelection.unrecorded_selection_iff
+#print axioms QCore.PinnedConfigurationSelection.many_selected_is_recorded
+#print axioms QCore.PinnedConfigurationSelection.record_names_the_choice
+#print axioms QCore.PinnedConfigurationSelection.record_perm
+#print axioms QCore.PinnedConfigurationSelection.record_identifies_the_choice
+#print axioms QCore.Vectors.PinnedConfigurationSelectionVectors.records_declaration_vectors_hold
+#print axioms QCore.Vectors.PinnedConfigurationSelectionVectors.records_declaration_vectors_count

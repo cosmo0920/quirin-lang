@@ -403,6 +403,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-nested-workers-surface](conf-nested-workers-surface/README.md) | CONF-NESTED-WORKERS-SURFACE: wide values and records in nested workers |
 
+| [conf-pinned-route-configuration-record](conf-pinned-route-configuration-record/README.md) | CONF-PINNED-ROUTE-CONFIGURATION-RECORD: a pinned run records the configurations it chose |
+
 | [conf-source-trace-refinement](conf-source-trace-refinement/README.md) | CONF-SOURCE-TRACE-REFINEMENT: the task route, and a proved first slice |
 
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |

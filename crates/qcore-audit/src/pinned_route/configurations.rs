@@ -29,18 +29,29 @@
 //! mode always kept. The decision is
 //! `QCore.PinnedConfigurationSelection.decideConfiguration`, bound by
 //! `tests/vectors/pinned_configuration_selection.vectors.json`.
+//!
+//! Card CONF-PINNED-ROUTE-CONFIGURATION-RECORD: the run publishes every
+//! declaration a selection used, with the digest of the command it selected,
+//! in its contracts sidecar ([`Declarations::record`], [`SECTION_KEY`]). A
+//! unit analysed without such a record therefore had one configuration and no
+//! declaration (`QCore.PinnedConfigurationSelection.unrecorded_selection_iff`).
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use qcore_schemas::sha256_hex;
 use serde::Deserialize;
+use serde_json::{Value, json};
 
 use crate::compile_db::{CompileEntry, object_output_starts_with, same_configuration};
 use crate::input_paths::locate;
 
 /// The declaration file in the source-set profile directory.
 pub(super) const DECLARATION_FILE: &str = "pinned-configurations.json";
+
+/// The section of the contracts sidecar that lists the declarations used.
+pub(super) const SECTION_KEY: &str = "declared_configurations";
 
 /// How many distinct configurations the database records for one file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +96,14 @@ pub(super) fn decide(distinct: Distinct, declaration: Declaration) -> Decision {
     }
 }
 
+impl Decision {
+    /// Whether the run's assumptions record the declaration behind this
+    /// decision (`QCore.PinnedConfigurationSelection.Decision.records`).
+    pub(super) fn records(self) -> bool {
+        matches!(self, Self::KeepDeclared)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeclarationFile {
@@ -103,11 +122,33 @@ struct DeclaredConfiguration {
     reason: String,
 }
 
+/// One loaded declaration.
+struct Entry {
+    /// The declared file, located.
+    located: PathBuf,
+    /// The declared file as the declaration spells it, relative to the
+    /// checkout.
+    file: String,
+    object_prefix: String,
+}
+
+/// One use of a declaration: the library whose selection used it and the
+/// configuration it selected there.
+struct Use {
+    declaration: usize,
+    library: String,
+    directory: PathBuf,
+    command_sha256: String,
+    configurations: usize,
+}
+
 /// The loaded declarations of one run and which of them a selection used.
 pub(super) struct Declarations {
     source: PathBuf,
-    entries: Vec<(PathBuf, String)>,
+    source_sha256: Option<String>,
+    entries: Vec<Entry>,
     used: BTreeSet<usize>,
+    uses: Vec<Use>,
 }
 
 impl Declarations {
@@ -115,8 +156,10 @@ impl Declarations {
     pub(super) fn none() -> Self {
         Self {
             source: PathBuf::new(),
+            source_sha256: None,
             entries: Vec::new(),
             used: BTreeSet::new(),
+            uses: Vec::new(),
         }
     }
 
@@ -176,12 +219,18 @@ impl Declarations {
             if !files.insert(located.clone()) {
                 return Err(invalid(format!("`{}` is declared twice", declared.file)));
             }
-            entries.push((located, declared.object_prefix));
+            entries.push(Entry {
+                located,
+                file: declared.file,
+                object_prefix: declared.object_prefix,
+            });
         }
         Ok(Self {
             source: source.to_path_buf(),
+            source_sha256: Some(sha256_hex(text.as_bytes())),
             entries,
             used: BTreeSet::new(),
+            uses: Vec::new(),
         })
     }
 
@@ -193,7 +242,7 @@ impl Declarations {
             Some(index) => Err(format!(
                 "{} declares a configuration of {}, which no selected library selects",
                 self.source.display(),
-                self.entries[index].0.display()
+                self.entries[index].located.display()
             )),
         }
     }
@@ -204,13 +253,49 @@ impl Declarations {
         self.used
             .iter()
             .map(|&index| {
-                let (file, prefix) = &self.entries[index];
+                let entry = &self.entries[index];
                 format!(
-                    "declared configuration: {} analysed as its `{prefix}` record",
-                    file.display()
+                    "declared configuration: {} analysed as its `{}` record",
+                    entry.located.display(),
+                    entry.object_prefix
                 )
             })
             .collect()
+    }
+
+    /// The [`SECTION_KEY`] section of the run's assumptions: every use of a
+    /// declaration, in planning order. A declaration without a recorded use is
+    /// refused here too, so a published section never omits one.
+    pub(super) fn record(&self) -> Result<Value, String> {
+        for (index, entry) in self.entries.iter().enumerate() {
+            if !self.uses.iter().any(|used| used.declaration == index) {
+                return Err(format!(
+                    "{} declares a configuration of {}, which the run's assumptions do not record",
+                    self.source.display(),
+                    entry.located.display()
+                ));
+            }
+        }
+        let used = self
+            .uses
+            .iter()
+            .map(|used| {
+                let entry = &self.entries[used.declaration];
+                json!({
+                    "library": used.library,
+                    "file": entry.file,
+                    "object_prefix": entry.object_prefix,
+                    "recorded_configurations": used.configurations,
+                    "directory": used.directory,
+                    "command_sha256": used.command_sha256,
+                })
+            })
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "meaning": "each compile configuration this run chose by declaration: the file, the object-output prefix its declaration names, how many distinct configurations the compile database records for it, and the working directory and SHA-256 of the complete command of the record analysed; every other analysed unit has one recorded configuration and no declaration; provenance of the choice, not a claim about the configurations not analysed",
+            "declaration_file_sha256": self.source_sha256,
+            "used": used,
+        }))
     }
 
     /// Settle the configurations of one library's selected records, in their
@@ -252,12 +337,12 @@ impl Declarations {
             let declaration = self
                 .entries
                 .iter()
-                .position(|(declared, _)| *declared == located);
+                .position(|entry| entry.located == located);
             let (state, matched) = match declaration {
                 None => (Declaration::Absent, Vec::new()),
                 Some(index) => {
                     self.used.insert(index);
-                    let prefix = &self.entries[index].1;
+                    let prefix = &self.entries[index].object_prefix;
                     let mut matched = Vec::new();
                     for configuration in &configurations {
                         if object_output_starts_with(configuration, prefix)? {
@@ -272,7 +357,19 @@ impl Declarations {
                     (state, matched)
                 }
             };
-            match decide(distinct, state) {
+            let decision = decide(distinct, state);
+            if decision.records()
+                && let (Some(declaration), [chosen]) = (declaration, matched.as_slice())
+            {
+                self.uses.push(Use {
+                    declaration,
+                    library: library.to_owned(),
+                    directory: chosen.directory.clone(),
+                    command_sha256: sha256_hex(chosen.command.as_bytes()),
+                    configurations: configurations.len(),
+                });
+            }
+            match decision {
                 Decision::KeepOnly => {}
                 Decision::KeepDeclared => declared.push((file, Some(matched[0].clone()))),
                 Decision::RefuseUndeclared => {
@@ -381,6 +478,25 @@ mod tests {
             },
             |row| row.expected_str(),
         );
+        harness.assert_table(
+            "records_declaration",
+            |row| {
+                let distinct = match row.str("distinct") {
+                    "one" => Distinct::One,
+                    "many" => Distinct::Many,
+                    other => panic!("unknown Distinct `{other}`"),
+                };
+                let declaration = match row.str("declaration") {
+                    "absent" => Declaration::Absent,
+                    "matchesNone" => Declaration::MatchesNone,
+                    "matchesOne" => Declaration::MatchesOne,
+                    "matchesMany" => Declaration::MatchesMany,
+                    other => panic!("unknown Declaration `{other}`"),
+                };
+                decide(distinct, declaration).records()
+            },
+            |row| row.expected_bool(),
+        );
         harness.finish();
     }
 
@@ -419,6 +535,71 @@ mod tests {
             );
             declared.refuse_unused().unwrap();
         }
+    }
+
+    /// Card CONF-PINNED-ROUTE-CONFIGURATION-RECORD: the record names the file,
+    /// the prefix and the digest of the command analysed, whatever the
+    /// database order, and one use per library that selects the file.
+    #[cfg(unix)]
+    #[test]
+    fn a_used_declaration_is_recorded_with_the_command_it_selected() {
+        let static_record = entry("/r/build", "/r/src/a.c", "lib-static");
+        let shared_record = entry("/r/build", "/r/src/a.c", "lib-shared");
+        let other = entry("/r/build", "/r/src/b.c", "lib-static");
+        for selected in [
+            vec![static_record.clone(), other.clone(), shared_record.clone()],
+            vec![shared_record.clone(), other.clone(), static_record.clone()],
+        ] {
+            let mut declared = one_declaration("CMakeFiles/lib-static.dir/");
+            let settled = declared.settle("lib", selected).unwrap();
+            let kept = settled
+                .iter()
+                .find(|record| record.file == static_record.file)
+                .unwrap();
+            // A second selection of the file, here with one configuration.
+            declared
+                .settle("again", vec![static_record.clone()])
+                .unwrap();
+            let record = declared.record().unwrap();
+            let row = |library: &str, configurations: usize| {
+                json!({
+                    "library": library,
+                    "file": "src/a.c",
+                    "object_prefix": "CMakeFiles/lib-static.dir/",
+                    "recorded_configurations": configurations,
+                    "directory": "/r/build",
+                    "command_sha256": sha256_hex(kept.command.as_bytes()),
+                })
+            };
+            assert_eq!(record["used"], json!([row("lib", 2), row("again", 1)]));
+            assert_eq!(
+                record["declaration_file_sha256"].as_str().unwrap().len(),
+                64
+            );
+            assert_ne!(
+                record["used"][0]["command_sha256"],
+                sha256_hex(shared_record.command.as_bytes())
+            );
+        }
+    }
+
+    /// An unused declaration, and one whose selection was refused, never
+    /// yields a section that omits it; a run without declarations says so.
+    #[cfg(unix)]
+    #[test]
+    fn a_declaration_without_a_recorded_use_has_no_section() {
+        let error = one_declaration("CMakeFiles/lib-static.dir/")
+            .record()
+            .unwrap_err();
+        assert!(error.contains("do not record"), "{error}");
+        let mut mismatching = one_declaration("CMakeFiles/other.dir/");
+        mismatching
+            .settle("lib", vec![entry("/r/build", "/r/src/a.c", "lib-static")])
+            .unwrap_err();
+        assert!(mismatching.record().is_err());
+        let none = Declarations::none().record().unwrap();
+        assert_eq!(none["used"], json!([]));
+        assert_eq!(none["declaration_file_sha256"], Value::Null);
     }
 
     #[cfg(unix)]

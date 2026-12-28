@@ -34,6 +34,13 @@ refuses otherwise.
   (`choose_eq_some_iff`), so the result never depends on database order
   (`choose_perm`) and an undeclared file with two distinct configurations is
   refused (`undeclared_two_configurations_refuse`).
+* `recordsDeclaration` and `recordOf` are the run's record of its choices (card
+  CONF-PINNED-ROUTE-CONFIGURATION-RECORD). A file analysed without a record had
+  one configuration and no declaration (`unrecorded_selection_iff`), a refused
+  file leaves none (`recorded_is_selected`), and a record carries the digest of
+  the configuration analysed (`record_names_the_choice`), in any database order
+  (`record_perm`). That distinct commands have distinct digests is the premise
+  `hinj` of `record_identifies_the_choice`, not a theorem.
 -/
 
 namespace QCore.PinnedConfigurationSelection
@@ -100,6 +107,34 @@ theorem ambiguous_declaration_refuses (d : Distinct) :
 selection mode kept before the card. -/
 theorem single_undeclared_is_kept :
     decideConfiguration .one .absent = .keepOnly := rfl
+
+/-- The decisions whose declaration the run's assumptions record. -/
+def Decision.records : Decision → Bool
+  | .keepDeclared => true
+  | _ => false
+
+/-- Whether one file's declaration is recorded. -/
+def recordsDeclaration (d : Distinct) (c : Declaration) : Bool :=
+  (decideConfiguration d c).records
+
+/-- Only an analysed file is recorded: a refused choice leaves no record. -/
+theorem recorded_is_selected (d : Distinct) (c : Declaration)
+    (h : recordsDeclaration d c = true) :
+    (decideConfiguration d c).selects = true := by
+  cases d <;> cases c <;> first | rfl | cases h
+
+/-- A file is analysed without a record exactly when it has one configuration
+and no declaration, so no choice among configurations goes unrecorded. -/
+theorem unrecorded_selection_iff (d : Distinct) (c : Declaration) :
+    ((decideConfiguration d c).selects = true ∧ recordsDeclaration d c = false) ↔
+      (d = .one ∧ c = .absent) := by
+  cases d <;> cases c <;> decide
+
+/-- A file with several configurations is analysed only with a record. -/
+theorem many_selected_is_recorded (c : Declaration)
+    (h : (decideConfiguration .many c).selects = true) :
+    recordsDeclaration .many c = true := by
+  cases c <;> first | rfl | cases h
 
 section ListModel
 
@@ -218,6 +253,36 @@ theorem declared_one_of_two_is_chosen (a b : α) (p : α → Bool)
     · exact h
     · subst h; simp [admissible, hb] at hadm
   exact ⟨key _ (List.Perm.refl _), key _ (List.Perm.swap a b [])⟩
+
+/-- The record of one declared file: the digest of the configuration chosen. -/
+def recordOf {δ : Type} (digest : α → δ) (cs : List α) (p : α → Bool) : Option δ :=
+  (choose cs (some p)).map digest
+
+/-- A record exists exactly when a configuration is chosen, and carries that
+configuration's digest. -/
+theorem record_names_the_choice {δ : Type} (digest : α → δ) (cs : List α)
+    (p : α → Bool) (r : δ) :
+    recordOf digest cs p = some r ↔
+      ∃ c, choose cs (some p) = some c ∧ digest c = r := by
+  simp [recordOf]
+
+/-- The record never depends on database order. -/
+theorem record_perm {δ : Type} (digest : α → δ) (cs cs' : List α) (p : α → Bool)
+    (hperm : cs.Perm cs') : recordOf digest cs p = recordOf digest cs' p := by
+  unfold recordOf
+  rw [choose_perm cs cs' (some p) hperm]
+
+/-- Where the digest separates the file's configurations, a configuration of
+the file with the recorded digest is the one analysed. -/
+theorem record_identifies_the_choice {δ : Type} (digest : α → δ) (cs : List α)
+    (p : α → Bool) (c c' : α)
+    (hinj : ∀ a ∈ cs, ∀ b ∈ cs, digest a = digest b → a = b)
+    (hchosen : choose cs (some p) = some c) (hmem : c' ∈ cs)
+    (hrecord : recordOf digest cs p = some (digest c')) : c' = c := by
+  obtain ⟨d, hd, heq⟩ := (record_names_the_choice digest cs p _).mp hrecord
+  rw [hchosen] at hd
+  cases hd
+  exact (hinj c ((choose_eq_some_iff cs (some p) c).mp hchosen).1.1 c' hmem heq).symm
 
 end ListModel
 

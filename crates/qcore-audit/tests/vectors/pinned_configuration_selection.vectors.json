@@ -89,6 +89,92 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Distinct",
+          "name": "distinct"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Declaration",
+          "name": "declaration"
+        }
+      ],
+      "lean_fn": "recordsDeclaration",
+      "lean_output_type": "Bool",
+      "name": "records_declaration",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "rec_one_absent",
+          "input": {
+            "declaration": "absent",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "rec_one_matchesNone",
+          "input": {
+            "declaration": "matchesNone",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": true,
+          "id": "rec_one_matchesOne",
+          "input": {
+            "declaration": "matchesOne",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "rec_one_matchesMany",
+          "input": {
+            "declaration": "matchesMany",
+            "distinct": "one"
+          }
+        },
+        {
+          "expected": false,
+          "id": "rec_many_absent",
+          "input": {
+            "declaration": "absent",
+            "distinct": "many"
+          }
+        },
+        {
+          "expected": false,
+          "id": "rec_many_matchesNone",
+          "input": {
+            "declaration": "matchesNone",
+            "distinct": "many"
+          }
+        },
+        {
+          "expected": true,
+          "id": "rec_many_matchesOne",
+          "input": {
+            "declaration": "matchesOne",
+            "distinct": "many"
+          }
+        },
+        {
+          "expected": false,
+          "id": "rec_many_matchesMany",
+          "input": {
+            "declaration": "matchesMany",
+            "distinct": "many"
+          }
+        }
+      ]
     }
   ]
 }

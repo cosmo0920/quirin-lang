@@ -1,0 +1,17 @@
+{
+  "files": {
+    "audit.log": "equal but for the output directory",
+    "exit": "byte-identical",
+    "monkey-source.json": "byte-identical",
+    "resource-diagnostics.chunk-contracts.json": "byte-identical",
+    "resource-diagnostics.components.json": "byte-identical",
+    "resource-diagnostics.contracts.json": {
+      ".callback_members.lifetime_protocols.evidence.summaries (renamed digest keys)": 1,
+      ".callback_members.prepass.lifetime_protocols.summaries (renamed digest keys)": 1
+    },
+    "resource-diagnostics.json": "byte-identical",
+    "resource-diagnostics.source-effects.json": "byte-identical"
+  },
+  "unexpected": [],
+  "added_section": null
+}
