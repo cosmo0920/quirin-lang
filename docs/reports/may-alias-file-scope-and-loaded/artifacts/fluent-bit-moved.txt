@@ -1,0 +1,69 @@
+# Fluent Bit 1a9b0d532, base 6db2669db: every row that moves. No verdict moves and no row loses a diagnostic.
+# Each row keeps the verdict given; +`read/released`xN counts new unknown_alias diagnostics; @ gives the first source lines.
+
+## F against the base: 19 rows
+lib/librdkafka-2.15.0/src/rdkafka_admin.c ut_ListConsumerGroups_response_merge: Unknown; +`stderr/rko_fanout`x1, +`stderr/rko_partial`x1 @10156
+lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c ut_sasl_oauthbearer_oidc_assertion_parse_from_file: Unsafe; +`stderr/tempfile`x5 @1590,1592,1600,1605
+lib/librdkafka-2.15.0/src/rdkafka_telemetry_decode.c unit_test_telemetry: Unknown; +`stderr/rkb`x1 @784
+lib/librdkafka-2.15.0/src/rdunittest_fetcher.c unittest_ack_mapping_cumulative: Unknown; +`stderr/response_rko1`x1, +`stderr/response_rko2`x1 @1141
+lib/librdkafka-2.15.0/src/rdunittest_fetcher.c unittest_ack_mapping_empty: Unknown; +`stderr/response_rko`x1 @1050
+lib/librdkafka-2.15.0/src/rdunittest_fetcher.c unittest_ack_mapping_gaps: Unknown; +`stderr/response_rko`x1 @1031
+lib/librdkafka-2.15.0/src/rdunittest_fetcher.c unittest_ack_mapping_multi_entry: Unknown; +`stderr/response_rko`x1 @1089
+lib/librdkafka-2.15.0/src/rdunittest_fetcher.c unittest_ack_mapping_multi_partition: Unknown; +`stderr/response_rko`x1 @994
+lib/librdkafka-2.15.0/src/rdunittest_fetcher.c unittest_ack_mapping_single_partition: Unknown; +`stderr/response_rko`x1 @949
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_all_error_types_with_valid: Unknown; +`stderr/rko`x32 @1369,1371,1373,1376
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_all_errors: Unknown; +`stderr/rko`x11 @1231,1232,1234,1242
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_all_success: Unknown; +`stderr/rko`x5 @1146,1148,1150,1159
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_crc_error_share_consumer: Unknown; +`stderr/rko`x7 @476,479,481,484
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_decompression_error_share_consumer: Unknown; +`stderr/rko`x7 @586,589,591,594
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_mixed_crc_success_decomp: Unknown; +`stderr/rko`x13 @906,907,909,911
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_mixed_magic_success_crc_success: Unknown; +`stderr/rko`x16 @1024,1025,1027,1029
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_mixed_success_crc_success: Unknown; +`stderr/rko`x13 @781,783,785,794
+lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c unittest_msgset_unsupported_magic_share_consumer: Unknown; +`stderr/rko`x7 @685,688,690,693
+lib/monkey/mk_core/mk_utils.c mk_utils_set_daemon: Unknown; +`stdout/stderr`x1 @361
+
+## F and L against F: 44 rows
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_committed: Unknown; +`rkcg->rkcg_ops/rko`x1, +`rko->rko_u.offset_fetch.partitions/rko`x1 @5413,5422
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_destroy_app: Unknown; +`rd_kafka_op_new0(((void*)0),RD_KAFKA_OP_TERMINATE)/error`x1 @1264
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_new: Unknown; +`rk->rk_mock.cluster/conf`x2 @2767,2789
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_seek_partitions: Unknown; +`rko->rko_rktp->rktp_rkt->rkt_topic/rko`x1, +`rko->rko_rktp->rktp_rkt/rko`x1, +`rko->rko_rktp/rko`x1 @4850
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_share_commit_sync: Unknown; +`rk->rk_rep/rko_reply`x1 @4489
+lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_AlterUserScramCredentialsRequest: Unknown; +`alteration->alteration.upsertion.password/password_bytes`x1, +`alteration->alteration.upsertion.salt/password_bytes`x2 @6304,6307
+lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_DescribeConsumerGroups_response_merge: Unknown; +`rko_fanout/error`x1, +`rko_partial/error`x1 @8765,8778
+lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_DescribeTopicsResponse_parse: Unknown; +`mdi/error`x3 @9236,9240,9252
+lib/librdkafka-2.15.0/src/rdkafka_assignment.c rd_kafka_assignment_serve_pending: Unknown; +`rk->rk_consumer.assignment.pending/partitions_to_query`x1, +`rk->rk_consumer.assignment.queried/partitions_to_query`x1 @664
+lib/librdkafka-2.15.0/src/rdkafka_broker.c rd_kafka_broker_handle_ApiVersion: Unknown; +`rkb/apis`x1 @2630
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_handle_ConsumerGroupHeartbeat: Unknown; +`rkcg->rkcg_current_assignment/assigned_topic_partitions`x2, +`rkcg->rkcg_next_target_assignment/assigned_topic_partitions`x1, +`rkcg->rkcg_target_assignment/assigned_topic_partitions`x2, +`rkcg/assigned_topic_partitions`x3 @3255,3257,3260,3266
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_handle_ShareGroupHeartbeat: Unknown; +`rkcg->rkcg_current_assignment/assigned_topic_partitions`x2, +`rkcg->rkcg_next_target_assignment/assigned_topic_partitions`x1, +`rkcg->rkcg_target_assignment/assigned_topic_partitions`x2, +`rkcg/assigned_topic_partitions`x3 @3590,3592,3595,3601
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_handle_SyncGroup_memberstate: Unknown; +`rkcg/assignment`x1 @1971
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_modify_subscription: Unknown; +`rkcg->rkcg_group_assignment/unsubscribing_topics`x1, +`rkcg->rkcg_subscription/unsubscribing_topics`x3, +`rkcg/unsubscribing_topics`x2 @6101,6108,6111,6125
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c unittest_list_to_map: Unknown; +`(map)->key/toppar`x1 @8215
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c unittest_member_metadata_serdes: Unknown; +`rkgm->rkgm_userdata/member_metadata`x1 @8267
+lib/librdkafka-2.15.0/src/rdkafka_fetcher.c rd_kafka_share_build_response_rko: Unknown; +`(rkb)->rkb_rk/msg_rko`x2, +`batches->rktpar/msg_rko`x2, +`batches/msg_rko`x2, +`entry/msg_rko`x1, +`rd_kafka_share_ack_batches_copy(batches)/msg_rko`x1, +`response_rko->rko_u.share_fetch_response.inflight_acks/msg_rko`x1, +`response_rko->rko_u.share_fetch_response.message_rkos/msg_rko`x1, +`rkb/msg_rko`x2 @1064,1093,1103,1115
+lib/librdkafka-2.15.0/src/rdkafka_fetcher.c rd_kafka_share_fetch_reply_handle: Unknown; +`(rkb)->rkb_rk/response_rko`x1, +`(rkb)->rkb_rk/rko`x1, +`rkb/response_rko`x1, +`rkb/rko`x1 @1791
+lib/librdkafka-2.15.0/src/rdkafka_fetcher.c rd_kafka_share_fetch_reply_handle_partition: Unknown; +`(rkbuf->rkbuf_rkb)->rkb_rk/rko`x1, +`rkbuf->rkbuf_rkb/rko`x1, +`rkbuf/rko`x1 @1571
+lib/librdkafka-2.15.0/src/rdkafka_metadata.c rd_kafka_metadata: Unknown; +`rkb->rkb_rk/rko`x1 @123
+lib/librdkafka-2.15.0/src/rdkafka_mock.c rd_kafka_mock_broker_destroy: Unknown; +`(errstack)->link.tqe_next/errstack`x1 @1898
+lib/librdkafka-2.15.0/src/rdkafka_mock.c rd_kafka_mock_cluster_destroy0: Unknown; +`(errstack)->link.tqe_next/errstack`x1, +`mcluster->dummy_rkb/errstack`x2, +`rd_kafka_op_new0(((void*)0),RD_KAFKA_OP_TERMINATE)/errstack`x1 @3227,3233,3240
+lib/librdkafka-2.15.0/src/rdkafka_mock.c rd_kafka_mock_partition_destroy: Unknown; +`(errstack)->link.tqe_next/errstack`x1, +`(mabort)->link.tqe_next/mabort`x1 @893,898
+lib/librdkafka-2.15.0/src/rdkafka_mock.c rd_kafka_mock_txn_partitions_clear: Unknown; +`(mtxnp)->link.tqe_next/mtxnp`x1 @260
+lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c rd_kafka_mock_sgrp_partmeta_prune_archived: Unknown; +`(state)->link.tqe_next/state`x1 @3631
+lib/librdkafka-2.15.0/src/rdkafka_mock_sharegrp.c rd_kafka_mock_sgrp_fetch_session_tmr_cb: Unknown; +`(session)->link.tqe_next/session`x1 @1089
+lib/librdkafka-2.15.0/src/rdkafka_mock_sharegrp.c rd_kafka_mock_sharegroup_destroy: Unknown; +`(pmeta)->link.tqe_next/pmeta`x1, +`(session)->link.tqe_next/session`x1, +`(state)->link.tqe_next/state`x1 @163,165,174
+lib/librdkafka-2.15.0/src/rdkafka_mock_sharegrp.c rd_kafka_mock_sharegrps_node_connection_closed: Unknown; +`(session)->link.tqe_next/session`x1 @1149
+lib/librdkafka-2.15.0/src/rdkafka_op.c rd_kafka_op_destroy: Unknown; +`rko->rko_error/msg_rko`x1, +`rko->rko_u.share_fetch_response.inflight_acks/msg_rko`x1, +`rko->rko_u.share_fetch_response.message_rkos/msg_rko`x2 @586,591,594,610
+lib/librdkafka-2.15.0/src/rdkafka_partition.c rd_kafka_toppar_op_serve: Unknown; +`rktp/offsets`x3 @2240,2247,2284
+lib/librdkafka-2.15.0/src/rdkafka_queue.c rd_kafka_purge_outdated_messages: Unknown; +`(rko)->rko_link.tqe_next/rko`x1, +`rkmessages[i]/rko`x1 @698,717
+lib/librdkafka-2.15.0/src/rdkafka_queue.c rd_kafka_q_fix_offsets: Unknown; +`(rko)->rko_link.tqe_next/rko`x1 @1286
+lib/librdkafka-2.15.0/src/rdkafka_queue.c rd_kafka_q_serve_rkmessages: Unknown; +`rkmessages[i]/rko`x1, +`rko->rko_rktp/rko`x1 @789,829
+lib/librdkafka-2.15.0/src/rdkafka_request.c rd_kafka_OffsetFetchRequest: Unknown; +`rkb/null_member_id`x5 @1578,1584,1590,1601
+lib/librdkafka-2.15.0/src/rdkafka_request.c rd_kafka_handle_OffsetFetch: Unknown; +`(rkb)->rkb_rk/topic_id`x4, +`(rkbuf->rkbuf_rkb)->rkb_rk/topic_id`x10, +`*offsets/topic_id`x3, +`rkb->rkb_rk->rk_cgrp/topic_id`x1, +`rkb->rkb_rk/topic_id`x1, +`rkb/topic_id`x5, +`rkbuf->rkbuf_rkb/topic_id`x10, +`rkbuf/topic_id`x10 @1238,1244,1256,1257
+lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c rd_kafka_share_build_ack_details: Unknown; +`(&rkshare->rkshare_inflight_acks)->key/del_key`x1 @832
+lib/librdkafka-2.15.0/src/rdkafka_ssl.c rd_kafka_ssl_set_certs: Unknown; +`SSL_CTX_get_cert_store(ctx)/p12`x1, +`X509_get_subject_name(x509)/p12`x1, +`ossl_check_X509_NAME_sk_type(cert_names)/p12`x3, +`ossl_check_X509_NAME_type(X509_get_subject_name(x509))/p12`x1, +`ossl_check_X509_sk_type(ca)/p12`x2, +`ossl_check_const_X509_OBJECT_sk_type(roots)/p12`x2, +`rk->rk_conf.ssl.engine/p12`x1 @1609,1624,1640,1645
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c balance: Unknown; +`(&fixedAssignments)->value/leftoverUnassignedPartitions`x1, +`(currentAssignment)->value/leftoverUnassignedPartitions`x2 @1249,1253,1336
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c sortPartitions: Unknown; +`(&assignments)->value/partitions2`x1 @1690
+lib/librdkafka-2.15.0/src/rdkafka_telemetry_decode.c unit_test_telemetry: Unknown; +`rk->rk_cgrp/rkb`x1 @781
+lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c rd_kafka_txn_handle_TxnOffsetCommit: Unknown; +`rko/partitions`x1 @1610
+lib/librdkafka-2.15.0/src/rdunittest.c ut_tq_test: Unknown; +`(e)->link.tqe_next/e`x1 @269
+lib/monkey/tls/tls_openssl.c contexts_free: Unknown; +`cur->ssl/cur`x1 @570
+lib/monkey/tls/tls_openssl.c mk_tls_exit: Unknown; +`server_context->ctx/thctx`x1 @845
