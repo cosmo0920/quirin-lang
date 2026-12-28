@@ -3,7 +3,7 @@
  "card": "DECLARED-MEMBER-INDIRECT-WRITES",
  "base": "6db2669db",
  "measured_tip": "7cdafbe90",
- "increment_paragraph": "**DECLARED-MEMBER-INDIRECT-WRITES** (2026-12-28; base `6db2669db`, discharges `DECLARED-MEMBER-FILLED-BY-CALLEE` and `DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE`; gateway rules 10e and 38c amended; [report](../../reports/declared-member-indirect-writes/README.md)). A declared user counter or protocol cell written by a callee that takes its record as untyped memory (`memset(t, 0, sizeof(*t))`), through the record's pointer converted to another type, or through a union member that shares its storage was `Safe` and is undecided. Initialising an object the body has just made stays readable, by the order of its statements and C's own allocation attributes. `QCore.DeclaredMemberFill` and `QCore.DeclaredMemberView` are new. Two soundness gaps and one precision cost are registered.",
+ "increment_paragraph": "**DECLARED-MEMBER-INDIRECT-WRITES** (2026-12-28; base `6db2669db`, discharges `DECLARED-MEMBER-FILLED-BY-CALLEE` and `DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE`; gateway rules 10e and 38c amended; [report](../../reports/declared-member-indirect-writes/README.md)). A declared user counter or protocol cell written by a callee that takes its record as untyped memory (`memset(t, 0, sizeof(*t))`), through the record's pointer converted to another type, or through a union member that shares its storage was `Safe` and is undecided. Initialising an object the body has just made stays readable, by the order of its statements and C's own allocation attributes. `QCore.DeclaredMemberFill` and `QCore.DeclaredMemberView` are new. On Fluent Bit `1a9b0d532` neither fix moves a verdict of the 4,967 functions; 14 `Unknown` rows gain a diagnostic. Two soundness gaps and two precision costs are registered.",
  "status_edits": [],
  "ledger": [
   {
@@ -38,7 +38,15 @@
    "id": "DECLARED-MEMBER-READING-VIEW",
    "operation": "register",
    "title": "A kept conversion that is only read is refused",
-   "text": "PRECISION. `void *u = t;`, `queue->opaque = t;` and a comparator taking `const void *` with its body in the unit undecide the counts although nothing is written. On Fluent Bit 1a9b0d532 this gives diagnostics to rows that are Unknown for other reasons (report section 4). DISCHARGE: a converted pointer handed to a body in the unit is followed into it, and one of a const type counts as a view only where the const is cast away.",
+   "text": "PRECISION. `const void *u = t;`, `queue->opaque = t;` and a comparator taking `const void *` with its body in the unit undecide the counts although nothing is written. No verdict of Fluent Bit 1a9b0d532 moves. DISCHARGE: a converted pointer handed to a body in the unit is followed into it, and one of a const type counts as a view only where the const is cast away.",
+   "source": "docs/reports/declared-member-indirect-writes/README.md",
+   "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
+  },
+  {
+   "id": "DECLARED-MEMBER-UNREAD-POINTEE",
+   "operation": "register",
+   "title": "A pointer to an opaque or unnamed record is refused as one that may hold a declared member",
+   "text": "PRECISION. Handing on or converting a pointer to a record the unit does not define (`OPENSSL_STACK *`, `struct cfl_arena *`) or to an unnamed struct undecides the counts, because AggregateFacts::pointee_reaches does not read the type. Fluent Bit 1a9b0d532: 14 rows, all Unknown before (report section 4). The unnamed half has the cause of DECLARED-MEMBER-STORE-UNNAMED-RECORD. DISCHARGE: the unnamed record is resolved from the place Clang prints or the member's own declaration, and what a record the unit does not define may hold is decided by a stated rule.",
    "source": "docs/reports/declared-member-indirect-writes/README.md",
    "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
   }

@@ -62,7 +62,45 @@ the unit, and a pointer stored in an opaque `void *` member.
 
 ## 4. Fluent Bit
 
-The full audits of the two fixes are recorded in the commit after the gate.
+Full opt-in audits of Fluent Bit `1a9b0d532` (187 units, exit 0 each). The
+baseline is the recorded audit of
+[MAY-ALIAS-TYPEDEF-RECORD](../may-alias-typedef-record/README.md), whose analyser
+differs from this card's base in `qcore-frontend/src/frontend.rs` and one line of
+`may_alias.rs`; fix 1 is
+`af1e4be5b` and fix 2, which contains fix 1, is `7cdafbe90`. Later commits change
+tests and documents only.
+
+| | Functions | Safe | Unknown | Pending | Unsafe (provisional) | Rows with a new diagnostic |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 4,967 | 1,222 | 3,671 | 51 | 23 | |
+| fix 1 | 4,967 | 1,222 | 3,671 | 51 | 23 | 3 |
+| fix 2, on fix 1 | 4,967 | 1,222 | 3,671 | 51 | 23 | 11 |
+
+**No verdict moves and no `Safe` row is lost by either fix**, so nothing in this
+audit was published `Safe` because of these gaps. The 14 rows were `Unknown`
+before. Each was read in the C, and none writes a declared member: in all of them
+the type of the record is not read, and a type that is not read may hold one.
+
+| Fix | Function | Statement | Type not read |
+|---|---|---|---|
+| 1 | `rd_kafka_mock_cluster_io_del` | `memmove(&mcluster->handlers[i], ...)` | unnamed struct |
+| 1 | `rd_kafka_msg_new0` | `memset(&rkm->rkm_u.producer, 0, ...)` | unnamed struct |
+| 1 | `rd_kafka_ssl_ctx_load_providers` | `rd_list_add(..., prov)` | OpenSSL's opaque provider |
+| 2 | `rd_kafka_broker_active_toppar_add`, `rd_kafka_broker_active_toppar_del`, `rd_kafka_broker_add`, `rd_kafka_broker_produce_toppars`, `can_use_topic_ids`, `rd_kafka_broker_fetch_toppars` | the head pointer conversion of the `CIRCLEQ` macros | unnamed struct |
+| 2 | `rd_kafka_mock_cluster_io_add` | `rd_realloc(mcluster->handlers, ...)` | unnamed struct |
+| 2 | `rd_kafka_cert_new`, `rd_kafka_ssl_set_certs` | `sk_X509_new_null()` and `sk_X509_NAME_new_null()` | OpenSSL's opaque stack |
+| 2 | `rd_kafka_sasl_scram_conf_validate` | `scram_evp = EVP_sha1()` and two more | OpenSSL's opaque digest |
+| 2 | `apply_typed_point_attributes` | `allocator.allocator_data = arena` | opaque `struct cfl_arena` |
+
+A prototype of both fixes lost three `Safe` rows (`rd_kafka_Node_destroy`,
+`rd_kafka_mock_request_destroy`, `rd_kafkap_leader_discovery_metadata_init`) and
+gave 55 others a diagnostic. All three are correct C whose record type has a
+typedef declared twice; point 5 of section 2 won them back.
+
+**Time.** User CPU was 5,187 s for the baseline, 4,937 s for fix 1 and 4,711 s for
+fix 2. Wall time, 955 s, 2,405 s and 2,125 s, is not comparable: the later runs were
+held to a memory budget of 7 GiB and shared the machine with other cards, and the
+baseline peaked at 14 GiB.
 
 ## 5. Controls
 
@@ -91,7 +129,7 @@ Clang's tree is classified rightly is Rust only (trust boundary 28).
 Each is in [the amendments](integration-amendments.json).
 `NEW-RECORD-CELL-GUARD-NOT-CHECKED` and `DECLARED-MEMBER-FILL-EXTENT` are soundness
 gaps measured `Safe` before and after this card;
-`DECLARED-MEMBER-READING-VIEW` is precision. A pointer that arrives as `void *`
+`DECLARED-MEMBER-READING-VIEW` and `DECLARED-MEMBER-UNREAD-POINTEE` are precision. A pointer that arrives as `void *`
 designates no record in the body that receives it: the conversion that made it one
 is refused where it is written.
 
