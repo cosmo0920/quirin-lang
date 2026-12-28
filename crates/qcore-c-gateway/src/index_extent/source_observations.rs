@@ -3622,6 +3622,51 @@ impl Review<'_> {
         }) == InvarianceDecision::Preserve
     }
 
+    /// True when `local_id` is a standalone automatic stack variable (scalar,
+    /// pointer, or unrelated struct) whose storage cannot be or contain the
+    /// `struct T` object pointed to by `base_id`. Even if `&local_id` was
+    /// taken in an earlier loop iteration, `&local_id` still addresses only
+    /// `local_id`'s own stack slot and cannot alias `base_id->field`.
+    fn local_object_cannot_contain_guarded_struct(&self, local_id: &str, base_id: &str) -> bool {
+        use qcore_contract::distinct_type_disjointness::{
+            PointeeKind, TypeRelation, classify_c_pointer_pointee,
+        };
+        let Some(base_ty) = self.decl_desugared_types.get(base_id) else {
+            return false;
+        };
+        let resolved_base = resolve_pointer_type_with_typedefs(base_ty, self.typedefs);
+        let base_cls = classify_c_pointer_pointee(&resolved_base);
+        let (PointeeKind::NamedStruct, Some(base_tag)) = (base_cls.kind, base_cls.tag) else {
+            return false;
+        };
+        let Some(local_ty) = self.decl_desugared_types.get(local_id) else {
+            return false;
+        };
+        let resolved_local = resolve_pointer_type_with_typedefs(local_ty, self.typedefs);
+        let trimmed = resolved_local.trim();
+        // A standalone pointer (`char *`, `void *`) or scalar (`size_t`, `int`,
+        // `long`) automatic variable on the stack cannot contain a `struct T`.
+        if trimmed.contains('*')
+            || (!trimmed.contains("struct ")
+                && !trimmed.contains("union ")
+                && !trimmed.contains('['))
+        {
+            return true;
+        }
+        // A standalone `struct S` automatic variable can only contain `struct T`
+        // if `S == T` or `S` transitively embeds `T`.
+        let local_ptr_ty = format!("{trimmed} *");
+        let local_cls = classify_c_pointer_pointee(&local_ptr_ty);
+        if let (PointeeKind::NamedStruct, Some(local_tag)) = (local_cls.kind, local_cls.tag) {
+            return matches!(
+                self.struct_embeddings
+                    .struct_relation(&base_tag, &local_tag),
+                TypeRelation::DistinctUnrelated | TypeRelation::LeftEmbedsRight
+            );
+        }
+        false
+    }
+
     fn arg_provably_disjoint_from_guarded_base(
         &self,
         arg: &Value,
@@ -3660,7 +3705,9 @@ impl Review<'_> {
         if let Some(id) = local_id
             && id != base_id
             && self.local_types.contains_key(id)
-            && (self.formal_params.contains(base_id) || !pre_call_address_taken.contains(id))
+            && (self.formal_params.contains(base_id)
+                || !pre_call_address_taken.contains(id)
+                || self.local_object_cannot_contain_guarded_struct(id, base_id))
         {
             return true;
         }
@@ -9582,6 +9629,102 @@ void ok_storage_quarantine_shape(struct ctx_s *ctx, struct stream_s *dlq, const 
             !obs.contains_key("ok_storage_quarantine_shape"),
             "same-TU param-only sanitize_name must preserve ctx->storage_rejected_limit guard, got: {:?}",
             obs.get("ok_storage_quarantine_shape")
+        );
+    }
+
+    #[test]
+    fn loop_address_taken_scalar_and_ptr_locals_cannot_alias_guarded_struct() {
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "sp_loop.qv".to_owned(),
+                r#"
+module contract;
+extern fn sp_proc(out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>, task: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(gt, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(le, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(gt, 0, resource_written(out_size));
+    ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
+    ensures normal resource_return_none();
+};
+extern fn sp_pack(out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>, task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
+    ensures normal resource_return_none();
+};
+extern fn use_out(buf: ptr<mut, u8>, sz: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(sz);
+    ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            )]))
+            .expect("parse contracts");
+        let source = r#"
+struct win_s { int type; };
+struct task_s { int aggregate_keys; struct win_s window; };
+void sp_pack(char **out_buf, __SIZE_TYPE__ *out_size, struct task_s *task);
+void use_out(char *buf, __SIZE_TYPE__ sz);
+
+static int sp_proc(char **out_buf, __SIZE_TYPE__ *out_size, struct task_s *task) {
+    int records = 0;
+    if (!task) {
+        return -1;
+    }
+    if (task->aggregate_keys == 2) {
+        return 0;
+    }
+    records++;
+    *out_buf = (char *)0;
+    *out_size = 1;
+    return records;
+}
+
+void ok_sp_do_loop(struct task_s *tasks, int n) {
+    char *out_buf;
+    __SIZE_TYPE__ out_size;
+    struct task_s *task;
+    int ret;
+    for (int i = 0; i < n; i++) {
+        task = &tasks[i];
+        if (task->aggregate_keys == 1) {
+            ret = 1;
+            if (task->window.type == 0) {
+                sp_pack(&out_buf, &out_size, task);
+            }
+        } else {
+            ret = sp_proc(&out_buf, &out_size, task);
+            if (ret == -1) {
+                continue;
+            }
+        }
+        if (ret == 0) {
+            continue;
+        }
+        if (task->aggregate_keys != 1 || task->window.type == 0) {
+            use_out(out_buf, out_size);
+        }
+    }
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("ok_sp_do_loop"),
+            "standalone stack &out_buf/&out_size cannot alias struct task_s *task in loop, got: {:?}",
+            obs.get("ok_sp_do_loop")
         );
     }
 }
