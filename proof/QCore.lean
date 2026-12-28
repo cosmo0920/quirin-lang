@@ -222,6 +222,7 @@ import QCore.CustodySummary
 import QCore.CustodyTrait
 import QCore.Cycle18CallbackObligations
 import QCore.Cycle18Composition
+import QCore.DeclarationBody
 import QCore.DeclarationHead
 import QCore.DeclaredAbiAgreement
 import QCore.DeclaredEntryCheck
@@ -857,6 +858,7 @@ import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.ConstructedStateReadsVectors
 import QCore.Vectors.CustodyFreeCopyVectors
+import QCore.Vectors.DeclarationBodyVectors
 import QCore.Vectors.DeclarationHeadVectors
 import QCore.Vectors.DeclaredMemberAddressVectors
 import QCore.Vectors.DeclaredMemberWriteVectors
