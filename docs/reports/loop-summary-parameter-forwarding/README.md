@@ -2,7 +2,7 @@
 
 Follow-up `LOOP-SUMMARY-PARAMETER-FORWARDING` (recorded by
 `LOOP-SUMMARY-EMISSION`), requirement row R06. Base `6db2669db`, implementation
-commit `7d38ac417`.
+commit `7d38ac417`; `748d1de99` adds one control.
 
 **Increment.** A function may now pass its own parameter as the count of a
 summarized loop in the function it calls. The types decide: the callee's
@@ -155,4 +155,22 @@ generated `docs/reports/INDEX.md` and `docs/reports/README.md`.
 
 ## Gate
 
-Recorded after the run.
+`scripts/gate_scope.py --base 6db2669db` on `748d1de99`: 8 steps passed, exit 0.
+The later commit changes this file only.
+
+| step | exit | count |
+|---|---|---|
+| submodules, fmt, clippy (host, all targets) | 0 | |
+| Lean, scoped | 0 | 2 audits |
+| Python suite | 0 | 939 |
+| Rust suite | 0 | 13064 passed, 0 failed, 28 ignored, 888 units |
+| two re-evaluation probes | 0 | |
+| `check_lean_audits.py`, all audits | 0 | 769 |
+| the changed Lean modules and audit on Lean 4.37.1 | 0 | 1 audit |
+| clippy 1.100.0, host and `x86_64-pc-windows-msvc`, the two changed crates and `qcore-compiler` | 0 | |
+| LLP64 scan of the changed tests | 0 | 0 found |
+| `gen_decision_vectors.py --check` | 0 | 118 files |
+
+The Windows tests were linted and not run. The scoped gate leaves the provider
+workspace to the landing gate, although `qcore-provider-conformance` depends on
+`qcore-core`.
