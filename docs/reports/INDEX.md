@@ -704,6 +704,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [declared-assumption-body-checks](archive/language-and-tooling/declared-assumption-body-checks/README.md) | DECLARED-ASSUMPTION-BODY-CHECKS: refinement conflicts settled by the declaration's own entry check |
 
+| [declared-member-indirect-writes](declared-member-indirect-writes/README.md) | DECLARED-MEMBER-INDIRECT-WRITES |
+
 | [deep-ast-transports-and-wall-time](archive/language-and-tooling/deep-ast-transports-and-wall-time/README.md) | DEEP-AST-TRANSPORTS-AND-WALL-TIME: every Clang JSON transport's nesting, and `rdhttp.c`'s own time |
 
 | [derived-base-cast-reading](derived-base-cast-reading/README.md) | DERIVED-BASE-CAST-READING |

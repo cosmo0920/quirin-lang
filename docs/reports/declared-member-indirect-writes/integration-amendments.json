@@ -1,0 +1,46 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "DECLARED-MEMBER-INDIRECT-WRITES",
+ "base": "6db2669db",
+ "measured_tip": "7cdafbe90",
+ "increment_paragraph": "**DECLARED-MEMBER-INDIRECT-WRITES** (2026-12-28; base `6db2669db`, discharges `DECLARED-MEMBER-FILLED-BY-CALLEE` and `DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE`; gateway rules 10e and 38c amended; [report](../../reports/declared-member-indirect-writes/README.md)). A declared user counter or protocol cell written by a callee that takes its record as untyped memory (`memset(t, 0, sizeof(*t))`), through the record's pointer converted to another type, or through a union member that shares its storage was `Safe` and is undecided. Initialising an object the body has just made stays readable, by the order of its statements and C's own allocation attributes. `QCore.DeclaredMemberFill` and `QCore.DeclaredMemberView` are new. Two soundness gaps and one precision cost are registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "DECLARED-MEMBER-FILLED-BY-CALLEE",
+   "operation": "retire",
+   "why": "DISCHARGED. A callee without a body here that is handed storage holding a declared counter, guard or cell undecides the protocol unless its declaration states the effect, it releases the object, its parameter is const, its parameter's own type holds the member and no store is declared, or the object was made in this body and only compared with null since (rules 10e and 38c, legacy_declared_member_fill.rs, legacy_declared_member_birth.rs, QCore.DeclaredMemberFill). memset and memcpy over the counter and the record are enforced cases.",
+   "source": "docs/reports/declared-member-indirect-writes/README.md"
+  },
+  {
+   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE",
+   "operation": "retire",
+   "why": "DISCHARGED. A conversion of the record's pointer to another type undecides the protocol unless its value is discarded, compared, read where it stands, or handed to a callee its declaration settles; so does a store to, an address of or a fill of a union member that shares storage with a declared one (rules 10e and 38c, legacy_declared_member_view.rs, AggregateFacts::peer_reaches, QCore.DeclaredMemberView). Both registered cases are enforced.",
+   "source": "docs/reports/declared-member-indirect-writes/README.md"
+  },
+  {
+   "id": "NEW-RECORD-CELL-GUARD-NOT-CHECKED",
+   "operation": "register",
+   "title": "A new record leaves its body with a guard no store has set",
+   "text": "SOUNDNESS, a stated premise of rule 38c. For a record type with a declared cell protocol, `t = malloc(sizeof(*t)); return t;` is Safe although the guard holds any value, and `memset(t, 1, sizeof(*t))` over the new record is Safe although the guard becomes live over cells that hold no descriptor. The same before and after DECLARED-MEMBER-INDIRECT-WRITES. DISCHARGE: a new record with a declared protocol that leaves the body has a dead guard, from zeroed memory or from a store, on every path.",
+   "source": "docs/reports/declared-member-indirect-writes/README.md",
+   "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
+  },
+  {
+   "id": "DECLARED-MEMBER-FILL-EXTENT",
+   "operation": "register",
+   "title": "A callee that is handed another member may write past it into a declared one",
+   "text": "SOUNDNESS, a stated premise of rules 10e and 38c, measured. `memset(&t->other, 0, sizeof(*t))` is Safe: the address names a member that holds no counter, and the extent of the write is not read. The same holds for an address the callee steps back from (container_of). DISCHARGE: the size of a write is compared with the member it is given, or the callee's declaration states its extent.",
+   "source": "docs/reports/declared-member-indirect-writes/README.md",
+   "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
+  },
+  {
+   "id": "DECLARED-MEMBER-READING-VIEW",
+   "operation": "register",
+   "title": "A kept conversion that is only read is refused",
+   "text": "PRECISION. `void *u = t;`, `queue->opaque = t;` and a comparator taking `const void *` with its body in the unit undecide the counts although nothing is written. On Fluent Bit 1a9b0d532 this gives diagnostics to rows that are Unknown for other reasons (report section 4). DISCHARGE: a converted pointer handed to a body in the unit is followed into it, and one of a const type counts as a view only where the const is cast away.",
+   "source": "docs/reports/declared-member-indirect-writes/README.md",
+   "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
+  }
+ ]
+}
