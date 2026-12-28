@@ -1310,10 +1310,12 @@ pub fn lower_source_tasks_for_target(
 /// route's lowering admits the same shape (card CONF-NESTED-WORKERS-STD-IO).
 /// Every other caller — the composed-epoch route's task half, the frontend's
 /// own tests — keeps the leaf rule, because each of them reads the checked
-/// module under the premise that only the entry creates tasks. A
+/// module under the premise that only the entry creates tasks. A named worker
+/// may spawn a leaf closure (card CONF-NESTED-WORKERS-CLOSURE-SPAWN). A
 /// closure that spawns stays refused on every route: its hidden worker's
 /// parameter types are decided at the spawn site, and no card has measured a
-/// closure's own spawn site inside another closure.
+/// closure's own spawn site inside another closure
+/// ([`spawned_worker_may_spawn`]).
 pub fn lower_source_nested_tasks_for_target(
     source: &SourceProgram,
     typed: &TypedSourceProgram,
@@ -1362,6 +1364,17 @@ pub fn lower_source_composed_tasks_for_target(
     target: Option<&RecordedTarget>,
 ) -> Result<LoweredComposedTaskModule, Vec<SourceDiagnostic>> {
     lower(source, typed, entry, true, true, target).map_err(|error| vec![error])
+}
+
+/// Whether a spawned worker may itself spawn: on a route that opted in to
+/// nested workers, and only as a named worker. So every function a closure's
+/// spawn site stands in is named, its own signature is complete from the start,
+/// and one pass over the functions decides every closure an admitted module
+/// spawns (`QCore.NestedClosureSpawn.leafClosuresAreDecidedInOnePass`). Bound
+/// to `QCore.NestedClosureSpawn.spawnedWorkerMaySpawn` by
+/// `nested_closure_spawn.vectors.json`.
+pub fn spawned_worker_may_spawn(nested_route: bool, closure: bool) -> bool {
+    nested_route && !closure
 }
 
 fn lower(
@@ -1661,8 +1674,10 @@ fn lower(
     // did not opt in to nested workers (card CONF-15), and a closure's hidden
     // worker never may. On the opting route the checker decides the rest:
     // no spawn cycle, bounded depth and creations, and every nested scope
-    // joined before its worker exits. All source functions were still lowered
-    // above.
+    // joined before its worker exits. What a worker spawns is not asked: a
+    // closure it names is a leaf by this same rule, its parameters decided from
+    // that worker's own places (card CONF-NESTED-WORKERS-CLOSURE-SPAWN). All
+    // source functions were still lowered above.
     let closure_workers: BTreeSet<usize> = source
         .closures()
         .iter()
@@ -1681,7 +1696,7 @@ fn lower(
         })
         .collect::<BTreeSet<_>>();
     for worker in &workers {
-        if (!nested || closure_workers.contains(worker))
+        if !spawned_worker_may_spawn(nested, closure_workers.contains(worker))
             && functions[worker]
                 .blocks
                 .values()
@@ -1695,34 +1710,6 @@ fn lower(
                 },
                 SemanticPass::Concurrency,
                 "spawned workers must be first-order leaf functions in this task profile",
-            ));
-        }
-        // Card CONF-15: a nested worker creates named workers only. A
-        // closure spawned from inside a worker is a shape no card measured.
-        if nested
-            && *worker != entry.0 as usize
-            && let Some(closure) =
-                functions[worker]
-                    .blocks
-                    .values()
-                    .find_map(|block| match block.terminator.kind {
-                        TaskTerminatorKind::TrySpawn { worker: inner, .. }
-                            if closure_workers.contains(&inner) =>
-                        {
-                            Some(inner)
-                        }
-                        _ => None,
-                    })
-        {
-            let span = functions[&closure].span;
-            return Err(failure(
-                Span {
-                    start: span.start,
-                    end: span.end,
-                },
-                SemanticPass::Concurrency,
-                "a nested worker spawns named worker functions only; a closure spawned from \
-                 inside a worker is outside this task profile",
             ));
         }
     }

@@ -1,0 +1,820 @@
+{
+ "lean_audit": "AuditNestedClosureSpawn.lean",
+ "lean_module": "QCore.NestedClosureSpawn",
+ "module": "nested_closure_spawn",
+ "schema_version": 1,
+ "tables": [
+  {
+   "call_style": "args",
+   "expected_count": 4,
+   "fields": [
+    {
+     "lean_kind": "bool",
+     "lean_type": "Bool",
+     "name": "nested_route"
+    },
+    {
+     "lean_kind": "bool",
+     "lean_type": "Bool",
+     "name": "closure"
+    }
+   ],
+   "lean_fn": "spawnedWorkerMaySpawn",
+   "lean_output_type": "Bool",
+   "name": "spawned_worker_may_spawn",
+   "output_kind": "bool",
+   "vectors": [
+    {
+     "expected": false,
+     "id": "nested_0_closure_0",
+     "input": {
+      "closure": false,
+      "nested_route": false
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_0_closure_1",
+     "input": {
+      "closure": true,
+      "nested_route": false
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_1_closure_0",
+     "input": {
+      "closure": false,
+      "nested_route": true
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_1_closure_1",
+     "input": {
+      "closure": true,
+      "nested_route": true
+     }
+    }
+   ]
+  },
+  {
+   "call_style": "args",
+   "expected_count": 60,
+   "fields": [
+    {
+     "lean_kind": "bool",
+     "lean_type": "Bool",
+     "name": "nested_route"
+    },
+    {
+     "lean_kind": "list_enum",
+     "lean_type": "List Spelling",
+     "name": "workers"
+    }
+   ],
+   "lean_fn": "chainAdmitted",
+   "lean_output_type": "Bool",
+   "name": "chain_admitted",
+   "output_kind": "bool",
+   "vectors": [
+    {
+     "expected": true,
+     "id": "leaf_n",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "leaf_c",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nnn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nnc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ncn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ncc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cnn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cnc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ccn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ccc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nnnn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nnnc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nncn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nncc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "named",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ncnn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ncnc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nccn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_nccc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "named",
+       "closure",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cnnn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cnnc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cncn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cncc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "named",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ccnn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_ccnc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cccn",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "leaf_cccc",
+     "input": {
+      "nested_route": false,
+      "workers": [
+       "closure",
+       "closure",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_n",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_c",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_nn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_nc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_nnn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_nnc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ncn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ncc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cnn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cnc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ccn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ccc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_nnnn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": true,
+     "id": "nested_nnnc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_nncn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_nncc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "named",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ncnn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ncnc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_nccn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_nccc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "named",
+       "closure",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cnnn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cnnc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cncn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cncc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "named",
+       "closure",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ccnn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure",
+       "named",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_ccnc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure",
+       "named",
+       "closure"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cccn",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure",
+       "closure",
+       "named"
+      ]
+     }
+    },
+    {
+     "expected": false,
+     "id": "nested_cccc",
+     "input": {
+      "nested_route": true,
+      "workers": [
+       "closure",
+       "closure",
+       "closure",
+       "closure"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
