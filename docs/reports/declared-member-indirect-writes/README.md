@@ -143,3 +143,22 @@ is refused where it is written.
   new record are not read."
 
 `full_conformance` stays false.
+
+## 9. Gate
+
+`scripts/gate_scope.py --base 6db2669db` passed once, started on `80a8f277c`; the
+commits after it change this report and its amendments only.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| lean | 0 | 771 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 890 units; 13,074 passed, 0 failed, 28 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+A first start was killed by its 16 GiB memory cap while the Lean library built
+cold; the modules were then built on their own. Also run: Clippy 1.100.0 on
+`qcore-c-gateway`, all targets, host and `x86_64-pc-windows-msvc`, both exit 0; the
+LLP64 fixture scan, 0 counted. No Windows or macOS test was run, and the provider
+gate was not in the card's scope.
