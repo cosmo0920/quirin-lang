@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "MAY-ALIAS-LOADED-POINTER",
  "base": "6db2669db",
- "measured_tip": "eaa9c64c5",
+ "measured_tip": "383bddd30",
  "increment_paragraph": "**MAY-ALIAS-FILE-SCOPE-NAME, MAY-ALIAS-LOADED-POINTER** (2026-12-28; base `6db2669db`, discharges two soundness follow-ups of row W01; gateway rule 5f amended; [report](../../reports/may-alias-file-scope-and-loaded/README.md)). After a release of `q`, a read of its record through a file-scope name (`g->n`) or through a pointer with no name (`h->m->n`, `(*pp)->n`, `get()->n`) was `Safe` and is `Unknown`. A reader of Clang's tree finds the record reads of every statement and relates them to the released names of the body; a function whose tree is not read is refused. `QCore.MayAlias` gains the relation and its fail-closed theorem. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves with either fix. Two soundness gaps and one precision cost are registered.",
  "status_edits": [],
  "ledger": [

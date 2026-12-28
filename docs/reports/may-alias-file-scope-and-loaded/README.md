@@ -40,12 +40,16 @@ file-scope name counts, because a callee can assign one.
 
 A read is before a release on its own lines only when its statement ends before
 the call, or it is an operand of that call, and no loop on those lines repeats
-the release. The order of the text inside one expression is not used.
+the release. The order of the text inside one expression is not used. A release
+in a block that only `return` leaves (`if (!b) { k_free(it); return; }`) never
+precedes a read outside that block.
 
 It fails closed: a record type that is not read is related to every record, a
 read whose statement has no node is placed at every node, and a function whose
-tree is not read is refused at every node when a certificate is analysed. The
-reader only adds refusals; it admits nothing.
+tree is not read is refused at every node when a certificate is analysed. A unit
+nested too deep for an index is the one exception: its function's own definition
+is read, and it is let through only when no expression there may point to a
+record. The reader only adds refusals; it admits nothing.
 
 ## 3. Fluent Bit
 
@@ -57,6 +61,10 @@ F was measured alone; L was measured on top of F, as the commits are stacked.
 | base | 4,967 | 1,222 | 3,671 | 51 | 23 |
 | F | 4,967 | 1,222 | 3,671 | 51 | 23 |
 | F and L | 4,967 | 1,222 | 3,671 | 51 | 23 |
+| final code | 4,967 | 1,222 | 3,671 | 51 | 23 |
+
+The final code adds the two readings of section 4's last paragraph to F and L; its
+audit equals theirs row for row, diagnostics included.
 
 The base figures are the archived audit of MAY-ALIAS-TYPEDEF-RECORD's tip, not a
 new run. **No verdict moves with either fix, and no row leaves `Safe`**, so there
@@ -79,21 +87,33 @@ provisional `Unsafe`, which was `Unsafe` before. The 19 rows of F come from thre
 sources, read in the C. For L the flagged lines of 33 of the 44 rows were read; no
 use of a released object was seen. The other 11 were not read.
 
-No cost in time was measured: the host was shared, and the two runs used 4,898 s
-(F) and 3,988 s (F and L) of CPU, a spread larger than any effect to look for.
+No cost in time was measured: the host was shared, and the runs used 4,898 s (F),
+3,988 s (F and L) and 4,094 s (final code) of CPU, a spread larger than any effect
+to look for.
 
 ## 4. Movements in the tests
 
 - `tests/file_scope_record_alias.rs` (new): 156 locked cases, 136 `Unknown`, 20
   `Safe` controls.
-- `tests/loaded_pointer_alias.rs` (new): 294 locked cases, 272 `Unknown`, 22
+- `tests/loaded_pointer_alias.rs` (new): 304 locked cases, 280 `Unknown`, 24
   `Safe` controls.
-- `tests/typedef_record_alias.rs`: no verdict moves; three `Unknown` cases gain an
-  `unknown_alias` diagnostic (`v/q` once, `p->next/q` twice).
 - Five cases join the never-Safe corpus.
-- Every one of the 28 mutations of the new checks is caught by a named test
-  ([results](artifacts/mutations.txt)). Four survived the first run; tests were
-  added for them.
+- One earlier `Safe` case moves to `Unknown`: `removed_chain_control` of
+  `tests/return_position_contract_route.rs`. It frees an object the body acquired
+  and then reads `other->head->next` through a formal of the same record. It is
+  correct C. The plain spelling `other->n` is refused at the base for the same
+  reason, which is registered: `MAY-ALIAS-RELEASED-HERE`.
+- Ten earlier `Unknown` cases stay `Unknown` and name one more pair: three in
+  `typedef_record_alias`, two in `indirect_chain_access`, two in
+  `ag2_unresolved_alias`, one each in `typedef_alias_actual`,
+  `borrow_residuals_boundary` and `reach_gate_positions`.
+- Every mutation of the new checks is caught by a named test
+  ([results](artifacts/mutations.txt)).
+
+The first full run of the crate's suites found what the card's own tests had not:
+`Safe` cases with the whole body on one line, and two of a unit too deep to index,
+had become `Unknown`. The returning block and the reading of a single definition
+in section 2 settle them; those tests pass unchanged.
 
 ## 5. Lean
 
@@ -102,7 +122,9 @@ refusal (`refusesSource`); its statements are listed in
 `proof/AuditRecordAccessObligation.lean`, and the table `source_read` of the
 shared vectors ties `source_read_obliges` to the Lean function. Lean 4.35.0 and
 4.37.1 both check it, with no axiom beyond `propext`, `Classical.choice` and
-`Quot.sound`. The model starts from the reads and their classes. That the reader
+`Quot.sound`. `a_block_that_ends_in_return_is_left_by_return` is the statement
+behind the returning block, and `a_jump_leaves_the_block_without_returning` shows
+that its premise is needed. The model starts from the reads and their classes. That the reader
 finds every read, and places it at the right nodes, is tested and not proved.
 
 ## 6. What stays open
