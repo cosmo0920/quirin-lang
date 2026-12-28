@@ -1680,8 +1680,8 @@
     {
       "function": "cprof_resource_profiles_add",
       "module": "cprofiles/cprof_resource.qv",
-      "contract_sha256": "f46cf4fff3a3244f33968d8d0affe37d3c6a7921b8034bbca67e9c8ad94e1468",
-      "pinned_at": "2026-12-25T13:48:20Z",
+      "contract_sha256": "32a82dec527728be4d74f29385b39cb9a2ae067bb11efecbd377c57624c4a440",
+      "pinned_at": "2026-12-28T02:40:53Z",
       "identities": [
         {
           "reviewed_at": [
