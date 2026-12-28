@@ -7,8 +7,9 @@
         "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"s\", [\"event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "c07bee677448686de8c0bc399c6322f86ea25d5c1e177a047bd8d2ecfed7faf3",
+      "source_sha256": "6f84b9c9c6a96bac9d67af8d199dc9ee0bb2baaead872923daf8625174bb3591",
       "verdict": "Unknown"
     },
     "a_call_reaching_a_broken_record_refuses#01": {
@@ -18,8 +19,9 @@
         "unsupported:`s` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "dd75a9016d7140876824fbd5fe83cf3aab958401790415ce3b3f63aabc8da7af",
+      "source_sha256": "fd4c28b22a2a923cb7561f36dcf65e07fadbf60496f08d08e9d1f3b17abc8535",
       "verdict": "Unknown"
     },
     "a_close_of_a_protocol_cell_leaves_the_access_gate#01": {
@@ -28,7 +30,7 @@
       "diagnostics": [],
       "entry": "entry",
       "rule_citation": null,
-      "source_sha256": "d3d630ebbaea8bc34bd83fdaf6603f5e74983a05b2c243abb28cd1147c28cc22",
+      "source_sha256": "2e9304e2f53cd460ad561fac384b844c3ab187d91649fc2a9c32bf5f60e96255",
       "verdict": "Safe"
     },
     "a_conditional_teardown_that_breaks_the_protocol_refuses#01": {
@@ -41,8 +43,9 @@
         "unsupported:the descriptor in cell `(s.event as mk_event).fd [Name(\"s.event\") as mk_event]` may outlive this function's frame (descriptor-cell-escapes)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "a88862656a50c3ecd53736eeef1c76023402a76c12b339859bc25a969a16f9aa",
+      "source_sha256": "3b0d9919ee03f11e7c936d4602d288e3ed59752a2e2799c98b591774524f8557",
       "verdict": "Unknown"
     },
     "a_creator_into_a_dead_record_forwards_the_cells#01": {
@@ -52,8 +55,9 @@
         "unsupported:call to `mk_event_channel_create` retains `& s - > event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "d3aca90ca0816cdd18df2bd69b673d9c2270dd34e4e9fae1e87185fed6290380",
+      "source_sha256": "6b9ee2b6c29fd6682a9a591fd1ffcbe94e8b98618b0520eb2d0f3b7647697df0",
       "verdict": "Pending"
     },
     "a_creator_that_does_not_kill_the_sentinel_first_refuses#01": {
@@ -66,8 +70,9 @@
         "unsupported:call to `mk_event_channel_create`: descriptor cell `(Name(\"c\") as int).ch[1]` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "1636c1da9f77ecf18fa5aee4f548843c204d44736a535768eeb3e0035668a641",
+      "source_sha256": "8ee22b60f783e2e2cea1713217b5dc1cc666bc75ab07f54fc8342b91aec10ed0",
       "verdict": "Unknown"
     },
     "a_flag_creator_keeps_the_protocol#01": {
@@ -77,8 +82,9 @@
         "unsupported:call to `mk_event_channel_create` retains `& s - > event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "0867994551d4fdb86b9b9f13fcbb8803a24128e542c4194c090180933b4ef839",
+      "source_sha256": "fbe58322e17b264440e9613c982c6faec62b6c72474a943b971ecb0b97882abd",
       "verdict": "Pending"
     },
     "a_flag_stored_dead_over_live_cells_refuses#01": {
@@ -89,8 +95,9 @@
         "unsupported:descriptor cell `s->on` is not decided (descriptor-cell-protocol-broken)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "15e2d310c549d95f61749f3106cc9e8fd0d910b31f659039a4a5681bbe16e2ac",
+      "source_sha256": "73d7435a041eda85d8e5a089761317f1afd20ad9c3b1a334b1e6ec3dd4a82b09",
       "verdict": "Unknown"
     },
     "a_flag_teardown_is_decided#01": {
@@ -99,7 +106,7 @@
       "diagnostics": [],
       "entry": "entry",
       "rule_citation": null,
-      "source_sha256": "46072683d2b51c532ef956e7488f55d7835389d3e7f8deb3b7a250aa6f1e2548",
+      "source_sha256": "2648d461b2e341d8e8eacb18585724bdcff25198fbbbf5d0f335983ef427c790",
       "verdict": "Safe"
     },
     "a_record_without_a_protocol_is_unchanged#01": {
@@ -109,8 +116,9 @@
         "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"s\", [\"event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "4fe1997fa3007b3631779bc1a0c1a4294fb0cb132d0b1473471049e0ae136203",
+      "source_sha256": "c33e3210cddab8c3df290ef9f761f4a1994f1faf861abd9263686aa1c4fbc8b0",
       "verdict": "Unknown"
     },
     "a_second_destroy_never_decides#01": {
@@ -120,8 +128,9 @@
         "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"s\", [\"event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "076b2e9c3d0ac2cfdac610d1f6628f80d9baa3604133f494b28ab4ab96ec2689",
+      "source_sha256": "428c0655ca8ce4641cbef29adb2a2da7881b031ce781ed565f9c7ff2166f707b",
       "verdict": "Unknown"
     },
     "a_sentinel_teardown_of_a_callers_record_is_decided#01": {
@@ -130,7 +139,7 @@
       "diagnostics": [],
       "entry": "entry",
       "rule_citation": null,
-      "source_sha256": "d0e438011b6d4fadf865229ee34033c1244024b501a5e7b568d6decf8620e19d",
+      "source_sha256": "e5a36adb45d7616e987aabb3a061e629e74aec49576f9244018af2251c8b6346",
       "verdict": "Safe"
     },
     "a_teardown_that_leaves_the_sentinel_refuses#01": {
@@ -140,8 +149,9 @@
         "unsupported:`s` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "b95c3f1318159fa06cc5986ea6a79f99747907f7070d441e558a51913c422bef",
+      "source_sha256": "47a1f37f3a6e6e42576b3196468cad7109f3ec8f383098e7eb7ced0aa48a2f13",
       "verdict": "Unknown"
     },
     "a_tracked_record_creator_keeps_the_member_store_refusal#01": {
@@ -152,8 +162,9 @@
         "unsupported:call to `mk_event_channel_create` retains `& c - > event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "a2aad5b32ac6e49023be44a34d2b8be0a34f18d8410550f432af5e25b7f599a9",
+      "source_sha256": "e7ed9ccff0199d9892939906dd124867bfcc4038730034553c738eac7627c353",
       "verdict": "Unknown"
     },
     "an_untested_teardown_keeps_the_guard_refusal#01": {
@@ -163,8 +174,9 @@
         "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"s\", [\"event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
       ],
       "entry": "entry",
+      "input_rewritten_under": "38c",
       "rule_citation": null,
-      "source_sha256": "93385bf5cabd93f69cc44d4fb58be6cb58f05a80f2a9ec6b62e7b742e2a1d140",
+      "source_sha256": "074275bf4a1dca97b51d9b377ab029ee0e8f8535e7726cbedd8ddec219f6d103",
       "verdict": "Unknown"
     },
     "the_complement_test_reads_the_other_edge#01": {
@@ -173,7 +185,7 @@
       "diagnostics": [],
       "entry": "entry",
       "rule_citation": null,
-      "source_sha256": "f8e86fd09c089255421f2c7b744f3e88e90ca7fec2e25370334b3cec49f0a84b",
+      "source_sha256": "709c21b79a410b61ce68ac0f9517d4856f4a24c29233f59aded83e8c595168fe",
       "verdict": "Safe"
     }
   },

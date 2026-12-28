@@ -43,9 +43,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::descriptor_cell::CellPlace;
 use serde_json::Value;
 
 use super::cell_frames_route::{record_tag, type_of};
+use super::declared_member_fill::fills;
+use super::declared_member_object::Objects;
 use super::descriptor_cells_route::{ProtocolSpec, ProtocolStep, protocol_specs};
 use super::{LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction, Token};
 use crate::declared_member_write::{member_write, token_addresses, unread};
@@ -319,6 +322,25 @@ pub(super) fn visit<'a>(
     }
 }
 
+/// Whether the declaration of `callee` states what it does to a descriptor
+/// cell it reaches through its parameter `position` (rule 38).
+fn states_a_cell(contracts: &ResourceContracts, callee: &str, position: usize) -> bool {
+    contracts
+        .retaining_contract(callee)
+        .or_else(|| contracts.lifetime_contract(callee))
+        .is_some_and(|found| {
+            let cells = &found.descriptor_cells;
+            cells
+                .states
+                .iter()
+                .map(|state| &state.place)
+                .chain(cells.kinds.iter().map(|(place, _)| place))
+                .map(CellPlace::parameter)
+                .chain(cells.guard.iter().map(|guard| guard.parameter))
+                .any(|parameter| parameter == position)
+        })
+}
+
 /// Every protocol member name a write must spell, and whether it is an array.
 fn first_names(specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> BTreeMap<&str, bool> {
     specs
@@ -349,11 +371,11 @@ pub(super) fn settle(
     let body = &tokens[body];
     let specs = protocol_specs(contracts);
     let names = first_names(&specs);
-    // An assignment of a whole record names no member.
+    // An assignment of a whole record and a call name no member.
     if names.is_empty()
-        || !body
-            .iter()
-            .any(|token| token.text == "=" || names.contains_key(token.text.as_str()))
+        || !body.iter().any(|token| {
+            matches!(token.text.as_str(), "=" | "(") || names.contains_key(token.text.as_str())
+        })
     {
         return;
     }
@@ -399,6 +421,18 @@ pub(super) fn settle(
             contracts,
             &|place| protocol_address(place, &specs),
             true,
+        ));
+        let objects = Objects {
+            facts: &index.aggregates,
+            member: &|place| protocol_address(place, &specs).is_some(),
+            holds: &|tag, _, _| tag.is_some_and(|tag| specs.contains_key(tag)),
+            contents: true,
+        };
+        unread_writes.extend(fills(
+            &index,
+            contracts,
+            &objects,
+            &|callee, _, position| states_a_cell(contracts, callee, position),
         ));
     } else {
         let raw = body.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();

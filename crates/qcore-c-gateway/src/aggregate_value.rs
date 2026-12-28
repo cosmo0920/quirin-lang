@@ -90,7 +90,7 @@
 //! The Lean model is `QCore.AggregateValue`; its decision vectors are this
 //! module's [`COPY_VECTORS`], [`LEAF_VECTORS`] and [`LITERAL_VECTORS`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -122,6 +122,9 @@ pub(crate) struct AggregateFacts {
     function_typedefs: BTreeMap<String, bool>,
     /// Card UNREAD-MEMBER-SPELLINGS: a named `RecordDecl` id → its tag.
     tags: BTreeMap<String, String>,
+    /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: the functions C declares to
+    /// return new untyped memory ([`allocator`]).
+    allocators: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -189,6 +192,30 @@ impl TypeClass {
     }
 }
 
+/// The name of a function whose declaration says that no other pointer reaches
+/// what it returns: a `void *` with the attribute `malloc`, or with
+/// `alloc_size` and no pointer parameter. `realloc` has the second attribute
+/// and may return the object it was handed.
+fn allocator(function: &Value) -> Option<String> {
+    let parts = children(function);
+    let has = |attribute: &str| parts.iter().any(|part| kind(part) == attribute);
+    let handed_a_pointer = || {
+        parts.iter().any(|part| {
+            kind(part) == "ParmVarDecl"
+                && part["type"]["desugaredQualType"]
+                    .as_str()
+                    .or_else(|| part["type"]["qualType"].as_str())
+                    .is_none_or(|ty| ty.contains(['*', '[']))
+        })
+    };
+    let returns_memory = function["type"]["qualType"]
+        .as_str()
+        .is_some_and(|ty| ty.starts_with("void *("));
+    (returns_memory && (has("RestrictAttr") || has("AllocSizeAttr") && !handed_a_pointer()))
+        .then(|| function["name"].as_str().map(str::to_owned))
+        .flatten()
+}
+
 impl AggregateFacts {
     /// Collect the facts of every record and typedef under `node`.
     pub(crate) fn collect(node: &Value, facts: &mut Self) {
@@ -197,6 +224,7 @@ impl AggregateFacts {
                 facts.record(node);
             }
             "TypedefDecl" => facts.typedef(node),
+            "FunctionDecl" => facts.allocators.extend(allocator(node)),
             _ => {}
         }
         for child in children(node) {
@@ -432,6 +460,50 @@ impl AggregateFacts {
         declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
     ) -> bool {
         self.type_reaches(&node["type"], declared, 0)
+    }
+
+    /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: whether `name` is declared to
+    /// return new untyped memory.
+    pub(crate) fn allocates(&self, name: &str) -> bool {
+        self.allocators.contains(name)
+    }
+
+    /// [`Self::store_reaches`] for the object a pointer of type `ty` points
+    /// to. A type that is no pointer, and a pointer to `void`, a scalar, a
+    /// function or another pointer, reaches nothing.
+    pub(crate) fn pointee_reaches(
+        &self,
+        ty: &Value,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+    ) -> bool {
+        let Some(text) = ty["desugaredQualType"]
+            .as_str()
+            .or_else(|| ty["qualType"].as_str())
+        else {
+            return false;
+        };
+        // `struct s (*)[2]`: the elements of the array.
+        let pointee = match text.split_once("(*") {
+            Some((element, rest)) if rest.trim_start_matches(')').starts_with('[') => element,
+            Some(_) => return false,
+            None => {
+                let Some((pointee, qualifiers)) = text.rsplit_once('*') else {
+                    return false;
+                };
+                if qualifiers.contains(')') {
+                    return false;
+                }
+                pointee
+            }
+        };
+        if pointee.contains('*') {
+            return false;
+        }
+        match self.stored_text(pointee.trim(), None, 0) {
+            Stored::Plain => false,
+            Stored::Unread => true,
+            Stored::Record(id) => self.record_reaches(id, declared, 1),
+        }
     }
 
     fn type_reaches(

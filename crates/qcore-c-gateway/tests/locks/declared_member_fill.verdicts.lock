@@ -1,0 +1,970 @@
+{
+  "cases": {
+    "a_body_that_fills_the_record_has_no_neutral_summary#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: in `x_do`, a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a537ab57bf00d470a948ddd0dbe1a1d5e5d7153973ce164466a092f559fd7ca8",
+      "verdict": "Unknown"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "86d09efd4cc82d9d7cb626ce00d5851e14d66249a28101fbe283135a5a24abb8",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#02": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8b5ca4e74a7a0eb5998fcdc5c6c623e27c51cc1a2ee447db91a9976c28e92852",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#03": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fd959ff255a3b431109187ede42ef846755005dcd6cba0608042ae61d3d0ed0d",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#04": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9e9f671380e8a8f6fcb989c7c8bb660b6946c5630876c5e48cc1b152912d896c",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#05": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7e28b4d0e8d162f0bbc736b7312623d0a23099d5f1bbc59842f1470efc3f2376",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#06": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4fc1431f61dc49ca7920068e4bd57c2be06c402028414708ad74a4207a0732be",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#07": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "85ba8b3cd0b0baea7e179c40a09daededfc654f81958e13041878e5ae43c2090",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#08": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dbd6a7129d5011fb7062768697c6b719322e7a58bc9acc21c7262902ee574d3e",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#09": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8482b941000634a10a1ff07dbd30b4f68e086c5a99821e897abdbe8a8a3af474",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#10": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ebe3cbfcfa0ce0373a0cdf5bb8cbfa6c7a439ab3f0423eab46f057af4d17ed54",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#11": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e05dfe8c649fbd8864ab762489d567662e75ba0cd7599a20f57b0aab6c3314ed",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#12": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1db1224690b9617d281123f382cdcb219bf61cabd9da6930fc757c083189344f",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#13": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bf5a7ac4fd777849a775b59cedccefbfc56b492a276c1c475ec0957c87b2039e",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#14": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e753497135c54d26a52da0c55e984b53dfaf42edffcd946421fab141a6bac6f",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#15": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b3a702882f6d012491f650325847e73bebab513bb0099b6b5f69e3974ce1fcc8",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#16": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "46d2cfd4d7f671114ed71e316b92161eaf097833c3f0162994ace44cd6a52a34",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#17": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1379e825f24df2132214a683dd82a11c8fc2d9995253a8fa00707602132944db",
+      "verdict": "Safe"
+    },
+    "a_call_that_is_accounted_for_keeps_its_answer#18": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0e76d7ae44adf7a9d219a148ae713a92c281cb410dba79dee949cf07ab57b64c",
+      "verdict": "Safe"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e2b3fa6ec41bee50bdbed70431338e9b1a48b42102b64eb82dea66d269528a7a",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#02": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_copy` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e966736d2a1d49b542e87ee3bdb2435e11d73b4cddf5eab5015394da4a338ec5",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#03": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9b04be4e9ab55b05857b1f4a76a2ca182bacb356e72e51955b35f3d0993fdd6c",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#04": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7d1c9fcb4100dc41ec6502fc1a96797868937802f72984ba2e6082a13f0b2964",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#05": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5255401ef4bacb1f9cab3b9b314760d8bbec9b19564fe86caada77801dad59a3",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#06": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "75b154ef82f1daa5aa2172a0572b0ea5e839f8ee40afb29667c83edc2fe99060",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#07": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1ae4aab703920850fc3d82820933efb92f8d3961cfc278dc4147cbf9a1655902",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#08": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6c6096f561019c06d5659200ba8962e7c29d3aedae3c11d568db61244d452af2",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_cell_is_undecided#09": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2492e2ff198771d7a44aa6ea5b27d3d068bd5181b2b46c3a0f9c0baf5ce3d152",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bab77430a5640e70551b0e54391a48f33c81703bc9bb36f14e695711aa998d64",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#02": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "79d721fe00211fc54abbbcc35d29e2d943681c31210f3f784fc1b52dbe431f5b",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#03": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6b9cce8c5e45300815c84aeb11a7f0e452ae5f7e4168e943c30ea62b49fd739e",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#04": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "60eb394fcbc2294840396d87360708373f2cc109c810d02d7878169efa03b28e",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#05": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "975aed16b16e378879b691bcf5208a8b58e0015a2afb1720e28cf94ce858ea46",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#06": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e846c2c83da810c671d5421df4453a1abe93c3ffc39b6eaadb1f42b41289083d",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#07": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b2e3476fe3621dac486848dcd03f3e86a02da833a7463570f242acc9a3c7e1d1",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#08": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "108353e3c78a38c5161821bacb4dddd5855451afd6f4722a2c10a32b13ae04ad",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#09": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:call has an unmodeled formal address or borrowed expression",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7e7559fc6ff0b62590612adb68211b6052bfc29d57d22b567bdfa6365db4a70a",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#10": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f277443297d3d08e4387da5ce8515d9b220be0c2ec8afbc9d7d91981a4202688",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#11": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b16244df1f5e3e7b65d1918156d7fa8290d957a3da03e7b9ccd83be2070da4f7",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#12": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "adb8bb1bccd01dd4fa411ffcc716574d175c8a912b32446e0e42fff83cea600c",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#13": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_copy"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "be1d4a730902598166ac2059958bbc8bb61c98db7817833f087aff6e1c04be9b",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#14": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "53c792e6c1fec5eaf7fe15c3d4df0f40984298069870d7457db737d542304e5f",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#15": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1fc11550741aa407ed9b0a2e65bf974218b4ce871753a9f36f2a254dc22f307c",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#16": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "06d8e4fe67bd1ec9f137bb4ca2fd0acf0f1f768d56e073c947fcb368ca74c54b",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#17": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c6fa36390aa3d32d545480254dbe494054ba09e5f40d6a1ed45b2581989630a6",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#18": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a446adb86d0dd783cb4eb9e268061be6daf2b11b3e39a7f1c940952a084b0c77",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#19": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "668493191f2410d7bb95a47e634dbd695404b09f616586fe98ad6e38fa5f1840",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#20": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6d3ffbba5a6cd65a18ffd2154fa4cbe94042d066c0b9ae1c32e1305eeab140ee",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#21": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_init"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4890beaa99d9865f975409ad210565539918706d2b4bc761c112c345760e4200",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#22": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bbbe9af6c44ccb92e8500c5e7bf1c5c9bc308d7f407c9f776b30c94c163e4993",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#23": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4a50df6d9256d13d0e8b74212b6e37ba468e8b7786bc06ab23e132b5846deb01",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_fills_a_counter_is_undecided#24": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5977f0a2382ba3d723f9ef07ddf82e2616d89e379e8767f309f21f29d11de95a",
+      "verdict": "Unknown"
+    },
+    "a_newborn_object_may_be_filled#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4e6f5edafc0110b499071cf4a117219e2f8047c7c3156de5d86daf30f51ae1de",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#02": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e6f1ec84cc9e53ff2ef592783e16c7961baeb1948713e3336ad250b7b4a90ca3",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#03": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ac63535c227f04634929f4aac40a60e33ba89a3f07b81b103ca29346bf1b60ae",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#04": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "845ccc19275e5d990b3cd6e8cd9ed9dddf252e696aabaa1833eea9edd77cd989",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#05": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1b134b54d7684182e30cdc556918ea79f85bdc154960c3311b4f5ee6259b34a6",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#06": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "859f622acd9ae4519d1f6e029454a4c0d2d8c74e9b795dc421c43a2e3a7874ce",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#07": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a3cac5528928d7b9b505b97b55c66fbd3290a9e74032a85b284a53fc67c826a8",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#08": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a96c097c251f3c6c60add4aeb62760902e1f82c38ce9da03c7526e470751a708",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#09": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "41ae3a150f63e5bd3f81b9ec1d0eedd7465994a0a131bf49625acb70b3601268",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#10": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bb1a83b0788ef1b5f8a92fb8e59ebd55308f8561a43b06a546f56e5fecdfe2b8",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#11": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f17d8e401caae762173ad4c775d8a10be99e5bafd7d7b33dd850146d8e69fa66",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#12": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "879272858bebe6727abc88cbdad8e7adf0d030bb473c4fb52f712084092b7968",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#13": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3ba40c56e63d38445301a43a0bfce0f8cc2ec5ee7780b9a7ca13bb3d4e76b90b",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#14": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d4b4043989db1d34264bd48ec88e0b629235ed1cdcee5bf50c03266c84636b6b",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#15": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4ded7c6f3af31a95afd354ca345a1e7ca3329c911a6541baa47183092971790e",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#16": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b60462d797d78ae223171258b846f902c33579048452967c2693b7fbf945cbb1",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#17": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3a10c7b631cf9c27cd394e0d9a809faddd5c53a2088e5f5970bfc778fdd27313",
+      "verdict": "Safe"
+    },
+    "a_newborn_object_may_be_filled#18": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_copy` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5765d20af4e03c552315bfff1de0c058bf3a35ef5eab2e8322a03da9b831d91a",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#01": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2cdce92a341d2a9f03817b648539ccd30f55098bcc77822c71f0a1db6be3c1ce",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#02": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_again",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "912274c2898624d5ed277b7f8592bb2aaef0575716821448a69d806dd15b0fbf",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#03": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unknown_alias:t",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5016624a36ad7bf1c7b5f57f5aaa7de6a3e2ade6054a77ff1f3aa7862cf1eae7",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#04": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8b0df6653e7528d03a3f27858ab027d286f92740969e2c7ee824a021cdad1d2c",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#05": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "db4ce9e6083c6424618e145f79e9e5d01c0419eae86c9345af2b34a6232dc552",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#06": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unknown_alias:t",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a5dd0c07b5d54016e8a19ada5138b00732e625a95ea84c926ab67e1a6878aabc",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#07": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:t",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:store through `*a` without an out-parameter contract",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d970bcf8ad1082436036e3894d0de4f52ba63d843bf8e9cde07f21159d383d21",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#08": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "122e03a811665e5e759ceada42c0bec89779d07c186278d6ebee2507b5c5fc98",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#09": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fe1db79aeddf21d340b1ccd60ad6337e0d8cf37616b4108fe07dbfa783b85ef7",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#10": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:t",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:publication of a tracked resource into the static-storage object `t` is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "401a8bab4f2a13fd2ff1cb00136344c394f970c0bbae5c11caaa0223b78d32c2",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#11": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f18a98a0d89e64478659ece75029b4bab69cc20a3d0ae92ba4a10550ff25bd90",
+      "verdict": "Safe"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#12": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7d71cd64d6b85d6638f7465a5ce28982a301064c34f93e94d34d0f61dd2ae2b6",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#13": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_again` is not decided (descriptor-cell-undecided)",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3d8f774cf59c2d4697a6f3f2597366984305c7d8cc33ea99a7a40e345e66ca85",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#14": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unknown_alias:t",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "11b610a1a9cabb015a4f997e802ead22fda9f9cd609b93d4234826c8bebc9928",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#15": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bc9e25906ab10cd6e801e31a84ac3b22725be62a41c0dc7f899ccf1538cc5c38",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#16": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f5c458c50505d5aace067561f2ef9bf36d9f3292d2035ab4f18150e71fef73a3",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#17": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unknown_alias:t",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a39ca69ff1b1c12391d51396c2f536713899a4afff72ba1c63691d121ed9d30e",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#18": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:t",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)",
+        "unsupported:store through `*a` without an out-parameter contract",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e4c8b6feed7dcb8dfa6c7276beafea0f3d9481594ced6afd3aec4a5c8020698e",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#19": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f78499c40467b0336dcfeb7195f1516fb41458d8cd3c88a4b640df99a8608809",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#20": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fc5ff1dac7e2450aad37eaf29746160fa39cdc3b2eecd376995576eaf46a3e9c",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#21": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:t",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)",
+        "unsupported:publication of a tracked resource into the static-storage object `t` is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "803b6c487e891254ee31768588113c7efe4d56b042d7f297995e77183d40aa5d",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#22": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b681c070d7f636e7a401ad6aafa247cdf7c548dc1ccfb0f875babed4744bafe1",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "declared_member_fill"
+}

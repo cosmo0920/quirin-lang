@@ -1765,10 +1765,32 @@ a path that tracks no custody and refused nothing.
     assignment of a whole record that holds a declared counter, in itself or in
     a record it embeds; a record type that is not read may hold one. **Do not**
     follow the address into a pointer to spare a body that only reads through
-    it. Not read: a record a callee fills (`memset`, `memcpy`), the record's own
-    pointer converted to another type, and a union member that shares the
-    storage. `legacy_declared_member_address.rs`; `QCore.DeclaredMemberAddress`;
+    it. `legacy_declared_member_address.rs`; `QCore.DeclaredMemberAddress`;
     [report](../reports/unread-member-spellings/README.md).
+    **Amended by card DECLARED-MEMBER-FILLED-BY-CALLEE:** UC-FRAME covers only a
+    callee that can know the record. A call of a declared function without a
+    body here that is handed storage holding a declared counter (the record,
+    one that embeds it, the counter itself, whatever it was converted to)
+    undecides every count, unless: the declaration states the count's effect at
+    that parameter or `resource_user_neutral()`; it releases the object; the
+    parameter points to `const`; or the parameter's own type holds the counter
+    and the declaration states no store through it (`resource_written`). So
+    `memset(t, 0, sizeof(*t))` is refused by its `void *`, not by its name.
+    Whole-record initialisation stays readable because the object is new
+    (`initialises`): the name is a local or formal whose address is never taken,
+    it got the result of a function C declares with the attribute `malloc` (or
+    `alloc_size` and no pointer parameter) whose contract returns custody, or is
+    a record declared there; between that statement and the fill it is only
+    compared with null; no label, loop or `switch` comes between. **Do not** add
+    a callee by name, or accept a birth on one path only. The extent of the
+    write is not read (`memset(&t->other, 0, sizeof(*t))` is a write of
+    `other`). `legacy_declared_member_fill.rs`, `legacy_declared_member_birth.rs`;
+    `QCore.DeclaredMemberFill`
+    (`filling_a_newborn_object_keeps_every_older_count`,
+    `an_escaping_fill_is_never_held`);
+    [report](../reports/declared-member-indirect-writes/README.md).
+    Not read: the record's own pointer converted to another type and then kept,
+    and a union member that shares the storage.
 
 <a id="constraint-10f"></a>
 
@@ -13477,8 +13499,17 @@ that only when every arriving edge has it.
     member that decays included, unless it is dereferenced or subscripted where
     it stands or handed to a declared parameter of a direct callee with no body
     here; and an assignment of a whole record that has a declared protocol or
-    embeds one that has. The limits are those of rule 10e's amendment.
+    embeds one that has.
     [report](../reports/unread-member-spellings/README.md).
+    **Amended by card DECLARED-MEMBER-FILLED-BY-CALLEE:** the floor refuses a
+    call that is handed storage with a declared protocol in it, on the terms of
+    rule [10e](#constraint-10e)'s amendment; what states the effect here is a
+    descriptor-cell clause at that parameter (rule 38). A record born in the
+    body may be filled only by a call that is handed no other pointer: a cell
+    copied into a new record is a second name of its descriptor. That the bytes
+    of a new record leave its guard dead is not checked, as it is not for a new
+    record nobody fills. The limits are those of rule 10e's amendment.
+    [report](../reports/declared-member-indirect-writes/README.md).
 
 <a id="constraint-38d"></a>
 

@@ -276,6 +276,14 @@ fn expect_in(
 
 const GATE: &str = "indirect memory access is outside the resource projection";
 
+/// `uses_record` takes the record as untyped memory (card
+/// DECLARED-MEMBER-FILLED-BY-CALLEE).
+fn handed(line: usize) -> String {
+    format!(
+        "{line}:descriptor cell `argument 1 of uses_record` is not decided (descriptor-cell-undecided)"
+    )
+}
+
 fn broken(line: usize, root: &str, record: &str) -> String {
     format!(
         "{line}:`{root}` (a `struct {record}`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
@@ -405,6 +413,7 @@ fn the_output_instance_destroyer_names_descriptor_zero_at_the_release() {
         "Unknown",
         &[
             &broken(8, "ins", "flb_output_instance"),
+            &handed(8),
             "9:unknown_alias:ins",
         ],
     );
@@ -530,6 +539,7 @@ fn the_input_instance_destroyer_reads_four_ends() {
         "Unknown",
         &[
             &broken(14, "ins", "flb_input_instance"),
+            &handed(14),
             "15:unknown_alias:ins",
         ],
     );
@@ -583,6 +593,7 @@ fn the_thread_instance_destroyer_reads_its_flag_and_four_ends() {
         "Unknown",
         &[
             &broken(18, "thi", "flb_input_thread_instance"),
+            &handed(18),
             "19:unknown_alias:thi",
         ],
     );
@@ -843,6 +854,10 @@ fn a_use_between_the_closes_and_the_release_refuses() {
          return 0;\n\
          }",
         "Unknown",
-        &[&broken(5, "o", "fixed_out"), "6:unknown_alias:o"],
+        &[
+            &broken(5, "o", "fixed_out"),
+            &handed(5),
+            "6:unknown_alias:o",
+        ],
     );
 }

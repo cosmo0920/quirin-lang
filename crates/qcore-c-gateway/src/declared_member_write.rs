@@ -32,7 +32,9 @@
 //! **Limits.** A designator (`{ .users = 1 }`) initialises a new object and is
 //! no write. A write through a pointer to the member (`int *u = &t->users;
 //! *u = 5;`) names no member at its place: taking that address is what
-//! refuses it (card UNREAD-MEMBER-SPELLINGS, [`address_escapes`]).
+//! refuses it (card UNREAD-MEMBER-SPELLINGS, [`address_escapes`]). A callee
+//! that is handed the record as untyped memory is
+//! [`fill_escapes`] (card DECLARED-MEMBER-FILLED-BY-CALLEE).
 //!
 //! Lean: `QCore.DeclaredMemberWrite`; vectors
 //! `tests/vectors/declared_member_write.vectors.json`.
@@ -354,6 +356,36 @@ pub(crate) fn address_escapes(used: AddressUse, elements: bool) -> bool {
     }
 }
 
+/// What is known of a call that hands a callee a pointer to storage that
+/// holds a declared member (`QCore.DeclaredMemberFill.Handed`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
+pub(crate) struct Handed {
+    /// The callee's declaration states what it does to the protocol.
+    pub(crate) stated: bool,
+    /// The call ends the object: nobody reads the member afterwards.
+    pub(crate) ended: bool,
+    /// The object was born in this body and only tested against null since.
+    pub(crate) newborn: bool,
+    /// The declaration states a store through the parameter.
+    pub(crate) written: bool,
+    /// The parameter points to a `const` type.
+    pub(crate) read_only: bool,
+    /// The parameter's own type holds the declared member, so the callee is
+    /// one that knows the record.
+    pub(crate) typed: bool,
+}
+
+/// Card **DECLARED-MEMBER-FILLED-BY-CALLEE**,
+/// `QCore.DeclaredMemberFill.fillEscapes`: whether the call may write the
+/// member without any declaration that says so. `memset` takes the record as
+/// `void *`: that it keeps the record's protocol is no premise of its
+/// declaration.
+pub(crate) fn fill_escapes(handed: Handed) -> bool {
+    !(handed.stated || handed.ended || handed.newborn)
+        && (handed.written || !(handed.read_only || handed.typed))
+}
+
 /// [`address_escapes`] over tokens alone, for a body Clang's tree is not
 /// available for: the first token and the member of each address taken of a
 /// place through a declared member, and of each declared array member named
@@ -524,6 +556,28 @@ mod tests {
                     other => panic!("unknown use `{other}`"),
                 };
                 address_escapes(used, row.bool("elements"))
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+    }
+
+    /// The table `birth` is `tests/declared_member_fill.rs`'s.
+    #[test]
+    fn the_shared_fill_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/declared_member_fill.vectors.json"
+        ));
+        vf.assert_table(
+            "fill",
+            |row| {
+                fill_escapes(Handed {
+                    stated: row.bool("stated"),
+                    ended: row.bool("ended"),
+                    newborn: row.bool("newborn"),
+                    written: row.bool("written"),
+                    read_only: row.bool("read_only"),
+                    typed: row.bool("typed"),
+                })
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );

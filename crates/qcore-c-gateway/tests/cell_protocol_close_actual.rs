@@ -100,7 +100,7 @@ struct flag_chan { int n[2]; int on; struct mk_event_loop *evl; struct mk_event 
 struct pos_chan { int e[2]; int aux; struct mk_event_loop *evl; struct mk_event event; };
 struct one_chan { int fd; int aux; };
 struct other { int e[2]; struct mk_event_loop *evl; struct mk_event event; }; typedef int flb_pipefd_t; struct fb_chan { flb_pipefd_t ch_events[2]; struct mk_event event; };
-void *ev_alloc(__SIZE_TYPE__ n); void ev_free(void *p); void ev_note(void *p);
+void *ev_alloc(__SIZE_TYPE__ n); void ev_free(void *p); void ev_note(struct pos_chan *s);
 int close(int fd);
 int closesocket(int fd);
 void chan_protocols(void *c);

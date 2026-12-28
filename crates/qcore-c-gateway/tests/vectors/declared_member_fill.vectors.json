@@ -1,0 +1,926 @@
+{
+  "lean_audit": "AuditDeclaredMemberFill.lean",
+  "lean_module": "QCore.DeclaredMemberFill",
+  "module": "declared_member_fill",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 64,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "stated"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "ended"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "newborn"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "written"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "read_only"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "typed"
+        }
+      ],
+      "lean_fn": "fillEscapes",
+      "lean_output_type": "Bool",
+      "name": "fill",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "nothing_known",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "read_only",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "written",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "written_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "written_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "written_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_written",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_written_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_written_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "newborn_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_written",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_written_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_written_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_written",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_written_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_written_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ended_and_newborn_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": false,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_written",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_written_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_written_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_written",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_written_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_written_and_read_only",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_newborn_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": false,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_written",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_written_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_written_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": false,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_written",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_written_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": false,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_written_and_read_only",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": false,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stated_and_ended_and_newborn_and_written_and_read_only_and_typed",
+          "input": {
+            "ended": true,
+            "newborn": true,
+            "read_only": true,
+            "stated": true,
+            "typed": true,
+            "written": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 13,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Body",
+          "name": "body"
+        }
+      ],
+      "lean_fn": "isNewborn",
+      "lean_output_type": "Bool",
+      "name": "birth",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "formal",
+          "input": {
+            "body": "formal"
+          }
+        },
+        {
+          "expected": true,
+          "id": "allocated",
+          "input": {
+            "body": "allocated"
+          }
+        },
+        {
+          "expected": true,
+          "id": "tested",
+          "input": {
+            "body": "tested"
+          }
+        },
+        {
+          "expected": true,
+          "id": "tested_inside",
+          "input": {
+            "body": "testedInside"
+          }
+        },
+        {
+          "expected": true,
+          "id": "assigned",
+          "input": {
+            "body": "assigned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "declared",
+          "input": {
+            "body": "declared"
+          }
+        },
+        {
+          "expected": false,
+          "id": "aliased",
+          "input": {
+            "body": "aliased"
+          }
+        },
+        {
+          "expected": false,
+          "id": "handed_on",
+          "input": {
+            "body": "handedOn"
+          }
+        },
+        {
+          "expected": false,
+          "id": "rebound",
+          "input": {
+            "body": "rebound"
+          }
+        },
+        {
+          "expected": false,
+          "id": "allocated_on_one_path",
+          "input": {
+            "body": "allocatedOnOnePath"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reallocated",
+          "input": {
+            "body": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "labelled",
+          "input": {
+            "body": "labelled"
+          }
+        },
+        {
+          "expected": false,
+          "id": "looped",
+          "input": {
+            "body": "looped"
+          }
+        }
+      ]
+    }
+  ]
+}

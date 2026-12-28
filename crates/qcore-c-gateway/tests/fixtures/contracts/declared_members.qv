@@ -33,3 +33,13 @@ contract {
     ensures normal resource_return_none();
     quant cell #f: d_chan.n[0] |-> #fresh(descriptor) when #f.on == 1;
 };
+
+// Card DECLARED-MEMBER-FILLED-BY-CALLEE: untyped memory, `memset`'s shape.
+extern fn d_fill(p: ptr<mut, u8>, c: i32, n: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_alias(p, nonnull);
+};

@@ -71,7 +71,7 @@ struct chan { int ch[2]; struct mk_event_loop *evl; struct mk_event event; };
 struct flag_chan { int n[2]; int on; struct mk_event_loop *evl; struct mk_event event; };
 struct pos_chan { int e[2]; struct mk_event_loop *evl; struct mk_event event; };
 struct other { int ch[2]; struct mk_event_loop *evl; struct mk_event event; };
-void *ev_alloc(__SIZE_TYPE__ n); void ev_free(void *p); void ev_note(void *p);
+void *ev_alloc(__SIZE_TYPE__ n); void ev_free(void *p); void ev_note(struct chan *s);
 int close(int fd);
 void chan_protocols(void *c);
 struct mk_event_loop *mk_event_loop_create(int size);

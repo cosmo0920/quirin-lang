@@ -371,7 +371,14 @@ fn an_element_access_keeps_the_may_alias_obligation() {
         ] {
             let source = released(before, statement);
             let (status, keys) = outcome(&source);
-            if status != expected
+            // Card DECLARED-MEMBER-FILLED-BY-CALLEE: the counter behind that
+            // pointer is undecided whatever was released.
+            let decided = if statement == "x_look(p[k].task);" {
+                "Unknown"
+            } else {
+                expected
+            };
+            if status != decided
                 || (expected == "Unknown") != keys.contains(&"unknown_alias:p/q".to_owned())
             {
                 wrong.push(format!("{source}: {status} {keys:?}"));
@@ -475,11 +482,13 @@ fn a_callee_that_keeps_the_address_has_no_summary() {
     assert!(mentions(&keys, "in `x_do`, the address"), "{keys:?}");
 }
 
+/// A declared position that takes the address as untyped memory. This suite
+/// accepted it; card DECLARED-MEMBER-FILLED-BY-CALLEE does not, and holds the
+/// declared positions that still are (`declared_member_fill`).
 #[test]
-fn an_address_that_is_accounted_for_keeps_its_answer() {
+fn an_address_handed_on_as_untyped_memory_is_undecided() {
     expect_all(
         &[
-            // A declared position, converted or chosen.
             "x_look(&t->users);",
             "x_look((void *) &t->users);",
             "x_look(k ? &t->users : &t->other);",
@@ -487,6 +496,23 @@ fn an_address_that_is_accounted_for_keeps_its_answer() {
             "x_look(p->n);",
             "x_look(&p->n[1]);",
             "x_look(&c->ch.on);",
+        ],
+        |status, keys| status == "Unknown" && mentions(keys, "argument 1 of x_look"),
+    );
+}
+
+#[test]
+fn an_address_that_is_accounted_for_keeps_its_answer() {
+    expect_all(
+        &[
+            // Another member's address, handed on as untyped memory.
+            "x_look(&t->other);",
+            "x_look((void *) &t->other);",
+            "x_look(k ? &t->other : &r->off);",
+            "x_look(&p->other);",
+            "x_look(&c->other);",
+            "x_look(&h->n);",
+            "x_look(&r->off);",
             // The place read where it stands.
             "k = p->n[0];",
             "k = *p->n;",
@@ -547,11 +573,15 @@ fn verdict_lock_matches() {
                 a_callee_that_keeps_the_address_has_no_summary,
             ),
             (
+                "an_address_handed_on_as_untyped_memory_is_undecided",
+                an_address_handed_on_as_untyped_memory_is_undecided,
+            ),
+            (
                 "an_address_that_is_accounted_for_keeps_its_answer",
                 an_address_that_is_accounted_for_keeps_its_answer,
             ),
         ],
     );
-    assert_eq!(session.len(), 171);
+    assert_eq!(session.len(), 178);
     session.verify_or_emit(include_str!("locks/unread_member_spellings.verdicts.lock"));
 }

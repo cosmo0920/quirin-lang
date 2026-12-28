@@ -92,8 +92,10 @@ use super::{
 mod loops;
 
 use super::declared_member_address::{
-    addresses, counter_of, counters_overwritten, declared_position,
+    addresses, counter_of, counters_overwritten, declared_position, may_count, type_text,
 };
+use super::declared_member_fill::fills;
+use super::declared_member_object::Objects;
 use crate::declared_member_write::{
     Reading, member_write, reading, token_addresses, zero_comparisons,
 };
@@ -748,7 +750,7 @@ impl Unit<'_> {
         if self.counters.is_empty()
             || !self.tokens[body.0..body.1]
                 .iter()
-                .any(|token| token.text == "=" || counter(&token.text))
+                .any(|token| matches!(token.text.as_str(), "=" | "(") || counter(&token.text))
         {
             return Vec::new();
         }
@@ -766,11 +768,32 @@ impl Unit<'_> {
                 false,
             );
             let overwritten = counters_overwritten(&index, &counter);
+            let objects = Objects {
+                facts: &index.aggregates,
+                member: &|place| counter_of(place, &counter).is_some(),
+                holds: &|_, name, ty| counter(name) && may_count(type_text(ty)),
+                contents: false,
+            };
+            let filled = fills(
+                &index,
+                self.contracts,
+                &objects,
+                &|_, contract, position| {
+                    let clauses = &contract.counted_users;
+                    clauses.neutral
+                        || clauses.effects.contains_key(&position)
+                        || clauses.exits.iter().any(|exit| exit.parameter == position)
+                },
+            );
             return kept
                 .into_iter()
                 .map(describe)
                 .chain(overwritten.into_iter().map(|(line, record)| {
                     let what = format!("a store of a whole `{record}` may overwrite a counter");
+                    (line, what)
+                }))
+                .chain(filled.into_iter().map(|(line, actual)| {
+                    let what = format!("a counter may be written through {actual}");
                     (line, what)
                 }))
                 .collect();
