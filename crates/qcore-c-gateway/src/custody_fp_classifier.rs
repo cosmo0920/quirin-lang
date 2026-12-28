@@ -31,15 +31,20 @@
 //!    N24) without touching true positives whose leaks precede or lack any
 //!    release-site `UnknownAlias` (Fluent Bit N1–N11, including N8).
 //! 3. **Unmapped exit-line downgrade.** A `Leak` diagnostic at `line == 0`
-//!    (unmapped preprocessed origin, e.g. Fluent Bit N25) has no validated
-//!    source exit location and is downgraded from `Unsafe` to `Unknown`.
+//!    with no known source exit has no validated location and is downgraded
+//!    from `Unsafe` to `Unknown`. The CFG builder also gives line 0 to the one
+//!    exit at a body's closing brace: a function that ends without a `return`
+//!    leaves there, so a leak at that exit is located and stays `Unsafe`
+//!    ([`ZeroLine::ClosingBrace`]). Invariant 2 compares source lines and does
+//!    not reach that exit: a leak there beside a refused release of another
+//!    object is an independent one.
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::legacy_c::{LegacyDiagnostic, LegacyDiagnosticKind};
+use crate::legacy_c::{LegacyCfgNode, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction};
 
 /// Structured false-positive / defect mechanism tags from the Cycle 19
 /// Fluent Bit custody evaluation ledger.
@@ -88,6 +93,39 @@ impl fmt::Display for CustodyFpMechanism {
     }
 }
 
+/// What line 0 means for the leaks of one function.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZeroLine {
+    /// The reached exit at the body's closing brace, and nothing else.
+    ClosingBrace,
+    /// No known source location.
+    Unmapped,
+}
+
+impl ZeroLine {
+    /// Read from the CFG: the closing-brace exit is the exit `NoOp` node the
+    /// builder places at line 0. Any other instruction at line 0, or a
+    /// closing brace no path reaches, leaves the line unmapped.
+    #[must_use]
+    pub fn of(nodes: &[LegacyCfgNode], reached: impl Fn(usize) -> bool) -> Self {
+        let mut closing_brace = false;
+        for (id, node) in nodes.iter().enumerate() {
+            if node.line != 0 || !reached(id) {
+                continue;
+            }
+            if !matches!(node.instruction, LegacyInstruction::NoOp) {
+                return Self::Unmapped;
+            }
+            closing_brace |= node.is_exit;
+        }
+        if closing_brace {
+            Self::ClosingBrace
+        } else {
+            Self::Unmapped
+        }
+    }
+}
+
 /// One downgraded `Leak` record produced by [`downgrade_unvalidated_unsafe`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct DowngradedDiagnostic {
@@ -113,18 +151,22 @@ impl FpDowngradeReport {
 
 /// Pure predicate matching `QCore.CustodyFpClassifier.shouldDowngradeLeak`:
 /// a `Leak` at `leak_line` is downgraded from `Unsafe` to `Unknown` iff
-/// - `leak_line == 0` (unmapped exit origin), OR
+/// - `leak_line == 0` and line 0 is not the closing-brace exit, OR
 /// - an `UnknownAlias` was recorded at a release site on some earlier line
 ///   `release_line < leak_line` (with `release_line > 0`) AND the function
 ///   already carries an `UnknownAlias` diagnostic leaf.
 #[must_use]
 pub fn leak_downgrade_reason(
     leak_line: usize,
+    zero_line: ZeroLine,
     release_unknown_alias_lines: &BTreeSet<usize>,
     has_unknown_alias_leaf: bool,
 ) -> Option<(CustodyFpMechanism, Option<usize>)> {
     if leak_line == 0 {
-        return Some((CustodyFpMechanism::UnmappedExitLine, None));
+        return match zero_line {
+            ZeroLine::ClosingBrace => None,
+            ZeroLine::Unmapped => Some((CustodyFpMechanism::UnmappedExitLine, None)),
+        };
     }
     if !has_unknown_alias_leaf {
         return None;
@@ -144,6 +186,7 @@ pub fn leak_downgrade_reason(
 /// promoting any row to `Safe` or `Pending`.
 pub fn downgrade_unvalidated_unsafe(
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+    zero_line: ZeroLine,
     release_unknown_alias_lines: &BTreeSet<usize>,
 ) -> FpDowngradeReport {
     let has_unknown_alias_leaf = diagnostics
@@ -160,6 +203,7 @@ pub fn downgrade_unvalidated_unsafe(
         };
         let Some((mechanism, release_alias_line)) = leak_downgrade_reason(
             diag.line,
+            zero_line,
             release_unknown_alias_lines,
             has_unknown_alias_leaf,
         ) else {
@@ -245,7 +289,7 @@ mod tests {
         );
 
         let release_lines = BTreeSet::from([20267]);
-        let report = downgrade_unvalidated_unsafe(&mut diags, &release_lines);
+        let report = downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &release_lines);
         assert_eq!(report.downgraded.len(), 2);
         assert!(
             report
@@ -264,7 +308,7 @@ mod tests {
     fn downgrades_n25_unmapped_line_zero_leak_to_unknown() {
         // N25 mk_http_request_free_list shape: Leak at line 0 (unmapped).
         let mut diags = BTreeSet::from([make_leak("mk_http_request_free_list", 0, 6647)]);
-        let report = downgrade_unvalidated_unsafe(&mut diags, &BTreeSet::new());
+        let report = downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &BTreeSet::new());
         assert_eq!(report.downgraded.len(), 1);
         assert_eq!(
             report.downgraded[0].mechanism,
@@ -273,6 +317,62 @@ mod tests {
         assert_eq!(
             verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
             AnalysisStatus::Unknown
+        );
+    }
+
+    #[test]
+    fn a_leak_at_the_closing_brace_stays_unsafe() {
+        // A `void` function that ends without a `return` leaks at its
+        // closing brace, which the CFG places at line 0.
+        let mut plain = BTreeSet::from([make_leak("falls_off_the_end", 0, 12)]);
+        let report =
+            downgrade_unvalidated_unsafe(&mut plain, ZeroLine::ClosingBrace, &BTreeSet::new());
+        assert!(report.is_empty());
+        assert_eq!(
+            verdict::classify(&plain.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+
+        // Also beside a refused release of another object.
+        let mut beside = BTreeSet::from([
+            make_unknown_alias("falls_off_the_end", 20, "p"),
+            make_leak("falls_off_the_end", 0, 12),
+        ]);
+        let report = downgrade_unvalidated_unsafe(
+            &mut beside,
+            ZeroLine::ClosingBrace,
+            &BTreeSet::from([20]),
+        );
+        assert!(report.is_empty());
+        assert_eq!(
+            verdict::classify(&beside.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+    }
+
+    #[test]
+    fn line_zero_is_the_closing_brace_only_when_nothing_else_carries_it() {
+        let node = |instruction, line, is_exit| {
+            LegacyCfgNode::fixture(instruction, Vec::new(), line, is_exit)
+        };
+        let brace = node(LegacyInstruction::NoOp, 0, true);
+        let call = |line| {
+            node(
+                LegacyInstruction::Unknown {
+                    description: "a statement".to_owned(),
+                    writes: crate::legacy_c::RefusedWrites::Unbounded,
+                },
+                line,
+                false,
+            )
+        };
+        let of = |nodes: &[LegacyCfgNode]| ZeroLine::of(nodes, |_| true);
+        assert_eq!(of(&[brace.clone(), call(7)]), ZeroLine::ClosingBrace);
+        assert_eq!(of(&[brace.clone(), call(0)]), ZeroLine::Unmapped);
+        assert_eq!(of(&[call(7)]), ZeroLine::Unmapped);
+        assert_eq!(
+            ZeroLine::of(&[brace, call(7)], |id| id != 0),
+            ZeroLine::Unmapped
         );
     }
 
@@ -288,7 +388,7 @@ mod tests {
             make_leak("wrap_rendered_root_array_output", 20153, 20142),
         ]);
         let release_lines = BTreeSet::new(); // No release-site UnknownAlias!
-        let report = downgrade_unvalidated_unsafe(&mut diags, &release_lines);
+        let report = downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &release_lines);
         assert!(report.is_empty());
         assert_eq!(
             verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
@@ -309,7 +409,8 @@ mod tests {
                 },
             },
         ]);
-        let report = downgrade_unvalidated_unsafe(&mut n4, &BTreeSet::from([21462]));
+        let report =
+            downgrade_unvalidated_unsafe(&mut n4, ZeroLine::Unmapped, &BTreeSet::from([21462]));
         assert!(report.is_empty());
         assert_eq!(
             verdict::classify(&n4.iter().cloned().collect::<Vec<_>>()),
@@ -318,7 +419,7 @@ mod tests {
 
         // N1/N2/N3/N5/N7/N9/N10/N11 plain leaks with no release-site UnknownAlias stay Unsafe.
         let mut n1 = BTreeSet::from([make_leak("flb_http_request_create", 18973, 18965)]);
-        let report_n1 = downgrade_unvalidated_unsafe(&mut n1, &BTreeSet::new());
+        let report_n1 = downgrade_unvalidated_unsafe(&mut n1, ZeroLine::Unmapped, &BTreeSet::new());
         assert!(report_n1.is_empty());
         assert_eq!(
             verdict::classify(&n1.iter().cloned().collect::<Vec<_>>()),
@@ -333,7 +434,8 @@ mod tests {
             make_leak("early_leak", 50, 10),
             make_unknown_alias("early_leak", 100, "p"),
         ]);
-        let report = downgrade_unvalidated_unsafe(&mut diags, &BTreeSet::from([100]));
+        let report =
+            downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &BTreeSet::from([100]));
         assert!(report.is_empty());
         assert_eq!(
             verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
@@ -342,7 +444,8 @@ mod tests {
 
         // Without an UnknownAlias diagnostic leaf, release_lines alone must not downgrade.
         let mut no_leaf = BTreeSet::from([make_leak("no_leaf", 50, 10)]);
-        let report_no_leaf = downgrade_unvalidated_unsafe(&mut no_leaf, &BTreeSet::from([20]));
+        let report_no_leaf =
+            downgrade_unvalidated_unsafe(&mut no_leaf, ZeroLine::Unmapped, &BTreeSet::from([20]));
         assert!(report_no_leaf.is_empty());
         assert_eq!(
             verdict::classify(&no_leaf.iter().cloned().collect::<Vec<_>>()),

@@ -18,12 +18,14 @@
 Formalizes the fail-closed invariants of
 `crates/qcore-c-gateway/src/custody_fp_classifier.rs`:
 
-1. Downgrading an unvalidated `Leak` (either unmapped `line == 0` or preceded by
+1. Downgrading an unvalidated `Leak` (either unmapped `line == 0`, which the
+   closing-brace exit is not, or preceded by
    an `UnknownAlias` at a release site beside an `UnknownAlias` leaf) maps
    `Unsafe -> Unknown` and **never** produces `Safe` or `Pending`.
 2. Every non-`Unsafe` verdict (`Safe`, `Pending`, `Unknown`) is preserved
    unchanged.
-3. True-positive leaks with a mapped nonzero exit line and no prior release-site
+3. True-positive leaks with a mapped exit (a nonzero line, or the closing brace,
+   which the CFG places at line 0) and no prior release-site
    `UnknownAlias` remain `Unsafe`.
 -/
 
@@ -36,15 +38,16 @@ inductive FpVerdict where
   | unsafe_
   deriving DecidableEq, Repr
 
-/-- Whether a `Leak` at `leakLine` is downgraded to `Unknown`. -/
-def shouldDowngradeLeak (leakLine : Nat) (priorReleaseAlias : Bool)
+/-- Whether a `Leak` at `leakLine` is downgraded to `Unknown`. `closingBrace`
+says that line 0 is the reached exit at the body's closing brace. -/
+def shouldDowngradeLeak (leakLine : Nat) (closingBrace priorReleaseAlias : Bool)
     (hasUnknownAliasLeaf : Bool) : Bool :=
-  (leakLine == 0) || (priorReleaseAlias && hasUnknownAliasLeaf)
+  (leakLine == 0 && !closingBrace) || (priorReleaseAlias && hasUnknownAliasLeaf)
 
 /-- Verdict contribution of one `Leak` diagnostic after the FP downgrade pass. -/
-def leakPostVerdict (leakLine : Nat) (priorReleaseAlias : Bool)
+def leakPostVerdict (leakLine : Nat) (closingBrace priorReleaseAlias : Bool)
     (hasUnknownAliasLeaf : Bool) : FpVerdict :=
-  if shouldDowngradeLeak leakLine priorReleaseAlias hasUnknownAliasLeaf then
+  if shouldDowngradeLeak leakLine closingBrace priorReleaseAlias hasUnknownAliasLeaf then
     .unknown
   else
     .unsafe_
@@ -55,30 +58,36 @@ def applyDowngrade (v : FpVerdict) (allLeaksDowngraded : Bool) : FpVerdict :=
   | .unsafe_ => if allLeaksDowngraded then .unknown else .unsafe_
   | other => other
 
-theorem leakPostVerdict_never_safe (leakLine : Nat) (priorReleaseAlias hasUnknownAliasLeaf : Bool) :
-    leakPostVerdict leakLine priorReleaseAlias hasUnknownAliasLeaf ≠ .safe := by
+theorem leakPostVerdict_never_safe (leakLine : Nat)
+    (closingBrace priorReleaseAlias hasUnknownAliasLeaf : Bool) :
+    leakPostVerdict leakLine closingBrace priorReleaseAlias hasUnknownAliasLeaf ≠ .safe := by
   unfold leakPostVerdict
-  cases shouldDowngradeLeak leakLine priorReleaseAlias hasUnknownAliasLeaf <;> decide
+  cases shouldDowngradeLeak leakLine closingBrace priorReleaseAlias hasUnknownAliasLeaf <;> decide
 
-theorem leakPostVerdict_never_pending (leakLine : Nat) (priorReleaseAlias hasUnknownAliasLeaf : Bool) :
-    leakPostVerdict leakLine priorReleaseAlias hasUnknownAliasLeaf ≠ .pending := by
+theorem leakPostVerdict_never_pending (leakLine : Nat)
+    (closingBrace priorReleaseAlias hasUnknownAliasLeaf : Bool) :
+    leakPostVerdict leakLine closingBrace priorReleaseAlias hasUnknownAliasLeaf ≠ .pending := by
   unfold leakPostVerdict
-  cases shouldDowngradeLeak leakLine priorReleaseAlias hasUnknownAliasLeaf <;> decide
+  cases shouldDowngradeLeak leakLine closingBrace priorReleaseAlias hasUnknownAliasLeaf <;> decide
 
 theorem unmapped_exit_line_downgrades_to_unknown (priorReleaseAlias hasUnknownAliasLeaf : Bool) :
-    leakPostVerdict 0 priorReleaseAlias hasUnknownAliasLeaf = .unknown := by
+    leakPostVerdict 0 false priorReleaseAlias hasUnknownAliasLeaf = .unknown := by
   simp [leakPostVerdict, shouldDowngradeLeak]
 
-theorem release_alias_leak_downgrades_to_unknown (leakLine : Nat) :
-    leakPostVerdict leakLine true true = .unknown := by
+theorem release_alias_leak_downgrades_to_unknown (leakLine : Nat) (closingBrace : Bool) :
+    leakPostVerdict leakLine closingBrace true true = .unknown := by
   simp [leakPostVerdict, shouldDowngradeLeak]
 
-theorem true_positive_leak_stays_unsafe (n : Nat) (hasUnknownAliasLeaf : Bool) :
-    leakPostVerdict (n + 1) false hasUnknownAliasLeaf = .unsafe_ := by
+theorem true_positive_leak_stays_unsafe (n : Nat) (closingBrace hasUnknownAliasLeaf : Bool) :
+    leakPostVerdict (n + 1) closingBrace false hasUnknownAliasLeaf = .unsafe_ := by
   simp [leakPostVerdict, shouldDowngradeLeak]
 
-theorem release_alias_without_leaf_stays_unsafe (n : Nat) :
-    leakPostVerdict (n + 1) true false = .unsafe_ := by
+theorem closing_brace_leak_stays_unsafe (hasUnknownAliasLeaf : Bool) :
+    leakPostVerdict 0 true false hasUnknownAliasLeaf = .unsafe_ := by
+  simp [leakPostVerdict, shouldDowngradeLeak]
+
+theorem release_alias_without_leaf_stays_unsafe (n : Nat) (closingBrace : Bool) :
+    leakPostVerdict (n + 1) closingBrace true false = .unsafe_ := by
   simp [leakPostVerdict, shouldDowngradeLeak]
 
 theorem applyDowngrade_never_promotes_unknown_to_safe (allDowngraded : Bool) :

@@ -3079,8 +3079,9 @@ fn analyze_cfg_with_entry_collected(
     mark_leafless_route::settle(&replay, &incoming, &leafless, &mut diagnostics);
 
     // Cycle 19 FP downgrade (fail-closed `Unsafe -> Unknown` only; verified in
-    // `QCore.CustodyFpClassifier`): downgrade unmapped `line == 0` leaks and
-    // leaks preceded by an `UnknownAlias` at a release site.
+    // `QCore.CustodyFpClassifier`): downgrade leaks with no mapped exit
+    // line and leaks preceded by an `UnknownAlias` at a release site. Line 0
+    // is also the closing-brace exit, which is a mapped one.
     let release_unknown_alias_lines: BTreeSet<usize> = incoming
         .iter()
         .flatten()
@@ -3088,6 +3089,7 @@ fn analyze_cfg_with_entry_collected(
         .collect();
     let _ = crate::custody_fp_classifier::downgrade_unvalidated_unsafe(
         &mut diagnostics,
+        crate::custody_fp_classifier::ZeroLine::of(&cfg.nodes, |id| incoming[id].is_some()),
         &release_unknown_alias_lines,
     );
 
