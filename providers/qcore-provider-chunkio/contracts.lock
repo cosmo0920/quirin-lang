@@ -2237,6 +2237,35 @@
       ]
     },
     {
+      "function": "cio_file_open",
+      "module": "chunkio/cio_file.qv",
+      "contract_sha256": "513e0b522f6f178000125df3c8516c338e80c666f0b41b008d398b8e1b749a7d",
+      "pinned_at": "2026-12-27T23:54:48Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_file.h",
+              "kind": "declaration",
+              "declaration_sha256": "b7d0caa7fde582a8928de64facd4f3564ff8f728357b342fa9899ef312116808"
+            },
+            {
+              "path": "lib/chunkio/src/cio_file.c",
+              "kind": "definition",
+              "declaration_sha256": "b7d0caa7fde582a8928de64facd4f3564ff8f728357b342fa9899ef312116808",
+              "body_sha256": "989c10ec57a21cf57da4ecb8eeed903064ac9c04c03b931f7533936e4d67b972"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_file_read_prepare",
       "module": "chunkio/cio_file.qv",
       "contract_sha256": "6b36c6cd6d15f44a27d6d2dfe2b2099c2d2789549e2478113aee5d73b51e6abf",
@@ -2913,10 +2942,14 @@
       "function": "cio_memfs_open",
       "module": "chunkio/cio_memfs.qv",
       "contract_sha256": "4d9adac5ec2bc4deff65d524f41b1f0037519d2f0dfe347af1a36b9fb2da447b",
-      "pinned_at": "2026-12-25T14:45:25Z",
+      "pinned_at": "2026-12-27T23:54:48Z",
       "identities": [
         {
           "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"

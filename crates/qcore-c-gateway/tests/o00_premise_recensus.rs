@@ -46,7 +46,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, CSourceInput, LegacyDiagnosticKind, LegacyFunctionSummary,
+    AnalysisStatus, C11TranslationUnit, CSourceInput, LegacyDiagnosticKind, LegacyFunctionSummary,
     LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -89,6 +89,12 @@ const OPEN_CLOSE: &str = include_str!(
 /// set substitutes for the borrowed-only fixture text.
 const INTRUSIVE_LIST: &str =
     include_str!("../../../providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv");
+/// The backend constructors `cio_chunk_open` calls, which the
+/// `production-backends` premise set adds.
+const CIO_FILE: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/cio_file.qv");
+const CIO_MEMFS: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/cio_memfs.qv");
 
 /// The O04 byte-verbatim regions and the earlier cards' fixture premise sets,
 /// all byte-unchanged (the same files `neighbours.rs` reads).
@@ -101,7 +107,7 @@ const B08_CALLEES: &str = include_str!("fixtures/contracts/o04_b08_callees.qr");
 const OTHER_CALLEES: &str = include_str!("fixtures/contracts/hash_contracts_callees.qr");
 
 const CLASSES: [&str; 4] = ["assumed", "checked", "modeled", "not_modeled"];
-const PREMISE_SETS: [&str; 2] = ["neighbours", "production-lists"];
+const PREMISE_SETS: [&str; 3] = ["neighbours", "production-lists", "production-backends"];
 const FUNCTIONS: [&str; 2] = ["cio_chunk_open", "flb_input_chunk_create"];
 
 fn repository_root() -> PathBuf {
@@ -326,10 +332,27 @@ fn production_list_contracts() -> String {
     text
 }
 
+/// The `production-backends` premise set: `production-lists` with the
+/// production `cio_file_open` and `cio_memfs_open` (card
+/// O00-CHUNK-BACKEND-CONSTRUCTORS). `cio_file_open` is awaiting review, so its
+/// call is held, never applied.
+fn production_backend_contracts() -> String {
+    let mut text = production_list_contracts();
+    for (module, signature) in [
+        (CIO_FILE, "extern fn cio_file_open("),
+        (CIO_MEMFS, "extern fn cio_memfs_open("),
+    ] {
+        text.push('\n');
+        text.push_str(&declaration_of(module, signature));
+    }
+    text
+}
+
 fn premise_set(name: &str) -> String {
     match name {
         "neighbours" => real_contracts(),
         "production-lists" => production_list_contracts(),
+        "production-backends" => production_backend_contracts(),
         other => panic!("unknown premise set `{other}`"),
     }
 }
@@ -675,6 +698,117 @@ fn verdict_lock_matches() {
                 .collect(),
         );
     }
-    assert_eq!(session.len(), 4);
+    assert_eq!(session.len(), 6);
     session.verify_or_emit(include_str!("locks/o00_premise_recensus.verdicts.lock"));
+}
+
+// --------------------------------------------------------------------------
+// B04: what the held `cio_file_open` declaration prevents
+// --------------------------------------------------------------------------
+
+/// The production declaration with each review marker replaced by the clause it
+/// wraps: the text that would hide B04. Only the controls below load it.
+fn unheld(declaration: &str) -> String {
+    const MARKER: &str = "resource_review_pending(";
+    let mut unwrapped = 0usize;
+    let text = declaration
+        .lines()
+        .map(|line| match line.split_once(MARKER) {
+            Some((before, wrapped)) => {
+                let (clause, _) = wrapped
+                    .split_once(", \"")
+                    .expect("a clause marker gives its reason after the clause");
+                unwrapped += 1;
+                format!("{before}{clause};")
+            }
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_eq!(unwrapped, 3, "the declaration holds three clauses");
+    text
+}
+
+const BACKEND_TYPES: &str = "\
+struct cio_ctx;\nstruct cio_stream;\n\
+struct cio_file { int fd; };\n\
+struct cio_chunk { void *backend; };\n\
+struct cio_file *cio_file_open(struct cio_ctx *ctx, struct cio_stream *st, struct cio_chunk *ch, \
+int flags, __SIZE_TYPE__ size, int *err);\n\
+void k_free(void *p);\nvoid k_close(struct cio_chunk *ch);\n";
+
+const BACKEND_RELEASES: &str = "\
+extern fn k_free(p: ptr<mut, u8>) -> unit\ncontract {\n    requires resource_contract_v1;\n    \
+ensures normal resource_released(p, nullable);\n    ensures normal resource_return_none();\n};\n\
+extern fn k_close(ch: ptr<mut, u8>) -> unit\ncontract {\n    requires resource_contract_v1;\n    \
+ensures normal resource_borrowed(ch);\n    ensures normal resource_return_none();\n};\n";
+
+/// Reads the freed `cio_file` through `ch->backend` after a NULL result.
+const READS_BACKEND_AFTER_NULL: &str = "\
+int w(struct cio_ctx *ctx, struct cio_stream *st, struct cio_chunk *ch, int *err) {\n\
+    struct cio_file *cf;\n    struct cio_file *old;\n\
+    cf = cio_file_open(ctx, st, ch, 0, 0, err);\n\
+    if (!cf) { old = ch->backend; return old->fd; }\n\
+    k_free(cf);\n    return 0;\n}\n";
+/// Frees the result and then closes the chunk, whose `backend` is the result.
+const RELEASES_BACKEND_TWICE: &str = "\
+int w(struct cio_ctx *ctx, struct cio_stream *st, struct cio_chunk *ch, int *err) {\n\
+    struct cio_file *cf;\n\
+    cf = cio_file_open(ctx, st, ch, 0, 0, err);\n\
+    if (!cf) { return -1; }\n\
+    k_free(cf);\n    k_close(ch);\n    return 0;\n}\n";
+
+/// The dangling `ch->backend` is not hidden: with the clauses in force as
+/// written, a caller that reads the freed object through `ch->backend`, and one
+/// that frees the object twice, are both `Safe`. The production declaration
+/// holds the call, so neither is, and the reason names the callee.
+#[test]
+fn the_held_constructor_does_not_hide_the_dangling_backend() {
+    if !clang_available() {
+        return;
+    }
+    let declaration = declaration_of(CIO_FILE, "extern fn cio_file_open(");
+    let module = |open: &str| {
+        load(
+            "o00_backend.qv",
+            &format!("module contract;\n\n{open}{BACKEND_RELEASES}"),
+        )
+    };
+    let held = module(&declaration);
+    assert!(held.pending_review().contains_key("cio_file_open"));
+    assert!(!held.functions().contains_key("cio_file_open"));
+    let accepted = module(&unheld(&declaration));
+    assert!(accepted.pending_review().is_empty());
+    for body in [READS_BACKEND_AFTER_NULL, RELEASES_BACKEND_TWICE] {
+        let status = |contracts: &ResourceContracts| {
+            let source = format!("{BACKEND_TYPES}{body}");
+            let result = analyze_unrestricted_c11(
+                &C11TranslationUnit {
+                    source: &source,
+                    ..Default::default()
+                },
+                "w",
+                contracts,
+            )
+            .unwrap_or_else(|error| panic!("the control is rejected by Clang: {error:?}"));
+            let row = function(program(&result), "w").clone();
+            let reasons: Vec<String> = row.diagnostics.iter().map(|d| render(&d.kind)).collect();
+            (row.status, reasons)
+        };
+        assert_eq!(
+            status(&accepted),
+            (AnalysisStatus::Safe, Vec::new()),
+            "the unheld text no longer hides the violation; re-read the hold: {body}"
+        );
+        let (verdict, reasons) = status(&held);
+        assert_ne!(verdict, AnalysisStatus::Safe, "{body}");
+        assert_eq!(
+            reasons.first().map(String::as_str),
+            Some(
+                "unsupported: call to `cio_file_open` whose declared contract awaits human \
+                 review (awaiting-human-review)"
+            ),
+            "{reasons:?}\n{body}"
+        );
+    }
 }

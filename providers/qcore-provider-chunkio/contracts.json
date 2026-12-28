@@ -7,7 +7,7 @@
     "contracts/chunkio/chunkio.qv": "534be574b54793a79decf0cb1d403609b9bfec513c952b8218cda263613fcd1f",
     "contracts/chunkio/cio_chunk.qv": "6689563e64db5c18228985f6ca7040bf4d264c2bb8d9711d9c40615f43807663",
     "contracts/chunkio/cio_error.qv": "7e3ef1298a9a0ac5ae61d70cd98dd09da68d0678c6e7155b8654c30f9aa66770",
-    "contracts/chunkio/cio_file.qv": "e82903b664bee0ff3aa40651d44139ac5b42e5a874d2e3464e2ecb8609f68614",
+    "contracts/chunkio/cio_file.qv": "0d18ac693b7cb77328559b40ad4c6807bc4921234bdbf44a45a0ac81a13ee698",
     "contracts/chunkio/cio_file_st.qv": "b36c6afda6a937731a86cd992e5c01b00fe24cd5e0bcbb50fadb80e4bf668176",
     "contracts/chunkio/cio_file_unix.qv": "db11096aa806926b829c727a1288a042d0671f3defd416445469c8adb47791ab",
     "contracts/chunkio/cio_memfs.qv": "8b05dcf683f872a96b91f491e6262ea64eb8bf5e0580886f1f81d5c6cf938ff8",
