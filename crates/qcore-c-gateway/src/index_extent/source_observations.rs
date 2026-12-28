@@ -1511,6 +1511,97 @@ fn is_union_type(node: &Value) -> bool {
     ty.contains("union ")
 }
 
+/// True when `arg` is a C string literal format string whose every `%`
+/// directive uses a read-only C11 conversion specifier (explicitly rejecting
+/// `%n` and any unrecognized or unterminated specifier, fail-closed).
+fn printf_format_literal_has_no_percent_n(arg: &Value) -> bool {
+    let inner = operand(arg);
+    if kind(inner) != "StringLiteral" {
+        return false;
+    }
+    let Some(raw) = inner["value"].as_str() else {
+        return false;
+    };
+    let s = raw
+        .strip_prefix('"')
+        .and_then(|r| r.strip_suffix('"'))
+        .unwrap_or(raw);
+    let bytes = s.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        if bytes[i] != b'%' {
+            i += 1;
+            continue;
+        }
+        i += 1;
+        if i >= bytes.len() {
+            return false;
+        }
+        if bytes[i] == b'%' {
+            i += 1;
+            continue;
+        }
+        // Flags
+        while i < bytes.len() && matches!(bytes[i], b'-' | b'+' | b' ' | b'#' | b'0') {
+            i += 1;
+        }
+        // Width
+        if i < bytes.len() && bytes[i] == b'*' {
+            i += 1;
+        } else {
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+        }
+        // Precision
+        if i < bytes.len() && bytes[i] == b'.' {
+            i += 1;
+            if i < bytes.len() && bytes[i] == b'*' {
+                i += 1;
+            } else {
+                while i < bytes.len() && bytes[i].is_ascii_digit() {
+                    i += 1;
+                }
+            }
+        }
+        // Length modifiers
+        while i < bytes.len() && matches!(bytes[i], b'h' | b'l' | b'j' | b'z' | b't' | b'L') {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            return false;
+        }
+        // Only C11 read-only conversion specifiers; `%n` and unknowns fail closed.
+        if !matches!(
+            bytes[i],
+            b'd' | b'i'
+                | b'o'
+                | b'u'
+                | b'x'
+                | b'X'
+                | b'f'
+                | b'F'
+                | b'e'
+                | b'E'
+                | b'g'
+                | b'G'
+                | b'a'
+                | b'A'
+                | b'c'
+                | b's'
+                | b'p'
+        ) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 fn is_scalar_non_pointer_arg(node: &Value) -> bool {
     let ty = node["type"]["desugaredQualType"]
         .as_str()
@@ -3166,6 +3257,7 @@ impl Review<'_> {
                     return true;
                 }
                 self.pointer_guard_preserved_by_call(
+                    callee,
                     key,
                     &callee_contracts,
                     args,
@@ -3179,6 +3271,7 @@ impl Review<'_> {
                     return true;
                 }
                 self.pointer_guard_preserved_by_call(
+                    callee,
                     key,
                     &callee_contracts,
                     args,
@@ -3232,6 +3325,7 @@ impl Review<'_> {
 
     fn pointer_guard_preserved_by_call(
         &self,
+        callee: Option<&str>,
         key: &GuardKey,
         callee_contracts: &[&qcore_schemas::contract::ResourceFunctionContract],
         args: &[Value],
@@ -3256,9 +3350,20 @@ impl Review<'_> {
             }) == InvarianceDecision::Preserve;
         }
 
+        let snprintf_readonly_varargs = callee == Some("snprintf")
+            && args
+                .get(2)
+                .is_some_and(printf_format_literal_has_no_percent_n);
         let mut base_positions: Vec<usize> = Vec::new();
         let mut has_possible_alias = false;
         for (i, arg) in args.iter().enumerate() {
+            // C11 §7.21.6.5: `snprintf(dst, n, fmt, ...)` with a literal format
+            // string containing only read-only conversion specifiers (no `%n`)
+            // never writes through variadic arguments `args[3..]` (e.g. `(void *) src`
+            // for `%p` in `flb_storage_quarantine_chunk`).
+            if snprintf_readonly_varargs && i >= 3 {
+                continue;
+            }
             if let Some((id, _, _)) = decl_ref(operand(arg))
                 && id == key.base_id
             {
@@ -8871,5 +8976,82 @@ void v2_provable_oob_unsafe(void) {
         assert_eq!(oob.len(), 1, "oob: {oob:?}");
         assert_eq!(oob[0].kind, ObservationKind::FixedArrayWrite);
         assert_eq!(oob[0].status, qcore_schemas::verdict::Verdict::Unsafe);
+    }
+
+    #[test]
+    fn snprintf_percent_p_preserves_pointer_guard_while_percent_n_invalidates_fail_closed() {
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "snprintf_guard.qv".to_owned(),
+                r#"
+module contract;
+extern fn snprintf(dst: ptr<mut, u8>, n: usize, fmt: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_variadic_data_tail();
+    ensures normal resource_return_none();
+};
+extern fn log_vals(a: i64, b: i64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            )]))
+            .expect("parse contracts");
+        let source = r#"
+struct ctx_s { const char *limit; };
+struct chunk_s { int fd; };
+int snprintf(char *dst, __SIZE_TYPE__ n, const char *fmt, ...);
+void log_vals(long long a, long long b);
+
+void ok_snprintf_percent_p(struct ctx_s *ctx, struct chunk_s *src) {
+    char name[64];
+    long long cur;
+    long long max;
+    if (ctx->limit) {
+        cur = 10;
+        max = 100;
+    }
+    snprintf(name, sizeof(name), "%p", (void *) src);
+    if (ctx->limit) {
+        log_vals(cur, max);
+    }
+}
+
+void unk_snprintf_percent_n(struct ctx_s *ctx, struct chunk_s *src) {
+    char name[64];
+    long long cur;
+    long long max;
+    if (ctx->limit) {
+        cur = 10;
+        max = 100;
+    }
+    snprintf(name, sizeof(name), "%n", (void *) src);
+    if (ctx->limit) {
+        log_vals(cur, max);
+    }
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("ok_snprintf_percent_p"),
+            "snprintf(\"%p\", (void *)src) must preserve ctx->limit guard, got: {:?}",
+            obs.get("ok_snprintf_percent_p")
+        );
+        let bad = obs
+            .get("unk_snprintf_percent_n")
+            .expect("snprintf(\"%n\", ...) must invalidate pointer guard fail-closed");
+        assert!(
+            bad.iter()
+                .any(|r| r.kind == ObservationKind::UninitializedCallArgument),
+            "expected UninitializedCallArgument for %n, got: {bad:?}"
+        );
     }
 }
