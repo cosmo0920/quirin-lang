@@ -838,5 +838,16 @@ mod tests {
             assert_eq!(node.source_reads[0].peers, ["q"]);
             assert!(node.source_reads[0].after_own_release);
         }
+        // The release itself is on the way to the read, whatever follows it.
+        let mut diagnostics = BTreeSet::new();
+        require(
+            "w",
+            &cfg.nodes[0],
+            &Default::default(),
+            &BTreeSet::new(),
+            &Default::default(),
+            &mut diagnostics,
+        );
+        assert_eq!(diagnostics.len(), 1);
     }
 }

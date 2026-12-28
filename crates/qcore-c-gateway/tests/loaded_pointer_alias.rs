@@ -248,6 +248,7 @@ fn every_use_of_a_loaded_record_keeps_the_obligation() {
             "void w(%h *h, %s *q) { k_free(q); k_look(h->m); }",
             "void w(%h *h, %s *q) { k_free(q); k_look(&h->m->arr[1]); }",
             "void w(%h *h, %s *q) { k_free(q); k_look(h->m->arr); }",
+            "void w(%h *h, %s *q) { k_free(q); k_look(&h->m->n); }",
             "int w(%h *h, %s *q, int k) { if (k) { k_free(q); } return h->m->n; }",
             "int w(%h h, %s *q) { k_free(q); return h.m->n; }",
             "%h g; int w(%s *q) { k_free(q); return g.m->n; }",
@@ -320,6 +321,8 @@ fn a_loaded_read_in_the_expression_of_the_release_is_refused() {
     expect_all(
         &spelled(&[
             "int w(%h *h, %s *q) { return (k_free(q), h->m->n); }",
+            // The order of the text is not the order of one expression.
+            "void w(%h *h, %s *q) { h->m->n ? k_free(q) : k_look(q); }",
             "int w(%h *h, %s *q) {\n  int i = 0;\n  while (h->m->n) {\n    k_free(q);\n    i = 1;\n  }\n  return i;\n}",
         ]),
         aliased,
@@ -387,6 +390,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 290);
+    assert_eq!(session.len(), 294);
     session.verify_or_emit(include_str!("locks/loaded_pointer_alias.verdicts.lock"));
 }

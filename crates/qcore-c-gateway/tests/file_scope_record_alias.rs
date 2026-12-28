@@ -231,6 +231,7 @@ fn every_use_of_a_file_scope_record_keeps_the_obligation() {
             "%s *g; void w(%s *q) { k_free(q); k_look(g); }",
             "%s *g; void w(%s *q) { k_free(q); k_look(&g->arr[1]); }",
             "%s *g; void w(%s *q) { k_free(q); k_look(g->arr); }",
+            "%s *g; void w(%s *q) { k_free(q); k_look(&g->n); }",
             "extern %s *g; int w(%s *q) { k_free(q); return g->n; }",
             "static %s *g; int w(%s *q) { k_free(q); return g->n; }",
             "%s *g; int w(%s *q, int k) { if (k) { k_free(q); } return g->n; }",
@@ -251,6 +252,9 @@ fn a_release_through_a_file_scope_name_refuses_a_read_of_the_body() {
             "%s *g; void w(%s *p) { k_free(g); k_look(p); }",
             // A callee can change `g` after the test.
             "%s *g; int w(%s *p) { if (p != g) { k_look(p); k_free(g); return p->n; } return 0; }",
+            // The same, where a `g` of the body gives the test two names it reads.
+            "%s *g; int w(%s *p, %s *r) { { %s *g = r; k_look(g); } \
+             if (p != g) { k_look(p); k_free(g); return p->n; } return 0; }",
         ]),
         aliased("p", "g"),
     );
@@ -266,6 +270,8 @@ fn a_read_that_may_follow_the_release_is_refused() {
     expect_all(
         &spelled(&[
             "%s *g; int w(%s *q) { return (k_free(q), g->n); }",
+            // The order of the text is not the order of one expression.
+            "%s *g; void w(%s *q) { g->n ? k_free(q) : k_look(q); }",
             "%s *g; void w(%s *q) { k_free(q); (void) g->n; }",
             "%s *g; void w(%s *q) {\n  k_free(q);\n  (void) g->n;\n}",
             "%s *g; int w(%s *q) {\n  int i = 0;\n  while (g->n) {\n    k_free(q);\n    i = 1;\n  }\n  return i;\n}",
@@ -346,6 +352,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 150);
+    assert_eq!(session.len(), 156);
     session.verify_or_emit(include_str!("locks/file_scope_record_alias.verdicts.lock"));
 }
