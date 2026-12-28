@@ -1270,7 +1270,7 @@ inductive Symbol where
   | write1 | write2
   | spawn1 | spawn2 | spawn3
   | lend1g1 | lend2g1 | lend3g1 | lend3g2
-  | write1g1 | write2g1
+  | write1g1 | write2g1 | write3g2
   | move1g1 | move2g1 | move3g2
   | back1g1 | back2g1
   | read0g1 | read0g2 | read1g1 | read2g1 | read3g2
@@ -1286,6 +1286,7 @@ def Symbol.fact : Symbol → Fact
   | .write2 => .write 2
   | .write1g1 => .workerWrite 1 1
   | .write2g1 => .workerWrite 2 1
+  | .write3g2 => .workerWrite 3 2
   | .move1g1 => .move 1 1
   | .move2g1 => .move 2 1
   | .move3g2 => .move 3 2

@@ -117,12 +117,14 @@ def decideSymbolsVectors : List ((List Symbol) × Verdict) :=
   , ([.spawn1, .back1g1, .join1], .uncreatedGeneration)
   , ([.create1, .spawn1, .write1g1, .lend1g1, .join1, .return1g1, .destroy0g1], .lendOutsideWindow)
   , ([.create1, .spawn1, .move1g1, .spawn2, .write1g1, .lend2g1, .back1g1, .join1, .join2, .destroy0g1], .lendOutsideWindow)
+  , ([.create1, .spawn1, .move1g1, .write1g1, .spawn2, .back1g1, .join1, .lend2g1, .read2g1, .join2, .return2g1, .destroy0g1], .lendOutsideWindow)
+  , ([.create1, .create2, .spawn3, .move3g2, .write3g2, .lend3g1, .destroy3g2, .join3, .return3g1, .destroy0g1], .lendOutsideWindow)
   ]
 
 theorem decide_symbols_vectors_hold :
     decideSymbolsVectors.all (fun (a0, expected) => decideSymbols a0 == expected) = true := by
   decide
 
-theorem decide_symbols_vectors_count : decideSymbolsVectors.length = 95 := by decide
+theorem decide_symbols_vectors_count : decideSymbolsVectors.length = 97 := by decide
 
 end QCore.Vectors.GenerationLivenessVectors

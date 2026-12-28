@@ -6,7 +6,7 @@
   "tables": [
     {
       "call_style": "args",
-      "expected_count": 95,
+      "expected_count": 97,
       "fields": [
         {
           "lean_kind": "list_enum",
@@ -1516,6 +1516,44 @@
               "back1g1",
               "join1",
               "join2",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "borrower_created_between_the_write_and_the_return",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "write1g1",
+              "spawn2",
+              "back1g1",
+              "join1",
+              "lend2g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "lend_after_the_borrower_wrote_another",
+          "input": {
+            "facts": [
+              "create1",
+              "create2",
+              "spawn3",
+              "move3g2",
+              "write3g2",
+              "lend3g1",
+              "destroy3g2",
+              "join3",
+              "return3g1",
               "destroy0g1"
             ]
           }
