@@ -158,6 +158,13 @@ out loses nothing measured.
 reverts `304450012` before it merges this card. The table's programs are the test
 `a_read_through_an_unread_base_is_refused_whoever_writes_the_member`.
 
+**Merge with `4c7857b93` (2026-12-28).** Main's rules for detached threads,
+global mutexes and file-scope globals are kept as they landed. An unread access
+carries both its `cause` and a `kind`; `kind` is `Write` only where the member's
+own storage is written whatever its type is. A detached thread's write through a
+member or through a passed address is therefore `Unknown`, not `Unsafe`
+(`a_detached_write_is_unsafe_only_where_the_member_itself_is_written`).
+
 ## 9. Gate
 
 `scripts/gate_scope.py --base 6db2669db` ran once, on `d4388020f`; the commit after it
