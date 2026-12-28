@@ -1304,6 +1304,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [loop-summary-iteration-identity](loop-summary-iteration-identity/README.md) | LOOP-SUMMARY-ITERATION-IDENTITY: an exact loop whose body acquires runs more than once |
 
+| [loop-summary-parameter-forwarding](loop-summary-parameter-forwarding/README.md) | LOOP-SUMMARY-PARAMETER-FORWARDING: a count passes through two calls |
+
 | [loop-summary-target-width](loop-summary-target-width/README.md) | LOOP-SUMMARY-TARGET-WIDTH: a summarized loop bounded by an `isize` or `usize` parameter |
 
 | [loop-unroll-budget](archive/language-and-tooling/loop-unroll-budget/README.md) | LOOP-UNROLL-BUDGET — the three-layer unrolling budget (wave 26) |
