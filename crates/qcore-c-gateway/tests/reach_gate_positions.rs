@@ -473,8 +473,8 @@ fn a_chain_exactly_at_the_bound_is_admitted() {
 
 /// Card C02-P-ALIAS's obligation is attached to *modeled reads*, which this
 /// card never reclassifies. An admitted condition beside such a read neither
-/// creates the obligation nor erases it: the diagnostic vector is identical
-/// with and without the condition.
+/// creates that obligation nor erases it: the condition adds the obligation of
+/// the pointer it loads and nothing else.
 #[test]
 fn the_may_alias_obligation_still_fires_beside_an_admitted_condition() {
     if !clang_available() {
@@ -493,10 +493,14 @@ fn the_may_alias_obligation_still_fires_beside_an_admitted_condition() {
         "the control must carry the may-alias obligation, got {:?}",
         control.diagnostics
     );
+    // The condition reads `view->head`, a pointer to the record of `a`, and
+    // carries that read's own obligation (MAY-ALIAS-LOADED-POINTER).
+    let mut expected = control.unknown_aliases();
+    expected.push("view->head/a".to_owned());
     assert_eq!(
-        control.unknown_aliases(),
+        expected,
         with_condition.unknown_aliases(),
-        "an admitted condition must neither add nor remove a may-alias obligation"
+        "an admitted condition must keep the read's obligation and add only its own"
     );
     assert_ne!(with_condition.status, AnalysisStatus::Safe);
 }

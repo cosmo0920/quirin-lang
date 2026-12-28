@@ -744,7 +744,9 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     and so does the name it is loaded through (`h` when `h` and `q` have one
     record). **Do not** read a statement's position from its line alone: a read
     counts as earlier than a release on its lines only when its whole statement
-    ends before the call or it is an operand of that call.
+    ends before the call, it is an operand of that call, or the call is in a
+    block that only `return` leaves and the read is outside it
+    (`QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return`).
     [report](../reports/may-alias-file-scope-and-loaded/README.md).
 
 <a id="constraint-5g"></a>

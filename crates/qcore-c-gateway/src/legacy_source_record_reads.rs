@@ -36,7 +36,7 @@ use serde_json::Value;
 use super::{LegacyCfg, LegacyInstruction, LegacyNodeId};
 use crate::aggregate_value::{AggregateFacts, ClangPointee};
 use crate::may_alias::{NameScope, ReadThrough, source_read_obliges};
-use crate::typed_access_path::{StatementIndex, a_certificate_is_analysed, offset};
+use crate::typed_access_path::{StatementIndex, a_certificate_is_analysed, definition_ast, offset};
 use crate::typed_c_ast::{children, kind};
 
 /// A record read of the source and the released names that may be its object.
@@ -76,6 +76,8 @@ struct Call {
     span: (usize, usize),
     line: usize,
     names: BTreeSet<String>,
+    /// The innermost block around the call that is only left by `return`.
+    returns: Option<(usize, usize)>,
 }
 
 struct Walk<'a> {
@@ -93,6 +95,8 @@ struct Walk<'a> {
     nested: bool,
     /// In an expression that only loads the pointer of an outer read.
     loading: bool,
+    /// The innermost block around the statement that is only left by `return`.
+    returns: Option<(usize, usize)>,
 }
 
 fn bare(mut node: &Value) -> &Value {
@@ -134,6 +138,61 @@ fn is_array(node: &Value) -> bool {
 fn is_zero(node: &Value) -> bool {
     let node = past_casts(node);
     kind(node) == "IntegerLiteral" && node["value"].as_str() == Some("0")
+}
+
+/// Whether control that is in `block` only leaves it by a `return`: its last
+/// statement is one, and nothing in it jumps
+/// (`QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return`).
+fn is_left_by_return(block: &Value) -> bool {
+    fn jumps(node: &Value) -> bool {
+        matches!(
+            kind(node),
+            "GotoStmt" | "IndirectGotoStmt" | "BreakStmt" | "ContinueStmt" | "GCCAsmStmt"
+        ) || children(node).iter().any(jumps)
+    }
+    children(block)
+        .last()
+        .is_some_and(|last| kind(last) == "ReturnStmt")
+        && !jumps(block)
+}
+
+/// Whether no expression of `definition` has a type that may point to a
+/// record: each pointer or array is one of `void` or a builtin type. For a
+/// definition read without the declarations of its unit.
+fn points_to_no_record(definition: &Value) -> bool {
+    let plain = |text: &str| {
+        !text.contains(['*', '[', '('])
+            || text.contains("(*)(")
+            || (!text.contains('(')
+                && text
+                    .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .filter(|word| {
+                        !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit())
+                    })
+                    .all(|word| {
+                        matches!(
+                            word,
+                            "void"
+                                | "char"
+                                | "short"
+                                | "int"
+                                | "long"
+                                | "signed"
+                                | "unsigned"
+                                | "float"
+                                | "double"
+                                | "_Bool"
+                                | "const"
+                                | "volatile"
+                                | "restrict"
+                        )
+                    }))
+    };
+    let named_function = kind(definition) == "DeclRefExpr"
+        && definition["referencedDecl"]["kind"].as_str() == Some("FunctionDecl");
+    (matches!(kind(definition), "FunctionDecl") || named_function || plain(type_of(definition)))
+        && !matches!(kind(definition), "GCCAsmStmt" | "MSAsmStmt")
+        && children(definition).iter().all(points_to_no_record)
 }
 
 impl Walk<'_> {
@@ -397,6 +456,7 @@ impl Walk<'_> {
                     span: self.span(node),
                     line: self.extent(node).0,
                     names,
+                    returns: self.returns,
                 });
             }
             "StmtExpr" => {
@@ -479,9 +539,14 @@ impl Walk<'_> {
         match kind(node) {
             "" | "NullStmt" => {}
             "CompoundStmt" => {
+                let returns = self.returns;
+                if is_left_by_return(node) {
+                    self.returns = Some(self.span(node));
+                }
                 for child in inner {
                     self.statement(child);
                 }
+                self.returns = returns;
             }
             "IfStmt" | "SwitchStmt" => {
                 let bodies = if node["hasElse"].as_bool() == Some(true) {
@@ -571,7 +636,9 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         return;
     }
     let Some(index) = StatementIndex::read(&cfg.function) else {
-        if a_certificate_is_analysed() {
+        if a_certificate_is_analysed()
+            && !definition_ast(&cfg.function).is_some_and(|one| points_to_no_record(&one))
+        {
             unread(cfg, released);
         }
         return;
@@ -591,6 +658,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         },
         nested: false,
         loading: false,
+        returns: None,
     };
     walk.declarations(&index.function);
     for child in children(&index.function) {
@@ -634,7 +702,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
 }
 
 /// A function of the source whose tree is not read may read any record after
-/// any release.
+/// any release, unless its own definition shows no pointer to one.
 fn unread(cfg: &mut LegacyCfg, released: BTreeSet<String>) {
     let read = SourceRead {
         place: "an unread function body".to_owned(),
@@ -723,8 +791,9 @@ fn repeats(cfg: &LegacyCfg, nodes: &BTreeSet<LegacyNodeId>, id: LegacyNodeId) ->
     false
 }
 
-/// Whether the source runs `read` before the release at `id`: it is an operand
-/// of that call, or its whole statement ends before the call. C orders the
+/// Whether `read` never follows the release at `id`: it is an operand of that
+/// call, its whole statement ends before the call, or the call is in a block
+/// that is only left by `return` and the read is outside it. C orders the
 /// other operands of one full expression in no way this reader uses.
 fn read_first(
     cfg: &LegacyCfg,
@@ -748,7 +817,10 @@ fn read_first(
         .peekable();
     seen.peek().is_some()
         && seen.all(|call| {
-            read.statement.end <= call.span.0 || (call.span.0 <= read.at && read.at < call.span.1)
+            let within = |span: (usize, usize)| span.0 <= read.at && read.at < span.1;
+            read.statement.end <= call.span.0
+                || within(call.span)
+                || call.returns.is_some_and(|block| !within(block))
         })
 }
 

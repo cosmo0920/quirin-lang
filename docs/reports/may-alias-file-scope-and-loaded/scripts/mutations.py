@@ -22,6 +22,7 @@ SUITES = {
     "file": [GATEWAY + ["--test", "file_scope_record_alias"]],
     "loaded": [GATEWAY + ["--test", "loaded_pointer_alias"]],
     "both": [GATEWAY + ["--test", "file_scope_record_alias", "--test", "loaded_pointer_alias"]],
+    "deep": [GATEWAY + ["--test", "cg30_dialects_flags_types"]],
     "lib": [GATEWAY + ["--lib", "--", "source_record_reads", "the_shared_access_vectors_hold"]],
 }
 
@@ -51,8 +52,14 @@ MUTATIONS = [
     ("both", "every-read-follows-the-release", READS, "        .any(|&id| repeats(cfg, &nodes, id) || !read_first(cfg, id, read, peers, calls))", "        .any(|&id| true || repeats(cfg, &nodes, id) || !read_first(cfg, id, read, peers, calls))"),
     ("both", "every-read-precedes-the-release", READS, "        .any(|&id| repeats(cfg, &nodes, id) || !read_first(cfg, id, read, peers, calls))", "        .any(|&id| false && (repeats(cfg, &nodes, id) || !read_first(cfg, id, read, peers, calls)))"),
     ("file", "a-loop-on-the-line-unread", READS, "        .any(|&id| repeats(cfg, &nodes, id) || !read_first", "        .any(|&id| !read_first"),
-    ("loaded", "an-operand-follows-its-call", READS, " || (call.span.0 <= read.at && read.at < call.span.1)", ""),
+    ("loaded", "an-operand-follows-its-call", READS, "                || within(call.span)\n", ""),
     ("both", "the-text-orders-one-expression", READS, "read.statement.end <= call.span.0", "read.at <= call.span.0"),
+    ("loaded", "a-returning-block-is-any-block", READS, "        .is_some_and(|last| kind(last) == \"ReturnStmt\")\n        && !jumps(block)", "        .is_some()\n        && !jumps(block)"),
+    ("loaded", "a-jump-stays-in-its-block", READS, "        && !jumps(block)", "        && (jumps(block) || true)"),
+    ("loaded", "no-block-returns", READS, "                if is_left_by_return(node) {", "                if false && is_left_by_return(node) {"),
+    ("loaded", "a-returning-block-forgets-its-reads", READS, "|| call.returns.is_some_and(|block| !within(block))", "|| call.returns.is_some()"),
+    ("deep", "a-definition-with-no-index-points-to-no-record", READS, "is_some_and(|one| points_to_no_record(&one))", "is_some_and(|one| true || points_to_no_record(&one))"),
+    ("deep", "a-definition-with-no-index-is-never-read", READS, "is_some_and(|one| points_to_no_record(&one))", "is_some_and(|one| false && points_to_no_record(&one))"),
     ("lib", "an-unread-function-is-related-to-nothing", READS, "            unread(cfg, released);", "            let _ = (&cfg, &released, unread as fn(&mut LegacyCfg, BTreeSet<String>));"),
 ]
 

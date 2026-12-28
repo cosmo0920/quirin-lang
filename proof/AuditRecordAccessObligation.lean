@@ -33,3 +33,6 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.the_rule_over_names_missed_a_file_scope_read
 #print axioms QCore.MayAlias.a_loaded_read_obliges
 #print axioms QCore.MayAlias.the_rule_over_names_missed_a_loaded_read
+#print axioms QCore.MayAlias.a_jump_free_run_does_not_jump
+#print axioms QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return
+#print axioms QCore.MayAlias.a_jump_leaves_the_block_without_returning

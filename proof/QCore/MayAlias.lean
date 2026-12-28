@@ -1024,4 +1024,80 @@ theorem the_rule_over_names_missed_a_loaded_read :
       ∧ refusesSource c (fun _ => .own) s ⟨.loaded, .record 2, none, false⟩ = true := by
   decide
 
+/-! ### A block that ends in `return`
+
+Two statements on one line are told apart by the source. A release in a block
+whose last statement is `return`, with no jump in it, never precedes a read
+outside that block in one run of the body: control that is in the block leaves
+the function (`legacy_source_record_reads::is_left_by_return`). -/
+
+/-- The statements the reading tells apart. `jump` is any statement that leaves
+    its block without returning: `break`, `continue`, `goto`. -/
+inductive Block where
+  | step
+  | ret
+  | jump
+  | seq (first rest : Block)
+  | branch (yes no : Block)
+  | loop (body : Block)
+
+/-- How one finished run of a statement ends. -/
+inductive Exit where
+  | normal
+  | returned
+  | jumped
+  deriving DecidableEq
+
+/-- The finished runs. A run that never ends reaches nothing after it. A jump
+    in a loop may end the loop or leave it for a label outside. -/
+inductive Runs : Block → Exit → Prop where
+  | step : Runs .step .normal
+  | ret : Runs .ret .returned
+  | jump : Runs .jump .jumped
+  | seqOn {a b : Block} {e : Exit} : Runs a .normal → Runs b e → Runs (.seq a b) e
+  | seqOff {a b : Block} {e : Exit} : Runs a e → e ≠ .normal → Runs (.seq a b) e
+  | yes {a b : Block} {e : Exit} : Runs a e → Runs (.branch a b) e
+  | no {a b : Block} {e : Exit} : Runs b e → Runs (.branch a b) e
+  | loopEnd {a : Block} : Runs (.loop a) .normal
+  | loopOn {a : Block} {e : Exit} : Runs a .normal → Runs (.loop a) e → Runs (.loop a) e
+  | loopReturn {a : Block} : Runs a .returned → Runs (.loop a) .returned
+  | loopBreak {a : Block} : Runs a .jumped → Runs (.loop a) .normal
+  | loopJump {a : Block} : Runs a .jumped → Runs (.loop a) .jumped
+
+/-- No jump stands in the statement. -/
+def Block.jumpFree : Block → Bool
+  | .step | .ret => true
+  | .jump => false
+  | .seq a b | .branch a b => a.jumpFree && b.jumpFree
+  | .loop a => a.jumpFree
+
+theorem a_jump_free_run_does_not_jump {b : Block} {e : Exit} (run : Runs b e) :
+    b.jumpFree = true → e ≠ .jumped := by
+  induction run with
+  | step | ret | loopEnd | loopReturn _ _ | loopBreak _ _ => intro _ h; cases h
+  | jump => intro h; cases h
+  | seqOn _ _ _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).2
+  | seqOff _ _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).1
+  | yes _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).1
+  | no _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).2
+  | loopOn _ _ _ ih => intro h; exact ih h
+  | loopJump _ ih => intro h; exact ih h
+
+/-- Every finished run of such a block returns from the function, so nothing
+    after the block runs once control is in it. -/
+theorem a_block_that_ends_in_return_is_left_by_return {b : Block} {e : Exit}
+    (free : b.jumpFree = true) (run : Runs (.seq b .ret) e) : e = .returned := by
+  cases run with
+  | seqOn _ last => cases last; rfl
+  | seqOff first off =>
+    cases e with
+    | normal => exact absurd rfl off
+    | returned => rfl
+    | jumped => exact absurd rfl (a_jump_free_run_does_not_jump first free)
+
+/-- The jump premise is load-bearing: `{ break; return; }` is left by the jump. -/
+theorem a_jump_leaves_the_block_without_returning :
+    Runs (.seq .jump .ret) .jumped :=
+  .seqOff .jump (by decide)
+
 end QCore.MayAlias

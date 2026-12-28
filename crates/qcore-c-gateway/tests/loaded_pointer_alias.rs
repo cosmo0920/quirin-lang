@@ -329,6 +329,32 @@ fn a_loaded_read_in_the_expression_of_the_release_is_refused() {
     );
 }
 
+/// A release in a block that only `return` leaves is no release before a read
+/// outside it (`QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return`).
+#[test]
+fn a_release_in_a_returning_block_precedes_only_that_block() {
+    expect_all(
+        &spelled(&[
+            // A block that a jump leaves, or that holds the read, precedes it.
+            "int w(%h *h, %s *q, int c) { if (c) { k_free(q); return h->m->n; } return 0; }",
+            "int w(%h *h, %s *q, int c) { while (c) { if (c == 2) { k_free(q); break; return 0; } \
+             c = c - 1; } return h->m->n; }",
+            "int w(%h *h, %s *q, int c) { if (c) { k_free(q); goto out; return 0; } \
+             out: return h->m->n; }",
+            "int w(%h *h, %s *q, int c) { if (c) { k_free(q); } return h->m->n; }",
+        ]),
+        aliased,
+    );
+    expect_all(
+        &spelled(&[
+            // The first release is in a block that only `return` leaves.
+            "int w(%h *h, %s *q, int c) { if (c) { k_free(q); return 0; } \
+             c = h->m->n; k_free(q); return c; }",
+        ]),
+        |status, keys| status == "Safe" && keys.is_empty(),
+    );
+}
+
 /// What the relation must not touch.
 #[test]
 fn an_unrelated_or_earlier_loaded_read_keeps_its_answer() {
@@ -385,11 +411,15 @@ fn verdict_lock_matches() {
                 a_loaded_read_in_the_expression_of_the_release_is_refused,
             ),
             (
+                "a_release_in_a_returning_block_precedes_only_that_block",
+                a_release_in_a_returning_block_precedes_only_that_block,
+            ),
+            (
                 "an_unrelated_or_earlier_loaded_read_keeps_its_answer",
                 an_unrelated_or_earlier_loaded_read_keeps_its_answer,
             ),
         ],
     );
-    assert_eq!(session.len(), 294);
+    assert_eq!(session.len(), 304);
     session.verify_or_emit(include_str!("locks/loaded_pointer_alias.verdicts.lock"));
 }
