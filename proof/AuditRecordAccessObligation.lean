@@ -29,3 +29,5 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.a_nameless_read_of_a_released_object_is_refused
 #print axioms QCore.MayAlias.a_source_read_of_another_record_is_not_refused
 #print axioms QCore.MayAlias.no_release_refuses_no_source_read
+#print axioms QCore.MayAlias.a_file_scope_name_obliges
+#print axioms QCore.MayAlias.the_rule_over_names_missed_a_file_scope_read

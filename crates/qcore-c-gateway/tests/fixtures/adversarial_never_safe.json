@@ -1901,6 +1901,36 @@
       "rule_refs": [
         "5f"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; struct ta_s *g; int subject(struct ta_s *q) { q_free(q); return g->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "file-scope-name-released-peer",
+      "origin": "card MAY-ALIAS-FILE-SCOPE-NAME",
+      "reason": "A record is read through a file-scope name after a release of another name of the same record type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; struct ta_s *g; int subject(struct ta_s *q) { q_free(q); if (g->n) { return 1; } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "file-scope-name-released-peer-in-a-condition",
+      "origin": "card MAY-ALIAS-FILE-SCOPE-NAME",
+      "reason": "A record is read through a file-scope name after a release of another name of the same record type.",
+      "rule_refs": [
+        "5f"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

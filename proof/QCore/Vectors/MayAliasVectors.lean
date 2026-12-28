@@ -85,11 +85,11 @@ theorem related_vectors_count : relatedVectors.length = 9 := by decide
 
 def sourceReadVectors : List (Through × Scope × Bool) :=
   [ (.own, .own, false)
-  , (.own, .file, false)
-  , (.file, .own, false)
-  , (.file, .file, false)
+  , (.own, .file, true)
+  , (.file, .own, true)
+  , (.file, .file, true)
   , (.toLoad, .own, false)
-  , (.toLoad, .file, false)
+  , (.toLoad, .file, true)
   , (.loaded, .own, false)
   , (.loaded, .file, false)
   ]

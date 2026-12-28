@@ -918,9 +918,9 @@ inductive Through where
     here. Two names of the body are the typed rules' own question. -/
 def sourceReadObliges : Through → Scope → Bool
   -- MAY-ALIAS-FILE-SCOPE-NAME
-  | .file, _ => false
-  | .own, .file => false
-  | .toLoad, .file => false
+  | .file, _ => true
+  | .own, .file => true
+  | .toLoad, .file => true
 
   | .own, .own => false
 
@@ -992,5 +992,21 @@ theorem a_source_read_of_another_record_is_not_refused {c : Classes} {scope : Na
 theorem no_release_refuses_no_source_read (c : Classes) (scope : Name → Scope) (s : State)
     (r : SourceRead) (h : s.released = []) : refusesSource c scope s r = false := by
   simp [refusesSource, h]
+
+/-- A file-scope name is related to a release through any name, and a release
+    through a file-scope name to a read through any other name. -/
+theorem a_file_scope_name_obliges (peer : Scope) :
+    sourceReadObliges .file peer = true ∧ sourceReadObliges .own .file = true
+      ∧ sourceReadObliges .toLoad .file = true :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- `k_free(q); return g->n;`: `g` is at file scope and has no class of its own,
+    so the rule over names related it to nothing. -/
+theorem the_rule_over_names_missed_a_file_scope_read :
+    let c : Classes := { pointed := fun n => if n = 0 then [] else [.record 2] }
+    let s : State := recordRelease State.initial 1
+    refuses c s 0 = false
+      ∧ refusesSource c (fun _ => .own) s ⟨.file, .record 2, none, false⟩ = true := by
+  decide
 
 end QCore.MayAlias

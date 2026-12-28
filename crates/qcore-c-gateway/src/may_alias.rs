@@ -136,7 +136,8 @@
 //! expression (`h->m->n`) has no name. `legacy_source_record_reads` finds those
 //! reads in Clang's tree and relates them by [`source_read_obliges`].
 //!
-//! * a file-scope name: found, and not yet related (`MAY-ALIAS-FILE-SCOPE-NAME`);
+//! * a file-scope name (card MAY-ALIAS-FILE-SCOPE-NAME): `g->n` after a release
+//!   of `q`, and `p->n` after a release of `g`;
 //! * a loaded pointer: found, and not yet related (`MAY-ALIAS-LOADED-POINTER`).
 
 use std::collections::BTreeSet;
@@ -186,9 +187,8 @@ pub(crate) fn source_read_obliges(read: ReadThrough, peer: NameScope) -> bool {
     use NameScope::{File, Own};
     use ReadThrough::{Loaded, Name, NameToLoad};
     match (read, peer) {
-        // The follow-up MAY-ALIAS-FILE-SCOPE-NAME: either name is declared at
-        // file scope.
-        (Name(File), _) | (Name(Own) | NameToLoad, File) => false,
+        // MAY-ALIAS-FILE-SCOPE-NAME: either name is declared at file scope.
+        (Name(File), _) | (Name(Own) | NameToLoad, File) => true,
 
         // Two names of the body, which the typed rules relate.
         (Name(Own), Own) => false,

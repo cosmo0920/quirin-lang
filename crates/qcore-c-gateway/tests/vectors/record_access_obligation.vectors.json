@@ -379,7 +379,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "own_file",
           "input": {
             "peer": "file",
@@ -387,7 +387,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "file_own",
           "input": {
             "peer": "own",
@@ -395,7 +395,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "file_file",
           "input": {
             "peer": "file",
@@ -411,7 +411,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "toLoad_file",
           "input": {
             "peer": "file",

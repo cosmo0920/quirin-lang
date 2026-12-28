@@ -729,9 +729,17 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     (`record_pointer_class`, `QCore.MayAlias.Shape.pointed`). A type whose record
     is not read is related to every record pointer. **Do not** answer an
     unreadable type with "no class": that relates it to nothing and is `Safe`.
-    A file-scope name and a pointer loaded in the same expression carry no
-    class (`MAY-ALIAS-FILE-SCOPE-NAME`, `MAY-ALIAS-LOADED-POINTER`).
     [report](../reports/may-alias-typedef-record/README.md).
+    **Amended by card MAY-ALIAS-FILE-SCOPE-NAME:** a file-scope name has the
+    record of its declaration: `g->n` after a release of another name of that
+    record is refused, and so is a read of a name of the body after a release
+    of `g`. Clang's tree gives the reads of each statement
+    (`legacy_source_record_reads`, `may_alias::source_read_obliges`,
+    `QCore.MayAlias.refusesSource`). **Do not** discharge such a pair by a test
+    `g != q`: a callee can change `g` without a statement that names it.
+    [report](../reports/may-alias-file-scope-and-loaded/README.md).
+    A pointer loaded in the same expression carries no obligation yet
+    (`MAY-ALIAS-LOADED-POINTER`).
 
 <a id="constraint-5g"></a>
 
