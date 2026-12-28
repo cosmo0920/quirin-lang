@@ -163,4 +163,22 @@ spec §L16.2, `docs/agents/rules/15n.md`, and the generated
 
 ## Gate
 
-The scoped gate runs after this commit; its table follows in a records-only commit.
+Scoped gate `scripts/gate_scope.py --base 6db2669db` at `01f58d2e3`, through
+`private/toolchain/env.sh`; logs in the card worktree's `private/gate/`. Gate
+exit 0. Only records changed after it.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (scoped) | 0 | 4 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 888 units, 13,066 passed, 0 failed, 28 ignored |
+| probes (two) | 0 | |
+
+Also run, all exit 0: `check_lean_audits.py` (769 audits, Lean 4.35.0), before
+the last two vectors were added; the changed modules and four audits on Lean
+4.37.1, at the same point; Clippy for `x86_64-pc-windows-msvc` on `qcore-core`
+and `qcore-compiler` (lint only; no Windows run);
+`gen_decision_vectors.py --check`, `apply_amendments.py --check` and
+`check_report_hygiene.py`. The LLP64 fixture scan exits 1 on three `#include`
+lines of `nested_task_workers.rs` that the base has too; this card adds no hit.
