@@ -121,4 +121,19 @@ composed message to `cio_log_error(ctx, error_message)` as the format string.
 
 ## 8. Gate
 
-GATE_SECTION
+`scripts/gate_scope.py --base 6db2669db`, on `9e7e547c6`; the commit after it adds
+this section only. 18 steps passed, no Lean step was planned.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 339 units; 6,394 passed, 0 failed, 14 ignored |
+| provider package build, verify, fmt, clippy | 0 | 5 packages verified |
+| provider-test | 0 | 283 passed, 0 failed, 1 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+Also run: Clippy 1.100.0 on `qcore-c-gateway`, all targets, host and
+`x86_64-pc-windows-msvc`, both exit 0; `providers/contracts.py sync`, exit 0 and no
+further change; the LLP64 fixture scan, 0 counted. No Windows or macOS test and no
+full Fluent Bit audit was run.
