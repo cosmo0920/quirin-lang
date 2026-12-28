@@ -18,6 +18,10 @@
 //! that write a Buffer or lend it to borrowing workers, decided in
 //! `QCore.Vectors.SourceTaskSharingVectors` and compared here in the same way.
 //!
+//! Card TASK-TRACE-LEDGER-ACCEPTANCE adds `task_ledger_paths.vectors.json`: the
+//! ledger steps the checker takes on every path of every function, decided in
+//! `QCore.Vectors.TaskLedgerPathsVectors`.
+//!
 //! What this does **not** establish: that the Rust route computes `lower` on
 //! programs or scripts outside these rows (a sample, not a proof), or anything
 //! about the emitted C. The renderer is part of the comparison.
@@ -27,8 +31,11 @@ mod decision_vectors;
 
 use decision_vectors::{CtorValue, VectorFile, VectorRow};
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
+use qcore_core::scoped_tasks::{
+    Custodian, LedgerStep, ResourceState, ScopedTaskLedger, TaskOutcome,
+};
 use qcore_core::task_execution::{
-    TaskExecutionScript, execute_task_module_with_worker_allocations,
+    TaskExecutionScript, execute_task_module_with_worker_allocations, task_ledger_paths,
 };
 use qcore_core::task_trace_relation::{
     AdmittedCausalOrder, ObservedEvent, ObservedOutcome, TraceDeriveError, reference_trace,
@@ -580,4 +587,227 @@ fn compiled_writes_and_read_loans_match_the_lean_lowering() {
         .into(),
     };
     assert_eq!(measure(&file), expected);
+}
+
+/// One path of one function: the changes it makes to the ledger, what each join
+/// collects, and what is still live at the exit.
+#[derive(Debug, PartialEq)]
+struct Path {
+    steps: Vec<LedgerStep>,
+    collected: Vec<Vec<u64>>,
+    kept: Vec<u64>,
+}
+
+fn numbers(list: CtorValue<'_>, id: &str) -> Vec<u64> {
+    cells(list, id)
+        .into_iter()
+        .map(|cell| natural(cell.arg_int(0, id)))
+        .collect()
+}
+
+fn expected_step(step: CtorValue<'_>, id: &str) -> LedgerStep {
+    let nat = |index| natural(step.arg_int(index, id));
+    match step.ctor {
+        "acquire" => LedgerStep::Acquire {
+            task: nat(0),
+            resource: nat(1),
+        },
+        "drop" => LedgerStep::Drop {
+            task: nat(0),
+            resource: nat(1),
+        },
+        "enterScope" => LedgerStep::EnterScope {
+            task: nat(0),
+            scope: nat(1),
+        },
+        "exitScope" => LedgerStep::ExitScope {
+            task: nat(0),
+            scope: nat(1),
+        },
+        "reserve" => {
+            assert_eq!(step.arg_ctor(5, id).ctor, "nil", "{id}: no range lease");
+            LedgerStep::Reserve {
+                creator: nat(0),
+                scope: nat(1),
+                reservation: nat(2),
+                resources: numbers(step.arg_ctor(3, id), id),
+                loans: elements(step.arg_ctor(4, id), id)
+                    .into_iter()
+                    .map(|loan| {
+                        let share = u32::try_from(loan.arg_int(1, id)).expect("a share");
+                        (natural(loan.arg_int(0, id)), share)
+                    })
+                    .collect(),
+                leases: Vec::new(),
+            }
+        }
+        "rollback" => LedgerStep::Rollback {
+            creator: nat(0),
+            reservation: nat(1),
+        },
+        "commit" => LedgerStep::Commit {
+            creator: nat(0),
+            reservation: nat(1),
+            child: nat(2),
+            handle: nat(3),
+        },
+        "complete" => {
+            let outcome = step.arg_ctor(1, id);
+            let number = |index| outcome.arg_int(index, id);
+            let outcome = match outcome.ctor {
+                "unit" => TaskOutcome::Unit,
+                "scalar" => TaskOutcome::I32(i32::try_from(number(0)).unwrap()),
+                "buffer" => TaskOutcome::OwnedBuffer(natural(number(0))),
+                "error" => TaskOutcome::Error(tag(number(0)).to_owned()),
+                "errorWithBuffer" => TaskOutcome::ErrorWithBuffer {
+                    tag: tag(number(0)).to_owned(),
+                    buffer: natural(number(1)),
+                },
+                other => panic!("{id}: unknown outcome {other}"),
+            };
+            LedgerStep::Complete {
+                child: nat(0),
+                outcome,
+                resources: numbers(step.arg_ctor(2, id), id),
+            }
+        }
+        "join" => LedgerStep::Join {
+            creator: nat(0),
+            handle: nat(1),
+        },
+        other => panic!("{id}: unknown ledger step {other}"),
+    }
+}
+
+/// `None` for a refused program, else the paths of every function, the entry
+/// last.
+fn expected_paths(row: &VectorRow) -> Option<Vec<Vec<Path>>> {
+    let id = row.id.as_str();
+    let expected = row.expected_ctor();
+    if expected.ctor == "refused" {
+        return None;
+    }
+    assert_eq!(expected.ctor, "paths", "{id}");
+    let function = |paths| {
+        elements(paths, id)
+            .into_iter()
+            .map(|path| Path {
+                steps: elements(path.arg_ctor(0, id), id)
+                    .into_iter()
+                    .map(|step| expected_step(step, id))
+                    .collect(),
+                collected: elements(path.arg_ctor(1, id), id)
+                    .into_iter()
+                    .map(|resources| numbers(resources, id))
+                    .collect(),
+                kept: numbers(path.arg_ctor(2, id), id),
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut functions = elements(expected.arg_ctor(0, id), id)
+        .into_iter()
+        .map(function)
+        .collect::<Vec<_>>();
+    functions.push(function(expected.arg_ctor(1, id)));
+    Some(functions)
+}
+
+/// The recorded steps with the scope numbered 0, as the Lean paths number it,
+/// admitted again one by one by a new ledger, which says what each join collects
+/// and what is still live at the end. Nothing else may be outstanding there.
+fn replayed(recorded: Vec<LedgerStep>, id: &str) -> Path {
+    let mut ledger = ScopedTaskLedger::default();
+    let (mut steps, mut collected, mut acquired) = (Vec::new(), Vec::new(), Vec::new());
+    for mut step in recorded {
+        if let LedgerStep::EnterScope { scope, .. }
+        | LedgerStep::ExitScope { scope, .. }
+        | LedgerStep::Reserve { scope, .. } = &mut step
+        {
+            *scope = 0;
+        }
+        if let LedgerStep::Acquire { resource, .. } = step {
+            acquired.push(resource);
+        }
+        let capsule = ledger
+            .apply(&step)
+            .unwrap_or_else(|error| panic!("{id}: {step:?} is refused on replay: {error:?}"));
+        collected.extend(capsule.map(|capsule| capsule.resources));
+        steps.push(step);
+    }
+    let kept = acquired
+        .into_iter()
+        .filter(|&resource| match ledger.resource_state(resource) {
+            Some(ResourceState::Dropped) => false,
+            Some(ResourceState::Live(Custodian::Task(0))) => true,
+            other => panic!("{id}: {other:?} at the exit"),
+        })
+        .collect();
+    Path {
+        steps,
+        collected,
+        kept,
+    }
+}
+
+/// The ledger steps the checker takes on every path of every function, against
+/// `QCore.TaskLedgerPaths.decideCase`. The `use` and `read` queries between them
+/// change nothing and are not recorded, so they are not compared.
+#[test]
+fn checked_ledger_steps_match_the_lean_paths() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/task_ledger_paths.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.TaskLedgerPaths");
+    let (mut accepted, mut refused, mut paths, mut steps) = (0, 0, 0, 0);
+    let mut mismatches = Vec::new();
+    for table in &file.tables {
+        for row in &table.vectors {
+            let id = row.id.as_str();
+            let source = render(row, Spelling::Match);
+            let compiled = compile_files(
+                &[SourceFile::new("fragment.qr", &source)],
+                &CompileOptions::default(),
+            )
+            .ok()
+            .map(|module| {
+                let checked = module
+                    .checked
+                    .as_scoped_tasks()
+                    .unwrap_or_else(|| panic!("{id}: not the scoped-task route"));
+                task_ledger_paths(checked.module())
+                    .unwrap_or_else(|errors| panic!("{id}: {errors:?}"))
+                    .into_values()
+                    .map(|function| {
+                        function
+                            .into_iter()
+                            .map(|recorded| replayed(recorded, id))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            });
+            match &compiled {
+                Some(functions) => {
+                    accepted += 1;
+                    paths += functions.iter().map(Vec::len).sum::<usize>();
+                    steps += functions
+                        .iter()
+                        .flatten()
+                        .map(|path| path.steps.len())
+                        .sum::<usize>();
+                }
+                None => refused += 1,
+            }
+            if compiled != expected_paths(row) {
+                mismatches.push(format!("{id}: {compiled:#?}\n{source}"));
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} rows differ from the Lean paths; first:\n{}",
+        mismatches.len(),
+        accepted + refused,
+        mismatches[0]
+    );
+    assert_eq!((accepted, refused, paths, steps), (179, 87, 1464, 8556));
 }
