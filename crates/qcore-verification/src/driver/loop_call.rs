@@ -20,13 +20,18 @@
 //! # What is admitted
 //!
 //! * The callee returns `unit`, and its body is acquisitions, drops,
-//!   summarized loops and the final `return;`. It calls nothing, it has at
-//!   least one parameter-bounded loop, and every parameter is an integer;
-//!   `isize` and `usize` need the recorded target.
+//!   summarized loops, forwarding calls and the final `return;`. It has at
+//!   least one parameter-bounded loop or forwarding call, and every parameter
+//!   is an integer; `isize` and `usize` need the recorded target.
 //! * An argument is an integer literal, which takes the parameter's type, or a
 //!   constant `let`, which is an `i32` and is passed to an `i32` parameter
 //!   only. Either must be a value the parameter can hold (`Q020`); nothing is
 //!   wrapped, truncated or converted.
+//! * An argument may also be the calling function's own parameter (card
+//!   `LOOP-SUMMARY-PARAMETER-FORWARDING`), when the callee's parameter holds
+//!   every value of it. Such a *forwarding call* reaches a function that calls
+//!   nothing, so a count passes through two calls at most. Any refusal of its
+//!   arguments is the `Q500` a forwarded parameter always had.
 //! * The call stands at the top level of a body.
 //!
 //! Every other argument-passing call keeps the `Q500` it had.
@@ -37,10 +42,19 @@
 //! argument's: `AtMost(TYPE::MAX)` covers every count the argument can name
 //! (`QCore.SourceLoopEmission.emitted_count_is_covered`). The reference
 //! observation is exact instead: it is the trace of the iterations that run.
+//!
+//! # Checking a function that forwards
+//!
+//! It is checked once, whatever it is called with, so its own models see a
+//! *representative* call that passes 1 for each forwarded parameter, as a
+//! parameter-bounded loop is one representative iteration
+//! (`super::loop_summary`). It is never run: a function with parameters is not
+//! the entry. A call with known arguments checks and observes the composed form.
 
 use super::*;
 use qcore_core::bounded_call::{
-    BoundedCall, BoundedCallRefusal, BoundedEvent, BoundedFunction, BoundedStep, MAX_CALL_EVENTS,
+    BoundedCall, BoundedCallRefusal, BoundedEvent, BoundedFunction, BoundedStep, ForwardedArgument,
+    MAX_CALL_EVENTS, check_forward,
 };
 use qcore_core::scalar_types::ScalarType;
 use std::ops::Range;
@@ -51,27 +65,45 @@ use std::sync::Arc;
 pub(super) enum Role {
     /// The module declares it.
     Declared,
-    /// An argument-passing call needs its emitted form. Such a body calls
-    /// nothing, so lowering it never lowers another callee.
+    /// An argument-passing call needs its emitted form. Such a body makes
+    /// forwarding calls only, whose callees are lowered as `Forwarded`.
     Callee,
+    /// A forwarding call needs its emitted form. Such a body calls nothing, so
+    /// lowering callees ends here.
+    Forwarded,
 }
 
-/// One parameter-bounded loop, as the lowering recorded it: the operations of
-/// its one representative iteration.
-pub(super) struct MaximumLoop {
-    pub(super) parameter: String,
+/// A step whose emitted form depends on a parameter, as the lowering recorded
+/// it, and the operations that represent it.
+pub(super) struct RunTimeStep {
     pub(super) operations: Range<usize>,
+    pub(super) kind: RunTimeKind,
+}
+
+pub(super) enum RunTimeKind {
+    /// A parameter-bounded loop; the operations are one iteration's.
+    Loop { parameter: String },
+    /// A forwarding call, with the flow of its callee's summary.
+    Call {
+        function: Arc<BoundedFunction>,
+        arguments: Vec<ForwardedArgument>,
+        flow: Flow,
+    },
 }
 
 enum Argument {
     Literal(i128),
     Constant(String),
+    /// The calling function's own parameter, at this position.
+    Parameter(usize),
 }
 
 /// A call this module reads: its callee has a summarized loop and parameters.
 pub(super) struct LoopCall {
     callee: String,
     arguments: Vec<Argument>,
+    /// Whether an argument is the caller's own parameter.
+    forwards: bool,
 }
 
 fn unemittable(span: Span, callee: &str, why: &str) -> SourceDiagnostic {
@@ -82,7 +114,8 @@ fn unemittable(span: Span, callee: &str, why: &str) -> SourceDiagnostic {
     )
 }
 
-/// The arguments of `NAME(ARG, …);`, or `None` for any other statement.
+/// The arguments of `NAME(ARG, …);`, or `None` for any other statement. A name
+/// reads as a constant until its function says what it is.
 fn read_arguments(tokens: &[Token]) -> Option<(String, Vec<Argument>)> {
     let [
         Token {
@@ -140,6 +173,49 @@ fn read_arguments(tokens: &[Token]) -> Option<(String, Vec<Argument>)> {
     Some((name.clone(), arguments))
 }
 
+/// The function `name` that takes parameters, if the module declares it.
+fn function_with_parameters<'a>(
+    parsed: &'a SourceProgram,
+    name: &str,
+) -> Option<&'a SourceDeclaration> {
+    parsed
+        .declarations
+        .iter()
+        .map(|declaration| &declaration.value)
+        .find(|declaration| {
+            declaration.kind == DeclarationKind::Function
+                && declaration.name == name
+                && !declaration.parameters.is_empty()
+        })
+}
+
+fn has_summary_loop(parsed: &SourceProgram, function: &SourceDeclaration) -> bool {
+    function.body.as_ref().is_some_and(|body| {
+        body.statements
+            .iter()
+            .any(|statement| loop_summary::is_summary_loop_attribute(parsed, statement))
+    })
+}
+
+/// Whether `function` writes a call that passes its own parameter to a function
+/// with a summarized loop. Its lowering decides whether that call is admitted.
+fn has_forwarding_call(parsed: &SourceProgram, function: &SourceDeclaration) -> bool {
+    function.body.as_ref().is_some_and(|body| {
+        body.statements.iter().any(|statement| {
+            statement_tokens(parsed, statement.span)
+                .ok()
+                .and_then(|tokens| read_arguments(&tokens))
+                .is_some_and(|(callee, arguments)| {
+                    arguments.iter().any(|argument| {
+                        matches!(argument, Argument::Constant(name)
+                            if function.parameters.iter().any(|own| own.name.value == *name))
+                    }) && function_with_parameters(parsed, &callee)
+                        .is_some_and(|callee| has_summary_loop(parsed, callee))
+                })
+        })
+    })
+}
+
 impl FunctionLowering<'_> {
     /// Read an argument-passing call to a function with a summarized loop.
     /// `None` leaves the statement to the refusal it has always had.
@@ -148,33 +224,48 @@ impl FunctionLowering<'_> {
         tokens: &[Token],
         position: ArmPosition,
     ) -> Option<LoopCall> {
-        if position.conditional() || self.role == Role::Callee {
+        if position.conditional() || self.role == Role::Forwarded {
             return None;
         }
-        let (callee, arguments) = read_arguments(tokens)?;
+        let (callee, mut arguments) = read_arguments(tokens)?;
         let shadowed = self.local_usage_names.contains_key(&callee)
             || self
                 .typed_declaration
                 .parameters
                 .iter()
                 .any(|parameter| parameter.name == callee);
-        // A name that is not a constant of this body is not an argument here,
-        // this function's own parameters included.
-        let read = arguments.iter().all(|argument| match argument {
-            Argument::Literal(_) => true,
-            Argument::Constant(name) => self.constants.contains_key(name),
-        });
-        let summarizes = self.parsed.declarations.iter().any(|declaration| {
-            declaration.value.kind == DeclarationKind::Function
-                && declaration.value.name == callee
-                && !declaration.value.parameters.is_empty()
-                && declaration.value.body.as_ref().is_some_and(|body| {
-                    body.statements.iter().any(|statement| {
-                        loop_summary::is_summary_loop_attribute(self.parsed, statement)
-                    })
-                })
-        });
-        (!shadowed && read && summarizes).then_some(LoopCall { callee, arguments })
+        // A name is a constant of this body or this function's own parameter;
+        // any other is not an argument here.
+        let mut forwards = false;
+        for argument in &mut arguments {
+            let Argument::Constant(name) = argument else {
+                continue;
+            };
+            if self.constants.contains_key(name) {
+                continue;
+            }
+            if self.local_usage_names.contains_key(name) || self.owners.contains_key(name) {
+                return None;
+            }
+            let index = self
+                .typed_declaration
+                .parameters
+                .iter()
+                .position(|parameter| parameter.name == *name)?;
+            *argument = Argument::Parameter(index);
+            forwards = true;
+        }
+        if self.role == Role::Callee && !forwards {
+            return None;
+        }
+        let function = function_with_parameters(self.parsed, &callee)?;
+        let runs = has_summary_loop(self.parsed, function)
+            || !forwards && has_forwarding_call(self.parsed, function);
+        (!shadowed && runs).then_some(LoopCall {
+            callee,
+            arguments,
+            forwards,
+        })
     }
 
     /// Lower the call into every model the route checks.
@@ -200,53 +291,80 @@ impl FunctionLowering<'_> {
             .iter()
             .find(|candidate| candidate.name == *name)
             .expect("elaboration preserves declarations");
-        let (semantics, loops) = synthesize_function_with_loops(
+        let (semantics, steps) = synthesize_function_with_loops(
             self.parsed,
             declaration,
             typed_declaration,
             self.typed,
             self.errors,
             self.target,
-            Role::Callee,
+            if call.forwards {
+                Role::Forwarded
+            } else {
+                Role::Callee
+            },
         )?;
         let function = bounded_function(
             span,
             declaration,
             typed_declaration,
-            &semantics,
-            &loops,
+            semantics.lowering.operations(),
+            &steps,
             self.target,
         )?;
+        // A forwarding call's arguments are refused where a forwarded parameter
+        // always was, whatever is wrong with them.
+        let argument_refusal = |message: String| {
+            if call.forwards {
+                unemittable(span, name, &message)
+            } else {
+                diagnostic(SemanticPass::OrdinaryTypes, span, message)
+            }
+        };
 
-        let mut values = Vec::new();
+        let mut passed = Vec::new();
         let mut demands = Vec::new();
         for (index, argument) in call.arguments.iter().enumerate() {
             let (value, demand) = match argument {
-                Argument::Literal(value) => (*value, UsageExpr::Unit),
+                Argument::Literal(value) => (ForwardedArgument::Value(*value), UsageExpr::Unit),
+                Argument::Parameter(index) => (
+                    ForwardedArgument::Parameter(*index),
+                    UsageExpr::Variable(self.typed_declaration.parameters[*index].name.clone()),
+                ),
                 Argument::Constant(constant) => {
                     if let Some(ty) = function.parameters().get(index)
                         && *ty != ScalarType::I32
                     {
-                        return Err(diagnostic(
-                            SemanticPass::OrdinaryTypes,
-                            span,
-                            format!(
-                                "argument {} is the constant `{constant}`, an `i32`, and the \
-                                 parameter is a `{ty}`; no argument is converted",
-                                index + 1
-                            ),
-                        ));
+                        return Err(argument_refusal(format!(
+                            "argument {} is the constant `{constant}`, an `i32`, and the \
+                             parameter is a `{ty}`; no argument is converted",
+                            index + 1
+                        )));
                     }
                     (
-                        i128::from(self.constants[constant]),
+                        ForwardedArgument::Value(i128::from(self.constants[constant])),
                         UsageExpr::Variable(self.local_usage_names[constant].clone()),
                     )
                 }
             };
-            values.push(value);
+            passed.push(value);
             demands.push(demand);
         }
-        let bounded = BoundedCall::new(Arc::new(function), values, self.call_epoch)
+        let function = Arc::new(function);
+        if call.forwards {
+            let parameters = scalar_parameters(span, self.declaration())?;
+            check_forward(&parameters, &function, &passed, self.target)
+                .map_err(|refusal| argument_refusal(refusal.to_string()))?;
+        }
+        let values = passed
+            .iter()
+            .map(|argument| match argument {
+                ForwardedArgument::Value(value) => *value,
+                // The representative call: every integer type holds 1.
+                ForwardedArgument::Parameter(_) => 1,
+            })
+            .collect();
+        let bounded = BoundedCall::new(Arc::clone(&function), values, self.call_epoch)
             .map_err(|refusal| call_refusal(span, name, &refusal))?;
         // The next call's identities start where this one's end.
         self.call_epoch = bounded.epochs().end;
@@ -274,9 +392,7 @@ impl FunctionLowering<'_> {
         }
         // The whole-program summary composes the callee's flow between these
         // two segments; the caller's derived bounds have to contain it.
-        let [callee_flow] = semantics.resource_segments.as_slice() else {
-            return Err(unemittable(span, name, "it calls another function"));
-        };
+        let callee_flow = composed_flow(span, name, &semantics.resource_segments, &steps)?;
         self.counters.peak_live = self.counters.peak_live.max(
             self.counters
                 .live
@@ -295,9 +411,111 @@ impl FunctionLowering<'_> {
             span,
             conditional: false,
         });
+        if call.forwards {
+            let at = output.lowering.len();
+            self.run_time_steps.push(RunTimeStep {
+                operations: at..at + 1,
+                kind: RunTimeKind::Call {
+                    function,
+                    arguments: passed,
+                    flow: callee_flow,
+                },
+            });
+        }
         output.lowering.push(SourceOp::BoundedCall(bounded));
         Ok(())
     }
+
+    /// The declaration being lowered.
+    fn declaration(&self) -> &SourceDeclaration {
+        function_with_parameters(self.parsed, &self.typed_declaration.name)
+            .expect("a function that forwards a parameter has one")
+    }
+}
+
+/// A callee's whole flow: its own segments with each forwarding call's summary
+/// between them, as the whole-program summary composes them.
+fn composed_flow(
+    span: Span,
+    callee: &str,
+    segments: &[Flow],
+    steps: &[RunTimeStep],
+) -> Result<Flow, SourceDiagnostic> {
+    let calls = steps
+        .iter()
+        .filter_map(|step| match &step.kind {
+            RunTimeKind::Call { flow, .. } => Some(flow),
+            RunTimeKind::Loop { .. } => None,
+        })
+        .collect::<Vec<_>>();
+    let [first, rest @ ..] = segments else {
+        return Err(unemittable(span, callee, "it has no resource flow"));
+    };
+    if rest.len() != calls.len() {
+        return Err(unemittable(span, callee, "it calls another function"));
+    }
+    let mut flow = first.clone();
+    for (called, segment) in calls.into_iter().zip(rest) {
+        flow = flow
+            .then(called)
+            .and_then(|with_call| with_call.then(segment))
+            .map_err(|error| SourceDiagnostic {
+                code: "Q200",
+                pass: SemanticPass::ResourceFlow,
+                span,
+                message: error.to_string(),
+            })?;
+    }
+    Ok(flow)
+}
+
+/// A function that forwards a parameter has to have a form a call of it could
+/// run. Any other function is checked by the call that reaches it.
+pub(super) fn check_forwarding_function(
+    declaration: &Located<SourceDeclaration>,
+    typed_declaration: &TypedSourceDeclaration,
+    operations: &[SourceOp],
+    steps: &[RunTimeStep],
+    target: Option<&RecordedTarget>,
+) -> Result<(), SourceDiagnostic> {
+    if !steps
+        .iter()
+        .any(|step| matches!(step.kind, RunTimeKind::Call { .. }))
+    {
+        return Ok(());
+    }
+    bounded_function(
+        declaration.span,
+        declaration,
+        typed_declaration,
+        operations,
+        steps,
+        target,
+    )
+    .map(|_| ())
+}
+
+fn scalar_parameters(
+    span: Span,
+    declaration: &SourceDeclaration,
+) -> Result<Vec<ScalarType>, SourceDiagnostic> {
+    declaration
+        .parameters
+        .iter()
+        .map(|parameter| {
+            let written = parameter.type_source.trim();
+            ScalarType::parse(written).ok_or_else(|| {
+                unemittable(
+                    span,
+                    &declaration.name,
+                    &format!(
+                        "parameter `{}` is `{written}`, not an integer",
+                        parameter.name.value
+                    ),
+                )
+            })
+        })
+        .collect()
 }
 
 fn call_refusal(span: Span, callee: &str, refusal: &BoundedCallRefusal) -> SourceDiagnostic {
@@ -327,14 +545,14 @@ fn call_refusal(span: Span, callee: &str, refusal: &BoundedCallRefusal) -> Sourc
 }
 
 /// The callee's emitted form, read from the operations its own check recorded:
-/// a representative iteration becomes the loop it represents, and everything
-/// else stays straight-line.
+/// a representative iteration becomes the loop it represents, a representative
+/// call the forwarding call, and everything else stays straight-line.
 fn bounded_function(
     span: Span,
     declaration: &Located<SourceDeclaration>,
     typed_declaration: &TypedSourceDeclaration,
-    semantics: &FunctionSemantics,
-    loops: &[MaximumLoop],
+    operations: &[SourceOp],
+    run_time_steps: &[RunTimeStep],
     target: Option<&RecordedTarget>,
 ) -> Result<BoundedFunction, SourceDiagnostic> {
     let name = &declaration.value.name;
@@ -347,20 +565,15 @@ fn bounded_function(
     {
         return Err(refuse("its result is not `unit`"));
     }
-    let mut parameters = Vec::new();
-    for parameter in &declaration.value.parameters {
-        let written = parameter.type_source.trim();
-        parameters.push(ScalarType::parse(written).ok_or_else(|| {
-            refuse(&format!(
-                "parameter `{}` is `{written}`, not an integer",
-                parameter.name.value
-            ))
-        })?);
-    }
-    let [operations @ .., SourceOp::Return(_)] = semantics.lowering.operations() else {
+    let parameters = scalar_parameters(span, &declaration.value)?;
+    let [operations @ .., SourceOp::Return(_)] = operations else {
         return Err(refuse("its body does not end in one `return;`"));
     };
     let mut errors = BTreeSet::new();
+    errors.extend(run_time_steps.iter().filter_map(|step| match &step.kind {
+        RunTimeKind::Call { function, .. } => function.error().map(str::to_owned),
+        RunTimeKind::Loop { .. } => None,
+    }));
     let mut read = |operations: &[SourceOp]| {
         operations
             .iter()
@@ -375,31 +588,40 @@ fn bounded_function(
                 }
                 SourceOp::Drop(resource) => Ok(BoundedEvent::Release(*resource)),
                 _ => Err(refuse(
-                    "its body holds a statement other than a succeeding acquisition, a `drop` and \
-                     a summarized loop",
+                    "its body holds a statement other than a succeeding acquisition, a `drop`, a \
+                     summarized loop and a call that forwards its parameter",
                 )),
             })
             .collect::<Result<Vec<_>, _>>()
     };
     let mut steps = Vec::new();
     let mut at = 0;
-    for bounded in loops {
-        let parameter = declaration
-            .value
-            .parameters
-            .iter()
-            .position(|parameter| parameter.name.value == bounded.parameter)
-            .ok_or_else(|| refuse("a loop's bound is not one of its parameters"))?;
+    for step in run_time_steps {
         steps.extend(
-            read(&operations[at..bounded.operations.start])?
+            read(&operations[at..step.operations.start])?
                 .into_iter()
                 .map(BoundedStep::Event),
         );
-        steps.push(BoundedStep::Loop {
-            parameter,
-            body: read(&operations[bounded.operations.clone()])?,
+        steps.push(match &step.kind {
+            RunTimeKind::Loop { parameter } => BoundedStep::Loop {
+                parameter: declaration
+                    .value
+                    .parameters
+                    .iter()
+                    .position(|own| own.name.value == *parameter)
+                    .ok_or_else(|| refuse("a loop's bound is not one of its parameters"))?,
+                body: read(&operations[step.operations.clone()])?,
+            },
+            RunTimeKind::Call {
+                function,
+                arguments,
+                ..
+            } => BoundedStep::Call {
+                function: Arc::clone(function),
+                arguments: arguments.clone(),
+            },
         });
-        at = bounded.operations.end;
+        at = step.operations.end;
     }
     steps.extend(read(&operations[at..])?.into_iter().map(BoundedStep::Event));
     if errors.len() > 1 {

@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LOOP-SUMMARY-PARAMETER-FORWARDING",
+ "base": "6db2669db",
+ "measured_tip": "7d38ac417",
+ "increment_paragraph": "**LOOP-SUMMARY-PARAMETER-FORWARDING** (base `6db2669db`, discharges the follow-up of the same name, row R06; [report](../../reports/loop-summary-parameter-forwarding/README.md)). On the sequential route a function may pass its own parameter as the count of a `[| #summarize |]` loop in the function it calls, when the callee's parameter type holds every value of the caller's (at the recorded width for `isize` and `usize`). The types decide, never the value. The intermediate function is emitted and hands on its count and its epoch, and the reference trace, the event ceiling and the identities are those of the caller with the callee's steps in place. Native runs through both calls at 0, 1, a middle count and the `u8`, `i8`, `u16` and (empty body) `i32` maxima equal the reference. `QCore.SourceLoopEmission` proves that the rule is exact, that the composed count is covered by the callee's summary and that the two calls run the inlined function; it is a model, not a refinement of the emitted C. A narrowing, a change of sign, a chain of more than two calls and recursion keep their `Q500`. The C of every other program is unchanged.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOP-SUMMARY-PARAMETER-FORWARDING",
+   "operation": "retire",
+   "source": "docs/reports/loop-summary-parameter-forwarding/README.md",
+   "why": "DISCHARGED: crates/qcore-core/src/bounded_call.rs::forward_admitted admits a parameter as an argument when the callee's parameter holds every value of its type; c_emit.rs emits the intermediate function and BoundedFunction::runs composes the reference trace. compiler/tests/source_loop_emission.rs::a_forwarded_count_runs_natively_through_both_calls, a_forwarded_i32_maximum_runs_and_stops and one_emitted_intermediate_function_hands_on_every_count are the native runs; a_forward_that_could_change_the_count_keeps_its_refusal and what_a_forwarding_call_does_not_admit_keeps_its_refusal the refusals. Lean: QCore.SourceLoopEmission.forward_admitted_iff, forwarded_count_is_covered and forwarded_call_is_inlined, bound by the forward_admitted, target_forward_admitted and forwarded_count rows of source_loop_emission.vectors.json."
+  },
+  {
+   "id": "LOOP-SUMMARY-LONGER-CALL-CHAIN",
+   "operation": "register",
+   "title": "A summarized loop's count passes through two calls at most",
+   "text": "A forwarding call of source.loop-summary.v1 reaches a function that calls nothing (qcore_core::bounded_call::check_forward, ForwardChain; driver/loop_call.rs, Role::Forwarded), and a called function that passes a literal only keeps its Q500. So a count does not pass through three functions. DISCHARGE: admit an acyclic chain of any length, with recursion refused by name before any callee is lowered, emit the functions callee first, extend QCore.SourceLoopEmission.forwarded_call_is_inlined from one level to a nested caller, and run a chain of three natively at several counts.",
+   "source": "docs/reports/loop-summary-parameter-forwarding/README.md",
+   "recorded_by": "LOOP-SUMMARY-PARAMETER-FORWARDING"
+  }
+ ],
+ "profiles": []
+}

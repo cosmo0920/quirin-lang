@@ -1625,7 +1625,8 @@ may bind one name.
 **Running a parameter-bounded loop (card `LOOP-SUMMARY-EMISSION`).** The entry
 takes no parameter, so such a loop runs only through a call `NAME(ARG, …);` at
 the top level of a body, where `NAME` returns `unit`, takes
-integers only (`isize` and `usize` with a recorded target), calls nothing, has at least one parameter-bounded loop and is
+integers only (`isize` and `usize` with a recorded target), has at least one parameter-bounded loop or
+forwarding call (below), makes no other call and is
 otherwise succeeding acquisitions and drops that name at most one error.
 
 - An argument is an integer literal, which takes the parameter's type, or a
@@ -1661,6 +1662,24 @@ otherwise succeeding acquisitions and drops that name at most one error.
   identity are refused (`Q099`). The caller may write neither a literal of the
   callee's nor an identity a call computes (`Q202`).
 
+**Forwarding a parameter (card `LOOP-SUMMARY-PARAMETER-FORWARDING`).** A function
+may pass its own parameter to such a callee, when the callee's parameter holds
+every value of the caller's: the range of the one type includes the other's, at
+the recorded target's width for `isize` and `usize`. The types decide, never the
+value, because the function is emitted once for every value.
+
+- The count is the argument the outer call was given. The two calls mean the
+  outer function with its callee's steps written in place: one trace, one ceiling
+  of events, one epoch, which the outer function passes on, and one set of
+  identities. The forwarding function is charged its callee's summary.
+- A forwarding function is checked where it is declared, called or not. Its own
+  models see one representative call that passes 1.
+- The callee of a forwarding call calls nothing, so a count passes through two
+  calls at most. A longer chain, a recursive one, a type that does not hold every
+  value (a narrowing or a change of sign), a call that forwards nothing inside a
+  called function, one acquiring callee called twice by a forwarding function (its
+  literals would repeat) and a forward inside a branch arm are refused (`Q500`).
+
 Every other argument-passing call on this route keeps its `Q500`.
 
 > **Implementation & Provenance.** `crates/qcore-core/src/resource_flow.rs`,
@@ -1671,7 +1690,7 @@ Every other argument-passing call on this route keeps its `Q500`.
 > `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary,SourceLoopEmission,SourceLoopIteration}.lean`;
 > review repair `R06`, cards `LOOP-V1`, `CONF-14`, `LOOP-SUMMARY-EMISSION`,
 > `LOOP-SUMMARY-ITERATION-IDENTITY`, `LOOP-CALL-TRACE-IDENTITY`,
-> `LOOP-SUMMARY-TARGET-WIDTH`.
+> `LOOP-SUMMARY-TARGET-WIDTH`, `LOOP-SUMMARY-PARAMETER-FORWARDING`.
 
 ---
 
@@ -4446,7 +4465,7 @@ Governs counted bounded loops `for NAME in 0..BOUND { … }` (using exact check-
     2. **Checked statement licence (`#bound < N`):** Refuses if `BOUND >= N`, if `N > 4097` (checked on the attribute alone before reading `BOUND`), or if `N <= 1` (`#bound < 1` / `< 0` licenses zero valid loops).
     3. **Absolute ceilings (`4096` iterations / `8192` unrolled events):** Single loop `BOUND > 4096` or nested-loop unrolled event product `> 8192`.
 * **`Q099` — Non-identity per-iteration custody:** A single iteration of the loop body leaves the ownership ledger with different live resources, bindings, or footprints than on entry (enforcing custody neutrality even at `BOUND = 1`, complementing multi-iteration `Q054` / `Q078` unrolled checks).
-* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and, for an exact count above one, for a body that acquires and is not that identity, for a literal of `2^32` or more and for an iteration identity the function already acquired (`LOOP-SUMMARY-ITERATION-IDENTITY`); and for a call whose acquisitions have no identity of their own (`LOOP-CALL-TRACE-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape.
+* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and, for an exact count above one, for a body that acquires and is not that identity, for a literal of `2^32` or more and for an iteration identity the function already acquired (`LOOP-SUMMARY-ITERATION-IDENTITY`); and for a call whose acquisitions have no identity of their own (`LOOP-CALL-TRACE-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape, a forwarded parameter whose type the callee's does not include and a chain of more than two calls among them (`LOOP-SUMMARY-PARAMETER-FORWARDING`).
 
 *Provenance:* Cards `PIPE-OPERATOR`, `PIPE-CHAIN`, `PIPE-SCALAR-RESULT`, `PIPE-INTRINSIC-STAGE`, `PIPE-DROP-STAGE`, `IF-STATEMENT`, `IF-ARMS`, `OR-AND-LOWERING`, `BITWISE-CONDITIONS`, `LOOP-V1`, `LOOP-UNROLL-BUDGET`, `W48-QR-SCALAR-TYPES-R5`, `W48-QR-FLOAT-BUFFER-PAYLOADS`, `W48-QR-CLOSURES`.
 

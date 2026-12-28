@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
 
 use crate::ResourceId;
+use crate::bounded_call::BoundedFunction;
 use crate::c_program::{self, Fragment, Section};
 use crate::cfg::{
     BasicBlock, CfgInstruction, CfgTerminator, ErrorAbi, ErrorTag, ExecutionObservation,
@@ -134,8 +135,9 @@ static void q_release(void **slot, uint64_t identity)
 ",
     );
 
-    // Card `LOOP-SUMMARY-EMISSION`: each called function once, before the
-    // function that calls it. A program with no such call moves no byte.
+    // Card `LOOP-SUMMARY-EMISSION`: each called function once, before any
+    // function that calls it, a forwarded callee's included (card
+    // `LOOP-SUMMARY-PARAMETER-FORWARDING`). A program with no such call moves no byte.
     let mut callees = BTreeMap::new();
     // The callees whose identities are computed (card
     // `LOOP-CALL-TRACE-IDENTITY`). One that acquires outside its loops only
@@ -145,18 +147,35 @@ static void q_release(void **slot, uint64_t identity)
         let CfgTerminator::BoundedCall { call, .. } = block.terminator() else {
             continue;
         };
-        let function = call.function();
-        if function.name() == cfg.function()
-            || callees
-                .insert(function.name(), function)
-                .is_some_and(|other| other != function)
-        {
-            return Err(CEmitError::CollidingFunction(function.name().to_owned()));
+        for function in std::iter::once(call.function()).chain(call.function().forwarded()) {
+            if function.name() == cfg.function()
+                || callees
+                    .insert(function.name(), function)
+                    .is_some_and(|other| other != function)
+            {
+                return Err(CEmitError::CollidingFunction(function.name().to_owned()));
+            }
         }
-        if function.acquires_in_loop()
-            || !function.resources().is_empty() && call.epochs().start > 0
-        {
+        let function = call.function();
+        if function.acquires_in_loop() || !function.sites().is_empty() && call.epochs().start > 0 {
             epochs.insert(function.name());
+        }
+    }
+    // A forwarding caller passes its epoch on, so it and a callee that acquires
+    // compute their identities together. A callee may have several callers.
+    loop {
+        let before = epochs.len();
+        for function in callees.values() {
+            for callee in function.forwarded() {
+                if !callee.sites().is_empty()
+                    && (epochs.contains(function.name()) || epochs.contains(callee.name()))
+                {
+                    epochs.extend([function.name(), callee.name()]);
+                }
+            }
+        }
+        if epochs.len() == before {
+            break;
         }
     }
     let assertions = target
@@ -164,7 +183,12 @@ static void q_release(void **slot, uint64_t identity)
         .chain(callees.values().filter_map(|function| function.target()))
         .map(c_target_assertions)
         .collect::<BTreeSet<_>>();
-    for function in callees.values() {
+    // A function that is forwarded to calls nothing, so two passes are in order.
+    let (callers, leaves): (Vec<&BoundedFunction>, Vec<_>) = callees
+        .values()
+        .copied()
+        .partition(|function| function.forwarded().next().is_some());
+    for function in leaves.into_iter().chain(callers) {
         let tag = function
             .error()
             .map(|error| {
@@ -174,11 +198,7 @@ static void q_release(void **slot, uint64_t identity)
                     .ok_or_else(|| CEmitError::UnknownErrorName(error.to_owned()))
             })
             .transpose()?;
-        function.emit(
-            epochs.contains(function.name()),
-            tag.as_deref(),
-            &mut output,
-        );
+        function.emit(&epochs, tag.as_deref(), &mut output);
     }
 
     writeln!(

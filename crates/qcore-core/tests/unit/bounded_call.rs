@@ -16,7 +16,8 @@ use super::*;
 use crate::iteration_identity::IDENTITY_EPOCHS;
 
 use BoundedEvent::{Acquire, Release};
-use BoundedStep::{Event, Loop};
+use BoundedStep::{Call, Event, Loop};
+use ForwardedArgument::{Parameter, Value};
 
 fn function(
     ty: ScalarType,
@@ -209,13 +210,168 @@ fn only_a_balanced_function_with_a_bounded_loop_is_built() {
 fn every_emitted_loop_counts_in_the_parameters_type_with_a_strict_test() {
     for ty in FIXED_WIDTH {
         let mut output = String::new();
-        churn(ty).emit(true, Some("QERR_FAILURE"), &mut output);
+        churn(ty).emit(
+            &BTreeSet::from(["helper"]),
+            Some("QERR_FAILURE"),
+            &mut output,
+        );
         let expected = format!(
             "    for ({} q_i_0 = 0; q_i_0 < q_arg_0; q_i_0++) {{\n",
             c_type(ty)
         );
         assert!(output.contains(&expected), "{ty}:\n{output}");
         assert!(!output.contains("<="), "{output}");
+    }
+}
+
+// --- A call that forwards its caller's parameter. --------------------------
+
+fn forwarding(
+    parameters: Vec<ScalarType>,
+    steps: Vec<BoundedStep>,
+) -> Result<BoundedFunction, BoundedCallRefusal> {
+    BoundedFunction::new(
+        "forward",
+        parameters,
+        Some("Failure".to_owned()),
+        steps,
+        None,
+    )
+}
+
+fn pass(function: &Arc<BoundedFunction>, arguments: Vec<ForwardedArgument>) -> BoundedStep {
+    Call {
+        function: Arc::clone(function),
+        arguments,
+    }
+}
+
+/// The rule is the inclusion of the ranges, and construction applies it.
+#[test]
+fn a_forward_is_admitted_exactly_when_the_range_is_included() {
+    for from in FIXED_WIDTH {
+        for to in FIXED_WIDTH {
+            let (least, greatest) = from.range(None).unwrap();
+            let included = to.contains(least, None) && to.contains(greatest, None);
+            assert_eq!(forward_admitted(from, to, None), included, "{from} {to}");
+            let built = forwarding(vec![from], vec![pass(&churn(to), vec![Parameter(0)])]);
+            if included {
+                assert!(built.is_ok(), "{from} {to}");
+            } else {
+                assert_eq!(
+                    built,
+                    Err(BoundedCallRefusal::ForwardNarrows {
+                        position: 0,
+                        from,
+                        to
+                    })
+                );
+            }
+        }
+    }
+    // Nothing but an integer, and no type whose width is not recorded.
+    for other in [
+        ScalarType::Bool,
+        ScalarType::Isize,
+        ScalarType::Usize,
+        ScalarType::F32,
+        ScalarType::F64,
+    ] {
+        assert!(!forward_admitted(other, other, None), "{other}");
+    }
+}
+
+/// The composed call is the function with its callee's steps in place, at every
+/// count and epoch.
+#[test]
+fn a_forwarded_call_runs_as_its_inlined_steps() {
+    let ty = ScalarType::U8;
+    let own = |step| {
+        vec![
+            Event(Acquire(1)),
+            step,
+            Loop {
+                parameter: 0,
+                body: vec![Acquire(3), Release(3)],
+            },
+            Event(Release(1)),
+        ]
+    };
+    let composed = Arc::new(
+        forwarding(
+            vec![ty, ty],
+            own(pass(&churn(ScalarType::I32), vec![Parameter(1)])),
+        )
+        .unwrap(),
+    );
+    let inlined = Arc::new(
+        forwarding(
+            vec![ty, ty],
+            own(Loop {
+                parameter: 1,
+                body: vec![Acquire(2), Release(2)],
+            }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(composed.sites(), inlined.sites());
+    for arguments in [[0, 0], [1, 0], [0, 1], [2, 128], [255, 255]] {
+        for epoch in [0, 7] {
+            let call =
+                |function| BoundedCall::new(function, arguments.to_vec(), epoch).expect("admitted");
+            let (composed, inlined) = (call(composed.clone()), call(inlined.clone()));
+            assert_eq!(composed.trace(), inlined.trace(), "{arguments:?} {epoch}");
+            assert_eq!(composed.event_count(), inlined.event_count());
+            assert_eq!(composed.epochs(), inlined.epochs());
+        }
+    }
+}
+
+#[test]
+fn a_forwarding_function_that_could_not_run_is_not_built() {
+    let ty = ScalarType::U8;
+    let helper = churn(ty);
+    let refused = |steps| forwarding(vec![ty], steps).unwrap_err();
+    let once = Arc::new(forwarding(vec![ty], vec![pass(&helper, vec![Parameter(0)])]).unwrap());
+    assert_eq!(
+        refused(vec![pass(&once, vec![Parameter(0)])]),
+        BoundedCallRefusal::ForwardChain("forward".to_owned())
+    );
+    assert_eq!(
+        refused(vec![pass(&helper, vec![Parameter(1)])]),
+        BoundedCallRefusal::UnknownParameter(1)
+    );
+    assert_eq!(
+        refused(vec![pass(&helper, vec![Parameter(0), Value(1)])]),
+        BoundedCallRefusal::ArgumentCount {
+            expected: 1,
+            actual: 2
+        }
+    );
+    assert_eq!(
+        refused(vec![pass(&helper, vec![Value(256)])]),
+        BoundedCallRefusal::ArgumentOutOfRange {
+            position: 0,
+            value: 256,
+            ty
+        }
+    );
+    // One identity at two sites, the callee's own among them.
+    let twice = || pass(&helper, vec![Parameter(0)]);
+    assert_eq!(
+        refused(vec![twice(), twice()]),
+        BoundedCallRefusal::DuplicateIdentity(2)
+    );
+    assert_eq!(
+        refused(vec![Event(Acquire(2)), Event(Release(2)), twice()]),
+        BoundedCallRefusal::DuplicateIdentity(2)
+    );
+    // The callee raises an error this function does not have.
+    for error in [None, Some("Other".to_owned())] {
+        assert_eq!(
+            BoundedFunction::new("forward", vec![ty], error, vec![twice()], None),
+            Err(BoundedCallRefusal::ErrorMismatch)
+        );
     }
 }
 

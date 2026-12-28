@@ -2353,8 +2353,8 @@ fn synthesize_function(
 }
 
 /// [`synthesize_function`], also returning where the function's
-/// parameter-bounded loops sit in its lowering, which the emitted form of a
-/// called function needs (card `LOOP-SUMMARY-EMISSION`).
+/// parameter-bounded loops and forwarding calls sit in its lowering, which the
+/// emitted form of a called function needs (card `LOOP-SUMMARY-EMISSION`).
 fn synthesize_function_with_loops(
     parsed: &SourceProgram,
     declaration: &Located<SourceDeclaration>,
@@ -2363,7 +2363,7 @@ fn synthesize_function_with_loops(
     errors: &BTreeSet<String>,
     target: Option<&RecordedTarget>,
     role: loop_call::Role,
-) -> Result<(FunctionSemantics, Vec<loop_call::MaximumLoop>), SourceDiagnostic> {
+) -> Result<(FunctionSemantics, Vec<loop_call::RunTimeStep>), SourceDiagnostic> {
     let annotation = typed_declaration.result_type.as_ref().ok_or_else(|| {
         diagnostic(
             SemanticPass::OrdinaryTypes,
@@ -2419,7 +2419,7 @@ fn synthesize_function_with_loops(
         region_operations: Vec::new(),
         region_span: None,
         role,
-        maximum_loops: Vec::new(),
+        run_time_steps: Vec::new(),
         call_events: 0,
         call_epoch: 0,
         summary_loops: 0,
@@ -2435,7 +2435,7 @@ fn synthesize_function_with_loops(
         counters,
         region_operations,
         region_span,
-        maximum_loops,
+        run_time_steps,
         ..
     } = builder;
     resource_segments.push(sequence.flow);
@@ -2474,6 +2474,15 @@ fn synthesize_function_with_loops(
             message: qcore_frontend::source_region::error_region_message(&error),
         })?;
     }
+    // Card `LOOP-SUMMARY-PARAMETER-FORWARDING`: a function that forwards its
+    // parameter is checked in the form a call of it would run, called or not.
+    loop_call::check_forwarding_function(
+        declaration,
+        typed_declaration,
+        &sequence.lowering,
+        &run_time_steps,
+        target,
+    )?;
     let lowering = LoweringProgram::new(
         declaration.value.name.clone(),
         resources,
@@ -2516,7 +2525,7 @@ fn synthesize_function_with_loops(
         parameters,
         recursive_contract: None,
     };
-    Ok((semantics, maximum_loops))
+    Ok((semantics, run_time_steps))
 }
 
 /// The statements written after a branch, together with the **single**
@@ -2621,8 +2630,9 @@ struct FunctionLowering<'a> {
     region_span: Option<Span>,
     /// Why this body is being lowered (card `LOOP-SUMMARY-EMISSION`).
     role: loop_call::Role,
-    /// The parameter-bounded loops lowered so far, in order.
-    maximum_loops: Vec<loop_call::MaximumLoop>,
+    /// The parameter-bounded loops and forwarding calls lowered so far, in
+    /// order.
+    run_time_steps: Vec<loop_call::RunTimeStep>,
     /// The custody events this body's argument-passing calls publish.
     call_events: u64,
     /// The first identity epoch no loop call so far used.
@@ -4313,7 +4323,8 @@ fn validate_emittable_calls(
             let callee = &checked.functions[&call.callee];
             // Card `LOOP-SUMMARY-EMISSION`: a callee that takes parameters was
             // admitted by `lower_loop_call` only, which built its emitted form
-            // and put the call in the caller's own graph. It calls nothing. A
+            // and put the call in the caller's own graph, a callee it
+            // forwards its parameter to included. A
             // caller other than the entry is itself erased, and only when its
             // whole observation, this call's trace included, is empty.
             if !callee.source.parameters.is_empty() {

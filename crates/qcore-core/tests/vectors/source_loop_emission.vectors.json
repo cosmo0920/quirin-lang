@@ -756,6 +756,2238 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 67,
+      "fields": [
+        {
+          "lean_kind": "ctor",
+          "lean_type": "Option QCore.ScalarTypes.Width",
+          "name": "target"
+        },
+        {
+          "lean_kind": "ctor",
+          "lean_type": "QCore.ScalarTypes.Ty",
+          "name": "source"
+        },
+        {
+          "lean_kind": "ctor",
+          "lean_type": "QCore.ScalarTypes.Ty",
+          "name": "destination"
+        }
+      ],
+      "lean_fn": "forwardAdmitted",
+      "lean_output_type": "Bool",
+      "name": "forward_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "i8_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i64_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u8_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "u64_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "bool_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "bool",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u8_to_bool_no_target",
+          "input": {
+            "destination": "bool",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "bool_to_bool_no_target",
+          "input": {
+            "destination": "bool",
+            "source": "bool",
+            "target": "none"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 108,
+      "fields": [
+        {
+          "lean_kind": "ctor",
+          "lean_type": "Option QCore.ScalarTypes.Width",
+          "name": "target"
+        },
+        {
+          "lean_kind": "ctor",
+          "lean_type": "QCore.ScalarTypes.Ty",
+          "name": "source"
+        },
+        {
+          "lean_kind": "ctor",
+          "lean_type": "QCore.ScalarTypes.Ty",
+          "name": "destination"
+        }
+      ],
+      "lean_fn": "forwardAdmitted",
+      "lean_output_type": "Bool",
+      "name": "target_forward_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "i8_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "i8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "i16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "i32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "i64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u8_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u8_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "u8",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "u16",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "u32",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "u64",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "isize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i8_no_target",
+          "input": {
+            "destination": "i8",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i16_no_target",
+          "input": {
+            "destination": "i16",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i32_no_target",
+          "input": {
+            "destination": "i32",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i64_no_target",
+          "input": {
+            "destination": "i64",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u8_no_target",
+          "input": {
+            "destination": "u8",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u16_no_target",
+          "input": {
+            "destination": "u16",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u32_no_target",
+          "input": {
+            "destination": "u32",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u64_no_target",
+          "input": {
+            "destination": "u64",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_isize_no_target",
+          "input": {
+            "destination": "isize",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_usize_no_target",
+          "input": {
+            "destination": "usize",
+            "source": "usize",
+            "target": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "i8",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "i8",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "i16",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "i16",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "i32",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "i32",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "i64",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "i64",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "u8",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "u8",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "u16",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "u16",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "u32",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "u32",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "u64",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "u64",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i8_w32",
+          "input": {
+            "destination": "i8",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i16_w32",
+          "input": {
+            "destination": "i16",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_to_i32_w32",
+          "input": {
+            "destination": "i32",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_to_i64_w32",
+          "input": {
+            "destination": "i64",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u8_w32",
+          "input": {
+            "destination": "u8",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u16_w32",
+          "input": {
+            "destination": "u16",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u32_w32",
+          "input": {
+            "destination": "u32",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u64_w32",
+          "input": {
+            "destination": "u64",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i8_w32",
+          "input": {
+            "destination": "i8",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i16_w32",
+          "input": {
+            "destination": "i16",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i32_w32",
+          "input": {
+            "destination": "i32",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_to_i64_w32",
+          "input": {
+            "destination": "i64",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u8_w32",
+          "input": {
+            "destination": "u8",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u16_w32",
+          "input": {
+            "destination": "u16",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_to_u32_w32",
+          "input": {
+            "destination": "u32",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_to_u64_w32",
+          "input": {
+            "destination": "u64",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_isize_w32",
+          "input": {
+            "destination": "isize",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_to_usize_w32",
+          "input": {
+            "destination": "usize",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "i8",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "i8",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "i16",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "i16",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "i32",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "i32",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "i64_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "i64",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "i64",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "u8",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "u8",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "u16",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "u16",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "u32",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "u32",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "u64",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "u64_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "u64",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i8_w64",
+          "input": {
+            "destination": "i8",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i16_w64",
+          "input": {
+            "destination": "i16",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_i32_w64",
+          "input": {
+            "destination": "i32",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_to_i64_w64",
+          "input": {
+            "destination": "i64",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u8_w64",
+          "input": {
+            "destination": "u8",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u16_w64",
+          "input": {
+            "destination": "u16",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u32_w64",
+          "input": {
+            "destination": "u32",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_u64_w64",
+          "input": {
+            "destination": "u64",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "isize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i8_w64",
+          "input": {
+            "destination": "i8",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i16_w64",
+          "input": {
+            "destination": "i16",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i32_w64",
+          "input": {
+            "destination": "i32",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_i64_w64",
+          "input": {
+            "destination": "i64",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u8_w64",
+          "input": {
+            "destination": "u8",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u16_w64",
+          "input": {
+            "destination": "u16",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_u32_w64",
+          "input": {
+            "destination": "u32",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_to_u64_w64",
+          "input": {
+            "destination": "u64",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_to_isize_w64",
+          "input": {
+            "destination": "isize",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_to_usize_w64",
+          "input": {
+            "destination": "usize",
+            "source": "usize",
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 24,
+      "fields": [
+        {
+          "lean_kind": "ctor",
+          "lean_type": "QCore.ScalarTypes.Ty",
+          "name": "source"
+        },
+        {
+          "lean_kind": "ctor",
+          "lean_type": "QCore.ScalarTypes.Ty",
+          "name": "destination"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "argument"
+        }
+      ],
+      "lean_fn": "forwardedCount",
+      "lean_output_type": "Int",
+      "name": "forwarded_count",
+      "output_kind": "int",
+      "vectors": [
+        {
+          "expected": -1,
+          "id": "u8_to_u8_minus_1",
+          "input": {
+            "argument": -1,
+            "destination": "u8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": 0,
+          "id": "u8_to_u8_0",
+          "input": {
+            "argument": 0,
+            "destination": "u8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": 1,
+          "id": "u8_to_u8_1",
+          "input": {
+            "argument": 1,
+            "destination": "u8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": 128,
+          "id": "u8_to_u8_128",
+          "input": {
+            "argument": 128,
+            "destination": "u8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": 255,
+          "id": "u8_to_u8_255",
+          "input": {
+            "argument": 255,
+            "destination": "u8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u8_to_u8_256",
+          "input": {
+            "argument": 256,
+            "destination": "u8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "i8_to_i8_minus_129",
+          "input": {
+            "argument": -129,
+            "destination": "i8",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": 0,
+          "id": "i8_to_i8_minus_128",
+          "input": {
+            "argument": -128,
+            "destination": "i8",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": 0,
+          "id": "i8_to_i8_minus_1",
+          "input": {
+            "argument": -1,
+            "destination": "i8",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": 127,
+          "id": "i8_to_i8_127",
+          "input": {
+            "argument": 127,
+            "destination": "i8",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": 255,
+          "id": "u8_to_u16_255",
+          "input": {
+            "argument": 255,
+            "destination": "u16",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u8_to_u16_256",
+          "input": {
+            "argument": 256,
+            "destination": "u16",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": 255,
+          "id": "u8_to_i16_255",
+          "input": {
+            "argument": 255,
+            "destination": "i16",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": 0,
+          "id": "i8_to_i64_minus_5",
+          "input": {
+            "argument": -5,
+            "destination": "i64",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": 127,
+          "id": "i8_to_i64_127",
+          "input": {
+            "argument": 127,
+            "destination": "i64",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": 65535,
+          "id": "u16_to_u16_65535",
+          "input": {
+            "argument": 65535,
+            "destination": "u16",
+            "source": "u16"
+          }
+        },
+        {
+          "expected": 65535,
+          "id": "u16_to_i32_65535",
+          "input": {
+            "argument": 65535,
+            "destination": "i32",
+            "source": "u16"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u16_to_u8_3",
+          "input": {
+            "argument": 3,
+            "destination": "u8",
+            "source": "u16"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u16_to_u8_256",
+          "input": {
+            "argument": 256,
+            "destination": "u8",
+            "source": "u16"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "i8_to_u8_1",
+          "input": {
+            "argument": 1,
+            "destination": "u8",
+            "source": "i8"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u8_to_i8_1",
+          "input": {
+            "argument": 1,
+            "destination": "i8",
+            "source": "u8"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "i64_to_i32_1",
+          "input": {
+            "argument": 1,
+            "destination": "i32",
+            "source": "i64"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u64_to_i64_0",
+          "input": {
+            "argument": 0,
+            "destination": "i64",
+            "source": "u64"
+          }
+        },
+        {
+          "expected": -1,
+          "id": "i32_to_u64_7",
+          "input": {
+            "argument": 7,
+            "destination": "u64",
+            "source": "i32"
+          }
+        }
+      ]
     }
   ]
 }

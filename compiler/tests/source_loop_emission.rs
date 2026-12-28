@@ -28,6 +28,11 @@
 //!
 //! Card `LOOP-CALL-TRACE-IDENTITY` gives a parameter-bounded loop's iterations,
 //! and the calls that run it, their own identities, computed by the emitted C.
+//!
+//! Card `LOOP-SUMMARY-PARAMETER-FORWARDING` passes the count through a second
+//! call: a function's own parameter is an argument when the callee's parameter
+//! holds every value of it. The rule and the composed count are bound to
+//! `QCore.SourceLoopEmission` by the same vectors as the argument.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -38,7 +43,7 @@ mod sequential_observation;
 mod windows_c;
 
 use qcore_compiler::{CheckedSourceModule, CompileOptions, CompiledModule, SourceFile, TraceEvent};
-use qcore_core::bounded_call::{MAX_CALL_EVENTS, argument_admitted, iterations};
+use qcore_core::bounded_call::{MAX_CALL_EVENTS, argument_admitted, forward_admitted, iterations};
 use qcore_core::iteration_identity::{
     ITERATION_IDENTITY_STRIDE, IdentityRefusal, call_identity, identity_epochs, iteration_identity,
 };
@@ -199,6 +204,29 @@ fn summary_total(module: &CompiledModule, name: &str) -> u64 {
         .get("allocations")
 }
 
+fn scalar(name: &str) -> ScalarType {
+    ScalarType::parse(name).unwrap_or_else(|| panic!("no scalar type `{name}`"))
+}
+
+/// `helper(n: TO)` that churns, and `forward(m: FROM)` that passes `m` to it.
+fn chain(from: &str, to: &str) -> String {
+    format!(
+        "error Failure {{ Failed; }}\n\nfn helper(n: {to}) -> unit {{\n{CHURN}    return;\n}}\n\nfn forward(m: {from}) -> unit {{\n    helper(m);\n    return;\n}}\n"
+    )
+}
+
+fn library(from: &str, to: &str) -> String {
+    format!("module library;\n\n{}", chain(from, to))
+}
+
+/// The chain, run by an entry that calls `forward(argument);`.
+fn forwarding(from: &str, to: &str, argument: &str) -> String {
+    format!(
+        "{}\nfn main() -> i32 {{\n    forward({argument});\n    return 0;\n}}\n",
+        chain(from, to)
+    )
+}
+
 // --- The decision, bound to Lean. -----------------------------------------
 
 #[test]
@@ -256,6 +284,49 @@ fn the_argument_and_the_count_match_lean() {
         |row| row.expected_nat(),
     );
     assert_eq!(counts.len(), 10);
+    // The rule, and the route's own decision: a library whose function forwards
+    // its parameter is admitted exactly where the rule holds.
+    for (table, rows) in [("forward_admitted", 67), ("target_forward_admitted", 108)] {
+        let forwards = harness.assert_table(
+            table,
+            |row| {
+                let recorded = row.ctor("target");
+                let target = match recorded.ctor {
+                    "none" => None,
+                    "some" => Some(target(match recorded.arg_str(0, &row.id) {
+                        "w32" => PointerWidth::W32,
+                        "w64" => PointerWidth::W64,
+                        other => panic!("no recorded width `{other}`"),
+                    })),
+                    other => panic!("no option `{other}`"),
+                };
+                let (from, to) = (row.ctor("source").ctor, row.ctor("destination").ctor);
+                let rule = forward_admitted(scalar(from), scalar(to), target.as_ref());
+                let source = library(from, to);
+                let route = compile_for(&source, target.as_ref()).is_ok();
+                assert_eq!(rule, route, "{}: {source}", row.id);
+                rule
+            },
+            |row| row.expected_bool(),
+        );
+        assert_eq!(forwards.len(), rows);
+    }
+    // The composed count: the acquisitions of the reference trace, or -1.
+    let composed = harness.assert_table(
+        "forwarded_count",
+        |row| {
+            let source = forwarding(
+                row.ctor("source").ctor,
+                row.ctor("destination").ctor,
+                &row.int("argument").to_string(),
+            );
+            compile(&source).map_or(-1, |module| {
+                i128::from(acquisitions(&module.reference_observation.unwrap().trace))
+            })
+        },
+        |row| row.expected_int(),
+    );
+    assert_eq!(composed.len(), 24);
     harness.finish();
 }
 
@@ -767,13 +838,6 @@ fn every_other_argument_passing_call_keeps_its_refusal() {
         "a resource",
     );
     present(&churn("u8", "1 + 1"), "an expression");
-    // A caller's own parameter is a value the caller does not know.
-    present(
-        &format!(
-            "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8) -> unit {{\n{CHURN}    return;\n}}\n\nfn outer(m: u8) -> unit {{\n    helper(m);\n    return;\n}}\n"
-        ),
-        "a forwarded parameter",
-    );
     present(
         &format!(
             "error Failure {{ Failed; }}\n\nfn helper(n: u8) -> i32 {{\n{CHURN}    return 0;\n}}\n\nfn main() -> i32 {{\n    helper(1);\n    return 0;\n}}\n"
@@ -1274,5 +1338,480 @@ fn an_identity_a_call_cannot_have_is_refused_by_name() {
         &two_calls(1, u64::MAX, 0, 0),
         "Q099",
         "refused rather than wrapped",
+    );
+}
+
+// --- A count forwarded through a second call. -----------------------------
+
+/// Two functions and an entry: `helper`, then `forward`, then `main`.
+fn two_functions(helper: (&str, &str), forward: (&str, &str), calls: &str) -> String {
+    let ((n, inner), (m, outer)) = (helper, forward);
+    format!(
+        "error Failure {{ Failed; }}\n\nfn helper({n}) -> unit {{\n{inner}    return;\n}}\n\nfn forward({m}) -> unit {{\n{outer}    return;\n}}\n\nfn main() -> i32 {{\n{calls}    return 0;\n}}\n"
+    )
+}
+
+/// The argument given to the first call is the count of the second's loop, at
+/// zero, one, a middle count and the maxima, through equal and wider types: the
+/// native trace is the reference, the reference is the direct call's, and the
+/// summary covers it.
+#[test]
+fn a_forwarded_count_runs_natively_through_both_calls() {
+    for (from, to, argument, count) in [
+        ("u8", "u8", "0", 0_u64),
+        ("u8", "u8", "1", 1),
+        ("u8", "u8", "128", 128),
+        ("u8", "u8", "255", 255),
+        ("i8", "i8", "-128", 0),
+        ("i8", "i8", "127", 127),
+        ("u16", "u16", "65535", 65_535),
+        ("i32", "i32", "1000", 1000),
+        ("u8", "u16", "255", 255),
+        ("u8", "i16", "255", 255),
+        ("i8", "i64", "-1", 0),
+        ("i8", "i64", "127", 127),
+        ("u16", "i32", "65535", 65_535),
+        ("u32", "u64", "3", 3),
+    ] {
+        let name = format!("{from} to {to}, {argument}");
+        let module = compile(&forwarding(from, to, argument))
+            .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        let reference = module.reference_observation.as_ref().unwrap();
+        let expected = (0..count)
+            .flat_map(|k| {
+                let identity = 2 + k * (1 << 32);
+                [TraceEvent::Acquire(identity), TraceEvent::Release(identity)]
+            })
+            .collect::<Vec<_>>();
+        assert!(reference.trace == expected, "{name}");
+        let direct = compile(&churn(to, argument)).unwrap();
+        assert!(direct.reference_observation.as_ref() == Some(reference));
+        let observed = native(module.c_source.as_deref().unwrap());
+        assert!(observed == *reference, "{name}");
+        let covered = summary_total(&module, "helper");
+        assert!(count <= covered);
+        for caller in ["forward", "main"] {
+            assert_eq!(summary_total(&module, caller), covered, "{name}: {caller}");
+        }
+    }
+}
+
+/// The counter at `i32`'s maximum, reached through both calls.
+#[cfg(not(target_os = "windows"))]
+#[test]
+fn a_forwarded_i32_maximum_runs_and_stops() {
+    let module = compile(&two_functions(
+        ("n: i32", "    [| #summarize |]\n    for i in 0..n { }\n"),
+        ("m: i32", "    helper(m);\n"),
+        "    let x = qcore_acquire(1, true, Failure);\n    forward(2147483647);\n    drop x;\n",
+    ))
+    .unwrap();
+    let c = module.c_source.as_deref().unwrap();
+    assert!(
+        c.contains("    (void)qcore_fn_helper((int32_t)q_arg_0);\n"),
+        "{c}"
+    );
+    assert_eq!(Some(&native(c)), module.reference_observation.as_ref());
+}
+
+/// One binary, its counts read from volatile storage: the intermediate function
+/// is emitted once and hands on the count and the epoch it is given.
+#[test]
+fn one_emitted_intermediate_function_hands_on_every_count() {
+    let module = compile(&forwarding("u8", "u16", "7")).unwrap();
+    let emitted = module.c_source.as_deref().unwrap();
+    for name in ["helper", "forward"] {
+        let definition = format!("static enum qcore_error_tag qcore_fn_{name}(");
+        assert_eq!(emitted.matches(&definition).count(), 1, "{emitted}");
+    }
+    assert!(
+        emitted.contains("    if (qcore_fn_helper(q_epoch, (uint16_t)q_arg_0) != QERR_NONE) {\n"),
+        "{emitted}"
+    );
+    let entry = "int main(void)";
+    assert_eq!(emitted.matches(entry).count(), 1);
+    let counts = [0_usize, 1, 128, 255];
+    let values = counts.map(|count| count.to_string()).join(", ");
+    let harness = format!(
+        "{}\nstatic volatile uint8_t q_counts[] = {{{values}}};\n\nint main(void)\n{{\n    uint64_t q_next = UINT64_C(0);\n    (void)&q_emitted_main;\n    for (int i = 0; i < {}; i++) {{\n        if (qcore_fn_forward(q_next, q_counts[i]) != QERR_NONE) {{\n            return 1;\n        }}\n        q_next += q_counts[i];\n    }}\n    return 0;\n}}\n",
+        sequential_observation::instrument(
+            &emitted.replace(entry, "static int q_emitted_main(void)")
+        ),
+        counts.len()
+    );
+    let run = run(&harness);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let stdout = String::from_utf8(run.stdout).unwrap();
+    let expected = (0..384)
+        .flat_map(|epoch| {
+            let identity = identity(2, epoch);
+            [format!("A {identity}"), format!("R {identity}")]
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(stdout.lines().collect::<Vec<_>>(), expected);
+}
+
+/// An intermediate function with statements and a loop of its own, that passes
+/// its parameters in another order, beside a literal and a constant, called
+/// twice around a direct call of the same callee.
+#[test]
+fn a_forwarding_function_keeps_its_own_steps_in_place() {
+    let second = CHURN
+        .replace("0..n", "0..k")
+        .replace("qcore_acquire(2,", "qcore_acquire(3,");
+    let third = second.replace("0..k", "0..p").replace("(3,", "(4,");
+    let own = CHURN
+        .replace("0..n", "0..b")
+        .replace("qcore_acquire(2,", "qcore_acquire(6,");
+    let source = two_functions(
+        ("n: u8, k: i16, p: i32", &format!("{CHURN}{second}{third}")),
+        (
+            "a: u8, b: u8",
+            &format!(
+                "{}    let one = 1;\n    helper(b, a, one);\n{own}    drop q;\n",
+                take("q", 5)
+            ),
+        ),
+        &format!(
+            "{}    forward(2, 1);\n    helper(1, -1, 0);\n    forward(0, 0);\n    drop x;\n",
+            take("x", 1)
+        ),
+    );
+    let module = compile(&source).unwrap_or_else(|error| panic!("{error:?}"));
+    let reference = module.reference_observation.as_ref().unwrap();
+    let mut expected = vec![TraceEvent::Acquire(1), TraceEvent::Acquire(5)];
+    let churned = |site, epoch| {
+        let identity = identity(site, epoch);
+        [TraceEvent::Acquire(identity), TraceEvent::Release(identity)]
+    };
+    // forward(2, 1) from epoch 0: helper(1, 2, 1), then its own loop once.
+    for (site, epoch) in [(2, 0), (3, 0), (3, 1), (4, 0), (6, 0)] {
+        expected.extend(churned(site, epoch));
+    }
+    expected.push(TraceEvent::Release(5));
+    // It used two epochs: helper(1, -1, 0) has the third.
+    expected.extend(churned(2, 2));
+    // forward(0, 0) from the fourth runs the literal call argument's loop.
+    expected.push(TraceEvent::Acquire(identity(5, 3)));
+    expected.extend(churned(4, 3));
+    expected.push(TraceEvent::Release(identity(5, 3)));
+    expected.push(TraceEvent::Release(1));
+    assert_eq!(reference.trace, expected);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+}
+
+/// A callee that acquires outside its loops only keeps its literals until a call
+/// needs others; then its forwarding callers compute theirs with it.
+#[test]
+fn a_forwarding_caller_and_its_callee_compute_identities_together() {
+    let helper = format!(
+        "{}    drop a;\n    [| #summarize |]\n    for i in 0..n {{ }}\n",
+        take("a", 2)
+    );
+    for (calls, computed) in [
+        ("    forward(1);\n", false),
+        ("    forward(1);\n    helper(1);\n", true),
+        ("    helper(1);\n    forward(1);\n", true),
+        ("    forward(1);\n    forward(1);\n", true),
+    ] {
+        let source = two_functions(("n: u8", &helper), ("m: u8", "    helper(m);\n"), calls);
+        let module = compile(&source).unwrap();
+        let c = module.c_source.as_deref().unwrap();
+        for name in ["helper", "forward"] {
+            assert_eq!(
+                c.contains(&format!("qcore_fn_{name}(uint64_t q_epoch, ")),
+                computed,
+                "{calls}{c}"
+            );
+        }
+        assert_eq!(
+            Some(&native(c)),
+            module.reference_observation.as_ref(),
+            "{calls}"
+        );
+    }
+}
+
+/// An allocator that refuses inside the forwarded loop: each of the three
+/// functions releases what it holds, and the error is the source's.
+#[test]
+fn an_allocation_refused_behind_a_forwarded_count_cleans_up_every_function() {
+    let module = compile(&two_functions(
+        ("n: u8", CHURN),
+        (
+            "m: u8",
+            &format!("{}    helper(m);\n    drop q;\n", take("q", 5)),
+        ),
+        &format!("{}    forward(9);\n    drop x;\n", take("x", 1)),
+    ))
+    .unwrap();
+    let c = module.c_source.as_deref().unwrap();
+    let marker = "static bool q_acquire(";
+    assert_eq!(c.matches("malloc(1)").count(), 1);
+    assert_eq!(c.matches(marker).count(), 1);
+    // x, q and the first iteration succeed; the second is refused.
+    let refused = c
+        .replace("malloc(1)", "(q_attempts++ < 3 ? malloc(1) : NULL)")
+        .replace(marker, &format!("static int q_attempts;\n\n{marker}"));
+    let run = run(&sequential_observation::instrument(&refused));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let stdout = String::from_utf8(run.stdout).unwrap();
+    let events = stdout
+        .lines()
+        .filter(|line| line.starts_with("A ") || line.starts_with("R "))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        events,
+        ["A 1", "A 5", "A 2", "R 2", "R 5", "R 1"],
+        "{stdout}"
+    );
+    assert_eq!(stdout.lines().last(), Some("ERR 1"), "{stdout}");
+}
+
+/// `isize` and `usize` at the recorded width: what is wide enough depends on
+/// it, native runs are at the host's, and the other width is emitted text.
+#[test]
+fn a_target_width_forward_is_decided_at_the_recorded_width() {
+    let at =
+        |from: &str, to: &str, width| compile_for(&forwarding(from, to, "3"), Some(&target(width)));
+    let host = HOST_AND_OTHER.0;
+    for (from, to) in [("usize", "usize"), ("u16", "isize"), ("usize", "u64")] {
+        for width in [PointerWidth::W32, PointerWidth::W64] {
+            let module = at(from, to, width).unwrap();
+            let c = module.c_source.as_deref().unwrap();
+            assert_eq!(c.matches(&c_target_assertions(&target(width))).count(), 1);
+            if width == host {
+                assert_eq!(Some(&native(c)), module.reference_observation.as_ref());
+            }
+        }
+    }
+    at("usize", "u32", PointerWidth::W32).unwrap();
+    at("u32", "isize", PointerWidth::W64).unwrap();
+    for (from, to, width) in [
+        ("usize", "u32", PointerWidth::W64),
+        ("u32", "isize", PointerWidth::W32),
+        ("isize", "usize", PointerWidth::W64),
+    ] {
+        assert_eq!(at(from, to, width).unwrap_err()[0].code, "Q500");
+    }
+}
+
+#[test]
+fn a_forward_that_could_change_the_count_keeps_its_refusal() {
+    // 3 fits every type: the types decide, not the value.
+    for (from, to) in [
+        ("u16", "u8"),
+        ("i64", "i32"),
+        ("i8", "u8"),
+        ("i32", "u64"),
+        ("u8", "i8"),
+        ("u64", "i64"),
+    ] {
+        for source in [forwarding(from, to, "3"), library(from, to)] {
+            let refused = compile(&source)
+                .map(|module| module.execution_profile)
+                .unwrap_err();
+            assert_eq!(refused[0].code, "Q500", "{from} to {to}");
+            assert!(
+                refused[0]
+                    .message
+                    .contains(&format!("does not hold every `{from}`")),
+                "{}",
+                refused[0].message
+            );
+            // Reported at the call, not at the function.
+            let line = source.lines().position(|line| line == "    helper(m);");
+            assert_eq!(Some(refused[0].location.line - 1), line);
+        }
+    }
+}
+
+#[test]
+fn what_a_forwarding_call_does_not_admit_keeps_its_refusal() {
+    let present = |source: &str, why: &str| {
+        let (code, message) = refusal(source);
+        assert_eq!(code, "Q500", "{why}: {message}");
+    };
+    let calls = "    forward(1);\n";
+    let outer = |body: &str| two_functions(("n: u8", CHURN), ("m: u8", body), calls);
+    compile(&outer("    helper(m);\n")).unwrap();
+    // A longer chain, called or only declared.
+    let longer = format!(
+        "{}\nfn longer(k: u8) -> unit {{\n    forward(k);\n    return;\n}}\n",
+        chain("u8", "u8")
+    );
+    present(&format!("module library;\n\n{longer}"), "a declared chain");
+    present(
+        &format!("{longer}\nfn main() -> i32 {{\n    longer(1);\n    return 0;\n}}\n"),
+        "a chain of three calls",
+    );
+    // The middle function has a loop of its own, so its name alone is read.
+    let looped = CHURN.replace("0..n", "0..m").replace("(2,", "(3,");
+    present(
+        &format!(
+            "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8) -> unit {{\n{CHURN}    return;\n}}\n\nfn forward(m: u8) -> unit {{\n{looped}    helper(m);\n    return;\n}}\n\nfn longer(k: u8) -> unit {{\n    forward(k);\n    return;\n}}\n"
+        ),
+        "a chain through a function with a loop",
+    );
+    // Recursion, of one function and of two.
+    present(
+        &program(
+            "n: u8",
+            &format!("{CHURN}    helper(n);\n"),
+            "    helper(1);\n",
+        ),
+        "a function that forwards to itself",
+    );
+    present(
+        &two_functions(
+            ("n: u8", &format!("{CHURN}    forward(n);\n")),
+            ("m: u8", &format!("{looped}    helper(m);\n")),
+            calls,
+        ),
+        "two functions that forward to each other",
+    );
+    // Shapes a forwarding function may not have.
+    for (body, why) in [
+        ("    helper(3);\n".to_owned(), "a literal alone"),
+        (
+            "    helper(3);\n    helper(m);\n".to_owned(),
+            "a literal call beside it",
+        ),
+        (
+            "    helper(m);\n    helper(m);\n".to_owned(),
+            "one callee twice",
+        ),
+        ("    helper(m, m);\n".to_owned(), "a wrong count"),
+        ("    helper(m + 1);\n".to_owned(), "an expression"),
+        (
+            "    if (1 < 2) {\n        helper(m);\n    } else { }\n".to_owned(),
+            "a forward in an arm",
+        ),
+        (
+            "    qcore_check(true, Failure);\n    helper(m);\n".to_owned(),
+            "a check beside it",
+        ),
+        (
+            format!("{}    helper(m);\n    drop q;\n", take("q", 2)),
+            "a literal of the callee's",
+        ),
+        (
+            format!("{}    helper(q);\n    drop q;\n", take("q", 5)),
+            "a resource",
+        ),
+    ] {
+        present(&outer(&body), why);
+    }
+    // An undeclared name never reaches the route: the frontend refuses it.
+    assert_eq!(refusal(&outer("    helper(k);\n")).0, "Q013");
+    // A local of the parameter's name is the local, not the parameter.
+    for (local, end) in [
+        (take("m", 5), "    drop m;\n"),
+        ("    let m = 3;\n".to_owned(), ""),
+    ] {
+        let source = two_functions(
+            ("n: i32", CHURN),
+            ("m: i32", &format!("{local}    helper(m);\n{end}")),
+            calls,
+        );
+        present(
+            &source,
+            &format!("a local of the parameter's name: {local}"),
+        );
+    }
+    // A literal or a constant beside the forwarded parameter.
+    let two = |body: &str| two_functions(("n: u8, k: u8", CHURN), ("m: u8", body), calls);
+    compile(&two("    helper(m, 255);\n")).unwrap();
+    present(&two("    helper(m, 256);\n"), "a literal out of range");
+    present(
+        &two("    let k = 3;\n    helper(m, k);\n"),
+        "a constant of another type",
+    );
+    // A second error has no cleanup edge, in the caller as in the callee.
+    let errors = outer(&format!(
+        "{}    helper(m);\n    drop q;\n",
+        take("q", 5).replace("Failure", "Other")
+    ));
+    present(
+        &format!("error Other {{ Failed; }}\n\n{errors}"),
+        "two errors",
+    );
+    // A callee whose own parameter does not bound a loop.
+    present(
+        &two_functions(
+            (
+                "n: u8",
+                "    let y = qcore_acquire(2, true, Failure);\n    drop y;\n",
+            ),
+            ("m: u8", "    helper(m);\n"),
+            calls,
+        ),
+        "no summarized loop",
+    );
+    // A result.
+    present(
+        &outer("    helper(m);\n").replace(
+            "fn forward(m: u8) -> unit {\n    helper(m);\n    return;",
+            "fn forward(m: u8) -> i32 {\n    helper(m);\n    return 0;",
+        ),
+        "a forwarding function with a result",
+    );
+}
+
+/// The gates of a direct call hold for the composed one.
+#[test]
+fn a_forwarded_call_keeps_the_gates_of_a_direct_one() {
+    let code = |source: &str| refusal(source).0;
+    assert_eq!(code(&forwarding("u8", "u8", "256")), "Q020");
+    assert_eq!(code(&forwarding("u8", "u16", "256")), "Q020");
+    assert_eq!(code(&forwarding("u8", "u8", "1, 2")), "Q020");
+    let at = MAX_CALL_EVENTS / 2;
+    compile(&forwarding("u32", "u32", &at.to_string())).unwrap();
+    assert_eq!(
+        code(&forwarding("u32", "u32", &(at + 1).to_string())),
+        "Q098"
+    );
+    // An identity the callee computes, written by the entry; the next is free.
+    let calls = |literal| {
+        two_functions(
+            ("n: u8", CHURN),
+            ("m: u8", "    helper(m);\n"),
+            &format!("{}    forward(3);\n    drop x;\n", take("x", literal)),
+        )
+    };
+    for literal in [2, identity(2, 2)] {
+        assert_eq!(code(&calls(literal)), "Q202");
+    }
+    compile(&calls(identity(2, 3))).unwrap();
+    // One the forwarding function writes, which its callee's loop computes.
+    let own = |literal, count: u64| {
+        two_functions(
+            ("n: u8", CHURN),
+            (
+                "m: u8",
+                &format!("{}    helper(m);\n    drop q;\n", take("q", literal)),
+            ),
+            &format!("    forward({count});\n"),
+        )
+    };
+    assert_eq!(code(&own(identity(2, 2), 3)), "Q099");
+    compile(&own(identity(2, 2), 2)).unwrap();
+    // A nonzero-net callee stays refused at its own summary.
+    let leak = "    [| #summarize |]\n    for i in 0..n {\n        let y = qcore_acquire(2, true, Failure);\n    }\n";
+    assert_eq!(
+        code(&two_functions(
+            ("n: u8", leak),
+            ("m: u8", "    helper(m);\n"),
+            "    forward(0);\n"
+        )),
+        "Q200"
     );
 }

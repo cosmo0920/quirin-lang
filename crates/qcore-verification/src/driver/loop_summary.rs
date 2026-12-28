@@ -59,7 +59,7 @@
 //! `break`, `continue`, a failing acquisition, a `qcore_check` — by name,
 //! because an early exit would make an exact count a maximum one.
 
-use super::loop_call::MaximumLoop;
+use super::loop_call::{RunTimeKind, RunTimeStep};
 use super::*;
 use qcore_core::iteration_identity::{IdentityRefusal, iteration_identity};
 use qcore_core::ownership::OwnershipError;
@@ -253,9 +253,11 @@ impl FunctionLowering<'_> {
                 let start = output.lowering.len();
                 self.lower_representative_iteration(&header.variable, span, &operations, output)?;
                 if let SummaryHeaderBound::Name(parameter) = &header.bound {
-                    self.maximum_loops.push(MaximumLoop {
-                        parameter: parameter.clone(),
+                    self.run_time_steps.push(RunTimeStep {
                         operations: start..output.lowering.len(),
+                        kind: RunTimeKind::Loop {
+                            parameter: parameter.clone(),
+                        },
                     });
                 }
                 let total_before = self.counters.total;
