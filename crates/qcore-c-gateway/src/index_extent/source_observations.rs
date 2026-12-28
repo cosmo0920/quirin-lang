@@ -5229,10 +5229,15 @@ struct IntraTuWriteSummary {
     writes_only_params: bool,
 }
 
-/// True when `body` contains no calls, asm, or atomics, and every write is
-/// either a direct assignment to an automatic local/parameter or a single-step
-/// write through a formal pointer parameter (`p[i] = ...`, `*p = ...`, `p->f = ...`).
-fn body_writes_only_locals_and_params(body: &Value, param_ids: &BTreeSet<String>) -> bool {
+/// True when `body` contains no asm or atomics, every call targets a
+/// contracted all-borrowed callee with only local/parameter arguments, and
+/// every write is either a direct assignment to an automatic local/parameter
+/// or a single-step write through a formal pointer parameter.
+fn body_writes_only_locals_and_params(
+    body: &Value,
+    param_ids: &BTreeSet<String>,
+    contracts: &ResourceContracts,
+) -> bool {
     let mut local_ids = BTreeSet::new();
     let mut collect_stack = vec![body];
     while let Some(node) = collect_stack.pop() {
@@ -5243,6 +5248,19 @@ fn body_writes_only_locals_and_params(body: &Value, param_ids: &BTreeSet<String>
             local_ids.insert(id.to_owned());
         }
         collect_stack.extend(crate::typed_c_ast::children(node));
+    }
+    fn expr_uses_only_locals_or_params(
+        node: &Value,
+        local_ids: &BTreeSet<String>,
+        param_ids: &BTreeSet<String>,
+    ) -> bool {
+        if kind(node) == "DeclRefExpr" {
+            return decl_ref(node)
+                .is_some_and(|(id, _, _)| local_ids.contains(id) || param_ids.contains(id));
+        }
+        crate::typed_c_ast::children(node)
+            .iter()
+            .all(|child| expr_uses_only_locals_or_params(child, local_ids, param_ids))
     }
     fn lhs_allowed(
         lhs: &Value,
@@ -5278,7 +5296,28 @@ fn body_writes_only_locals_and_params(body: &Value, param_ids: &BTreeSet<String>
     let mut stack = vec![body];
     while let Some(node) = stack.pop() {
         match kind(node) {
-            "CallExpr" | "AtomicExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return false,
+            "AtomicExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return false,
+            "CallExpr" => {
+                let children = crate::typed_c_ast::children(node);
+                let Some(callee) = callee_name(node) else {
+                    return false;
+                };
+                let args = children.get(1..).unwrap_or(&[]);
+                let Some(contract) = contracts.functions().get(&callee) else {
+                    return false;
+                };
+                if contract.parameters.len() != args.len()
+                    || !contract
+                        .parameters
+                        .iter()
+                        .all(|p| matches!(p, ResourceParameterMode::Borrowed))
+                    || !args
+                        .iter()
+                        .all(|a| expr_uses_only_locals_or_params(a, &local_ids, param_ids))
+                {
+                    return false;
+                }
+            }
             "BinaryOperator" if node["opcode"] == "=" => {
                 if !kids(node)
                     .next()
@@ -5499,7 +5538,8 @@ fn infer_intra_tu_write_summaries(
                 .iter()
                 .filter_map(|p| p["id"].as_str().map(ToOwned::to_owned))
                 .collect();
-            let writes_only_params = body_writes_only_locals_and_params(body, &param_id_set);
+            let writes_only_params =
+                body_writes_only_locals_and_params(body, &param_id_set, contracts);
             if contains_goto_or_label(body) {
                 if has_contract {
                     continue;
@@ -9421,13 +9461,37 @@ contract {
     ensures normal resource_borrowed(b);
     ensures normal resource_return_none();
 };
+extern fn chunk_content_size(ch: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
 "#
                 .to_owned(),
             )]))
             .expect("parse contracts");
         let source = r#"
+struct mk_list { struct mk_list *next; };
+struct chunk_s { struct mk_list _head; };
+struct stream_s { struct mk_list chunks; };
 struct ctx_s { const char *storage_rejected_limit; };
 void log_vals(long long a, long long b);
+long long chunk_content_size(struct chunk_s *ch);
+
+static long long dlq_total_size(struct stream_s *st) {
+    long long total = 0;
+    struct mk_list *head;
+    struct chunk_s *ch;
+    for (head = st->chunks.next; head != &st->chunks; head = head->next) {
+        ch = (struct chunk_s *)0;
+        long long sz = chunk_content_size(ch);
+        if (sz > 0) {
+            total += sz;
+        }
+    }
+    return total;
+}
 
 static inline void sanitize_name(const char *in, char *out, __SIZE_TYPE__ out_sz) {
     __SIZE_TYPE__ i;
@@ -9443,7 +9507,7 @@ static inline void sanitize_name(const char *in, char *out, __SIZE_TYPE__ out_sz
     out[i] = '\0';
 }
 
-void ok_storage_quarantine_shape(struct ctx_s *ctx, const char *tag, const char *out_name) {
+void ok_storage_quarantine_shape(struct ctx_s *ctx, struct stream_s *dlq, const char *tag, const char *out_name) {
     char safe_tag[64];
     char safe_out[64];
     long long current_size;
@@ -9451,7 +9515,7 @@ void ok_storage_quarantine_shape(struct ctx_s *ctx, const char *tag, const char 
 
     if (ctx->storage_rejected_limit) {
         max_size = 100;
-        current_size = 10;
+        current_size = dlq_total_size(dlq);
     }
     sanitize_name(tag, safe_tag, sizeof(safe_tag));
     sanitize_name(out_name ? out_name : "out", safe_out, sizeof(safe_out));
