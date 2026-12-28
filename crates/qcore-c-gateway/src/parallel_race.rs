@@ -26,14 +26,21 @@
 //! a call, an element, a conditional, the tail of a chain) is an
 //! [`UnreadAccess`] and makes the report `Unknown` (card
 //! UNREAD-MEMBER-SPELLINGS).
+//!
+//! Every selection of a member of a shared root is recorded (card
+//! PARALLEL-RACE-UNREAD-PLAIN-USES): as a read, a write, a write through the
+//! member, an address handed to a call, or unread, which a kept address is.
+//! An address that is only compared, or that stands in `sizeof`, reads
+//! nothing. The member of an array type used as a value (`q = p->buf`) is
+//! recorded as a read: the type is not looked up.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
 use qcore_core::parallel_race::{
     AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite,
-    SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, check_parallel_program,
-    check_signal_handlers,
+    SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, UnreadCause,
+    check_parallel_program, check_signal_handlers,
 };
 pub use qcore_core::parallel_race::{
     ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelSeverityBreakdown,
@@ -680,6 +687,7 @@ fn walk_block(
                 if tokens.get(idx + 1).is_some_and(|t| t.text == "(")
                     && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
                 {
+                    record_arguments(tokens, idx + 1, close_cond, &[], in_loop, state, summary);
                     let args = split_call_args(&tokens[idx + 2..close_cond]);
                     let ev_var = args.first().and_then(|a| extract_simple_ident(a));
                     let loop_key = args.get(1).and_then(|a| extract_channel_key(a));
@@ -987,6 +995,19 @@ fn scan_expr_tokens(
                         })
                         .or_insert_with(|| state.must_held_locks.clone());
                 }
+            }
+
+            // The branches below read the arguments a contract gives a role
+            // and step over the rest, whose members are accesses all the same.
+            let roles = modelled_arguments(contracts, callee).or_else(|| {
+                (is_release_callee(callee)
+                    && args
+                        .first()
+                        .is_some_and(|a| extract_simple_ident(a).is_some()))
+                .then(Vec::new)
+            });
+            if let Some(roles) = roles {
+                record_arguments(tokens, i + 1, close_paren, &roles, in_loop, state, summary);
             }
 
             if let Some((sig_idx, handler_idx)) = contracts.signal_register_of(callee) {
@@ -1304,114 +1325,590 @@ fn scan_expr_tokens(
             }
         }
 
-        // Field access: `root -> field` (lexer emits `-`, `>`) or `root . field`.
-        if is_ident(&tokens[i].text) {
-            let member = if tokens.get(i + 1).is_some_and(|t| t.text == "-")
-                && tokens.get(i + 2).is_some_and(|t| t.text == ">")
-                && tokens.get(i + 3).is_some_and(|t| is_ident(&t.text))
-            {
-                Some((tokens[i].text.as_str(), tokens[i + 3].text.as_str(), i + 4))
-            } else if tokens.get(i + 1).is_some_and(|t| t.text == ".")
-                && tokens.get(i + 2).is_some_and(|t| is_ident(&t.text))
-            {
-                Some((tokens[i].text.as_str(), tokens[i + 2].text.as_str(), i + 3))
-            } else {
-                None
-            };
+        i = record_selection(tokens, i, in_loop, state, summary).unwrap_or(i + 1);
+    }
+}
 
-            if let Some((root, field, after)) = member {
-                // Member function-pointer call (`ctx->callback(...)`) -> record for
-                // program-wide callback resolution (fail-closed if unresolved).
-                let is_addr_of = i > 0 && tokens[i - 1].text == "&";
-                let is_call = tokens.get(after).is_some_and(|t| t.text == "(");
-                if is_call {
-                    summary
-                        .callback_calls
-                        .push((field.to_owned(), tokens[i].line));
-                } else if !is_addr_of {
-                    let is_write = is_write_context(tokens, i, after);
-                    let live_worker_entries = state.live_concurrent_entries(root);
-                    let after_spawn_before_join = !live_worker_entries.is_empty();
-                    let acc_idx = summary.accesses.len();
-                    summary.accesses.push(FieldAccess {
-                        function: function.to_owned(),
-                        line: tokens[i].line,
-                        root: root.to_owned(),
-                        owner_type: state.var_types.get(root).cloned(),
-                        field: field.to_owned(),
-                        kind: if is_write {
-                            AccessKind::Write
-                        } else {
-                            AccessKind::Read
-                        },
-                        must_held_locks: state.must_held_locks.clone(),
-                        after_spawn_before_join,
-                        live_worker_entries,
-                        is_shared_root: state.is_shared_root(root),
-                        before_send_channels: BTreeSet::new(),
-                        must_received_channels: state.must_received_channels.clone(),
-                    });
-                    if !in_loop {
-                        state
-                            .pre_send_accesses
-                            .insert(acc_idx, state.may_sent_channels.clone());
-                    }
+/// The arguments the walker gives a synchronisation or registration role when
+/// `callee` has one: it reads those handles and no other argument.
+fn modelled_arguments(contracts: &ParallelContractTable, callee: &str) -> Option<Vec<usize>> {
+    if let Some((signal, handler)) = contracts.signal_register_of(callee) {
+        return Some(vec![signal, handler]);
+    }
+    if let Some((_, function)) = contracts.callback_register_of(callee) {
+        return Some(vec![function]);
+    }
+    if let Some((entry, argument, _)) = contracts.register_worker_of(callee) {
+        return Some(vec![entry, argument]);
+    }
+    if contracts.is_start_worker(callee) {
+        return Some(vec![0]);
+    }
+    if let Some((entry, argument, tid)) = contracts.spawn_of(callee) {
+        return Some([entry, argument].into_iter().chain(tid).collect());
+    }
+    if let Some((read, write, event)) = contracts
+        .channel_create_of(callee)
+        .or_else(|| (callee == "mk_event_channel_create").then_some((1, 2, Some(3))))
+    {
+        return Some([read, write].into_iter().chain(event).collect());
+    }
+    match callee {
+        "mk_event_add" => return Some(vec![1, 4]),
+        "mk_event_del" | "mk_event_inject" => return Some(vec![1]),
+        "mk_event_wait" | "mk_event_wait_2" | "flb_pipe_w" | "mk_pipe_w" | "flb_pipe_r"
+        | "mk_pipe_r" => return Some(vec![0]),
+        _ => {}
+    }
+    contracts
+        .join_of(callee)
+        .or_else(|| contracts.event_wait_of(callee))
+        .or_else(|| contracts.channel_send_of(callee))
+        .or_else(|| contracts.channel_recv_of(callee))
+        .or_else(|| contracts.lock_of(callee))
+        .or_else(|| contracts.unlock_of(callee))
+        .map(|handle| vec![handle])
+}
+
+/// Record the member selections in the arguments between `open` and `close`
+/// but for those in `roles`. The operand of `sizeof` is not evaluated unless a
+/// variable array type stands in it.
+fn record_arguments(
+    tokens: &[Token],
+    open: usize,
+    close: usize,
+    roles: &[usize],
+    in_loop: bool,
+    state: &mut FlowState,
+    summary: &mut ParallelFunctionSummary,
+) {
+    let (mut argument, mut depth, mut at) = (0usize, 0usize, open + 1);
+    while at < close {
+        match tokens[at].text.as_str() {
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => argument += 1,
+            "sizeof" => {
+                let end = after_size_operand(tokens, at + 1);
+                if !arg_has_array_subscript(&tokens[at + 1..end]) {
+                    at = end;
+                    continue;
                 }
-                i = after;
-                continue;
+            }
+            _ => {}
+        }
+        at = (!roles.contains(&argument))
+            .then(|| record_selection(tokens, at, in_loop, state, summary))
+            .flatten()
+            .unwrap_or(at + 1);
+    }
+}
+
+/// The index after the operand of `sizeof` at `at`: `( .. )`, or a place whose
+/// parentheses were dropped as redundant.
+fn after_size_operand(tokens: &[Token], at: usize) -> usize {
+    if tokens.get(at).is_some_and(|t| t.text == "(") {
+        return matching(tokens, at, "(", ")").map_or(at, |close| close + 1);
+    }
+    let mut end = at;
+    if tokens.get(at).is_some_and(|t| is_ident(&t.text)) {
+        end = at + 1;
+        loop {
+            end = after_subscripts(tokens, end);
+            match tokens.get(end).and_then(|_| selected_member(tokens, end)) {
+                Some((_, after)) => end = after,
+                None => break,
             }
         }
+    }
+    end
+}
 
-        // Any other member selection: `)->f`, `].f`, or the tail of a chain.
-        if let Some((field, after)) = selected_member(tokens, i)
-            && tokens.get(after).is_none_or(|t| t.text != "(")
-            && let Some(start) = base_start(tokens, i)
-            && !is_address_operand(tokens, start)
-        {
-            let base = &tokens[start..i];
-            let calls = base.windows(2).any(|pair| {
-                (is_ident(&pair[0].text) || pair[0].text == ")") && pair[1].text == "("
-            });
-            let roots: Vec<&str> = (0..base.len())
-                .filter(|at| {
-                    is_ident(&base[*at].text)
-                        && (*at == 0 || !matches!(base[at - 1].text.as_str(), "." | ">"))
-                })
-                .map(|at| base[at].text.as_str())
-                .collect();
-            // The types the base spells or its shared variables have.
-            let mut owner_types: BTreeSet<String> = base
-                .windows(2)
-                .filter(|pair| matches!(pair[0].text.as_str(), "struct" | "union"))
-                .map(|pair| format!("{} {}", pair[0].text, pair[1].text))
-                .collect();
-            let mut untyped = calls;
-            for root in roots.iter().filter(|root| state.is_shared_root(root)) {
-                match state.var_types.get(*root) {
-                    Some(ty) => {
-                        owner_types.insert(ty.clone());
-                    }
-                    None => untyped |= owner_types.is_empty(),
-                }
-            }
-            if untyped {
-                owner_types.clear();
-            }
-            let live = |root: &str| !state.live_concurrent_entries(root).is_empty();
+/// Record the member selection that stands at `i`, if one does, and give the
+/// index to go on from.
+fn record_selection(
+    tokens: &[Token],
+    i: usize,
+    in_loop: bool,
+    state: &mut FlowState,
+    summary: &mut ParallelFunctionSummary,
+) -> Option<usize> {
+    // `root -> field` (the lexer emits `-`, `>`) or `root . field`.
+    if is_ident(&tokens[i].text)
+        && let Some((field, after)) = tokens
+            .get(i + 1)
+            .and_then(|_| selected_member(tokens, i + 1))
+    {
+        let root = tokens[i].text.as_str();
+        if tokens.get(after).is_some_and(|t| t.text == "(") {
+            // Member function-pointer call (`ctx->callback(...)`): resolved
+            // against the program's registrations (fail-closed if unresolved).
+            summary
+                .callback_calls
+                .push((field.to_owned(), tokens[i].line));
+        }
+        let (kinds, cause) = match member_use(tokens, i, after) {
+            MemberUse::Accesses(kinds) => (kinds, None),
+            MemberUse::Unread(cause) => (Vec::new(), Some(cause)),
+        };
+        if let Some(cause) = cause {
             summary.unread_accesses.insert(UnreadAccess {
                 line: tokens[i].line,
                 field: field.to_owned(),
-                may_be_shared: calls || roots.iter().any(|root| state.is_shared_root(root)),
-                owner_types,
-                after_spawn_before_join: roots.iter().any(|root| live(root))
-                    || (calls && state.spawned_roots.keys().any(|root| live(root))),
+                cause,
+                may_be_shared: state.is_shared_root(root),
+                owner_types: state.var_types.get(root).cloned().into_iter().collect(),
+                after_spawn_before_join: !state.live_concurrent_entries(root).is_empty(),
             });
-            i = after;
-            continue;
         }
-
-        i += 1;
+        for kind in kinds {
+            let live_worker_entries = state.live_concurrent_entries(root);
+            let acc_idx = summary.accesses.len();
+            summary.accesses.push(FieldAccess {
+                function: summary.function.clone(),
+                line: tokens[i].line,
+                root: root.to_owned(),
+                owner_type: state.var_types.get(root).cloned(),
+                field: field.to_owned(),
+                kind,
+                must_held_locks: state.must_held_locks.clone(),
+                after_spawn_before_join: !live_worker_entries.is_empty(),
+                live_worker_entries,
+                is_shared_root: state.is_shared_root(root),
+                before_send_channels: BTreeSet::new(),
+                must_received_channels: state.must_received_channels.clone(),
+            });
+            if !in_loop {
+                state
+                    .pre_send_accesses
+                    .insert(acc_idx, state.may_sent_channels.clone());
+            }
+        }
+        return Some(after);
     }
+
+    // Any other member selection: `)->f`, `].f`, or the tail of a chain.
+    let (field, after) = selected_member(tokens, i)?;
+    let start = base_start(tokens, i)?;
+    // The walker has still to see the name of a member that is called.
+    let next = if tokens.get(after).is_some_and(|t| t.text == "(") {
+        after - 1
+    } else {
+        after
+    };
+    if only_compared(tokens, start) {
+        return Some(next);
+    }
+    let base = &tokens[start..i];
+    let calls = base
+        .windows(2)
+        .any(|pair| (is_ident(&pair[0].text) || pair[0].text == ")") && pair[1].text == "(");
+    let roots: Vec<&str> = (0..base.len())
+        .filter(|at| {
+            is_ident(&base[*at].text)
+                && (*at == 0 || !matches!(base[at - 1].text.as_str(), "." | ">"))
+        })
+        .map(|at| base[at].text.as_str())
+        .collect();
+    // The types the base spells or its shared variables have.
+    let mut owner_types: BTreeSet<String> = base
+        .windows(2)
+        .filter(|pair| matches!(pair[0].text.as_str(), "struct" | "union"))
+        .map(|pair| format!("{} {}", pair[0].text, pair[1].text))
+        .collect();
+    let mut untyped = calls;
+    for root in roots.iter().filter(|root| state.is_shared_root(root)) {
+        match state.var_types.get(*root) {
+            Some(ty) => {
+                owner_types.insert(ty.clone());
+            }
+            None => untyped |= owner_types.is_empty(),
+        }
+    }
+    if untyped {
+        owner_types.clear();
+    }
+    let live = |root: &str| !state.live_concurrent_entries(root).is_empty();
+    summary.unread_accesses.insert(UnreadAccess {
+        line: tokens[i].line,
+        field: field.to_owned(),
+        cause: UnreadCause::Base,
+        may_be_shared: calls || roots.iter().any(|root| state.is_shared_root(root)),
+        owner_types,
+        after_spawn_before_join: roots.iter().any(|root| live(root))
+            || (calls && state.spawned_roots.keys().any(|root| live(root))),
+    });
+    Some(next)
+}
+
+/// What the expression around `root->field` does to the member.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum MemberUse {
+    /// No access at all when empty.
+    Accesses(Vec<AccessKind>),
+    Unread(UnreadCause),
+}
+
+/// What an operator token after some other token is applied to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Preceding {
+    /// Nothing, an operator, a cast or a controlling expression: a `*` or `&`
+    /// that follows is unary.
+    Operator,
+    /// The end of a value: a `*` or `&` that follows is binary.
+    Value,
+    /// `(name)`: a cast or a value.
+    Unclear,
+}
+
+/// The index of the bracket that opens what `close` closes.
+fn opening(tokens: &[Token], close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    (0..=close).rev().find(|at| {
+        match tokens[*at].text.as_str() {
+            ")" | "]" | "}" => depth += 1,
+            "(" | "[" | "{" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0
+    })
+}
+
+/// What ends right before `at`.
+fn preceding(tokens: &[Token], at: usize) -> Preceding {
+    let Some(last) = at.checked_sub(1) else {
+        return Preceding::Operator;
+    };
+    match tokens[last].text.as_str() {
+        "]" => Preceding::Value,
+        ")" => {
+            let Some(open) = opening(tokens, last) else {
+                return Preceding::Unclear;
+            };
+            if let Some(before) = open.checked_sub(1) {
+                match tokens[before].text.as_str() {
+                    "if" | "while" | "for" | "switch" => return Preceding::Operator,
+                    "sizeof" => return Preceding::Value,
+                    text if is_ident(text) || matches!(text, ")" | "]") => {
+                        return Preceding::Value;
+                    }
+                    _ => {}
+                }
+            }
+            let held = &tokens[open + 1..last];
+            if held.last().is_some_and(|t| t.text == "*")
+                || held
+                    .iter()
+                    .any(|t| C_KEYWORDS.contains(&t.text.as_str()) && t.text != "sizeof")
+            {
+                Preceding::Operator
+            } else if matches!(held, [name] if is_ident(&name.text)) {
+                Preceding::Unclear
+            } else {
+                Preceding::Value
+            }
+        }
+        // `x++ * y`: the operator is a postfix one.
+        sign @ ("+" | "-") if last >= 1 && tokens[last - 1].text == sign => {
+            preceding(tokens, last - 1)
+        }
+        text if is_ident(text)
+            || text.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '"' | '\'')) =>
+        {
+            Preceding::Value
+        }
+        _ => Preceding::Operator,
+    }
+}
+
+/// Whether the operand at `start` has its address taken; `None` when a cast
+/// cannot be told from a value. `a && b` and `a & b` read `b`.
+fn address_taken(tokens: &[Token], start: usize) -> Option<bool> {
+    let signs = tokens[..start]
+        .iter()
+        .rev()
+        .take_while(|t| t.text == "&")
+        .count();
+    match signs {
+        0 => Some(false),
+        1 => match preceding(tokens, start - 1) {
+            Preceding::Operator => Some(true),
+            Preceding::Value => Some(false),
+            Preceding::Unclear => None,
+        },
+        more => Some(more % 2 == 1),
+    }
+}
+
+/// The index after the subscripts that stand at `at`.
+fn after_subscripts(tokens: &[Token], mut at: usize) -> usize {
+    while tokens.get(at).is_some_and(|t| t.text == "[")
+        && let Some(close) = matching(tokens, at, "[", "]")
+    {
+        at = close + 1;
+    }
+    at
+}
+
+fn is_dereferenced(tokens: &[Token], start: usize) -> bool {
+    start >= 1
+        && tokens[start - 1].text == "*"
+        && preceding(tokens, start - 1) == Preceding::Operator
+}
+
+/// What stands around the operand `start..end`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Around {
+    /// The parentheses `(` .. `)` of a grouped expression.
+    Group(usize, usize),
+    /// The arguments of a call.
+    Call,
+    /// `(name)( .. )`: the operand of a cast or the arguments of a call.
+    Unclear(usize, usize),
+    /// `sizeof ( .. )`.
+    Unevaluated,
+    /// A controlling expression, an initializer, an index, the statement.
+    Other,
+}
+
+/// The nearest bracket around `start..end`.
+fn around(tokens: &[Token], start: usize, end: usize) -> Around {
+    let mut at = start;
+    while let Some(last) = at.checked_sub(1) {
+        match tokens[last].text.as_str() {
+            ")" | "]" | "}" => match opening(tokens, last) {
+                Some(open) => at = open,
+                None => return Around::Other,
+            },
+            "(" => {
+                let Some(close) = matching(tokens, last, "(", ")") else {
+                    return Around::Other;
+                };
+                if close < end {
+                    return Around::Other;
+                }
+                return match last.checked_sub(1).map(|at| tokens[at].text.as_str()) {
+                    Some("if" | "while" | "for" | "switch") => Around::Other,
+                    Some("sizeof") => Around::Unevaluated,
+                    Some(text) if is_ident(text) || text == "]" => Around::Call,
+                    Some(")") => match preceding(tokens, last) {
+                        Preceding::Operator => Around::Group(last, close),
+                        Preceding::Value => Around::Call,
+                        Preceding::Unclear => Around::Unclear(last, close),
+                    },
+                    _ => Around::Group(last, close),
+                };
+            }
+            "[" | "{" | ";" => return Around::Other,
+            _ => at = last,
+        }
+    }
+    Around::Other
+}
+
+/// The start of the casts before the unary expression at `start`, where
+/// `(name)` is one.
+fn before_casts(tokens: &[Token], mut start: usize) -> usize {
+    while start >= 1
+        && tokens[start - 1].text == ")"
+        && preceding(tokens, start) != Preceding::Value
+        && let Some(open) = opening(tokens, start - 1)
+        && !open
+            .checked_sub(1)
+            .is_some_and(|at| matches!(tokens[at].text.as_str(), "if" | "while" | "for" | "switch"))
+    {
+        start = open;
+    }
+    start
+}
+
+/// The use of the member selected at `start..after` (`root->field`).
+fn member_use(tokens: &[Token], start: usize, after: usize) -> MemberUse {
+    let end = after_subscripts(tokens, after);
+    let subscripted = end != after;
+    let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
+    let selects = selected_member_at(tokens, end);
+    match address_taken(tokens, start) {
+        None => return MemberUse::Unread(UnreadCause::UnclearOperand),
+        // `&p->in.f` is the address of what a later step selects; `&p->q->f`
+        // reads `q` to get there.
+        Some(true) if selects => {
+            let loads = !subscripted && next(end) == Some("-");
+            return MemberUse::Accesses(if loads {
+                vec![AccessKind::Read]
+            } else {
+                Vec::new()
+            });
+        }
+        Some(true) if next(end) != Some("(") => {
+            return address_use(tokens, start - 1, end, subscripted);
+        }
+        _ => {}
+    }
+    if selects || next(end) == Some("(") {
+        return MemberUse::Accesses(vec![AccessKind::Read]);
+    }
+    let written = is_write_context(tokens, start, end);
+    if subscripted && written {
+        return MemberUse::Accesses(vec![AccessKind::WriteThrough]);
+    }
+    let own = if written {
+        AccessKind::Write
+    } else {
+        AccessKind::Read
+    };
+    // `*p->f++ = 1`: the operator belongs to the member, the write does not.
+    let stepped = matches!(
+        (next(end), next(end + 1)),
+        (Some("+"), Some("+")) | (Some("-"), Some("-"))
+    );
+    let end = if stepped { end + 2 } else { end };
+    let through = written_through(tokens, start, end);
+    let mut kinds = Vec::new();
+    if own == AccessKind::Write || !through {
+        kinds.push(own);
+    }
+    if through {
+        kinds.push(AccessKind::WriteThrough);
+    }
+    MemberUse::Accesses(kinds)
+}
+
+fn selected_member_at(tokens: &[Token], at: usize) -> bool {
+    at < tokens.len() && selected_member(tokens, at).is_some()
+}
+
+/// Whether the value of `start..end`, or a sum it stands in, is dereferenced
+/// and written: `*v = 1`, `*(v + 1) = 1`, `((char *) v)[0] = 1`.
+fn written_through(tokens: &[Token], start: usize, end: usize) -> bool {
+    let (mut start, mut end, mut dereferenced) = (start, end, false);
+    loop {
+        start = before_casts(tokens, start);
+        while is_dereferenced(tokens, start) {
+            dereferenced = true;
+            start = before_casts(tokens, start - 1);
+        }
+        if dereferenced && is_write_context(tokens, start, end) {
+            return true;
+        }
+        let (Around::Group(open, close) | Around::Unclear(open, close)) =
+            around(tokens, start, end)
+        else {
+            return false;
+        };
+        start = open;
+        end = after_subscripts(tokens, close + 1);
+        dereferenced |= end != close + 1;
+        if dereferenced && is_write_context(tokens, start, end) {
+            return true;
+        }
+    }
+}
+
+/// The use of an address: `sign` is the `&`, `end` follows its operand.
+fn address_use(tokens: &[Token], sign: usize, end: usize, subscripted: bool) -> MemberUse {
+    let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
+    let (mut start, mut end, mut cast) = (sign, end, false);
+    loop {
+        let uncast = before_casts(tokens, start);
+        cast |= uncast != start;
+        start = uncast;
+        if is_dereferenced(tokens, start) {
+            // `*&p->f` is the member; an element or a cast of it is a part.
+            let mut place = (start - 1, end);
+            while let Around::Group(open, close) = around(tokens, place.0, place.1)
+                && open + 1 == place.0
+                && close == place.1
+            {
+                place = (open, close + 1);
+            }
+            let written = is_write_context(tokens, place.0, place.1)
+                || written_through(tokens, place.0, place.1);
+            let whole = !subscripted && !cast;
+            return MemberUse::Accesses(vec![match (written, whole) {
+                (true, true) if is_write_context(tokens, place.0, place.1) => AccessKind::Write,
+                (true, _) => AccessKind::WriteThrough,
+                (false, _) => AccessKind::Read,
+            }]);
+        }
+        if is_comparison(tokens, start, end) {
+            // `&p->a[i]` may read a pointer `a`.
+            return if subscripted {
+                MemberUse::Unread(UnreadCause::KeptAddress)
+            } else {
+                MemberUse::Accesses(Vec::new())
+            };
+        }
+        let first = matches!(
+            start.checked_sub(1).map(|at| tokens[at].text.as_str()),
+            Some("(" | ",")
+        );
+        let whole = first && matches!(next(end), Some(")" | ","));
+        match around(tokens, start, end) {
+            Around::Call if whole => return MemberUse::Accesses(vec![AccessKind::AddressPassed]),
+            Around::Unevaluated => return MemberUse::Accesses(Vec::new()),
+            Around::Group(open, close) if open + 1 == start && close == end => {
+                (start, end) = (open, close + 1);
+                // `(&p->f)[0] = 1` and `(&p->in)->f`, whose step is recorded.
+                let element = after_subscripts(tokens, end);
+                if element != end {
+                    return MemberUse::Accesses(vec![
+                        if is_write_context(tokens, start, element) {
+                            AccessKind::WriteThrough
+                        } else {
+                            AccessKind::Read
+                        },
+                    ]);
+                }
+                if selected_member_at(tokens, end) {
+                    return MemberUse::Accesses(Vec::new());
+                }
+            }
+            _ => return MemberUse::Unread(UnreadCause::KeptAddress),
+        }
+    }
+}
+
+/// Whether `start..end` is a whole operand of `==` or `!=`.
+fn is_comparison(tokens: &[Token], start: usize, end: usize) -> bool {
+    let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
+    let before = start >= 2
+        && tokens[start - 1].text == "="
+        && matches!(tokens[start - 2].text.as_str(), "=" | "!");
+    let after = matches!((next(end), next(end + 1)), (Some("=" | "!"), Some("=")));
+    let ends = matches!(
+        next(end),
+        None | Some(")" | "," | ";" | "?" | ":" | "&" | "|")
+    );
+    let begins = start.checked_sub(1).is_none_or(|at| {
+        matches!(
+            tokens[at].text.as_str(),
+            "(" | "," | "&" | "|" | "?" | ":" | "=" | "!" | "return"
+        )
+    });
+    before && ends || after && begins
+}
+
+/// Whether the operand at `start` is `&name->a.b` in a comparison: it reads
+/// no member.
+fn only_compared(tokens: &[Token], start: usize) -> bool {
+    if address_taken(tokens, start) != Some(true) || !is_ident(&tokens[start].text) {
+        return false;
+    }
+    let Some((_, mut end)) = tokens
+        .get(start + 1)
+        .and_then(|_| selected_member(tokens, start + 1))
+    else {
+        return false;
+    };
+    while tokens.get(end).is_some_and(|t| t.text == ".")
+        && let Some((_, after)) = selected_member(tokens, end)
+    {
+        end = after;
+    }
+    !selected_member_at(tokens, end)
+        && !matches!(tokens.get(end).map(|t| t.text.as_str()), Some("[" | "("))
+        && address_use(tokens, start - 1, end, false) == MemberUse::Accesses(Vec::new())
 }
 
 /// The member and the index after it when a selection stands at `at`.
@@ -1471,18 +1968,6 @@ fn base_start(tokens: &[Token], end: usize) -> Option<usize> {
     }
 }
 
-/// Whether a unary `&` stands before `start`; `a & b` and `a && b` read `b`.
-fn is_address_operand(tokens: &[Token], start: usize) -> bool {
-    start >= 1
-        && tokens[start - 1].text == "&"
-        && start.checked_sub(2).is_none_or(|before| {
-            let text = tokens[before].text.as_str();
-            matches!(text, "return" | "case" | "else")
-                || !(matches!(text, ")" | "]" | "&")
-                    || text.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
-        })
-}
-
 fn is_write_context(tokens: &[Token], start: usize, after: usize) -> bool {
     // Prefix `++` / `--`
     if start >= 2
@@ -1495,9 +1980,11 @@ fn is_write_context(tokens: &[Token], start: usize, after: usize) -> bool {
         return false;
     };
     let next2 = tokens.get(after + 1).map(|t| t.text.as_str());
+    let shifted = tokens.get(after + 2).is_some_and(|t| t.text == "=");
     match (next, next2) {
-        ("=", Some("=")) => false, // `==`
-        ("=", _) => true,          // `=`
+        ("<", Some("<")) | (">", Some(">")) => shifted, // `<<=`, `>>=`
+        ("=", Some("=")) => false,                      // `==`
+        ("=", _) => true,                               // `=`
         ("+", Some("+")) | ("-", Some("-")) => true,
         ("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^", Some("=")) => true,
         _ => false,
@@ -2386,8 +2873,9 @@ contract {
             ("own->next->count = 1;", ParallelVerdict::Safe),
             ("((struct job *) own)->count = 1;", ParallelVerdict::Safe),
             ("kept[1].count = 1;", ParallelVerdict::Safe),
-            // An address and a designator read nothing.
-            ("work(&ctx[0].count);", ParallelVerdict::Safe),
+            // The callee may use the address (card PARALLEL-RACE-UNREAD-PLAIN-USES).
+            ("work(&ctx[0].count);", ParallelVerdict::Unknown),
+            // A designator reads nothing.
             ("struct job j = { .count = 1 };", ParallelVerdict::Safe),
         ] {
             assert_eq!(verdict(worker), expected, "{worker}");
@@ -2417,6 +2905,143 @@ contract {
                 expected,
                 "{member}"
             );
+        }
+    }
+
+    const GUARDED_JOB: &str = r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+    quant #parallel guarded_by #ctx.buf, #ctx.lock;
+    quant #parallel immutable #ctx.limit;
+};
+"#;
+
+    /// The verdict of a worker with `body` beside a spawner that runs `master`
+    /// between the spawn and the join.
+    fn job_verdict(contracts: &ParallelContractTable, body: &str, master: &str) -> ParallelVerdict {
+        let source = format!(
+            "void *worker_fn(void *arg) {{ struct job *ctx = arg; {body} return 0; }} \
+             int run_master(struct job *ctx) {{ pthread_t tid; \
+             pthread_create(&tid, 0, worker_fn, ctx); {master} pthread_join(tid, 0); \
+             flb_free(ctx); return 0; }}"
+        );
+        analyze_c_units_parallel(&[("job.c".into(), source)], contracts).verdict
+    }
+
+    /// Card PARALLEL-RACE-UNREAD-PLAIN-USES: every use of a guarded member
+    /// without its lock, and the same use under it. At the base the uses
+    /// marked `silent` left the unlocked worker `Safe`.
+    #[test]
+    fn every_use_of_a_shared_member_is_recorded() {
+        use ParallelVerdict::{Safe, Unknown, Unsafe};
+        let contracts = contracts_with_worker(GUARDED_JOB);
+        for (body, free, held) in [
+            ("ctx->count = 1;", Unsafe, Safe),
+            ("ctx->count <<= 1;", Unsafe, Safe),
+            // A second operand of `&&` or `&`: silent.
+            ("if (y && ctx->count) { work(); }", Unsafe, Safe),
+            ("x = y & ctx->count;", Unsafe, Safe),
+            ("x = f(y) & ctx->count;", Unsafe, Safe),
+            ("x = a[0] && ctx->count;", Unsafe, Safe),
+            ("x = 3 & ctx->count;", Unsafe, Safe),
+            // The elements and the pointee: a write was silent or a read.
+            ("ctx->buf[0] = 1;", Unsafe, Safe),
+            ("ctx->buf[ctx->count] = 1;", Unsafe, Safe),
+            ("*ctx->buf = 1;", Unsafe, Safe),
+            ("*(ctx->buf + 1) = 1;", Unsafe, Safe),
+            ("x = ctx->buf[0];", Unsafe, Safe),
+            // An address dereferenced where it stands: silent.
+            ("*(&ctx->count) = 1;", Unsafe, Safe),
+            ("*&ctx->count = 1;", Unsafe, Safe),
+            ("(*&ctx->count)++;", Unsafe, Safe),
+            ("x = *&ctx->count;", Unsafe, Safe),
+            ("*(char *) &ctx->count = 1;", Unsafe, Safe),
+            ("(&ctx->count)[0] = 1;", Unsafe, Safe),
+            // A kept address: silent. The lock does not cover later uses.
+            ("int *u = &ctx->count; *u = 1;", Unknown, Unknown),
+            ("int *u; u = &ctx->count;", Unknown, Unknown),
+            ("int *u = (int *) &ctx->count;", Unknown, Unknown),
+            ("int *u = c ? &ctx->count : 0;", Unknown, Unknown),
+            ("int *u = &ctx->buf[1];", Unknown, Unknown),
+            ("int *u = &ctx->count + 1;", Unknown, Unknown),
+            ("return &ctx->count;", Unknown, Unknown),
+            ("work(&ctx->count + 1);", Unknown, Unknown),
+            ("int *u[1] = { &ctx->count };", Unknown, Unknown),
+            // `(size)` is a cast of an address or a value.
+            ("x = (size) & ctx->count;", Unknown, Unknown),
+            // An address a callee takes: silent.
+            ("work(&ctx->count);", Unknown, Safe),
+            ("work(1, (void *) &ctx->count);", Unknown, Safe),
+            ("work(&ctx->buf[1]);", Unknown, Safe),
+            // The arguments of modelled calls that have no role: silent.
+            ("flb_pipe_w(ch, &x, ctx->count);", Unsafe, Safe),
+            ("flb_pipe_w(ch, &ctx->count, sizeof(int));", Unknown, Safe),
+            ("flb_free(ctx->buf);", Unsafe, Safe),
+            // No access of the member.
+            ("x = sizeof(&ctx->count);", Safe, Safe),
+            ("if (p == &ctx->count) { work(); }", Safe, Safe),
+            ("if (&ctx->count != p) { work(); }", Safe, Safe),
+            ("flb_pipe_w(ch, &x, sizeof(ctx->count));", Safe, Safe),
+            ("flb_pipe_w(ch, &x, sizeof(*&ctx->count));", Safe, Safe),
+            (
+                "flb_pipe_w(ch, &x, sizeof(int) * ctx->count);",
+                Unsafe,
+                Safe,
+            ),
+        ] {
+            assert_eq!(job_verdict(&contracts, body, ""), free, "{body}");
+            let locked =
+                format!("pthread_mutex_lock(&ctx->lock); {body} pthread_mutex_unlock(&ctx->lock);");
+            assert_eq!(job_verdict(&contracts, &locked, ""), held, "held: {body}");
+        }
+    }
+
+    /// The same uses of an immutable member and of one no discipline names.
+    #[test]
+    fn an_indirect_write_of_an_immutable_or_undeclared_member_is_unknown() {
+        use ParallelVerdict::{Safe, Unknown, Unsafe};
+        let contracts = contracts_with_worker(GUARDED_JOB);
+        for (body, expected) in [
+            ("x = y && ctx->limit;", Safe),
+            ("x = ctx->limit[0];", Safe),
+            ("*&ctx->limit = 1;", Unsafe),
+            ("ctx->limit[0] = 1;", Unknown),
+            ("work(&ctx->limit);", Unknown),
+            ("int *u = &ctx->limit;", Unknown),
+            ("x = y && ctx->plain;", Safe),
+            ("ctx->plain = 1;", Safe),
+            ("ctx->plain[0] = 1;", Unknown),
+            ("work(&ctx->plain);", Unknown),
+            ("int *u = &ctx->plain;", Unknown),
+            // Objects of the worker's own.
+            ("own->count = 1; own->buf[0] = 1; work(&own->count);", Safe),
+            ("int *u = &own->count; *u = 1;", Safe),
+        ] {
+            assert_eq!(job_verdict(&contracts, body, ""), expected, "{body}");
+        }
+        for (body, master, expected) in [
+            ("ctx->plain[0] = 1;", "x = ctx->plain;", Unknown),
+            ("x = ctx->plain;", "ctx->plain[0] = 1;", Unknown),
+            ("ctx->plain[0] = 1;", "ctx->plain = 0;", Unsafe),
+            ("x = ctx->plain;", "work(&ctx->plain);", Unknown),
+            ("x = ctx->plain;", "int *u = &ctx->plain;", Unknown),
+            ("x = ctx->plain;", "x = y && ctx->plain;", Safe),
+            ("ctx->plain = 1;", "x = y && ctx->plain;", Unsafe),
+            // The worker is joined.
+            (
+                "x = ctx->plain;",
+                "pthread_join(tid, 0); int *u = &ctx->plain; *u = 1;",
+                Safe,
+            ),
+        ] {
+            let found = job_verdict(&contracts, body, master);
+            assert_eq!(found, expected, "{body} | {master}");
         }
     }
 
@@ -2467,7 +3092,28 @@ contract {
 
     #[test]
     fn the_shared_unread_access_vectors_hold() {
-        use qcore_core::parallel_race::{UnreadPosition, unread_refuses};
+        use crate::decision_vectors::VectorRow;
+        use qcore_core::parallel_race::{
+            UnreadPosition, confined_verdict, conflict_verdict, guarded_verdict, immutable_verdict,
+            uncovered_verdict, unread_refuses,
+        };
+        fn used(row: &VectorRow, name: &str) -> AccessKind {
+            match row.str(name) {
+                "read" => AccessKind::Read,
+                "write" => AccessKind::Write,
+                "writeThrough" => AccessKind::WriteThrough,
+                "addressPassed" => AccessKind::AddressPassed,
+                other => panic!("unknown use `{other}`"),
+            }
+        }
+        fn expected(row: &VectorRow) -> ParallelVerdict {
+            match row.expected_str() {
+                "Safe" => ParallelVerdict::Safe,
+                "Unknown" => ParallelVerdict::Unknown,
+                "Unsafe" => ParallelVerdict::Unsafe,
+                other => panic!("unknown verdict `{other}`"),
+            }
+        }
         let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
             "../tests/vectors/parallel_unread_access.vectors.json"
         ));
@@ -2484,7 +3130,38 @@ contract {
                 };
                 unread_refuses(position, row.bool("shared"), row.bool("live"))
             },
-            crate::decision_vectors::VectorRow::expected_bool,
+            VectorRow::expected_bool,
+        );
+        harness.assert_table(
+            "guarded",
+            |row| guarded_verdict(used(row, "use"), row.bool("held")),
+            expected,
+        );
+        harness.assert_table(
+            "immutable",
+            |row| immutable_verdict(used(row, "use")),
+            expected,
+        );
+        harness.assert_table(
+            "confined",
+            |row| confined_verdict(used(row, "use")),
+            expected,
+        );
+        harness.assert_table(
+            "uncovered",
+            |row| uncovered_verdict(used(row, "use"), row.bool("some_lock")),
+            expected,
+        );
+        harness.assert_table(
+            "conflict",
+            |row| {
+                conflict_verdict(
+                    used(row, "first"),
+                    used(row, "second"),
+                    row.bool("synchronized"),
+                )
+            },
+            expected,
         );
         harness.finish();
     }

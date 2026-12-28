@@ -174,6 +174,583 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberUse",
+          "name": "use"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "held"
+        }
+      ],
+      "lean_fn": "guardedVerdict",
+      "lean_output_type": "Verdict",
+      "name": "guarded",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "Safe",
+          "id": "read_held",
+          "input": {
+            "held": true,
+            "use": "read"
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "read_free",
+          "input": {
+            "held": false,
+            "use": "read"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "write_held",
+          "input": {
+            "held": true,
+            "use": "write"
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "write_free",
+          "input": {
+            "held": false,
+            "use": "write"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "writeThrough_held",
+          "input": {
+            "held": true,
+            "use": "writeThrough"
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "writeThrough_free",
+          "input": {
+            "held": false,
+            "use": "writeThrough"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "addressPassed_held",
+          "input": {
+            "held": true,
+            "use": "addressPassed"
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "addressPassed_free",
+          "input": {
+            "held": false,
+            "use": "addressPassed"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberUse",
+          "name": "use"
+        }
+      ],
+      "lean_fn": "immutableVerdict",
+      "lean_output_type": "Verdict",
+      "name": "immutable",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "Safe",
+          "id": "immutable_read",
+          "input": {
+            "use": "read"
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "immutable_write",
+          "input": {
+            "use": "write"
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "immutable_writeThrough",
+          "input": {
+            "use": "writeThrough"
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "immutable_addressPassed",
+          "input": {
+            "use": "addressPassed"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberUse",
+          "name": "use"
+        }
+      ],
+      "lean_fn": "confinedVerdict",
+      "lean_output_type": "Verdict",
+      "name": "confined",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "Unsafe",
+          "id": "confined_read",
+          "input": {
+            "use": "read"
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "confined_write",
+          "input": {
+            "use": "write"
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "confined_writeThrough",
+          "input": {
+            "use": "writeThrough"
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "confined_addressPassed",
+          "input": {
+            "use": "addressPassed"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberUse",
+          "name": "use"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "some_lock"
+        }
+      ],
+      "lean_fn": "uncoveredVerdict",
+      "lean_output_type": "Verdict",
+      "name": "uncovered",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "Safe",
+          "id": "uncovered_read_locked",
+          "input": {
+            "some_lock": true,
+            "use": "read"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "uncovered_read_free",
+          "input": {
+            "some_lock": false,
+            "use": "read"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "uncovered_write_locked",
+          "input": {
+            "some_lock": true,
+            "use": "write"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "uncovered_write_free",
+          "input": {
+            "some_lock": false,
+            "use": "write"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "uncovered_writeThrough_locked",
+          "input": {
+            "some_lock": true,
+            "use": "writeThrough"
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "uncovered_writeThrough_free",
+          "input": {
+            "some_lock": false,
+            "use": "writeThrough"
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "uncovered_addressPassed_locked",
+          "input": {
+            "some_lock": true,
+            "use": "addressPassed"
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "uncovered_addressPassed_free",
+          "input": {
+            "some_lock": false,
+            "use": "addressPassed"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 32,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberUse",
+          "name": "first"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberUse",
+          "name": "second"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "synchronized"
+        }
+      ],
+      "lean_fn": "conflictVerdict",
+      "lean_output_type": "Verdict",
+      "name": "conflict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "Safe",
+          "id": "read_read_ordered",
+          "input": {
+            "first": "read",
+            "second": "read",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "read_read_free",
+          "input": {
+            "first": "read",
+            "second": "read",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "read_write_ordered",
+          "input": {
+            "first": "read",
+            "second": "write",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "read_write_free",
+          "input": {
+            "first": "read",
+            "second": "write",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "read_writeThrough_ordered",
+          "input": {
+            "first": "read",
+            "second": "writeThrough",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "read_writeThrough_free",
+          "input": {
+            "first": "read",
+            "second": "writeThrough",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "read_addressPassed_ordered",
+          "input": {
+            "first": "read",
+            "second": "addressPassed",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "read_addressPassed_free",
+          "input": {
+            "first": "read",
+            "second": "addressPassed",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "write_read_ordered",
+          "input": {
+            "first": "write",
+            "second": "read",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "write_read_free",
+          "input": {
+            "first": "write",
+            "second": "read",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "write_write_ordered",
+          "input": {
+            "first": "write",
+            "second": "write",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "write_write_free",
+          "input": {
+            "first": "write",
+            "second": "write",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "write_writeThrough_ordered",
+          "input": {
+            "first": "write",
+            "second": "writeThrough",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "write_writeThrough_free",
+          "input": {
+            "first": "write",
+            "second": "writeThrough",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "write_addressPassed_ordered",
+          "input": {
+            "first": "write",
+            "second": "addressPassed",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "write_addressPassed_free",
+          "input": {
+            "first": "write",
+            "second": "addressPassed",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "writeThrough_read_ordered",
+          "input": {
+            "first": "writeThrough",
+            "second": "read",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "writeThrough_read_free",
+          "input": {
+            "first": "writeThrough",
+            "second": "read",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "writeThrough_write_ordered",
+          "input": {
+            "first": "writeThrough",
+            "second": "write",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unsafe",
+          "id": "writeThrough_write_free",
+          "input": {
+            "first": "writeThrough",
+            "second": "write",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "writeThrough_writeThrough_ordered",
+          "input": {
+            "first": "writeThrough",
+            "second": "writeThrough",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "writeThrough_writeThrough_free",
+          "input": {
+            "first": "writeThrough",
+            "second": "writeThrough",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "writeThrough_addressPassed_ordered",
+          "input": {
+            "first": "writeThrough",
+            "second": "addressPassed",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "writeThrough_addressPassed_free",
+          "input": {
+            "first": "writeThrough",
+            "second": "addressPassed",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "addressPassed_read_ordered",
+          "input": {
+            "first": "addressPassed",
+            "second": "read",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "addressPassed_read_free",
+          "input": {
+            "first": "addressPassed",
+            "second": "read",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "addressPassed_write_ordered",
+          "input": {
+            "first": "addressPassed",
+            "second": "write",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "addressPassed_write_free",
+          "input": {
+            "first": "addressPassed",
+            "second": "write",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "addressPassed_writeThrough_ordered",
+          "input": {
+            "first": "addressPassed",
+            "second": "writeThrough",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "addressPassed_writeThrough_free",
+          "input": {
+            "first": "addressPassed",
+            "second": "writeThrough",
+            "synchronized": false
+          }
+        },
+        {
+          "expected": "Safe",
+          "id": "addressPassed_addressPassed_ordered",
+          "input": {
+            "first": "addressPassed",
+            "second": "addressPassed",
+            "synchronized": true
+          }
+        },
+        {
+          "expected": "Unknown",
+          "id": "addressPassed_addressPassed_free",
+          "input": {
+            "first": "addressPassed",
+            "second": "addressPassed",
+            "synchronized": false
+          }
+        }
+      ]
     }
   ]
 }

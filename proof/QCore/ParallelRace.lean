@@ -409,4 +409,116 @@ theorem an_unread_access_keeps_unsafe (position : UnreadPosition) (shared live :
     applyUnmodeled (unreadRefuses position shared live) .Unsafe = .Unsafe := by
   cases position <;> cases shared <;> cases live <;> rfl
 
+/-! ## What a use does to a shared member
+
+Card **PARALLEL-RACE-UNREAD-PLAIN-USES**. `p->buf[i] = v` writes the member when
+it is an array and only reads it when it is a pointer; `f(&p->count)` may do
+either or nothing. The extractor does not read the member's type or the callee,
+so `extra` stands for what it does not know. Rust
+`qcore_core::parallel_race::{guarded_verdict, immutable_verdict,
+confined_verdict, uncovered_verdict, conflict_verdict}`, shared vectors
+`tests/vectors/parallel_unread_access.vectors.json`. That a token sequence is
+given the right use, and that a callee keeps no address, are review premises
+(trust boundary 28). -/
+
+inductive MemberUse where
+  | read
+  | write
+  | writeThrough
+  | addressPassed
+  deriving DecidableEq, Repr
+
+namespace MemberUse
+
+/-- Whether the use writes the member, under what is not known. -/
+def writes : MemberUse → Bool → Bool
+  | .read, _ => false
+  | .write, _ => true
+  | .writeThrough, extra => extra
+  | .addressPassed, extra => extra
+
+/-- Whether the use touches the member at all. -/
+def touches : MemberUse → Bool → Bool
+  | .addressPassed, extra => extra
+  | _, _ => true
+
+/-- What the use does under every reading. -/
+def proved : MemberUse → Option MemberUse
+  | .read => some .read
+  | .write => some .write
+  | .writeThrough => some .read
+  | .addressPassed => none
+
+def mayWrite : MemberUse → Bool
+  | .read => false
+  | _ => true
+
+def isIndirect : MemberUse → Bool
+  | .writeThrough => true
+  | .addressPassed => true
+  | _ => false
+
+end MemberUse
+
+def guardedVerdict (use : MemberUse) (held : Bool) : Verdict :=
+  if held then .Safe else if use.proved.isSome then .Unsafe else .Unknown
+
+def immutableVerdict : MemberUse → Verdict
+  | .read => .Safe
+  | .write => .Unsafe
+  | _ => .Unknown
+
+def confinedVerdict (use : MemberUse) : Verdict :=
+  if use.proved.isSome then .Unsafe else .Unknown
+
+def uncoveredVerdict (use : MemberUse) (someLock : Bool) : Verdict :=
+  if use.isIndirect && !someLock then .Unknown else .Safe
+
+def conflictVerdict (first second : MemberUse) (synchronized : Bool) : Verdict :=
+  if synchronized then .Safe
+  else if (first.proved.any fun a => second.proved.any fun b => a.mayWrite || b.mayWrite) then
+    .Unsafe
+  else if first.mayWrite || second.mayWrite then .Unknown
+  else .Safe
+
+/-- Two unordered uses of one member race: both touch it and one writes. -/
+def usesRace (a : MemberUse) (x : Bool) (b : MemberUse) (y : Bool) : Bool :=
+  a.touches x && b.touches y && (a.writes x || b.writes y)
+
+/-- `Safe` without synchronisation: no race, whatever is not known. -/
+theorem a_safe_conflict_never_races (a b : MemberUse)
+    (h : conflictVerdict a b false = .Safe) (x y : Bool) : usesRace a x b y = false := by
+  cases a <;> cases b <;> cases x <;> cases y <;> revert h <;> decide
+
+/-- `Unsafe`: a race, whatever is not known. -/
+theorem an_unsafe_conflict_always_races (a b : MemberUse) (s : Bool)
+    (h : conflictVerdict a b s = .Unsafe) (x y : Bool) : usesRace a x b y = true := by
+  cases a <;> cases b <;> cases s <;> cases x <;> cases y <;> revert h <;> decide
+
+theorem a_safe_immutable_use_never_writes (a : MemberUse)
+    (h : immutableVerdict a = .Safe) (x : Bool) : a.writes x = false := by
+  cases a <;> cases x <;> revert h <;> decide
+
+theorem an_unsafe_immutable_use_always_writes (a : MemberUse)
+    (h : immutableVerdict a = .Unsafe) (x : Bool) : a.writes x = true := by
+  cases a <;> cases x <;> revert h <;> decide
+
+/-- A guarded member is `Safe` only under its lock. -/
+theorem a_guarded_use_without_the_lock_is_never_safe (a : MemberUse) :
+    guardedVerdict a false ≠ .Safe := by
+  cases a <;> decide
+
+theorem an_unsafe_guarded_use_always_touches (a : MemberUse) (held : Bool)
+    (h : guardedVerdict a held = .Unsafe) (x : Bool) : held = false ∧ a.touches x = true := by
+  cases a <;> cases held <;> cases x <;> revert h <;> decide
+
+theorem a_confined_use_is_never_safe (a : MemberUse) : confinedVerdict a ≠ .Safe := by
+  cases a <;> decide
+
+/-- An uncovered use that holds no lock is `Safe` only when it is exactly the
+    read or write it is recorded as. -/
+theorem a_safe_uncovered_use_is_direct (a : MemberUse)
+    (h : uncoveredVerdict a false = .Safe) : a.proved = some a := by
+  cases a <;> revert h <;> decide
+
 end QCore.ParallelRace
