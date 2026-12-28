@@ -157,6 +157,7 @@ pub struct SignalCallSite {
 pub struct UnreadAccess {
     pub line: usize,
     pub field: String,
+    pub kind: AccessKind,
     /// The base names a shared root, or holds a call whose result may be one.
     pub may_be_shared: bool,
     /// The declared types of the variables and casts in the base; empty when
@@ -191,6 +192,19 @@ pub const fn unread_refuses(
         UnreadPosition::Helper { checked } => may_be_shared && checked,
         UnreadPosition::Master => after_spawn_before_join,
     }
+}
+
+/// Whether a read-only unread access to an unguarded field with zero writers
+/// across all analyzed units is exempt from refusal
+/// (`QCore.ParallelRace.unreadReadOnlyExempt`): two concurrent reads with no
+/// writer and no `guarded_by` discipline cannot data-race.
+#[must_use]
+pub const fn unread_read_only_field_exempt(
+    is_write: bool,
+    guarded_by_discipline: bool,
+    field_has_any_writer: bool,
+) -> bool {
+    !is_write && !guarded_by_discipline && !field_has_any_writer
 }
 
 /// One refusal for the unread accesses of a function that `refuses` selects.
@@ -679,7 +693,35 @@ pub fn check_parallel_program(
             .flat_map(|entry| &entry.shared_param_types)
             .collect();
         let several = entries.iter().any(|entry| entry_multi.contains(entry));
+        let written_fields: BTreeSet<&str> = summaries
+            .values()
+            .flat_map(|s| {
+                s.accesses
+                    .iter()
+                    .filter(|a| a.kind == AccessKind::Write)
+                    .map(|a| a.field.as_str())
+                    .chain(
+                        s.unread_accesses
+                            .iter()
+                            .filter(|u| u.kind == AccessKind::Write)
+                            .map(|u| u.field.as_str()),
+                    )
+            })
+            .collect();
         let unread = unread_diagnostic(summary, |unread| {
+            let guarded_by_discipline = active.iter().any(|discipline| {
+                matches!(
+                    discipline,
+                    ParallelDiscipline::GuardedBy { field, .. } if *field == unread.field
+                )
+            });
+            if unread_read_only_field_exempt(
+                unread.kind == AccessKind::Write,
+                guarded_by_discipline,
+                written_fields.contains(unread.field.as_str()),
+            ) {
+                return false;
+            }
             let position = if is_worker_entry {
                 UnreadPosition::WorkerEntry
             } else {
@@ -803,7 +845,29 @@ pub fn check_parallel_program(
             });
         }
 
+        let master_written_fields: BTreeSet<&str> = summaries
+            .values()
+            .flat_map(|s| {
+                s.accesses
+                    .iter()
+                    .filter(|a| a.kind == AccessKind::Write)
+                    .map(|a| a.field.as_str())
+                    .chain(
+                        s.unread_accesses
+                            .iter()
+                            .filter(|u| u.kind == AccessKind::Write)
+                            .map(|u| u.field.as_str()),
+                    )
+            })
+            .collect();
         if let Some(diagnostic) = unread_diagnostic(summary, |unread| {
+            if unread_read_only_field_exempt(
+                unread.kind == AccessKind::Write,
+                false,
+                master_written_fields.contains(unread.field.as_str()),
+            ) {
+                return false;
+            }
             unread_refuses(
                 UnreadPosition::Master,
                 unread.may_be_shared,
