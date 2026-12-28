@@ -1507,6 +1507,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [o00-chunk-backend-constructors](o00-chunk-backend-constructors/README.md) | O00-CHUNK-BACKEND-CONSTRUCTORS |
+
 | [obs-reordering-spawn-record](obs-reordering-spawn-record/README.md) | OBS-REORDERING-SPAWN-RECORD: a worker's line may precede its creation record |
 
 | [onigmo-provider-plugin](archive/contracts-and-premises/onigmo-provider-plugin/README.md) | ONIGMO-PROVIDER-PLUGIN: Onigmo's regex contracts on the user-contract SDK |

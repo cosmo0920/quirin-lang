@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "O00-CHUNK-BACKEND-CONSTRUCTORS",
+ "base": "6db2669db",
+ "measured_tip": "TIP",
+ "increment_paragraph": "**O00-CHUNK-BACKEND-CONSTRUCTORS** (2026-12-28; base `6db2669db`, first slice of one follow-up; [report](../../reports/o00-chunk-backend-constructors/README.md)). `cio_file_open` is declared against Fluent Bit `1a9b0d532`. It stores the new object in `ch->backend` before it can fail, and four failure arms free that object and leave the member dangling. v1 has no clause for that, so the declaration states it in review markers and every call is held: no caller becomes `Safe` by it. Two controls are `Safe` with the same clauses unheld and not `Safe` with the production text. O00's R16 is now modeled and R18 assumed (16 assumed, 8 checked, 4 modeled, 10 not modeled); R15, R17 and blocker B04 stay open. No verdict moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "O00-CHUNK-BACKEND-CONSTRUCTORS",
+   "operation": "amend",
+   "source": "docs/reports/o00-chunk-backend-constructors/README.md",
+   "text": "First slice done: cio_file_open is declared (chunkio/cio_file.qv, pinned at Fluent Bit 1a9b0d532) and held for review, because it stores its object in ch->backend before four failure arms that free the object; cio_memfs_open was declared by card Z7. R16 is modeled, R18 assumed. OPEN: (1) B04 and R16: a resource-v1 clause for a member of a parameter that holds the non-null result and is invalid after a NULL result, with its gateway rule, Lean parity and a check that the caller does not read the member after NULL or release the object twice; then rewrite the held clauses (the marker is must-be-rewritten-before-acceptance) and state resource_callback_member_invoked for cio_options.log_cb, which cannot stand beside a marker. (2) R15, measured with every clause in force: in cio_chunk_open `backend` is unresolved at `if (!backend)` because two constructors assign it (it resolves when one does), `ch->name` and `ch->backend` are refused as indirect accesses after ch is linked into st->chunks, and the _state_head links and `return ch` refuse on `ch`. (3) R17: the hand-off of `path` into cf->path in cio_file_open's body, refused on `path`. DISCHARGE: each of the three soundly, then re-run o00_premise_recensus."
+  }
+ ]
+}

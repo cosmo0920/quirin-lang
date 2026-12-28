@@ -814,7 +814,7 @@
     "blocker": null
    },
    "class": "assumed",
-   "basis": "cio_memfs_open is declared (chunkio/cio_memfs.qv, card Z7, before this census; the census's premise sets did not load it), and with it the memory-backend call at line 174 is admitted. What the constructor returns is a trusted declaration; the selection by `st->type` is read from the constructor's own two arms.",
+   "basis": "cio_memfs_open is declared (chunkio/cio_memfs.qv, card Z7, 2026-12-26, after CONF-20 measured), and with it the memory-backend call at line 174 is admitted. What the constructor returns is a trusted declaration; the selection by `st->type` is read from the constructor's own two arms.",
    "evidence": [
     {
      "kind": "declaration",
