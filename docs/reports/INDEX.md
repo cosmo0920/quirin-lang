@@ -397,6 +397,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-lifetime-source-shapes](conf-lifetime-source-shapes/README.md) | CONF-LIFETIME-SOURCE-SHAPES: payload writes on the generation-liveness checker |
 
+| [conf-nested-workers-closure-spawn](conf-nested-workers-closure-spawn/README.md) | CONF-NESTED-WORKERS-CLOSURE-SPAWN: a leaf closure spawned by a nested worker |
+
 | [conf-nested-workers-stack-cells](conf-nested-workers-stack-cells/README.md) | CONF-NESTED-WORKERS-STACK-CELLS: stack cells in nested workers |
 
 | [conf-nested-workers-std-io](conf-nested-workers-std-io/README.md) | CONF-NESTED-WORKERS-STD-IO: lines written by nested workers |

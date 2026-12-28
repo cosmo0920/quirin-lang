@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-NESTED-WORKERS-CLOSURE-SPAWN",
+  "base": "6db2669db",
+  "measured_tip": "3f85cab40",
+  "increment_paragraph": "**CONF-NESTED-WORKERS-CLOSURE-SPAWN** (base `6db2669db`; [report](../../reports/conf-nested-workers-closure-spawn/README.md)). A named nested worker may now spawn a leaf closure, on the scoped-task route (`ScopedNestedTasksV1`) and on the composed std-io route. The discovery of a closure's parameter types already lowered every named function that spawns one; only a refusal stood after it. One rule remains, `spawned_worker_may_spawn`: a spawned worker may spawn on a route that admits nested workers, and only as a named worker, so one pass decides every admitted closure (`QCore.NestedClosureSpawn.leafClosuresAreDecidedInOnePass`). Five programs, over scalars, Buffers, records, stack cells and a fault at the deepest spawn, emit the same C as their hand-written twins and run byte-identical to their references, plain and sanitized. A closure that itself spawns stays refused at `Q600`, and a closure whose site is never lowered refuses its module. No pinned verdict, digest, lock or CT stage moves.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONF-NESTED-WORKERS-CLOSURE-SPAWN",
+      "operation": "retire",
+      "source": "docs/reports/conf-nested-workers-closure-spawn/README.md",
+      "why": "DISCHARGED (CONF-NESTED-WORKERS-CLOSURE-SPAWN, base 6db2669db). source_tasks.rs no longer refuses a leaf closure spawned by a named nested worker; its parameters are decided at that site. compiler/tests/nested_task_workers/closures.rs: SITES, BUFFERS, RECORDS, CELLS and DEEP_FAULT emit the C of their hand-written twins and run natively byte-identical to their reference, plain, under UBSan, ASan with UBSan and ThreadSanitizer, with nested children started late and with every nested creation failing. Controls: a_closure_whose_site_is_never_lowered_is_refused and a_closure_that_spawns_stays_refused_inside_a_nested_worker (Q600). Lean: QCore.NestedClosureSpawn (AuditNestedClosureSpawn.lean), bound by the 64 rows of nested_closure_spawn.vectors.json. A closure that itself spawns stays with CONF-NESTED-WORKERS-SURFACE."
+    }
+  ]
+}

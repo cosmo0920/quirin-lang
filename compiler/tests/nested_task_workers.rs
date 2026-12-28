@@ -25,8 +25,8 @@
 //! Card `CONF-NESTED-WORKERS-SURFACE` widens the values: fixed-width scalars
 //! and value statements, typed Buffer payloads and records cross nested
 //! creations and joins, each with its own native byte-identical run, the same
-//! run under ASan/UBSan and (Linux) ThreadSanitizer. Raw pointers, closures,
-//! `SpawnError` propagation and the composed-epoch route stay refused, each with
+//! run under ASan/UBSan and (Linux) ThreadSanitizer. Raw pointers, closures that
+//! spawn, `SpawnError` propagation and the composed-epoch route stay refused, each with
 //! a control. The composed std-io route admits nested workers since card
 //! `CONF-NESTED-WORKERS-STD-IO`.
 //!
@@ -36,6 +36,12 @@
 //! stack-use-after-return detection, whose power is shown on a mutated program
 //! in which the frame does end first; every way a frame could end, or lose the
 //! cell, before the join is refused.
+//!
+//! Card `CONF-NESTED-WORKERS-CLOSURE-SPAWN` adds leaf closures spawned by a
+//! nested worker, in `nested_task_workers/closures.rs`.
+
+#[path = "nested_task_workers/closures.rs"]
+mod closures;
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -1071,19 +1077,6 @@ fn an_unjoined_wide_child_is_refused() {
     assert_eq!(refused(&unjoined, "ScopeBusy("), "Q600");
 }
 
-#[test]
-fn a_closure_inside_a_nested_module_is_refused_by_name() {
-    let spawned_in_worker = source(&COPY_CHAIN.replace(
-        "match spawn t inner(copy x) {",
-        "match spawn t |copy x| -> i32 { return x; } {",
-    ));
-    let code = refused(
-        &spawned_in_worker,
-        "a closure spawned from inside a worker is outside this task profile",
-    );
-    assert_eq!(code, "Q600");
-}
-
 /// A join failure is scripted for the entry's joins only: inside a nested
 /// worker the reference has no non-returning run to give, so it errs.
 #[test]
@@ -1231,7 +1224,7 @@ mod native {
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
-    const TRACK_BUFFER: &str = r#"
+    pub(super) const TRACK_BUFFER: &str = r#"
 #include <stdio.h>
 #include <stdlib.h>
 static void *buffer_alloc(size_t size) { void *p = malloc(size); fprintf(stderr, "BUFFER_ALLOC %p\n", p); return p; }
@@ -1242,7 +1235,7 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
 
     /// Every creation by a non-root task fails: deterministic under any
     /// schedule, because it is decided by the child's own identity.
-    const NESTED_CREATE_FAILS: &str = r#"
+    pub(super) const NESTED_CREATE_FAILS: &str = r#"
 #include <threads.h>
 #define QCORE_TASK_CREATE(thread, start, record) \
     (((struct qcore_task_start_record *)(record))->identity > 255 ? thrd_error \
@@ -1251,7 +1244,7 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
 
     /// The builds every wide program runs under: plain, UBSan at two
     /// optimisation levels, and ASan with UBSan.
-    const BUILDS: [&[&str]; 4] = [
+    pub(super) const BUILDS: [&[&str]; 4] = [
         &["-O2"],
         &["-O0", "-fsanitize=undefined", "-fno-sanitize-recover=all"],
         &["-O2", "-fsanitize=undefined", "-fno-sanitize-recover=all"],
@@ -1263,7 +1256,7 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
     ];
 
     /// The maintained sink with its fixed-width, typed-payload and float arms.
-    fn wide_sink(module: &qcore_compiler::CompiledModule) -> String {
+    pub(super) fn wide_sink(module: &qcore_compiler::CompiledModule) -> String {
         use qcore_compiler::diagnostic_log_c_emit::{with_float_payloads, with_float_results};
         with_float_payloads(&with_float_results(&diagnostic_sink::instrument_typed(
             module.c_source.as_ref().unwrap(),
@@ -1279,7 +1272,7 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         )
     }
 
-    fn run_text(text: &str, header: Option<&str>, flags: &[&str]) -> Output {
+    pub(super) fn run_text(text: &str, header: Option<&str>, flags: &[&str]) -> Output {
         let directory = std::env::temp_dir().join(format!(
             "qcore-nested-native-{}-{}",
             std::process::id(),
@@ -1321,7 +1314,11 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         output
     }
 
-    fn matches(module: &qcore_compiler::CompiledModule, output: &Output, spawns: Vec<bool>) {
+    pub(super) fn matches(
+        module: &qcore_compiler::CompiledModule,
+        output: &Output,
+        spawns: Vec<bool>,
+    ) {
         let observation = reference(module, spawns);
         assert!(output.status.success(), "{output:?}");
         assert_eq!(
@@ -1330,7 +1327,7 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         );
     }
 
-    fn balanced(output: &Output, expected: usize) {
+    pub(super) fn balanced(output: &Output, expected: usize) {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let mut allocated = stderr
             .lines()
@@ -1519,7 +1516,7 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
     /// no fake stack, so under `thrd_create` this detection is silent. These
     /// builds therefore take [`thread_sanitizer::PTHREAD_BINDING`].
     #[cfg(target_os = "linux")]
-    const USE_AFTER_RETURN: &[&str] = &[
+    pub(super) const USE_AFTER_RETURN: &[&str] = &[
         "-O1",
         "-fsanitize=address,undefined",
         "-fsanitize-address-use-after-return=always",

@@ -2186,7 +2186,7 @@ G02a_capture  = ( "copy" | "move" ), PLACE
   - Parameter types are determined uniquely from `PLACE` and mode at the spawn site (`T` for `copy`, `R use one` or `own<Buffer<T>> use one` for `move`, `borrow<Buffer<T>>` for `read ... share`, `lend<Buffer<T>>` for `lend ...`).
 - **Required return type & spawn-only placement (`Q000`, `Q038`, `Q600`):**
   - `-> worker_ret` is mandatory (`Q000` if omitted); effect rows (`throws<...>`, `alloc`, `mut`, `io` on `G02j`) follow identical leaf-worker rules.
-  - Closures are admitted **only immediately after `spawn SCOPE`**: first-class closure values (`let f = |...| ...;`) refuse at `Q038`/`Q000` (`W48-QR-CLOSURE-VALUES`), nested spawns inside a closure refuse by the leaf-worker rule (`Q600`), and closures on epoch, mutex, bitfield, or FFI routes refuse by name at `Q600`. Capture lists never use `[` or `]` (`[|`/`|]` remain quant delimiters).
+  - Closures are admitted **only immediately after `spawn SCOPE`**: first-class closure values (`let f = |...| ...;`) refuse at `Q038`/`Q000` (`W48-QR-CLOSURE-VALUES`), a named nested worker may spawn a closure as the entry may (`ScopedNestedTasksV1`, `QCore.NestedClosureSpawn`), nested spawns inside a closure refuse by the leaf-worker rule (`Q600`), and closures on epoch, mutex, bitfield, or FFI routes refuse by name at `Q600`. Capture lists never use `[` or `]` (`[|`/`|]` remain quant delimiters).
 
 ### Example
 

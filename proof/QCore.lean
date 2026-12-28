@@ -452,6 +452,7 @@ import QCore.NativePlatformMatrix
 import QCore.NativeTeardownObservation
 import QCore.NestedCallEffects
 import QCore.NestedCleanup
+import QCore.NestedClosureSpawn
 import QCore.NestedObsReordering
 import QCore.NestedTaskWorkers
 import QCore.NeutralExpressionPosition
@@ -885,6 +886,7 @@ import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MultiParentBorrowVectors
 import QCore.Vectors.MutexSyncKindsVectors
+import QCore.Vectors.NestedClosureSpawnVectors
 import QCore.Vectors.NestedObsReorderingVectors
 import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors

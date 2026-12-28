@@ -468,13 +468,48 @@ fn nobody(x: i32) -> i32 effects {{ spawn, join, may_block }} {{
     assert_eq!(code, "Q600", "{message}");
     assert!(message.contains("recursive task"), "{message}");
 
-    // A closure created inside a worker.
-    let (code, message) = first_error(&FOUR_LEVELS.replace(
-        "spawn t w4(copy x)",
-        "spawn t |copy x| -> i32 effects { io } { log info dec 41; return x; }",
-    ));
+    // A closure created inside a worker, when it spawns.
+    let spawning = "{ log info dec 40; thread scope u { match spawn u w0(copy x) { \
+                    Result::Ok { value: h } => { let v = join move h?; return v; } \
+                    Result::Err { error: e } => { return 0; } } } }";
+    let (code, message) = first_error(
+        &closure_at_the_bottom()
+            .replace("{ log info dec 40; return x; }", spawning)
+            .replace(
+                "effects { io } {",
+                "effects { io, spawn, join, may_block } {",
+            )
+            .replacen("fn w3(", "fn w0(x: i32) -> i32 { return x; }\nfn w3(", 1),
+    );
     assert_eq!(code, "Q600", "{message}");
-    assert!(message.contains("closure"), "{message}");
+    assert!(message.contains("leaf functions"), "{message}");
+}
+
+/// [`FOUR_LEVELS`] with its deepest worker written as a closure.
+fn closure_at_the_bottom() -> String {
+    let worker = "fn w4(x: i32) -> i32 effects { io } { log info dec 40; return x; }\n";
+    assert_eq!(FOUR_LEVELS.matches(worker).count(), 1);
+    FOUR_LEVELS.replace(worker, "").replace(
+        "spawn t w4(copy x)",
+        "spawn t |copy x| -> i32 effects { io } { log info dec 40; return x; }",
+    )
+}
+
+/// Card `CONF-NESTED-WORKERS-CLOSURE-SPAWN`: a nested worker's leaf closure
+/// writes its line under the same order as a named worker in its place. The
+/// emitted C is the same text, so the native runs above are its runs too.
+#[test]
+fn a_line_in_a_nested_workers_closure_is_ordered_as_its_twins() {
+    let closure = compiled(&closure_at_the_bottom());
+    let twin = compiled(FOUR_LEVELS);
+    assert!(closure.c_source.is_some());
+    assert_eq!(closure.c_source, twin.c_source);
+    let (closure, twin) = (reference(&closure), reference(&twin));
+    assert_eq!(closure.projections(), twin.projections());
+    assert_eq!(
+        format!("{:?}", stderr_order(&closure)),
+        format!("{:?}", stderr_order(&twin))
+    );
 }
 
 /// Two nested workers that would write the same bytes in one window refuse the
