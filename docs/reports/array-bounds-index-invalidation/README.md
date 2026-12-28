@@ -10,6 +10,8 @@ Retires `RETURN-CORRELATED-WRITE-FOR-CONDITION`.
 - **Fluent Bit:** `array-bounds` over `src` and `plugins` goes from 450 to 430
   `Safe`; the review's `FixedArrayWrite` rows on `1a9b0d532` go from 196 to 200: 12 new and 8 gone.
   Every moved row is below.
+- On the landed tree the token auditor goes from 472 to 453 `Safe`; see
+  [Fluent Bit at landing](#fluent-bit-at-landing).
 - None of this is an upstream defect claim.
 
 ## Increment paragraph
@@ -414,6 +416,33 @@ to be `Unknown` with the rule:
 The audit now also covers main's `c_bool_index_in_bounds` and
 `two_pass_validated_prefix_in_bounds`.
 
+## Fluent Bit at landing
+
+Token auditor, `array-bounds --source-dir`, checkout `e7117a6d3`, read only, debug
+builds. "Before" is the batch of cards 1, 7, 9 and 12 (`5213a9a53`), "after" is this
+card on top of it (`a695de110`). The source review was not measured again, so its
+counts above describe the second step only.
+
+| | accesses | Safe | Unknown | Unsafe | time |
+|---|---|---|---|---|---|
+| `src` | 229 -> 234 | 226 -> 220 | 3 -> 14 | 0 -> 0 | 1.6 s -> 23.0 s |
+| `src` and `plugins` | 495 -> 503 | 472 -> 453 | 23 -> 50 | 0 -> 0 | 4.1 s -> 60.0 s |
+
+27 rows are newly `Unknown` and none leaves `Unknown`. 23 are the rows of the second
+step's table. The other four:
+
+| Row | Why |
+|---|---|
+| `src/flb_base64.c` 224, 225 (`flb_base64_decode`) | the second loop stores through `p`, and nothing says that `dst` and `src` do not overlap |
+| `src/flb_pack.c` 1227, two accesses (`flb_pack_double_to_text`) | newly unproved; the cause was not examined |
+
+`src/flb_http_client.c` 867, expected above to be `Unknown`, is not among the counted
+accesses: `--source-dir` does not know the value of `INET6_ADDRSTRLEN`. With 46 written in its
+place the row is `Safe` before and `Unknown` after.
+
+The time is `ARRAY-BOUNDS-AUDIT-TIME`. A file of `src` alone takes between 2.7 and 19
+times as long (the twelve largest); the cause was not found.
+
 ## What stays open
 
 | Follow-up | Reason |
@@ -423,6 +452,7 @@ The audit now also covers main's `c_bool_index_in_bounds` and
 | `SOURCE-REVIEW-NESTED-CASE-INITIALIZATION` | soundness, found here: a `case` label inside an `if` of the `switch` body is not joined, so an uninitialised argument is missed |
 | `ARRAY-INDEX-CALLEE-WRITE-SET` | precision: no contract says a callee writes only its destination |
 | `DEPENDS-ON-UNFOUNDED-CLEARANCES` | soundness: the three open points of the second step |
+| `ARRAY-BOUNDS-AUDIT-TIME` | speed: the token auditor takes about 15 times as long on Fluent Bit |
 | `ARRAY-INDEX-RANGE-PRECISION` | precision: counters and unsigned `for` in the review; an address given out elsewhere in the function; a label with a jump behind it; a validated prefix across a store to memory that does not overlap it |
 
 ## Files likely to conflict
