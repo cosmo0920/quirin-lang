@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// WAMR 2.4.1 platform synchronization contracts (`c.parallel.race.v1`).
+// Quarantined in `quirin-parallel-provider-wamr` (built on
+// `quirin-parallel-provider-plugin`). Audited against bundled WAMR 2.4.1 in
+// Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`:
+//   - `core/shared/platform/include/platform_api_vmcore.h`
+//   - `core/shared/platform/include/platform_api_extension.h`
+//   - `core/shared/platform/common/posix/posix_thread.c`
+
+// Acquires `korp_mutex` (`pthread_mutex_lock`).
+extern fn os_mutex_lock(mutex: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        lock #mutex;
+        async_signal_unsafe;
+    };
+};
+
+// Releases `korp_mutex` (`pthread_mutex_unlock`).
+extern fn os_mutex_unlock(mutex: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        unlock #mutex;
+        async_signal_unsafe;
+    };
+};
+
+// Acquires `korp_rwlock` for shared reading (`pthread_rwlock_rdlock`).
+extern fn os_rwlock_rdlock(lock: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        lock #lock;
+        async_signal_unsafe;
+    };
+};
+
+// Acquires `korp_rwlock` for exclusive writing (`pthread_rwlock_wrlock`).
+extern fn os_rwlock_wrlock(lock: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        lock #lock;
+        async_signal_unsafe;
+    };
+};
+
+// Releases `korp_rwlock` (`pthread_rwlock_unlock`).
+extern fn os_rwlock_unlock(lock: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        unlock #lock;
+        async_signal_unsafe;
+    };
+};
