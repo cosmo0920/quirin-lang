@@ -156,4 +156,18 @@ out loses nothing measured.
 
 ## 9. Gate
 
-GATETABLE
+`scripts/gate_scope.py --base 6db2669db` ran once, on `d4388020f`; the commit after it
+adds this section only.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| lean | 0 | 2 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 888 units; 13,055 passed, 0 failed, 28 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+Also run: Clippy 1.100.0 on `qcore-core` and `qcore-c-gateway`, all targets,
+host and `x86_64-pc-windows-msvc`, both exit 0; the LLP64 fixture scan, 0
+counted. Not run: a full Fluent Bit audit, any Windows or macOS test, the
+provider gate, and a merge with `304450012`.
