@@ -40,6 +40,7 @@ pub use result_match::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use crate::declaration_body::{self, Item, Want};
 use crate::lexer::{LexError, Span, Symbol, Token, TokenKind, lex};
 use qcore_core::usage::Usage;
 
@@ -1507,21 +1508,30 @@ impl<'a> SourceParser<'a> {
             }
             None => "checked-concurrency-0.2".to_owned(),
         };
-        let (end, body_open) = match kind {
-            DeclarationKind::ResourceType
-            | DeclarationKind::ErrorType
-            | DeclarationKind::Record
-            | DeclarationKind::QuantVariant
-            | DeclarationKind::ImportedStruct
-            | DeclarationKind::VerifierScope => {
-                let open = self.find_symbol(start, Symbol::LeftBrace)?;
-                (self.close(open)? + 1, None)
-            }
-            DeclarationKind::Function => {
-                let open = self.function_body(start)?;
-                (self.close(open)? + 1, Some(open))
-            }
-            _ => (self.semicolon(start)? + 1, None),
+        let form = match kind {
+            DeclarationKind::TypeAlias => Some(declaration_body::ALIAS),
+            DeclarationKind::Constant => Some(declaration_body::CONSTANT),
+            DeclarationKind::ErrorType => Some(declaration_body::ERROR),
+            DeclarationKind::ResourceType => Some(declaration_body::RESOURCE),
+            _ => None,
+        };
+        let (end, body_open) = match (form, name_index) {
+            (Some(form), Some(name)) => (self.form(form, name + 1)?, None),
+            _ => match kind {
+                DeclarationKind::Record
+                | DeclarationKind::QuantVariant
+                | DeclarationKind::ImportedStruct
+                | DeclarationKind::VerifierScope => {
+                    let open = self.find_symbol(start, Symbol::LeftBrace)?;
+                    (self.close(open)? + 1, None)
+                }
+                DeclarationKind::Function => {
+                    let open = self.function_body(start)?;
+                    (self.close(open)? + 1, Some(open))
+                }
+                DeclarationKind::ExternFunction => (self.extern_end(start)?, None),
+                _ => (self.semicolon(start)? + 1, None),
+            },
         };
         let body = body_open.map(|open| self.block(open)).transpose()?;
         let function_contract = if matches!(
@@ -1585,11 +1595,33 @@ impl<'a> SourceParser<'a> {
         ))
     }
 
-    fn function_result_type(
+    /// The index after the `;` of the extern function declared at `start`: a
+    /// result type, at most one `effects` and one `contract` clause, and
+    /// nothing else. What the type means is the extern route's to decide.
+    fn extern_end(&self, start: usize) -> Result<usize, SourceParseError> {
+        let params = self.parameter_list(start)?;
+        let arrow = self.close(params)? + 1;
+        if !self.symbol(arrow, Symbol::Arrow) {
+            return Err(self.error(arrow, "function requires `->` return type"));
+        }
+        let after = match self.semicolon(start) {
+            Ok(semicolon) => self.result_type_extent(start, semicolon)?.1,
+            // With no `;` left in the file only a clause says where the result
+            // type ends; without one the declaration itself is unfinished.
+            Err(unfinished) => match self.result_type_extent(start, self.tokens.len()) {
+                Ok((_, after)) if after < self.tokens.len() => after,
+                _ => return Err(unfinished),
+            },
+        };
+        self.form(declaration_body::EXTERN_TAIL, after)
+    }
+
+    /// The first index of a function's result type and the one after it.
+    fn result_type_extent(
         &self,
         start: usize,
         limit: usize,
-    ) -> Result<SourceResultType, SourceParseError> {
+    ) -> Result<(usize, usize), SourceParseError> {
         let params = self.parameter_list(start)?;
         let type_start = self.close(params)? + 2; // skip the validated arrow
         let mut cursor = type_start;
@@ -1626,6 +1658,15 @@ impl<'a> SourceParser<'a> {
                 "function requires a nonempty balanced result type",
             ));
         }
+        Ok((type_start, cursor))
+    }
+
+    fn function_result_type(
+        &self,
+        start: usize,
+        limit: usize,
+    ) -> Result<SourceResultType, SourceParseError> {
+        let (type_start, cursor) = self.result_type_extent(start, limit)?;
         let span = self.range_span(type_start, cursor);
         Ok(SourceResultType {
             kind: self.type_kind(type_start),
@@ -2602,6 +2643,40 @@ impl<'a> SourceParser<'a> {
         }
     }
 
+    /// The index after a form of [`declaration_body`] whose items start at
+    /// `cursor`; an item the form does not ask for is refused at its own span.
+    fn form(&self, form: &[Want], cursor: usize) -> Result<usize, SourceParseError> {
+        declaration_body::read(
+            form,
+            cursor,
+            |index, want| self.form_item(index, want),
+            |index, message| {
+                // Only the contract loader resolves an inclusion.
+                if index > 0 && self.words(index - 1, &["contract", "inherit"]) {
+                    return self.error(index, UNRESOLVED_INHERIT);
+                }
+                self.error(index, message)
+            },
+        )
+    }
+
+    fn form_item(
+        &self,
+        index: usize,
+        want: Want,
+    ) -> Result<Option<(Item, usize)>, SourceParseError> {
+        let Some(token) = self.tokens.get(index) else {
+            return Ok(None);
+        };
+        if want == Want::One(Item::Block) && self.symbol(index, Symbol::LeftBrace) {
+            return Ok(Some((Item::Block, self.close(index)? + 1)));
+        }
+        if let Some(end) = crate::quant_index::quant_type_end(&self.tokens, index)? {
+            return Ok(Some((Item::Quant, end)));
+        }
+        Ok(Some((Item::of(&token.kind), index + 1)))
+    }
+
     /// The `(` of the parameter list of the function declared at `start`.
     fn parameter_list(&self, start: usize) -> Result<usize, SourceParseError> {
         let words = if self.word(start, "unsafe") {
@@ -2755,35 +2830,41 @@ impl<'a> SourceParser<'a> {
             return Err(self.error(open, "invalid function parameter list"));
         }
         let mut parameters = Vec::new();
-        let mut segment = open + 1;
-        let mut cursor = segment;
+        // One item per parameter; `source_parameter` reads what is inside.
+        declaration_body::read(
+            declaration_body::PARAMETERS,
+            open,
+            |index, _| {
+                if index == open || index == close || self.symbol(index, Symbol::Comma) {
+                    let item = Item::of(&self.tokens[index].kind);
+                    return Ok(Some((item, index + 1)));
+                }
+                let next = self.parameter_end(index, close)?;
+                parameters.push(self.source_parameter(index, next)?);
+                Ok(Some((Item::Word, next)))
+            },
+            |index, message| self.error(index, message),
+        )?;
+        Ok(parameters)
+    }
+
+    /// The comma or `)` after the parameter that starts at `start`.
+    fn parameter_end(&self, start: usize, close: usize) -> Result<usize, SourceParseError> {
+        let mut cursor = start;
         let mut angle_depth = 0_u32;
-        while cursor <= close {
+        while cursor < close && (angle_depth > 0 || !self.symbol(cursor, Symbol::Comma)) {
             if let Some(next) = crate::quant_index::quant_type_end(&self.tokens, cursor)? {
                 cursor = next;
                 continue;
             }
-            let separator =
-                cursor == close || (angle_depth == 0 && self.symbol(cursor, Symbol::Comma));
-            if separator {
-                if segment < cursor {
-                    parameters.push(self.source_parameter(segment, cursor)?);
-                }
-                segment = cursor + 1;
-                cursor += 1;
-                continue;
-            }
             if self.symbol(cursor, Symbol::Less) {
                 angle_depth += 1;
-                cursor += 1;
             } else if self.symbol(cursor, Symbol::Greater) && angle_depth > 0 {
                 angle_depth -= 1;
-                cursor += 1;
-            } else {
-                cursor = self.skip_group(cursor);
             }
+            cursor = self.skip_group(cursor);
         }
-        Ok(parameters)
+        Ok(cursor)
     }
 
     fn source_parameter(
@@ -2951,25 +3032,6 @@ impl<'a> SourceParser<'a> {
                     return Err(self.error(start, "malformed quantitative-axis declaration"));
                 }
             }
-            DeclarationKind::TypeAlias => {
-                if self
-                    .top_level_symbol(start + 2, end, Symbol::Equal)
-                    .is_none()
-                {
-                    return Err(self.error(start, "type alias requires `=` and a type"));
-                }
-            }
-            DeclarationKind::Constant => {
-                if self
-                    .top_level_symbol(start + 2, end, Symbol::Colon)
-                    .is_none()
-                    || self
-                        .top_level_symbol(start + 2, end, Symbol::Equal)
-                        .is_none()
-                {
-                    return Err(self.error(start, "constant requires a type and initializer"));
-                }
-            }
             DeclarationKind::ExternFunction | DeclarationKind::Function => {
                 let params = self.parameter_list(start)?;
                 let after = self.close(params)? + 1;
@@ -2977,16 +3039,11 @@ impl<'a> SourceParser<'a> {
                     return Err(self.error(after, "function requires `->` return type"));
                 }
             }
-            DeclarationKind::ResourceType => {
-                for member in ["repr", "footprint", "destructor"] {
-                    if self.find_word_between(start, end, member).is_none() {
-                        return Err(
-                            self.error(start, format!("resource type requires `{member}` member"))
-                        );
-                    }
-                }
-            }
-            DeclarationKind::ErrorType => {}
+            // `declaration_body` read these to their end.
+            DeclarationKind::TypeAlias
+            | DeclarationKind::Constant
+            | DeclarationKind::ResourceType
+            | DeclarationKind::ErrorType => {}
             // Card `AGGREGATES-V1`: the head is validated by the branch that
             // selected it — a `{` immediately after the name is what made this
             // a record rather than an alias — and the field list's own shape is
@@ -3176,7 +3233,7 @@ impl<'a> SourceParser<'a> {
         &self,
         start: usize,
     ) -> Result<(Located<StatementKind>, usize), SourceParseError> {
-        let open = self.find_symbol(start, Symbol::LeftParen)?;
+        let open = self.form(declaration_body::CONDITION, start + 1)? - 1;
         let close = self.close(open)?;
         // The extent of the tokens between the parentheses. An empty condition
         // has no such tokens, so the span is the parentheses themselves rather

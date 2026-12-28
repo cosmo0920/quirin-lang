@@ -2189,6 +2189,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [source-annotation-enforcement](archive/language-and-tooling/source-annotation-enforcement/README.md) | SOURCE-ANNOTATION-ENFORCEMENT |
 
+| [source-declaration-body-tokens](source-declaration-body-tokens/README.md) | SOURCE-DECLARATION-BODY-TOKENS-UNREAD: a declaration is read to its end |
+
 | [source-review-for-increment-order](source-review-for-increment-order/README.md) | SOURCE-REVIEW-FOR-INCREMENT-ORDER: the source review reads a loop in first-pass order |
 
 | [source-review-guard-witness-alias](source-review-guard-witness-alias/README.md) | SOURCE-REVIEW-GUARD-WITNESS-ALIAS: correlated guards key on a protected witness |

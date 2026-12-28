@@ -843,6 +843,18 @@ for a `const`, and `{` for a resource type, an error type and a `verify scope`.
 Any other token is refused at its own span (`Q000`), so `fn main 7 () -> i32 …`
 and `fn main<T>() -> i32 …` are not functions (`QCore.DeclarationHead`).
 
+Forms 6 and 9 to 12 are read to their end by one reader, although no execution
+route reads all of them (`QCore.DeclarationBody`). An alias is one type. A
+constant is one type and one value, made of literals, names, parentheses and
+operators. An error type is a list of variants, each with at most one payload. A
+resource type states `repr`, `footprint` and `destructor`, and may state `state`,
+`copy` and `move`, each once. After the result type of an `extern fn` come at
+most one `effects` and one `contract` clause, in either order, and `;`. In a
+parameter list a comma follows a parameter, and the `(` of a condition directly
+follows its `if`. Any other token is refused at its own span (`Q000`), so
+`const C: i32 7 = 0;` is not a constant. This reads forms, not meanings: whether a
+name is declared or a type exists is not decided here.
+
 For each declaration, the AST retains parameter lists (`SourceParameter`), exact
 result-type token slices and spans (`SourceResultType`), parsed quantitative
 index types (`SourceQuantIndexType`), structured contract-clause envelopes

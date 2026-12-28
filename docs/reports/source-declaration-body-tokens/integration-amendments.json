@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
+ "base": "6db2669db",
+ "measured_tip": "4c818b76c",
+ "increment_paragraph": "**A declaration is read to its end (SOURCE-DECLARATION-BODY-TOKENS-UNREAD).** [The report](../../reports/source-declaration-body-tokens/README.md) covers row R07. A constant, a type alias, an error type and a resource type, the clauses of an extern function, the parameter list and the opening of an if condition go through one reader, and any other token is refused at its own span with Q000, where the parser used to drop it. QCore.DeclarationBody states the same table and proves that a form that is read is derived from its grammar and that later text cannot change a refusal; 1,676 shared item lists are compared with the parser. None of 1,446 tracked source and contract files moves. The card registers SOURCE-STATEMENT-HEAD-TOKENS-UNREAD, where a stray token between two blocks drops the first one, and SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
+   "operation": "retire",
+   "source": "docs/reports/source-declaration-body-tokens/README.md",
+   "why": "declaration_body.rs reads each of the six measured forms to its end and refuses any other token at its own span (Q000); extern clauses and empty parameters, found by a sweep, are covered too. QCore.DeclarationBody.reading_derives, other_is_never_read and refusal_ignores_what_follows. compiler/tests/declaration_body.rs compares the parser with Lean on 1,676 item lists and refuses 40 whole programs in the parser and the driver. No tracked source relied on a dropped token. Mutations in the report's mutations.log."
+  },
+  {
+   "id": "SOURCE-STATEMENT-HEAD-TOKENS-UNREAD",
+   "operation": "register",
+   "title": "Tokens in statement heads and between blocks are dropped",
+   "source": "docs/reports/source-declaration-body-tokens/README.md",
+   "recorded_by": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
+   "text": "Row R07. Measured by the sweep of SOURCE-DECLARATION-BODY-TOKENS-UNREAD, all accepted: `for i in 0..3 { print dec i; } 7 { print dec 5; }` drops the first body and emits the C of `for i in 0..3 { print dec 5; }`; `for i in 0..7 3 { ... }` loops to 7; `drop a 7;`, `drop 7 a;`, `move`, `discharge`, `thread scope s 7 {`, `error region R 7 {`, `with lock m 7 as g 7 {` and the let/spawn/join statements of the disjoint-field task route lose the token. DISCHARGE: each statement head is read to its end and a block ends its statement, any other token is refused at its own span; census of tracked sources; Lean table and vectors; controls and a mutation caught."
+  },
+  {
+   "id": "SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER",
+   "operation": "register",
+   "title": "Effects rows and extern contract text that no route reads",
+   "source": "docs/reports/source-declaration-body-tokens/README.md",
+   "recorded_by": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
+   "text": "Row R07. `fn main() -> i32 effects { 7 7 } { return 0; }` and `effects { banana }` compile on the route that models no effect; the other routes read the row and refuse with their own codes. The clause text of an extern function's contract in a .qr file is read by nobody when no route needs it: `contract { requires 7 size > 0; }` compiles. DISCHARGE: both are read whatever the route, the codes of the routes that read them today are kept or their moves listed; census of tracked sources; controls and a mutation caught."
+  }
+ ],
+ "profiles": []
+}

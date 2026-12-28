@@ -234,6 +234,35 @@ selector        = "normal"
   9. Imported C struct (`struct! { ... }`, [G02u](#g02u-imported-c-structs-sourceffiv1)) and source library binding (`extern library Name;`, [G02d.3](#g02d3-the-source-library-binding))
   10. External function (`[unsafe] extern fn NAME(...) ...;`) and source function (`fn NAME(...) ... { ... }`)
 - **Nothing between a name and what opens the rest (`FUNCTION-NAME-TAIL-IS-DISCARDED`):** a function's name is followed by its `(`; a `type`'s by `=` or `{`; a `const`'s by `:`; a resource type's, an error type's and a verifier scope's by `{`. Any other token refuses at its own span (`Q000`); there are no generic parameters. The same reader serves `.qr` sources and `.qv` contracts.
+- **Nothing unread inside a declaration (`SOURCE-DECLARATION-BODY-TOKENS-UNREAD`):** the reader of `declaration_body.rs` reads these forms to their end, and any other token refuses at its own span (`Q000`). A `;` before a closing `}` may be left out.
+
+  ```ebnf
+  alias      = "type", IDENT, "=", type, ";" ;
+  constant   = "const", IDENT, ":", type, "=", value, ";" ;
+  error_type = "error", IDENT, "{", { variant, ";" }, "}" ;
+  variant    = IDENT, [ "(", [ payload, { ",", payload } ], ")"
+                      | "{", [ field, { ",", field }, [ "," ] ], "}" ] ;
+  payload    = type, [ "use", ( IDENT | INTEGER ) ] ;
+  field      = IDENT, ":", type ;
+  resource   = "resource", "type", IDENT, "{", { member, ";" }, "}" ;
+  member     = "repr", sep, type                              (* required *)
+             | "footprint", sep, ( IDENT | "{", axis, { ",", axis }, "}" )  (* required *)
+             | "destructor", sep, IDENT, [ "noexcept" ]       (* required *)
+             | ( "state" | "copy" | "move" ), sep, IDENT ;    (* each at most once *)
+  sep        = ":" | "=" ;
+  axis       = IDENT, "=", ( INTEGER | IDENT ) ;
+  extern_end = { "effects", "{", [ effect, { ",", effect }, [ "," ] ], "}"
+               | "contract", "{", { clause }, "}" }, ";" ;    (* each at most once *)
+  effect     = IDENT, [ "<", argument, { ",", argument }, ">" ] ;
+  type       = ( "&" | "*" ), type | "!" | quant_index_type
+             | "fn", "(", [ type, { ",", type } ], ")", "->", type
+             | "(", [ type, { ",", type } ], ")" | "[", type, "]"
+             | IDENT, [ "<", argument, { ",", argument }, ">" ] ;
+  argument   = type | INTEGER | "'", IDENT | "{", IDENT, { ",", IDENT }, "}" ;
+  value      = [ "-" | "!" ], ( LITERAL | IDENT | "(", value, ")" ), [ OPERATOR, value ] ;
+  ```
+
+  In a parameter list a comma follows a parameter; one after the last parameter is allowed. The `(` of a condition directly follows its `if`. An `fn`'s own `effects { … }` row is read by the route that checks it.
 - **Structured task records (`frontend_tasks.rs`):** Structural parsing records `spawn S worker(...)` with ordered `copy`, `move`, `read ... share ...`, `lend ... LOW..HIGH`, and `write` place captures, `join move H`, and trailing `?` propagation, resolving live scopes, matching-arity source workers, capture roots, and handle binders. Typed statements preserve fresh binder IDs after resolving initializers. Structural task records do not widen `G02`'s sequential profile; actual task execution is checked on [G02a](#g02a-scoped-copy-task-execution)–[G02bc-errors](#g02bc-errors).
 - **Per-file bundled import rules:**
   - Imports may appear after the optional `module_header` and between top-level declarations; they apply to the entire file in which they are written and are idempotent when repeated.
