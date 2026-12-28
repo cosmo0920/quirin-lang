@@ -517,6 +517,7 @@ contract {
     ensures normal resource_borrowed(o_ins);
     ensures normal resource_borrowed(chunk_size);
     ensures normal resource_borrowed(available_space);
+    ensures normal resource_written(available_space);
     ensures normal resource_return_none();
 };
 

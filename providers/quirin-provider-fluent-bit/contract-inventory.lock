@@ -1513,8 +1513,8 @@
       "sha256": "770a836a8ee9a651b3edd35e6628b0c4c2872a83b664487b90396c8459df39bb"
     },
     "fluent_bit/aws/flb_aws_util.qv": {
-      "clause_count": 80,
-      "declaration_count": 17,
+      "clause_count": 86,
+      "declaration_count": 18,
       "declarations": [
         {
           "clauses": 3,
@@ -1767,13 +1767,19 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_aws_strftime_precision",
+          "resource_mode": null,
+          "resource_table": "relational"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "1278b379b14f0cf104d8344dc7c76f50fe85f14d7b1c0ca1cc72f13216433b9f"
+      "sha256": "2fd4f07ee508c4068718b42c6065227053d206175c66faf86c284c75ddc23d12"
     },
     "fluent_bit/blob.qv": {
       "clause_count": 61,
@@ -8867,7 +8873,7 @@
       "sha256": "53bda95e088a43c1126609e755a828c36685a15477314d06aa8d3557e86cdbaf"
     },
     "fluent_bit/flb_input_chunk.qv": {
-      "clause_count": 229,
+      "clause_count": 230,
       "declaration_count": 44,
       "declarations": [
         {
@@ -9252,7 +9258,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "flb_input_chunk_output_would_exceed_limit",
           "resource_mode": {
             "parameters": [
@@ -9260,7 +9266,10 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              2
+            ]
           },
           "resource_table": "functions"
         },
@@ -9431,7 +9440,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "891140909767741a7c8c616cbbf3c5848e1d00f3c0f5b18778bcc0ebabdbb1a8"
+      "sha256": "3f4396e30ad325583d77bcc114362b8b49480f42e82edf96c8e96cabe077b216"
     },
     "fluent_bit/flb_input_ingest.qv": {
       "clause_count": 108,

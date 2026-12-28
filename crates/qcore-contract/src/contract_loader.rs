@@ -4490,11 +4490,13 @@ fn load_function_in(
                     .into(),
             );
         }
-        if result != ResourceReturnMode::None || !relational::SIGNED_RESULTS.contains(&return_type)
-        {
+        let signed_ok = relational::SIGNED_RESULTS.contains(&return_type);
+        let unsigned_ok = relational::UNSIGNED_RESULTS.contains(&return_type)
+            && conditional.iter().all(|(rel, _)| rel.constant >= 0);
+        if result != ResourceReturnMode::None || (!signed_ok && !unsigned_ok) {
             return Err(
                 "a return-code disposition requires `resource_return_none()` over a signed \
-                 integer result"
+                 integer result (or an unsigned integer result with non-negative constants)"
                     .into(),
             );
         }

@@ -13813,6 +13813,35 @@
       ]
     },
     {
+      "function": "flb_aws_strftime_precision",
+      "module": "fluent_bit/aws/flb_aws_util.qv",
+      "contract_sha256": "283099c5dd12938513a7f98e212a3524bb412e1da61b5f819fc8d420d65d67de",
+      "pinned_at": "2026-12-28T11:24:14Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_util.h",
+              "kind": "declaration",
+              "declaration_sha256": "45696d79e896a1524c14ea417035380ad07716a759e51c8a2e4144b947e7b04a"
+            },
+            {
+              "path": "src/aws/flb_aws_util.c",
+              "kind": "definition",
+              "declaration_sha256": "45696d79e896a1524c14ea417035380ad07716a759e51c8a2e4144b947e7b04a",
+              "body_sha256": "3dc2a43c3927e90a2460d90eb37a9868c2feebb61e9e8457ffaaf5aacef30006"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_aws_xml_error",
       "module": "fluent_bit/aws/flb_aws_util.qv",
       "contract_sha256": "a5215d50811be241b4866299dff47269f03a7ff485bae18b7af529b616e88624",
@@ -31141,8 +31170,8 @@
     {
       "function": "flb_input_chunk_output_would_exceed_limit",
       "module": "fluent_bit/flb_input_chunk.qv",
-      "contract_sha256": "6c3eff2a0c8f4b17df90369e072712803fc0f6f488861ebc33fcf550ea3bee65",
-      "pinned_at": "2026-12-26T00:20:40Z",
+      "contract_sha256": "d774f63e1b493dbdddb9bc8dad24e321e2b78f5460ea0a900700bc9513951820",
+      "pinned_at": "2026-12-28T11:24:14Z",
       "identities": [
         {
           "reviewed_at": [
