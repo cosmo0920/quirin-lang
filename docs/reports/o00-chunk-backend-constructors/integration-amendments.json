@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "O00-CHUNK-BACKEND-CONSTRUCTORS",
  "base": "6db2669db",
- "measured_tip": "TIP",
+ "measured_tip": "cda608684",
  "increment_paragraph": "**O00-CHUNK-BACKEND-CONSTRUCTORS** (2026-12-28; base `6db2669db`, first slice of one follow-up; [report](../../reports/o00-chunk-backend-constructors/README.md)). `cio_file_open` is declared against Fluent Bit `1a9b0d532`. It stores the new object in `ch->backend` before it can fail, and four failure arms free that object and leave the member dangling. v1 has no clause for that, so the declaration states it in review markers and every call is held: no caller becomes `Safe` by it. Two controls are `Safe` with the same clauses unheld and not `Safe` with the production text. O00's R16 is now modeled and R18 assumed (16 assumed, 8 checked, 4 modeled, 10 not modeled); R15, R17 and blocker B04 stay open. No verdict moves.",
  "status_edits": [],
  "ledger": [
