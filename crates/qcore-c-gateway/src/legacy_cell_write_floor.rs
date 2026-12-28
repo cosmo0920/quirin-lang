@@ -49,6 +49,7 @@ use serde_json::Value;
 use super::cell_frames_route::{record_tag, type_of};
 use super::declared_member_fill::fills;
 use super::declared_member_object::Objects;
+use super::declared_member_view::views;
 use super::descriptor_cells_route::{ProtocolSpec, ProtocolStep, protocol_specs};
 use super::{LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction, Token};
 use crate::declared_member_write::{member_write, token_addresses, unread};
@@ -75,6 +76,8 @@ pub(super) struct Segment {
     index: Index,
     /// The name the member is read through, when it is one name and `->`.
     root: Option<String>,
+    /// The `FieldDecl` it names.
+    pub(super) field: String,
 }
 
 /// `n[0].fd` as its names and indices.
@@ -169,6 +172,10 @@ pub(super) fn segments(node: &Value) -> Vec<Segment> {
                 root: (arrow && kind(object) == "DeclRefExpr")
                     .then(|| object["referencedDecl"]["name"].as_str().map(str::to_owned))
                     .flatten(),
+                field: node["referencedMemberDecl"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
             }];
             // `(&r->event)->fd` and `r->pairs->fd` lie in `r`'s own member; the
             // pointer a variable or a member holds yields no segment.
@@ -235,6 +242,9 @@ fn write_in(found: &[Segment], specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> O
         let path = found[..=at]
             .iter()
             .rev()
+            // C11 6.7.2.1p13: the members of an unnamed member are its
+            // record's own.
+            .filter(|segment| !segment.name.is_empty())
             .map(|segment| (segment.name.as_str(), segment.index))
             .collect::<Vec<_>>();
         specs
@@ -249,6 +259,55 @@ fn write_in(found: &[Segment], specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> O
                 what: format!("struct {tag}.{}", spell(&path)),
             })
     })
+}
+
+/// The protocol member that shares a union with the place `node`, if any: a
+/// store to the one is a store to the other.
+fn shared_member(
+    facts: &crate::aggregate_value::AggregateFacts,
+    node: &Value,
+    specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+) -> Option<String> {
+    let found = segments(node);
+    for (at, holder) in found.iter().enumerate() {
+        let Some(tag) = holder.record.as_ref() else {
+            continue;
+        };
+        let Some(protocols) = specs.get(tag) else {
+            continue;
+        };
+        let mut before = Vec::new();
+        for segment in found[..=at].iter().rev() {
+            let peers = facts.peer_names(&segment.field);
+            let shared = protocols
+                .iter()
+                .flat_map(|spec| {
+                    std::iter::once(&spec.guard).chain(spec.cells.iter().map(|(cell, _)| cell))
+                })
+                .find(|declared| {
+                    let declared = declared_path(declared);
+                    overlaps(&before, &declared)
+                        && declared
+                            .get(before.len())
+                            .is_some_and(|(name, _)| peers.contains(name))
+                });
+            if let Some(shared) = shared {
+                return Some(format!("struct {tag}.{shared}"));
+            }
+            if !segment.name.is_empty() {
+                before.push((segment.name.as_str(), segment.index));
+            }
+        }
+    }
+    // A record with a protocol that is itself a member of the union.
+    found
+        .iter()
+        .find(|segment| {
+            facts.peer_reaches(&segment.field, &|tag, _, _| {
+                tag.is_some_and(|tag| specs.contains_key(tag))
+            })
+        })
+        .map(|segment| segment.name.clone())
 }
 
 /// The protocol member an address of the place `node` reaches, if any:
@@ -371,12 +430,9 @@ pub(super) fn settle(
     let body = &tokens[body];
     let specs = protocol_specs(contracts);
     let names = first_names(&specs);
-    // An assignment of a whole record and a call name no member.
-    if names.is_empty()
-        || !body.iter().any(|token| {
-            matches!(token.text.as_str(), "=" | "(") || names.contains_key(token.text.as_str())
-        })
-    {
+    // No token has to name a member: a whole record, a call and a conversion
+    // name none.
+    if names.is_empty() {
         return;
     }
     let steps = cfg
@@ -394,9 +450,17 @@ pub(super) fn settle(
         .collect::<BTreeSet<_>>();
     let mut unread_writes = UnreadCellWrites::new();
     if let Some(index) = StatementIndex::read(&cfg.function) {
+        let shared = |place: &Value| shared_member(&index.aggregates, place, &specs);
+        let reached = |place: &Value| protocol_address(place, &specs).or_else(|| shared(place));
         visit(&index.function, None, &mut |node, place, statement| {
-            let Some(write) =
-                protocol_write(place, &specs).or_else(|| whole_record(&index, place, &specs))
+            let Some(write) = protocol_write(place, &specs)
+                .or_else(|| whole_record(&index, place, &specs))
+                .or_else(|| {
+                    shared(place).map(|member| Write {
+                        read_as: None,
+                        what: format!("{member} (a union shares its storage)"),
+                    })
+                })
             else {
                 return;
             };
@@ -417,14 +481,11 @@ pub(super) fn settle(
             }
         });
         unread_writes.extend(super::declared_member_address::addresses(
-            &index,
-            contracts,
-            &|place| protocol_address(place, &specs),
-            true,
+            &index, contracts, &reached, true,
         ));
         let objects = Objects {
             facts: &index.aggregates,
-            member: &|place| protocol_address(place, &specs).is_some(),
+            member: &|place| reached(place).is_some(),
             holds: &|tag, _, _| tag.is_some_and(|tag| specs.contains_key(tag)),
             contents: true,
         };
@@ -434,6 +495,7 @@ pub(super) fn settle(
             &objects,
             &|callee, _, position| states_a_cell(contracts, callee, position),
         ));
+        unread_writes.extend(views(&index, contracts, &objects));
     } else {
         let raw = body.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
         let (fused, origins): (Vec<_>, Vec<_>) =

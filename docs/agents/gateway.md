@@ -1789,8 +1789,22 @@ a path that tracks no custody and refused nothing.
     (`filling_a_newborn_object_keeps_every_older_count`,
     `an_escaping_fill_is_never_held`);
     [report](../reports/declared-member-indirect-writes/README.md).
-    Not read: the record's own pointer converted to another type and then kept,
-    and a union member that shares the storage.
+    **Amended by card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE:** two more
+    stores name no counter, and either undecides every count. (1) A store
+    through the record's own pointer converted to another type. The conversion
+    is what is refused, unless the converted pointer is discarded, compared,
+    dereferenced where it stands and only read, or handed to a callee without a
+    body here (the amendment above settles it) or to one that releases the
+    object. Kept, returned, written through or handed to a body that is here, it
+    is refused, whether or not that body writes. (2) A store to a union member
+    whose union has another member that is or holds a counter, the address of
+    such a member, and a call that may fill it. **Do not** ask whether the two
+    types overlap at the counter. A pointer that arrives as `void *` designates
+    no record: the conversion that made it one is refused where it is written.
+    `legacy_declared_member_view.rs`; `QCore.DeclaredMemberView`
+    (`an_admitted_store_is_disjoint_from_every_declared_member`,
+    `an_escaping_view_is_never_held`);
+    [report](../reports/declared-member-indirect-writes/README.md).
 
 <a id="constraint-10f"></a>
 
@@ -13508,7 +13522,13 @@ that only when every arriving edge has it.
     body may be filled only by a call that is handed no other pointer: a cell
     copied into a new record is a second name of its descriptor. That the bytes
     of a new record leave its guard dead is not checked, as it is not for a new
-    record nobody fills. The limits are those of rule 10e's amendment.
+    record nobody fills.
+    [report](../reports/declared-member-indirect-writes/README.md).
+    **Amended by card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE:** the floor
+    also refuses a kept conversion of the record's pointer, and a store to, an
+    address of or a fill of a union member that shares storage with a guard or
+    a cell, on the terms of rule [10e](#constraint-10e)'s amendment. A member of
+    an unnamed struct or union is read as its record's own (C11 6.7.2.1p13).
     [report](../reports/declared-member-indirect-writes/README.md).
 
 <a id="constraint-38d"></a>

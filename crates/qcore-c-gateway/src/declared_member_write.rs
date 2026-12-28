@@ -386,6 +386,30 @@ pub(crate) fn fill_escapes(handed: Handed) -> bool {
         && (handed.written || !(handed.read_only || handed.typed))
 }
 
+/// What becomes of a pointer to storage with a declared member in it that was
+/// converted to another type (`QCore.DeclaredMemberView.View`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum View {
+    /// `(void) (char *) t`.
+    Discarded,
+    /// `(void *) t == p`.
+    Compared,
+    /// `k = *(int *) t`: dereferenced where it stands, and only read.
+    Read,
+    /// An actual of a callee whose declaration decides ([`fill_escapes`]), or
+    /// of one that ends the object.
+    Handed,
+    /// Anything else: stored, returned, written through, handed to a body.
+    Kept,
+}
+
+/// Card **DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE**,
+/// `QCore.DeclaredMemberView.viewEscapes`: whether a store may go through the
+/// converted pointer without naming the member.
+pub(crate) fn view_escapes(used: View) -> bool {
+    used == View::Kept
+}
+
 /// [`address_escapes`] over tokens alone, for a body Clang's tree is not
 /// available for: the first token and the member of each address taken of a
 /// place through a declared member, and of each declared array member named
@@ -577,6 +601,28 @@ mod tests {
                     written: row.bool("written"),
                     read_only: row.bool("read_only"),
                     typed: row.bool("typed"),
+                })
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+    }
+
+    /// The table `shared` is `tests/declared_member_view.rs`'s.
+    #[test]
+    fn the_shared_view_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/declared_member_view.vectors.json"
+        ));
+        vf.assert_table(
+            "view",
+            |row| {
+                view_escapes(match row.str("view") {
+                    "discarded" => View::Discarded,
+                    "compared" => View::Compared,
+                    "read" => View::Read,
+                    "handed" => View::Handed,
+                    "kept" => View::Kept,
+                    other => panic!("unknown view `{other}`"),
                 })
             },
             crate::decision_vectors::VectorRow::expected_bool,

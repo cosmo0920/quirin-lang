@@ -128,10 +128,15 @@ pub(crate) struct AggregateFacts {
     /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: the functions C declares to
     /// return new untyped memory ([`allocator`]).
     allocators: BTreeSet<String>,
+    /// Card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE: a union's
+    /// `FieldDecl` id → the union's id.
+    unions: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
 struct Member {
+    /// The `FieldDecl`'s id.
+    id: String,
     /// Empty for an unnamed member.
     name: String,
     ty: Value,
@@ -252,7 +257,12 @@ impl AggregateFacts {
                         .take()
                         .filter(|_| text.contains("(unnamed") || text.contains("(anonymous"))
                         .map(str::to_owned);
+                    let field = child["id"].as_str().unwrap_or_default();
+                    if record["tagUsed"].as_str() == Some("union") {
+                        self.unions.insert(field.to_owned(), id.to_owned());
+                    }
                     members.push(Member {
+                        id: field.to_owned(),
                         name: child["name"].as_str().unwrap_or_default().to_owned(),
                         ty: child["type"].clone(),
                         inline,
@@ -536,13 +546,70 @@ impl AggregateFacts {
             return true;
         };
         let tag = self.tags.get(id).map(String::as_str);
-        members.iter().any(|member| {
-            declared(tag, &member.name, &member.ty)
-                || match &member.inline {
-                    Some(inline) => self.record_reaches(inline, declared, depth + 1),
-                    None => self.type_reaches(&member.ty, declared, depth + 1),
-                }
-        })
+        members
+            .iter()
+            .any(|member| self.member_reaches(tag, member, declared, depth))
+    }
+
+    fn member_reaches(
+        &self,
+        tag: Option<&str>,
+        member: &Member,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+        depth: usize,
+    ) -> bool {
+        declared(tag, &member.name, &member.ty)
+            || match &member.inline {
+                Some(inline) => self.record_reaches(inline, declared, depth + 1),
+                None => self.type_reaches(&member.ty, declared, depth + 1),
+            }
+    }
+
+    /// The members of the union `field` belongs to but itself, with the
+    /// union's tag. Empty for a member of a struct.
+    fn union_peers(&self, field: &str) -> impl Iterator<Item = (Option<&str>, &Member)> {
+        let union = self.unions.get(field);
+        let tag = union.and_then(|id| self.tags.get(id)).map(String::as_str);
+        union
+            .and_then(|id| self.records.get(id))
+            .into_iter()
+            .flatten()
+            .filter(move |member| member.id != field)
+            .map(move |member| (tag, member))
+    }
+
+    /// Card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE: whether a member
+    /// that shares a union with the member `field` is declared, or holds a
+    /// declared one at any depth.
+    pub(crate) fn peer_reaches(
+        &self,
+        field: &str,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+    ) -> bool {
+        self.union_peers(field)
+            .any(|(tag, member)| self.member_reaches(tag, member, declared, 0))
+    }
+
+    /// The names a place can continue with where `field` stands, for the
+    /// members that share a union with it. An unnamed member gives its own.
+    pub(crate) fn peer_names(&self, field: &str) -> BTreeSet<&str> {
+        let mut names = BTreeSet::new();
+        for (_, member) in self.union_peers(field) {
+            self.names_of(member, &mut names, 0);
+        }
+        names
+    }
+
+    fn names_of<'a>(&'a self, member: &'a Member, names: &mut BTreeSet<&'a str>, depth: usize) {
+        if !member.name.is_empty() {
+            names.insert(&member.name);
+        } else if let Some(inner) = member.inline.as_ref().and_then(|id| self.records.get(id))
+            && depth <= DEPTH
+        {
+            for member in inner {
+                self.names_of(member, names, depth + 1);
+            }
+        }
     }
 
     fn stored(&self, ty: &Value, depth: usize) -> Stored<'_> {

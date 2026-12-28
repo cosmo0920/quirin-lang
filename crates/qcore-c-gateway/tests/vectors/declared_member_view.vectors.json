@@ -1,0 +1,119 @@
+{
+  "lean_audit": "AuditDeclaredMemberView.lean",
+  "lean_module": "QCore.DeclaredMemberView",
+  "module": "declared_member_view",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "View",
+          "name": "view"
+        }
+      ],
+      "lean_fn": "viewEscapes",
+      "lean_output_type": "Bool",
+      "name": "view",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "discarded",
+          "input": {
+            "view": "discarded"
+          }
+        },
+        {
+          "expected": false,
+          "id": "compared",
+          "input": {
+            "view": "compared"
+          }
+        },
+        {
+          "expected": false,
+          "id": "read",
+          "input": {
+            "view": "read"
+          }
+        },
+        {
+          "expected": false,
+          "id": "handed",
+          "input": {
+            "view": "handed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "kept",
+          "input": {
+            "view": "kept"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Store",
+          "name": "store"
+        }
+      ],
+      "lean_fn": "sharedStore",
+      "lean_output_type": "Bool",
+      "name": "shared",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "beside_in_struct",
+          "input": {
+            "store": "besideInStruct"
+          }
+        },
+        {
+          "expected": true,
+          "id": "beside_in_union",
+          "input": {
+            "store": "besideInUnion"
+          }
+        },
+        {
+          "expected": true,
+          "id": "inside_union_peer",
+          "input": {
+            "store": "insideUnionPeer"
+          }
+        },
+        {
+          "expected": true,
+          "id": "peer_holds_it",
+          "input": {
+            "store": "peerHoldsIt"
+          }
+        },
+        {
+          "expected": false,
+          "id": "after_the_union",
+          "input": {
+            "store": "afterTheUnion"
+          }
+        },
+        {
+          "expected": false,
+          "id": "plain_union",
+          "input": {
+            "store": "plainUnion"
+          }
+        }
+      ]
+    }
+  ]
+}

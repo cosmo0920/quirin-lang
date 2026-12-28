@@ -14,8 +14,9 @@
 //! The object an expression designates, as rules 10e and 38c ask of it:
 //! whether its storage holds a contract-declared counter or protocol member.
 //!
-//! Read by [`super::declared_member_fill`]: what a declared callee writes
-//! through an actual.
+//! Read by [`super::declared_member_fill`] (what a declared callee writes
+//! through an actual) and [`super::declared_member_view`] (a pointer to the
+//! record converted to another type).
 
 use serde_json::Value;
 
@@ -33,6 +34,11 @@ pub(super) struct Objects<'a> {
     /// holds. A cell copied into a new record is a second name of its
     /// descriptor; a count copied into one is a count of nobody's users.
     pub(super) contents: bool,
+}
+
+/// A conversion Clang's tree carries, written or implicit.
+pub(super) fn is_conversion(node: &Value) -> bool {
+    matches!(kind(node), "CStyleCastExpr" | "ImplicitCastExpr")
 }
 
 /// The type text of an expression.
@@ -56,6 +62,18 @@ impl Objects<'_> {
     /// Whether the place's storage holds a declared member.
     pub(super) fn place(&self, place: &Value) -> bool {
         (self.member)(place) || self.facts.store_reaches(place, self.holds)
+    }
+
+    /// Whether `node` is the address of a declared member: `&PLACE`, or an
+    /// array member that decays.
+    pub(super) fn addressed(&self, node: &Value) -> bool {
+        let address = kind(node) == "UnaryOperator" && node["opcode"].as_str() == Some("&")
+            || kind(node) == "ImplicitCastExpr"
+                && node["castKind"].as_str() == Some("ArrayToPointerDecay");
+        address
+            && children(node)
+                .first()
+                .is_some_and(|place| (self.member)(place))
     }
 
     /// Whether `node` is of a type that points to a record with one.

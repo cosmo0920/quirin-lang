@@ -38,9 +38,8 @@
 //! without naming it too: [`counters_overwritten`], for the counters. The
 //! cell-write floor finds those of a protocol's record.
 //!
-//! **Limits.** An address that is no `&` of the member is not found: the
-//! record's own pointer converted to another type (`(int *) t`), and a union
-//! member sharing the storage.
+//! An address that is no `&` of the member, the record's own pointer converted
+//! to another type (`(int *) t`), is [`super::declared_member_view`]'s.
 
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::relational_post::RelationalOrigin;

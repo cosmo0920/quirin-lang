@@ -1834,6 +1834,54 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "struct d_task { int users; int other; }; void d_use(struct d_task *t); struct d_chan { int n[2]; int on; }; void d_cells(struct d_chan *c); int subject(struct d_task *t) { int *u = (int *) t; *u = 5; return 0; }",
+      "contracts": "clang_gap_declared_members",
+      "entry": "subject",
+      "id": "declared-counter-written-through-another-type",
+      "origin": "card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE",
+      "reason": "The first member of a record is written through the record's own pointer converted to another type.",
+      "rule_refs": [
+        "10e",
+        "QCore.DeclaredMemberView"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct d_task { int users; int other; }; void d_use(struct d_task *t); struct d_chan { int n[2]; int on; }; void d_cells(struct d_chan *c); int subject(struct d_chan *p) { char *u = (char *) p; u[8] = 1; return 0; }",
+      "contracts": "clang_gap_declared_members",
+      "entry": "subject",
+      "id": "declared-cell-written-through-another-type",
+      "origin": "card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE",
+      "reason": "A guard is written through the record's own pointer converted to another type.",
+      "rule_refs": [
+        "38c",
+        "QCore.DeclaredMemberView"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct d_task { int users; int other; }; void d_use(struct d_task *t); struct d_chan { int n[2]; int on; }; void d_cells(struct d_chan *c); struct d_un { union { int users; int raw; }; int z; }; int subject(struct d_un *u) { u->raw = 5; return 0; }",
+      "contracts": "clang_gap_declared_members",
+      "entry": "subject",
+      "id": "declared-counter-written-through-a-union",
+      "origin": "card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE",
+      "reason": "A store to a union member writes the counter that shares its storage.",
+      "rule_refs": [
+        "10e",
+        "QCore.DeclaredMemberView"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "typedef struct ta_s { int n; } ta_t; int subject(ta_t *p, ta_t *q, int i) { q_free(q); return p->n; }",
       "contracts": "clang_gap",
       "entry": "subject",

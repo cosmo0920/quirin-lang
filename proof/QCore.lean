@@ -228,6 +228,7 @@ import QCore.DeclaredEntryCheck
 import QCore.DeclaredMemberAddress
 import QCore.DeclaredMemberFill
 import QCore.DeclaredMemberReleaseAndRegistryNested
+import QCore.DeclaredMemberView
 import QCore.DeclaredMemberWrite
 import QCore.DeclaredModeAgreement
 import QCore.DeepAstTransports
@@ -861,6 +862,7 @@ import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DeclarationHeadVectors
 import QCore.Vectors.DeclaredMemberAddressVectors
 import QCore.Vectors.DeclaredMemberFillVectors
+import QCore.Vectors.DeclaredMemberViewVectors
 import QCore.Vectors.DeclaredMemberWriteVectors
 import QCore.Vectors.DefinedAliasMemberVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors

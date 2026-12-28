@@ -51,7 +51,10 @@ use crate::typed_c_ast::{children, kind};
 
 /// The declarations in force of `callee`, whichever table holds them: one, or
 /// one per exit class.
-fn stated<'a>(contracts: &'a ResourceContracts, callee: &str) -> Vec<&'a ResourceFunctionContract> {
+pub(super) fn stated<'a>(
+    contracts: &'a ResourceContracts,
+    callee: &str,
+) -> Vec<&'a ResourceFunctionContract> {
     if let Some(contract) = contracts.contract(callee) {
         return vec![contract];
     }
