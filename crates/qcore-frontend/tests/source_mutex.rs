@@ -1102,6 +1102,41 @@ fn main() -> unit {
     codes(source).unwrap();
 }
 
+/// Card `MUTEX-SHARE-CHILD-FACT-REACH`: a declaring child asserts facts about
+/// the payload it named and no other, as it reads and borrows no other. A child
+/// without the clause, and the entry, assert under any mutex as before.
+#[test]
+fn a_declaring_child_asserts_facts_about_its_own_payload_only() {
+    let program = |header: &str, mutex: &str, body: &str| {
+        entry(&format!(
+            "let p1 = protected 4; let p2 = protected 8; let m1 = mutex guards p1; \
+             let m2 = mutex guards p2; let f1 = fact p1; let f2 = fact p2; \
+             {header} {{ with lock {mutex} as g {{ {body} }} }}"
+        ))
+    };
+    let declared = "thread scope c share p1 under m1";
+    codes(&program(declared, "m1", "assert f1 with g; use f1;")).unwrap();
+    for (mutex, body) in [
+        ("m2", "assert f2 with g; use f2;"),
+        ("m2", "assert f2 with g;"),
+        ("m1", "assert f2 with g;"),
+        ("m2", "read p2 with g;"),
+        ("m2", "let b = borrow p2 with g; drop b;"),
+    ] {
+        assert_eq!(
+            codes(&program(declared, mutex, body)).unwrap_err(),
+            ["Q600"],
+            "{mutex}: {body}"
+        );
+    }
+    codes(&program(
+        "thread scope c",
+        "m2",
+        "assert f2 with g; use f2;",
+    ))
+    .unwrap();
+}
+
 // ---------------------------------------------------------------------------
 // Guard-local children (card T03-GUARD-JOIN).
 //

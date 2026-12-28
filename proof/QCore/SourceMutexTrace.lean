@@ -15,8 +15,8 @@
 import QCore.MutexInvariant
 
 /-! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-RAISE-CONTINUES-THE-TRACE,
-MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and MUTEX-SOURCE-TRACE-NESTED-FORMS: a lowering from a source AST of the
-`source.mutex.guard.v1` route to its checked trace, and the theorem that the
+MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and MUTEX-SOURCE-TRACE-NESTED-FORMS: a lowering
+from a source AST of the `source.mutex.guard.v1` route to its checked trace, and the theorem that the
 checker model accepts the trace of every accepted program: `run`, or `runRanked`
 where the program declares lock ranks.
 
@@ -463,7 +463,8 @@ def Crossing.reach (n : Scope) : Crossing → Option (Option ResourceId)
 /-- Lower one statement of the entry. A mutex over a payload another mutex
 already guards is stated and refused, and so is one without a rank in a program
 that declares ranks. -/
-def lowerStmt (sizes : List Nat) (ranks : RankMap) (n : Scope) : Stmt → Option (Scope × List Event × Bool)
+def lowerStmt (sizes : List Nat) (ranks : RankMap) (n : Scope) :
+    Stmt → Option (Scope × List Event × Bool)
   | .payload _ => some ({ n with payloads := n.payloads + 1 }, [], true)
   | .mutex r _ =>
       if 1 ≤ r ∧ r ≤ n.payloads then
@@ -1782,7 +1783,8 @@ private theorem owner_guarded {L : Guarding} {r : ResourceId}
 
 /-- A statement without a guard reaches a payload exactly when the entry runs it
 and no mutex guards the payload. -/
-private theorem bare_step {sizes : List Nat} {ranks : RankMap} {k : Nat} {L : Guarding} (w : Wired sizes ranks k L)
+private theorem bare_step {sizes : List Nat} {ranks : RankMap} {k : Nat} {L : Guarding}
+    (w : Wired sizes ranks k L)
     {active : List TaskId} {p : Past} {task : TaskId} (acts : Acts active p task)
     {r : ResourceId} (low : 1 ≤ r) (high : r ≤ k) (kind : AccessKind) :
     step (during sizes active p L idle []) (.access task (cell sizes r) kind none) =
@@ -1892,7 +1894,8 @@ private theorem item_run {sizes : List Nat} {ranks : RankMap} {n : Scope}
       same.mutexes.trans ahead.created, same.destroyed.trans ahead.standing,
       inside.agrees.named⟩, same.terminal, same.parents, ran⟩
 
-private theorem lowerItem_keeps {sizes : List Nat} {ranks : RankMap} {task : TaskId} {reach : Option ResourceId}
+private theorem lowerItem_keeps {sizes : List Nat} {ranks : RankMap} {task : TaskId}
+    {reach : Option ResourceId}
     {n n' : Scope} {item : Item} {events : List Event} {ok : Bool}
     (lowered : lowerItem sizes ranks task reach n item = some (n', events, ok)) : Keeps n n' := by
   cases item with
@@ -1929,7 +1932,8 @@ private theorem lowerItems_keeps {sizes : List Nat} {ranks : RankMap} {task : Ta
         rename_i later
         exact (lowerItem_keeps here).trans (ih later)
 
-private theorem items_run {sizes : List Nat} {ranks : RankMap} {active : List TaskId} {task : TaskId}
+private theorem items_run {sizes : List Nat} {ranks : RankMap} {active : List TaskId}
+    {task : TaskId}
     {reach : Option ResourceId} (items : List Item) :
     ∀ {p : Past} {n n' : Scope} {events : List Event} {ok : Bool},
       Wired sizes ranks n.payloads n.mutexes → Acts active p task → Ahead n p →
@@ -2315,7 +2319,8 @@ private theorem mutexes_exit {sizes : List Nat} (ranks : RankMap) (L : Guarding)
         · exact unspent x (List.mem_cons_of_mem _ h) spent)]
     simp [q]
 
-private theorem payloads_exit {sizes : List Nat} (ranks : RankMap) {p : Past} (root : 0 ∉ p.terminal) (j : Nat) :
+private theorem payloads_exit {sizes : List Nat} (ranks : RankMap) {p : Past}
+    (root : 0 ∉ p.terminal) (j : Nat) :
     ∀ {gone : List ResourceId}, (∀ r ∈ gone, j < r) →
       go ranks { during sizes [0] p [] idle [] with
             custody := (ids j).map fun r => (r, 0), destroyedResources := gone }

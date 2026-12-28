@@ -159,7 +159,7 @@
 //!
 //! Beside them the declaration is **load-bearing**: a declaring child reaches
 //! the payload it named and no other declared resource (`Frame::admits_reach`,
-//! applied at every resource-resolution site). Like the rank and growth
+//! applied at every resource-resolution site, a fact assertion included). Like the rank and growth
 //! disciplines this is opt-in and refuses only — a child with no clause is
 //! unaffected, and a reach this rule allows still faces the core's guard rules
 //! unchanged. The soundness statement is `QCore.MutexShareCross`: at every
@@ -1211,6 +1211,7 @@ fn lower_assert_fact(
             format!("`{fact_name}` is not a declared refinement fact"),
         )
     })?;
+    frame.admits_reach(resource, span, state)?;
     let footprint = state.footprint(resource);
     // Each assertion mints a fresh identity: re-establishing a fact under a
     // later guard is a new fact, never a revival of the dropped one.

@@ -15,7 +15,8 @@
 import QCore.SourceMutexTrace
 import QCore.Vectors.SourceMutexTraceVectors
 
--- Cards MUTEX-SOURCE-TRACE-FRAGMENT and MUTEX-SOURCE-TRACE-WIDER-FRAGMENT: theorems over every program of a mutex-route
+-- Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and
+-- MUTEX-SOURCE-TRACE-NESTED-FORMS: theorems over every program of a mutex-route
 -- source fragment, not over one fixture's digest. They are about the Lean
 -- lowering and the Lean checker model; the Rust route is bound to that lowering
 -- by `source_mutex_trace.vectors.json`, and nothing here is about the emitted C.
@@ -27,11 +28,20 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted
 #print axioms QCore.SourceMutexTrace.accepted_program_is_certified
 
+-- Card MUTEX-SOURCE-TRACE-NESTED-FORMS: the same decision written out for a
+-- program that declares lock ranks (`runRanked`) and for one that does not
+-- (`run`), and the order in which an accepted ranked program nests.
+#print axioms QCore.SourceMutexTrace.ranked_trace_runs_exactly_when_accepted
+#print axioms QCore.SourceMutexTrace.unranked_trace_runs_exactly_when_accepted
+#print axioms QCore.SourceMutexTrace.accepted_ranked_program_nests_in_rank_order
+
 -- Card MUTEX-RAISE-CONTINUES-THE-TRACE: a raise ends its task. No statement of
 -- that task may follow it, and only compiler-emitted cleanup does.
 #print axioms QCore.SourceMutexTrace.error_exit_is_followed_by_cleanup_only
 #print axioms QCore.SourceMutexTrace.entry_statement_after_a_raise_is_refused
 #print axioms QCore.SourceMutexTrace.worker_statement_after_a_raise_is_refused
+#print axioms QCore.SourceMutexTrace.enclosing_statement_after_an_inner_raise_is_refused
+#print axioms QCore.SourceMutexTrace.worker_enclosing_statement_after_an_inner_raise_is_refused
 #print axioms QCore.SourceMutexTrace.entry_continues_after_a_worker_raises
 
 -- Recorded traces, how long a fact lasts, and one-defect programs of both
@@ -40,6 +50,11 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.SourceMutexTrace.two_mutex_program_lowers_to_its_whole_trace
 #print axioms QCore.SourceMutexTrace.fact_program_lowers_to_fresh_identities
 #print axioms QCore.SourceMutexTrace.fact_lifetimes
+#print axioms QCore.SourceMutexTrace.nested_program_lowers_to_its_whole_trace
+#print axioms QCore.SourceMutexTrace.inner_raise_unwinds_the_enclosing_sections
+#print axioms QCore.SourceMutexTrace.unranked_nested_section_is_unsupported
+#print axioms QCore.SourceMutexTrace.nested_sections_accepted_and_not
+#print axioms QCore.SourceMutexTrace.nesting_follows_the_declared_ranks
 #print axioms QCore.SourceMutexTrace.defective_programs_are_not_accepted
 #print axioms QCore.SourceMutexTrace.unstatable_programs_are_refused
 
@@ -116,5 +131,45 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.Vectors.SourceMutexTraceVectors.edited_5_vectors_count
 #print axioms QCore.Vectors.SourceMutexTraceVectors.edited_6_vectors_hold
 #print axioms QCore.Vectors.SourceMutexTraceVectors.edited_6_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_2_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_2_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_3_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_3_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_4_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_4_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_5_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_5_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_6_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_6_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_7_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.nested_7_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_2_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_2_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_3_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.ranked_3_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_2_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_2_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_3_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_3_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_4_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_4_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_5_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_5_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_6_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_6_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_7_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_7_vectors_count
 #print axioms QCore.Vectors.SourceMutexTraceVectors.named_vectors_hold
 #print axioms QCore.Vectors.SourceMutexTraceVectors.named_vectors_count

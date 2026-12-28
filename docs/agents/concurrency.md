@@ -313,9 +313,10 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     task and at that one entry point: a child's raise does not end its parent,
     and a per-section test would miss the enclosing bodies. Emitted cleanup is
     not a statement; do not route it through that test. The Lean counterpart
-    is in `QCore.SourceMutexTrace` (`error_exit_is_followed_by_cleanup_only`),
-    for flat sections only.
-    `mutex-raise-continues-the-trace`.
+    is in `QCore.SourceMutexTrace` (`error_exit_is_followed_by_cleanup_only`,
+    `enclosing_statement_after_an_inner_raise_is_refused`), for flat sections
+    and for ranked nested ones.
+    `mutex-raise-continues-the-trace`, `mutex-source-trace-nested-forms`.
 <!-- preserved:constraint-15o:end -->
 
 <a id="constraint-27"></a>
