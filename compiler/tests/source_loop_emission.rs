@@ -1712,6 +1712,21 @@ fn what_a_forwarding_call_does_not_admit_keeps_its_refusal() {
     }
     // An undeclared name never reaches the route: the frontend refuses it.
     assert_eq!(refusal(&outer("    helper(k);\n")).0, "Q013");
+    // A local of the parameter's name is the local, not the parameter.
+    for (local, end) in [
+        (take("m", 5), "    drop m;\n"),
+        ("    let m = 3;\n".to_owned(), ""),
+    ] {
+        let source = two_functions(
+            ("n: i32", CHURN),
+            ("m: i32", &format!("{local}    helper(m);\n{end}")),
+            calls,
+        );
+        present(
+            &source,
+            &format!("a local of the parameter's name: {local}"),
+        );
+    }
     // A literal or a constant beside the forwarded parameter.
     let two = |body: &str| two_functions(("n: u8, k: u8", CHURN), ("m: u8", body), calls);
     compile(&two("    helper(m, 255);\n")).unwrap();

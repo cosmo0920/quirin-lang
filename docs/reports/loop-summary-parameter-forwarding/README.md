@@ -40,7 +40,7 @@ fn main() -> i32 { forward(255); return 0; }
 | recursion, of one function and of two | Q500 |
 | a called function that passes a literal only | Q500 |
 | one acquiring callee called twice by a forwarding function, or an identity both write | Q500 |
-| a forward in an arm, an expression, a resource, a wrong count, a result, a second error, a check beside it | Q500 |
+| a forward in an arm, an expression, a resource, a local of the parameter's name, a wrong count, a result, a second error, a check beside it | Q500 |
 | an argument the outer parameter cannot hold | Q020 |
 | more than 262144 events | Q098 |
 | an identity the composed call computes twice; one the entry writes | Q099; Q202 |
@@ -109,8 +109,20 @@ emitted-text evidence only, as for a direct call.
 
 ## Mutations
 
-[`scripts/mutate.py`](scripts/mutate.py) applies @N@ mutations to a scratch copy.
-@M@ ([`mutations.log`](mutations.log)).
+[`scripts/mutate.py`](scripts/mutate.py) applies 25 mutations to a scratch copy;
+24 are caught, and the baseline passes before and after
+([`mutations.log`](mutations.log)).
+
+- Run 1 had two survivors. `route-local-hides` let a local of the parameter's name
+  be read as the parameter. The check was right and had no control; run 2 catches
+  it with the new one.
+- `route-representative` still survives. It checks the forwarding function with a
+  representative count of 0 instead of 1. The callee was built, so its body is the
+  identity on custody and its literals are compared at any count, and every call
+  with known arguments checks the composed form again. No admitted or refused
+  program is known to change, so it is recorded as equivalent, not as covered.
+- `route-forwards-again` and `route-literal-in-callee` abort by stack overflow: the
+  two checks are what ends the lowering of a recursive program.
 
 ## What stays open
 
@@ -143,4 +155,4 @@ generated `docs/reports/INDEX.md` and `docs/reports/README.md`.
 
 ## Gate
 
-@GATE@
+Recorded after the run.
