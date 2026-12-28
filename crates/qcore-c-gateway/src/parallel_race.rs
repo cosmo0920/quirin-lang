@@ -1752,16 +1752,16 @@ fn member_use(tokens: &[Token], start: usize, after: usize) -> MemberUse {
     if subscripted && written {
         return MemberUse::Accesses(vec![AccessKind::WriteThrough]);
     }
-    let own = if written {
-        AccessKind::Write
-    } else {
-        AccessKind::Read
-    };
     // `*p->f++ = 1`: the operator belongs to the member, the write does not.
     let stepped = matches!(
         (next(end), next(end + 1)),
         (Some("+"), Some("+")) | (Some("-"), Some("-"))
     );
+    let own = if written && (stepped || !is_dereferenced(tokens, before_casts(tokens, start))) {
+        AccessKind::Write
+    } else {
+        AccessKind::Read
+    };
     let end = if stepped { end + 2 } else { end };
     let through = written_through(tokens, start, end);
     let mut kinds = Vec::new();
@@ -3012,6 +3012,12 @@ contract {
             ("x = ctx->limit[0];", Safe),
             ("*&ctx->limit = 1;", Unsafe),
             ("ctx->limit[0] = 1;", Unknown),
+            ("*ctx->limit = 1;", Unknown),
+            ("*(char *) ctx->limit = 1;", Unknown),
+            ("*ctx->limit++ = 1;", Unsafe),
+            ("x = *ctx->limit;", Safe),
+            ("++*ctx->limit;", Unknown),
+            ("*(ctx->limit + 1) += 1;", Unknown),
             ("work(&ctx->limit);", Unknown),
             ("int *u = &ctx->limit;", Unknown),
             ("x = y && ctx->plain;", Safe),
