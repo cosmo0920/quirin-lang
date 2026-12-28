@@ -797,6 +797,9 @@ pub fn run_with_checkpoints(
     let refuted_section = crate::refuted_contracts::section(&applied, &report);
     println!("{}", crate::refuted_contracts::tally(&refuted_section));
     if let Some((sidecar, mut inputs)) = contract_sidecar {
+        // Card CONF-PINNED-ROUTE-CONFIGURATION-RECORD: every configuration
+        // declaration the planning used, with the command it selected.
+        inputs[configurations::SECTION_KEY] = declarations.record()?;
         if let Some(premise) = &cross_unit_premise {
             inputs["cross_unit_link_resolution"] = premise.clone();
         }

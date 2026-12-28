@@ -153,6 +153,14 @@ declaration refuses the run. The one declared file is `src/flb_input_chunk.c`
 (`fluent-bit-static`), and the run log names it with a `declared
 configuration:` line.
 
+The diagnostic report's `.contracts.json` sidecar records the same choice under
+`declared_configurations` (card CONF-PINNED-ROUTE-CONFIGURATION-RECORD): the
+SHA-256 of the declaration file and, for every use of a declaration, the
+library, the file, the object prefix, how many configurations the database
+records, and the working directory and SHA-256 of the command analysed. `used`
+is empty when nothing is declared; a run never publishes the section with a
+declaration missing from it.
+
 With `--checkpoint-dir D` (card CORPUS-GROUP-CHECKPOINTS) every library group
 of every phase the replay runs (`first`, `refuted`, `imported`) is sealed into
 `D/<library>.<phase>.qo` as soon as the group completes, and `--resume` reuses

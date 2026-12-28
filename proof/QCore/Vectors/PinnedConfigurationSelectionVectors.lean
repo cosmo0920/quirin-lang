@@ -38,4 +38,21 @@ theorem decide_configuration_vectors_hold :
 
 theorem decide_configuration_vectors_count : decideConfigurationVectors.length = 8 := by decide
 
+def recordsDeclarationVectors : List (Distinct × Declaration × Bool) :=
+  [ (.one, .absent, false)
+  , (.one, .matchesNone, false)
+  , (.one, .matchesOne, true)
+  , (.one, .matchesMany, false)
+  , (.many, .absent, false)
+  , (.many, .matchesNone, false)
+  , (.many, .matchesOne, true)
+  , (.many, .matchesMany, false)
+  ]
+
+theorem records_declaration_vectors_hold :
+    recordsDeclarationVectors.all (fun (a0, a1, expected) => recordsDeclaration a0 a1 == expected) = true := by
+  decide
+
+theorem records_declaration_vectors_count : recordsDeclarationVectors.length = 8 := by decide
+
 end QCore.Vectors.PinnedConfigurationSelectionVectors
