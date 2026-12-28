@@ -317,6 +317,7 @@ import QCore.GenericSelection
 import QCore.GnuBuiltinReader
 import QCore.GroupedPlace
 import QCore.GuardCorrelatedCensus
+import QCore.GuardedCallStatusJoin
 import QCore.GuardedContractApplications
 import QCore.GuardedDecomposition
 import QCore.GuardedDelete

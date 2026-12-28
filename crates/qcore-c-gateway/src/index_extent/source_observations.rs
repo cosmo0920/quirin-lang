@@ -943,6 +943,13 @@ fn drop_loop_written_statuses(
             crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
         })
     });
+    state.guarded_statuses.retain(|conj, gmap| {
+        gmap.retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
+        !gmap.is_empty()
+            && conj.iter().all(|(key, _)| {
+                crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+            })
+    });
     if parts.iter().any(|p| may_write_memory(p, witnesses)) {
         state.invalidate_all_pointer_guards();
     }
@@ -993,6 +1000,37 @@ struct CallStatus {
     outputs: Vec<(usize, String)>,
     written: Vec<(String, ReturnRelation)>,
     possible_returns: Option<BTreeSet<i64>>,
+    /// Proven lower bound `ret >= lo` from the callee's same-TU body
+    /// (`QCore.GuardedCallStatusJoin`).
+    return_lower_bound: Option<i64>,
+}
+
+/// Narrow a proven lower bound `lo` (`ret >= lo`) by branch edge `edge`
+/// (`QCore.GuardedCallStatusJoin.narrowLowerBound`).
+fn narrow_lower_bound(lo: i64, edge: ReturnRelation) -> i64 {
+    match edge.op {
+        RelationOp::Ne => {
+            if edge.constant == lo {
+                lo.saturating_add(1)
+            } else {
+                lo
+            }
+        }
+        RelationOp::Ge => lo.max(edge.constant),
+        RelationOp::Gt => lo.max(edge.constant.saturating_add(1)),
+        RelationOp::Eq => lo.max(edge.constant),
+        RelationOp::Lt | RelationOp::Le => lo,
+    }
+}
+
+/// Whether `ret >= lo` guarantees `fact.holds(ret)`
+/// (`QCore.GuardedCallStatusJoin.lowerBoundImplies`).
+fn lower_bound_implies(lo: i64, fact: ReturnRelation) -> bool {
+    match fact.op {
+        RelationOp::Gt | RelationOp::Ne => lo > fact.constant,
+        RelationOp::Ge => lo >= fact.constant,
+        RelationOp::Eq | RelationOp::Lt | RelationOp::Le => false,
+    }
 }
 
 fn format_refinement_range(r: &IndexRefinement) -> String {
@@ -1103,6 +1141,11 @@ struct State {
     /// Automatic variables definitely initialized whenever a conjunction of
     /// pure guard predicates (`x`, `p->f`, `flags & M`, `a && b`) holds.
     guarded_init: BTreeMap<GuardConj, BTreeSet<String>>,
+    /// Card GUARDED-CALL-STATUS-JOIN: call statuses valid whenever a guard
+    /// conjunction holds (e.g. `sp_process_data` on `task->aggregate_keys != 1`
+    /// whose return value `ret` is tested after the `if/else` join). Invalidated
+    /// identically to `guarded_init` and `statuses`.
+    guarded_statuses: BTreeMap<GuardConj, BTreeMap<String, CallStatus>>,
     /// Non-address-taken automatic scalar flags and non-pointer local struct/union
     /// member paths (`x`, `u.f`) whose exact truth value is known along the
     /// current path (e.g. `drop = FLB_FALSE`, `plugin_instance.generic = NULL`).
@@ -1176,6 +1219,11 @@ impl State {
                                     (Some(a), Some(b)) => Some(a.union(b).copied().collect()),
                                     _ => None,
                                 };
+                            let return_lower_bound =
+                                match (left.return_lower_bound, right.return_lower_bound) {
+                                    (Some(a), Some(b)) => Some(a.min(b)),
+                                    _ => None,
+                                };
                             if !shared.is_empty() {
                                 next_statuses.insert(
                                     id,
@@ -1185,6 +1233,7 @@ impl State {
                                         outputs: Vec::new(),
                                         written: shared,
                                         possible_returns,
+                                        return_lower_bound,
                                     },
                                 );
                             }
@@ -1211,6 +1260,7 @@ impl State {
                                     outputs: Vec::new(),
                                     written: kept,
                                     possible_returns: None,
+                                    return_lower_bound: None,
                                 },
                             );
                         }
@@ -1237,6 +1287,7 @@ impl State {
                                     outputs: Vec::new(),
                                     written: kept,
                                     possible_returns: None,
+                                    return_lower_bound: None,
                                 },
                             );
                         }
@@ -1336,6 +1387,13 @@ impl State {
                 vars.retain(|id| other_vars.contains(id));
                 !vars.is_empty()
             });
+            self.guarded_statuses.retain(|key, gmap| {
+                let Some(other_gmap) = other.guarded_statuses.get(key) else {
+                    return false;
+                };
+                gmap.retain(|sid, st| other_gmap.get(sid) == Some(st));
+                !gmap.is_empty()
+            });
             for (k, vars) in extra_guarded {
                 self.guarded_init.entry(k).or_default().extend(vars);
             }
@@ -1386,10 +1444,21 @@ impl State {
             status.outputs.retain(|(_, output)| output != id);
             status.written.retain(|(output, _)| output != id);
         }
+        self.guarded_statuses.retain(|_, gmap| {
+            gmap.remove(id);
+            for status in gmap.values_mut() {
+                status.outputs.retain(|(_, output)| output != id);
+                status.written.retain(|(output, _)| output != id);
+            }
+            gmap.retain(|_, st| !st.outputs.is_empty() || !st.written.is_empty());
+            !gmap.is_empty()
+        });
     }
 
     fn invalidate_guard_base(&mut self, base_id: &str) {
         self.guarded_init
+            .retain(|conj, _| conj.iter().all(|(key, _)| key.base_id != base_id));
+        self.guarded_statuses
             .retain(|conj, _| conj.iter().all(|(key, _)| key.base_id != base_id));
         self.known_bool.retain(|key, _| key.base_id != base_id);
         self.pending_const_outs
@@ -1404,6 +1473,8 @@ impl State {
     fn invalidate_all_pointer_guards(&mut self) {
         self.guarded_init
             .retain(|conj, _| conj.iter().all(|(key, _)| !key.through_pointer));
+        self.guarded_statuses
+            .retain(|conj, _| conj.iter().all(|(key, _)| !key.through_pointer));
         let taken = &self.address_taken_so_far;
         self.known_bool
             .retain(|key, _| !taken.contains(&key.base_id));
@@ -1413,6 +1484,12 @@ impl State {
 
     fn invalidate_pointer_guards_except_formals(&mut self, formal_params: &BTreeSet<String>) {
         self.guarded_init.retain(|conj, _| {
+            conj.iter().all(|(key, _)| {
+                !key.through_pointer
+                    || (key.single_arrow_struct_path && formal_params.contains(&key.base_id))
+            })
+        });
+        self.guarded_statuses.retain(|conj, _| {
             conj.iter().all(|(key, _)| {
                 !key.through_pointer
                     || (key.single_arrow_struct_path && formal_params.contains(&key.base_id))
@@ -1916,6 +1993,7 @@ impl Review<'_> {
             // prior call-status and guard correlations conservatively.
             state.statuses.clear();
             state.guarded_init.clear();
+            state.guarded_statuses.clear();
             state.refinements.clear();
             for id in &self.unsigned_locals {
                 state
@@ -2183,6 +2261,8 @@ impl Review<'_> {
                     self.walk(no, &mut other);
                 }
                 let mut learned: Vec<(GuardConj, BTreeSet<String>)> = Vec::new();
+                let mut learned_statuses: Vec<(GuardConj, BTreeMap<String, CallStatus>)> =
+                    Vec::new();
                 if let Some(conj) = guard {
                     let yes_guard_ok = state
                         .guarded_init
@@ -2206,6 +2286,15 @@ impl Review<'_> {
                             if !inited.is_empty() {
                                 learned.push((conj.clone(), inited));
                             }
+                            let yes_st: BTreeMap<String, CallStatus> = state
+                                .statuses
+                                .iter()
+                                .filter(|(_, st)| !st.written.is_empty() || !st.outputs.is_empty())
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect();
+                            if !yes_st.is_empty() {
+                                learned_statuses.push((conj.clone(), yes_st));
+                            }
                             for (inner_conj, vars) in &state.guarded_init {
                                 let vars: BTreeSet<String> =
                                     vars.iter().filter(|v| !v.is_empty()).cloned().collect();
@@ -2228,6 +2317,15 @@ impl Review<'_> {
                             if !inited.is_empty() {
                                 learned.push((vec![neg_atom.clone()], inited));
                             }
+                            let no_st: BTreeMap<String, CallStatus> = other
+                                .statuses
+                                .iter()
+                                .filter(|(_, st)| !st.written.is_empty() || !st.outputs.is_empty())
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect();
+                            if !no_st.is_empty() {
+                                learned_statuses.push((vec![neg_atom.clone()], no_st));
+                            }
                             for (inner_conj, vars) in &other.guarded_init {
                                 let vars: BTreeSet<String> =
                                     vars.iter().filter(|v| !v.is_empty()).cloned().collect();
@@ -2246,6 +2344,9 @@ impl Review<'_> {
                 state.join(other);
                 for (k, vars) in learned {
                     state.guarded_init.entry(k).or_default().extend(vars);
+                }
+                for (k, st_map) in learned_statuses {
+                    state.guarded_statuses.entry(k).or_default().extend(st_map);
                 }
                 state.guarded_init.retain(|_, vars| !vars.is_empty());
             }
@@ -3072,6 +3173,19 @@ impl Review<'_> {
                 )
             })
         });
+        state.guarded_statuses.retain(|conj, _| {
+            conj.iter().all(|(key, _)| {
+                if !key.through_pointer {
+                    return true;
+                }
+                self.pointer_guard_preserved_by_call(
+                    key,
+                    &callee_contracts,
+                    args,
+                    pre_call_address_taken,
+                )
+            })
+        });
     }
 
     fn callee_contracts_for_field_invariance(
@@ -3814,6 +3928,17 @@ impl Review<'_> {
             }
         }
         let mut possible_returns = None;
+        let return_lower_bound = self
+            .intra_tu_writes
+            .get(&name)
+            .filter(|summary| {
+                if summary.variadic {
+                    arguments.len() >= summary.arity
+                } else {
+                    arguments.len() == summary.arity
+                }
+            })
+            .and_then(|summary| summary.return_lower_bound);
         if relational.is_none()
             && written.is_empty()
             && let Some(summary) = self.intra_tu_writes.get(&name)
@@ -3878,6 +4003,7 @@ impl Review<'_> {
                 outputs: Vec::new(),
                 written,
                 possible_returns: None,
+                return_lower_bound: None,
             });
         }
         if relational.is_none() && written.is_empty() {
@@ -3897,6 +4023,7 @@ impl Review<'_> {
             },
             written,
             possible_returns,
+            return_lower_bound,
         })
     }
 
@@ -4697,6 +4824,63 @@ impl Review<'_> {
         {
             state.in_bounds_ptrs.insert((wid.clone(), base_id));
         }
+        // Card GUARDED-CALL-STATUS-JOIN: narrow any guard-conditioned CallStatus
+        // for `witness_id` and promote discharged outputs/writes into `guarded_init`.
+        if let Some(ref wid) = witness_id {
+            let mut promoted: Vec<(GuardConj, Vec<String>)> = Vec::new();
+            for (conj, gmap) in &mut state.guarded_statuses {
+                let Some(gst) = gmap.get_mut(wid) else {
+                    continue;
+                };
+                let mut g_singleton = None;
+                if let Some(ref mut domain) = gst.possible_returns {
+                    domain.retain(|&v| edge.holds(i128::from(v)));
+                    if domain.len() == 1 {
+                        g_singleton = domain.iter().next().copied();
+                    }
+                }
+                if let Some(ref mut lo) = gst.return_lower_bound {
+                    *lo = narrow_lower_bound(*lo, edge);
+                }
+                let g_lo = gst.return_lower_bound;
+                let mut discharged = Vec::new();
+                if gst.relational
+                    && let Some(relational) = self.contracts.relational_contract(&gst.callee)
+                {
+                    let contract = relational.select(edge).or_else(|| {
+                        g_lo.and_then(|lo| {
+                            relational.select(ReturnRelation::new(RelationOp::Ge, lo))
+                        })
+                    });
+                    if let Some(contract) = contract {
+                        for (i, id) in &gst.outputs {
+                            if out_mode(contract.parameters.get(*i)) {
+                                discharged.push(id.clone());
+                            }
+                        }
+                    }
+                }
+                for (id, fact) in &gst.written {
+                    let site = crate::return_correlated_write::WriteSite {
+                        stands: true,
+                        exact_actual: true,
+                        witness: true,
+                    };
+                    if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact)
+                        || g_singleton.is_some_and(|v| fact.holds(i128::from(v)))
+                        || g_lo.is_some_and(|lo| lower_bound_implies(lo, *fact))
+                    {
+                        discharged.push(id.clone());
+                    }
+                }
+                if !discharged.is_empty() {
+                    promoted.push((conj.clone(), discharged));
+                }
+            }
+            for (conj, ids) in promoted {
+                state.guarded_init.entry(conj).or_default().extend(ids);
+            }
+        }
         let result = self.call_outputs(status_node).or_else(|| {
             witness_id
                 .as_deref()
@@ -4705,24 +4889,37 @@ impl Review<'_> {
         let Some(status) = result else {
             return;
         };
-        if status.relational
-            && let Some(relational) = self.contracts.relational_contract(&status.callee)
-            && let Some(contract) = relational.select(edge)
-        {
-            for (i, id) in &status.outputs {
-                if out_mode(contract.parameters.get(*i)) {
-                    state.missing.remove(id);
-                }
-            }
-        }
         let mut narrowed_singleton = None;
+        let mut narrowed_lo = status
+            .return_lower_bound
+            .map(|lo| narrow_lower_bound(lo, edge));
         if let Some(ref wid) = witness_id
             && let Some(st) = state.statuses.get_mut(wid)
-            && let Some(ref mut domain) = st.possible_returns
         {
-            domain.retain(|&v| edge.holds(i128::from(v)));
-            if domain.len() == 1 {
-                narrowed_singleton = domain.iter().next().copied();
+            if let Some(ref mut domain) = st.possible_returns {
+                domain.retain(|&v| edge.holds(i128::from(v)));
+                if domain.len() == 1 {
+                    narrowed_singleton = domain.iter().next().copied();
+                }
+            }
+            if let Some(ref mut lo) = st.return_lower_bound {
+                *lo = narrow_lower_bound(*lo, edge);
+                narrowed_lo = Some(*lo);
+            }
+        }
+        if status.relational
+            && let Some(relational) = self.contracts.relational_contract(&status.callee)
+        {
+            let contract = relational.select(edge).or_else(|| {
+                narrowed_lo
+                    .and_then(|lo| relational.select(ReturnRelation::new(RelationOp::Ge, lo)))
+            });
+            if let Some(contract) = contract {
+                for (i, id) in &status.outputs {
+                    if out_mode(contract.parameters.get(*i)) {
+                        state.missing.remove(id);
+                    }
+                }
             }
         }
         for (id, fact) in &status.written {
@@ -4733,6 +4930,7 @@ impl Review<'_> {
             };
             if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact)
                 || narrowed_singleton.is_some_and(|v| fact.holds(i128::from(v)))
+                || narrowed_lo.is_some_and(|lo| lower_bound_implies(lo, *fact))
             {
                 state.missing.remove(id);
             }
@@ -4749,6 +4947,96 @@ struct IntraTuWriteSummary {
     return_correlated_const_writes: Vec<(usize, ReturnRelation, BTreeSet<i64>)>,
     const_return: Option<i64>,
     possible_returns: Option<BTreeSet<i64>>,
+    /// Proven lower bound `ret >= lo` across all `ReturnStmt`s in this same-TU body.
+    return_lower_bound: Option<i64>,
+}
+
+/// Card GUARDED-CALL-STATUS-JOIN: prove a lower bound `ret >= lo` across all
+/// `ReturnStmt`s in a same-TU function body when every return is either a
+/// signed integer literal or a non-address-taken local counter initialized to
+/// `>= 0` and only incremented (`v++` / `++v`). Returns `None` fail-closed on
+/// any unrecognized return expression or fall-through.
+fn compute_return_lower_bound(body: &Value) -> Option<i64> {
+    let mut nonneg_candidates: BTreeSet<String> = BTreeSet::new();
+    let mut disqualified: BTreeSet<String> = BTreeSet::new();
+    let mut return_exprs: Vec<&Value> = Vec::new();
+    let mut stack: Vec<&Value> = vec![body];
+    while let Some(node) = stack.pop() {
+        match kind(node) {
+            "VarDecl" => {
+                if let Some(id) = node["id"].as_str() {
+                    if let Some(init) = kids(node).next()
+                        && let Some(v) = signed_int_literal(init)
+                    {
+                        if v >= 0 {
+                            nonneg_candidates.insert(id.to_owned());
+                        } else {
+                            disqualified.insert(id.to_owned());
+                        }
+                    } else if kids(node).next().is_some() {
+                        disqualified.insert(id.to_owned());
+                    }
+                }
+            }
+            "UnaryOperator" => {
+                let op = node["opcode"].as_str().unwrap_or("");
+                if let Some(inner) = kids(node).next()
+                    && let Some((id, _, _)) = decl_ref(operand(inner))
+                {
+                    match op {
+                        "++" => {}
+                        "&" | "--" => {
+                            disqualified.insert(id.to_owned());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            "BinaryOperator" | "CompoundAssignOperator" => {
+                let op = node["opcode"].as_str().unwrap_or("");
+                if matches!(
+                    op,
+                    "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>="
+                ) && let [lhs, rhs] = crate::typed_c_ast::children(node)
+                    && let Some((id, _, _)) = decl_ref(operand(lhs))
+                {
+                    if op == "=" && signed_int_literal(rhs).is_some_and(|v| v >= 0) {
+                        nonneg_candidates.insert(id.to_owned());
+                    } else if op == "+=" && signed_int_literal(rhs).is_some_and(|v| v >= 0) {
+                        // preserves non-negativity
+                    } else {
+                        disqualified.insert(id.to_owned());
+                    }
+                }
+            }
+            "ReturnStmt" => {
+                let expr = kids(node).next()?;
+                return_exprs.push(expr);
+            }
+            _ => {}
+        }
+        for child in kids(node) {
+            stack.push(child);
+        }
+    }
+    if return_exprs.is_empty() {
+        return None;
+    }
+    let mut min_bound: Option<i64> = None;
+    for expr in return_exprs {
+        let bound = if let Some(v) = signed_int_literal(expr) {
+            v
+        } else if let Some((id, _, _)) = decl_ref(operand(expr))
+            && nonneg_candidates.contains(id)
+            && !disqualified.contains(id)
+        {
+            0
+        } else {
+            return None;
+        };
+        min_bound = Some(min_bound.map_or(bound, |m| m.min(bound)));
+    }
+    min_bound
 }
 
 #[derive(Clone, Debug, Default)]
@@ -4869,6 +5157,7 @@ fn infer_intra_tu_write_summaries(
                             return_correlated_const_writes: Vec::new(),
                             const_return: None,
                             possible_returns: None,
+                            return_lower_bound: None,
                         },
                     );
                 }
@@ -4899,6 +5188,11 @@ fn infer_intra_tu_write_summaries(
                 .as_ref()
                 .filter(|s| s.len() == 1)
                 .and_then(|s| s.iter().next().copied());
+            let return_lower_bound = if end.returned {
+                compute_return_lower_bound(body)
+            } else {
+                None
+            };
             let mut summary = IntraTuWriteSummary {
                 arity,
                 variadic,
@@ -4907,6 +5201,7 @@ fn infer_intra_tu_write_summaries(
                 return_correlated_const_writes: Vec::new(),
                 const_return,
                 possible_returns,
+                return_lower_bound,
             };
             for &idx in ptr_params.values() {
                 if !has_contract {
@@ -5025,6 +5320,7 @@ fn infer_intra_tu_write_summaries(
                 || !summary.return_correlated_writes.is_empty()
                 || !summary.return_correlated_const_writes.is_empty()
                 || summary.const_return.is_some()
+                || summary.return_lower_bound.is_some()
             {
                 summaries.insert(name.to_owned(), summary);
             }
@@ -5899,6 +6195,7 @@ fn install_sentinel_invariants(state: &mut State, invariants: &BTreeSet<(String,
                 outputs: Vec::new(),
                 written: Vec::new(),
                 possible_returns: None,
+                return_lower_bound: None,
             });
         let entry = (v_id.clone(), rel);
         if !status.written.contains(&entry) {
