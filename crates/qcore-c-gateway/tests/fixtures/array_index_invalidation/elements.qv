@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: Apache-2.0
+module contract;
+
+#import std.contract.bounds;
+
+trait Decoded: array_bounds {
+    buf: formal;
+    len: formal;
+    out_len: formal;
+    in_block: int = none;
+    out_block: int = none;
+};
+
+impl Decoded for decode {
+    buf = dst;
+    len = n;
+    out_len = used;
+};
+
+extern fn decode(dst: ptr<mut, u8>, n: usize, used: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #via Decoded;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(used);
+    ensures normal resource_return_none();
+};
+
+impl Decoded for own_decode {
+    buf = dst;
+    len = n;
+    out_len = used;
+};
+
+extern fn own_decode(dst: ptr<mut, u8>, n: usize, used: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #via Decoded;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(used);
+    ensures normal resource_return_none();
+};
+
+extern fn least(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_literal(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_unset(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_parameter(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_global(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_static(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_static_call(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_volatile(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_exposed(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_asm(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_setjmp(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_narrow(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_narrow_sum(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_narrow_store(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_unsigned(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_unsigned_cast(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_long(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_long_cast(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_result(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_unsigned_sum(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_long_sum(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_wrapped_literal(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_wrapped_byte(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_down(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_minus(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_copied(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_not(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_negated(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_one_path(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_many(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn least_result_down(out: ptr<mut, u8>, k: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_on_return(gt, 0, resource_written(out));
+    ensures normal resource_return_none();
+};

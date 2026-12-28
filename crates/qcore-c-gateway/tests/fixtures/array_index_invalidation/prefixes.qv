@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+module contract;
+
+#import std.contract.bounds;
+
+extern fn find(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #bounds ret_ptr_within #s;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+extern fn length(s: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #bounds ret_strlen #s;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

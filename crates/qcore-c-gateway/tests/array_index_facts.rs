@@ -47,7 +47,12 @@ use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyFunctionScope, prepare_translation_unit,
 };
 use qcore_contract::array_bounds_contract::load_array_bounds_contracts;
-use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_contract::contract_inclusion::{
+    ContractLoadPath, PublishedContractCrate, derive_contract_namespace,
+};
+use qcore_contract::contract_loader::{
+    PublishedModuleRef, load_published_resource_contracts, load_resource_contract_sources,
+};
 use qcore_schemas::contract::ResourceContracts;
 
 const FACTS: &str = include_str!("fixtures/array_index_invalidation/facts.c");
@@ -56,16 +61,28 @@ const CONTRACTS: &str = include_str!("fixtures/array_index_invalidation/facts.qv
 /// The facts main added between the card's two merges, in both readers.
 const DERIVED: &str = include_str!("fixtures/array_index_invalidation/derived.c");
 const DERIVED_CONTRACTS: &str = include_str!("fixtures/array_index_invalidation/derived.qv");
+/// The facts main added before the card's third step.
+const ELEMENTS: &str = include_str!("fixtures/array_index_invalidation/elements.c");
+const ELEMENTS_CONTRACTS: &str = include_str!("fixtures/array_index_invalidation/elements.qv");
+/// The facts main added before the card's fifth step, which only the token
+/// reader has.
+const PREFIXES: &str = include_str!("fixtures/array_index_invalidation/prefixes.c");
+const PREFIXES_CONTRACTS: &str = include_str!("fixtures/array_index_invalidation/prefixes.qv");
 
 /// Every fixture with its contracts.
-const FIXTURES: [(&str, &str); 3] = [
+const FIXTURES: [(&str, &str); 5] = [
     (FACTS, CONTRACTS),
     (REDEFINED, CONTRACTS),
     (DERIVED, DERIVED_CONTRACTS),
+    (ELEMENTS, ELEMENTS_CONTRACTS),
+    (PREFIXES, PREFIXES_CONTRACTS),
 ];
 
 /// The cases whose use is of an uninitialized variable, not of an array.
 const INITIALIZATION: &str = "_init_";
+
+/// The cases that only read their array: the review reports writes.
+const READ: &str = "_read_";
 
 /// The name a line of a fixture defines, and the line.
 fn definitions(source: &str) -> BTreeMap<&str, &str> {
@@ -117,8 +134,27 @@ fn review(source: &str, contracts: &str) -> BTreeMap<String, bool> {
 }
 
 fn load(contracts: &str) -> ResourceContracts {
-    let sources = BTreeMap::from([("facts.qv".to_owned(), contracts.to_owned())]);
-    load_resource_contract_sources(&sources).unwrap()
+    if !contracts.contains("quant #via") {
+        let sources = BTreeMap::from([("facts.qv".to_owned(), contracts.to_owned())]);
+        return load_resource_contract_sources(&sources).unwrap();
+    }
+    // A contract trait resolves only against a published load path.
+    let name = "quirin-provider-array-index-facts";
+    let module = "facts/module.qv";
+    let path = ContractLoadPath::new(vec![PublishedContractCrate {
+        name: name.into(),
+        namespace: derive_contract_namespace(name).unwrap(),
+        version: "0.1.0".into(),
+        dependencies: BTreeSet::new(),
+        modules: BTreeMap::from([(module.to_owned(), contracts.to_owned())]),
+        published: BTreeSet::new(),
+    }])
+    .unwrap();
+    let entry = PublishedModuleRef {
+        crate_name: name.into(),
+        module: module.into(),
+    };
+    load_published_resource_contracts(&path, &[entry]).unwrap()
 }
 
 /// The token reader's report, under the fixture's bounds contracts.
@@ -165,6 +201,10 @@ fn the_fixtures_are_read_whole() {
     assert_eq!(cases(REDEFINED, "open_").len(), 1);
     assert_eq!(cases(DERIVED, "bad_").len(), 204);
     assert_eq!(cases(DERIVED, "ok_").len(), 32);
+    assert_eq!(cases(ELEMENTS, "bad_").len(), 385);
+    assert_eq!(cases(ELEMENTS, "ok_").len(), 41);
+    assert_eq!(cases(PREFIXES, "bad_").len(), 168);
+    assert_eq!(cases(PREFIXES, "ok_").len(), 31);
 }
 
 #[test]
@@ -194,6 +234,7 @@ fn the_source_review_proves_no_changed_fact() {
         let rows = review(source, contracts);
         let wrong: Vec<_> = cases(source, "bad_")
             .into_iter()
+            .filter(|name| !name.contains(READ))
             .filter(|name| rows.get(name) != Some(&true))
             .collect();
         assert!(wrong.is_empty(), "proved Safe or not read: {wrong:?}");
@@ -214,6 +255,48 @@ fn the_source_review_keeps_every_unchanged_fact() {
             .collect();
         assert!(lost.is_empty(), "changed: {lost:?}");
     }
+}
+
+/// Only the token reader bounds `*p` and `a[i]`; only the review reads
+/// initialization.
+#[test]
+fn each_reader_keeps_the_unchanged_element_facts() {
+    let kept = cases(ELEMENTS, "ok_");
+    let report = tokens(ELEMENTS, ELEMENTS_CONTRACTS);
+    let lost: Vec<_> = kept
+        .iter()
+        .filter(|name| !name.contains(INITIALIZATION))
+        .filter(|name| {
+            let mut rows = report
+                .diagnostics
+                .iter()
+                .filter(|row| row.function == **name);
+            rows.any(|row| row.verdict != RefinementVerdict::Safe)
+        })
+        .collect();
+    assert!(lost.is_empty(), "changed: {lost:?}");
+    if !clang_available() {
+        return;
+    }
+    let rows = review(ELEMENTS, ELEMENTS_CONTRACTS);
+    let lost: Vec<_> = kept
+        .iter()
+        .filter(|name| name.contains(INITIALIZATION))
+        .filter(|name| rows.get(*name) != Some(&false))
+        .collect();
+    assert!(lost.is_empty(), "changed: {lost:?}");
+}
+
+#[test]
+fn the_token_reader_keeps_every_unchanged_prefix() {
+    let report = tokens(PREFIXES, PREFIXES_CONTRACTS);
+    let lost: Vec<_> = report
+        .diagnostics
+        .iter()
+        .filter(|row| row.function.starts_with("ok_") && row.verdict != RefinementVerdict::Safe)
+        .map(|row| (&row.function, &row.reason))
+        .collect();
+    assert!(lost.is_empty(), "changed: {lost:?}");
 }
 
 /// A header's definition is the unit's, and a header may name a consumer.
@@ -247,10 +330,11 @@ fn verdict_lock_matches() {
     }
     let mut session = verdict_lock::VerdictLockSession::new("array_index_facts");
     for (source, contracts) in FIXTURES {
-        let file = if source == DERIVED {
-            "derived.qv"
-        } else {
-            "facts.qv"
+        let file = match source {
+            DERIVED => "derived.qv",
+            ELEMENTS => "elements.qv",
+            PREFIXES => "prefixes.qv",
+            _ => "facts.qv",
         };
         let digest = verdict_lock::canonical_contracts_sha256(&[(file, contracts)]);
         let report = tokens(source, contracts);
@@ -281,6 +365,6 @@ fn verdict_lock_matches() {
             session.record(name, name, file, &digest, line, verdict, messages);
         }
     }
-    assert_eq!(session.len(), 418);
+    assert_eq!(session.len(), 1043);
     session.verify_or_emit(include_str!("locks/array_index_facts.verdicts.lock"));
 }
