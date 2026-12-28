@@ -1978,9 +1978,29 @@ The loader reads `resource_registered` and `resource_registered_slot` only besid
 <a id="c04235-what-this-is-not"></a>
 ##### C04.23.5. What this is not, and other capabilities
 
-A trait is a trusted assumption of the same strength as the clauses it lowers to. Its provenance is recorded, but nothing is proved against the C body beyond what those clauses already check. The admitted data-carrying capabilities are `resource_registration` ([C04.23.4](#c04234-the-resource_registration-capability)) and `quant_variant` ([C04.13.2a](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing), with items `subject: formal`, `success_op: op`, `success_code: int`, `success_fragment: fragment`, `failure_fragment: fragment`, elaborating `quant #via TRAIT;` to an inline `quant variant { ... };` block under the same `#overwritable`/`#sealed`/`QT009` rules).
+A trait is a trusted assumption of the same strength as the clauses it lowers to. Its provenance is recorded, but nothing is proved against the C body beyond what those clauses already check. The admitted data-carrying capabilities are `resource_registration` ([C04.23.4](#c04234-the-resource_registration-capability)), `quant_variant` ([C04.13.2a](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing), with items `subject: formal`, `success_op: op`, `success_code: int`, `success_fragment: fragment`, `failure_fragment: fragment`, elaborating `quant #via TRAIT;` to an inline `quant variant { ... };` block under the same `#overwritable`/`#sealed`/`QT009` rules), and `array_bounds` ([C04.23.5a](#c04235a-the-array_bounds-capability)).
 
 An allocator capability for the CFL arena constructors (R130-CFL-ARENA-EXT's mode) would add a **selector** item. Its impls would be chosen per call by the nullness of an argument (`arena`) instead of statically: a heap impl for a NULL `arena` and an arena impl otherwise. An undecided call would take both, fail-closed, like `resource_return_reallocated`. Static binding (this section) and that per-call selection (C04.14.1 guards, C04.19.2 discriminants) would then be two dispatch modes of one mechanism. That unification is not specified here.
+
+<a id="c04235a-the-array_bounds-capability"></a>
+##### C04.23.5a. The `array_bounds` capability
+
+The `array_bounds` capability composes array-bounds refinement clauses (`quant #bounds`) into resource-provider contracts via `quant #via [NS::]TRAIT;`, allowing provider crates to share buffer-extent and block-codec bounds definitions across namespaces under the standard `#overwritable`/`#sealed`/`QT009` trait resolution rules.
+
+- **Schema** (five fixed items):
+  - `buf: formal` (required; `none` disallowed) — buffer pointer formal parameter of the bound `extern fn`.
+  - `len: formal` (required; `none` disallowed) — extent/length formal parameter of the bound `extern fn`.
+  - `out_len: formal` (`none` admitted) — optional output-length formal parameter bounded by `<= len`.
+  - `in_block: int` (`none` admitted) — optional positive input block size (e.g., `4` for Base64 decoding).
+  - `out_block: int` (`none` admitted) — optional positive output block size (e.g., `3` for Base64 decoding).
+- **Fail-closed obligations (`QT007`, `QT010`):**
+  - `buf`, `len`, and (when not `none`) `out_len` must name declared formal parameters of the bound `extern fn` (`QT007`).
+  - `buf` and `len` must be distinct, and `out_len` (when not `none`) must be distinct from both `buf` and `len` (`QT010`).
+  - `in_block` and `out_block` must either both be `none` or both be strictly positive canonical integers (`> 0`); setting only one, or setting either to `<= 0`, refuses with `QT010`.
+- **Elaboration:**
+  - When `out_len` is `none`, `quant #via [NS::]TRAIT;` lowers to `quant #bounds extent #BUF >= #LEN;`.
+  - When `out_len` is a formal parameter, it lowers to `quant #bounds { extent #BUF >= #LEN; out_le #OUT_LEN, #LEN; };`.
+  - All resolved items (including `in_block` and `out_block`) are recorded in the module's `ContractTraitBinding` inclusion evidence. The elaborated `quant #bounds` clauses are accepted by `resource_contract_v1` loading and parsed by `ArrayBoundsContractTable`.
 
 <a id="c04236-built-in-type-targets"></a>
 ##### C04.23.6. Built-in type targets and the closed refinement prelude

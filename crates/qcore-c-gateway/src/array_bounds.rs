@@ -57,6 +57,7 @@ fn is_ident(s: &str) -> bool {
 struct ArrayDecl {
     extent: u64,
     is_byte_elem: bool,
+    elem_refinement: Option<IndexRefinement>,
 }
 
 /// Convert a kernel [`RefinementVerdict`] into the gateway's four-value
@@ -169,6 +170,9 @@ struct FlowState {
     /// Base type refinement (e.g. `non_negative()` for unsigned, `top()` for signed)
     /// used when a variable is overwritten by an unmodeled expression.
     base_types: BTreeMap<String, IndexRefinement>,
+    /// Element base type refinement for single-level pointer parameters/locals
+    /// (e.g. `const unsigned char *src` / `uint8_t *p` -> `[0, 255]`).
+    ptr_elem_types: BTreeMap<String, IndexRefinement>,
     /// Declared struct/typedef names for local/parameter variables (e.g. `obj -> "msgpack_object"`),
     /// used to key type-exact field signedness without guessing by field name.
     var_struct_types: BTreeMap<String, String>,
@@ -207,6 +211,8 @@ impl FlowState {
                 if let Some(my_ref) = self.vars.get_mut(&k) {
                     *my_ref = my_ref.join(other_ref);
                 }
+            } else if k.starts_with('*') || k.contains('[') {
+                self.vars.remove(&k);
             } else if let Some(base) = self.base_types.get(&k).cloned() {
                 self.vars.insert(k, base);
             } else {
@@ -232,6 +238,29 @@ impl FlowState {
             .cloned()
             .unwrap_or_else(IndexRefinement::top);
         self.vars.insert(name.to_owned(), base);
+        self.invalidate_paths_using(name);
+    }
+
+    /// Invalidate cached dereference/subscript path refinements (e.g. `*src`,
+    /// `src[i]`) that depend on `var` when `var` is mutated.
+    fn invalidate_paths_using(&mut self, var: &str) {
+        self.vars.retain(|k, _| {
+            if let Some(ptr) = k.strip_prefix('*') {
+                return ptr != var;
+            }
+            if let Some((base, rest)) = k.split_once('[') {
+                let idx = rest.strip_suffix(']').unwrap_or(rest);
+                return base != var && idx != var;
+            }
+            true
+        });
+    }
+
+    /// Conservatively invalidate all cached dereference/subscript path
+    /// refinements (e.g. across memory writes, function calls, or loop entries).
+    fn invalidate_all_mem_paths(&mut self) {
+        self.vars
+            .retain(|k, _| !k.starts_with('*') && !k.contains('['));
     }
 }
 
@@ -263,6 +292,35 @@ fn extract_struct_type_name(type_tokens: &[&str]) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Return the element base refinement for a dereference (`*src`) or subscript
+/// (`src[i]`) path key from the declared pointer/array element type.
+fn elem_base_refinement_for_path(key: &str, state: &FlowState) -> Option<IndexRefinement> {
+    let base_name = if let Some(ptr_name) = key.strip_prefix('*') {
+        ptr_name
+    } else if let Some((arr_name, _)) = key.split_once('[') {
+        arr_name
+    } else {
+        return None;
+    };
+    state.ptr_elem_types.get(base_name).cloned().or_else(|| {
+        state
+            .arrays
+            .get(base_name)
+            .and_then(|d| d.elem_refinement.clone())
+    })
+}
+
+/// Return the element base refinement for a single-level pointer type
+/// (e.g. `const unsigned char *` -> `[0, 255]`, `uint8_t *` -> `[0, 255]`).
+/// Returns `None` for multi-level pointers (`unsigned char **`) or non-pointer types.
+fn base_refinement_for_ptr_type(type_tokens: &[&str]) -> Option<IndexRefinement> {
+    if type_tokens.iter().filter(|&&t| t == "*").count() != 1 {
+        return None;
+    }
+    let elem_tokens: Vec<&str> = type_tokens.iter().copied().filter(|t| *t != "*").collect();
+    base_refinement_for_type(&elem_tokens)
 }
 
 /// Return a type-exact base refinement for a member path (`obj.via.str.size` or
@@ -1109,31 +1167,102 @@ fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
     args
 }
 
-/// Extract a canonical key for a variable or member-access chain (`x`, `a.b.c`, `a->b.c`).
+/// Extract a canonical key for a variable, member-access chain (`x`, `a.b.c`,
+/// `a->b.c`), simple dereference (`*src`), or simple subscript (`src[i]`, `src[0]`).
 fn extract_path_key(tokens: &[Token]) -> Option<String> {
-    if tokens.is_empty() || !is_ident(&tokens[0].text) {
+    let mut slice = tokens;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    if slice.is_empty() {
         return None;
     }
-    let mut out = tokens[0].text.clone();
+    // Simple dereference `*p`
+    if slice.len() == 2 && slice[0].text == "*" && is_ident(&slice[1].text) {
+        return Some(format!("*{}", slice[1].text));
+    }
+    // Simple subscript `arr[idx]` where `idx` is an identifier or integer literal.
+    if slice.len() >= 4
+        && is_ident(&slice[0].text)
+        && slice[1].text == "["
+        && matching(slice, 1, "[", "]") == Some(slice.len() - 1)
+    {
+        let idx_toks = &slice[2..slice.len() - 1];
+        if idx_toks.len() == 1
+            && (is_ident(&idx_toks[0].text) || parse_c_int_literal(&idx_toks[0].text).is_some())
+        {
+            return Some(format!("{}[{}]", slice[0].text, idx_toks[0].text));
+        }
+        return None;
+    }
+    if !is_ident(&slice[0].text) {
+        return None;
+    }
+    let mut out = slice[0].text.clone();
     let mut i = 1usize;
-    while i < tokens.len() {
-        if tokens[i].text == "." && i + 1 < tokens.len() && is_ident(&tokens[i + 1].text) {
+    while i < slice.len() {
+        if slice[i].text == "." && i + 1 < slice.len() && is_ident(&slice[i + 1].text) {
             out.push('.');
-            out.push_str(&tokens[i + 1].text);
+            out.push_str(&slice[i + 1].text);
             i += 2;
-        } else if tokens[i].text == "-"
-            && i + 2 < tokens.len()
-            && tokens[i + 1].text == ">"
-            && is_ident(&tokens[i + 2].text)
+        } else if slice[i].text == "-"
+            && i + 2 < slice.len()
+            && slice[i + 1].text == ">"
+            && is_ident(&slice[i + 2].text)
         {
             out.push('.');
-            out.push_str(&tokens[i + 2].text);
+            out.push_str(&slice[i + 2].text);
             i += 3;
         } else {
             return None;
         }
     }
     Some(out)
+}
+
+/// True when `tokens` contains a top-level binary or ternary operator (outside
+/// `(...)` and `[...]`). Used to ensure a leading C cast `(T) x >> 4` binds
+/// only to its unary operand `x`, not across `>> 4`.
+fn has_top_level_binary_or_ternary_op(tokens: &[Token]) -> bool {
+    let mut depth = 0usize;
+    for (idx, tok) in tokens.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            _ if depth == 0 => match tok.text.as_str() {
+                "?" | ":" | "&" | "|" | "^" | "/" | "%" | "<" | "=" | "!" => {
+                    return true;
+                }
+                ">" => {
+                    let is_arrow = idx > 0 && tokens[idx - 1].text == "-";
+                    if !is_arrow {
+                        return true;
+                    }
+                }
+                "*" if idx > 0 => return true,
+                "+" if idx > 0
+                    && tokens.get(idx + 1).is_none_or(|t| t.text != "+")
+                    && tokens[idx - 1].text != "+" =>
+                {
+                    return true;
+                }
+                "-" if idx > 0
+                    && tokens
+                        .get(idx + 1)
+                        .is_none_or(|t| t.text != "-" && t.text != ">")
+                    && tokens[idx - 1].text != "-" =>
+                {
+                    return true;
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Evaluate an index expression to a conservative [`IndexRefinement`].
@@ -1156,6 +1285,7 @@ fn eval_index_expr(
         if slice.first().is_some_and(|t| t.text == "(")
             && let Some(close) = matching(slice, 0, "(", ")")
             && close + 1 < slice.len()
+            && !has_top_level_binary_or_ternary_op(&slice[close + 1..])
         {
             let cast_tokens: Vec<&str> = slice[1..close].iter().map(|t| t.text.as_str()).collect();
             if let Some(cast_base) = base_refinement_for_type(&cast_tokens) {
@@ -1259,20 +1389,65 @@ fn eval_index_expr(
         return IndexRefinement::exact(c);
     }
 
-    // Single variable / member path (`x`, `v->via.str.size`) or `x++` / `++x` / `x--` / `--x`.
+    // Single variable / member / dereference / subscript path (`x`, `v->via.str.size`,
+    // `*src`, `src[i]`) or `x++` / `++x` / `x--` / `--x`.
     if let Some(key) = extract_path_key(slice) {
         let mut r = state
             .vars
             .get(&key)
             .cloned()
             .unwrap_or_else(IndexRefinement::top);
-        if r.lo.is_none()
+        if let Some(elem_base) = elem_base_refinement_for_path(&key, state) {
+            if let Some(elo) = elem_base.lo {
+                r = r.narrow_ge(elo);
+            }
+            if let Some(ehi) = elem_base.hi {
+                r = r.narrow_le(ehi);
+            }
+        } else if r.lo.is_none()
             && let Some(field_base) = field_base_refinement_for_path(&key, state)
             && field_base.lo == Some(0)
         {
             r = r.narrow_ge(0);
         }
         return r;
+    }
+    // Complex subscript `src[expr]` or `*src++` / `*++src` on a typed pointer/array.
+    if slice.len() == 4
+        && slice[0].text == "*"
+        && ((is_ident(&slice[1].text) && slice[2].text == "+" && slice[3].text == "+")
+            || (slice[1].text == "+" && slice[2].text == "+" && is_ident(&slice[3].text)))
+    {
+        let ptr_name = if is_ident(&slice[1].text) {
+            &slice[1].text
+        } else {
+            &slice[3].text
+        };
+        if let Some(elem_base) = state.ptr_elem_types.get(ptr_name).cloned().or_else(|| {
+            state
+                .arrays
+                .get(ptr_name)
+                .and_then(|d| d.elem_refinement.clone())
+        }) {
+            return elem_base;
+        }
+    }
+    if slice.len() >= 4
+        && is_ident(&slice[0].text)
+        && slice[1].text == "["
+        && matching(slice, 1, "[", "]") == Some(slice.len() - 1)
+        && let Some(elem_base) = state
+            .ptr_elem_types
+            .get(&slice[0].text)
+            .cloned()
+            .or_else(|| {
+                state
+                    .arrays
+                    .get(&slice[0].text)
+                    .and_then(|d| d.elem_refinement.clone())
+            })
+    {
+        return elem_base;
     }
     if slice.len() == 3
         && ((slice[0].text == "+" && slice[1].text == "+" && is_ident(&slice[2].text))
@@ -1357,8 +1532,91 @@ fn eval_index_expr(
         }
     }
 
-    // Top-level binary operators in precedence order:
-    // 1. Additive (`+`, `-`) first so `i * 2 + 1` splits as `(i * 2) + 1`.
+    // Top-level binary operators in C lowest-to-highest precedence order:
+    // 1. Bitwise `&` (lowest among these): `expr & CONST_MASK` (when `CONST_MASK >= 0`)
+    //    always clears the sign bit and all bits above `CONST_MASK` in two's complement
+    //    -> `[0, CONST_MASK]` (or tighter `[0, min(hi, CONST_MASK)]` when `lhs >= 0`).
+    {
+        let mut depth = 0usize;
+        for (idx, tok) in slice.iter().enumerate() {
+            if tok.text == "(" || tok.text == "[" {
+                depth += 1;
+            } else if tok.text == ")" || tok.text == "]" {
+                depth = depth.saturating_sub(1);
+            } else if depth == 0
+                && idx > 0
+                && idx + 1 < slice.len()
+                && tok.text == "&"
+                && slice.get(idx + 1).is_none_or(|t| t.text != "&")
+                && slice
+                    .get(idx.saturating_sub(1))
+                    .is_none_or(|t| t.text != "&")
+            {
+                if let Some(mask) = eval_bound_const(&slice[idx + 1..], state, defines, contracts)
+                    && mask >= 0
+                {
+                    let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                    let hi = if lhs.lo.is_some_and(|l| l >= 0) {
+                        lhs.hi.map_or(mask, |h| h.min(mask))
+                    } else {
+                        mask
+                    };
+                    return IndexRefinement::range(0, hi);
+                }
+                if let Some(mask) = eval_bound_const(&slice[..idx], state, defines, contracts)
+                    && mask >= 0
+                {
+                    let rhs = eval_index_expr(&slice[idx + 1..], state, defines, contracts);
+                    let hi = if rhs.lo.is_some_and(|l| l >= 0) {
+                        rhs.hi.map_or(mask, |h| h.min(mask))
+                    } else {
+                        mask
+                    };
+                    return IndexRefinement::range(0, hi);
+                }
+            }
+        }
+    }
+
+    // 2. Right shift `>>`: for non-negative `lhs` (`lo >= 0`) and `0 <= S < 64`,
+    //    `lhs >> S` yields `[lo >> S, hi >> S]`.
+    {
+        let mut depth = 0usize;
+        for idx in (1..slice.len().saturating_sub(2)).rev() {
+            match slice[idx].text.as_str() {
+                ")" | "]" => depth += 1,
+                "(" | "[" => depth = depth.saturating_sub(1),
+                ">" if depth == 0
+                    && slice.get(idx + 1).is_some_and(|t| t.text == ">")
+                    && slice
+                        .get(idx.saturating_sub(1))
+                        .is_none_or(|t| t.text != ">" && t.text != "-") =>
+                {
+                    if let Some(shift) =
+                        eval_bound_const(&slice[idx + 2..], state, defines, contracts)
+                        && (0..64).contains(&shift)
+                    {
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                        if let Some(lo) = lhs.lo
+                            && lo >= 0
+                        {
+                            let shift_u32 = shift as u32;
+                            let new_lo = lo >> shift_u32;
+                            let new_hi = lhs.hi.map(|hi| hi >> shift_u32);
+                            return IndexRefinement {
+                                lo: Some(new_lo),
+                                hi: new_hi,
+                                symbolic_lt: Vec::new(),
+                            };
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // 3. Additive (`+`, `-`) so `i * 2 + 1` splits as `(i * 2) + 1`.
     let mut depth = 0usize;
     for (idx, tok) in slice.iter().enumerate() {
         if tok.text == "(" || tok.text == "[" {
@@ -1463,91 +1721,48 @@ fn eval_index_expr(
         }
     }
 
-    // 2. Bitwise `&`, right shift `>>`, modulo `%`, and positive-constant multiplication `*`.
+    // 4. Multiplicative (`%`, `*`), scanned right-to-left for left-associativity
+    //    so `x * 2 % 8` splits as `(x * 2) % 8`.
     let mut depth = 0usize;
-    for (idx, tok) in slice.iter().enumerate() {
-        if tok.text == "(" || tok.text == "[" {
-            depth += 1;
-        } else if tok.text == ")" || tok.text == "]" {
-            depth = depth.saturating_sub(1);
-        } else if depth == 0 && idx > 0 && idx + 1 < slice.len() {
-            match tok.text.as_str() {
-                "&" if slice.get(idx + 1).is_none_or(|t| t.text != "&")
-                    && slice
-                        .get(idx.saturating_sub(1))
-                        .is_none_or(|t| t.text != "&") =>
+    for idx in (1..slice.len().saturating_sub(1)).rev() {
+        match slice[idx].text.as_str() {
+            ")" | "]" => depth += 1,
+            "(" | "[" => depth = depth.saturating_sub(1),
+            "%" if depth == 0 => {
+                if let Some(modulus) =
+                    eval_bound_const(&slice[idx + 1..], state, defines, contracts)
+                    && modulus > 0
                 {
-                    if let Some(mask) =
-                        eval_bound_const(&slice[idx + 1..], state, defines, contracts)
-                        && mask >= 0
-                    {
-                        return IndexRefinement::range(0, mask);
-                    }
-                    if let Some(mask) = eval_bound_const(&slice[..idx], state, defines, contracts)
-                        && mask >= 0
-                    {
-                        return IndexRefinement::range(0, mask);
+                    let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                    if lhs.lo.is_some_and(|lo| lo >= 0) {
+                        let hi = lhs.hi.map_or(modulus - 1, |h| h.min(modulus - 1));
+                        return IndexRefinement::range(0, hi);
                     }
                 }
-                ">" if slice.get(idx + 1).is_some_and(|t| t.text == ">")
-                    && slice
-                        .get(idx.saturating_sub(1))
-                        .is_none_or(|t| t.text != ">" && t.text != "-")
-                    && idx + 2 < slice.len() =>
-                {
-                    if let Some(shift) = eval_const_expr(&slice[idx + 2..], defines)
-                        && (0..64).contains(&shift)
-                    {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
-                        if let Some(lo) = lhs.lo
-                            && lo >= 0
-                        {
-                            let shift_u32 = shift as u32;
-                            let new_lo = lo >> shift_u32;
-                            let new_hi = lhs.hi.map(|hi| hi >> shift_u32);
-                            return IndexRefinement {
-                                lo: Some(new_lo),
-                                hi: new_hi,
-                                symbolic_lt: Vec::new(),
-                            };
-                        }
-                    }
-                }
-                "%" => {
-                    if let Some(modulus) =
-                        eval_bound_const(&slice[idx + 1..], state, defines, contracts)
-                        && modulus > 0
-                    {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
-                        if lhs.lo.is_some_and(|lo| lo >= 0) {
-                            return IndexRefinement::range(0, modulus - 1);
-                        }
-                    }
-                }
-                "*" => {
-                    if let Some(k) = eval_const_expr(&slice[idx + 1..], defines)
-                        && k > 0
-                    {
-                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
-                        return IndexRefinement {
-                            lo: lhs.lo.and_then(|l| l.checked_mul(k)),
-                            hi: lhs.hi.and_then(|h| h.checked_mul(k)),
-                            symbolic_lt: Vec::new(),
-                        };
-                    }
-                    if let Some(k) = eval_const_expr(&slice[..idx], defines)
-                        && k > 0
-                    {
-                        let rhs = eval_index_expr(&slice[idx + 1..], state, defines, contracts);
-                        return IndexRefinement {
-                            lo: rhs.lo.and_then(|l| l.checked_mul(k)),
-                            hi: rhs.hi.and_then(|h| h.checked_mul(k)),
-                            symbolic_lt: Vec::new(),
-                        };
-                    }
-                }
-                _ => {}
             }
+            "*" if depth == 0 => {
+                if let Some(k) = eval_const_expr(&slice[idx + 1..], defines)
+                    && k > 0
+                {
+                    let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                    return IndexRefinement {
+                        lo: lhs.lo.and_then(|l| l.checked_mul(k)),
+                        hi: lhs.hi.and_then(|h| h.checked_mul(k)),
+                        symbolic_lt: Vec::new(),
+                    };
+                }
+                if let Some(k) = eval_const_expr(&slice[..idx], defines)
+                    && k > 0
+                {
+                    let rhs = eval_index_expr(&slice[idx + 1..], state, defines, contracts);
+                    return IndexRefinement {
+                        lo: rhs.lo.and_then(|l| l.checked_mul(k)),
+                        hi: rhs.hi.and_then(|h| h.checked_mul(k)),
+                        symbolic_lt: Vec::new(),
+                    };
+                }
+            }
+            _ => {}
         }
     }
 
@@ -1715,10 +1930,10 @@ fn narrow_state_by_condition(
                 }
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
                 let rhs_is_size_t = is_unsigned_size_expr(rhs, &state.arrays, defines);
-                let entry = state
-                    .vars
-                    .entry(lhs_key)
-                    .or_insert_with(IndexRefinement::top);
+                let default_base = elem_base_refinement_for_path(&lhs_key, state)
+                    .or_else(|| field_base_refinement_for_path(&lhs_key, state))
+                    .unwrap_or_else(IndexRefinement::top);
+                let entry = state.vars.entry(lhs_key).or_insert(default_base);
                 match eff_op {
                     "<" => {
                         if let Some(hi) = rhs_ref.hi {
@@ -1819,10 +2034,10 @@ fn narrow_state_by_condition(
                 }
                 let lhs_ref = eval_index_expr(lhs, state, defines, contracts);
                 let lhs_is_size_t = is_unsigned_size_expr(lhs, &state.arrays, defines);
-                let entry = state
-                    .vars
-                    .entry(rhs_key)
-                    .or_insert_with(IndexRefinement::top);
+                let default_base = elem_base_refinement_for_path(&rhs_key, state)
+                    .or_else(|| field_base_refinement_for_path(&rhs_key, state))
+                    .unwrap_or_else(IndexRefinement::top);
+                let entry = state.vars.entry(rhs_key).or_insert(default_base);
                 match eff_op {
                     "<" => {
                         if let Some(lo) = lhs_ref.lo {
@@ -2492,7 +2707,19 @@ fn try_parse_array_decl(
         || type_tokens.iter().any(|t| {
             matches!(
                 *t,
-                "=" | "+" | "-" | "*" | "/" | "return" | "if" | "while" | "for" | "(" | ")"
+                "=" | "+"
+                    | "-"
+                    | "*"
+                    | "/"
+                    | "return"
+                    | "if"
+                    | "while"
+                    | "for"
+                    | "("
+                    | ")"
+                    | "{"
+                    | "}"
+                    | ";"
             )
         })
     {
@@ -2501,12 +2728,14 @@ fn try_parse_array_decl(
     let name = head[lbrack - 1].text.clone();
     let extent = eval_const_extent(&head[lbrack + 1..rbrack], defines)?;
     let is_byte_elem = is_byte_elem_type(&type_tokens);
+    let elem_refinement = base_refinement_for_type(&type_tokens);
     let init_start = (eq_or_end + 1 < stmt.len()).then_some(eq_or_end + 1);
     Some((
         name,
         ArrayDecl {
             extent,
             is_byte_elem,
+            elem_refinement,
         },
         init_start,
     ))
@@ -2544,6 +2773,17 @@ fn analyze_simple_stmt(
 
     // 2. Check all subscripts in the statement under the current state.
     check_subscripts_in_expr(stmt, unit_path, function, state, defines, contracts, report);
+
+    // 2a-pre. Any function call in the statement may mutate aliased memory, so
+    //         conservatively invalidate cached dereference/subscript path bounds.
+    let has_call = (0..stmt.len().saturating_sub(2)).any(|idx| {
+        is_ident(&stmt[idx].text)
+            && stmt[idx + 1].text == "("
+            && matching(stmt, idx + 1, "(", ")").is_some()
+    });
+    if has_call {
+        state.invalidate_all_mem_paths();
+    }
 
     // 2a. During pass 1, record joined argument refinements for direct calls to
     //     intra-unit `static` functions.
@@ -2633,6 +2873,7 @@ fn analyze_simple_stmt(
         {
             let name = stmt[eq - 2].text.clone();
             let rhs = &stmt[eq + 1..];
+            state.invalidate_paths_using(&name);
             if prev == "+"
                 && let Some(k) = eval_const_expr(rhs, defines)
                 && let Some(cur) = state.vars.get(&name).cloned()
@@ -2648,8 +2889,18 @@ fn analyze_simple_stmt(
             }
             return;
         }
+        if prev == "]" {
+            // Subscript write `arr[idx] = rhs;` may mutate cached element paths.
+            state.invalidate_all_mem_paths();
+            return;
+        }
         if is_ident(prev) {
             let lhs_slice = &stmt[..eq - 1];
+            if lhs_slice.len() == 1 && lhs_slice[0].text == "*" {
+                // Dereference write `*p = rhs;` mutates memory, not pointer `p`.
+                state.invalidate_all_mem_paths();
+                return;
+            }
             let is_member_lhs = (lhs_slice.len() >= 2
                 && lhs_slice[lhs_slice.len() - 2].text == "-"
                 && lhs_slice[lhs_slice.len() - 1].text == ">")
@@ -2658,10 +2909,13 @@ fn analyze_simple_stmt(
                 let type_tokens: Vec<&str> = lhs_slice.iter().map(|t| t.text.as_str()).collect();
                 if let Some(base) = base_refinement_for_type(&type_tokens) {
                     state.base_types.insert(prev.to_owned(), base);
+                } else if let Some(elem_base) = base_refinement_for_ptr_type(&type_tokens) {
+                    state.ptr_elem_types.insert(prev.to_owned(), elem_base);
                 } else if let Some(st) = extract_struct_type_name(&type_tokens) {
                     state.var_struct_types.insert(prev.to_owned(), st);
                 }
                 let rhs = &stmt[eq + 1..];
+                state.invalidate_paths_using(prev);
                 state.ptr_within.remove(prev);
                 state.non_null_ptrs.remove(prev);
                 state.ptr_alias.remove(prev);
@@ -2725,6 +2979,10 @@ fn analyze_simple_stmt(
                 let name = stmt[stmt.len() - 1].text.clone();
                 state.base_types.insert(name.clone(), base.clone());
                 state.vars.insert(name, base);
+            } else if let Some(elem_base) = base_refinement_for_ptr_type(&type_tokens) {
+                state
+                    .ptr_elem_types
+                    .insert(stmt[stmt.len() - 1].text.clone(), elem_base);
             } else if let Some(st) = extract_struct_type_name(&type_tokens) {
                 state
                     .var_struct_types
@@ -2746,6 +3004,7 @@ fn analyze_simple_stmt(
                 None
             };
         if let Some(var) = inc_var {
+            state.invalidate_paths_using(var);
             if let Some(cur) = state.vars.get(var).cloned()
                 && cur.hi.is_some_and(|h| h < i128::from(i32::MAX))
             {
@@ -2776,6 +3035,7 @@ fn analyze_simple_stmt(
                 None
             };
         if let Some(var) = dec_var {
+            state.invalidate_paths_using(var);
             if let Some(cur) = state.vars.get(var).cloned()
                 && cur.lo.is_some_and(|l| l > i128::from(i32::MIN))
             {
@@ -3020,6 +3280,7 @@ fn walk_block(
                                 },
                             );
                         }
+                        loop_state.invalidate_all_mem_paths();
                         narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
                         if let Some((var, lo)) = loop_var_and_lo
                             && !block_mutates_var(body_slice, &var)
@@ -3119,6 +3380,7 @@ fn walk_block(
                     let body_end = find_stmt_end(tokens, body_start);
                     let body_slice = &tokens[body_start..body_end];
                     let mut loop_state = state.clone();
+                    loop_state.invalidate_all_mem_paths();
                     update_nul_termination_from_stmt(cond, &mut loop_state, defines, contracts);
                     narrow_state_by_condition(cond, true, &mut loop_state, defines, contracts);
                     walk_stmt_or_block(
@@ -3143,6 +3405,7 @@ fn walk_block(
                 let body_end = find_stmt_end(tokens, body_start);
                 let body_slice = &tokens[body_start..body_end];
                 let mut loop_state = state.clone();
+                loop_state.invalidate_all_mem_paths();
                 let do_cond = if tokens.get(body_end).is_some_and(|t| t.text == "while")
                     && tokens.get(body_end + 1).is_some_and(|t| t.text == "(")
                     && let Some(close_paren) = matching(tokens, body_end + 1, "(", ")")
@@ -3277,6 +3540,7 @@ fn walk_block(
                 );
                 let body = &tokens[close_paren + 2..close_brace];
                 let mut loop_state = state.clone();
+                loop_state.invalidate_all_mem_paths();
                 let tracked_vars: Vec<String> = state.vars.keys().cloned().collect();
                 for v in tracked_vars {
                     if block_has_recursive_mutation(body, &v) {
@@ -3362,8 +3626,25 @@ fn seed_param_types(param_tokens: &[Token], state: &mut FlowState) {
                 if let Some(base) = base_refinement_for_type(&type_tokens) {
                     state.base_types.insert(name.clone(), base.clone());
                     state.vars.insert(name, base);
+                } else if let Some(elem_base) = base_refinement_for_ptr_type(&type_tokens) {
+                    state.ptr_elem_types.insert(name, elem_base);
                 } else if let Some(st) = extract_struct_type_name(&type_tokens) {
                     state.var_struct_types.insert(name, st);
+                }
+            } else if slice.len() >= 4
+                && slice[slice.len() - 1].text == "]"
+                && let Some(lbrack) = slice.iter().position(|t| t.text == "[")
+                && lbrack >= 2
+                && is_ident(&slice[lbrack - 1].text)
+            {
+                // Array-syntax parameter (`const unsigned char src[]` or `uint8_t buf[16]`).
+                let name = slice[lbrack - 1].text.clone();
+                let type_tokens: Vec<&str> = slice[..lbrack - 1]
+                    .iter()
+                    .map(|t| t.text.as_str())
+                    .collect();
+                if let Some(elem_base) = base_refinement_for_type(&type_tokens) {
+                    state.ptr_elem_types.insert(name, elem_base);
                 }
             }
             start = i + 1;
@@ -3558,14 +3839,22 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 continue;
             }
             let stmt_end = find_stmt_end(&tokens, idx);
-            if stmt_end > idx && tokens[stmt_end - 1].text == ";" {
-                let stmt = &tokens[idx..stmt_end - 1];
+            if stmt_end > idx
+                && (tokens[stmt_end - 1].text == ";"
+                    || (tokens[stmt_end - 1].text == "}"
+                        && tokens.get(stmt_end).is_some_and(|t| t.text == ";")))
+            {
+                let (stmt, next_idx) = if tokens[stmt_end - 1].text == ";" {
+                    (&tokens[idx..stmt_end - 1], stmt_end)
+                } else {
+                    (&tokens[idx..stmt_end], stmt_end + 1)
+                };
                 let stmt_defines = defines_at_line(&define_events, tokens[idx].line);
                 if let Some((name, decl, _)) = try_parse_array_decl(stmt, &stmt_defines) {
                     file_arrays.insert(name, decl);
                     report.checked_arrays += 1;
                 }
-                idx = stmt_end;
+                idx = next_idx;
                 continue;
             }
             idx += 1;
@@ -4677,5 +4966,149 @@ void unsafe_oob(void) {
         assert_eq!(per_fn.get("unk_signed_shift"), Some(&Verdict::Unknown));
         assert_eq!(per_fn.get("unsafe_oob"), Some(&Verdict::Unsafe));
         assert_eq!(report.function_verdict("unsafe_oob"), Some(Verdict::Unsafe));
+    }
+
+    #[test]
+    fn const_n_guarded_byte_lookup_bitmask_shift_and_mod_narrowing() {
+        use qcore_schemas::verdict::Verdict;
+
+        let src = r#"
+static const unsigned char base64_dec_map[128] = { 0 };
+static const char hex_table[16] = "0123456789abcdef";
+
+int ok_base64_early_return(const unsigned char *src, __SIZE_TYPE__ i) {
+    if (src[i] > 127) {
+        return -1;
+    }
+    return base64_dec_map[src[i]];
+}
+
+int ok_base64_short_circuit_or_and_fallthrough(const unsigned char *src, __SIZE_TYPE__ i) {
+    if (src[i] > 127 || base64_dec_map[src[i]] == 127) {
+        return -1;
+    }
+    if (base64_dec_map[src[i]] < 64) {
+        return 1;
+    }
+    return 0;
+}
+
+int ok_base64_ge_128_and_deref(const unsigned char *src, __SIZE_TYPE__ i) {
+    if (src[i] >= 128) {
+        return -1;
+    }
+    int a = base64_dec_map[src[i]];
+    if (*src > 127) {
+        return -1;
+    }
+    return a + base64_dec_map[*src];
+}
+
+int ok_table256_byte_elem(const unsigned char *src, const char *raw, __SIZE_TYPE__ i) {
+    unsigned char t[256];
+    t[src[i]] = 1;
+    t[(unsigned char) *raw] = 2;
+    return t[*src];
+}
+
+int unk_base64_unguarded(const unsigned char *src, __SIZE_TYPE__ i) {
+    return base64_dec_map[src[i]];
+}
+
+int unk_base64_invalidated_after_inc(const unsigned char *src, __SIZE_TYPE__ i) {
+    if (src[i] > 127) {
+        return -1;
+    }
+    i++;
+    return base64_dec_map[src[i]];
+}
+
+int unk_base64_signed_char_only_upper_guard(const char *src, __SIZE_TYPE__ i) {
+    if (src[i] > 127) {
+        return -1;
+    }
+    return base64_dec_map[src[i]];
+}
+
+char ok_hex_mask_and_shift(char b, const char *p) {
+    char lo = hex_table[b & 0x0F];
+    char hi = hex_table[(unsigned char) b >> 4];
+    char phi = hex_table[(unsigned char) *p >> 4];
+    return lo + hi + phi;
+}
+
+char unk_hex_mask_too_wide(int b) {
+    return hex_table[b & 0x1F];
+}
+
+char unk_hex_signed_shift(int b) {
+    return hex_table[b >> 4];
+}
+
+int ok_mod_unsigned(unsigned int idx) {
+    int table[8];
+    table[idx % 8] = 1;
+    return table[idx * 3 % 8];
+}
+
+int unk_mod_signed(int idx) {
+    int table[8];
+    return table[idx % 8];
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("const_n_narrowing.c".into(), src.into())]);
+        let per_fn = report.per_function_verdicts();
+
+        assert_eq!(
+            per_fn.get("ok_base64_early_return"),
+            Some(&Verdict::Safe),
+            "{:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_base64_short_circuit_or_and_fallthrough"),
+            Some(&Verdict::Safe),
+            "{:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_base64_ge_128_and_deref"),
+            Some(&Verdict::Safe),
+            "{:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_table256_byte_elem"),
+            Some(&Verdict::Safe),
+            "{:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_hex_mask_and_shift"),
+            Some(&Verdict::Safe),
+            "{:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_mod_unsigned"),
+            Some(&Verdict::Safe),
+            "{:?}",
+            report.diagnostics
+        );
+
+        // Fail-closed checks: every unproved case must stay Unknown (never Safe).
+        assert_eq!(per_fn.get("unk_base64_unguarded"), Some(&Verdict::Unknown));
+        assert_eq!(
+            per_fn.get("unk_base64_invalidated_after_inc"),
+            Some(&Verdict::Unknown)
+        );
+        assert_eq!(
+            per_fn.get("unk_base64_signed_char_only_upper_guard"),
+            Some(&Verdict::Unknown)
+        );
+        assert_eq!(per_fn.get("unk_hex_mask_too_wide"), Some(&Verdict::Unknown));
+        assert_eq!(per_fn.get("unk_hex_signed_shift"), Some(&Verdict::Unknown));
+        assert_eq!(per_fn.get("unk_mod_signed"), Some(&Verdict::Unknown));
+        assert_eq!(report.unsafe_accesses, 0);
     }
 }

@@ -37,10 +37,12 @@
 //! here: a trait chooses defaults and which defaults an impl may override,
 //! never what an item means. The admitted data-carrying capabilities are
 //! `resource_registration` (§C04.23.4: the call creates one instance, links
-//! it into a list of an owner object and keeps arguments in it) and
+//! it into a list of an owner object and keeps arguments in it),
 //! `quant_variant` (§C04.13.2a / §C04.23.5: the call returns a signed status
 //! code whose complementary arms carry per-arm custody/out/written
-//! fragments).
+//! fragments), and `array_bounds` (§C04.23.5a: the call's buffer/length
+//! extent and optional out-length / block-ratio bounds, lowered to
+//! `quant #bounds` clauses).
 //!
 //! # Resolution (fail-closed)
 //!
@@ -321,11 +323,43 @@ const QUANT_VARIANT_ITEMS: [CapabilityItem; 5] = [
     },
 ];
 
+/// The `array_bounds` capability (§C04.23.5a).
+pub(crate) const ARRAY_BOUNDS: &str = "array_bounds";
+
+const ARRAY_BOUNDS_ITEMS: [CapabilityItem; 5] = [
+    CapabilityItem {
+        name: "buf",
+        kind: ItemKind::Formal,
+        none: false,
+    },
+    CapabilityItem {
+        name: "len",
+        kind: ItemKind::Formal,
+        none: false,
+    },
+    CapabilityItem {
+        name: "out_len",
+        kind: ItemKind::Formal,
+        none: true,
+    },
+    CapabilityItem {
+        name: "in_block",
+        kind: ItemKind::Int,
+        none: true,
+    },
+    CapabilityItem {
+        name: "out_block",
+        kind: ItemKind::Int,
+        none: true,
+    },
+];
+
 /// The capabilities a trait may refine, with their item schemas.
 pub(crate) fn capability(name: &str) -> Option<&'static [CapabilityItem]> {
     match name {
         RESOURCE_REGISTRATION => Some(&REGISTRATION_ITEMS[..]),
         QUANT_VARIANT => Some(&QUANT_VARIANT_ITEMS[..]),
+        ARRAY_BOUNDS => Some(&ARRAY_BOUNDS_ITEMS[..]),
         _ => None,
     }
 }
@@ -334,6 +368,7 @@ fn canonical_capability_name(name: &str) -> Option<&'static str> {
     match name {
         RESOURCE_REGISTRATION => Some(RESOURCE_REGISTRATION),
         QUANT_VARIANT => Some(QUANT_VARIANT),
+        ARRAY_BOUNDS => Some(ARRAY_BOUNDS),
         _ => None,
     }
 }
@@ -405,7 +440,13 @@ fn value_shape(item: &CapabilityItem, value: &str) -> bool {
             }
         }
         ItemKind::Op => RelationOp::from_spelling(value).is_some(),
-        ItemKind::Int => parse_canonical_i32(value).is_some(),
+        ItemKind::Int => {
+            if value == NONE {
+                item.none
+            } else {
+                parse_canonical_i32(value).is_some()
+            }
+        }
         ItemKind::Fragment => parse_trait_fragment(value).is_some(),
     }
 }
@@ -435,7 +476,7 @@ pub(crate) fn check_trait(declaration: &ContractTraitDecl) -> Result<CheckedTrai
         .ok_or_else(|| {
             refuse(format!(
                 "trait `{name}` refines `{}`, which is no capability (admitted: \
-                 `{RESOURCE_REGISTRATION}`, `{QUANT_VARIANT}`)",
+                 `{RESOURCE_REGISTRATION}`, `{QUANT_VARIANT}`, `{ARRAY_BOUNDS}`)",
                 declaration.capability
             ))
         })?;
@@ -684,6 +725,10 @@ pub(crate) fn resolve_layers(
         QUANT_VARIANT => {
             lower_quant_variant(&values)?;
         }
+        ARRAY_BOUNDS => {
+            array_bounds_obligations(trait_name, function, &values)?;
+            lower_array_bounds(&values)?;
+        }
         other => {
             return Err((
                 TraitCode::Qt002,
@@ -848,6 +893,92 @@ pub(crate) fn lower_quant_variant(
     )])
 }
 
+/// The `array_bounds` obligations every resolved impl meets, defaults and
+/// overrides alike (`QT010`; §C04.23.5a).
+fn array_bounds_obligations(
+    trait_name: &str,
+    function: &str,
+    values: &BTreeMap<String, String>,
+) -> Result<(), Refusal> {
+    let refuse = |message: &str| {
+        (
+            TraitCode::Qt010,
+            format!("impl {trait_name} for {function}: {message}"),
+        )
+    };
+    let get = |name: &str| values.get(name).map_or(NONE, String::as_str);
+    let buf = get("buf");
+    let len = get("len");
+    let out_len = get("out_len");
+    let in_block = get("in_block");
+    let out_block = get("out_block");
+
+    if buf == len {
+        return Err(refuse(
+            "`buf` and `len` must name distinct formal parameters",
+        ));
+    }
+    if out_len != NONE && (out_len == buf || out_len == len) {
+        return Err(refuse(
+            "`out_len` must name a formal parameter distinct from `buf` and `len`",
+        ));
+    }
+    let in_none = in_block == NONE;
+    let out_none = out_block == NONE;
+    if in_none != out_none {
+        return Err(refuse(
+            "`in_block` and `out_block` must either both be `none` or both be positive integers",
+        ));
+    }
+    if !in_none {
+        let in_val = parse_canonical_i32(in_block).ok_or_else(|| {
+            (
+                TraitCode::Qt007,
+                format!("impl {trait_name} for {function}: invalid `in_block`: `{in_block}`"),
+            )
+        })?;
+        let out_val = parse_canonical_i32(out_block).ok_or_else(|| {
+            (
+                TraitCode::Qt007,
+                format!("impl {trait_name} for {function}: invalid `out_block`: `{out_block}`"),
+            )
+        })?;
+        if in_val <= 0 || out_val <= 0 {
+            return Err(refuse(
+                "`in_block` and `out_block` must both be strictly positive (`> 0`)",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Elaborate a resolved `array_bounds` trait binding into `quant #bounds`
+/// contract clauses ready for `render_clauses` (§C04.23.5a).
+pub(crate) fn lower_array_bounds(
+    values: &BTreeMap<String, String>,
+) -> Result<Vec<(String, String)>, Refusal> {
+    let required = |name: &str| {
+        values.get(name).ok_or_else(|| {
+            (
+                TraitCode::Qt009,
+                format!("array_bounds lowering missing `{name}`"),
+            )
+        })
+    };
+    let buf = required("buf")?;
+    let len = required("len")?;
+    let out_len = required("out_len")?;
+    let _in_block = required("in_block")?;
+    let _out_block = required("out_block")?;
+
+    let expr = if out_len == NONE {
+        format!("#bounds extent #{buf} >= #{len}")
+    } else {
+        format!("#bounds {{ extent #{buf} >= #{len}; out_le #{out_len}, #{len}; }}")
+    };
+    Ok(vec![("quant".to_owned(), expr)])
+}
+
 /// Lower any checked capability's resolved items into `(introducer, expression)`
 /// contract clauses ready for `render_clauses`.
 #[allow(dead_code)]
@@ -858,6 +989,7 @@ pub(crate) fn lower_trait(
     match checked.capability {
         RESOURCE_REGISTRATION => Ok(lower_registration(&checked.name, values)),
         QUANT_VARIANT => lower_quant_variant(values),
+        ARRAY_BOUNDS => lower_array_bounds(values),
         other => Err((
             TraitCode::Qt002,
             format!(
@@ -1320,5 +1452,54 @@ trait T: resource_registration {
         let mut bad_default = delayed_consume_on_zero_decl();
         bad_default.items[2].default = Some("-0".into());
         assert_eq!(check_trait(&bad_default).unwrap_err().0, TraitCode::Qt002);
+    }
+
+    #[test]
+    fn array_bounds_sealed_override_recloses_qt015_across_layers() {
+        let src = "module contract;
+trait CodecBounds: array_bounds {
+    buf: formal = dst;
+    len: formal = dlen;
+    [[ quant #overwritable ]]
+    out_len: formal = none;
+    [[ quant #overwritable ]]
+    in_block: int = 4;
+    [[ quant #overwritable ]]
+    out_block: int = 3;
+};
+";
+        let (checked, _) = trait_and_impls(src);
+        let params = vec!["dst".into(), "dlen".into(), "olen".into()];
+        let mk_layer = |items: &[(&str, &str, bool)]| ContractImplDecl {
+            span: qcore_frontend::lexer::Span { start: 0, end: 0 },
+            namespace: None,
+            trait_name: "CodecBounds".into(),
+            generics: Vec::new(),
+            trait_args: Vec::new(),
+            target: ContractImplTarget::Function("decode".into()),
+            witness: None,
+            role: None,
+            items: items
+                .iter()
+                .map(|(name, value, sealed)| ContractImplItem {
+                    name: (*name).into(),
+                    value: (*value).into(),
+                    sealed: *sealed,
+                })
+                .collect(),
+            injections: Vec::new(),
+        };
+
+        // First layer overrides `#overwritable` `in_block` and re-seals it -> QT015 on second layer.
+        let general = mk_layer(&[("in_block", "2", true), ("out_block", "1", false)]);
+        let specific = mk_layer(&[("in_block", "4", false)]);
+        let err = resolve_layers(&checked, &[&general, &specific], &params).unwrap_err();
+        assert_eq!(err.0, TraitCode::Qt015, "{}", err.1);
+
+        // Unsealed first layer allows the later layer to win.
+        let open = mk_layer(&[("in_block", "2", false), ("out_block", "1", false)]);
+        let resolved = resolve_layers(&checked, &[&open, &specific], &params).expect("resolves");
+        assert_eq!(resolved.values["in_block"], "4");
+        assert_eq!(resolved.values["out_block"], "1");
     }
 }
