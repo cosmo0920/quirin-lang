@@ -1,0 +1,29 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-LIFETIME-SOURCE-SHAPES",
+ "base": "6db2669db",
+ "measured_tip": "3d2ae2f76",
+ "increment_paragraph": "**CONF-LIFETIME-SOURCE-SHAPES, moved Buffers** ([report](../../reports/conf-lifetime-moved-buffers/README.md)). The generation-liveness route (row R01) now covers an `i32` Buffer moved into a leaf worker, which may read, write, destroy or return it. `check_concurrent` is unedited and ties no access to custody, so `qcore_core::generation_liveness` gives each custodian an authority phase of its own and hands it over with the checker's `TransferCustody`. The synchronization flag is derived: a move is an edge only as part of its worker's creation, a return only when the join is the next fact. The emitted log has no line for a move, so the observation derives it from a release or a return by the child. A native sanitized run over one reused address is one of the checked paths; a creator's use after the move, a use after the worker's release and a write through a loan are refused. `QCore.GenerationLiveness` proves that the creator's next use waits for the return and the join, and that any write is ordered with every other worker's access. Seven existing programs, CT01's among them, carry the claim for the first time, so their emitted C names Buffer uses by handle and the two F02 emission digests move; no printed byte and no verdict moves. The Windows digest row was not run on Windows. Lean audits +0 (two extended). Worker allocations and the other shapes still make no claim.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-LIFETIME-SOURCE-SHAPES",
+   "operation": "amend",
+   "source": "docs/reports/conf-lifetime-moved-buffers/README.md",
+   "text": "AMENDED by the second slice of card CONF-LIFETIME-SOURCE-SHAPES: the moved Buffer and the worker's write are discharged for single-block workers with owned `i32` parameters (a phase per custodian, TransferCustody with derived edges, a move derived from the log, native observation, negative controls, QCore.GenerationLiveness.creator_use_after_move_waits_for_the_return and every_access_is_ordered_with_every_write). What remains NotClaimed: an allocation by a worker, a typed payload, an error-raising or multi-block worker, records, a range write lease, a nested worker and composed std-io. A worker's own generation needs an identity the creator cannot hold before the join, and a second task whose creations the windows accept."
+  },
+  {
+   "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
+   "operation": "amend",
+   "source": "docs/reports/conf-lifetime-moved-buffers/README.md",
+   "text": "AMENDED by the second slice of card CONF-LIFETIME-SOURCE-SHAPES: the moved Buffer and the worker's write are UNBLOCKED. generation_liveness::module_paths admits a worker with owned `i32` parameters that reads, writes and drops them and returns a scalar or one of them; QCore.SourceLivenessTrace.lower does not, and path_is_plain states that its paths hold no such fact. To extend it: a Param and an Arg for an owned Buffer, WorkerStep writes and drops, a Buffer result, a World ledger of which child holds which generation, and the join that brings one back; then path_sound_iff_admitted and accepted_program_is_certified. Both need LIVENESS-PHASES-CUSTODY-PROOF first. Still blocked by CONF-LIFETIME-SOURCE-SHAPES: a worker allocation, a typed payload, an error-raising or multi-block worker, a write lease and a nested worker."
+  },
+  {
+   "id": "LIVENESS-PHASES-CUSTODY-PROOF",
+   "operation": "register",
+   "title": "The authority phases of a moved Buffer are tied to the liveness model by vectors, not by a proof",
+   "text": "Row R01. QCore.GenerationLiveness decides move, workerWrite and moveBack for every fact list, but QCore.LivenessMonitor.monitored_iff_admitted and QCore.LivenessPhases.admitted_iff_certified ask for a Plain list, one without these facts, and Phases.step lowers none of them. For a moved Buffer the Rust phase program agrees with the model by the decision vectors and one differential run of 600,000 lists. DISCHARGE: give Mon the custodian of each generation, lower the three facts in Phases.step with the checker's transfer event and a worker-only phase, and prove both equivalences without the Plain premise.",
+   "source": "docs/reports/conf-lifetime-moved-buffers/README.md"
+  }
+ ]
+}
