@@ -5548,8 +5548,8 @@
     {
       "function": "chunked_data_size",
       "module": "fluent_bit/flb_http_client.qv",
-      "contract_sha256": "53a5a4960fcbc386635ec9411858a56601ba997a5392a0a8b5d3360b8fccc96e",
-      "pinned_at": "2026-12-28T04:24:08Z",
+      "contract_sha256": "eac546bb124b13723f9c4a3e8e975e510432175836f50c7c99401437ddcd337d",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [
@@ -5596,8 +5596,8 @@
     {
       "function": "chunked_trailer_block_size",
       "module": "fluent_bit/flb_http_client.qv",
-      "contract_sha256": "cfcf3a9f2e9466ee6251d9eed072ce0ccc4f70b124ca717e68180a95de515a2a",
-      "pinned_at": "2026-12-28T04:24:08Z",
+      "contract_sha256": "2a9e0c7780c81bd6ca7853232a9d8510af6a990d0d06c893eb3c9e18e88aba58",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [
@@ -6988,8 +6988,8 @@
     {
       "function": "compress_deflate",
       "module": "fluent_bit/flb_http_common.qv",
-      "contract_sha256": "a7acd52af3a50fd4cc8f6c368dd1e8e56ec15873989fdb1f2ba21d662ca51a29",
-      "pinned_at": "2026-12-28T04:24:08Z",
+      "contract_sha256": "348f6a1fe1bbbc80ad75c2119c567de6782d79062f3c30395869389d5c05956d",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [
@@ -7017,8 +7017,8 @@
     {
       "function": "compress_gzip",
       "module": "fluent_bit/flb_http_common.qv",
-      "contract_sha256": "e6c723807bae3fd7c45fdda77d16f1b7e1fb0183ab0c3940da9713f4fe885adb",
-      "pinned_at": "2026-12-26T05:12:35Z",
+      "contract_sha256": "404d2b86c1c574b773c2b7c5f112cc2d22eaa667fb90d59f7471e43f7991274e",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [
@@ -7046,8 +7046,8 @@
     {
       "function": "compress_snappy",
       "module": "fluent_bit/flb_http_common.qv",
-      "contract_sha256": "73976b48d315e7ce32b0653a9e6594fae97b7a8763eaef5fcb034221725f70d7",
-      "pinned_at": "2026-12-28T04:24:08Z",
+      "contract_sha256": "1dc339cfbe25e28ae5f7565268a928eef86268a3ba3ff5d3b3b2d00faaafc9f4",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [
@@ -7075,8 +7075,8 @@
     {
       "function": "compress_zlib",
       "module": "fluent_bit/flb_http_common.qv",
-      "contract_sha256": "cfe9c4e92b3980b87cf2f420ff6295c275c3eaca8a7c2c752e5c4cc15f569313",
-      "pinned_at": "2026-12-28T04:24:08Z",
+      "contract_sha256": "18979b02f5288926c7ee44be4fe007f5393ef436db2ee6b57c49aefdf5f7a6b7",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [
@@ -7104,8 +7104,8 @@
     {
       "function": "compress_zstd",
       "module": "fluent_bit/flb_http_common.qv",
-      "contract_sha256": "0b7c54ba431020c3f6bd632eaf9319b7cd4082d950ad06eaccb4d44d3c4960aa",
-      "pinned_at": "2026-12-26T05:12:35Z",
+      "contract_sha256": "c80ea9fae3de91fe3c8329da5445cc5bd80a2450c42b210d3a3b099e908f5554",
+      "pinned_at": "2026-12-28T05:17:29Z",
       "identities": [
         {
           "reviewed_at": [

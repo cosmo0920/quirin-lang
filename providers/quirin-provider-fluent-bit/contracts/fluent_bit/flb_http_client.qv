@@ -780,9 +780,9 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_borrowed(length);
     ensures normal resource_borrowed(out_size);
-    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_on_return(eq, 1, resource_written(out_size));
     ensures normal resource_borrowed(out_trailer_size);
-    ensures normal resource_on_return(eq, 0, resource_written(out_trailer_size));
+    ensures normal resource_on_return(eq, 1, resource_written(out_trailer_size));
     ensures normal resource_return_none();
 };
 
@@ -794,7 +794,7 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_borrowed(length);
     ensures normal resource_borrowed(out_size);
-    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_on_return(eq, 1, resource_written(out_size));
     ensures normal resource_return_none();
 };
 

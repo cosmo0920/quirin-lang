@@ -7333,7 +7333,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a24b86fc7d404f6897888f58cece88aef9c0ed710b4137077d2e2953e159e926"
+      "sha256": "3314012a79de7b5835ce5998ec30b5d603fb8cce3d43be25da3fb51dd791410e"
     },
     "fluent_bit/flb_http_client_debug.qv": {
       "clause_count": 13,
@@ -8211,7 +8211,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0d0e5b4f7df5186152bcce2fa51629fbabba8ef993c0a9ef6532d3e28d1ce805"
+      "sha256": "eabf8d9d7e6612ba79d82aee357720e78686e75f61184a28aba1d129710bc44e"
     },
     "fluent_bit/flb_http_retry_after.qv": {
       "clause_count": 68,
