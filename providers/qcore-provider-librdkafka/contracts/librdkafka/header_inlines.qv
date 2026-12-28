@@ -663,6 +663,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(slice);
     ensures normal resource_borrowed(nump);
+    ensures normal resource_on_return(ne, 0, resource_written(nump));
     ensures normal resource_return_none();
 };
 
@@ -672,6 +673,7 @@ contract {
     ensures normal resource_borrowed(src);
     ensures normal resource_borrowed(srcsize);
     ensures normal resource_borrowed(nump);
+    ensures normal resource_on_return(ne, 0, resource_written(nump));
     ensures normal resource_return_none();
 };
 

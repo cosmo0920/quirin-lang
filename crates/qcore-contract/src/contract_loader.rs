@@ -4339,11 +4339,13 @@ fn load_function_in(
                  `resource_borrowed({name})`"
             ));
         }
-        if result != ResourceReturnMode::None || !relational::SIGNED_RESULTS.contains(&return_type)
-        {
+        let signed_ok = relational::SIGNED_RESULTS.contains(&return_type);
+        let unsigned_ok =
+            relational::UNSIGNED_RESULTS.contains(&return_type) && relation.constant >= 0;
+        if result != ResourceReturnMode::None || (!signed_ok && !unsigned_ok) {
             return Err(
                 "a return-correlated write requires `resource_return_none()` over a signed \
-                 integer result"
+                 integer result (or an unsigned integer result with a non-negative constant)"
                     .into(),
             );
         }

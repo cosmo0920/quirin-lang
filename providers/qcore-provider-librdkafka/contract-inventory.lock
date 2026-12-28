@@ -159,8 +159,8 @@
       "sha256": "f890b04a53f975bce7e884b41889b31438dd7fc8b84ad21fe09eb8a061d45209"
     },
     "librdkafka/client.qv": {
-      "clause_count": 2653,
-      "declaration_count": 129,
+      "clause_count": 2671,
+      "declaration_count": 132,
       "declarations": [
         {
           "clauses": 5,
@@ -427,6 +427,45 @@
           "name": "rd_slice_reader0",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "rd_slice_read",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "rd_slice_peek",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "rd_slice_read_uvarint",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         },
         {
           "clauses": 6,
@@ -2629,7 +2668,7 @@
           }
         ]
       },
-      "sha256": "f35f8f908baa81d9e382d2b33f0ce150b069894b43fd93be42a5ee45325bc505"
+      "sha256": "eb11beacc14cee29ec1d5423568bed0bcf3ac6088957738c99a4ca2636df1681"
     },
     "librdkafka/compress_out.qv": {
       "clause_count": 24,
@@ -3383,7 +3422,7 @@
       "sha256": "2b6417b7c7dc6d8d7ef51bf8cc21631991f109fea46e37c4c1b2a28a6bd3fdad"
     },
     "librdkafka/header_inlines.qv": {
-      "clause_count": 253,
+      "clause_count": 255,
       "declaration_count": 59,
       "declarations": [
         {
@@ -4074,7 +4113,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "rd_slice_read_varint",
           "resource_mode": {
             "parameters": [
@@ -4086,7 +4125,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "rd_varint_dec_i64",
           "resource_mode": {
             "parameters": [
@@ -4239,7 +4278,7 @@
           }
         ]
       },
-      "sha256": "d60dd572f68f8c6342bdb744ef2d0cf604bfe81ce4e970418707b0ddbaf0e22b"
+      "sha256": "5d4d7e688d59cb36b1d00e4efa1beddab3e8cd1e8d7fe818abed850a67e8a980"
     },
     "librdkafka/kafka_mem.qv": {
       "clause_count": 57,

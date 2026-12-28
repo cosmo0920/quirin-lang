@@ -45,6 +45,10 @@ pub(super) const CLAUSE: &str = "resource_on_return";
 /// value is compared as a mathematical integer, which is exact for these.
 pub(super) const SIGNED_RESULTS: &[&str] = &["i8", "i16", "i32", "i64", "isize"];
 
+/// Unsigned integer results admitted for non-negative return-correlated writes
+/// (e.g. `size_t rd_slice_read(...)` with `resource_on_return(ne, 0, resource_written(dst))`).
+pub(super) const UNSIGNED_RESULTS: &[&str] = &["u8", "u16", "u32", "u64", "usize"];
+
 /// Read one `resource_on_return(OP, VALUE, PREDICATE)` clause: `None` for any
 /// other clause, an error for a malformed one.
 pub(super) fn clause(source: &str) -> Result<Option<(ReturnRelation, String)>, String> {
