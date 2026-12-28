@@ -15,9 +15,10 @@
 
 """Generate crates/qcore-core/tests/vectors/source_mutex_trace.vectors.json.
 
-Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-RAISE-CONTINUES-THE-TRACE and
-MUTEX-SOURCE-TRACE-WIDER-FRAGMENT; MUTEX-FACT-USE-AFTER-OPEN-WRITE ends a fact at a
-write. The rows are programs of the fragment
+Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-RAISE-CONTINUES-THE-TRACE,
+MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and MUTEX-SOURCE-TRACE-NESTED-FORMS;
+MUTEX-FACT-USE-AFTER-OPEN-WRITE ends a fact at a write, and
+MUTEX-SHARE-CHILD-FACT-REACH holds an assertion to a declared crossing. The rows are programs of the fragment
 `QCore.SourceMutexTrace.Program`; `expected` is this script's own transcription
 of `lower`. Neither side trusts it: `proof/QCore/Vectors/SourceMutexTraceVectors.lean`
 decides every row against the Lean `lower`, and
@@ -28,7 +29,10 @@ Tables: `short_*` every critical section of at most three statements without a
 fact, and `facts_*` every one with a fact, exhaustive over the statements below
 (the placements take turns: entry or worker, normal exit or raise, one payload
 or two); `accepted_*` random accepted programs; `edited_*` one edit away from an
-accepted program; `named` hand-picked boundaries.
+accepted program. The same with declared lock ranks and nested sections:
+`nested_*` one nested section with a statement or two before, in and after it,
+drawn from every such combination; `ranked_*` random accepted programs up to three
+sections deep; `reranked_*` one edit away from one. `named` hand-picked boundaries.
 
 Usage: python3 make_vectors.py > <vectors.json>   (deterministic)
 """
@@ -40,6 +44,7 @@ import sys
 LIMIT = 4294967296
 # Each list element nests two JSON levels, and the Rust reader stops at 128.
 LONGEST = 48
+DEEPEST = 120
 OPEN, CLOSE, UNCHANGED = ("openRegion",), ("closeRegion",), ("closeUnchanged",)
 
 
@@ -55,15 +60,26 @@ class Refused(Exception):
     """The lowering states no trace."""
 
 
-def raises(item):
-    return item[0] == "locked" and item[3]
+def ends(line, ranked):
+    """The statement ends its task: a section that raises, or holds one that does.
+    Without ranks a nested section is never entered."""
+    if line[0] == "locked":
+        return line[3] or any(ends(x, ranked) for x in line[2])
+    if line[0] == "nested":
+        return ranked and (line[3] or any(ends(x, ranked) for x in line[2]))
+    return False
+
+
+def ranks_of(body):
+    declared = [s[2] if len(s) > 2 else None for s in body if s[0] == "mutex"]
+    return {m: rank for m, rank in enumerate(declared, 1) if rank is not None}
 
 
 class Lowering:
     """Names are declaration numbers, from 1."""
 
-    def __init__(self, sizes):
-        self.sizes, self.payloads = sizes, 0
+    def __init__(self, sizes, ranks):
+        self.sizes, self.payloads, self.ranks = sizes, 0, ranks
         self.guards = {}      # mutex -> payload
         self.about, self.current = {}, {}
         self.trace, self.ok = [], True
@@ -81,14 +97,39 @@ class Lowering:
         self.fact += 1
         return self.fact - 1
 
-    def section(self, task, reach, mutex, body, raises):
+    def names_resolve(self, mutex, body, visible):
+        """All that is asked of a nested section in a program without ranks."""
         if mutex not in self.guards:
             raise Refused
+        here = set()
+        for line in body:
+            if line[0] == "nested":
+                self.names_resolve(line[1], line[2], visible | here)
+            elif line[0] == "touch":
+                self.resolve(line[1], None)
+            elif line[0] == "borrow":
+                if line[1] in here:
+                    raise Refused
+                self.resolve(line[2], None)
+                here.add(line[1])
+            elif line[0] == "drop" and line[1] not in visible | here:
+                raise Refused
+            elif line[0].endswith("Fact") and line[1] not in self.about:
+                raise Refused
+
+    def section(self, task, reach, mutex, body, raises, held=(), relied=frozenset()):
+        """`held` are the enclosing sections' mutexes, `relied` their facts."""
+        if mutex not in self.guards:
+            raise Refused
+        if held:
+            mine = self.ranks.get(mutex)
+            self.ok &= mine is not None and all(
+                h in self.ranks and self.ranks[h] < mine for h in held)
         guard, own = self.guard, self.guards[mutex]
         self.guard += 1
         self.trace.append(("lock", task, mutex, guard))
         region, wrote, bound, live, known = None, False, set(), {}, set()
-        for act in body:
+        for at, act in enumerate(body):
             op = act[0]
             if op in ("closeRegion", "closeUnchanged"):
                 if op == "closeRegion":
@@ -104,7 +145,7 @@ class Lowering:
             if op == "useFact":
                 if act[1] not in self.current:
                     raise Refused
-                self.ok &= act[1] in known
+                self.ok &= act[1] in known | relied
                 self.trace.append(("useFact", task, self.current[act[1]]))
                 continue
             if op == "touch" and act[2] == "read":
@@ -118,7 +159,17 @@ class Lowering:
                 self.trace.append(("openInvariant", task, guard))
                 continue
             # Everything below ends the read-only reading of the region.
-            if op == "touch":
+            if op == "nested":
+                if self.ranks:
+                    self.section(task, reach, *act[1:], held=(*held, mutex),
+                                 relied=relied | known)
+                    if ends(act, True) and (raises or at + 1 < len(body)):
+                        raise Refused
+                else:
+                    self.names_resolve(act[1], act[2], bound)
+                    self.ok = False
+                    self.trace.append(("unsupportedConstruct", task))
+            elif op == "touch":
                 cell = self.resolve(act[1], reach)
                 self.ok &= act[1] == own and region is not None
                 wrote, known = True, set()
@@ -140,11 +191,11 @@ class Lowering:
                 assert op == "assertFact"
                 if act[1] not in self.about:
                     raise Refused
+                cell = self.resolve(self.about[act[1]], reach)
                 self.ok &= self.about[act[1]] == own
                 self.current[act[1]] = self.mint()
                 known.add(act[1])
-                self.trace.append(("assertFact", task, guard, self.cell(self.about[act[1]]),
-                                   self.current[act[1]]))
+                self.trace.append(("assertFact", task, guard, cell, self.current[act[1]]))
             region = None if region is None else False
         self.ok &= region is None and not live
         self.trace.append(("errorExit" if raises else "unlock", task, guard))
@@ -153,7 +204,7 @@ class Lowering:
         """One task's statements. A raise ends the task: nothing may follow."""
         for i, item in enumerate(items):
             self.item(task, reach, item)
-            if raises(item) and i + 1 < len(items):
+            if ends(item, self.ranks) and i + 1 < len(items):
                 raise Refused
 
     def item(self, task, reach, item):
@@ -177,6 +228,7 @@ class Lowering:
                 cell = self.resolve(stmt[1], None)
                 self.ok &= stmt[1] not in self.guards.values()
                 mutex = len(self.guards) + 1
+                self.ok &= not self.ranks or mutex in self.ranks
                 self.guards[mutex] = stmt[1]
                 self.trace.append(("createMutex", 0, mutex, [cell], mutex))
             elif stmt[0] == "fact":
@@ -185,7 +237,7 @@ class Lowering:
                 self.about[name], self.current[name] = stmt[1], self.mint()
             elif stmt[0] == "own":
                 self.item(0, None, stmt[1])
-                if raises(stmt[1]) and i + 1 < len(body):
+                if ends(stmt[1], self.ranks) and i + 1 < len(body):
                     raise Refused
             else:
                 reach = None
@@ -204,9 +256,10 @@ class Lowering:
 
 def lower(body):
     sizes = [s[1] for s in body if s[0] == "payload"]
-    if not all(0 < size < LIMIT for size in sizes):
+    ranks = ranks_of(body)
+    if not all(0 < size < LIMIT for size in sizes) or any(k >= LIMIT for k in ranks.values()):
         return None
-    state = Lowering(sizes)
+    state = Lowering(sizes, ranks)
     try:
         state.program(body)
     except Refused:
@@ -228,11 +281,38 @@ def encode(value):
     return value
 
 
+def lines(body):
+    """The Lean `List Line`: a nested section, or a plain statement."""
+    return [("nested", x[1], lines(x[2]), x[3]) if x[0] == "nested" else ("act", x)
+            for x in body]
+
+
+def program(body):
+    """The Lean `Program.body` of the short form this script works on."""
+    def item(x):
+        return ("locked", x[1], lines(x[2]), x[3]) if x[0] == "locked" else x
+
+    def stmt(s):
+        if s[0] == "mutex":
+            rank = s[2] if len(s) > 2 else None
+            return "mutex", s[1], "none" if rank is None else ("some", rank)
+        if s[0] == "own":
+            return "own", item(s[1])
+        return (*s[:2], [item(x) for x in s[2]]) if s[0] == "worker" else s
+    return [stmt(s) for s in body]
+
+
+def depth(value):
+    if isinstance(value, dict):
+        return 1 + depth(value["args"])
+    return 1 + max(map(depth, value), default=0) if isinstance(value, list) else 0
+
+
 def row(ident, body):
     result = lower(body)
     return {
         "id": ident,
-        "input": {"body": encode(body)},
+        "input": {"body": encode(program(body))},
         "expected": "none" if result is None else encode(("some", ("mk", *result))),
     }
 
@@ -312,7 +392,7 @@ def random_section(rng, mutex, own, facts):
 
 
 def settle(item):
-    return (*item[:3], False) if raises(item) else item
+    return (*item[:3], False) if ends(item, False) else item
 
 
 def random_accepted(rng):
@@ -416,6 +496,155 @@ def one_edit(rng, body):
     return body
 
 
+def nested_shapes():
+    """One nested section, with up to two statements before it, up to two in it and
+    one after it. Mutexes 1 and 2 guard payloads 1 and 2, with a fact about each."""
+    known, use = ("assertFact", 1), ("useFact", 1)
+    before = [[], [OPEN], [known], [("borrow", 0, 1)], [OPEN, write(1)], [known, OPEN],
+              [OPEN, known]]
+    alphabet = [OPEN, CLOSE, UNCHANGED, read(2), write(2), read(1), use, known,
+                ("assertFact", 2), ("borrow", 0, 2), ("drop", 0)]
+    inside = [[]] + [[a] for a in alphabet] + [[a, b] for a in alphabet for b in alphabet]
+    after = [[], [CLOSE], [UNCHANGED], [use], [("useFact", 2)], [read(1)], [("drop", 0)],
+             [CLOSE, use]]
+    for front in before:
+        for body in inside:
+            for back in after:
+                for inner in (False, True):
+                    yield [*front, ("nested", 2, body, inner), *back]
+
+
+def placed_nested(rng, body):
+    """In the entry or a worker, usually under a fitting pair of ranks."""
+    ranks = rng.choice([(1, 2)] * 8 + [(2, 1), (3, 3), (1, None), (None, 1), (None, None)])
+    front = [("payload", 4), ("payload", 8), ("mutex", 1, ranks[0]), ("mutex", 2, ranks[1]),
+             ("fact", 1), ("fact", 2)]
+    section = ("locked", 1, body, rng.random() < 0.15)
+    where = rng.choice(["own", "own", "plain", ("share", 1, 1)])
+    return front + [("own", section) if where == "own" else ("worker", where, [section])]
+
+
+def random_ranked(rng):
+    """An accepted program whose mutexes are ranked and whose sections nest."""
+    count = rng.randrange(2, 5)
+    about = list(range(1, count + 1))
+    rng.shuffle(about)
+    ranks = rng.sample(range(10), count)
+    facts = [rng.randrange(1, count + 1) for _ in range(rng.randrange(3))]
+    body = [("payload", rng.randrange(1, 65)) for _ in range(count)]
+    body += [("mutex", r, k) for r, k in zip(about, ranks)] + [("fact", r) for r in facts]
+
+    def section(tag, mutex, reach, last, level, relied):
+        """`last` allows the section to end its task."""
+        own = about[mutex - 1] if reach in (None, about[mutex - 1]) else None
+        above = [m for m in range(1, count + 1) if ranks[m - 1] > ranks[mutex - 1]]
+        mine = [f for f, r in enumerate(facts, 1) if r == own]
+        out, region, wrote, names, live, known = [], None, False, 0, [], set()
+
+        def nest(last):
+            return section("nested", rng.choice(above), reach, last, level + 1, relied | known)
+
+        for _ in range(rng.randrange(4)):
+            moves = [OPEN] if region is None else [CLOSE]
+            moves += [UNCHANGED] * (region is True)
+            moves += [("useFact", f) for f in sorted(known | relied)] * 2
+            moves += ["nested"] * (3 * bool(above) * (level < 3))
+            if own is not None:
+                moves += [read(own), "borrow"] + ["drop"] * (2 * bool(live))
+                moves += [write(own)] * (2 * (region is not None))
+                moves += [("assertFact", f) for f in mine] * 2
+            move = rng.choice(moves)
+            if move == "nested":
+                out.append(nest(False))
+            elif move == "borrow":
+                out.append(("borrow", names, own))
+                live.append(names)
+                names += 1
+            elif move == "drop":
+                out.append(("drop", live.pop()))
+            else:
+                out.append(move)
+            if move == OPEN:
+                region = True
+            elif move in (CLOSE, UNCHANGED):
+                known = set() if wrote else known
+                region, wrote = None, False
+            elif move[0] not in ("useFact",) and move != ("touch", own, "read"):
+                region = None if region is None else False
+                if move[0] == "touch":
+                    wrote, known = True, set()
+            if move[0] == "assertFact":
+                known.add(move[1])
+        if region is not None:
+            out.append(CLOSE)
+            known = set() if wrote else known
+        out += [("drop", x) for x in live]
+        if last and above and level < 3 and rng.random() < 0.4:
+            return tag, mutex, [*out, nest(True)], False
+        return tag, mutex, out, last and rng.random() < 0.4
+
+    for n in range(tasks := rng.randrange(1, 4)):
+        mutex = rng.randrange(1, count + 1)
+        if rng.random() < 0.5:
+            body.append(("own", section("locked", mutex, None, n + 1 == tasks, 1, frozenset())))
+            continue
+        shared = rng.random() < 0.3
+        reach = about[mutex - 1] if shared else None
+        size = rng.randrange(1, 3)
+        body.append(("worker", ("share", reach, mutex) if shared else "plain",
+                     [section("locked", rng.randrange(1, count + 1), reach, i + 1 == size, 1,
+                              frozenset()) for i in range(size)]))
+    return body
+
+
+def nested_edit(rng, body):
+    """One edit of a statement, a section or a rank of a ranked program."""
+    def thaw(x):
+        return [*x[:2], [thaw(y) for y in x[2]], x[3]] if x[0] in ("locked", "nested") else x
+
+    def freeze(x):
+        return (*x[:2], [freeze(y) for y in x[2]], x[3]) if isinstance(x, list) else x
+
+    def inside(x):
+        return [x] + [z for y in x[2] if isinstance(y, list) for z in inside(y)]
+
+    out = [("own", thaw(s[1])) if s[0] == "own" else
+           (*s[:2], [thaw(i) for i in s[2]]) if s[0] == "worker" else s for s in body]
+    tasks = [[s[1]] if s[0] == "own" else s[2] for s in out if s[0] in ("own", "worker")]
+    sections = [x for items in tasks for item in items for x in inside(item)]
+    chosen = rng.choice(sections)
+    how = rng.choice(["rank", "unrank", "unrank all", "mutex", "raise", "delete", "swap",
+                      "insert", "insert", "insert", "wrap"])
+    ranked = [i for i, s in enumerate(out) if s[0] == "mutex"]
+    acts = chosen[2]
+    if how == "rank":
+        i = rng.choice(ranked)
+        out[i] = (*out[i][:2], rng.randrange(10))
+    elif how == "unrank":
+        i = rng.choice(ranked)
+        out[i] = out[i][:2]
+    elif how == "unrank all":
+        out = [s[:2] if s[0] == "mutex" else s for s in out]
+    elif how == "mutex":
+        chosen[1] = rng.randrange(1, len(ranked) + 1)
+    elif how == "raise":
+        chosen[3] = not chosen[3]
+    elif how == "delete" and acts:
+        del acts[rng.randrange(len(acts))]
+    elif how == "swap" and len(acts) > 1:
+        i, j = rng.sample(range(len(acts)), 2)
+        acts[i], acts[j] = acts[j], acts[i]
+    elif how == "wrap" and acts:
+        i = rng.randrange(len(acts))
+        acts[i] = ["nested", rng.randrange(1, len(ranked) + 1), [acts[i]], False]
+    else:
+        acts.insert(rng.randrange(len(acts) + 1), rng.choice(
+            [OPEN, CLOSE, UNCHANGED, read(1), write(1), read(2), write(2), ("assertFact", 1),
+             ("useFact", 1), ("useFact", 2), ("borrow", 0, 1), ("drop", 0)]))
+    return [("own", freeze(s[1])) if s[0] == "own" else
+            (*s[:2], [freeze(i) for i in s[2]]) if s[0] == "worker" else s for s in out]
+
+
 def main():
     rng = random.Random(20261227)
     tables = []
@@ -425,7 +654,8 @@ def main():
             "name": name, "lean_fn": "lower", "call_style": "struct",
             "lean_input_type": "Program", "lean_output_type": "Option Lowered",
             "fields": [{"name": "body", "lean_kind": "ctor"}],
-            "output_kind": "ctor", "expected_count": len(rows), "vectors": rows,
+            "output_kind": "ctor", "lean_decide": "kernel", "expected_count": len(rows),
+            "vectors": rows,
         })
 
     def chunked(name, programs, size=26):
@@ -446,7 +676,8 @@ def main():
             return False
         seen.add(repr(p))
         result = lower(p)
-        return result is None or len(result[1]) <= LONGEST
+        return (result is None or len(result[1]) <= LONGEST) and \
+            depth(encode(program(p))) <= DEEPEST
 
     accepted = []
     while len(accepted) < 78:
@@ -462,6 +693,40 @@ def main():
         if fresh(p):
             edited.append(p)
     chunked("edited", edited)
+
+    # A stream of its own: the rows above keep their programs.
+    rng = random.Random(20261228)
+    shapes = list(nested_shapes())
+    # Most combinations are refused, so each outcome has a quota.
+    nested, quota = [], {True: 52, False: 104, None: 52}
+    while any(quota.values()):
+        p = placed_nested(rng, rng.choice(shapes))
+        result = lower(p)
+        outcome = result and result[0]
+        if quota[outcome] and fresh(p):
+            quota[outcome] -= 1
+            nested.append(p)
+    chunked("nested", nested)
+
+    ranked = []
+    while len(ranked) < 104:
+        p = random_ranked(rng)
+        deep = any(x[0] == "nested" for s in p if s[0] in ("own", "worker")
+                   for item in ([s[1]] if s[0] == "own" else s[2]) for x in item[2])
+        if deep and fresh(p):
+            assert lower(p)[0], p
+            ranked.append(p)
+    chunked("ranked", ranked)
+
+    reranked = []
+    while len(reranked) < 208:
+        p = nested_edit(rng, rng.choice(ranked))
+        if fresh(p):
+            reranked.append(p)
+    chunked("reranked", reranked)
+
+    def nest(mutex, *body, raises=False):
+        return "nested", mutex, list(body), raises
 
     def lock(mutex, *body, raises=False):
         return "locked", mutex, list(body), raises
@@ -481,6 +746,10 @@ def main():
     one = [("payload", 4), ("mutex", 1)]
     two = [("payload", 4), ("payload", 8), ("mutex", 1), ("mutex", 2)]
     fact = [*one, ("fact", 1)]
+    # Ranks 1, 2, 3 on mutexes 1, 2, 3, and a fact about each payload.
+    order = [*[("payload", 4)] * 3, *[("mutex", i, i) for i in (1, 2, 3)],
+             *[("fact", i) for i in (1, 2, 3)]]
+    flat = [*two, ("fact", 1), ("fact", 2)]
     known = ("assertFact", 1)
     use = ("useFact", 1)
     guarded = lock(1, OPEN, write(1), CLOSE)
@@ -618,6 +887,90 @@ def main():
         ("fact_used_by_a_worker_outside_its_section", [*fact, worker(lock(1, known), use)]),
         ("share_asserts_a_fact_about_another_payload",
          [*two, ("fact", 2), share(1, 1, lock(2, known, use))]),
+        ("share_asserts_a_fact_about_its_payload",
+         [*two, ("fact", 1), share(1, 1, lock(1, known, use))]),
+        ("plain_worker_asserts_a_fact_about_either_payload",
+         [*two, ("fact", 2), worker(lock(2, known, use), declared=False)]),
+        ("share_asserts_a_fact_about_another_payload_in_a_nested_section",
+         [*order, share(1, 1, lock(1, known, nest(2, ("assertFact", 2))))]),
+        ("share_uses_its_fact_in_a_nested_section",
+         [*order, share(1, 1, lock(1, known, nest(2, use)))]),
+        # Lock ranks.
+        ("ranked_without_nesting", [*order, own(read(1)), own(read(2), mutex=2)]),
+        ("rank_zero_and_rank_largest",
+         [*two[:2], ("mutex", 1, 0), ("mutex", 2, LIMIT - 1), own(nest(2))]),
+        ("rank_past_largest", [("payload", 4), ("mutex", 1, LIMIT)]),
+        ("ranks_equal", [*two[:2], ("mutex", 1, 7), ("mutex", 2, 7), own(nest(2))]),
+        ("ranks_equal_without_nesting",
+         [*two[:2], ("mutex", 1, 7), ("mutex", 2, 7), own(), own(mutex=2)]),
+        ("ranks_fall", [*order, own(nest(1), mutex=2)]),
+        ("first_mutex_unranked", [*two[:2], ("mutex", 1), ("mutex", 2, 1), own()]),
+        ("last_mutex_unranked", [*two[:2], ("mutex", 1, 1), ("mutex", 2), own()]),
+        ("nesting_without_a_rank", [*two, own(nest(2, read(2)))]),
+        ("nesting_without_a_rank_names_no_mutex", [*two, own(nest(3))]),
+        ("nesting_without_a_rank_reads_no_payload", [*two, own(nest(2, read(3)))]),
+        ("nesting_without_a_rank_names_no_fact", [*two, own(nest(2, use))]),
+        ("nesting_without_a_rank_checks_names_only",
+         [*flat, own(nest(2, CLOSE, UNCHANGED, write(1), use, raises=True), read(1))]),
+        ("nesting_without_a_rank_drops_an_outer_borrow",
+         [*two, own(("borrow", 0, 1), nest(2, ("drop", 0)), ("drop", 0))]),
+        ("nesting_without_a_rank_spoils_the_region", [*two, own(OPEN, nest(2), UNCHANGED)]),
+        # Nested sections.
+        ("three_deep", [*order, own(read(1), nest(2, read(2), nest(3, read(3)), read(2)),
+                                    read(1))]),
+        ("three_deep_past_a_middle_rank", [*order, own(nest(3, nest(2)))]),
+        ("the_innermost_rank_is_compared_with_every_held_one",
+         [*order, own(nest(3), nest(2, nest(3)), nest(2), mutex=1)]),
+        ("nested_twice_in_a_row", [*order, own(nest(2), nest(2), nest(3))]),
+        ("nested_in_the_same_mutex", [*order, own(nest(1))]),
+        ("nested_under_an_undeclared_mutex", [*order, own(nest(4))]),
+        ("nested_inside_an_open_region",
+         [*order, own(OPEN, write(1), nest(2, OPEN, write(2), CLOSE), write(1), CLOSE)]),
+        ("nested_spoils_the_region", [*order, own(OPEN, nest(2), UNCHANGED)]),
+        ("nested_section_leaves_its_region_open", [*order, own(nest(2, OPEN))]),
+        ("nested_section_writes_through_the_outer_region",
+         [*order, own(OPEN, nest(2, write(2)), CLOSE)]),
+        ("nested_section_reads_the_outer_payload", [*order, own(nest(2, read(1)))]),
+        ("nested_section_reads_no_payload", [*order, own(nest(2, read(4)))]),
+        ("nested_borrow_reuses_a_name",
+         [*order, own(("borrow", 0, 1), nest(2, ("borrow", 0, 2), ("drop", 0)), ("drop", 0))]),
+        ("nested_section_drops_the_outer_borrow",
+         [*order, own(("borrow", 0, 1), nest(2, ("drop", 0)))]),
+        ("nested_section_keeps_a_borrow", [*order, own(nest(2, ("borrow", 0, 2)))]),
+        ("nested_fact_rests_on_the_enclosing_guard", [*order, own(known, nest(2, use))]),
+        ("nested_fact_rests_on_the_outermost_guard",
+         [*order, own(known, nest(2, nest(3, use)), use)]),
+        ("nested_fact_the_enclosing_section_overwrote",
+         [*order, own(known, OPEN, write(1), nest(2, use), CLOSE)]),
+        ("nested_fact_reasserted_before_nesting",
+         [*order, own(known, OPEN, write(1), known, nest(2, use), use, CLOSE)]),
+        ("nested_fact_outlives_an_inner_write",
+         [*order, own(known, nest(2, OPEN, write(2), use, CLOSE, use), use)]),
+        ("nested_fact_does_not_outlive_its_section",
+         [*order, own(nest(2, ("assertFact", 2)), ("useFact", 2))]),
+        ("nested_fact_of_a_sibling_section",
+         [*order, own(nest(2, ("assertFact", 2)), nest(3, ("useFact", 2)))]),
+        ("nested_section_asserts_about_the_outer_payload", [*order, own(nest(2, known))]),
+        # A raise inside a nested section.
+        ("nested_raise_unwinds", [*order, own(nest(2, nest(3, raises=True)))]),
+        ("nested_raise_in_a_worker_then_the_entry",
+         [*order, worker(lock(1, nest(2, raises=True)), declared=False), own(nest(3))]),
+        ("nested_raise_then_a_statement", [*order, own(nest(2, raises=True), read(1))]),
+        ("nested_raise_then_a_nested_section",
+         [*order, own(nest(2, raises=True), nest(3))]),
+        ("nested_raise_then_a_statement_one_level_up",
+         [*order, own(nest(2, nest(3, raises=True)), read(1))]),
+        ("nested_raise_then_the_enclosing_raise",
+         [*order, own(nest(2, raises=True), raises=True)]),
+        ("nested_raise_then_the_raise_of_the_section_between",
+         [*order, own(nest(2, nest(3, raises=True), raises=True))]),
+        ("nested_raise_then_another_section", [*order, own(nest(2, raises=True)), own()]),
+        ("nested_raise_then_the_worker_goes_on",
+         [*order, worker(lock(1, nest(2, raises=True)), lock(1), declared=False)]),
+        ("nested_raise_in_an_open_region", [*order, own(OPEN, nest(2, raises=True))]),
+        ("nested_raise_under_a_live_borrow",
+         [*order, own(("borrow", 0, 1), nest(2, raises=True))]),
+        ("enclosing_raise_after_a_nested_section", [*order, own(nest(2), raises=True)]),
     ]
     table("named", [row(i, p) for i, p in named])
 
@@ -635,7 +988,8 @@ def main():
     text = "\n".join(out) + "\n"
     json.loads(text)
     sys.stdout.write(text)
-    programs = short + facts + accepted + edited + [p for _, p in named]
+    programs = short + facts + accepted + edited + nested + ranked + reranked + \
+        [p for _, p in named]
     results = [lower(p) for p in programs]
     print(f"{len(results)} rows: {sum(r is not None and r[0] for r in results)} accepted, "
           f"{sum(r is not None and not r[0] for r in results)} lowered and refused, "

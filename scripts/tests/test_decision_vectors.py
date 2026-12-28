@@ -504,6 +504,15 @@ class DecisionVectorsTests(unittest.TestCase):
         self.assertIn("(true, some false, false)", rendered)
         self.assertIn("theorem sample_opt_vectors_count : sampleOptVectors.length = 3 := by decide", rendered)
 
+        # A table may ask for the kernel; nothing else, and not without a decision.
+        kernel = json.loads(json.dumps(spec))
+        kernel["tables"][0]["lean_decide"] = "kernel"
+        self.assertEqual(rendered.replace("decide", "decide +kernel"),
+                         gdv.render_lean_module(kernel, "synthetic.vectors.json"))
+        kernel["tables"][0]["lean_decide"] = "native"
+        with self.assertRaises(gdv.VectorSpecError):
+            gdv.validate_spec(kernel, "bad_decide.vectors.json")
+
         # Invalid option_bool value fails closed.
         bad_opt = json.loads(json.dumps(spec))
         bad_opt["tables"][0]["vectors"][0]["input"]["m"] = "none"

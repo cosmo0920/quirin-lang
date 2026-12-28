@@ -415,6 +415,7 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
             "output_kind",
             "output_ctor_arities",
             "expected_count",
+            "lean_decide",
             "vectors",
         }
         extra_table = sorted(set(table.keys()) - allowed_table_keys)
@@ -433,6 +434,16 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
                 f"{t_ctx}.call_style: unsupported `{call_style}` "
                 f"(expected one of {sorted(ALLOWED_CALL_STYLES)})"
             )
+
+        # `kernel`: decide with `decide +kernel`, for a recursion the elaborator's
+        # own evaluation cannot unfold in bounded memory. Same axioms, none added.
+        if "lean_decide" in table:
+            if table["lean_decide"] != "kernel":
+                raise VectorSpecError(
+                    f"{t_ctx}.lean_decide: expected `kernel`, got {table['lean_decide']!r}"
+                )
+            if call_style == "data":
+                raise VectorSpecError(f"{t_ctx}.lean_decide: a data-only table decides nothing")
 
         if call_style == "data":
             if table.get("lean_fn") is not None:
@@ -612,6 +623,7 @@ def render_lean_module(spec: dict[str, Any], source_rel_posix: str) -> str:
         fields = table["fields"]
         out_type = table["lean_output_type"]
         out_kind = table["output_kind"]
+        decide = "decide +kernel" if "lean_decide" in table else "decide"
 
         if call_style == "struct":
             in_type = table["lean_input_type"]
@@ -651,12 +663,12 @@ def render_lean_module(spec: dict[str, Any], source_rel_posix: str) -> str:
         if call_style != "data":
             lines.append(f"theorem {thm_name} :")
             lines.append(f"    {vec_def_name}.all (fun {binder} => {call_expr}) = true := by")
-            lines.append("  decide")
+            lines.append(f"  {decide}")
             lines.append("")
         expected_count = table.get("expected_count")
         if expected_count is not None:
             lines.append(
-                f"theorem {t_name}_vectors_count : {vec_def_name}.length = {expected_count} := by decide"
+                f"theorem {t_name}_vectors_count : {vec_def_name}.length = {expected_count} := by {decide}"
             )
             lines.append("")
 

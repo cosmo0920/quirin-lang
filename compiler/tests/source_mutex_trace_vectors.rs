@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Cards MUTEX-SOURCE-TRACE-FRAGMENT and MUTEX-SOURCE-TRACE-WIDER-FRAGMENT:
+//! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and
+//! MUTEX-SOURCE-TRACE-NESTED-FORMS:
 //! `source.mutex.guard.v1` bound to the Lean lowering
 //! `QCore.SourceMutexTrace.lower`.
 //!
@@ -27,7 +28,8 @@
 //! * the same decision: `check_mutex_invariant_program` and `compile_files`
 //!   accept exactly the programs `lower` accepts. A program that declares no
 //!   mutex does not select this route, so `compile_files` is not asked there;
-//! * the same starting authority as `QCore.SourceMutexTrace.start`.
+//! * the same starting authority as `QCore.SourceMutexTrace.start`, and the same
+//!   declared lock ranks as `Program.ranks`.
 //!
 //! What this does **not** establish: that the Rust route computes `lower` on
 //! programs outside these rows (a sample, not a proof), or anything about the
@@ -42,6 +44,7 @@ use qcore_core::mutex_invariant::{
     AccessFootprint, AccessKind, FULL_ACCESS, InvariantWitness, MutexInvariantEvent as Event,
     MutexInvariantProgram, ShareGrant, check_mutex_invariant_program,
 };
+use qcore_core::mutex_sync_kinds::SourceRefusalForm;
 use qcore_frontend::frontend::{elaborate_source, parse_source_program};
 use qcore_frontend::source_mutex::lower_source_mutex;
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,37 +61,48 @@ fn elements<'a>(mut list: CtorValue<'a>, id: &str) -> Vec<CtorValue<'a>> {
     out
 }
 
-/// One task statement. Guard names repeat across sections: they are lexical.
-/// Payloads, mutexes and facts are named by declaration number.
+/// The lines of one critical section, and its `raise` if it ends in one. Every
+/// section calls its guard `g`: the names are lexical, and the model has no form
+/// that names an enclosing section's guard.
+fn render_section(section: CtorValue<'_>, id: &str) -> String {
+    let mut text = format!("with lock m{} as g {{ ", section.arg_int(0, id));
+    for line in elements(section.arg_ctor(1, id), id) {
+        let act = match line.ctor {
+            "nested" => {
+                text.push_str(&render_section(line, id));
+                text.push(' ');
+                continue;
+            }
+            "act" => line.arg_ctor(0, id),
+            other => panic!("{id}: unknown section line {other}"),
+        };
+        let name = |index| act.arg_int(index, id);
+        match act.ctor {
+            "openRegion" => text.push_str("open g; "),
+            "closeRegion" => text.push_str("close g; "),
+            "closeUnchanged" => text.push_str("close g unchanged; "),
+            "touch" => write!(text, "{} p{} with g; ", act.arg_str(1, id), name(0)).unwrap(),
+            "borrow" => {
+                write!(text, "let b{} = borrow p{} with g; ", name(0), name(1)).unwrap();
+            }
+            "drop" => write!(text, "drop b{}; ", name(0)).unwrap(),
+            "assertFact" => write!(text, "assert f{} with g; ", name(0)).unwrap(),
+            "useFact" => write!(text, "use f{}; ", name(0)).unwrap(),
+            other => panic!("{id}: unknown section statement {other}"),
+        }
+    }
+    if section.arg_bool(2, id) {
+        text.push_str("raise Fault::Broken; ");
+    }
+    text + "}"
+}
+
+/// One task statement. Payloads, mutexes and facts are named by declaration number.
 fn render_item(item: CtorValue<'_>, id: &str) -> String {
     match item.ctor {
         "bare" => format!("{} p{};", item.arg_str(1, id), item.arg_int(0, id)),
         "useFact" => format!("use f{};", item.arg_int(0, id)),
-        "locked" => {
-            let mut text = format!("with lock m{} as g {{ ", item.arg_int(0, id));
-            for act in elements(item.arg_ctor(1, id), id) {
-                let name = |index| act.arg_int(index, id);
-                match act.ctor {
-                    "openRegion" => text.push_str("open g; "),
-                    "closeRegion" => text.push_str("close g; "),
-                    "closeUnchanged" => text.push_str("close g unchanged; "),
-                    "touch" => {
-                        write!(text, "{} p{} with g; ", act.arg_str(1, id), name(0)).unwrap();
-                    }
-                    "borrow" => {
-                        write!(text, "let b{} = borrow p{} with g; ", name(0), name(1)).unwrap();
-                    }
-                    "drop" => write!(text, "drop b{}; ", name(0)).unwrap(),
-                    "assertFact" => write!(text, "assert f{} with g; ", name(0)).unwrap(),
-                    "useFact" => write!(text, "use f{}; ", name(0)).unwrap(),
-                    other => panic!("{id}: unknown section statement {other}"),
-                }
-            }
-            if item.arg_bool(2, id) {
-                text.push_str("raise Fault::Broken; ");
-            }
-            text + "}"
-        }
+        "locked" => render_section(item, id),
         other => panic!("{id}: unknown item {other}"),
     }
 }
@@ -101,6 +115,24 @@ fn sizes(row: &VectorRow) -> Vec<u32> {
         .into_iter()
         .filter(|stmt| stmt.ctor == "payload")
         .map(|stmt| u32::try_from(stmt.arg_int(0, id)).expect("a lowered byte length"))
+        .collect()
+}
+
+/// The declared lock ranks by mutex: the Lean `Program.ranks`.
+fn ranks(row: &VectorRow) -> BTreeMap<u32, u32> {
+    let id = row.id.as_str();
+    (1..)
+        .zip(
+            elements(row.ctor("body"), id)
+                .into_iter()
+                .filter(|stmt| stmt.ctor == "mutex")
+                .map(|stmt| stmt.arg_ctor(1, id)),
+        )
+        .filter(|(_, rank)| rank.ctor == "some")
+        .map(|(mutex, rank)| {
+            let rank = u32::try_from(rank.arg_int(0, id)).expect("a lowered rank");
+            (mutex, rank)
+        })
         .collect()
 }
 
@@ -120,9 +152,14 @@ fn render(row: &VectorRow) -> String {
             }
             "mutex" => {
                 mutexes += 1;
+                let rank = stmt.arg_ctor(1, id);
+                let rank = match rank.ctor {
+                    "none" => String::new(),
+                    _ => format!("rank {} ", rank.arg_int(0, id)),
+                };
                 writeln!(
                     text,
-                    "let m{mutexes} = mutex guards p{};",
+                    "let m{mutexes} = mutex {rank}guards p{};",
                     stmt.arg_int(0, id)
                 )
                 .unwrap();
@@ -268,6 +305,11 @@ fn expected_event(event: CtorValue<'_>, exits: &mut u32, id: &str) -> Event {
             footprint: expected_footprint(event.arg_ctor(2, id), id),
             fact: nat(3),
         },
+        // The one construct the lowering states as unsupported here.
+        "unsupportedConstruct" => Event::UnsupportedConstruct {
+            task: nat(0),
+            construct: SourceRefusalForm::UnrankedNestedSection.kind(),
+        },
         "useFact" => Event::UseFact {
             task: nat(0),
             fact: nat(1),
@@ -328,7 +370,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
             .as_ref()
             .is_ok_and(|program| check_mutex_invariant_program(program).is_ok());
         // Without a mutex the module selects another route.
-        let route = if source.contains("mutex guards") {
+        let route = if source.contains(" = mutex ") {
             whole_route_accepts(&row.id, &source, lowered.as_ref().ok())
         } else {
             unrouted += 1;
@@ -360,7 +402,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
                     .unzip();
                 assert_eq!(program.initial_shares, shares, "{}", row.id);
                 assert_eq!(program.initial_custody, custody, "{}", row.id);
-                assert!(program.lock_ranks.is_empty(), "{}", row.id);
+                assert_eq!(program.lock_ranks, ranks(row), "{}", row.id);
                 if checks {
                     accepted += 1;
                 } else {
@@ -380,7 +422,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         accepted + refused + unlowered + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((accepted, refused, unlowered), (216, 396, 382));
+    assert_eq!((accepted, refused, unlowered), (433, 631, 504));
     assert_eq!(unrouted, 2);
     assert_eq!(codes, LOWERING_REFUSALS.map(str::to_owned).into());
 }

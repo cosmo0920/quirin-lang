@@ -61,6 +61,10 @@ pub struct VectorTable {
     pub output_ctor_arities: Option<BTreeMap<String, usize>>,
     #[serde(default)]
     pub expected_count: Option<usize>,
+    /// How Lean decides the table (`kernel`); only the generator reads it.
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub lean_decide: Option<String>,
     pub vectors: Vec<VectorRow>,
 }
 
