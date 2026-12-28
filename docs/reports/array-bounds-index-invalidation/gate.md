@@ -57,9 +57,9 @@ Not run: the full and landing gates and the full audit, as the card asks.
 
 ## Third step
 
-Measured on the merge with `7fcbf336f` and the fixes after it. **The scoped gate
-has not run**: 226 Rust tests fail on `7fcbf336f` itself, and the coordinator holds
-the gate until that base is settled.
+Measured on the merge with `7fcbf336f` and the fixes after it. The scoped
+gate did not run on this step: 226 Rust tests failed on `7fcbf336f` itself. It ran
+on the fourth step, below.
 
 | Command | Exit | Result | Log |
 |---|---|---|---|
@@ -87,3 +87,34 @@ A first Lean 4.37.1 build passed its 16 GB limit: `ExecutionCoverage`,
 the other, they fit.
 
 Not run: the scoped, full and landing gates and the full audit.
+
+## Fourth step
+
+Measured on commits above `fe51468a5`, which the base left behind while the Rust
+suite of the scoped gate was still queued. Its other lanes passed (format, clippy,
+773 Lean audits, 939 Python tests), and so did the test binaries of the 8 packages
+that use the gateway: 10,169 passed, 0 failed. The fifth step repeats the gate.
+
+A first scoped gate was killed at its 16 GB limit while Lean built its largest
+modules beside the Python suite. They are now built one after the other before it.
+
+## Fifth step
+
+Measured on the three commits above `340f07768`. The rows of the scoped gate come
+from `python3 scripts/gate_scope.py --base integrate/six-resumed`.
+
+| Command | Exit | Result | Log |
+|---|---|---|---|
+| scoped gate | | running | |
+| clippy 1.100.0, workspace, Linux and `x86_64-pc-windows-msvc` | 0 | no warning | `private/clip.log` |
+| Lean 4.37.1 on the two modules changed since the fourth step, `ArrayRefinement` and `ParallelRace` | 0 | no error | |
+| `scripts/mutants.py`, in three copies of the tree | | 109 of 120 killed; 11 listed as `SECOND_CHECKS` | `mutations/` |
+| LLP64 fixture scan | 0 | 0 counted | |
+| report hygiene, documentation index and rule documents `--check` | 0 | valid | |
+
+The whole tree was built with Lean 4.37.1 in the fourth step (773 audits); neither
+module above imports another. The mutants ran in parts, on the sources of these
+commits. After most had run, three controls were added to `prefixes.c`, and `m107`,
+`m109` and `m110` were run again with them.
+
+Not run: the full and landing gates and the full audit.

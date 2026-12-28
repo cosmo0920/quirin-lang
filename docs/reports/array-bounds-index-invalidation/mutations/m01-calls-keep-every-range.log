@@ -6,34 +6,35 @@ test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
 test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ... ok
 test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
 test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
-test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
+test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test index_invalidation::tests::decision_vectors_hold ... FAILED
-thread 'index_invalidation::tests::decision_vectors_hold' (427197) panicked at crates/qcore-c-gateway/src/../tests/support/decision_vectors.rs:794:13:
+thread 'index_invalidation::tests::decision_vectors_hold' (1666220) panicked at crates/qcore-c-gateway/src/../tests/support/decision_vectors.rs:794:13:
 assertion `left == right` failed: decision vector mismatch in `index_invalidation.range_survives` id `auto_volatile_addressed_through_pointerStore`
   left: true
-test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
 error: test failed, to rerun pass `-p qcore-c-gateway --lib`
 test the_token_reader_proves_no_changed_fact ... FAILED
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_source_review_proves_no_changed_fact ... FAILED
 test the_source_review_keeps_every_unchanged_fact ... ok
-thread 'the_token_reader_proves_no_changed_fact' (427207) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:217:9:
+thread 'the_token_reader_proves_no_changed_fact' (1666231) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:224:9:
 proved Safe: ["bad_do_alias", "bad_do_call", "bad_do_condition_call", "bad_do_global", "bad_do_static", "bad_post_alias", "bad_post_call", "bad_post_condition_call", "bad_post_global", "bad_post_later_call", "bad_post_static", "bad_sum_call"]
-thread 'the_source_review_proves_no_changed_fact' (427206) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:233:9:
+thread 'the_source_review_proves_no_changed_fact' (1666229) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:240:9:
 proved Safe or not read: ["bad_dep_exposed_store", "bad_do_alias", "bad_do_call", "bad_do_condition_call", "bad_find_between", "bad_find_exposed", "bad_find_exposed_store", "bad_find_global", "bad_nul_address_call", "bad_nul_alias_call", "bad_nul_alias_store", "bad_nul_call", "bad_nul_copy", "bad_nul_format_stores", "bad_nul_format_unknown", "bad_nul_interior", "bad_nul_interior_kept", "bad_nul_pointer", "bad_nul_star", "bad_nul_swapped", "bad_post_alias", "bad_post_call", "bad_post_condition_call", "bad_post_global", "bad_post_later_call", "bad_post_static", "bad_sum_call"]
-test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out; finished in 9.96s
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out; finished in 10.30s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
 test the_token_reader_keeps_every_unchanged_index ... ok
 test the_token_reader_proves_no_changed_index ... FAILED
 test the_source_review_proves_no_changed_index ... FAILED
 test the_source_review_keeps_every_unchanged_index ... ok
-thread 'the_token_reader_proves_no_changed_index' (427592) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:153:9:
+thread 'the_token_reader_proves_no_changed_index' (1667008) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:153:9:
 proved Safe: ["bad_and_effect", "bad_atomic_builtin", "bad_bound_alias", "bad_bound_call", "bad_bound_member", "bad_call_in_condition", "bad_call_in_init", "bad_call_in_loop_condition", "bad_call_in_rhs", "bad_call_write", "bad_callback", "bad_cast_address", "bad_condition_call", "bad_condition_global_call", "bad_do_alias", "bad_do_alias_after", "bad_for_alias", "bad_for_body_call", "bad_for_call", "bad_global_call", "bad_global_loop", "bad_global_store", "bad_index_array_len", "bad_loop_alias", "bad_loop_alias_after", "bad_loop_call_after", "bad_member_alias", "bad_member_call", "bad_member_compound", "bad_member_field_address", "bad_member_int_alias", "bad_member_named_alias", "bad_member_other_call", "bad_member_ptr_call", "bad_nested_loop_alias", "bad_paren_address", "bad_ptr_compound", "bad_ptr_incdec", "bad_ptr_subscript", "bad_ptr_to_ptr", "bad_ptr_to_ptr_2", "bad_ptr_write", "bad_static_global_call", "bad_static_local_reenter", "bad_stored_address", "bad_struct_copy_ptr", "bad_ternary_call", "bad_union_call"]
-thread 'the_source_review_proves_no_changed_index' (427590) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
+thread 'the_source_review_proves_no_changed_index' (1667006) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
 proved Safe or not read: ["bad_and_effect", "bad_atomic_builtin", "bad_bound_alias", "bad_callback", "bad_condition_global_call", "bad_do_alias", "bad_do_alias_after", "bad_for_alias", "bad_for_body_call", "bad_global_call", "bad_global_loop", "bad_global_member_call", "bad_global_store", "bad_loop_alias", "bad_loop_alias_after", "bad_member_alias", "bad_member_call", "bad_member_field_address", "bad_member_int_alias", "bad_member_other_call", "bad_member_ptr_call", "bad_member_ptr_of_local", "bad_nested_loop_alias", "bad_ptr_compound", "bad_ptr_incdec", "bad_ptr_subscript", "bad_ptr_to_ptr", "bad_ptr_to_ptr_2", "bad_ptr_write", "bad_static_global_call", "bad_static_local_reenter", "bad_stored_address", "bad_ternary_call", "bad_union_call", "bad_volatile_cast_store"]
-test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.58s
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.76s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_invalidation`
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.93s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.44s
 error: 3 targets failed:

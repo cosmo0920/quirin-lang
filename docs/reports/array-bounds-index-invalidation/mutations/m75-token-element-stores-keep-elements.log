@@ -4,25 +4,26 @@ test bit_count_builtins_tests::a_condition_that_says_nothing_of_x_proves_nothing
 test index_invalidation::tests::plain_char_has_no_sign_here ... ok
 test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
 test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ... ok
-test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
 test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
+test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
 test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_token_reader_proves_no_changed_fact ... FAILED
 test the_source_review_keeps_every_unchanged_fact ... ok
 test the_source_review_proves_no_changed_fact ... ok
-thread 'the_token_reader_proves_no_changed_fact' (829138) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:217:9:
+thread 'the_token_reader_proves_no_changed_fact' (1828972) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:224:9:
 proved Safe: ["bad_element_kept_array"]
-test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 22.36s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 30.01s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
 test the_token_reader_proves_no_changed_index ... ok
 test the_token_reader_keeps_every_unchanged_index ... ok
 test the_source_review_keeps_every_unchanged_index ... ok
 test the_source_review_proves_no_changed_index ... ok
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.20s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.47s
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.06s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.00s
 error: 1 target failed:

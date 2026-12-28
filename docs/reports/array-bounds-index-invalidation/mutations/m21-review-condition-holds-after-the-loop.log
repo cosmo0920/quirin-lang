@@ -9,21 +9,22 @@ test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ...
 test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_token_reader_proves_no_changed_fact ... ok
 test the_source_review_keeps_every_unchanged_fact ... ok
 test the_source_review_proves_no_changed_fact ... ok
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 24.36s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 30.39s
 test the_token_reader_keeps_every_unchanged_index ... ok
 test the_token_reader_proves_no_changed_index ... ok
 test the_source_review_proves_no_changed_index ... ok
 test the_source_review_keeps_every_unchanged_index ... ok
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.33s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.51s
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... FAILED
-thread 'every_control_keeps_the_refusal' (493942) panicked at crates/qcore-c-gateway/tests/out_param_on_return_writers_2.rs:436:9:
+thread 'every_control_keeps_the_refusal' (1731731) panicked at crates/qcore-c-gateway/tests/out_param_on_return_writers_2.rs:436:9:
 assertion `left == right` failed: prom_label_iter_for_exit_uninitialized
   left: "Safe"
-test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.71s
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.74s
 error: test failed, to rerun pass `-p qcore-c-gateway --test out_param_on_return_writers_2`
 error: 1 target failed:

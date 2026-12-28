@@ -9,20 +9,21 @@ test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ...
 test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_token_reader_proves_no_changed_fact ... ok
 test the_source_review_keeps_every_unchanged_fact ... ok
 test the_source_review_proves_no_changed_fact ... FAILED
-thread 'the_source_review_proves_no_changed_fact' (815643) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:233:9:
+thread 'the_source_review_proves_no_changed_fact' (1815399) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:240:9:
 proved Safe or not read: ["bad_init_whole_asm"]
-test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 9.73s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 9.87s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
-test the_token_reader_proves_no_changed_index ... ok
 test the_token_reader_keeps_every_unchanged_index ... ok
+test the_token_reader_proves_no_changed_index ... ok
 test the_source_review_keeps_every_unchanged_index ... ok
 test the_source_review_proves_no_changed_index ... ok
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.40s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.39s
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.23s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.99s
 error: 1 target failed:

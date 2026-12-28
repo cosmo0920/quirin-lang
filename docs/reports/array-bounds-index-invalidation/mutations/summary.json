@@ -790,5 +790,185 @@
   "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
   "status": "survived",
   "failed": []
+ },
+ {
+  "id": "m98-prefix-outlives-events",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m99-prefix-outlives-its-names",
+  "file": "crates/qcore-c-gateway/src/array_bounds.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m100-prefix-first-loop-may-store",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m101-prefix-second-loop-may-store",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m102-prefix-starts-anywhere",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m103-prefix-skips-any-constant",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m104-prefix-test-before-a-skip-counts",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m105-prefix-skip-for-either-operand",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m106-prefix-macro-jumps-unread",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m107-prefix-inner-names-unread",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "survived",
+  "failed": []
+ },
+ {
+  "id": "m108-prefix-any-second-condition",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m109-prefix-exposed-names",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "survived",
+  "failed": []
+ },
+ {
+  "id": "m110-prefix-signed-elements",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m111-prefix-unknown-constant-skipped",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events/validated_prefix.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m112-truth-value-under-a-mask",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m113-truth-value-of-a-negated-sum",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m114-truth-value-macros-unread",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m115-truth-value-of-a-choice",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m116-value-casts-stripped",
+  "file": "crates/qcore-c-gateway/src/array_bounds.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m117-relation-outlives-its-base",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m118-relation-of-a-volatile",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m119-relation-base-outlives-events",
+  "file": "crates/qcore-c-gateway/src/array_bounds/events.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m120-generic-arms-may-differ",
+  "file": "crates/qcore-c-gateway/src/array_bounds.rs",
+  "status": "killed",
+  "failed": [
+   "the_token_reader_proves_no_changed_fact"
+  ]
  }
 ]

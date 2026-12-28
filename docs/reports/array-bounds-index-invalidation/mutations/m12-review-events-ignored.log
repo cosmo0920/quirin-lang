@@ -2,30 +2,31 @@ cargo test --no-fail-fast --offline -p qcore-c-gateway --lib --test array_index_
 exit 101
 test bit_count_builtins_tests::a_condition_that_says_nothing_of_x_proves_nothing ... ok
 test index_invalidation::tests::plain_char_has_no_sign_here ... ok
-test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
 test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ... ok
+test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
 test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
+test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
-test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_token_reader_proves_no_changed_fact ... ok
 test the_source_review_proves_no_changed_fact ... FAILED
 test the_source_review_keeps_every_unchanged_fact ... ok
-thread 'the_source_review_proves_no_changed_fact' (451509) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:233:9:
+thread 'the_source_review_proves_no_changed_fact' (1684326) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:240:9:
 proved Safe or not read: ["bad_do_alias", "bad_do_call", "bad_do_condition_call", "bad_do_goto_in", "bad_post_alias", "bad_post_asm", "bad_post_call", "bad_post_condition_call", "bad_post_global", "bad_post_goto_in", "bad_post_later_call", "bad_post_static", "bad_sum_call"]
-test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 10.63s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 10.14s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
-test the_token_reader_keeps_every_unchanged_index ... ok
 test the_token_reader_proves_no_changed_index ... ok
+test the_token_reader_keeps_every_unchanged_index ... ok
 test the_source_review_proves_no_changed_index ... FAILED
 test the_source_review_keeps_every_unchanged_index ... ok
-thread 'the_source_review_proves_no_changed_index' (454296) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
+thread 'the_source_review_proves_no_changed_index' (1685442) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
 proved Safe or not read: ["bad_and_effect", "bad_asm_memory", "bad_asm_output", "bad_asm_volatile_output", "bad_atomic_builtin", "bad_bound_alias", "bad_callback", "bad_condition_global_call", "bad_do_alias", "bad_do_alias_after", "bad_for_alias", "bad_for_body_call", "bad_global_call", "bad_global_loop", "bad_global_member_call", "bad_global_store", "bad_goto", "bad_goto_both_ways", "bad_goto_loop_exit", "bad_loop_alias", "bad_loop_alias_after", "bad_member_alias", "bad_member_call", "bad_member_field_address", "bad_member_int_alias", "bad_member_other_call", "bad_member_ptr_call", "bad_member_ptr_of_local", "bad_nested_loop_alias", "bad_ptr_compound", "bad_ptr_incdec", "bad_ptr_subscript", "bad_ptr_to_ptr", "bad_ptr_to_ptr_2", "bad_ptr_write", "bad_setjmp", "bad_static_global_call", "bad_static_local_reenter", "bad_stored_address", "bad_switch_nested", "bad_ternary_call", "bad_union_call", "bad_volatile_cast_store"]
-test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.57s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.68s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_invalidation`
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.18s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.33s
 error: 2 targets failed:

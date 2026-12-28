@@ -9,23 +9,24 @@ test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ...
 test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_token_reader_proves_no_changed_fact ... ok
 test the_source_review_proves_no_changed_fact ... FAILED
 test the_source_review_keeps_every_unchanged_fact ... ok
-thread 'the_source_review_proves_no_changed_fact' (464751) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:233:9:
+thread 'the_source_review_proves_no_changed_fact' (1689715) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:240:9:
 proved Safe or not read: ["bad_nul_alias_store", "bad_nul_star", "bad_nul_swapped", "bad_post_alias"]
-test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 10.37s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 9.80s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
 test the_token_reader_keeps_every_unchanged_index ... ok
 test the_token_reader_proves_no_changed_index ... ok
 test the_source_review_proves_no_changed_index ... FAILED
 test the_source_review_keeps_every_unchanged_index ... ok
-thread 'the_source_review_proves_no_changed_index' (467577) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
+thread 'the_source_review_proves_no_changed_index' (1690404) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:181:9:
 proved Safe or not read: ["bad_bound_alias", "bad_do_alias", "bad_for_alias", "bad_global_store", "bad_member_alias", "bad_member_field_address", "bad_member_int_alias", "bad_ptr_compound", "bad_ptr_incdec", "bad_ptr_subscript", "bad_ptr_to_ptr", "bad_ptr_to_ptr_2", "bad_ptr_write", "bad_volatile_cast_store"]
-test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.50s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.62s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_invalidation`
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.21s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.10s
 error: 2 targets failed:

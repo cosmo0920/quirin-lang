@@ -173,10 +173,12 @@ Rust. Not modelled: how each reader finds the events.
 
 ## Mutants
 
-[`scripts/mutants.py`](scripts/mutants.py) makes one-edit changes to the three
-steps. Of 72, 67 are caught by a named test. Five (`m37`, `m40`, `m42`, `m51`,
-`m55`) survive: each removes a check behind which another one still refuses the
-control aimed at it. They stay, and the script lists them as `SECOND_CHECKS`. Logs and `summary.json` are in [mutations/](mutations/).
+[`scripts/mutants.py`](scripts/mutants.py) makes one-edit changes to the five
+steps. Of 120, 109 are caught by a named test. Eleven (`m37`, `m40`, `m42`, `m51`,
+`m55`, `m73`, `m81`, `m90`, `m97`, `m107`, `m109`) survive: each removes a check behind which
+another one still refuses the control aimed at it. `m97` is main's
+`comparison_is_exact`: a status is now also refused through a conversion that
+changes its value, so its controls stay refused without it. They stay, and the script lists them as `SECOND_CHECKS`. Logs and `summary.json` are in [mutations/](mutations/).
 
 ## Second step: main at `e1f022803`
 
@@ -313,6 +315,105 @@ The answer that is not `Safe` is taken:
 No other pinned verdict of the base moves. No Fluent Bit audit was run in this
 step, so the counts of the second step do not describe this tree.
 
+## Fourth step: `integrate/six-resumed` rebased on main `9ba19c17b`
+
+Measured against `fe51468a5` as "before". The card's work is carried over as new
+commits on that tip instead of a second merge, so the six cards appear once in
+the history. The numbers of the third step were measured on the old tip
+`7fcbf336f`.
+
+New controls, all in
+[`elements.c`](../../../crates/qcore-c-gateway/tests/fixtures/array_index_invalidation/elements.c)
+(385 bad, 41 good), under the contracts of `elements.qv`. The base clears 107 of
+the bad ones in the token auditor and 18 in the source review. Now neither clears
+one, and each reader keeps the good ones it can read.
+
+| Fact of main | Bad | Cleared by the base: tokens / review | Now |
+|---|---|---|---|
+| a bound of `*p` and `a[i]` | 207 | 76 / 1 | ends at every call and at every store but one into an array of the function that is never handed out |
+| the pointer and the index of such a path | 33 | 6 / 0 | a write, a new declaration, `volatile` or a macro that names something ends it |
+| the range of an element's type | 23 | 5 / 0 | belongs to the declaration in scope; a cast declares nothing; conversions apply |
+| `&`, `>>`, `%` by a variable | 32 | 12 / 0 | the variable is an ordinary index; `min(v, mask)` needs a nonnegative `v` |
+| `quant #via` bounds | 13 | 8 / 0 | the same table as `quant #bounds`, so the same rules; not for a function the unit defines |
+| the least value a body returns | 29 | not read / 14 | only the body's own counters, in a type an increment leaves nonnegative, converted to the return type |
+| a call status kept under a guard | 44 | not read / 3 | ends with the status, with the guard, at assembly and at a label |
+| a status compared as unsigned | 4 | not read / 0 | already right in the base (`comparison_is_exact`); the controls pin it |
+
+`check_block_scaled_write`, `ModularIndexRefinement` and
+`base64_decoded_len_exact` are library functions that no reader calls, so they
+have nothing to end.
+
+An element's bound now holds for both operands of `d[i] = t[s[i]]`, because the
+store comes last (C11 §6.5.16p3). The first form of this change dropped it
+before the read.
+
+Kept from main as they are: `comparison_is_exact` in the source review and
+`ZeroLine` in the custody classifier.
+
+Two helpers of main were removed, because the card already had the same test:
+`has_top_level_binary_or_ternary_op` (`events::is_unary_expression`) and the
+one-pass loop arms (`events::walk_loop`).
+
+### Pinned expectations
+
+No test of main changed in this step. Of the card's own locks one message moves:
+`bad_volatile_guard` stays `Unknown`, and its range now shows the unsigned type of
+the element, `[0, +inf)`.
+
+### Lean
+
+`QCore.ArrayRefinement`: `store_ends_an_element_bound`, `masked_le_both`,
+`narrow_counter_turns_negative`.
+
+## Fifth step: `integrate/six-resumed` on main `ee26be8fd`
+
+Measured against `340f07768` as "before". The base was rebased once more, and main
+`6c81e08ba` had added three facts to the token auditor. The source review has none
+of them. New controls:
+[`prefixes.c`](../../../crates/qcore-c-gateway/tests/fixtures/array_index_invalidation/prefixes.c)
+(168 bad, 31 good), under the contracts of `prefixes.qv`.
+
+| Fact of main | Bad | Cleared by the base | Now 0, because |
+|---|---|---|---|
+| a prefix one loop validates and the next reads | 122 | 71 | it is a bound on elements: any store through a pointer, call, assembly or label ends it, and neither loop may hold one |
+| a truth value is 0 or 1 | 27 | 14 | only as the loosest operator; the variable it is stored in is an ordinary index |
+| a position in a string, now also under `_Generic` or a cast | 14 | 8 | it speaks of two pointers and ends with either |
+| a string's length, likewise | 5 | 0 | only a cast to a pointer type is looked through |
+
+Some of the 93 are no matter of events. Main's matcher took `for (i = 5, n = 0; ...)`
+as a start at zero, a body that steps the counter twice, and a test behind an
+`else`; and it read `!x + 5` and `x | y == 3` as 0 or 1. The matcher is rewritten in
+`array_bounds/events/validated_prefix.rs`, which gives no fact for a statement it
+does not read, and `events::is_truth_value` replaces `is_top_level_c_bool_expr`.
+
+Four of the position cases were a gap of this card, not of main's change: a
+position outlived a write of its **base** (`z = strchr(h, c); h = o; z - h`), an event
+on it, and a `volatile` base. All relations of two names now end with either.
+
+### Pinned expectations
+
+- `generic_strchr_bool_index_and_two_pass_base64_...`, function
+  `ok_generic_strchr_addr_buf`: its `int len = zone_id - out_host` is negative for
+  an offset above `INT_MAX`, passes `len < 46`, and indexes before the array. The
+  proved form now has `ptrdiff_t len`; the `int` form is kept and must be `Unknown`.
+  The card moved main's two older tests of the same shape the same way before.
+
+### Fluent Bit, by reading only
+
+No audit was run on this tree. Two rows main's change was written for are expected
+to be `Unknown` with the rule:
+
+- `flb_base64_decode` (`src/flb_base64.c:219`): the second loop stores through `p`,
+  and nothing says that `dst` and `src` do not overlap. Only a contract could.
+- `src/flb_http_client.c:864`: `len` is an `int`, as above.
+
+### Lean
+
+`QCore.ArrayRefinement`: `store_ends_a_validated_prefix`,
+`stepped_over_element_is_not_validated`, `negated_operand_sum_is_out_of_bounds`.
+The audit now also covers main's `c_bool_index_in_bounds` and
+`two_pass_validated_prefix_in_bounds`.
+
 ## What stays open
 
 | Follow-up | Reason |
@@ -322,7 +423,7 @@ step, so the counts of the second step do not describe this tree.
 | `SOURCE-REVIEW-NESTED-CASE-INITIALIZATION` | soundness, found here: a `case` label inside an `if` of the `switch` body is not joined, so an uninitialised argument is missed |
 | `ARRAY-INDEX-CALLEE-WRITE-SET` | precision: no contract says a callee writes only its destination |
 | `DEPENDS-ON-UNFOUNDED-CLEARANCES` | soundness: the three open points of the second step |
-| `ARRAY-INDEX-RANGE-PRECISION` | precision: counters and unsigned `for` in the review; an address given out elsewhere in the function; a label with a jump behind it |
+| `ARRAY-INDEX-RANGE-PRECISION` | precision: counters and unsigned `for` in the review; an address given out elsewhere in the function; a label with a jump behind it; a validated prefix across a store to memory that does not overlap it |
 
 ## Files likely to conflict
 

@@ -1,33 +1,34 @@
 cargo test --no-fail-fast --offline -p qcore-c-gateway --lib --test array_index_invalidation --test array_index_facts --test out_param_on_return_writers_2 -- index_invalidation proves_no keeps_every measured_shapes every_control --skip a_null_constant_arena_is_the_heap_arm
 exit 101
-test bit_count_builtins_tests::a_condition_that_says_nothing_of_x_proves_nothing ... ok
-test index_invalidation::tests::plain_char_has_no_sign_here ... ok
 test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
+test index_invalidation::tests::plain_char_has_no_sign_here ... ok
 test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ... ok
+test bit_count_builtins_tests::a_condition_that_says_nothing_of_x_proves_nothing ... ok
 test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
 test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
 test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
 test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
 test the_token_reader_proves_no_changed_fact ... FAILED
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_source_review_keeps_every_unchanged_fact ... ok
 test the_source_review_proves_no_changed_fact ... ok
-thread 'the_token_reader_proves_no_changed_fact' (441304) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:217:9:
+thread 'the_token_reader_proves_no_changed_fact' (1679609) panicked at crates/qcore-c-gateway/tests/array_index_facts.rs:224:9:
 proved Safe: ["bad_do_inner", "bad_do_late", "bad_post_signed_wrap", "bad_post_unsigned_wrap"]
-test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 23.86s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 29.02s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_facts`
-test the_token_reader_keeps_every_unchanged_index ... FAILED
 test the_token_reader_proves_no_changed_index ... FAILED
-test the_source_review_proves_no_changed_index ... ok
+test the_token_reader_keeps_every_unchanged_index ... FAILED
 test the_source_review_keeps_every_unchanged_index ... ok
-thread 'the_token_reader_keeps_every_unchanged_index' (445011) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:165:9:
-changed: ["ok_while_step"]
-thread 'the_token_reader_proves_no_changed_index' (445012) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:153:9:
+test the_source_review_proves_no_changed_index ... ok
+thread 'the_token_reader_proves_no_changed_index' (1680241) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:153:9:
 proved Safe: ["bad_body_inc", "bad_bound_alias", "bad_bound_call", "bad_bound_changes", "bad_bound_member", "bad_condition_access", "bad_do_continue", "bad_for_increment_access", "bad_for_increment_order", "bad_for_or", "bad_for_schar_wrap", "bad_for_second_counter", "bad_for_short_wrap", "bad_goto_from_loop", "bad_inner_loop", "bad_loop_bound_moves", "bad_loop_doubles", "bad_loop_down", "bad_size_down", "bad_while_late", "bad_while_step", "bad_while_true"]
-test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.33s
+thread 'the_token_reader_keeps_every_unchanged_index' (1680240) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:165:9:
+changed: ["ok_while_step"]
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.30s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_invalidation`
 test the_measured_shapes_are_initialized_on_the_proving_branch ... ok
 test every_control_keeps_the_refusal ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.20s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.98s
 error: 2 targets failed:

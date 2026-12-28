@@ -6,28 +6,29 @@ test index_invalidation::tests::unsigned_arithmetic_wraps_and_signed_does_not ..
 test index_invalidation::tests::a_long_is_read_at_both_widths ... ok
 test legacy_c::scalar_precedence::tests::a_candidate_with_fewer_alias_names_keeps_every_original_read ... ok
 test legacy_c::function_pointer_formal::tests::the_list_keeps_every_position ... ok
-test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test legacy_c::return_family::conditional_constant_tests::pruning_keeps_every_other_obligation ... ok
+test publication::tests::the_nested_reading_keeps_every_statement_record ... ok
 test index_invalidation::tests::decision_vectors_hold ... ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2271 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2275 filtered out; finished in 0.00s
+test the_token_reader_keeps_every_unchanged_prefix ... ok
 test the_token_reader_proves_no_changed_fact ... ok
 test the_source_review_keeps_every_unchanged_fact ... ok
 test the_source_review_proves_no_changed_fact ... ok
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 35.76s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 31.20s
 test the_token_reader_keeps_every_unchanged_index ... ok
 test the_token_reader_proves_no_changed_index ... ok
-test the_source_review_keeps_every_unchanged_index ... FAILED
 test the_source_review_proves_no_changed_index ... ok
-thread 'the_source_review_keeps_every_unchanged_index' (519829) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:202:5:
+test the_source_review_keeps_every_unchanged_index ... FAILED
+thread 'the_source_review_keeps_every_unchanged_index' (1734444) panicked at crates/qcore-c-gateway/tests/array_index_invalidation.rs:202:5:
 assertion `left == right` failed
   left: ["ok_counter", "ok_for_increment_access", "ok_goto_cleanup", "ok_loop_down", "ok_unsigned_for", "ok_while_step"]
-test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 13.93s
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.51s
 error: test failed, to rerun pass `-p qcore-c-gateway --test array_index_invalidation`
 test the_measured_shapes_are_initialized_on_the_proving_branch ... FAILED
 test every_control_keeps_the_refusal ... ok
-thread 'the_measured_shapes_are_initialized_on_the_proving_branch' (531913) panicked at crates/qcore-c-gateway/tests/out_param_on_return_writers_2.rs:405:9:
+thread 'the_measured_shapes_are_initialized_on_the_proving_branch' (1734623) panicked at crates/qcore-c-gateway/tests/out_param_on_return_writers_2.rs:405:9:
 assertion `left == right` failed: prom_label_iter_for_increment: ["UninitializedCallArgument: argument 1 of sink_ptr: initialization of automatic k is unproved"]
   left: "Unknown"
-test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 6.64s
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.46s
 error: test failed, to rerun pass `-p qcore-c-gateway --test out_param_on_return_writers_2`
 error: 2 targets failed:
