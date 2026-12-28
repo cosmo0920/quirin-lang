@@ -3490,7 +3490,18 @@ impl Review<'_> {
         if guarded_path.is_empty() {
             return false;
         }
-        if callee_contracts.is_empty() {
+        let intra_tu_writes_only_params = callee_contracts.is_empty()
+            && callee.is_some_and(|name| {
+                self.intra_tu_writes.get(name).is_some_and(|s| {
+                    s.writes_only_params
+                        && if s.variadic {
+                            args.len() >= s.arity
+                        } else {
+                            args.len() == s.arity
+                        }
+                })
+            });
+        if callee_contracts.is_empty() && !intra_tu_writes_only_params {
             return decide_step(InterveningStep::Call {
                 alias_status: BaseAliasStatus::Disjoint,
                 contract_status: CalleeContractStatus::Uncontracted,
@@ -5212,6 +5223,90 @@ struct IntraTuWriteSummary {
     possible_returns: Option<BTreeSet<i64>>,
     /// Proven lower bound `ret >= lo` across all `ReturnStmt`s in this same-TU body.
     return_lower_bound: Option<i64>,
+    /// True when this same-TU body has no calls/asm/atomics and every write
+    /// targets either an automatic local/parameter directly or memory directly
+    /// through a formal pointer parameter (so disjoint arguments preserve pointer guards).
+    writes_only_params: bool,
+}
+
+/// True when `body` contains no calls, asm, or atomics, and every write is
+/// either a direct assignment to an automatic local/parameter or a single-step
+/// write through a formal pointer parameter (`p[i] = ...`, `*p = ...`, `p->f = ...`).
+fn body_writes_only_locals_and_params(body: &Value, param_ids: &BTreeSet<String>) -> bool {
+    let mut local_ids = BTreeSet::new();
+    let mut collect_stack = vec![body];
+    while let Some(node) = collect_stack.pop() {
+        if kind(node) == "VarDecl"
+            && !matches!(node["storageClass"].as_str(), Some("static" | "extern"))
+            && let Some(id) = node["id"].as_str()
+        {
+            local_ids.insert(id.to_owned());
+        }
+        collect_stack.extend(crate::typed_c_ast::children(node));
+    }
+    fn lhs_allowed(
+        lhs: &Value,
+        local_ids: &BTreeSet<String>,
+        param_ids: &BTreeSet<String>,
+    ) -> bool {
+        let inner = strip(lhs);
+        if let Some((id, _, _)) = decl_ref(inner) {
+            return local_ids.contains(id) || param_ids.contains(id);
+        }
+        match kind(inner) {
+            "ArraySubscriptExpr" => kids(inner)
+                .next()
+                .and_then(|b| decl_ref(operand(b)))
+                .is_some_and(|(id, _, _)| local_ids.contains(id) || param_ids.contains(id)),
+            "UnaryOperator" if inner["opcode"] == "*" => kids(inner)
+                .next()
+                .and_then(|b| decl_ref(operand(b)))
+                .is_some_and(|(id, _, _)| param_ids.contains(id)),
+            "MemberExpr" => kids(inner)
+                .next()
+                .and_then(|b| decl_ref(operand(b)))
+                .is_some_and(|(id, _, _)| {
+                    if inner["isArrow"].as_bool().unwrap_or(false) {
+                        param_ids.contains(id)
+                    } else {
+                        local_ids.contains(id) || param_ids.contains(id)
+                    }
+                }),
+            _ => false,
+        }
+    }
+    let mut stack = vec![body];
+    while let Some(node) = stack.pop() {
+        match kind(node) {
+            "CallExpr" | "AtomicExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return false,
+            "BinaryOperator" if node["opcode"] == "=" => {
+                if !kids(node)
+                    .next()
+                    .is_some_and(|l| lhs_allowed(l, &local_ids, param_ids))
+                {
+                    return false;
+                }
+            }
+            "CompoundAssignOperator"
+                if !kids(node)
+                    .next()
+                    .is_some_and(|l| lhs_allowed(l, &local_ids, param_ids)) =>
+            {
+                return false;
+            }
+            "UnaryOperator"
+                if matches!(node["opcode"].as_str(), Some("++" | "--"))
+                    && !kids(node)
+                        .next()
+                        .is_some_and(|l| lhs_allowed(l, &local_ids, param_ids)) =>
+            {
+                return false;
+            }
+            _ => {}
+        }
+        stack.extend(crate::typed_c_ast::children(node));
+    }
+    true
 }
 
 /// Card GUARDED-CALL-STATUS-JOIN: prove a lower bound `ret >= lo` across all
@@ -5400,6 +5495,11 @@ fn infer_intra_tu_write_summaries(
             if ptr_params.is_empty() {
                 continue;
             }
+            let param_id_set: BTreeSet<String> = params
+                .iter()
+                .filter_map(|p| p["id"].as_str().map(ToOwned::to_owned))
+                .collect();
+            let writes_only_params = body_writes_only_locals_and_params(body, &param_id_set);
             if contains_goto_or_label(body) {
                 if has_contract {
                     continue;
@@ -5409,7 +5509,7 @@ fn infer_intra_tu_write_summaries(
                 if has_only_trailing_or_no_return(body) {
                     collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
                 }
-                if !unconditional.is_empty() {
+                if !unconditional.is_empty() || writes_only_params {
                     summaries.insert(
                         name.to_owned(),
                         IntraTuWriteSummary {
@@ -5421,6 +5521,7 @@ fn infer_intra_tu_write_summaries(
                             const_return: None,
                             possible_returns: None,
                             return_lower_bound: None,
+                            writes_only_params,
                         },
                     );
                 }
@@ -5465,6 +5566,7 @@ fn infer_intra_tu_write_summaries(
                 const_return,
                 possible_returns,
                 return_lower_bound,
+                writes_only_params,
             };
             for &idx in ptr_params.values() {
                 if !has_contract {
@@ -5584,6 +5686,7 @@ fn infer_intra_tu_write_summaries(
                 || !summary.return_correlated_const_writes.is_empty()
                 || summary.const_return.is_some()
                 || summary.return_lower_bound.is_some()
+                || summary.writes_only_params
             {
                 summaries.insert(name.to_owned(), summary);
             }
@@ -9301,6 +9404,67 @@ void unk_non_fresh_list_destroy_invalidates(struct ins_s *ins, struct mk_list *e
             bad.iter()
                 .any(|r| r.kind == ObservationKind::UninitializedCallArgument),
             "expected UninitializedCallArgument for non-fresh ext_map, got: {bad:?}"
+        );
+    }
+
+    #[test]
+    fn same_tu_param_only_helper_preserves_disjoint_pointer_guard() {
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "log_only.qv".to_owned(),
+                r#"
+module contract;
+extern fn log_vals(a: i64, b: i64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            )]))
+            .expect("parse contracts");
+        let source = r#"
+struct ctx_s { const char *storage_rejected_limit; };
+void log_vals(long long a, long long b);
+
+static inline void sanitize_name(const char *in, char *out, __SIZE_TYPE__ out_sz) {
+    __SIZE_TYPE__ i;
+    if (out_sz == 0) {
+        return;
+    }
+    if (!in) {
+        in = "no-tag";
+    }
+    for (i = 0; i < out_sz - 1 && in[i] != '\0'; i++) {
+        out[i] = (in[i] == '/') ? '_' : in[i];
+    }
+    out[i] = '\0';
+}
+
+void ok_storage_quarantine_shape(struct ctx_s *ctx, const char *tag, const char *out_name) {
+    char safe_tag[64];
+    char safe_out[64];
+    long long current_size;
+    long long max_size;
+
+    if (ctx->storage_rejected_limit) {
+        max_size = 100;
+        current_size = 10;
+    }
+    sanitize_name(tag, safe_tag, sizeof(safe_tag));
+    sanitize_name(out_name ? out_name : "out", safe_out, sizeof(safe_out));
+    if (ctx->storage_rejected_limit) {
+        log_vals(current_size, max_size);
+    }
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("ok_storage_quarantine_shape"),
+            "same-TU param-only sanitize_name must preserve ctx->storage_rejected_limit guard, got: {:?}",
+            obs.get("ok_storage_quarantine_shape")
         );
     }
 }
