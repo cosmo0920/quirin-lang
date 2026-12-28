@@ -46,4 +46,105 @@ theorem refusal_vectors_hold :
 
 theorem refusal_vectors_count : refusalVectors.length = 16 := by decide
 
+def guardedVectors : List (MemberUse × Bool × Verdict) :=
+  [ (.read, true, .Safe)
+  , (.read, false, .Unsafe)
+  , (.write, true, .Safe)
+  , (.write, false, .Unsafe)
+  , (.writeThrough, true, .Safe)
+  , (.writeThrough, false, .Unsafe)
+  , (.addressPassed, true, .Safe)
+  , (.addressPassed, false, .Unknown)
+  ]
+
+theorem guarded_vectors_hold :
+    guardedVectors.all (fun (a0, a1, expected) => guardedVerdict a0 a1 == expected) = true := by
+  decide
+
+theorem guarded_vectors_count : guardedVectors.length = 8 := by decide
+
+def immutableVectors : List (MemberUse × Verdict) :=
+  [ (.read, .Safe)
+  , (.write, .Unsafe)
+  , (.writeThrough, .Unknown)
+  , (.addressPassed, .Unknown)
+  ]
+
+theorem immutable_vectors_hold :
+    immutableVectors.all (fun (a0, expected) => immutableVerdict a0 == expected) = true := by
+  decide
+
+theorem immutable_vectors_count : immutableVectors.length = 4 := by decide
+
+def confinedVectors : List (MemberUse × Verdict) :=
+  [ (.read, .Unsafe)
+  , (.write, .Unsafe)
+  , (.writeThrough, .Unsafe)
+  , (.addressPassed, .Unknown)
+  ]
+
+theorem confined_vectors_hold :
+    confinedVectors.all (fun (a0, expected) => confinedVerdict a0 == expected) = true := by
+  decide
+
+theorem confined_vectors_count : confinedVectors.length = 4 := by decide
+
+def uncoveredVectors : List (MemberUse × Bool × Verdict) :=
+  [ (.read, true, .Safe)
+  , (.read, false, .Safe)
+  , (.write, true, .Safe)
+  , (.write, false, .Safe)
+  , (.writeThrough, true, .Safe)
+  , (.writeThrough, false, .Unknown)
+  , (.addressPassed, true, .Safe)
+  , (.addressPassed, false, .Unknown)
+  ]
+
+theorem uncovered_vectors_hold :
+    uncoveredVectors.all (fun (a0, a1, expected) => uncoveredVerdict a0 a1 == expected) = true := by
+  decide
+
+theorem uncovered_vectors_count : uncoveredVectors.length = 8 := by decide
+
+def conflictVectors : List (MemberUse × MemberUse × Bool × Verdict) :=
+  [ (.read, .read, true, .Safe)
+  , (.read, .read, false, .Safe)
+  , (.read, .write, true, .Safe)
+  , (.read, .write, false, .Unsafe)
+  , (.read, .writeThrough, true, .Safe)
+  , (.read, .writeThrough, false, .Unknown)
+  , (.read, .addressPassed, true, .Safe)
+  , (.read, .addressPassed, false, .Unknown)
+  , (.write, .read, true, .Safe)
+  , (.write, .read, false, .Unsafe)
+  , (.write, .write, true, .Safe)
+  , (.write, .write, false, .Unsafe)
+  , (.write, .writeThrough, true, .Safe)
+  , (.write, .writeThrough, false, .Unsafe)
+  , (.write, .addressPassed, true, .Safe)
+  , (.write, .addressPassed, false, .Unknown)
+  , (.writeThrough, .read, true, .Safe)
+  , (.writeThrough, .read, false, .Unknown)
+  , (.writeThrough, .write, true, .Safe)
+  , (.writeThrough, .write, false, .Unsafe)
+  , (.writeThrough, .writeThrough, true, .Safe)
+  , (.writeThrough, .writeThrough, false, .Unknown)
+  , (.writeThrough, .addressPassed, true, .Safe)
+  , (.writeThrough, .addressPassed, false, .Unknown)
+  , (.addressPassed, .read, true, .Safe)
+  , (.addressPassed, .read, false, .Unknown)
+  , (.addressPassed, .write, true, .Safe)
+  , (.addressPassed, .write, false, .Unknown)
+  , (.addressPassed, .writeThrough, true, .Safe)
+  , (.addressPassed, .writeThrough, false, .Unknown)
+  , (.addressPassed, .addressPassed, true, .Safe)
+  , (.addressPassed, .addressPassed, false, .Unknown)
+  ]
+
+theorem conflict_vectors_hold :
+    conflictVectors.all (fun (a0, a1, a2, expected) => conflictVerdict a0 a1 a2 == expected) = true := by
+  decide
+
+theorem conflict_vectors_count : conflictVectors.length = 32 := by decide
+
 end QCore.Vectors.ParallelRaceVectors

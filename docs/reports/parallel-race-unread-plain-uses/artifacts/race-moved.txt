@@ -1,0 +1,13 @@
+# parallel-races on Fluent Bit 1a9b0d532: functions that gain one Unknown
+# route	file:line	function	reason	source line
+db	src/record_accessor/ra_lex.c:1662	flb_ra__flush_buffer	write through member `yy_ch_buf` at line 1662, and 2 more in this function	b->yy_ch_buf[0] = YY_END_OF_BUFFER_CHAR;
+db	lib/c-ares-1.34.6/src/lib/ares_socket.c:110	ares_sockaddr_addr_eq	access to member `sin_addr` through an unread base at line 110	addr2 = &(CARES_INADDR_CAST(const struct sockaddr_in *, sa))->sin_addr;
+db	lib/luajit-c6ffc141/src/host/minilua.c:1131	luaD_precall	access to member `cl` through an unread base at line 1131, and 2 more in this function	cl=&clvalue(func)->l;
+db	lib/luajit-c6ffc141/src/host/minilua.c:2515	lua_getinfo	access to member `cl` through an unread base at line 2515, and 1 more in this function	f=clvalue(func);
+db	lib/sqlite/src/build.c:885	deleteTable	access to member `idxHash` through an unread base at line 885	&pIndex->pSchema->idxHash, zName, 0
+db	src/flb_http_client.c:880	add_host_and_content_length	address of member `base` passed to a call at line 880	is_https_default_port = flb_stream_get_flag_status(&u->base, FLB_IO_TLS) && out_port == 443;
+db	src/flb_upstream.c:724	create_conn	address of member `base` passed to a call at line 724, and 3 more in this function	if (flb_stream_is_keepalive(&u->base)) {
+db	src/flb_upstream.c:1293	flb_upstream_is_async	address of member `base` passed to a call at line 1293	return flb_stream_is_async(&u->base);
+db	src/flb_upstream.c:237	flb_upstream_queue_get	address of member `base` passed to a call at line 237, and 2 more in this function	if (flb_stream_is_thread_safe(&u->base) == FLB_TRUE) {
+db	tests/internal/downstream_worker.c:497	test_downstream_worker_stop_waits_for_foreach	address of member `condition` passed to a call at line 497, and 1 more in this function	pthread_cond_destroy(&stop_context.condition);
+src	src/flb_downstream_worker.c:247	downstream_worker_thread	address of member `control_event` passed to a call at line 247, and 6 more in this function	MK_EVENT_NEW(&worker->control_event);

@@ -47,11 +47,106 @@ impl ParallelVerdict {
     }
 }
 
-/// Read vs. write access kind.
+/// What an access does to the member it names (`QCore.ParallelRace.MemberUse`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AccessKind {
     Read,
     Write,
+    /// `p->buf[i] = v`, `*p->buf = v`: a write of the member's own elements or
+    /// of what the member points to. The member is read; whether the member's
+    /// own storage is written depends on its type, which is not read.
+    WriteThrough,
+    /// `f(&p->count)`: the callee may read or write the member while it runs.
+    /// That it keeps no address past its return is a premise.
+    AddressPassed,
+}
+
+impl AccessKind {
+    /// What the access does to the member under every declaration of it.
+    #[must_use]
+    pub const fn proved(self) -> Option<Self> {
+        match self {
+            Self::Read | Self::Write => Some(self),
+            Self::WriteThrough => Some(Self::Read),
+            Self::AddressPassed => None,
+        }
+    }
+
+    /// Whether the member may be written.
+    #[must_use]
+    pub const fn may_write(self) -> bool {
+        !matches!(self, Self::Read)
+    }
+
+    /// Whether more may happen to the member than [`Self::proved`] says.
+    #[must_use]
+    pub const fn is_indirect(self) -> bool {
+        matches!(self, Self::WriteThrough | Self::AddressPassed)
+    }
+}
+
+/// An access to a `guarded_by` member: `QCore.ParallelRace.guardedVerdict`.
+#[must_use]
+pub const fn guarded_verdict(kind: AccessKind, lock_held: bool) -> ParallelVerdict {
+    match (lock_held, kind.proved()) {
+        (true, _) => ParallelVerdict::Safe,
+        (false, Some(_)) => ParallelVerdict::Unsafe,
+        (false, None) => ParallelVerdict::Unknown,
+    }
+}
+
+/// An access to an `immutable` member: `QCore.ParallelRace.immutableVerdict`.
+#[must_use]
+pub const fn immutable_verdict(kind: AccessKind) -> ParallelVerdict {
+    match kind {
+        AccessKind::Read => ParallelVerdict::Safe,
+        AccessKind::Write => ParallelVerdict::Unsafe,
+        AccessKind::WriteThrough | AccessKind::AddressPassed => ParallelVerdict::Unknown,
+    }
+}
+
+/// An access of the spawner to a `thread_confined` object before the join:
+/// `QCore.ParallelRace.confinedVerdict`.
+#[must_use]
+pub const fn confined_verdict(kind: AccessKind) -> ParallelVerdict {
+    match kind.proved() {
+        Some(_) => ParallelVerdict::Unsafe,
+        None => ParallelVerdict::Unknown,
+    }
+}
+
+/// An access no discipline covers, by itself: an indirect one that holds no
+/// lock may meet an access no reader records.
+/// `QCore.ParallelRace.uncoveredVerdict`.
+#[must_use]
+pub const fn uncovered_verdict(kind: AccessKind, some_lock_held: bool) -> ParallelVerdict {
+    if kind.is_indirect() && !some_lock_held {
+        ParallelVerdict::Unknown
+    } else {
+        ParallelVerdict::Safe
+    }
+}
+
+/// Two accesses of concurrent threads to one member. `synchronized` when they
+/// share a lock or a channel orders them. `QCore.ParallelRace.conflictVerdict`.
+#[must_use]
+pub const fn conflict_verdict(
+    first: AccessKind,
+    second: AccessKind,
+    synchronized: bool,
+) -> ParallelVerdict {
+    if synchronized {
+        return ParallelVerdict::Safe;
+    }
+    if let (Some(a), Some(b)) = (first.proved(), second.proved())
+        && (a.may_write() || b.may_write())
+    {
+        return ParallelVerdict::Unsafe;
+    }
+    if first.may_write() || second.may_write() {
+        return ParallelVerdict::Unknown;
+    }
+    ParallelVerdict::Safe
 }
 
 /// One field access on a tracked root inside a function body.
@@ -152,14 +247,29 @@ pub struct SignalCallSite {
     pub line: usize,
 }
 
-/// A member access whose base the extractor does not resolve to a variable:
-/// `((T *) p)->f`, `p[0].f`, `g(p)->f`, `(c ? p : q)->f`, `p->a->f` (card
-/// UNREAD-MEMBER-SPELLINGS). It names no root, so it proves nothing about the
-/// path it stands on.
+/// Why an [`UnreadAccess`] is not read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UnreadCause {
+    /// The base is no variable: `((T *) p)->f`, `p[0].f`, `g(p)->f`,
+    /// `(c ? p : q)->f`, `p->a->f` (card UNREAD-MEMBER-SPELLINGS).
+    Base,
+    /// `u = &p->f`: what is done through the address is not followed (card
+    /// PARALLEL-RACE-UNREAD-PLAIN-USES).
+    KeptAddress,
+    /// `(name) & p->f`: a cast of an address or a bitwise `and`.
+    UnclearOperand,
+}
+
+/// A selection of a member that is not read. It proves nothing about the path
+/// it stands on.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UnreadAccess {
     pub line: usize,
     pub field: String,
+    pub cause: UnreadCause,
+    /// `Write` only where the member's own storage is written whatever its
+    /// type is; an address or a write through the member is not one.
+    pub kind: AccessKind,
     /// The base names a shared root, or holds a call whose result may be one.
     pub may_be_shared: bool,
     /// The declared types of the variables and casts in the base; empty when
@@ -233,33 +343,61 @@ pub const fn unsynchronized_global_write_unsafe(
     concurrent && has_write && !common_lock
 }
 
-/// One refusal for the unread accesses of a function that `refuses` selects.
-fn unread_diagnostic(
+/// What the report refuses in one function: `(line, reason)`.
+type Refusals = BTreeSet<(usize, String)>;
+
+/// The refusals for the unread accesses that `refuses` selects.
+fn unread_refusals(
     summary: &ParallelFunctionSummary,
     refuses: impl Fn(&UnreadAccess) -> bool,
-) -> Option<ParallelDiagnostic> {
-    let mut refused = summary
+) -> Refusals {
+    summary
         .unread_accesses
         .iter()
-        .filter(|unread| refuses(unread));
-    let first = refused.next()?;
-    let others = refused.count();
-    let more = if others == 0 {
-        String::new()
+        .filter(|unread| refuses(unread))
+        .map(|unread| {
+            let field = &unread.field;
+            let what = match unread.cause {
+                UnreadCause::Base => format!("access to member `{field}` through an unread base"),
+                UnreadCause::KeptAddress => format!("kept address of member `{field}`"),
+                UnreadCause::UnclearOperand => {
+                    format!("cast address or value of member `{field}`")
+                }
+            };
+            (unread.line, what)
+        })
+        .collect()
+}
+
+/// The refusal for an indirect access that is not decided.
+fn indirect_refusal(access: &FieldAccess) -> (usize, String) {
+    let field = &access.field;
+    let what = if access.kind == AccessKind::AddressPassed {
+        format!("address of member `{field}` passed to a call")
     } else {
-        format!(", and {others} more in this function")
+        format!("write through member `{field}`")
+    };
+    (access.line, what)
+}
+
+/// One `Unknown` for everything refused in a function.
+fn refusal_diagnostic(
+    summary: &ParallelFunctionSummary,
+    refusals: &Refusals,
+) -> Option<ParallelDiagnostic> {
+    let (line, what) = refusals.first()?;
+    let more = match refusals.len() - 1 {
+        0 => String::new(),
+        others => format!(", and {others} more in this function"),
     };
     Some(ParallelDiagnostic {
         function: summary.function.clone(),
         unit_path: summary.unit_path.clone(),
-        line: first.line,
+        line: *line,
         verdict: ParallelVerdict::Unknown,
         severity: None,
         kind: ParallelDiagnosticKind::Unmodeled {
-            reason: format!(
-                "access to member `{}` through an unread base at line {}{more}",
-                first.field, first.line
-            ),
+            reason: format!("{what} at line {line}{more}"),
         },
     })
 }
@@ -305,7 +443,7 @@ pub struct ParallelFunctionSummary {
     /// `callee` inside this function (propagated into helper functions).
     pub call_site_locks: BTreeMap<String, BTreeSet<String>>,
     pub accesses: Vec<FieldAccess>,
-    /// Member accesses through a base that is no variable (fail-closed).
+    /// Selections of a member that are not read (fail-closed).
     pub unread_accesses: BTreeSet<UnreadAccess>,
     pub releases: Vec<ReleaseSite>,
     /// Non-loop channel/pipe sends performed by this function (`channel -> count`).
@@ -669,6 +807,9 @@ pub fn check_parallel_program(
     }
 
     let mut checked_functions = BTreeSet::new();
+    // What is refused in a function as a worker's and as a spawner's.
+    let mut worker_refusals: BTreeMap<&str, Refusals> = BTreeMap::new();
+    let mut master_refusals: BTreeMap<&str, Refusals> = BTreeMap::new();
 
     // 1b. Check file-scope global `pthread_mutex_init` re-initialization hazards.
     for summary in summaries.values() {
@@ -787,7 +928,7 @@ pub fn check_parallel_program(
                 }
             }
         }
-        let unread = unread_diagnostic(summary, |unread| {
+        let mut refused = unread_refusals(summary, |unread| {
             let mut effective_locks = unread.must_held_locks.clone();
             if let Some(caller_locks) = propagated_locks.get(func) {
                 effective_locks.extend(caller_locks.iter().cloned());
@@ -826,10 +967,6 @@ pub fn check_parallel_program(
                 unread.after_spawn_before_join,
             )
         });
-        if let Some(diagnostic) = unread {
-            verdict = verdict.join(ParallelVerdict::Unknown);
-            diagnostics.push(diagnostic);
-        }
         for access in &summary.accesses {
             if !access.is_shared_root {
                 continue;
@@ -841,7 +978,11 @@ pub fn check_parallel_program(
                         if *field == access.field =>
                     {
                         covered_by_discipline = true;
-                        if !access.must_held_locks.contains(lock_field) {
+                        let held = access.must_held_locks.contains(lock_field);
+                        let found = guarded_verdict(access.kind, held);
+                        if found == ParallelVerdict::Unknown {
+                            refused.insert(indirect_refusal(access));
+                        } else if found == ParallelVerdict::Unsafe {
                             verdict = verdict.join(ParallelVerdict::Unsafe);
                             diagnostics.push(ParallelDiagnostic {
                                 function: summary.function.clone(),
@@ -852,14 +993,17 @@ pub fn check_parallel_program(
                                 kind: ParallelDiagnosticKind::UnguardedAccess {
                                     field: access.field.clone(),
                                     required_lock: lock_field.clone(),
-                                    kind: access.kind,
+                                    kind: access.kind.proved().unwrap_or(access.kind),
                                 },
                             });
                         }
                     }
                     ParallelDiscipline::Immutable { field } if *field == access.field => {
                         covered_by_discipline = true;
-                        if access.kind == AccessKind::Write {
+                        let found = immutable_verdict(access.kind);
+                        if found == ParallelVerdict::Unknown {
+                            refused.insert(indirect_refusal(access));
+                        } else if found == ParallelVerdict::Unsafe {
                             verdict = verdict.join(ParallelVerdict::Unsafe);
                             diagnostics.push(ParallelDiagnostic {
                                 function: summary.function.clone(),
@@ -922,8 +1066,25 @@ pub fn check_parallel_program(
                         .or_default()
                         .push((access, entries.clone(), effective_locks));
                 }
+                // As an unread access: a type that is not known may be the
+                // context's.
+                let checked = is_worker_entry
+                    || several
+                        && access
+                            .owner_type
+                            .as_ref()
+                            .is_none_or(|ty| shared_types.contains(ty));
+                let some_lock = !access.must_held_locks.is_empty()
+                    || propagated_locks
+                        .get(func)
+                        .is_some_and(|locks| !locks.is_empty());
+                if checked && uncovered_verdict(access.kind, some_lock) == ParallelVerdict::Unknown
+                {
+                    refused.insert(indirect_refusal(access));
+                }
             }
         }
+        worker_refusals.insert(func, refused);
     }
 
     // 3. Check master spawner functions (post-spawn accesses & releases before join).
@@ -947,16 +1108,13 @@ pub fn check_parallel_program(
             });
         }
 
-        if let Some(diagnostic) = unread_diagnostic(summary, |unread| {
+        let mut refused = unread_refusals(summary, |unread| {
             unread_refuses(
                 UnreadPosition::Master,
                 unread.may_be_shared,
                 unread.after_spawn_before_join,
             )
-        }) {
-            verdict = verdict.join(ParallelVerdict::Unknown);
-            diagnostics.push(diagnostic);
-        }
+        });
 
         let spawned_entries: BTreeSet<String> = caller_spawns
             .iter()
@@ -971,6 +1129,10 @@ pub fn check_parallel_program(
             if !access.after_spawn_before_join {
                 continue;
             }
+            if is_confined && confined_verdict(access.kind) == ParallelVerdict::Unknown {
+                refused.insert(indirect_refusal(access));
+                continue;
+            }
             if is_confined {
                 verdict = verdict.join(ParallelVerdict::Unsafe);
                 diagnostics.push(ParallelDiagnostic {
@@ -981,7 +1143,7 @@ pub fn check_parallel_program(
                     severity: None,
                     kind: ParallelDiagnosticKind::ConfinedMasterAccess {
                         field: access.field.clone(),
-                        kind: access.kind,
+                        kind: access.kind.proved().unwrap_or(access.kind),
                     },
                 });
                 continue;
@@ -993,7 +1155,11 @@ pub fn check_parallel_program(
                         if *field == access.field =>
                     {
                         covered = true;
-                        if !access.must_held_locks.contains(lock_field) {
+                        let held = access.must_held_locks.contains(lock_field);
+                        let found = guarded_verdict(access.kind, held);
+                        if found == ParallelVerdict::Unknown {
+                            refused.insert(indirect_refusal(access));
+                        } else if found == ParallelVerdict::Unsafe {
                             verdict = verdict.join(ParallelVerdict::Unsafe);
                             diagnostics.push(ParallelDiagnostic {
                                 function: summary.function.clone(),
@@ -1004,14 +1170,17 @@ pub fn check_parallel_program(
                                 kind: ParallelDiagnosticKind::UnguardedAccess {
                                     field: access.field.clone(),
                                     required_lock: lock_field.clone(),
-                                    kind: access.kind,
+                                    kind: access.kind.proved().unwrap_or(access.kind),
                                 },
                             });
                         }
                     }
                     ParallelDiscipline::Immutable { field } if *field == access.field => {
                         covered = true;
-                        if access.kind == AccessKind::Write {
+                        let found = immutable_verdict(access.kind);
+                        if found == ParallelVerdict::Unknown {
+                            refused.insert(indirect_refusal(access));
+                        } else if found == ParallelVerdict::Unsafe {
                             verdict = verdict.join(ParallelVerdict::Unsafe);
                             diagnostics.push(ParallelDiagnostic {
                                 function: summary.function.clone(),
@@ -1038,8 +1207,13 @@ pub fn check_parallel_program(
                     .entry(access.field.clone())
                     .or_default()
                     .push((access, live_entries));
+                let some_lock = !access.must_held_locks.is_empty();
+                if uncovered_verdict(access.kind, some_lock) == ParallelVerdict::Unknown {
+                    refused.insert(indirect_refusal(access));
+                }
             }
         }
+        master_refusals.insert(caller, refused);
 
         // Join-before-free check on every release of a spawned arg_root.
         for release in &summary.releases {
@@ -1118,11 +1292,21 @@ pub fn check_parallel_program(
                     if !owner_types_may_alias(wa.owner_type.as_deref(), ma.owner_type.as_deref()) {
                         continue;
                     }
-                    let has_write = wa.kind == AccessKind::Write || ma.kind == AccessKind::Write;
                     let common_lock = w_locks.iter().any(|l| ma.must_held_locks.contains(l));
                     let channel_ordered =
                         ordered_by_channel(wa, ma, &canon_ch, &disqualified_channels);
-                    if has_write && !common_lock && !channel_ordered {
+                    let found = conflict_verdict(wa.kind, ma.kind, common_lock || channel_ordered);
+                    if found == ParallelVerdict::Unknown {
+                        let access = if wa.kind.is_indirect() { wa } else { ma };
+                        let side = if wa.kind.is_indirect() {
+                            &mut worker_refusals
+                        } else {
+                            &mut master_refusals
+                        };
+                        side.entry(access.function.as_str())
+                            .or_default()
+                            .insert(indirect_refusal(access));
+                    } else if found == ParallelVerdict::Unsafe {
                         verdict = verdict.join(ParallelVerdict::Unsafe);
                         diagnostics.push(ParallelDiagnostic {
                             function: wa.function.clone(),
@@ -1161,11 +1345,17 @@ pub fn check_parallel_program(
                 if !owner_types_may_alias(wa1.owner_type.as_deref(), wa2.owner_type.as_deref()) {
                     continue;
                 }
-                let has_write = wa1.kind == AccessKind::Write || wa2.kind == AccessKind::Write;
                 let common_lock = locks1.iter().any(|l| locks2.contains(l));
                 let channel_ordered =
                     ordered_by_channel(wa1, wa2, &canon_ch, &disqualified_channels);
-                if has_write && !common_lock && !channel_ordered {
+                let found = conflict_verdict(wa1.kind, wa2.kind, common_lock || channel_ordered);
+                if found == ParallelVerdict::Unknown {
+                    let access = if wa1.kind.is_indirect() { wa1 } else { wa2 };
+                    worker_refusals
+                        .entry(access.function.as_str())
+                        .or_default()
+                        .insert(indirect_refusal(access));
+                } else if found == ParallelVerdict::Unsafe {
                     verdict = verdict.join(ParallelVerdict::Unsafe);
                     diagnostics.push(ParallelDiagnostic {
                         function: wa1.function.clone(),
@@ -1184,6 +1374,16 @@ pub fn check_parallel_program(
                     });
                 }
             }
+        }
+    }
+
+    for (function, refusals) in worker_refusals.iter().chain(&master_refusals) {
+        if let Some(diagnostic) = summaries
+            .get(*function)
+            .and_then(|summary| refusal_diagnostic(summary, refusals))
+        {
+            verdict = verdict.join(ParallelVerdict::Unknown);
+            diagnostics.push(diagnostic);
         }
     }
 
