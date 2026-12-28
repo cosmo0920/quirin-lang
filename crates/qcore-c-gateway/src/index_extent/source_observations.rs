@@ -925,70 +925,6 @@ fn may_write_memory(node: &Value, witnesses: &BTreeSet<String>) -> bool {
         .any(|child| may_write_memory(child, witnesses))
 }
 
-fn drop_loop_written_statuses(
-    parts: &[Value],
-    unsigned_locals: &BTreeSet<String>,
-    witnesses: &BTreeSet<String>,
-    state: &mut State,
-) {
-    let mut assigned = BTreeSet::new();
-    for part in parts {
-        loop_carried_assigned_ids(part, &mut assigned);
-    }
-    state
-        .statuses
-        .retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
-    state.guarded_init.retain(|conj, _| {
-        conj.iter().all(|(key, _)| {
-            crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
-        })
-    });
-    state.guarded_statuses.retain(|conj, gmap| {
-        gmap.retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
-        !gmap.is_empty()
-            && conj.iter().all(|(key, _)| {
-                crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
-            })
-    });
-    if parts.iter().any(|p| may_write_memory(p, witnesses)) {
-        state.invalidate_all_pointer_guards();
-    }
-    state
-        .known_bool
-        .retain(|key, _| !assigned.contains(&key.base_id));
-    state.pending_const_outs.clear();
-    state.possible_values.retain(|id, _| !assigned.contains(id));
-    for id in &assigned {
-        if !witnesses.contains(id) {
-            state.address_taken_so_far.insert(id.clone());
-        }
-    }
-    state.nul_terminated_max.clear();
-    for id in &assigned {
-        let member_prefix = format!("member:{id}.");
-        state
-            .refinements
-            .retain(|k, _| !k.starts_with(&member_prefix));
-        if let Some(r) = state.refinements.get_mut(id) {
-            // Loop body may execute arbitrarily many times; drop upper bound
-            // and keep lower bound only if variable is unsigned or monotonically
-            // incremented in the loop.
-            r.hi = None;
-            r.symbolic_lt.clear();
-            let keeps_lo = unsigned_locals.contains(id) || only_incremented_in(parts, id);
-            if !keeps_lo {
-                r.lo = if unsigned_locals.contains(id) {
-                    Some(0)
-                } else {
-                    None
-                };
-            } else if r.lo.is_some_and(|l| l < 0) && unsigned_locals.contains(id) {
-                r.lo = Some(0);
-            }
-        }
-    }
-}
-
 /// One call whose result a condition may test: its callee, the slots a
 /// relational disposition may fill (by address), and, card
 /// OUT-PARAM-ON-RETURN-INIT (rule 123), the variables a standing
@@ -1168,6 +1104,10 @@ struct State {
     /// Pointer pairs `(ptr_id, base_id)` proven in-bounds (`base <= ptr <= base + ext`)
     /// via discharged `quant #depends_on ... ensures in_bounds(#ptr, #base)`.
     in_bounds_ptrs: BTreeSet<(String, String)>,
+    /// Automatic pointer locals holding a fresh heap allocation returned by a
+    /// `resource_return_owned` callee inside this function (provably disjoint
+    /// from pre-existing formal parameters until reassigned or address-taken).
+    fresh_owned_ptrs: BTreeSet<String>,
     /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
     /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
     pending_in_bounds: BTreeMap<String, String>,
@@ -1433,6 +1373,8 @@ impl State {
                 .retain(|pair| other.in_bounds_ptrs.contains(pair));
             self.pending_in_bounds
                 .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
+            self.fresh_owned_ptrs
+                .retain(|id| other.fresh_owned_ptrs.contains(id));
         }
     }
 
@@ -1468,6 +1410,7 @@ impl State {
         }
         self.pending_const_outs.retain(|_, v| !v.is_empty());
         self.possible_values.remove(base_id);
+        self.fresh_owned_ptrs.remove(base_id);
     }
 
     fn invalidate_all_pointer_guards(&mut self) {
@@ -2152,6 +2095,7 @@ impl Review<'_> {
                 for child in children {
                     self.walk(child, state);
                     self.save_status(id, status_operand(child), state);
+                    self.record_fresh_owned_ptr(id, status_operand(child), state);
                     let can_track_bool = self.witnesses.contains(id)
                         || (self
                             .guard_decls
@@ -2223,6 +2167,7 @@ impl Review<'_> {
                         .refinements
                         .retain(|k, _| !k.starts_with(&member_prefix));
                     self.save_status(id, status_operand(right), state);
+                    self.record_fresh_owned_ptr(id, status_operand(right), state);
                     let can_track_bool = self.witnesses.contains(id)
                         || (self
                             .guard_decls
@@ -2558,7 +2503,7 @@ impl Review<'_> {
                 } else {
                     None
                 };
-                drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
+                self.drop_loop_written_statuses(children, state);
                 // Inductively verify pre-loop sentinel status invariants
                 // `(s != K) ==> initialized(v)` for witnesses `s` with exact
                 // pre-loop value `K` that are written inside the `while` loop
@@ -2652,7 +2597,7 @@ impl Review<'_> {
             ("DoStmt", [body, condition]) => {
                 let always_true = is_const_nonzero_condition(condition);
                 let pre_refs = state.refinements.clone();
-                drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
+                self.drop_loop_written_statuses(children, state);
                 // Entry/back-edge invariant for `do { ... v++ ... } while (cond)`:
                 // if `v` has `[pre_lo, pre_hi]` before `do`, is only incremented in
                 // `body`, and `cond == true` narrows `v <= cond_hi`, then on entry to
@@ -2753,12 +2698,7 @@ impl Review<'_> {
                 };
                 *state = after_init_pre_drop.clone();
                 // Rule 11rb: after the initializer, before the condition.
-                drop_loop_written_statuses(
-                    &children[1..],
-                    &self.unsigned_locals,
-                    &self.witnesses,
-                    state,
-                );
+                self.drop_loop_written_statuses(&children[1..], state);
                 // Inductively verify pre-loop sentinel status invariants
                 // `(s != K) ==> initialized(v)` for witnesses `s` with exact
                 // pre-loop value `K` that are written inside the loop (e.g.
@@ -2942,7 +2882,7 @@ impl Review<'_> {
             ("WhileStmt" | "DoStmt", _) => {
                 // Preserve the incoming possibility around a possibly skipped assignment.
                 let incoming = state.clone();
-                drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
+                self.drop_loop_written_statuses(children, state);
                 let saved = self.enter_loop();
                 for child in children {
                     self.walk(child, state);
@@ -3251,6 +3191,7 @@ impl Review<'_> {
         state.possible_values.retain(|id, _| !taken.contains(id));
 
         let callee_contracts = self.callee_contracts_for_field_invariance(callee, args.len());
+        let pre_call_fresh_owned = state.fresh_owned_ptrs.clone();
         state.guarded_init.retain(|conj, _| {
             conj.iter().all(|(key, _)| {
                 if !key.through_pointer {
@@ -3262,6 +3203,7 @@ impl Review<'_> {
                     &callee_contracts,
                     args,
                     pre_call_address_taken,
+                    &pre_call_fresh_owned,
                 )
             })
         });
@@ -3276,9 +3218,213 @@ impl Review<'_> {
                     &callee_contracts,
                     args,
                     pre_call_address_taken,
+                    &pre_call_fresh_owned,
                 )
             })
         });
+    }
+
+    fn record_fresh_owned_ptr(&self, var_id: &str, rhs: &Value, state: &mut State) {
+        let inner = strip(rhs);
+        if kind(inner) != "CallExpr" {
+            return;
+        }
+        let children = crate::typed_c_ast::children(inner);
+        let Some(name) = callee_name(inner) else {
+            return;
+        };
+        let args = children.get(1..).unwrap_or(&[]);
+        let contracts = self.callee_contracts_for_field_invariance(Some(&name), args.len());
+        if !contracts.is_empty()
+            && contracts.iter().all(|c| {
+                matches!(
+                    c.result,
+                    qcore_schemas::contract::ResourceReturnMode::Owned { .. }
+                )
+            })
+        {
+            state.fresh_owned_ptrs.insert(var_id.to_owned());
+        }
+    }
+
+    fn drop_loop_written_statuses(&self, parts: &[Value], state: &mut State) {
+        let mut assigned = BTreeSet::new();
+        for part in parts {
+            loop_carried_assigned_ids(part, &mut assigned);
+        }
+        state
+            .statuses
+            .retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
+        for id in &assigned {
+            state.fresh_owned_ptrs.remove(id);
+        }
+        state.guarded_init.retain(|conj, _| {
+            conj.iter().all(|(key, _)| {
+                crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+            })
+        });
+        state.guarded_statuses.retain(|conj, gmap| {
+            gmap.retain(|id, _| crate::status_witness::survives_loop_entry(assigned.contains(id)));
+            !gmap.is_empty()
+                && conj.iter().all(|(key, _)| {
+                    crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
+                })
+        });
+        if parts.iter().any(|p| may_write_memory(p, &self.witnesses)) {
+            let pre_loop_address_taken = state.address_taken_so_far.clone();
+            let pre_loop_fresh_owned = state.fresh_owned_ptrs.clone();
+            state.guarded_init.retain(|conj, _| {
+                conj.iter().all(|(key, _)| {
+                    !key.through_pointer
+                        || self.loop_preserves_pointer_guard(
+                            parts,
+                            key,
+                            &pre_loop_address_taken,
+                            &pre_loop_fresh_owned,
+                        )
+                })
+            });
+            state.guarded_statuses.retain(|conj, _| {
+                conj.iter().all(|(key, _)| {
+                    !key.through_pointer
+                        || self.loop_preserves_pointer_guard(
+                            parts,
+                            key,
+                            &pre_loop_address_taken,
+                            &pre_loop_fresh_owned,
+                        )
+                })
+            });
+            let taken = &state.address_taken_so_far;
+            state
+                .known_bool
+                .retain(|key, _| !taken.contains(&key.base_id));
+            state.pending_const_outs.clear();
+            state.possible_values.retain(|id, _| !taken.contains(id));
+        }
+        state
+            .known_bool
+            .retain(|key, _| !assigned.contains(&key.base_id));
+        state.pending_const_outs.clear();
+        state.possible_values.retain(|id, _| !assigned.contains(id));
+        for id in &assigned {
+            if !self.witnesses.contains(id) {
+                state.address_taken_so_far.insert(id.clone());
+            }
+        }
+        state.nul_terminated_max.clear();
+        for id in &assigned {
+            let member_prefix = format!("member:{id}.");
+            state
+                .refinements
+                .retain(|k, _| !k.starts_with(&member_prefix));
+            if let Some(r) = state.refinements.get_mut(id) {
+                r.hi = None;
+                r.symbolic_lt.clear();
+                let keeps_lo = self.unsigned_locals.contains(id) || only_incremented_in(parts, id);
+                if !keeps_lo {
+                    r.lo = if self.unsigned_locals.contains(id) {
+                        Some(0)
+                    } else {
+                        None
+                    };
+                } else if r.lo.is_some_and(|l| l < 0) && self.unsigned_locals.contains(id) {
+                    r.lo = Some(0);
+                }
+            }
+        }
+    }
+
+    /// True when every memory-writing operation in `parts` is either a direct
+    /// assignment to a local variable disjoint from `key.base_id` or a
+    /// contracted call that preserves `key`.
+    fn loop_preserves_pointer_guard(
+        &self,
+        parts: &[Value],
+        key: &GuardKey,
+        pre_loop_address_taken: &BTreeSet<String>,
+        pre_loop_fresh_owned: &BTreeSet<String>,
+    ) -> bool {
+        fn walk(
+            review: &Review<'_>,
+            node: &Value,
+            key: &GuardKey,
+            pre_loop_address_taken: &BTreeSet<String>,
+            pre_loop_fresh_owned: &BTreeSet<String>,
+        ) -> bool {
+            match kind(node) {
+                "AtomicExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return false,
+                "BinaryOperator" if node["opcode"] == "=" => {
+                    let direct_local = kids(node)
+                        .next()
+                        .and_then(|l| decl_ref(strip(l)))
+                        .is_some_and(|(id, _, _)| {
+                            id != key.base_id && review.local_types.contains_key(id)
+                        });
+                    if !direct_local {
+                        return false;
+                    }
+                }
+                "CompoundAssignOperator" => {
+                    let direct_local = kids(node)
+                        .next()
+                        .and_then(|l| decl_ref(strip(l)))
+                        .is_some_and(|(id, _, _)| {
+                            id != key.base_id && review.local_types.contains_key(id)
+                        });
+                    if !direct_local {
+                        return false;
+                    }
+                }
+                "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
+                    let direct_local = kids(node)
+                        .next()
+                        .and_then(|l| decl_ref(strip(l)))
+                        .is_some_and(|(id, _, _)| {
+                            id != key.base_id && review.local_types.contains_key(id)
+                        });
+                    if !direct_local {
+                        return false;
+                    }
+                }
+                "CallExpr" => {
+                    let children = crate::typed_c_ast::children(node);
+                    let callee = callee_name(node);
+                    let args = children.get(1..).unwrap_or(&[]);
+                    let contracts =
+                        review.callee_contracts_for_field_invariance(callee.as_deref(), args.len());
+                    if !review.pointer_guard_preserved_by_call(
+                        callee.as_deref(),
+                        key,
+                        &contracts,
+                        args,
+                        pre_loop_address_taken,
+                        pre_loop_fresh_owned,
+                    ) {
+                        return false;
+                    }
+                }
+                _ => {}
+            }
+            crate::typed_c_ast::children(node).iter().all(|child| {
+                walk(
+                    review,
+                    child,
+                    key,
+                    pre_loop_address_taken,
+                    pre_loop_fresh_owned,
+                )
+            })
+        }
+        parts.iter().all(|part| {
+            walk(
+                self,
+                part,
+                key,
+                pre_loop_address_taken,
+                pre_loop_fresh_owned,
+            )
+        })
     }
 
     fn callee_contracts_for_field_invariance(
@@ -3330,6 +3476,7 @@ impl Review<'_> {
         callee_contracts: &[&qcore_schemas::contract::ResourceFunctionContract],
         args: &[Value],
         pre_call_address_taken: &BTreeSet<String>,
+        pre_call_fresh_owned: &BTreeSet<String>,
     ) -> bool {
         use qcore_contract::field_invariance::{
             BaseAliasStatus, CalleeContractStatus, FieldPathRelation, InterveningStep,
@@ -3374,6 +3521,7 @@ impl Review<'_> {
                 arg,
                 &key.base_id,
                 pre_call_address_taken,
+                pre_call_fresh_owned,
             ) {
                 has_possible_alias = true;
             }
@@ -3435,12 +3583,22 @@ impl Review<'_> {
         arg: &Value,
         base_id: &str,
         pre_call_address_taken: &BTreeSet<String>,
+        pre_call_fresh_owned: &BTreeSet<String>,
     ) -> bool {
         if is_scalar_non_pointer_arg(arg) || is_null_expr(arg) {
             return true;
         }
         let inner = operand(arg);
         if kind(inner) == "StringLiteral" {
+            return true;
+        }
+        // A freshly allocated heap object returned by a `resource_return_owned`
+        // callee inside this function cannot alias a pre-existing formal parameter.
+        if let Some((id, _, _)) = decl_ref(inner)
+            && id != base_id
+            && pre_call_fresh_owned.contains(id)
+            && self.formal_params.contains(base_id)
+        {
             return true;
         }
         let ty = arg["type"]["desugaredQualType"]
@@ -9052,6 +9210,97 @@ void unk_snprintf_percent_n(struct ctx_s *ctx, struct chunk_s *src) {
             bad.iter()
                 .any(|r| r.kind == ObservationKind::UninitializedCallArgument),
             "expected UninitializedCallArgument for %n, got: {bad:?}"
+        );
+    }
+
+    #[test]
+    fn fresh_owned_heap_and_disjoint_loop_calls_preserve_formal_pointer_guard() {
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "help_guard.qv".to_owned(),
+                r#"
+module contract;
+extern fn get_map(cfg: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_owned(nullable);
+};
+extern fn destroy_map(map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(map, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn pack_entry(pck: ptr<mut, u8>, entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            )]))
+            .expect("parse contracts");
+        let source = r#"
+struct mk_list { struct mk_list *next; };
+struct cfg_s { int x; };
+struct entry_s { int v; struct mk_list _head; };
+struct ins_s { int flags; struct cfg_s *config; struct mk_list _head; };
+struct pck_s { int n; };
+
+struct mk_list *get_map(struct cfg_s *cfg);
+void destroy_map(struct mk_list *map);
+void pack_entry(struct pck_s *pck, struct entry_s *entry);
+
+void ok_help_output_shape(struct ins_s *ins) {
+    struct pck_s pck = {0};
+    struct mk_list *http_map;
+    struct mk_list *tls_map;
+    struct mk_list *head;
+    struct entry_s *m;
+
+    if (ins->flags & 2) {
+        tls_map = get_map(ins->config);
+    }
+    if (ins->flags & 4) {
+        http_map = get_map(ins->config);
+        for (head = http_map->next; head != http_map; head = head->next) {
+            m = (struct entry_s *)0;
+            pack_entry(&pck, m);
+        }
+        destroy_map(http_map);
+    }
+    if (ins->flags & 2) {
+        destroy_map(tls_map);
+    }
+}
+
+void unk_non_fresh_list_destroy_invalidates(struct ins_s *ins, struct mk_list *ext_map) {
+    struct mk_list *tls_map;
+    if (ins->flags & 2) {
+        tls_map = get_map(ins->config);
+    }
+    destroy_map(ext_map);
+    if (ins->flags & 2) {
+        destroy_map(tls_map);
+    }
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("ok_help_output_shape"),
+            "fresh owned http_map + disjoint loop calls must preserve ins->flags guard, got: {:?}",
+            obs.get("ok_help_output_shape")
+        );
+        let bad = obs.get("unk_non_fresh_list_destroy_invalidates").expect(
+            "non-fresh embedded mk_list * destroy must invalidate ins->flags guard fail-closed",
+        );
+        assert!(
+            bad.iter()
+                .any(|r| r.kind == ObservationKind::UninitializedCallArgument),
+            "expected UninitializedCallArgument for non-fresh ext_map, got: {bad:?}"
         );
     }
 }
