@@ -64,9 +64,13 @@ pub(crate) fn collect(
                 )?;
                 let index = index_unit(&ast);
                 let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
-                let variadic_tails =
+                let mut variadic_tails =
                     qcore_contract::contract_loader::declared_variadic_data_tails(contracts)
                         .unwrap_or_default();
+                variadic_tails.extend(
+                    qcore_contract::contract_loader::declared_variadic_borrowed_tails(contracts)
+                        .unwrap_or_default(),
+                );
                 let depends_on = qcore_contract::depends_on_contract::load_depends_on_contracts(
                     contracts.source_assumptions(),
                 )?;
@@ -9292,7 +9296,7 @@ contract {
     ensures normal resource_borrowed(dst);
     ensures normal resource_borrowed(n);
     ensures normal resource_borrowed(fmt);
-    ensures normal resource_variadic_data_tail();
+    ensures normal resource_variadic_borrowed_tail();
     ensures normal resource_return_none();
 };
 extern fn log_vals(a: i64, b: i64) -> unit
