@@ -41,7 +41,7 @@ use crate::scalar_types::{self as st, ArithmeticError, RecordedTarget};
 use crate::scalar_values::{self, Decider, ValueRefusal};
 pub use crate::scoped_tasks::{FULL_READ_AUTHORITY, LeaseRange, MAX_READERS, MAX_WRITERS, ScopeId};
 use crate::scoped_tasks::{
-    ResourceId, ResourceState, ScopedTaskLedger, TaskId, TaskLedgerError, TaskOutcome,
+    LedgerStep, ResourceId, ResourceState, ScopedTaskLedger, TaskId, TaskLedgerError, TaskOutcome,
 };
 use std::collections::{BTreeMap, BTreeSet};
 pub type FunctionId = usize;
@@ -1268,6 +1268,7 @@ fn check_function(
     module: &TaskModule,
     id: FunctionId,
     summaries: &BTreeMap<FunctionId, FunctionSummary>,
+    mut paths: Option<&mut Vec<Vec<LedgerStep>>>,
 ) -> Result<FunctionSummary, TaskDiagnostic> {
     let function = &module.functions[&id];
     let fail = |span, message| problem(id, span, message);
@@ -1571,7 +1572,11 @@ fn check_function(
     let target = module.target.as_ref();
     let mut state = State {
         slots: BTreeMap::new(),
-        ledger: ScopedTaskLedger::default(),
+        ledger: if paths.is_some() {
+            ScopedTaskLedger::recording()
+        } else {
+            ScopedTaskLedger::default()
+        },
         scopes: vec![],
         next_id: 1,
         resources: BTreeSet::new(),
@@ -2742,6 +2747,9 @@ fn check_function(
                     }
                     let returned = value.resources();
                     state.exit(&returned)?;
+                    if let Some(paths) = &mut paths {
+                        paths.push(state.ledger.recorded_steps());
+                    }
                     exits.push(WorkerExit {
                         returned: returned
                             .iter()
@@ -2840,6 +2848,9 @@ fn check_function(
                         None => None,
                     };
                     state.exit(carried.as_slice())?;
+                    if let Some(paths) = &mut paths {
+                        paths.push(state.ledger.recorded_steps());
+                    }
                     let carried_index = carried.and_then(|resource| {
                         inputs
                             .get(&resource)
@@ -3443,6 +3454,26 @@ fn generation_liveness_obligation(
 }
 
 pub fn check_task_module(module: &TaskModule) -> Result<CheckedTaskModule, Vec<TaskDiagnostic>> {
+    check_module(module, None)
+}
+
+/// The ledger steps of every path [`check_task_module`] follows, for each
+/// function, in the order it reaches the paths' exits (card
+/// `TASK-TRACE-LEDGER-ACCEPTANCE`). It is the same check, with ledgers that
+/// record; a module the check refuses has no paths.
+/// `QCore.TaskLedgerPaths.programPaths` is compared with it.
+pub fn task_ledger_paths(
+    module: &TaskModule,
+) -> Result<BTreeMap<FunctionId, Vec<Vec<LedgerStep>>>, Vec<TaskDiagnostic>> {
+    let mut paths = BTreeMap::new();
+    check_module(module, Some(&mut paths))?;
+    Ok(paths)
+}
+
+fn check_module(
+    module: &TaskModule,
+    mut paths: Option<&mut BTreeMap<FunctionId, Vec<Vec<LedgerStep>>>>,
+) -> Result<CheckedTaskModule, Vec<TaskDiagnostic>> {
     if !module.functions.contains_key(&module.entry) {
         return Err(vec![problem(
             module.entry,
@@ -3476,7 +3507,8 @@ pub fn check_task_module(module: &TaskModule) -> Result<CheckedTaskModule, Vec<T
         if !names.insert(function.name.clone()) {
             errors.push(problem(id, function.span, "duplicate function name"));
         }
-        match check_function(module, id, &summaries) {
+        let recorded = paths.as_mut().map(|paths| paths.entry(id).or_default());
+        match check_function(module, id, &summaries, recorded) {
             Ok(summary) => {
                 summaries.insert(id, summary);
             }

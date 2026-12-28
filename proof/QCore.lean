@@ -767,6 +767,9 @@ import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
+import QCore.TaskLedger
+import QCore.TaskLedgerAcceptance
+import QCore.TaskLedgerPaths
 import QCore.TaskMutexAdmission
 import QCore.TaskMutexDiscipline
 import QCore.TaskMutexEmission
@@ -947,6 +950,8 @@ import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.StructFieldArenaReturnVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
+import QCore.Vectors.TaskLedgerPathsVectors
+import QCore.Vectors.TaskLedgerVectors
 import QCore.Vectors.TaskMutexAdmissionVectors
 import QCore.Vectors.TaskMutexShareVectors
 import QCore.Vectors.TokenStepAdjacencyVectors

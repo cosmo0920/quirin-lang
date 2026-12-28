@@ -51,6 +51,7 @@
 //! ledger.drop_resource(0, 7).unwrap();
 //! ledger.exit_scope(0, 10).unwrap();
 //! ```
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use crate::ownership::ResourceId;
@@ -407,6 +408,70 @@ struct Handle {
     failed: bool,
 }
 
+/// One admitted call of a [`ScopedTaskLedger`], as its caller made it (card
+/// `TASK-TRACE-LEDGER-ACCEPTANCE`). `QCore.TaskLedger.Step` is the Lean
+/// counterpart. `Use` and `Read` are the two authority queries,
+/// [`ScopedTaskLedger::use_resource`] and [`ScopedTaskLedger::read_resource`],
+/// which change nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LedgerStep {
+    Use {
+        task: TaskId,
+        resource: ResourceId,
+    },
+    Read {
+        task: TaskId,
+        resource: ResourceId,
+    },
+    Acquire {
+        task: TaskId,
+        resource: ResourceId,
+    },
+    Drop {
+        task: TaskId,
+        resource: ResourceId,
+    },
+    EnterScope {
+        task: TaskId,
+        scope: ScopeId,
+    },
+    ExitScope {
+        task: TaskId,
+        scope: ScopeId,
+    },
+    Reserve {
+        creator: TaskId,
+        scope: ScopeId,
+        reservation: ReservationId,
+        resources: Vec<ResourceId>,
+        loans: Vec<(ResourceId, u32)>,
+        leases: Vec<(ResourceId, LeaseRange)>,
+    },
+    Rollback {
+        creator: TaskId,
+        reservation: ReservationId,
+    },
+    Commit {
+        creator: TaskId,
+        reservation: ReservationId,
+        child: TaskId,
+        handle: HandleId,
+    },
+    Complete {
+        child: TaskId,
+        outcome: TaskOutcome,
+        resources: Vec<ResourceId>,
+    },
+    Join {
+        creator: TaskId,
+        handle: HandleId,
+    },
+    FailJoin {
+        creator: TaskId,
+        handle: HandleId,
+    },
+}
+
 /// ID histories are retained even after rollback, drop, join and scope exit.
 /// Reusing an identity therefore cannot revive an earlier generation.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -416,6 +481,10 @@ pub struct ScopedTaskLedger {
     reservations: BTreeMap<ReservationId, Reservation>,
     handles: BTreeMap<HandleId, Handle>,
     resources: BTreeMap<ResourceId, ResourceState>,
+    /// The admitted steps, kept only by [`ScopedTaskLedger::recording`]. No
+    /// decision reads it.
+    /// The cell is for the queries, which take `&self`.
+    recorded: Option<RefCell<Vec<LedgerStep>>>,
 }
 
 impl Default for ScopedTaskLedger {
@@ -426,11 +495,85 @@ impl Default for ScopedTaskLedger {
             reservations: BTreeMap::new(),
             handles: BTreeMap::new(),
             resources: BTreeMap::new(),
+            recorded: None,
         }
     }
 }
 
 impl ScopedTaskLedger {
+    /// A new ledger that also keeps the steps it admits, in order.
+    pub fn recording() -> Self {
+        Self {
+            recorded: Some(RefCell::default()),
+            ..Self::default()
+        }
+    }
+
+    /// The admitted steps of a [`Self::recording`] ledger; empty for any other.
+    pub fn recorded_steps(&self) -> Vec<LedgerStep> {
+        self.recorded
+            .as_ref()
+            .map(|steps| steps.borrow().clone())
+            .unwrap_or_default()
+    }
+
+    /// Take one step. A join hands back its capsule; a refused step changes
+    /// nothing. `QCore.TaskLedger.step` is compared with this function.
+    pub fn apply(
+        &mut self,
+        step: &LedgerStep,
+    ) -> Result<Option<CompletionCapsule>, TaskLedgerError> {
+        match step {
+            LedgerStep::Use { task, resource } => self.use_resource(*task, *resource)?,
+            LedgerStep::Read { task, resource } => self.read_resource(*task, *resource)?,
+            LedgerStep::Acquire { task, resource } => self.acquire(*task, *resource)?,
+            LedgerStep::Drop { task, resource } => self.drop_resource(*task, *resource)?,
+            LedgerStep::EnterScope { task, scope } => self.enter_scope(*task, *scope)?,
+            LedgerStep::ExitScope { task, scope } => self.exit_scope(*task, *scope)?,
+            LedgerStep::Reserve {
+                creator,
+                scope,
+                reservation,
+                resources,
+                loans,
+                leases,
+            } => self.reserve_with_transfers(
+                *creator,
+                *scope,
+                *reservation,
+                resources,
+                loans,
+                leases,
+            )?,
+            LedgerStep::Rollback {
+                creator,
+                reservation,
+            } => self.rollback(*creator, *reservation)?,
+            LedgerStep::Commit {
+                creator,
+                reservation,
+                child,
+                handle,
+            } => self.commit(*creator, *reservation, *child, *handle)?,
+            LedgerStep::Complete {
+                child,
+                outcome,
+                resources,
+            } => self.complete(*child, outcome.clone(), resources)?,
+            LedgerStep::Join { creator, handle } => {
+                return self.join(*creator, *handle).map(Some);
+            }
+            LedgerStep::FailJoin { creator, handle } => self.fail_join(*creator, *handle)?,
+        }
+        Ok(None)
+    }
+
+    fn record(&self, step: impl FnOnce() -> LedgerStep) {
+        if let Some(steps) = &self.recorded {
+            steps.borrow_mut().push(step());
+        }
+    }
+
     pub fn task_state(&self, task: TaskId) -> Option<TaskState> {
         self.tasks.get(&task).map(|task| task.state)
     }
@@ -593,6 +736,7 @@ impl ScopedTaskLedger {
             ledger
                 .resources
                 .insert(resource, ResourceState::Live(Custodian::Task(task)));
+            ledger.record(|| LedgerStep::Acquire { task, resource });
             Ok(())
         })
     }
@@ -601,6 +745,12 @@ impl ScopedTaskLedger {
     /// outstanding read share suspends it for the owner as well as for everyone
     /// else, so full authority is reconstructed only when every share is back.
     pub fn use_resource(&self, task: TaskId, resource: ResourceId) -> Result<(), TaskLedgerError> {
+        self.usable(task, resource)?;
+        self.record(|| LedgerStep::Use { task, resource });
+        Ok(())
+    }
+
+    fn usable(&self, task: TaskId, resource: ResourceId) -> Result<(), TaskLedgerError> {
         self.active(task)?;
         self.outstanding(resource)?;
         if self.resource_state(resource) != Some(ResourceState::Live(Custodian::Task(task))) {
@@ -615,6 +765,12 @@ impl ScopedTaskLedger {
     /// owner and has not yet reached anyone. A dropped resource, a moved-away
     /// one and a completion capsule are readable by nobody.
     pub fn read_resource(&self, task: TaskId, resource: ResourceId) -> Result<(), TaskLedgerError> {
+        self.readable(task, resource)?;
+        self.record(|| LedgerStep::Read { task, resource });
+        Ok(())
+    }
+
+    fn readable(&self, task: TaskId, resource: ResourceId) -> Result<(), TaskLedgerError> {
         self.active(task)?;
         let refused = Err(TaskLedgerError::NotReadable { task, resource });
         match self.resources.get(&resource) {
@@ -681,8 +837,9 @@ impl ScopedTaskLedger {
         resource: ResourceId,
     ) -> Result<(), TaskLedgerError> {
         self.transaction(|ledger| {
-            ledger.use_resource(task, resource)?;
+            ledger.usable(task, resource)?;
             ledger.resources.insert(resource, ResourceState::Dropped);
+            ledger.record(|| LedgerStep::Drop { task, resource });
             Ok(())
         })
     }
@@ -704,6 +861,7 @@ impl ScopedTaskLedger {
                 },
             );
             scopes.push(scope);
+            ledger.record(|| LedgerStep::EnterScope { task, scope });
             Ok(())
         })
     }
@@ -727,6 +885,7 @@ impl ScopedTaskLedger {
             }
             ledger.scopes.get_mut(&scope).unwrap().active = false;
             ledger.tasks.get_mut(&task).unwrap().scopes.pop();
+            ledger.record(|| LedgerStep::ExitScope { task, scope });
             Ok(())
         })
     }
@@ -803,7 +962,7 @@ impl ScopedTaskLedger {
                 .collect::<Vec<ResourceId>>();
             unique(&parked)?;
             for &resource in resources {
-                ledger.use_resource(creator, resource)?;
+                ledger.usable(creator, resource)?;
             }
             for &(resource, share) in loans {
                 ledger.lend(creator, resource, ShareHolder::Pending(reservation), share)?;
@@ -828,6 +987,14 @@ impl ScopedTaskLedger {
                     state: ReservationState::Pending,
                 },
             );
+            ledger.record(|| LedgerStep::Reserve {
+                creator,
+                scope,
+                reservation,
+                resources: resources.to_vec(),
+                loans: loans.to_vec(),
+                leases: leases.to_vec(),
+            });
             Ok(())
         })
     }
@@ -1075,6 +1242,10 @@ impl ScopedTaskLedger {
                     .insert(*resource, ResourceState::Live(Custodian::Task(creator)));
             }
             ledger.reservations.get_mut(&reservation).unwrap().state = ReservationState::RolledBack;
+            ledger.record(|| LedgerStep::Rollback {
+                creator,
+                reservation,
+            });
             Ok(())
         })
     }
@@ -1131,6 +1302,12 @@ impl ScopedTaskLedger {
             }
             ledger.reservations.get_mut(&reservation).unwrap().state =
                 ReservationState::Committed { child, handle };
+            ledger.record(|| LedgerStep::Commit {
+                creator,
+                reservation,
+                child,
+                handle,
+            });
             Ok(())
         })
     }
@@ -1214,6 +1391,11 @@ impl ScopedTaskLedger {
                     .resources
                     .insert(resource, ResourceState::Live(Custodian::Capsule(child)));
             }
+            ledger.record(|| LedgerStep::Complete {
+                child,
+                outcome: outcome.clone(),
+                resources: resources.to_vec(),
+            });
             let task = ledger.tasks.get_mut(&child).unwrap();
             task.state = TaskState::Completed;
             task.capsule = Some(CompletionCapsule {
@@ -1284,6 +1466,7 @@ impl ScopedTaskLedger {
                     .insert(resource, ResourceState::Live(Custodian::Task(creator)));
             }
             ledger.handles.get_mut(&handle).unwrap().consumed = true;
+            ledger.record(|| LedgerStep::Join { creator, handle });
             Ok(capsule)
         })
     }
@@ -1312,6 +1495,7 @@ impl ScopedTaskLedger {
             }
             ledger.owned_scope(creator, record.scope)?;
             ledger.handles.get_mut(&handle).unwrap().failed = true;
+            ledger.record(|| LedgerStep::FailJoin { creator, handle });
             Ok(())
         })
     }
