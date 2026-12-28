@@ -3072,6 +3072,61 @@ contract {
         }
     }
 
+    /// A read through an unread base is refused whoever writes the member: an
+    /// exemption for a member "nobody writes" (`304450012`, removed) counted
+    /// recorded plain writes only, and cleared every spawner below but the
+    /// first.
+    #[test]
+    fn a_read_through_an_unread_base_is_refused_whoever_writes_the_member() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+};
+"#,
+        );
+        let verdict = |worker: &str, master: &str| {
+            let source = format!(
+                "void *worker_fn(void *arg) {{ struct job *ctx = arg; {worker} return 0; }} \
+                 int run_master(struct job *ctx) {{ pthread_t tid; struct part *b = ctx->a; \
+                 pthread_create(&tid, 0, worker_fn, ctx); {master} pthread_join(tid, 0); \
+                 flb_free(ctx); return 0; }}"
+            );
+            analyze_c_units_parallel(&[("job.c".into(), source)], &contracts).verdict
+        };
+        for master in [
+            "ctx->a->f = 1;",
+            "b->f[0] = 1;",
+            "ctx->a->f[0] = 1;",
+            "*(&b->f) = 1;",
+            "int *u = &b->f; *u = 1;",
+            "int *u = &ctx->a->f; *u = 1;",
+            "set(&b->f);",
+            "set(&ctx->a->f);",
+            "*b = other;",
+            "memset(b, 0, sizeof(*b));",
+            "",
+        ] {
+            assert_eq!(
+                verdict("use(ctx->a->f);", master),
+                ParallelVerdict::Unknown,
+                "{master}"
+            );
+        }
+        for worker in ["ctx->a->f[0] = 1;", "ctx->a->f <<= 1;"] {
+            assert_eq!(
+                verdict(worker, "use(ctx->a->f);"),
+                ParallelVerdict::Unknown,
+                "{worker}"
+            );
+        }
+    }
+
     /// Card UNREAD-MEMBER-SPELLINGS: a base that is no variable recorded no
     /// access, so a worker that holds no lock was `Safe`.
     #[test]

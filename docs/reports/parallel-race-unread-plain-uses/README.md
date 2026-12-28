@@ -154,6 +154,10 @@ So the exemption is not sound together with this card either, until both are
 discharged. Taking this card's side of the three files and leaving the exemption
 out loses nothing measured.
 
+**Decision (2026-12-28).** The user chose to remove the exemption: the landing
+reverts `304450012` before it merges this card. The table's programs are the test
+`a_read_through_an_unread_base_is_refused_whoever_writes_the_member`.
+
 ## 9. Gate
 
 `scripts/gate_scope.py --base 6db2669db` ran once, on `d4388020f`; the commit after it
