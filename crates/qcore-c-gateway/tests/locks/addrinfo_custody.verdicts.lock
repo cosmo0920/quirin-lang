@@ -2,7 +2,7 @@
   "cases": {
     "failure_owns_nothing": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -11,7 +11,7 @@
     },
     "free_of_a_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: KindMismatchedRelease { acquisition_line: 8, acquired: AddrInfo, released: Heap }",
         "w: Leak { acquisition_line: 8 }"
@@ -23,7 +23,7 @@
     },
     "freeaddrinfo_of_heap": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: KindMismatchedRelease { acquisition_line: 8, acquired: Heap, released: AddrInfo }",
         "w: Leak { acquisition_line: 8 }"
@@ -35,7 +35,7 @@
     },
     "heap_or_libc_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"r\" }"
       ],
@@ -46,7 +46,7 @@
     },
     "leaked_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: Leak { acquisition_line: 8 }"
       ],
@@ -57,7 +57,7 @@
     },
     "null_or_libc_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"r\" }",
         "w: Unsupported { description: \"nullable resource `r` used by a non-null contract\" }"
@@ -69,7 +69,7 @@
     },
     "pair": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -78,7 +78,7 @@
     },
     "pair_status_in_a_local": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
@@ -87,7 +87,7 @@
     },
     "release_on_the_failure_edge": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"r\" }"
       ],
@@ -98,7 +98,7 @@
     },
     "second_release": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: DoubleRelease { acquisition_line: 8 }"
       ],
@@ -109,7 +109,7 @@
     },
     "two_resolvers_joined_status": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"r\" }",
         "w: Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
@@ -122,7 +122,7 @@
     },
     "two_resolvers_tested_per_arm": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"r\" }",
         "w: Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
@@ -135,7 +135,7 @@
     },
     "untested_status": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"r\" }",
         "w: Unsupported { description: \"call to `getaddrinfo` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
@@ -147,7 +147,7 @@
     },
     "wrapper_releases_a_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "d: UnknownAlias { variable: \"p\" }",
         "w: Unsupported { description: \"call to uncontracted function `d`\" }"
@@ -159,7 +159,7 @@
     },
     "wrapper_returns_a_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "w: UnknownAlias { variable: \"q\" }",
         "w: Unsupported { description: \"call to uncontracted function `l`\" }"
@@ -171,7 +171,7 @@
     },
     "wrapper_stores_a_list": {
       "contracts": "libc/memory+socket+test/translated_list",
-      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "contracts_sha256": "e583e70db23dca2c2ac2a57f238aef3c1772356a15b525fe59ebdfbbcd1afb39",
       "diagnostics": [
         "l: Unsupported { description: \"store through `*o` without an out-parameter contract\" }",
         "w: UnknownAlias { variable: \"r\" }",

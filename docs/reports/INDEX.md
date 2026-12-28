@@ -1792,6 +1792,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
+| [rd-slice-read-migration-record](rd-slice-read-migration-record/README.md) | RD-SLICE-READ: the migration record of the `rd_slice` readers |
+
 | [rdhttp-header-summary-gap](archive/language-and-tooling/rdhttp-header-summary-gap/README.md) | RDHTTP-HEADER-SUMMARY-GAP: the unit index of a unit nesting beyond the default JSON limit |
 
 | [records-tooling](archive/language-and-tooling/records-tooling/README.md) | RECORDS-TOOLING: profiles check, evaluation records scope, landing check |

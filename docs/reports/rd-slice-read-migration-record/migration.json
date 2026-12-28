@@ -1,0 +1,18 @@
+{
+ "card": "RD-SLICE-READ",
+ "base": "5a097ae38^",
+ "note": "The declarations of rd_slice_read, rd_slice_peek and rd_slice_read_uvarint added to a module an earlier migration record pins (read by tests/support/sp2_premise_checkpoint.rs, files): writing each edit's after text back as its before restores the base bytes, both digests checked.",
+ "files": [
+  {
+   "file": "librdkafka/client.qv",
+   "before_sha256": "f35f8f908baa81d9e382d2b33f0ce150b069894b43fd93be42a5ee45325bc505",
+   "after_sha256": "eb11beacc14cee29ec1d5423568bed0bcf3ac6088957738c99a4ca2636df1681",
+   "edits": [
+    {
+     "before": "",
+     "after": "`rd_slice_read` (`rdbuf.c:911-948`), `rd_slice_peek` (`rdbuf.c:949-956`),\n// and `rd_slice_read_uvarint` (`rdbuf.c:966-1010`) copy bytes / decoded\n// unsigned varints from `slice` into `dst` / `nump` and return the byte count\n// on success (`!= 0`), or `0` on underflow/seek failure without owning any\n// resource. Marking `dst` / `nump` `resource_written` on `ne, 0` discharges\n// `UninitializedCallArgument` for `rd_kafka_buf_read_*` temporaries (`_v`,\n// `_throttle_time_ms`) passed to `__bswap_16`/`__bswap_32`/`__bswap_64` and\n// `rd_kafka_op_throttle_time`.\n\nextern fn rd_slice_read(slice: ptr<mut, u8>, dst: ptr<mut, u8>, size: usize) -> usize\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(slice);\n    ensures normal resource_borrowed(dst);\n    ensures normal resource_borrowed(size);\n    ensures normal resource_on_return(ne, 0, resource_written(dst));\n    ensures normal resource_return_none();\n};\n\nextern fn rd_slice_peek(slice: ptr<const, u8>, offset: usize, dst: ptr<mut, u8>, size: usize) -> usize\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(slice);\n    ensures normal resource_borrowed(offset);\n    ensures normal resource_borrowed(dst);\n    ensures normal resource_borrowed(size);\n    ensures normal resource_on_return(ne, 0, resource_written(dst));\n    ensures normal resource_return_none();\n};\n\nextern fn rd_slice_read_uvarint(slice: ptr<mut, u8>, nump: ptr<mut, u8>) -> usize\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(slice);\n    ensures normal resource_borrowed(nump);\n    ensures normal resource_on_return(ne, 0, resource_written(nump));\n    ensures normal resource_return_none();\n};\n\n// "
+    }
+   ]
+  }
+ ]
+}

@@ -84,6 +84,10 @@ const FQ16_EDITS: &str =
 /// (`docs/reports/kafka-mem-malloc-migration-record/migration.json`, `files`).
 const AO8_EDITS: &str =
     include_str!("../../docs/reports/kafka-mem-malloc-migration-record/migration.json");
+/// Commit `5a097ae38`: the `rd_slice` readers' declarations in `client.qv`
+/// (`docs/reports/rd-slice-read-migration-record/migration.json`, `files`).
+const RD_SLICE_EDITS: &str =
+    include_str!("../../docs/reports/rd-slice-read-migration-record/migration.json");
 
 fn record() -> serde_json::Value {
     serde_json::from_str(RECORD).expect("the SP2 migration record is JSON")
@@ -107,7 +111,10 @@ pub fn unedit_comments(text: &str) -> String {
                         LINKAGE_EDITS,
                         &unedit_with(
                             MEMBER_OWNED_EDITS,
-                            &unedit_with(FQ16_EDITS, &unedit_with(AO8_EDITS, text)),
+                            &unedit_with(
+                                FQ16_EDITS,
+                                &unedit_with(AO8_EDITS, &unedit_with(RD_SLICE_EDITS, text)),
+                            ),
                         ),
                     ),
                 ),
@@ -132,11 +139,12 @@ fn unedit_with(edits: &str, text: &str) -> String {
     out
 }
 
-/// The bytes of the module at `path` before cards AO8, FQ-16, OUT-SLOT-MEMBER-THEN-FRESH,
+/// The bytes of the module at `path` before cards RD-SLICE-READ, AO8, FQ-16, OUT-SLOT-MEMBER-THEN-FRESH,
 /// CONNECT-ADOPT-DECLARED-DEPENDENCIES, SP10-FORMAL-BINDING-DESCRIPTIONS, SP6-GUARDED-SYMBOL-PROSE,
 /// SP6-SYMBOLIC-HYPOTHESIS-ATOMS and SP5-GLOBAL-PROSE-PREMISE-BAN edited it, every digest checked; any
 /// other module unchanged.
 pub fn unedited_file(path: &str, current: &str, sha256: fn(&[u8]) -> String) -> String {
+    let current = &unedited_with(RD_SLICE_EDITS, "RD-SLICE-READ", path, current, sha256);
     let current = &unedited_with(AO8_EDITS, "AO8", path, current, sha256);
     let current = &unedited_with(FQ16_EDITS, "FQ-16", path, current, sha256);
     let current = &unedited_with(
