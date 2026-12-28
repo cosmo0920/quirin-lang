@@ -2270,6 +2270,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [task-trace-failure-scripts](task-trace-failure-scripts/README.md) | TASK-TRACE-FAILURE-SCRIPTS: the source-to-trace theorem with failing runs |
 
+| [task-trace-ledger-acceptance](task-trace-ledger-acceptance/README.md) | TASK-TRACE-LEDGER-ACCEPTANCE: the scoped-task ledger as one Lean definition |
+
 | [task-trace-loans-writes](task-trace-loans-writes/README.md) | TASK-TRACE-LOANS-WRITES: writes and shared read loans in the source-to-trace theorem |
 
 | [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |

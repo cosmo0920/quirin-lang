@@ -1,0 +1,48 @@
+caught   rust_owner_reads_beside_a_pending_share: exit 101; task_ledger_vectors: assertion `left == right` failed: moved_and_lent_then_refused: step 5, read
+caught   rust_scope_closes_over_a_reservation: exit 101; task_ledger_vectors: assertion `left == right` failed: a_pending_creation_keeps_the_scope: step 4, exitScope
+caught   rust_scope_closes_over_a_handle: exit 101; task_ledger_vectors: assertion `left == right` failed: a_pending_creation_keeps_the_scope: step 6, exitScope
+caught   rust_one_resource_in_two_lists: exit 101; task_ledger_vectors: assertion `left == right` failed: one_resource_twice: step 3, reserve
+caught   rust_third_reader: exit 101; task_ledger_vectors: assertion `left == right` failed: two_readers: step 8, reserve
+caught   rust_shares_beyond_the_whole: exit 101; task_ledger_vectors: assertion `left == right` failed: two_readers: step 14, reserve | source_task_failure_vectors: 1 of 266 rows differ from the Lean paths; first:
+caught   rust_shares_unsorted: exit 101; task_ledger_vectors: assertion `left == right` failed: readers_in_the_other_order: step 7, use
+caught   rust_leases_unsorted: exit 101; task_ledger_vectors: assertion `left == right` failed: random_81: step 7, read
+caught   rust_leases_overlap: exit 101; task_ledger_vectors: assertion `left == right` failed: second_lease_7_9: step 5, reserve
+caught   rust_empty_lease: exit 101; task_ledger_vectors: assertion `left == right` failed: second_lease_0_0: step 5, reserve
+caught   rust_completion_ignores_what_is_held: exit 101; task_ledger_vectors: assertion `left == right` failed: complete_not_everything: step 5, complete
+caught   rust_completion_ignores_open_scopes: exit 101; task_ledger_vectors: assertion `left == right` failed: scopes: step 14, complete
+caught   rust_empty_label: exit 101; task_ledger_vectors: assertion `left == right` failed: complete_empty_label_with_buffer: step 5, complete
+caught   rust_join_before_completion: exit 101; task_ledger_vectors: called `Option::unwrap()` on a `None` value
+caught   rust_join_retries_a_failed_one: exit 101; task_ledger_vectors: assertion `left == right` failed: failed_join_is_final: step 7, join
+caught   rust_join_consumes_nothing: exit 101; task_ledger_vectors: assertion `left == right` failed: whole_life: step 9, exitScope | source_task_failure_vectors: 165 of 266 rows differ from the Lean paths; first:
+caught   rust_another_task_resolves: exit 101; task_ledger_vectors: assertion `left == right` failed: other_creator: step 6, rollback
+caught   checker_forgets_the_refused_creation: exit 101; source_task_failure_vectors: 165 of 266 rows differ from the Lean paths; first:
+caught   checker_forgets_the_refused_allocation: exit 101; source_task_failure_vectors: 179 of 266 rows differ from the Lean paths; first:
+caught   checker_follows_one_exit_of_a_worker: exit 101; source_task_failure_vectors: 98 of 266 rows differ from the Lean paths; first:
+caught   checker_takes_the_exits_in_another_order: exit 101; source_task_failure_vectors: 98 of 266 rows differ from the Lean paths; first:
+caught   checker_skips_the_use_query: exit 101; source_task_failure_vectors: 179 of 266 rows differ from the Lean paths; first:
+caught   checker_skips_the_read_query: exit 101; source_task_failure_vectors: 106 of 266 rows differ from the Lean paths; first:
+caught   recorder_omits_the_drop: exit 101; source_task_failure_vectors: workers_1_of_workers_6: Complete { child: 2, outcome: Unit, resources: [] } is refused on replay: CompletionResourceMismatch
+caught   lean_owner_reads_beside_a_pending_share: exit 1; 4 vector theorems false
+caught   lean_scope_closes_over_a_reservation: exit 1; 7 vector theorems false
+caught   lean_scope_closes_over_a_handle: exit 1; 6 vector theorems false
+caught   lean_one_resource_in_two_lists: exit 1; 5 vector theorems false
+caught   lean_third_reader: exit 1; 2 vector theorems false
+caught   lean_shares_beyond_the_whole: exit 1; 7 vector theorems false
+caught   lean_shares_unsorted: exit 1; 6 vector theorems false
+caught   lean_leases_overlap: exit 1; 3 vector theorems false
+caught   lean_empty_lease: exit 1; 7 vector theorems false
+caught   lean_completion_ignores_what_is_held: exit 1; 2 vector theorems false
+caught   lean_completion_ignores_open_scopes: exit 1; 7 vector theorems false
+caught   lean_empty_label: exit 1; 1 vector theorems false
+caught   lean_join_retries_a_failed_one: exit 1; 1 vector theorems false
+caught   lean_join_consumes_nothing: exit 1; 3 vector theorems false
+caught   lean_rollback_drops_the_moves: exit 1; 3 vector theorems false
+caught   lean_commit_keeps_the_pending_share: exit 1; 7 vector theorems false
+caught   lean_paths_forget_the_refused_creation: exit 1; 10 vector theorems false
+caught   lean_paths_write_asks_nothing: exit 1; 6 vector theorems false
+caught   lean_paths_child_keeps_the_buffer: exit 1; 10 vector theorems false
+caught   lean_paths_exits_in_another_order: exit 1; 10 vector theorems false
+caught   lean_paths_one_arm_beside_a_normal_exit: exit 1; 10 vector theorems false
+caught   lean_paths_result_stays_with_the_child: exit 1; 10 vector theorems false
+baseline rust: exit 0
+baseline lean: exit 0
