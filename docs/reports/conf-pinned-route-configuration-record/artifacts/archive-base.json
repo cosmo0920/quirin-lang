@@ -1,0 +1,696 @@
+{
+  "archive": "docs/reports/detach-lookup-membership/artifacts/corpus/after",
+  "units": [
+    {
+      "library": "fluent-bit-chunk",
+      "file": "flb_input_chunk.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        423,
+        360
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_event.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        16,
+        17
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_file.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        4,
+        1
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_iov.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        19,
+        9
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_memory.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        3,
+        2
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_rconf.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reading_site_environments",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        110,
+        61
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_string.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        53,
+        34
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_core/mk_utils.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        26,
+        6
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_cache.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        17,
+        14
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_clock.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        28,
+        16
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_config.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        115,
+        107
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_fifo.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        57,
+        34
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_header.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        59,
+        52
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_http.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions"
+      ],
+      "status": [
+        "Unsafe",
+        "Unsafe"
+      ],
+      "diagnostics": [
+        374,
+        271
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_http_parser.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        196,
+        177
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_http_thread.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        55,
+        38
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_kernel.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        10,
+        5
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_lib.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        77,
+        57
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_mimetype.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code",
+        "status"
+      ],
+      "status": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "diagnostics": [
+        38,
+        24
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_net.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain"
+      ],
+      "status": [
+        "Unsafe",
+        "Unsafe"
+      ],
+      "diagnostics": [
+        47,
+        30
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_plugin.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        196,
+        191
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_scheduler.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        116,
+        95
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_server.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code",
+        "status"
+      ],
+      "status": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "diagnostics": [
+        77,
+        67
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_socket.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        32,
+        24
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_stream.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reading_site_domain",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        41,
+        33
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_user.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        19,
+        13
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_utils.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        51,
+        36
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/mk_vhost.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code",
+        "status"
+      ],
+      "status": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "diagnostics": [
+        168,
+        182
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "mk_server/monkey.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "diagnostic_counts",
+        "functions",
+        "reason",
+        "reason_code"
+      ],
+      "status": [
+        "Unknown",
+        "Unknown"
+      ],
+      "diagnostics": [
+        77,
+        44
+      ]
+    },
+    {
+      "library": "monkey-libevent",
+      "file": "tls/tls_stub.c",
+      "fields_differing": [
+        "contract_body_evidence",
+        "cross_unit_link_resolution",
+        "functions"
+      ],
+      "status": [
+        "Safe",
+        "Safe"
+      ],
+      "diagnostics": [
+        0,
+        0
+      ]
+    }
+  ],
+  "function_statuses": {
+    "Safe -> Safe": 93,
+    "Safe -> Unknown": 3,
+    "Unknown -> Pending": 8,
+    "Unknown -> Safe": 59,
+    "Unknown -> Unknown": 241,
+    "Unknown -> Unsafe": 4,
+    "Unsafe -> Unsafe": 2
+  },
+  "moved_functions": [
+    "flb_input_chunk.c destroy_chunk_raw: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_down: Safe -> Unknown",
+    "flb_input_chunk.c flb_input_chunk_find_space_new_data: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_get_event_type: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_has_other_routes: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_has_overlimit_routes: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_output_size_subtract: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_place_new_chunk: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_prefers_physical_delete: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_release_route: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_ring_buffer_enqueue: Unknown -> Pending",
+    "flb_input_chunk.c flb_input_chunk_ring_buffer_enqueue_log_routing: Unknown -> Pending",
+    "flb_input_chunk.c flb_input_chunk_safe_delete: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_set_up_down: Safe -> Unknown",
+    "flb_input_chunk.c flb_input_chunk_update_output_instances: Unknown -> Safe",
+    "flb_input_chunk.c flb_input_chunk_write_at: Unknown -> Safe",
+    "flb_input_chunk.c generate_chunk_name: Unknown -> Safe",
+    "flb_input_chunk.c get_input_chunk_source_name: Unknown -> Safe",
+    "flb_input_chunk.c input_chunk_has_magic_bytes: Unknown -> Safe",
+    "flb_input_chunk.c input_chunk_output_size_add: Unknown -> Safe",
+    "mk_core/mk_event.c mk_event_add: Unknown -> Pending",
+    "mk_core/mk_event.c mk_event_del: Unknown -> Pending",
+    "mk_core/mk_event.c mk_event_inject: Unknown -> Safe",
+    "mk_core/mk_event.c mk_event_wait: Unknown -> Pending",
+    "mk_core/mk_event.c mk_event_wait_2: Unknown -> Pending",
+    "mk_core/mk_file.c mk_file_to_buffer: Unknown -> Safe",
+    "mk_core/mk_iov.c mk_iov_consume: Unknown -> Safe",
+    "mk_core/mk_iov.c mk_iov_free: Unknown -> Safe",
+    "mk_core/mk_iov.c mk_iov_send: Unknown -> Safe",
+    "mk_core/mk_memory.c mk_ptr_set: Unknown -> Safe",
+    "mk_core/mk_string.c mk_string_html_escape: Unknown -> Safe",
+    "mk_server/mk_clock.c mk_clock_worker_init: Unknown -> Safe",
+    "mk_server/mk_config.c mk_config_listen_read: Unknown -> Safe",
+    "mk_server/mk_config.c mk_config_set_init_values: Unknown -> Safe",
+    "mk_server/mk_config.c mk_config_signature: Unknown -> Safe",
+    "mk_server/mk_fifo.c mk_fifo_send: Unknown -> Safe",
+    "mk_server/mk_fifo.c msg_write: Unknown -> Safe",
+    "mk_server/mk_header.c mk_header_cb_finished: Unknown -> Safe",
+    "mk_server/mk_http.c mk_http_cb_file_on_consume: Unknown -> Safe",
+    "mk_server/mk_http.c mk_http_range_set: Unknown -> Safe",
+    "mk_server/mk_http.c mk_http_request_free_list: Unknown -> Unsafe",
+    "mk_server/mk_http.c mk_http_request_ka_next: Unknown -> Safe",
+    "mk_server/mk_http_parser.c cb_copy_chunk: Unknown -> Safe",
+    "mk_server/mk_http_parser.c header_cmp: Unknown -> Safe",
+    "mk_server/mk_http_thread.c mk_http_thread_initialize_tls: Unknown -> Safe",
+    "mk_server/mk_http_thread.c mk_http_thread_initialize_tls_once: Unknown -> Safe",
+    "mk_server/mk_lib.c chunk_header: Unknown -> Safe",
+    "mk_server/mk_lib.c free_chunk_header: Unknown -> Safe",
+    "mk_server/mk_lib.c headers_setup: Unknown -> Safe",
+    "mk_server/mk_lib.c mk_mq_send: Unknown -> Safe",
+    "mk_server/mk_lib.c mk_vhost_set_property: Unknown -> Safe",
+    "mk_server/mk_mimetype.c mk_mimetype_read_config: Unknown -> Unsafe",
+    "mk_server/mk_net.c mk_net_fd_connect: Unknown -> Safe",
+    "mk_server/mk_net.c net_plain_send_file: Unknown -> Safe",
+    "mk_server/mk_net.c net_plain_writev: Unknown -> Safe",
+    "mk_server/mk_plugin.c mk_plugin_header_prepare: Unknown -> Safe",
+    "mk_server/mk_plugin.c mk_plugin_http_error: Unknown -> Pending",
+    "mk_server/mk_plugin.c mk_plugin_load_static: Unknown -> Safe",
+    "mk_server/mk_plugin.c mk_plugin_sched_get_thread_conf: Unknown -> Safe",
+    "mk_server/mk_scheduler.c _next_target: Unknown -> Safe",
+    "mk_server/mk_scheduler.c mk_sched_set_request_list: Unknown -> Pending",
+    "mk_server/mk_server.c mk_server_listen_init: Unknown -> Unsafe",
+    "mk_server/mk_socket.c mk_socket_accept: Unknown -> Safe",
+    "mk_server/mk_socket.c mk_socket_bind: Unknown -> Safe",
+    "mk_server/mk_stream.c mk_channel_new: Unknown -> Safe",
+    "mk_server/mk_stream.c mk_channel_release: Safe -> Unknown",
+    "mk_server/mk_user.c mk_user_undo_uidgid: Unknown -> Safe",
+    "mk_server/mk_utils.c mk_utils_gmt2utime: Unknown -> Safe",
+    "mk_server/mk_utils.c mk_utils_gmt_cache_add: Unknown -> Safe",
+    "mk_server/mk_utils.c mk_utils_gmt_cache_get: Unknown -> Safe",
+    "mk_server/mk_vhost.c mk_vhost_close: Unknown -> Safe",
+    "mk_server/mk_vhost.c mk_vhost_free_all: Unknown -> Safe",
+    "mk_server/mk_vhost.c mk_vhost_read: Unknown -> Unsafe",
+    "mk_server/monkey.c mk_set_up_tls_keys: Unknown -> Safe"
+  ],
+  "contract_modules": {
+    "archive": 64,
+    "run": 536,
+    "same_text": 0,
+    "changed_text": 57,
+    "only_archive": 7,
+    "only_run": 479
+  },
+  "manifest_equal": false,
+  "sidecar_keys": {
+    "only_archive": [
+      "cross_unit_link_resolution"
+    ],
+    "only_run": []
+  }
+}

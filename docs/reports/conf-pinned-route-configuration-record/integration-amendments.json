@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-PINNED-ROUTE-CONFIGURATION-RECORD",
+ "base": "6db2669db",
+ "measured_tip": "7afb66dd9",
+ "increment_paragraph": "**CONF-PINNED-ROUTE-CONFIGURATION-RECORD** (2026-12-28; base `6db2669db`, rows R10 and W05; [report](../../reports/conf-pinned-route-configuration-record/README.md)). A pinned run publishes every configuration declaration it used in the `declared_configurations` section of its contracts sidecar: the file, the object prefix and the digest of the command analysed. `QCore.PinnedConfigurationSelection` proves that a file analysed without a record had one configuration and no declaration. The archived Cycle 19 artifacts are not re-pinned: the base commit does not reproduce them (74 of the 410 functions compared have another verdict), so a new baseline is a user decision and the follow-up stays open for it.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-PINNED-ROUTE-CONFIGURATION-RECORD",
+   "operation": "amend",
+   "text": "AMENDED (CONF-PINNED-ROUTE-CONFIGURATION-RECORD, 2026-12-28): the record is implemented. A pinned run's contracts sidecar lists every declaration a selection used (declared_configurations: library, file, object prefix, recorded configurations, directory, command SHA-256), bound to QCore.PinnedConfigurationSelection. The re-pin is not done: the archive (docs/reports/detach-lookup-membership/artifacts/corpus/after, measured at b92688d22) is not reproduced by 6db2669db. Over 30 units and 410 functions, 74 function verdicts and 3 unit verdicts differ, and no contract module has the archived text. REMAINING: a user decision between measuring a new full baseline that carries the section, with its verdict moves reviewed, and recording that the section first appears in the next baseline measured for another reason.",
+   "source": "docs/reports/conf-pinned-route-configuration-record/README.md"
+  }
+ ]
+}

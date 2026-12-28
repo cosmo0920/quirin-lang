@@ -1,0 +1,31 @@
+{
+  "files": {
+    "audit.log": "equal but for the output directory",
+    "exit": "byte-identical",
+    "monkey-source.json": "byte-identical",
+    "resource-diagnostics.chunk-contracts.json": "byte-identical",
+    "resource-diagnostics.components.json": "byte-identical",
+    "resource-diagnostics.contracts.json": {
+      ".callback_members.lifetime_protocols.evidence.summaries (renamed digest keys)": 1,
+      ".callback_members.prepass.lifetime_protocols.summaries (renamed digest keys)": 1,
+      ".declared_configurations": 1
+    },
+    "resource-diagnostics.json": "byte-identical",
+    "resource-diagnostics.source-effects.json": "byte-identical"
+  },
+  "unexpected": [],
+  "added_section": {
+    "declaration_file_sha256": "cb2cf8b58b6c778a34c29529d0a950d44b26b608a7ea7fc73e93d6c6526a07c1",
+    "meaning": "each compile configuration this run chose by declaration: the file, the object-output prefix its declaration names, how many distinct configurations the compile database records for it, and the working directory and SHA-256 of the complete command of the record analysed; every other analysed unit has one recorded configuration and no declaration; provenance of the choice, not a claim about the configurations not analysed",
+    "used": [
+      {
+        "command_sha256": "ca5b407e12f5c07f090e4c7ff663f1c4817813f6b702386244f57fc75f3703c7",
+        "directory": "/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-production/src",
+        "file": "src/flb_input_chunk.c",
+        "library": "fluent-bit-chunk",
+        "object_prefix": "CMakeFiles/fluent-bit-static.dir/",
+        "recorded_configurations": 2
+      }
+    ]
+  }
+}

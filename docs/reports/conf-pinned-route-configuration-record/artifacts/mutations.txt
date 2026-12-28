@@ -1,0 +1,8 @@
+records-nothing caught ['a_used_declaration_is_recorded_with_the_command_it_selected', 'pinned_configuration_decision_vectors_hold']
+records-undeclared caught ['pinned_configuration_decision_vectors_hold']
+digest-of-first-record caught ['a_used_declaration_is_recorded_with_the_command_it_selected']
+unrecorded-declaration-accepted caught ['a_declaration_without_a_recorded_use_has_no_section']
+count-of-matches caught ['a_used_declaration_is_recorded_with_the_command_it_selected']
+prefix-omitted caught ['a_used_declaration_is_recorded_with_the_command_it_selected']
+source-digest-omitted caught ['a_used_declaration_is_recorded_with_the_command_it_selected']
+mutations 7 not caught 0
