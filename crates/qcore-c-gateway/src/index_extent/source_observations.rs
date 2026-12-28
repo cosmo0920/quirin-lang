@@ -1903,6 +1903,35 @@ fn is_sizeof_expr(node: &Value) -> bool {
     kind(node) == "UnaryExprOrTypeTraitExpr" && node["name"] == "sizeof"
 }
 
+/// Whether `operand OP constant`, as C compares them, says the same as the
+/// relation on the operand's integer value. `operand` is the comparison's own
+/// child, conversions included. A signed comparison does. An unsigned one
+/// reads a negative constant as a large value, and a negative operand too: it
+/// is exact for an unsigned operand against a non-negative constant, and for
+/// `==` and `!=` over a signed one.
+fn comparison_is_exact(operand: &Value, op: RelationOp, constant: i64) -> bool {
+    let unsigned = |node: &Value| {
+        is_unsigned_int_type(&qual(node))
+            || node["type"]["desugaredQualType"]
+                .as_str()
+                .is_some_and(is_unsigned_int_type)
+    };
+    if !unsigned(operand) {
+        return true;
+    }
+    let mut own = strip(operand);
+    while kind(own) == "ImplicitCastExpr"
+        && let Some(inner) = kids(own).next()
+    {
+        own = strip(inner);
+    }
+    if unsigned(own) {
+        constant >= 0
+    } else {
+        matches!(op, RelationOp::Eq | RelationOp::Ne)
+    }
+}
+
 fn signed_int_literal(node: &Value) -> Option<i64> {
     let mut node = strip(node);
     while kind(node) == "ImplicitCastExpr"
@@ -4960,6 +4989,9 @@ impl Review<'_> {
                 if let Some(constant) =
                     signed_int_literal(right).or_else(|| is_null_expr(right).then_some(0))
                 {
+                    if !comparison_is_exact(left, op, constant) {
+                        return;
+                    }
                     let rel = ReturnRelation::new(op, constant);
                     (
                         status_operand(left),
@@ -4968,18 +5000,27 @@ impl Review<'_> {
                 } else if let Some(constant) =
                     signed_int_literal(left).or_else(|| is_null_expr(left).then_some(0))
                 {
+                    if !comparison_is_exact(right, op, constant) {
+                        return;
+                    }
                     let rel = ReturnRelation::new(flip_relation(op), constant);
                     (
                         status_operand(right),
                         if truth { rel } else { rel.negated() },
                     )
                 } else if let Some(constant) = right_exact {
+                    if !comparison_is_exact(left, op, constant) {
+                        return;
+                    }
                     let rel = ReturnRelation::new(op, constant);
                     (
                         status_operand(left),
                         if truth { rel } else { rel.negated() },
                     )
                 } else if let Some(constant) = left_exact {
+                    if !comparison_is_exact(right, op, constant) {
+                        return;
+                    }
                     let rel = ReturnRelation::new(flip_relation(op), constant);
                     (
                         status_operand(right),
@@ -5941,11 +5982,13 @@ fn var_relation_cond(cond: &Value) -> Option<(String, ReturnRelation)> {
         && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
     {
         if let Some(c) = signed_int_literal(right).or_else(|| is_null_expr(right).then_some(0))
+            && comparison_is_exact(left, op, c)
             && let Some((id, _, _)) = decl_ref(status_operand(left))
         {
             return Some((id.to_owned(), ReturnRelation::new(op, c)));
         }
         if let Some(c) = signed_int_literal(left).or_else(|| is_null_expr(left).then_some(0))
+            && comparison_is_exact(right, op, c)
             && let Some((id, _, _)) = decl_ref(status_operand(right))
         {
             return Some((id.to_owned(), ReturnRelation::new(flip_relation(op), c)));
@@ -5966,13 +6009,17 @@ fn call_relation_writes_on_edge(
         && let [left, right] = crate::typed_c_ast::children(value)
         && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
     {
-        if let Some(c) = signed_int_literal(right) {
+        if let Some(c) = signed_int_literal(right)
+            && comparison_is_exact(left, op, c)
+        {
             let rel = ReturnRelation::new(op, c);
             (
                 status_operand(left),
                 if truth { rel } else { rel.negated() },
             )
-        } else if let Some(c) = signed_int_literal(left) {
+        } else if let Some(c) = signed_int_literal(left)
+            && comparison_is_exact(right, op, c)
+        {
             let rel = ReturnRelation::new(flip_relation(op), c);
             (
                 status_operand(right),
@@ -6919,6 +6966,7 @@ fn dep_apply_edge(cond: &Value, truth: bool, state: &mut DepPathState) {
                 }
                 if let Some(op) = RelationOp::from_c(op_str) {
                     if let Some(c) = signed_int_literal(right)
+                        && comparison_is_exact(left, op, c)
                         && let Some((id, _, _)) = decl_ref(status_operand(left))
                         && let Some(rec) = state.producer_calls.get_mut(id)
                     {
@@ -6926,6 +6974,7 @@ fn dep_apply_edge(cond: &Value, truth: bool, state: &mut DepPathState) {
                         rec.relations
                             .insert(if truth { rel } else { rel.negated() });
                     } else if let Some(c) = signed_int_literal(left)
+                        && comparison_is_exact(right, op, c)
                         && let Some((id, _, _)) = decl_ref(status_operand(right))
                         && let Some(rec) = state.producer_calls.get_mut(id)
                     {

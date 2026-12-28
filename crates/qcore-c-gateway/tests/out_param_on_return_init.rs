@@ -231,7 +231,14 @@ fn contract_sources() -> BTreeMap<String, String> {
 /// The source review's row for `subject`: `Safe` when it leaves no
 /// observation, otherwise `Unknown` with every observation's message.
 fn review(full_source: &str) -> (&'static str, Vec<String>) {
-    let contracts = load_resource_contract_sources(&contract_sources()).unwrap();
+    review_under(full_source, &contract_sources())
+}
+
+fn review_under(
+    full_source: &str,
+    sources: &BTreeMap<String, String>,
+) -> (&'static str, Vec<String>) {
+    let contracts = load_resource_contract_sources(sources).unwrap();
     let scratch = Scratch::new();
     let store = BinaryFragmentStore::new(&scratch.0, MAX_OBJECT_BYTES).unwrap();
     let unit = C11TranslationUnit {
@@ -296,6 +303,100 @@ fn every_control_keeps_the_refusal() {
                 .any(|m| m.contains("initialization of automatic")),
             "{id}: {messages:?}"
         );
+    }
+}
+
+/// An unsigned result (`rd_slice_read`'s shape): the clause's constant is
+/// non-negative, and the comparison is C's. A negative constant there is a
+/// large unsigned value, so `n <= -1` always holds and proves nothing.
+#[test]
+fn an_unsigned_result_is_compared_as_c_compares_it() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = |relation: &str| {
+        BTreeMap::from([(
+            "unsigned.qcore".to_owned(),
+            format!(
+                "module contract;
+extern fn wr_count(reader: ptr<mut, u8>, out: ptr<mut, u8>) -> usize
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return({relation}, resource_written(out));
+    ensures normal resource_return_none();
+}};
+"
+            ),
+        )])
+    };
+    let mut wrong = Vec::new();
+    for spelling in ["__SIZE_TYPE__", "size_t", "count_t"] {
+        for (relation, condition, expected) in [
+            ("ne, 0", "N != 0", "Safe"),
+            ("ne, 0", "N", "Safe"),
+            ("ne, 0", "N == 0", "Unknown"),
+            ("ne, 0", "N <= -1", "Unknown"),
+            ("ne, 0", "-1 >= N", "Unknown"),
+            ("ne, 0", "N >= 0", "Unknown"),
+            ("lt, 5", "N == -1", "Unknown"),
+            ("lt, 5", "N <= -1", "Unknown"),
+            ("lt, 5", "N < 5", "Safe"),
+            ("lt, 5", "4 >= N", "Safe"),
+            ("eq, 0", "(int) N == 0", "Unknown"),
+            ("lt, 5", "(int) N < 5", "Unknown"),
+        ] {
+            for direct in [false, true] {
+                let named = condition.replace('N', "n");
+                let body = if direct {
+                    let test = condition.replace('N', "wr_count(rd, &v)");
+                    format!("if ({test}) {{ sink_u64(v); }}")
+                } else {
+                    format!("{spelling} n = wr_count(rd, &v); if ({named}) {{ sink_u64(v); }}")
+                };
+                let source = format!(
+                    "typedef __SIZE_TYPE__ size_t; typedef size_t count_t;
+{spelling} wr_count(void *reader, unsigned long long *out);
+void sink_u64(unsigned long long v);
+void subject(void *rd) {{ unsigned long long v; {body} }}
+"
+                );
+                let (row, messages) = review_under(&source, &contracts(relation));
+                if row != expected {
+                    wrong.push(format!(
+                        "{spelling}, {relation}, {condition}, direct {direct}: {row} {messages:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A signed result the comparison converts to unsigned: `r >= 0u` always
+/// holds. The reader takes no relation from any such comparison.
+#[test]
+fn a_signed_result_in_an_unsigned_comparison_proves_nothing() {
+    if !clang_available() {
+        return;
+    }
+    for (function, condition) in [
+        ("wr_read_u64", "r == 0u"),
+        ("wr_read_u64", "r <= 0u"),
+        ("wr_read_all", "r > 3u"),
+        ("wr_read_all", "r >= 0u"),
+    ] {
+        let (row, messages) = review(&full(&format!(
+            "void subject(int fd, void *rd) {{ unsigned long long v; int r = {function}({}, &v); \
+             if ({condition}) {{ sink_u64(v); }} }}",
+            if function == "wr_read_u64" {
+                "rd"
+            } else {
+                "fd"
+            }
+        )));
+        assert_eq!(row, "Unknown", "{function}, {condition}: {messages:?}");
     }
 }
 

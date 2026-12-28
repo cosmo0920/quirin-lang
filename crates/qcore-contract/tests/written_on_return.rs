@@ -44,6 +44,24 @@ contract {{
 }
 
 #[test]
+fn an_unsigned_result_takes_a_non_negative_constant() {
+    for result in ["u32", "u64", "usize"] {
+        let contracts = load(&declaration(
+            result,
+            "    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(ne, 0, resource_written(out));
+    ensures normal resource_return_none();",
+        ))
+        .unwrap();
+        assert_eq!(
+            contracts.written_on_return("f").map(<[_]>::len),
+            Some(1),
+            "{result}"
+        );
+    }
+}
+
+#[test]
 fn a_written_clause_loads_beside_the_plain_entry() {
     let contracts = load(&declaration(
         "i32",
@@ -160,11 +178,11 @@ fn every_unadmitted_written_clause_rejects() {
     ensures normal resource_on_return(eq, 0, resource_written(n));
     ensures normal resource_return_none();",
         ),
-        // An unsigned result.
+        // An unsigned result against a negative constant.
         (
             "u32",
             "    ensures normal resource_borrowed(out);
-    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_on_return(ne, -1, resource_written(out));
     ensures normal resource_return_none();",
         ),
         // Twice for one slot.
