@@ -183,6 +183,7 @@
       "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
       "diagnostics": [
         "UnknownAlias { variable: \"w\" }",
+        "UnknownAlias { variable: \"w->msetw_rkb/w\" }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",

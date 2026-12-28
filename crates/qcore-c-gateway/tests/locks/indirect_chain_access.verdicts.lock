@@ -253,7 +253,8 @@
       "contracts": "indirect_chain_access",
       "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
       "diagnostics": [
-        "unknown_alias:b->item"
+        "unknown_alias:b->item",
+        "unknown_alias:b->item/it"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -275,7 +276,8 @@
       "contracts": "indirect_chain_access",
       "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
       "diagnostics": [
-        "unknown_alias:b->item"
+        "unknown_alias:b->item",
+        "unknown_alias:b->item/it"
       ],
       "entry": "w",
       "rule_citation": null,

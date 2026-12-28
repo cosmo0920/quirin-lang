@@ -570,6 +570,10 @@ pub(crate) mod cell_frames_route;
 // of a protocol member rule 38c does not read.
 #[path = "legacy_cell_write_floor.rs"]
 pub(crate) mod cell_write_floor;
+// Cards MAY-ALIAS-FILE-SCOPE-NAME and MAY-ALIAS-LOADED-POINTER (rule 5f): the
+// record reads whose pointer is no parameter or local.
+#[path = "legacy_source_record_reads.rs"]
+pub(crate) mod source_record_reads;
 // Card UNREAD-MEMBER-SPELLINGS (rules 10e and 38c): the addresses of declared
 // members that no declared position takes.
 #[path = "legacy_declared_member_address.rs"]
@@ -1606,6 +1610,10 @@ pub struct LegacyCfgNode {
     /// Absence never supplies a child identity or membership fact.
     pub lookup: Option<CheckedLookupCall>,
     pub lookup_read: Option<CheckedLookupRead>,
+    /// The record reads of this node's statement that no declared name of the
+    /// body relates to a release (rule 5f).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_reads: Vec<source_record_reads::SourceRead>,
     pub instruction: LegacyInstruction,
     pub successors: Vec<LegacyNodeId>,
     pub line: usize,
@@ -5374,6 +5382,7 @@ fn build_function_cfg_unscoped(
     lookup_route::settle(&mut cfg, tokens, function);
     lookup_route::settle_calls(&mut cfg, tokens, contracts);
     self_link_init::restore_unreachable(&mut cfg);
+    source_record_reads::settle(&mut cfg);
     // Card CG25-VOID-CAST-GUARD-ESCAPE (rule 11v (6)), asked last, over the
     // finished CFG: every mention of a tracked object, whichever route
     // lowered it, is its declarator, a `sizeof` operand or a custody actual

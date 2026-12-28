@@ -420,7 +420,8 @@ fn an_unadmitted_member_access_is_refused_before_the_call() {
         "void w(int n) { struct y_item *one; one = y_take(n); if (!one) { return; } \
          y_release(one); y_probe(one->next); }",
         AnalysisStatus::Unknown,
-        &["unknown_alias:one"],
+        // `one->next` may point to `one` (MAY-ALIAS-LOADED-POINTER).
+        &["unknown_alias:one", "unknown_alias:one->next/one"],
     );
 }
 

@@ -729,9 +729,25 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     (`record_pointer_class`, `QCore.MayAlias.Shape.pointed`). A type whose record
     is not read is related to every record pointer. **Do not** answer an
     unreadable type with "no class": that relates it to nothing and is `Safe`.
-    A file-scope name and a pointer loaded in the same expression carry no
-    class (`MAY-ALIAS-FILE-SCOPE-NAME`, `MAY-ALIAS-LOADED-POINTER`).
     [report](../reports/may-alias-typedef-record/README.md).
+    **Amended by card MAY-ALIAS-FILE-SCOPE-NAME:** a file-scope name has the
+    record of its declaration: `g->n` after a release of another name of that
+    record is refused, and so is a read of a name of the body after a release
+    of `g`. Clang's tree gives the reads of each statement
+    (`legacy_source_record_reads`, `may_alias::source_read_obliges`,
+    `QCore.MayAlias.refusesSource`). **Do not** discharge such a pair by a test
+    `g != q`: a callee can change `g` without a statement that names it.
+    [report](../reports/may-alias-file-scope-and-loaded/README.md).
+    **Amended by card MAY-ALIAS-LOADED-POINTER:** a pointer read from memory,
+    returned by a call or viewed as another record (`h->m->n`, `(*pp)->n`,
+    `get()->n`, `((S *) v)->n`) carries the obligation of its pointee's record,
+    and so does the name it is loaded through (`h` when `h` and `q` have one
+    record). **Do not** read a statement's position from its line alone: a read
+    counts as earlier than a release on its lines only when its whole statement
+    ends before the call, it is an operand of that call, or the call is in a
+    block that only `return` leaves and the read is outside it
+    (`QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return`).
+    [report](../reports/may-alias-file-scope-and-loaded/README.md).
 
 <a id="constraint-5g"></a>
 

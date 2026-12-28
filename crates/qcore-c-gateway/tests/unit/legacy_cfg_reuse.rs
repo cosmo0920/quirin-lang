@@ -633,6 +633,8 @@ fn the_lazily_filled_slots_of_a_pass_are_the_known_ones() {
             "frontend_debug",
             "dialect",
             "request",
+            // Set once, when the source is entered.
+            "certifies",
             // Pure: an index of the unit's Clang AST.
             "ast",
             // `current_lifetime_source` calls `unkeyed_read`.

@@ -890,4 +890,214 @@ theorem the_arrow_reading_missed_an_element :
     (Step.element == .arrow) = false ∧ carries .element true = true := by
   decide
 
+/-! ## Record reads that start from no parameter or local
+
+Cards **MAY-ALIAS-FILE-SCOPE-NAME** and **MAY-ALIAS-LOADED-POINTER**. Rust
+`legacy_source_record_reads` and `may_alias::source_read_obliges`, shared vectors
+`tests/vectors/record_access_obligation.vectors.json`. That Clang's tree gives
+each read, its record and its place among the releases is a review premise
+(trust boundary 28). -/
+
+/-- Where a name is declared. -/
+inductive Scope where
+  | own
+  | file
+  deriving DecidableEq, Repr
+
+/-- What a record is read through: a name of the body, a file-scope name, a
+    name of the body that only loads the pointer or is viewed as another
+    record, and a pointer that has no name. -/
+inductive Through where
+  | own
+  | file
+  | toLoad
+  | loaded
+  deriving DecidableEq, Repr
+
+/-- Whether a release through a name of `peer` can leave the read unresolved
+    here. Two names of the body are the typed rules' own question. -/
+def sourceReadObliges : Through → Scope → Bool
+  -- MAY-ALIAS-FILE-SCOPE-NAME
+  | .file, _ => true
+  | .own, .file => true
+  | .toLoad, .file => true
+
+  | .own, .own => false
+
+  -- MAY-ALIAS-LOADED-POINTER
+  | .toLoad, .own => true
+  | .loaded, _ => true
+
+/-- One record read of the source. -/
+structure SourceRead where
+  through : Through
+  pointee : Pointed
+  /-- The parameter or local it is read through, if any. -/
+  name : Option Name
+  /-- It is read at that name's own value, and its peers are names of the body. -/
+  comparable : Bool
+
+/-- Whether releasing `x` can compromise the read. -/
+def sourcePeer (c : Classes) (scope : Name → Scope) (r : SourceRead) (x : Name) : Bool :=
+  sourceReadObliges r.through (scope x) && (c.pointed x).any (related r.pointee)
+
+/-- Whether the read is refused here. -/
+def refusesSource (c : Classes) (scope : Name → Scope) (s : State) (r : SourceRead) : Bool :=
+  !(r.name.elim false (dischargedByProvenance s))
+    && s.released.any (fun x => sourcePeer c scope r x
+      && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x)))
+
+/-- A class names the record `t`, or does not say which record it is. -/
+def Pointed.mayBe : Pointed → Tag → Prop
+  | .record u, t => u = t
+  | .unread, _ => True
+
+theorem classes_of_one_object_are_related {a b : Pointed} {t : Tag}
+    (ha : a.mayBe t) (hb : b.mayBe t) : related a b = true := by
+  cases a <;> cases b <;> simp_all [Pointed.mayBe, related]
+
+/-- **Fail-closed**: a read with no name of the body has no discharge. When a
+    released name and the read may point to one object, of record `t`, the read
+    is refused. -/
+theorem a_nameless_read_of_a_released_object_is_refused {c : Classes} {scope : Name → Scope}
+    {s : State} {r : SourceRead} {x : Name} {p : Pointed} {t : Tag}
+    (hname : r.name = none) (hobliges : sourceReadObliges r.through (scope x) = true)
+    (hreleased : x ∈ s.released) (hx : p ∈ c.pointed x)
+    (hp : p.mayBe t) (hr : r.pointee.mayBe t) : refusesSource c scope s r = true := by
+  have hany : (c.pointed x).any (related r.pointee) = true :=
+    List.any_eq_true.mpr ⟨p, hx, classes_of_one_object_are_related hr hp⟩
+  have hall : s.released.any (fun x => sourcePeer c scope r x) = true :=
+    List.any_eq_true.mpr ⟨x, hreleased, by simp [sourcePeer, hobliges, hany]⟩
+  simpa [refusesSource, hname] using hall
+
+/-- Another record is never refused. -/
+theorem a_source_read_of_another_record_is_not_refused {c : Classes} {scope : Name → Scope}
+    {s : State} {r : SourceRead} {t : Tag} (hr : r.pointee = .record t)
+    (h : ∀ x ∈ s.released, ∀ p ∈ c.pointed x, ∃ u, p = .record u ∧ t ≠ u) :
+    refusesSource c scope s r = false := by
+  have hnone : ∀ x ∈ s.released, (c.pointed x).any (related r.pointee) = false := by
+    intro x hx
+    rw [List.any_eq_false]
+    intro p hp
+    obtain ⟨u, rfl, hne⟩ := h x hx p hp
+    simp [hr, related, hne]
+  have : s.released.any (fun x => sourcePeer c scope r x
+      && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x))) = false := by
+    rw [List.any_eq_false]
+    intro x hx
+    simp [sourcePeer, hnone x hx]
+  rw [refusesSource, this, Bool.and_false]
+
+/-- With no release on the path nothing is refused. -/
+theorem no_release_refuses_no_source_read (c : Classes) (scope : Name → Scope) (s : State)
+    (r : SourceRead) (h : s.released = []) : refusesSource c scope s r = false := by
+  simp [refusesSource, h]
+
+/-- A file-scope name is related to a release through any name, and a release
+    through a file-scope name to a read through any other name. -/
+theorem a_file_scope_name_obliges (peer : Scope) :
+    sourceReadObliges .file peer = true ∧ sourceReadObliges .own .file = true
+      ∧ sourceReadObliges .toLoad .file = true :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- `k_free(q); return g->n;`: `g` is at file scope and has no class of its own,
+    so the rule over names related it to nothing. -/
+theorem the_rule_over_names_missed_a_file_scope_read :
+    let c : Classes := { pointed := fun n => if n = 0 then [] else [.record 2] }
+    let s : State := recordRelease State.initial 1
+    refuses c s 0 = false
+      ∧ refusesSource c (fun _ => .own) s ⟨.file, .record 2, none, false⟩ = true := by
+  decide
+
+/-- A pointer with no name is related to a release through any name, and so is
+    the name it is loaded through. -/
+theorem a_loaded_read_obliges (peer : Scope) :
+    sourceReadObliges .loaded peer = true ∧ sourceReadObliges .toLoad .own = true :=
+  ⟨rfl, rfl⟩
+
+/-- `k_free(q); return h->m->n;`: `h` (0) points to record 1, `q` (1) and `h->m`
+    to record 2. The rule over names answered by silence. -/
+theorem the_rule_over_names_missed_a_loaded_read :
+    let c : Classes := { pointed := fun n => [.record (n + 1)] }
+    let s : State := recordRelease State.initial 1
+    refuses c s 0 = false
+      ∧ refusesSource c (fun _ => .own) s ⟨.loaded, .record 2, none, false⟩ = true := by
+  decide
+
+/-! ### A block that ends in `return`
+
+Two statements on one line are told apart by the source. A release in a block
+whose last statement is `return`, with no jump in it, never precedes a read
+outside that block in one run of the body: control that is in the block leaves
+the function (`legacy_source_record_reads::is_left_by_return`). -/
+
+/-- The statements the reading tells apart. `jump` is any statement that leaves
+    its block without returning: `break`, `continue`, `goto`. -/
+inductive Block where
+  | step
+  | ret
+  | jump
+  | seq (first rest : Block)
+  | branch (yes no : Block)
+  | loop (body : Block)
+
+/-- How one finished run of a statement ends. -/
+inductive Exit where
+  | normal
+  | returned
+  | jumped
+  deriving DecidableEq
+
+/-- The finished runs. A run that never ends reaches nothing after it. A jump
+    in a loop may end the loop or leave it for a label outside. -/
+inductive Runs : Block → Exit → Prop where
+  | step : Runs .step .normal
+  | ret : Runs .ret .returned
+  | jump : Runs .jump .jumped
+  | seqOn {a b : Block} {e : Exit} : Runs a .normal → Runs b e → Runs (.seq a b) e
+  | seqOff {a b : Block} {e : Exit} : Runs a e → e ≠ .normal → Runs (.seq a b) e
+  | yes {a b : Block} {e : Exit} : Runs a e → Runs (.branch a b) e
+  | no {a b : Block} {e : Exit} : Runs b e → Runs (.branch a b) e
+  | loopEnd {a : Block} : Runs (.loop a) .normal
+  | loopOn {a : Block} {e : Exit} : Runs a .normal → Runs (.loop a) e → Runs (.loop a) e
+  | loopReturn {a : Block} : Runs a .returned → Runs (.loop a) .returned
+  | loopBreak {a : Block} : Runs a .jumped → Runs (.loop a) .normal
+  | loopJump {a : Block} : Runs a .jumped → Runs (.loop a) .jumped
+
+/-- No jump stands in the statement. -/
+def Block.jumpFree : Block → Bool
+  | .step | .ret => true
+  | .jump => false
+  | .seq a b | .branch a b => a.jumpFree && b.jumpFree
+  | .loop a => a.jumpFree
+
+theorem a_jump_free_run_does_not_jump {b : Block} {e : Exit} (run : Runs b e) :
+    b.jumpFree = true → e ≠ .jumped := by
+  induction run with
+  | step | ret | loopEnd | loopReturn _ _ | loopBreak _ _ => intro _ h; cases h
+  | jump => intro h; cases h
+  | seqOn _ _ _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).2
+  | seqOff _ _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).1
+  | yes _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).1
+  | no _ ih => intro h; exact ih (Bool.and_eq_true_iff.mp h).2
+  | loopOn _ _ _ ih => intro h; exact ih h
+  | loopJump _ ih => intro h; exact ih h
+
+/-- Every finished run of such a block returns from the function, so nothing
+    after the block runs once control is in it. -/
+theorem a_block_that_ends_in_return_is_left_by_return {b : Block} {e : Exit}
+    (free : b.jumpFree = true) (run : Runs (.seq b .ret) e) : e = .returned := by
+  cases run with
+  | seqOn _ last => cases last; rfl
+  | seqOff first off =>
+    cases e with
+    | normal => exact absurd rfl off
+    | returned => rfl
+    | jumped => exact absurd rfl (a_jump_free_run_does_not_jump first free)
+
+/-- The jump premise is load-bearing: `{ break; return; }` is left by the jump. -/
+theorem a_jump_leaves_the_block_without_returning :
+    Runs (.seq .jump .ret) .jumped :=
+  .seqOff .jump (by decide)
+
 end QCore.MayAlias

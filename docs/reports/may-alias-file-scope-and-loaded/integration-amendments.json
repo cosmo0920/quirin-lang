@@ -1,0 +1,46 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MAY-ALIAS-LOADED-POINTER",
+ "base": "6db2669db",
+ "measured_tip": "383bddd30",
+ "increment_paragraph": "**MAY-ALIAS-FILE-SCOPE-NAME, MAY-ALIAS-LOADED-POINTER** (2026-12-28; base `6db2669db`, discharges two soundness follow-ups of row W01; gateway rule 5f amended; [report](../../reports/may-alias-file-scope-and-loaded/README.md)). After a release of `q`, a read of its record through a file-scope name (`g->n`) or through a pointer with no name (`h->m->n`, `(*pp)->n`, `get()->n`) was `Safe` and is `Unknown`. A reader of Clang's tree finds the record reads of every statement and relates them to the released names of the body; a function whose tree is not read is refused. `QCore.MayAlias` gains the relation and its fail-closed theorem. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves with either fix. Two soundness gaps and one precision cost are registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MAY-ALIAS-FILE-SCOPE-NAME",
+   "operation": "retire",
+   "why": "DISCHARGED. The record of a file-scope name the body uses enters the may-alias relation in both directions: a read through it after a release of another name of its record, and a read of a name of the body after a release through it (rule 5f, legacy_source_record_reads.rs, may_alias::source_read_obliges, QCore.MayAlias.a_file_scope_name_obliges). An inequality test of a file-scope name is no discharge. Fluent Bit 1a9b0d532: no verdict moves.",
+   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-LOADED-POINTER",
+   "operation": "retire",
+   "why": "DISCHARGED. Every pointer a record is read through carries the obligation of its pointee's record when it has no name (a member, an element, a call's result, a computed or viewed pointer), and so does the name it is loaded through (rule 5f, legacy_source_record_reads.rs, QCore.MayAlias.a_nameless_read_of_a_released_object_is_refused, a_loaded_read_obliges). Fluent Bit 1a9b0d532: no verdict moves.",
+   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-POINTER-MEMBER-TEST",
+   "operation": "register",
+   "title": "A test of a pointer member of a released name's peer is Safe",
+   "text": "SOUNDNESS, measured, pre-existing (one part of C02-P-ALIAS-USES). `int w(struct s *p, struct s *q) { k_free(q); if (p->next) { return 1; } return 0; }` and `return p->next == 0;` are Safe, while the same reads of an integer member are Unknown: the typed rules put no obligation on that branch. legacy_source_record_reads sees the read and leaves two names of the body to the typed rules. Measured on Fluent Bit 1a9b0d532 with a prototype that relates every such read: 97 functions gain a diagnostic, 60 of them from this alone, and none leaves Safe. DISCHARGE: source_read_obliges answers true for two names of the body, with the two discharges `require` already applies.",
+   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md",
+   "recorded_by": "MAY-ALIAS-LOADED-POINTER"
+  },
+  {
+   "id": "MAY-ALIAS-RELEASED-PLACE",
+   "operation": "register",
+   "title": "A read after a release of a loaded pointer is Safe",
+   "text": "SOUNDNESS, measured, pre-existing. `int w(struct h *h, struct s *q) { k_free(h->m); return q->n; }` is Safe: legacy_transfer::released_names keeps only plain names, so a release of `h->m` is related to no read of its record. DISCHARGE: a released place has the record of its expression and is related as a loaded pointer is, measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md",
+   "recorded_by": "MAY-ALIAS-LOADED-POINTER"
+  },
+  {
+   "id": "MAY-ALIAS-REPEATED-TYPEDEF-UNREAD",
+   "operation": "register",
+   "title": "A typedef of a record declared twice before its record, and one of a record with no definition, are related to every record",
+   "text": "PRECISION, pre-existing. AggregateFacts::pointed_record answers `unread` for `typedef struct s S; typedef struct s S; struct s {…};` and for `typedef struct o O;` with no definition of `struct o`, so a pointer to either is related to every record pointer. It only adds refusals; on Fluent Bit 1a9b0d532 it relates `stderr` to librdkafka's records and OpenSSL's opaque types to each other, in functions that are Unknown already. DISCHARGE: the tag a typedef names is kept, so equal tags are one record and different tags are two.",
+   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md",
+   "recorded_by": "MAY-ALIAS-LOADED-POINTER"
+  }
+ ]
+}

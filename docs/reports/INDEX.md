@@ -1335,6 +1335,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [main-guard-removal](archive/language-and-tooling/main-guard-removal/README.md) | MAIN-GUARD-REMOVAL |
 
+| [may-alias-file-scope-and-loaded](may-alias-file-scope-and-loaded/README.md) | MAY-ALIAS-FILE-SCOPE-NAME and MAY-ALIAS-LOADED-POINTER |
+
 | [may-alias-typedef-record](may-alias-typedef-record/README.md) | MAY-ALIAS-TYPEDEF-RECORD |
 
 | [measure-contract-only-side-wiring](archive/language-and-tooling/measure-contract-only-side-wiring/README.md) | MEASURE-CONTRACT-ONLY-SIDE-WIRING |

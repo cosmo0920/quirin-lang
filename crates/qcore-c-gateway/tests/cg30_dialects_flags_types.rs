@@ -358,6 +358,18 @@ fn a_unit_too_deep_to_index_is_read_per_definition() {
         )),
         Ok((AnalysisStatus::Safe, vec![]))
     );
+    // A definition that points to a record is related to its releases (rule
+    // 5f): without the unit's declarations no record is told from another.
+    let (status, _) = row(&run(
+        &format!(
+            "{deep}struct s {{ int n; }}; struct h {{ struct s *m; }}; \
+             int subject(struct h *h) {{ struct s *q = q_alloc(); q_free(q); return h->m->n; }}"
+        ),
+        CCompilerDialect::C11,
+        Vec::new(),
+    ))
+    .expect("projected");
+    assert_eq!(status, AnalysisStatus::Unknown);
     let (status, unsupported) = row(&run(
         &format!("{deep}void subject(void) {{ _BitInt(7) x = 3; (void)x; }}"),
         CCompilerDialect::C11,

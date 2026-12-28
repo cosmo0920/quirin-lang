@@ -83,4 +83,21 @@ theorem related_vectors_hold :
 
 theorem related_vectors_count : relatedVectors.length = 9 := by decide
 
+def sourceReadVectors : List (Through × Scope × Bool) :=
+  [ (.own, .own, false)
+  , (.own, .file, true)
+  , (.file, .own, true)
+  , (.file, .file, true)
+  , (.toLoad, .own, true)
+  , (.toLoad, .file, true)
+  , (.loaded, .own, true)
+  , (.loaded, .file, true)
+  ]
+
+theorem source_read_vectors_hold :
+    sourceReadVectors.all (fun (a0, a1, expected) => sourceReadObliges a0 a1 == expected) = true := by
+  decide
+
+theorem source_read_vectors_count : sourceReadVectors.length = 8 := by decide
+
 end QCore.Vectors.MayAliasVectors

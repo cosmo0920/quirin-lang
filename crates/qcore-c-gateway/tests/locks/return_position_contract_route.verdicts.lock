@@ -3,11 +3,13 @@
     "removed_chain_control": {
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",
       "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
-      "diagnostics": [],
+      "diagnostics": [
+        "UnknownAlias { variable: \"other/item\" }"
+      ],
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "0fd1cf4c77e781e7afa3faf3565162d26b1c89f1ecb54d37da642969a3b19267",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "removed_item_chain_refused": {
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",

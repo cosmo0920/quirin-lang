@@ -572,6 +572,7 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
     zero.nodes.push(LegacyCfgNode {
         lookup: None,
         lookup_read: None,
+        source_reads: Vec::new(),
         instruction: LegacyInstruction::NoOp,
         successors: entries,
         line: 0,

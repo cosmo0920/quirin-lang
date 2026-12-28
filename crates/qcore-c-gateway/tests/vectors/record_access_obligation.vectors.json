@@ -349,6 +349,92 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Through",
+          "name": "through"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Scope",
+          "name": "peer"
+        }
+      ],
+      "lean_fn": "sourceReadObliges",
+      "lean_output_type": "Bool",
+      "name": "source_read",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "own_own",
+          "input": {
+            "peer": "own",
+            "through": "own"
+          }
+        },
+        {
+          "expected": true,
+          "id": "own_file",
+          "input": {
+            "peer": "file",
+            "through": "own"
+          }
+        },
+        {
+          "expected": true,
+          "id": "file_own",
+          "input": {
+            "peer": "own",
+            "through": "file"
+          }
+        },
+        {
+          "expected": true,
+          "id": "file_file",
+          "input": {
+            "peer": "file",
+            "through": "file"
+          }
+        },
+        {
+          "expected": true,
+          "id": "toLoad_own",
+          "input": {
+            "peer": "own",
+            "through": "toLoad"
+          }
+        },
+        {
+          "expected": true,
+          "id": "toLoad_file",
+          "input": {
+            "peer": "file",
+            "through": "toLoad"
+          }
+        },
+        {
+          "expected": true,
+          "id": "loaded_own",
+          "input": {
+            "peer": "own",
+            "through": "loaded"
+          }
+        },
+        {
+          "expected": true,
+          "id": "loaded_file",
+          "input": {
+            "peer": "file",
+            "through": "loaded"
+          }
+        }
+      ]
     }
   ]
 }

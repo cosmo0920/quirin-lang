@@ -366,7 +366,12 @@ fn a_released_peer_still_blocks_a_read_through_the_copy() {
         "int w(void *ctx, struct x_rec *q) { struct x_rec *r = ctx; if (r == 0) return 0; \
          x_record_free(q); return r->next->count; } int (*x_p)(void *, struct x_rec *) = w;",
         "Unknown",
-        &["unknown_alias:q", "unknown_alias:r/q"],
+        // `r->next` points to the record of `q` too (MAY-ALIAS-LOADED-POINTER).
+        &[
+            "unknown_alias:q",
+            "unknown_alias:r->next/q",
+            "unknown_alias:r/q",
+        ],
     );
 }
 
@@ -380,6 +385,7 @@ fn a_custody_use_of_a_copy_withholds_the_reading() {
         &[
             "unknown_alias:ctx",
             "unknown_alias:r",
+            "unknown_alias:r->next/s",
             "unknown_alias:r/s",
             "unknown_alias:s",
         ],
