@@ -1455,15 +1455,9 @@ fn scan_expr_tokens(
                 owner_types.clear();
             }
             let live = |root: &str| !state.live_concurrent_entries(root).is_empty();
-            let is_write = is_write_context(tokens, start, after);
             summary.unread_accesses.insert(UnreadAccess {
                 line: tokens[i].line,
                 field: field.to_owned(),
-                kind: if is_write {
-                    AccessKind::Write
-                } else {
-                    AccessKind::Read
-                },
                 may_be_shared: calls || roots.iter().any(|root| state.is_shared_root(root)),
                 owner_types,
                 after_spawn_before_join: roots.iter().any(|root| live(root))

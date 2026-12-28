@@ -409,35 +409,6 @@ theorem an_unread_access_keeps_unsafe (position : UnreadPosition) (shared live :
     applyUnmodeled (unreadRefuses position shared live) .Unsafe = .Unsafe := by
   cases position <;> cases shared <;> cases live <;> rfl
 
-/-- Read-only unread access to an unguarded field with zero writers across the
-analyzed units cannot data-race (`qcore_core::parallel_race::unread_read_only_field_exempt`). -/
-def unreadReadOnlyExempt (isWrite guarded hasWriter : Bool) : Bool :=
-  !isWrite && !guarded && !hasWriter
-
-theorem unread_write_never_exempt (guarded hasWriter : Bool) :
-    unreadReadOnlyExempt true guarded hasWriter = false := rfl
-
-theorem unread_guarded_never_exempt (isWrite hasWriter : Bool) :
-    unreadReadOnlyExempt isWrite true hasWriter = false := by
-  cases isWrite <;> rfl
-
-theorem unread_written_field_never_exempt (isWrite guarded : Bool) :
-    unreadReadOnlyExempt isWrite guarded true = false := by
-  cases isWrite <;> cases guarded <;> rfl
-
-theorem unread_read_only_exempt_implies_no_writer (isWrite guarded hasWriter : Bool)
-    (h : unreadReadOnlyExempt isWrite guarded hasWriter = true) :
-    isWrite = false ∧ guarded = false ∧ hasWriter = false := by
-  cases isWrite <;> cases guarded <;> cases hasWriter <;> simp_all [unreadReadOnlyExempt]
-
-theorem unread_refuses_with_read_only_preserves_unsafe
-    (position : UnreadPosition) (shared live isWrite guarded hasWriter : Bool) :
-    applyUnmodeled
-      (unreadRefuses position shared live && !unreadReadOnlyExempt isWrite guarded hasWriter)
-      .Unsafe = .Unsafe := by
-  cases position <;> cases shared <;> cases live <;>
-    cases isWrite <;> cases guarded <;> cases hasWriter <;> rfl
-
 /-! ## Detached-thread unlocked writes, global mutex re-init, and global races
 
 Mirrors `qcore_core::parallel_race::{detached_unlocked_write_unsafe,
