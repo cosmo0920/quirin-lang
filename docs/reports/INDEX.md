@@ -2135,6 +2135,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [scalar-calls-type-soundness-2](scalar-calls-type-soundness-2/README.md) | SCALAR-CALLS-TYPE-SOUNDNESS, second slice: typed errors, records, recursion |
 
+| [scalar-calls-type-soundness-3](scalar-calls-type-soundness-3/README.md) | SCALAR-CALLS-TYPE-SOUNDNESS, third slice: printing and the `io` row |
+
 | [scalar-route-exit-edge](archive/language-and-tooling/scalar-route-exit-edge/README.md) | SCALAR-ROUTE-EXIT-EDGE (wave 37, first arbiter) |
 
 | [scalar-statement-forms](archive/language-and-tooling/scalar-statement-forms/README.md) | SCALAR-STATEMENT-FORMS (round 26 E) |
