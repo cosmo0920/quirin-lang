@@ -863,57 +863,61 @@
       "diagnostics": [
         "unknown_alias:t",
         "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
-        "unsupported:publication of a tracked resource into the static-storage object `t` is outside the resource projection"
+        "unsupported:store through `*a` without an out-parameter contract",
+        "unsupported:unsupported assignment expression"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
-      "source_sha256": "401a8bab4f2a13fd2ff1cb00136344c394f970c0bbae5c11caaa0223b78d32c2",
+      "source_sha256": "d5371fba5791281cdcc9c41568bdfd0ecb0a3cbd4a2f5e609736c5ba23b892ed",
       "verdict": "Unknown"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#11": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:nested call `x_keep` inside a modeled call is outside the resource projection"
+      ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "f18a98a0d89e64478659ece75029b4bab69cc20a3d0ae92ba4a10550ff25bd90",
-      "verdict": "Safe"
+      "source_sha256": "7837c85c4473d39354bcda7fcd3200586b994d0ddff244939e21a8b9b67ab708",
+      "verdict": "Unknown"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#12": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
-        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
-      "source_sha256": "7d71cd64d6b85d6638f7465a5ce28982a301064c34f93e94d34d0f61dd2ae2b6",
+      "source_sha256": "3dd4be7b3f38804880ec12a75a960d3953bba76295b7e69bd585f5f8fc3f797a",
       "verdict": "Unknown"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#13": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
-        "unsupported:descriptor cell `argument 1 of x_again` is not decided (descriptor-cell-undecided)",
-        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+        "unknown_alias:t",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:publication of a tracked resource into the static-storage object `t` is outside the resource projection"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
-      "source_sha256": "3d8f774cf59c2d4697a6f3f2597366984305c7d8cc33ea99a7a40e345e66ca85",
+      "source_sha256": "401a8bab4f2a13fd2ff1cb00136344c394f970c0bbae5c11caaa0223b78d32c2",
       "verdict": "Unknown"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#14": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
-      "diagnostics": [
-        "unknown_alias:o",
-        "unknown_alias:t",
-        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
-      "source_sha256": "11b610a1a9cabb015a4f997e802ead22fda9f9cd609b93d4234826c8bebc9928",
-      "verdict": "Unknown"
+      "rule_citation": "10e",
+      "source_sha256": "f18a98a0d89e64478659ece75029b4bab69cc20a3d0ae92ba4a10550ff25bd90",
+      "verdict": "Safe"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#15": {
       "contracts": "declared_member",
@@ -922,19 +926,22 @@
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
-      "source_sha256": "bc9e25906ab10cd6e801e31a84ac3b22725be62a41c0dc7f899ccf1538cc5c38",
+      "source_sha256": "7d71cd64d6b85d6638f7465a5ce28982a301064c34f93e94d34d0f61dd2ae2b6",
       "verdict": "Unknown"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#16": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_again` is not decided (descriptor-cell-undecided)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
-      "source_sha256": "f5c458c50505d5aace067561f2ef9bf36d9f3292d2035ab4f18150e71fef73a3",
+      "source_sha256": "3d8f774cf59c2d4697a6f3f2597366984305c7d8cc33ea99a7a40e345e66ca85",
       "verdict": "Unknown"
     },
     "an_object_that_may_be_known_elsewhere_is_not_newborn#17": {
@@ -946,11 +953,50 @@
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
+      "rule_citation": null,
+      "source_sha256": "11b610a1a9cabb015a4f997e802ead22fda9f9cd609b93d4234826c8bebc9928",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#18": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "10e",
+      "rule_citation": null,
+      "source_sha256": "bc9e25906ab10cd6e801e31a84ac3b22725be62a41c0dc7f899ccf1538cc5c38",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#19": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "10e",
+      "rule_citation": null,
+      "source_sha256": "f5c458c50505d5aace067561f2ef9bf36d9f3292d2035ab4f18150e71fef73a3",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#20": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unknown_alias:t",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
       "source_sha256": "a39ca69ff1b1c12391d51396c2f536713899a4afff72ba1c63691d121ed9d30e",
       "verdict": "Unknown"
     },
-    "an_object_that_may_be_known_elsewhere_is_not_newborn#18": {
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#21": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
@@ -960,11 +1006,12 @@
         "unsupported:unsupported assignment expression"
       ],
       "entry": "w",
+      "input_rewritten_under": "10e",
       "rule_citation": null,
       "source_sha256": "e4c8b6feed7dcb8dfa6c7276beafea0f3d9481594ced6afd3aec4a5c8020698e",
       "verdict": "Unknown"
     },
-    "an_object_that_may_be_known_elsewhere_is_not_newborn#19": {
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#22": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
@@ -975,7 +1022,7 @@
       "source_sha256": "f78499c40467b0336dcfeb7195f1516fb41458d8cd3c88a4b640df99a8608809",
       "verdict": "Unknown"
     },
-    "an_object_that_may_be_known_elsewhere_is_not_newborn#20": {
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#23": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
@@ -986,7 +1033,45 @@
       "source_sha256": "fc5ff1dac7e2450aad37eaf29746160fa39cdc3b2eecd376995576eaf46a3e9c",
       "verdict": "Unknown"
     },
-    "an_object_that_may_be_known_elsewhere_is_not_newborn#21": {
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#24": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unknown_alias:t",
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)",
+        "unsupported:store through `*a` without an out-parameter contract",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6613ccd55ec60b0fd78053dc5dd919a99478edf3205312bce68c6bbc2b2fb45b",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#25": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)",
+        "unsupported:descriptor cell `argument 1 of x_keep` is not decided (descriptor-cell-undecided)",
+        "unsupported:nested call `x_keep` inside a modeled call is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "58f0f0527e9c7dcc10ab7d0f4164078ac806683e1bef70313aaeccdc501b08ab",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#26": {
+      "contracts": "declared_member",
+      "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b086375c393dd4344218864903889a672658826f840cbdd879224511a6ca0fb3",
+      "verdict": "Unknown"
+    },
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#27": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
@@ -999,7 +1084,7 @@
       "source_sha256": "803b6c487e891254ee31768588113c7efe4d56b042d7f297995e77183d40aa5d",
       "verdict": "Unknown"
     },
-    "an_object_that_may_be_known_elsewhere_is_not_newborn#22": {
+    "an_object_that_may_be_known_elsewhere_is_not_newborn#28": {
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [],

@@ -66,6 +66,7 @@ fn a_kept_view_of_a_counter_is_undecided() {
             "__SIZE_TYPE__ u = (__SIZE_TYPE__) t; *(int *) u = 5;",
             "struct x_hold *u = (struct x_hold *) t; u->in.other = 5;",
             "k = ((int *) t)[*(int *) t = 5];",
+            "k = q->n[(__SIZE_TYPE__) t];",
             "t->users++; *(int *) t = 0;",
         ],
         "Unknown",
@@ -308,6 +309,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 76);
+    assert_eq!(session.len(), 77);
     session.verify_or_emit(include_str!("locks/declared_member_view.verdicts.lock"));
 }

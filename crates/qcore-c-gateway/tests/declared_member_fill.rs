@@ -179,6 +179,9 @@ fn an_object_that_may_be_known_elsewhere_is_not_newborn() {
             "struct REC *t = x_new(sizeof(*t)); struct REC **a = &t; *a = o; x_fill(t, 0, sizeof(*t));",
             "struct REC *t = x_new(sizeof(*t)); if (!t) return 1; again: x_fill(t, 0, sizeof(*t)); if (k--) goto again;",
             "struct REC *t = x_new(sizeof(*t)); if (!t) return 1; while (k--) { x_fill(t, 0, sizeof(*t)); t->other = 1; }",
+            "struct REC *t; struct REC **a = &t; t = x_new(sizeof(*t)); if (!t) return 1; *a = o; x_fill(t, 0, sizeof(*t));",
+            "struct REC *t = x_new(sizeof(*t)); if (!t) return 1; x_fill(t, (x_keep(t), 0), sizeof(*t));",
+            "struct REC *t = x_new(sizeof(*t)); if (!t) return 1; again: k--; x_fill(t, 0, sizeof(*t)); if (k) goto again;",
             "static struct REC *t; t = x_new(sizeof(*t)); if (!t) return 1; x_fill(t, 0, sizeof(*t));",
             "struct REC *t = x_new(sizeof(*t)); if (!t) return 1; if (t != o && x_fill(t, 0, sizeof(*t))) k = 1;",
         ];
@@ -325,6 +328,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 96);
+    assert_eq!(session.len(), 102);
     session.verify_or_emit(include_str!("locks/declared_member_fill.verdicts.lock"));
 }
