@@ -265,4 +265,247 @@ theorem leaking_body_fails_at_second_iteration (resource : Nat) :
     replay [] (repeatTrace [.acquire resource] 2) = none := by
   simp [repeatTrace, replay, step]
 
+/-! # A count forwarded through a second call
+(card LOOP-SUMMARY-PARAMETER-FORWARDING)
+
+A function passes its own parameter to one that calls nothing. The parameter's
+type decides whether it may, never the value, because the function is emitted
+once for every value. What the two calls run is the caller with the callee's
+steps written in place. This is a model of `bounded_call::BoundedFunction::runs`,
+not a refinement of the emitted C. -/
+
+open QCore.ScalarTypes (Ty fits conversionTotal)
+
+/-- `bounded_call::forward_admitted`: the callee's parameter holds every value
+of the caller's. -/
+def forwardAdmitted (target : Option Width) (source destination : Ty) : Bool :=
+  conversionTotal target source destination
+
+private theorem range_nonempty {target : Option Width} {ty : Ty} {low high : Int}
+    (known : ty.range target = some (low, high)) : low ≤ high := by
+  cases ty <;> cases target with
+  | none => simp [Ty.range] at known <;> omega
+  | some width =>
+    cases width <;>
+      simp [Ty.range, ScalarTypes.signedRange, ScalarTypes.unsignedRange] at known <;> omega
+
+/-- An admitted forward passes on every value the caller's parameter can have. -/
+theorem forwarded_argument_is_held {target : Option Width} {source destination : Ty}
+    {argument : Int} (admitted : forwardAdmitted target source destination = true)
+    (held : fits target source argument = true) :
+    fits target destination argument = true :=
+  (ScalarTypes.convert_value (ScalarTypes.total_conversion_preserves admitted held)).2
+
+/-- Between integer types with known ranges the rule is exact: it admits a
+forward precisely when no value of the caller's parameter is lost. -/
+theorem forward_admitted_iff {target : Option Width} {source destination : Ty}
+    (integerSource : source ≠ .bool) (integerDestination : destination ≠ .bool)
+    (knownSource : (source.range target).isSome) :
+    forwardAdmitted target source destination = true ↔
+      ∀ argument, fits target source argument = true →
+        fits target destination argument = true := by
+  constructor
+  · intro admitted argument held
+    exact forwarded_argument_is_held admitted held
+  · intro every
+    obtain ⟨⟨low, high⟩, known⟩ := Option.isSome_iff_exists.mp knownSource
+    have ordered := range_nonempty known
+    have least := every low (ScalarTypes.fits_of_bounds known (by omega) ordered)
+    have greatest := every high (ScalarTypes.fits_of_bounds known ordered (by omega))
+    obtain ⟨first, last, range, below, _⟩ := ScalarTypes.fits_bounds least
+    obtain ⟨first', last', range', _, above⟩ := ScalarTypes.fits_bounds greatest
+    rw [range] at range'
+    cases range'
+    simp [forwardAdmitted, conversionTotal, known, range, integerSource,
+      integerDestination, below, above]
+
+/-- Fail-closed: one value of the caller's parameter that the callee's cannot
+hold refuses the forward, a narrowing and a change of sign alike. -/
+theorem lossy_forward_refused {target : Option Width} {source destination : Ty}
+    {argument : Int} (held : fits target source argument = true)
+    (lost : fits target destination argument = false) :
+    forwardAdmitted target source destination = false := by
+  cases decision : forwardAdmitted target source destination with
+  | false => rfl
+  | true =>
+    rw [forwarded_argument_is_held decision held] at lost
+    contradiction
+
+/-- Fail-closed: with no recorded target neither `isize` nor `usize` is
+forwarded, or forwarded to. -/
+theorem unrecorded_target_forwards_nothing (other : Ty) :
+    forwardAdmitted none .isize other = false ∧
+      forwardAdmitted none .usize other = false ∧
+      forwardAdmitted none other .isize = false ∧
+      forwardAdmitted none other .usize = false := by
+  cases other <;> decide
+
+/-- Why a lossy forward is refused and not converted: C's conversion of 256 to
+`uint8_t` is 0, and the loop would run no iteration instead of 256. -/
+theorem wrapped_forward_changes_the_count :
+    iterations (256 % 256) ≠ iterations 256 := by decide
+
+/-- The composed count: an argument the outer call admits runs the inner loop
+`iterations argument` times, without overflow in the callee's type, inside the
+summary the callee was admitted with. -/
+theorem forwarded_count_is_covered {target : Option Width} {source destination : Ty}
+    {argument low : Int} {maximum : Nat} {cls : ParameterClass} {body : LoopBody}
+    {summary : LoopSummary}
+    (held : fits target source argument = true)
+    (admitted : forwardAdmitted target source destination = true)
+    (range : destination.range target = some (low, (maximum : Int)))
+    (known : cls.maximum = some maximum)
+    (accepted : summarizeSource body (.parameter cls) = some summary) :
+    runStrict maximum argument (iterations argument + 1) 0 =
+        .done (iterations argument) ∧
+      iterations argument * body.total ≤ summary.total := by
+  obtain ⟨_, _, same, _, above⟩ :=
+    ScalarTypes.fits_bounds (forwarded_argument_is_held admitted held)
+  rw [range] at same
+  cases same
+  refine ⟨emitted_loop_runs_exact_count _ _ above, ?_⟩
+  exact source_maximum_covers_every_count accepted known (by unfold iterations; omega)
+
+/-! The composed trace. -/
+
+/-- A loop bound or a passed argument: the function's own parameter, or a
+value. -/
+inductive Bound where
+  | parameter (index : Nat)
+  | value (number : Int)
+  deriving DecidableEq, Repr
+
+def Bound.eval (arguments : List Int) : Bound → Int
+  | .parameter index => arguments.getD index 0
+  | .value number => number
+
+/-- A step of a function that calls nothing. -/
+inductive Step where
+  | event (event : CustodyEvent)
+  | loop (bound : Bound) (body : List CustodyEvent)
+  deriving DecidableEq, Repr
+
+/-- The events a step performs and how often it repeats them. -/
+def Step.run (arguments : List Int) : Step → List CustodyEvent × Nat
+  | .event custody => ([custody], 1)
+  | .loop bound body => (body, iterations (bound.eval arguments))
+
+/-- A step of a function that forwards. -/
+inductive CallerStep where
+  | own (step : Step)
+  | call (callee : List Step) (passed : List Bound)
+  deriving Repr
+
+/-- `bounded_call::BoundedFunction::runs`: the callee runs at the values of the
+arguments it is passed. -/
+def callerRuns (arguments : List Int) : List CallerStep → List (List CustodyEvent × Nat)
+  | [] => []
+  | .own step :: rest => step.run arguments :: callerRuns arguments rest
+  | .call callee passed :: rest =>
+    callee.map (Step.run (passed.map (Bound.eval arguments))) ++ callerRuns arguments rest
+
+/-- The callee's bound in the caller's terms. -/
+def Bound.substitute (passed : List Bound) : Bound → Bound
+  | .parameter index => passed.getD index (.value 0)
+  | .value number => .value number
+
+def Step.substitute (passed : List Bound) : Step → Step
+  | .event custody => .event custody
+  | .loop bound body => .loop (bound.substitute passed) body
+
+/-- The caller with each callee's steps written in place of its call. -/
+def inline : List CallerStep → List Step
+  | [] => []
+  | .own step :: rest => step :: inline rest
+  | .call callee passed :: rest => callee.map (Step.substitute passed) ++ inline rest
+
+theorem substitute_eval (arguments : List Int) (passed : List Bound) (bound : Bound) :
+    (bound.substitute passed).eval arguments =
+      bound.eval (passed.map (Bound.eval arguments)) := by
+  cases bound with
+  | value number => rfl
+  | parameter index =>
+    simp only [Bound.substitute, Bound.eval, List.getD_eq_getElem?_getD, List.getElem?_map]
+    cases passed[index]? <;> rfl
+
+/-- Two calls run what one function with the callee's steps in place runs, at
+every argument: the events, their order and every count. The reference trace, the
+identities and the gates of `BoundedCall::new` are functions of these runs. -/
+theorem forwarded_call_is_inlined (arguments : List Int) :
+    ∀ steps, callerRuns arguments steps = (inline steps).map (Step.run arguments)
+  | [] => rfl
+  | .own step :: rest => by
+    simp [callerRuns, inline, forwarded_call_is_inlined arguments rest]
+  | .call callee passed :: rest => by
+    rw [callerRuns, inline, List.map_append, List.map_map,
+      forwarded_call_is_inlined arguments rest]
+    congr 1
+    apply List.map_congr_left
+    intro step _
+    cases step with
+    | event event => rfl
+    | loop bound body =>
+      simp only [Step.run, Step.substitute, Function.comp, substitute_eval]
+
+/-- The custody events of a call, literals as written. -/
+def runsTrace : List (List CustodyEvent × Nat) → List CustodyEvent
+  | [] => []
+  | (body, count) :: rest => repeatTrace body count ++ runsTrace rest
+
+/-- A function that calls `helper(m)` around its own events, where `helper` is
+one loop over its parameter. -/
+def forwardingCaller (before after body : List CustodyEvent) : List CallerStep :=
+  before.map (.own ∘ .event) ++
+    .call [.loop (.parameter 0) body] [.parameter 0] :: after.map (.own ∘ .event)
+
+private theorem own_events_trace (arguments : List Int) (rest : List CallerStep) :
+    ∀ events : List CustodyEvent,
+      runsTrace (callerRuns arguments (events.map (.own ∘ .event) ++ rest)) =
+        events ++ runsTrace (callerRuns arguments rest)
+  | [] => rfl
+  | event :: events => by
+    have next := own_events_trace arguments rest events
+    simp only [List.map_cons, List.cons_append, Function.comp, callerRuns, Step.run,
+      runsTrace, repeatTrace, List.append_nil, List.nil_append] at next ⊢
+    rw [next]
+
+/-- The composed trace: the caller's events around the callee's body, repeated
+as often as the outer argument says. -/
+theorem forwarded_trace (before after body : List CustodyEvent) (argument : Int) :
+    runsTrace (callerRuns [argument] (forwardingCaller before after body)) =
+      before ++ (repeatTrace body (iterations argument) ++ after) := by
+  have tail := own_events_trace [argument] [] after
+  simp only [List.append_nil, callerRuns, runsTrace] at tail
+  rw [forwardingCaller, own_events_trace]
+  simp [callerRuns, Step.run, Bound.eval, runsTrace, tail]
+
+/-- Custody through both calls: when one iteration leaves what the caller holds,
+the caller ends as it would around no iteration, at every argument. -/
+theorem forwarded_call_preserves_custody {before after body : List CustodyEvent}
+    {live held last : List Nat} (argument : Int)
+    (starts : replay live before = some held) (identity : replay held body = some held)
+    (ends : replay held after = some last) :
+    replay live (runsTrace (callerRuns [argument] (forwardingCaller before after body))) =
+      some last := by
+  rw [forwarded_trace, replay_append, starts]
+  simp only [Option.bind_some]
+  rw [replay_append, every_count_preserves_custody identity]
+  exact ends
+
+/-- The count the vectors bind: how often `helper`'s loop runs in
+`forward(argument)`, or `-1` when the argument or the forward is refused. -/
+def forwardedCount (source destination : Ty) (argument : Int) : Int :=
+  if fits none source argument && forwardAdmitted none source destination then
+    match callerRuns [argument] (forwardingCaller [] [] []) with
+    | [(_, count)] => count
+    | _ => -1
+  else -1
+
+/-- What the vectors bind is the outer argument's own count. -/
+theorem forwardedCount_eq {source destination : Ty} {argument : Int}
+    (held : fits none source argument = true)
+    (admitted : forwardAdmitted none source destination = true) :
+    forwardedCount source destination argument = iterations argument := by
+  simp [forwardedCount, held, admitted, forwardingCaller, callerRuns, Step.run, Bound.eval]
+
 end QCore.SourceLoopEmission

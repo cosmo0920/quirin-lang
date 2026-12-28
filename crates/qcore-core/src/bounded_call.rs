@@ -56,6 +56,17 @@
 //!
 //! [`BoundedCall::new`] refuses a call that would wrap or that would acquire
 //! one identity twice.
+//!
+//! # A call that forwards its caller's parameter
+//!
+//! A function may pass its own parameter on to one that calls nothing
+//! ([`BoundedStep::Call`], card `LOOP-SUMMARY-PARAMETER-FORWARDING`), when the
+//! callee's parameter holds every value of the caller's
+//! ([`forward_admitted`]). The count is then the argument the outer call was
+//! given, and the call means the caller with its callee's steps written in
+//! place (`QCore.SourceLoopEmission.forwarded_call_is_inlined`): one epoch
+//! serves both functions, and the events, the identities and the collision gate
+//! are those of the inlined steps. A longer chain is refused.
 
 use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
@@ -67,7 +78,7 @@ use crate::cfg::{TraceEvent, is_c_identifier};
 use crate::iteration_identity::{
     ITERATION_IDENTITY_STRIDE, IdentityRefusal, call_identity, identity_epochs,
 };
-use crate::scalar_types::{RecordedTarget, ScalarType, c_literal, c_type};
+use crate::scalar_types::{RecordedTarget, ScalarType, c_literal, c_type, conversion_is_total};
 
 /// The most trace events one call may publish: the reference observation is
 /// exact, so a longer one is refused rather than truncated. It admits
@@ -83,6 +94,13 @@ pub enum BoundedEvent {
 }
 
 impl BoundedEvent {
+    fn acquired(self) -> Option<ResourceId> {
+        match self {
+            Self::Acquire(site) => Some(site),
+            Self::Release(_) => None,
+        }
+    }
+
     /// The event as iteration `iteration` of a call at `epoch` performs it.
     fn trace(self, epoch: u64, iteration: u64) -> TraceEvent {
         let identity = |site| {
@@ -104,6 +122,19 @@ pub enum BoundedStep {
         parameter: usize,
         body: Vec<BoundedEvent>,
     },
+    /// `FUNCTION(ARGUMENT, …);`, where the function calls nothing itself.
+    Call {
+        function: Arc<BoundedFunction>,
+        arguments: Vec<ForwardedArgument>,
+    },
+}
+
+/// What a function passes to one it calls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForwardedArgument {
+    /// The caller's own parameter at this position.
+    Parameter(usize),
+    Value(i128),
 }
 
 /// Why a function or a call has no emitted form.
@@ -115,7 +146,7 @@ pub enum BoundedCallRefusal {
     ParameterType(ScalarType),
     /// No loop is bounded by a parameter.
     NoBoundedLoop,
-    /// A loop names a parameter the function does not have.
+    /// A loop or a call names a parameter the function does not have.
     UnknownParameter(usize),
     /// One identity has two acquisition sites.
     DuplicateIdentity(ResourceId),
@@ -135,6 +166,14 @@ pub enum BoundedCallRefusal {
         value: i128,
         ty: ScalarType,
     },
+    /// A forwarded parameter has values the callee's cannot hold.
+    ForwardNarrows {
+        position: usize,
+        from: ScalarType,
+        to: ScalarType,
+    },
+    /// The callee of a forwarding call calls a function itself.
+    ForwardChain(String),
     TooManyEvents,
     /// An acquisition of the call has no identity of its own.
     Identity(IdentityRefusal),
@@ -158,6 +197,16 @@ impl fmt::Display for BoundedCallRefusal {
                 "argument {} is {value}, which a `{ty}` parameter cannot hold; it is refused \
                  rather than wrapped or truncated",
                 position + 1
+            ),
+            Self::ForwardNarrows { position, from, to } => write!(
+                f,
+                "argument {} forwards a `{from}` parameter, and a `{to}` parameter does not hold \
+                 every `{from}`; no argument is converted",
+                position + 1
+            ),
+            Self::ForwardChain(callee) => write!(
+                f,
+                "`{callee}` calls a function itself, and a parameter is forwarded once only"
             ),
             Self::TooManyEvents => write!(
                 f,
@@ -193,7 +242,60 @@ pub fn argument_admitted(ty: ScalarType, value: i128, target: Option<&RecordedTa
     ty.is_integer() && ty.contains(value, target)
 }
 
-/// A function of straight-line custody events and parameter-bounded loops.
+/// Whether a caller's parameter of type `from` may be passed to a parameter of
+/// type `to`: every value of `from` is a value of `to`, so the count is the one
+/// the caller was given. `QCore.SourceLoopEmission.forwardAdmitted`.
+#[must_use]
+pub fn forward_admitted(from: ScalarType, to: ScalarType, target: Option<&RecordedTarget>) -> bool {
+    from.is_integer() && to.is_integer() && conversion_is_total(from, to, target) == Ok(true)
+}
+
+/// Whether a function with `parameters` may call `function` with `arguments`.
+pub fn check_forward(
+    parameters: &[ScalarType],
+    function: &BoundedFunction,
+    arguments: &[ForwardedArgument],
+    target: Option<&RecordedTarget>,
+) -> Result<(), BoundedCallRefusal> {
+    if function.forwarded().next().is_some() {
+        return Err(BoundedCallRefusal::ForwardChain(function.name.clone()));
+    }
+    if function.parameters.len() != arguments.len() {
+        return Err(BoundedCallRefusal::ArgumentCount {
+            expected: function.parameters.len(),
+            actual: arguments.len(),
+        });
+    }
+    for (position, (to, argument)) in function.parameters.iter().zip(arguments).enumerate() {
+        match argument {
+            ForwardedArgument::Parameter(index) => {
+                let from = parameters
+                    .get(*index)
+                    .ok_or(BoundedCallRefusal::UnknownParameter(*index))?;
+                if !forward_admitted(*from, *to, target) {
+                    return Err(BoundedCallRefusal::ForwardNarrows {
+                        position,
+                        from: *from,
+                        to: *to,
+                    });
+                }
+            }
+            ForwardedArgument::Value(value) => {
+                if !argument_admitted(*to, *value, function.target()) {
+                    return Err(BoundedCallRefusal::ArgumentOutOfRange {
+                        position,
+                        value: *value,
+                        ty: *to,
+                    });
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A function of straight-line custody events, parameter-bounded loops and
+/// calls that forward its parameters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BoundedFunction {
     name: String,
@@ -202,8 +304,10 @@ pub struct BoundedFunction {
     /// acquired.
     error: Option<String>,
     steps: Vec<BoundedStep>,
-    /// Every identity, in acquisition-site order.
+    /// The function's own identities, in acquisition-site order.
     resources: Vec<ResourceId>,
+    /// Those and its callees', in the order the call runs them.
+    sites: Vec<ResourceId>,
     /// The recorded target; present exactly when a parameter is `isize` or
     /// `usize`.
     target: Option<RecordedTarget>,
@@ -225,11 +329,15 @@ impl BoundedFunction {
             return Err(BoundedCallRefusal::ParameterType(*ty));
         }
         let mut resources = Vec::new();
+        let mut sites = Vec::new();
         let mut live = BTreeSet::new();
         let mut bounded = false;
         for step in &steps {
             match step {
-                BoundedStep::Event(event) => apply(*event, &mut live, &mut resources)?,
+                BoundedStep::Event(event) => {
+                    apply(*event, &mut live, &mut sites)?;
+                    resources.extend(event.acquired());
+                }
                 BoundedStep::Loop { parameter, body } => {
                     bounded = true;
                     if *parameter >= parameters.len() {
@@ -245,10 +353,28 @@ impl BoundedFunction {
                         {
                             return Err(BoundedCallRefusal::BodyReleasesOuter(*resource));
                         }
-                        apply(*event, &mut own, &mut resources)?;
+                        apply(*event, &mut own, &mut sites)?;
+                        resources.extend(event.acquired());
                     }
                     if !own.is_empty() {
                         return Err(BoundedCallRefusal::LiveAtEnd(own.into_iter().collect()));
+                    }
+                }
+                // The callee was built, so it leaves the ledger it found.
+                BoundedStep::Call {
+                    function,
+                    arguments,
+                } => {
+                    bounded = true;
+                    check_forward(&parameters, function, arguments, target)?;
+                    if function.error.is_some() && function.error != error {
+                        return Err(BoundedCallRefusal::ErrorMismatch);
+                    }
+                    for site in &function.sites {
+                        if sites.contains(site) {
+                            return Err(BoundedCallRefusal::DuplicateIdentity(*site));
+                        }
+                        sites.push(*site);
                     }
                 }
             }
@@ -259,7 +385,7 @@ impl BoundedFunction {
         if !live.is_empty() {
             return Err(BoundedCallRefusal::LiveAtEnd(live.into_iter().collect()));
         }
-        if error.is_some() == resources.is_empty() {
+        if error.is_some() == sites.is_empty() {
             return Err(BoundedCallRefusal::ErrorMismatch);
         }
         let target = target
@@ -271,6 +397,7 @@ impl BoundedFunction {
             error,
             steps,
             resources,
+            sites,
             target,
         })
     }
@@ -290,9 +417,46 @@ impl BoundedFunction {
         self.error.as_deref()
     }
 
+    /// Every identity the function writes, its callees' included.
     #[must_use]
-    pub fn resources(&self) -> &[ResourceId] {
-        &self.resources
+    pub fn sites(&self) -> &[ResourceId] {
+        &self.sites
+    }
+
+    /// The functions this one calls.
+    pub fn forwarded(&self) -> impl Iterator<Item = &BoundedFunction> {
+        self.steps.iter().filter_map(|step| match step {
+            BoundedStep::Call { function, .. } => Some(function.as_ref()),
+            _ => None,
+        })
+    }
+
+    /// What the function performs at `arguments`, callees in place: each run of
+    /// events with how many times it repeats.
+    fn runs(&self, arguments: &[i128]) -> Vec<(&[BoundedEvent], u64)> {
+        let mut runs = Vec::new();
+        for step in &self.steps {
+            match step {
+                BoundedStep::Event(event) => runs.push((std::slice::from_ref(event), 1)),
+                BoundedStep::Loop { parameter, body } => {
+                    runs.push((body.as_slice(), iterations(arguments[*parameter])));
+                }
+                BoundedStep::Call {
+                    function,
+                    arguments: passed,
+                } => {
+                    let values = passed
+                        .iter()
+                        .map(|argument| match argument {
+                            ForwardedArgument::Parameter(index) => arguments[*index],
+                            ForwardedArgument::Value(value) => *value,
+                        })
+                        .collect::<Vec<_>>();
+                    runs.extend(function.runs(&values));
+                }
+            }
+        }
+        runs
     }
 
     /// The recorded target the function's parameter ranges depend on.
@@ -301,20 +465,29 @@ impl BoundedFunction {
         self.target.as_ref()
     }
 
-    /// Whether a parameter-bounded loop acquires, so that the function's
-    /// identities depend on its counter.
+    /// Whether a parameter-bounded loop acquires, a callee's included, so that
+    /// the function's identities depend on its counter.
     pub(crate) fn acquires_in_loop(&self) -> bool {
         self.steps.iter().any(|step| match step {
             BoundedStep::Event(_) => false,
             BoundedStep::Loop { body, .. } => !body.is_empty(),
+            BoundedStep::Call { function, .. } => function.acquires_in_loop(),
         })
     }
 
     /// The function's C11 definition. It returns `QERR_NONE`, or the tag of
     /// its one error after releasing everything it holds; `error_tag` spells
-    /// that enumerator. With `epochs` it takes the call's first identity epoch
-    /// and computes each identity; without, every identity is its literal.
-    pub(crate) fn emit(&self, epochs: bool, error_tag: Option<&str>, output: &mut String) {
+    /// that enumerator. A function named in `epochs` takes the call's first
+    /// identity epoch and computes each identity; for any other, every identity
+    /// is its literal.
+    pub(crate) fn emit(
+        &self,
+        epochs: &BTreeSet<&str>,
+        error_tag: Option<&str>,
+        output: &mut String,
+    ) {
+        let computed = epochs;
+        let epochs = computed.contains(self.name());
         let parameters = epochs
             .then(|| "uint64_t q_epoch".to_owned())
             .into_iter()
@@ -361,6 +534,36 @@ impl BoundedFunction {
                         emit_event(*event, epochs.then_some(epoch.as_str()), "        ", output);
                     }
                     writeln!(output, "    }}").unwrap();
+                }
+                BoundedStep::Call {
+                    function,
+                    arguments,
+                } => {
+                    // The callee's identities begin at this call's own epoch.
+                    let passed =
+                        computed
+                            .contains(function.name())
+                            .then(|| "q_epoch".to_owned())
+                            .into_iter()
+                            .chain(function.parameters.iter().zip(arguments).map(
+                                |(ty, argument)| match argument {
+                                    // `forward_admitted`: the cast keeps the value.
+                                    ForwardedArgument::Parameter(index) => {
+                                        format!("({})q_arg_{index}", c_type(*ty))
+                                    }
+                                    ForwardedArgument::Value(value) => c_literal(*ty, *value),
+                                },
+                            ))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                    let call = format!("qcore_fn_{}({passed})", function.name);
+                    if function.error.is_some() {
+                        writeln!(output, "    if ({call} != QERR_NONE) {{").unwrap();
+                        writeln!(output, "        goto q_failed;").unwrap();
+                        writeln!(output, "    }}").unwrap();
+                    } else {
+                        writeln!(output, "    (void){call};").unwrap();
+                    }
                 }
             }
         }
@@ -509,21 +712,16 @@ impl BoundedCall {
 
     /// Every acquisition site, with how many times the call runs it.
     fn acquisition_counts(&self) -> Vec<(ResourceId, u64)> {
-        let site = |event: &BoundedEvent| match event {
-            BoundedEvent::Acquire(site) => Some(*site),
-            BoundedEvent::Release(_) => None,
-        };
-        let mut counts = Vec::new();
-        for step in &self.function.steps {
-            match step {
-                BoundedStep::Event(event) => counts.extend(site(event).map(|site| (site, 1))),
-                BoundedStep::Loop { parameter, body } => {
-                    let count = iterations(self.arguments[*parameter]);
-                    counts.extend(body.iter().filter_map(site).map(|site| (site, count)));
-                }
-            }
-        }
-        counts
+        self.function
+            .runs(&self.arguments)
+            .into_iter()
+            .flat_map(|(events, count)| {
+                events
+                    .iter()
+                    .filter_map(|event| event.acquired())
+                    .map(move |site| (site, count))
+            })
+            .collect()
     }
 
     /// The epochs the call's identities use. The next call starts at the end.
@@ -538,7 +736,7 @@ impl BoundedCall {
     pub fn shared_identity(&self, identities: &BTreeSet<ResourceId>) -> Option<ResourceId> {
         if let Some(site) = self
             .function
-            .resources
+            .sites
             .iter()
             .find(|site| identities.contains(site))
         {
@@ -570,35 +768,29 @@ impl BoundedCall {
     /// How many custody events the call performs, saturating.
     #[must_use]
     pub fn event_count(&self) -> u64 {
-        self.function.steps.iter().fold(0, |total, step| {
-            total.saturating_add(match step {
-                BoundedStep::Event(_) => 1,
-                BoundedStep::Loop { parameter, body } => {
-                    iterations(self.arguments[*parameter]).saturating_mul(body.len() as u64)
-                }
+        self.function
+            .runs(&self.arguments)
+            .into_iter()
+            .fold(0, |total, (events, count)| {
+                total.saturating_add(count.saturating_mul(events.len() as u64))
             })
-        })
     }
 
     /// The call's exact reference trace, at most [`MAX_CALL_EVENTS`] long.
     #[must_use]
     pub fn trace(&self) -> Vec<TraceEvent> {
         let mut trace = Vec::new();
-        for step in &self.function.steps {
-            match step {
-                BoundedStep::Event(event) => {
-                    trace.push(event.trace(self.epochs.start, 0));
-                }
-                // An empty body has nothing to repeat, whatever the count.
-                BoundedStep::Loop { body, .. } if body.is_empty() => {}
-                BoundedStep::Loop { parameter, body } => {
-                    for iteration in 0..iterations(self.arguments[*parameter]) {
-                        trace.extend(
-                            body.iter()
-                                .map(|event| event.trace(self.epochs.start, iteration)),
-                        );
-                    }
-                }
+        for (events, count) in self.function.runs(&self.arguments) {
+            // An empty body has nothing to repeat, whatever the count.
+            if events.is_empty() {
+                continue;
+            }
+            for iteration in 0..count {
+                trace.extend(
+                    events
+                        .iter()
+                        .map(|event| event.trace(self.epochs.start, iteration)),
+                );
             }
         }
         trace

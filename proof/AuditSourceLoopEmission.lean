@@ -42,6 +42,21 @@ import QCore.Vectors.SourceLoopEmissionVectors
 #print axioms QCore.SourceLoopEmission.every_count_preserves_custody
 #print axioms QCore.SourceLoopEmission.leaking_body_fails_at_second_iteration
 
+-- A count forwarded through a second call (card
+-- LOOP-SUMMARY-PARAMETER-FORWARDING): the type rule, the composed count and the
+-- composed trace.
+#print axioms QCore.SourceLoopEmission.forwarded_argument_is_held
+#print axioms QCore.SourceLoopEmission.forward_admitted_iff
+#print axioms QCore.SourceLoopEmission.lossy_forward_refused
+#print axioms QCore.SourceLoopEmission.unrecorded_target_forwards_nothing
+#print axioms QCore.SourceLoopEmission.wrapped_forward_changes_the_count
+#print axioms QCore.SourceLoopEmission.forwarded_count_is_covered
+#print axioms QCore.SourceLoopEmission.substitute_eval
+#print axioms QCore.SourceLoopEmission.forwarded_call_is_inlined
+#print axioms QCore.SourceLoopEmission.forwarded_trace
+#print axioms QCore.SourceLoopEmission.forwarded_call_preserves_custody
+#print axioms QCore.SourceLoopEmission.forwardedCount_eq
+
 -- The Rust binding (`source_loop_emission.vectors.json`).
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_hold
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_count
@@ -49,3 +64,9 @@ import QCore.Vectors.SourceLoopEmissionVectors
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.target_argument_admitted_vectors_count
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.iterations_vectors_hold
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.iterations_vectors_count
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.forward_admitted_vectors_hold
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.forward_admitted_vectors_count
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.target_forward_admitted_vectors_hold
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.target_forward_admitted_vectors_count
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.forwarded_count_vectors_hold
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.forwarded_count_vectors_count
