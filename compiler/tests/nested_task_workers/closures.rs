@@ -377,10 +377,16 @@ fn a_nested_workers_closures_emit_what_their_hand_written_twins_do() {
         assert!(closures.c_source.is_some(), "{name}");
         assert_eq!(closures.c_source, twin.c_source, "{name}: emitted C");
         for script in [&[][..], program.refused] {
+            let run = render_task_observation(&reference(&closures, script.to_vec()));
             assert_eq!(
-                render_task_observation(&reference(&closures, script.to_vec())),
+                run,
                 render_task_observation(&reference(&twin, script.to_vec())),
                 "{name}: reference run"
+            );
+            assert_eq!(
+                run.matches("QCORE_BUFFER_ALLOC ").count(),
+                program.buffers,
+                "{name}: Buffers allocated"
             );
         }
     }
