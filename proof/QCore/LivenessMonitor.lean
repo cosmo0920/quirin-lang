@@ -18,10 +18,13 @@ import QCore.GenerationLiveness
 `QCore.GenerationLiveness.decideFacts`, and the authority-phase program that
 `qcore_core::generation_liveness::lower_facts` hands to the event checker.
 
+Neither covers a generation moved into a worker: `Mon` refuses `move`,
+`workerWrite` and `moveBack`, and the equivalences ask for a `Plain` list.
+
 `decideFacts` decides a whole fact list: the checker's starting authority is
 read from every lend in it, later ones included. `Mon` decides the same lists
 one fact at a time, from the facts before it only.
-`monitored_iff_admitted` says the two agree on every list.
+`monitored_iff_admitted` says the two agree on every plain list.
 
 `program` is the Lean twin of the Rust lowering, phases included: a write after
 a lend, or a lend after a write, ends the generation's current phase with the
@@ -58,6 +61,13 @@ def Mon.guard (d : Mon) : Fact → Bool
   | .write g => decide (g ∉ d.dead) && d.back g
   | .join c => decide (c ∈ d.scan.spawned ∧ c ∉ d.scan.joined)
   | .destroy t g => decide (t = 0 ∧ g ∉ d.dead) && d.back g
+  | .move _ _ | .workerWrite _ _ | .moveBack _ _ => false
+
+/-- No generation is moved into a worker. The monitor takes no other list. -/
+def Plain (facts : List Fact) : Prop :=
+  ∀ f ∈ facts, match f with
+    | .move _ _ | .workerWrite _ _ | .moveBack _ _ => False
+    | _ => True
 
 def bury (dead : List Nat) : Fact → List Nat
   | .destroy _ g => g :: dead
@@ -114,6 +124,7 @@ structure Rel (facts : List Fact) (d : Mon) (m : Machine) : Prop where
   dead : m.life.destroyedResources = d.dead
   guards : m.life.guardHolders = []
   holders : m.life.permissionHolders = holders facts
+  idle : m.returning = none
   custody : ∀ g t, (g, t) ∈ m.life.custody ↔ (g, t) ∈ custody facts ∧ g ∉ d.dead
   lent : m.lent = d.scan.lent
   readers : ∀ r ∈ m.readers, r.2 = 0 ∨ r ∈ d.scan.lent
@@ -135,16 +146,13 @@ theorem mem_custody {facts : List Fact} {g t : Nat} :
     exact ⟨_, member, rfl⟩
 
 theorem mem_holders {facts : List Fact} {g t : Nat} :
-    (g, t) ∈ holders facts ↔ (t = 0 ∧ .create g ∈ facts) ∨ .lend t g ∈ facts := by
+    (g, t) ∈ holders facts ↔ .lend t g ∈ facts := by
   simp only [holders, List.mem_filterMap]
   constructor
   · rintro ⟨f, member, holds⟩
     cases f <;> simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at holds
-    · obtain ⟨rfl, rfl⟩ := holds; exact .inl ⟨rfl, member⟩
-    · obtain ⟨rfl, rfl⟩ := holds; exact .inr member
-  · rintro (⟨rfl, member⟩ | member)
-    · exact ⟨_, member, rfl⟩
-    · exact ⟨_, member, rfl⟩
+    obtain ⟨rfl, rfl⟩ := holds; exact member
+  · exact fun member => ⟨_, member, rfl⟩
 
 theorem back_iff {d : Mon} {g : Nat} :
     d.back g = true ↔ ∀ b, (g, b) ∈ d.scan.lent → b ∈ d.scan.joined := by
@@ -164,83 +172,29 @@ private theorem rel_step {facts : List Fact} {d d' : Mon} {m m' : Machine} {f : 
     (rel : Rel facts d m) (here : f ∈ facts) (monitor : d.step f = some d')
     (checker : step m f = some m') : Rel facts d' m' := by
   obtain ⟨scanned, guarded, buried⟩ := step_parts monitor
-  obtain ⟨known, terminal, parents, dead, guards, holds, cust, lent, readers, root, joined,
+  obtain ⟨known, terminal, parents, dead, guards, holds, idle, cust, lent, readers, root, joined,
     created, lends, spawned⟩ := rel
-  cases f <;> simp only [scanStep] at scanned <;> simp only [bury] at buried
+  obtain ⟨_, life, rfl, taken⟩ := step_shape checker
+  clear checker monitor
+  cases f <;> simp only [scanStep] at scanned <;> simp only [bury] at buried <;>
+    simp only [Mon.guard, Bool.false_eq_true, decide_eq_true_eq] at guarded <;>
+    simp only [Machine.event, reduceCtorEq, Option.some.injEq, false_and, false_or,
+      exists_eq_left', true_and, or_false, exists_false] at taken
   case create g =>
-    split at scanned
-    · cases scanned
-    · cases checker
-      have same := (Except.ok.inj scanned).symm
-      constructor <;> simp_all <;> grind
-  case spawn c =>
-    have same := (Except.ok.inj scanned).symm
-    simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true] at checker
-    simp only [Mon.guard, decide_eq_true_eq] at guarded
-    split at checker
-    · cases checker
-      constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-    · cases checker
-  case join c =>
-    have same := (Except.ok.inj scanned).symm
-    simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true] at checker
-    simp only [Mon.guard, decide_eq_true_eq] at guarded
-    split at checker
-    · cases checker
-      constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-    · cases checker
-  case lend b g =>
-    split at scanned
-    · cases scanned
-    · split at scanned
-      · have same := (Except.ok.inj scanned).symm
-        simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true] at checker
-        split at checker
-        · cases checker
-          constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-        · cases checker
-      · cases scanned
-  case access t g =>
+    subst taken
     split at scanned
     · cases scanned
     · have same := (Except.ok.inj scanned).symm
-      simp only [Mon.guard, decide_eq_true_eq] at guarded
-      simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true] at checker
-      split at checker
-      · cases checker
-        constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-      · cases checker
-  case write g =>
-    split at scanned
-    · cases scanned
-    · have same := (Except.ok.inj scanned).symm
-      simp only [step, Machine.event, Lifetime.step] at checker
-      split at checker
-      · split at checker
-        · cases checker
-          constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-        · cases checker
-      · cases checker
-  case giveBack b g =>
-    split at scanned
-    · cases scanned
-    · split at scanned
-      · have same := (Except.ok.inj scanned).symm
-        simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true] at checker
-        split at checker
-        · cases checker
-          constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-        · cases checker
-      · cases scanned
-  case destroy t g =>
-    split at scanned
-    · cases scanned
-    · have same := (Except.ok.inj scanned).symm
-      simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true] at checker
-      split at checker
-      · cases checker
-        constructor <;> simp_all [Machine.read, Machine.lend] <;> grind
-      · cases checker
+      constructor <;> simp_all [Machine.next, Machine.read, Machine.lend, Fact.returns] <;> grind
+  all_goals simp only [Lifetime.step] at taken
+  all_goals split at taken
+  all_goals first | contradiction | skip
+  all_goals cases Option.some.inj taken
+  all_goals repeat' split at scanned
+  all_goals first | contradiction | skip
+  all_goals have same := (Except.ok.inj scanned).symm
+  all_goals constructor <;>
+    simp_all [Machine.next, Machine.read, Machine.lend, Fact.returns] <;> grind
 
 /-- A fact the monitor takes is one the checker takes. `later` is the only
 place where the rest of the list matters: a destroyed generation is lent no
@@ -264,22 +218,39 @@ private theorem checker_follows {facts : List Fact} {d d' : Mon} {m : Machine} {
       · exact .inr (.inl h)
       · exact .inr (.inr (back_iff.mp back _ h))
     · exact .inl same
-  cases f <;> simp only [Mon.guard, decide_eq_true_eq, Bool.and_eq_true] at guarded
-  case create g => exact ⟨m, rfl⟩
+  have made {g : Nat} (used : f.uses = some g) : g ∈ d.scan.created := by
+    cases f <;> simp only [Fact.uses, Option.some.injEq, reduceCtorEq] at used
+    all_goals subst used
+    all_goals simp only [scanStep] at scanned
+    all_goals split at scanned
+    all_goals first | contradiction | (rename_i h; exact Decidable.not_not.mp h)
+  -- The root has custody of every generation that exists.
+  have keeps {g : Nat} (used : f.uses = some g) (alive : g ∉ d.dead) : (g, 0) ∈ m.life.custody :=
+    (rel.custody g 0).mpr ⟨mem_custody.mpr ⟨rfl, rel.created g (made used)⟩, alive⟩
+  cases f <;> simp only [Mon.guard, Bool.false_eq_true, decide_eq_true_eq, Bool.and_eq_true]
+    at guarded
+  case create g => simp [step, Machine.event, Machine.permits, rel.idle]
   case spawn c =>
     have fresh : c ∉ m.life.knownTasks := by simpa [rel.known, guarded.2] using guarded.1
-    simp [step, Machine.event, Machine.permits, Lifetime.step, active, fresh]
+    simp [step, Machine.event, Machine.permits, Lifetime.step, active, fresh, rel.idle]
   case lend b g =>
-    simp [step, Machine.event, Machine.permits, Lifetime.step, active, live guarded]
+    simp [step, Machine.event, Machine.permits, Lifetime.step, active, live guarded, rel.idle,
+      Machine.keeps, keeps rfl guarded]
   case giveBack b g =>
-    simp [step, Machine.event, Machine.permits, Lifetime.step, active, live guarded]
+    simp [step, Machine.event, Machine.permits, Lifetime.step, active, live guarded, rel.idle,
+      Machine.keeps, keeps rfl guarded]
   case access t g =>
     have acting : m.life.Active t := by
       rcases guarded.2 with rfl | h
       · exact active
       · simp only [Lifetime.State.Active, rel.known, rel.terminal]
         exact ⟨by simp [h.1], h.2.1⟩
-    simp [step, Machine.event, Machine.permits, Lifetime.step, acting, live guarded.1]
+    have held : (g, t) ∈ m.life.custody ∨ ¬t = 0 ∧ (g, t) ∈ m.lent := by
+      by_cases zero : t = 0
+      · subst zero; exact .inl (keeps rfl guarded.1)
+      · exact .inr ⟨zero, rel.lent ▸ (guarded.2.resolve_left zero).2.2⟩
+    simp [step, Machine.event, Machine.permits, Lifetime.step, acting, live guarded.1, rel.idle,
+      Machine.keeps, held]
   case join c =>
     have child : m.life.Active c := by
       simp only [Lifetime.State.Active, rel.known, rel.terminal]
@@ -293,7 +264,7 @@ private theorem checker_follows {facts : List Fact} {d d' : Mon} {m : Machine} {
       have h' : 0 = c := h
       rw [h']; exact guarded.1
     simp [step, Machine.event, Machine.permits, Lifetime.step, active, child, parent, quiet,
-      rel.guards]
+      rel.guards, rel.idle]
   case write g =>
     have whole : m.exclusive g = true := by
       simp only [Machine.exclusive, Bool.and_eq_true]
@@ -303,65 +274,63 @@ private theorem checker_follows {facts : List Fact} {d d' : Mon} {m : Machine} {
       by_cases same : g' = g
       · subst same; exact .inr (back_iff.mp guarded.2 _ lent)
       · exact .inl same
-    simp [step, Machine.event, Machine.permits, Lifetime.step, active, live guarded.1, whole]
+    simp [step, Machine.event, Machine.permits, Lifetime.step, active, live guarded.1, whole,
+      rel.idle, Machine.keeps, keeps rfl guarded.1]
   case destroy t g =>
     obtain ⟨⟨rfl, alive⟩, back⟩ := guarded
-    have made : g ∈ d.scan.created := by
-      simp only [scanStep] at scanned
-      split at scanned
-      · cases scanned
-      · rename_i h; exact Decidable.not_not.mp h
-    have owner : (g, 0) ∈ m.life.custody :=
-      (rel.custody g 0).mpr ⟨mem_custody.mpr ⟨rfl, rel.created g made⟩, alive⟩
+    have owner := keeps rfl alive
     have quiet : m.life.OtherAuthorityQuiescent 0 g := by
       refine ⟨?_, by simp [rel.guards]⟩
       simp only [List.all_eq_true, decide_eq_true_eq, rel.holders, rel.terminal]
       rintro ⟨g', b⟩ held
       by_cases same : g' = g
       · subst same
-        rcases mem_holders.mp held with h | h
-        · exact .inr (.inl h.1)
-        · exact .inr (.inr (back_iff.mp back _ (later 0 g' b rfl h)))
+        exact .inr (.inr (back_iff.mp back _ (later 0 g' b rfl (mem_holders.mp held))))
       · exact .inl same
     simp [step, Machine.event, Machine.permits, Lifetime.step, active, live alive, owner, quiet,
-      ordered back]
+      ordered back, rel.idle]
 
 /-- A fact the windows and the checker take, by a task that holds a share, is
 one the monitor takes. -/
 private theorem monitor_follows {facts : List Fact} {d : Mon} {m m' : Machine} {f : Fact}
     {s : Scan} (rel : Rel facts d m) (scanned : scanStep d.scan f = .ok s)
     (checker : step m f = some m')
-    (share : ∀ t g, f = .access t g → t = 0 ∨ (g, t) ∈ d.scan.lent) :
+    (share : ∀ t g, f = .access t g → t = 0 ∨ (g, t) ∈ d.scan.lent) (plain : Plain [f]) :
     d.step f = some ⟨s, bury d.dead f⟩ := by
   suffices guarded : d.guard f = true by simp [Mon.step, scanned, guarded]
   have backed {g : Nat} (h : m.life.OtherAuthorityQuiescent 0 g) : d.back g = true := by
     refine back_iff.mpr fun b lent => ?_
     have held : (g, b) ∈ m.life.permissionHolders := by
-      rw [rel.holders]; exact mem_holders.mpr (.inr (rel.lends g b lent))
+      rw [rel.holders]; exact mem_holders.mpr (rel.lends g b lent)
     have gone := List.all_eq_true.mp h.1 _ held
     simp only [ne_eq, not_true_eq_false, false_or, decide_eq_true_eq, rel.terminal] at gone
     rcases gone with rfl | h
     · exact absurd (rel.spawned g 0 lent) rel.root
     · exact h
-  cases f <;> simp only [step, Machine.event, Machine.permits, Lifetime.step, ite_true]
-    at checker <;> simp only [Mon.guard, decide_eq_true_eq, Bool.and_eq_true]
+  obtain ⟨allowed, life, -, taken⟩ := step_shape checker
+  clear checker
+  replace plain := plain f (by simp)
+  cases f <;> simp only at plain <;>
+    simp only [Machine.event, reduceCtorEq, Option.some.injEq, false_and, false_or,
+      exists_eq_left', Lifetime.step] at taken <;>
+    simp only [Mon.guard, decide_eq_true_eq, Bool.and_eq_true]
   case spawn c =>
-    split at checker
+    split at taken
     · rename_i h
       have fresh := h.2
       simp only [rel.known, List.mem_append, List.mem_singleton, not_or] at fresh
       exact ⟨fresh.2, fresh.1⟩
-    · cases checker
+    · cases taken
   case lend b g =>
-    split at checker
+    split at taken
     · rename_i h; simpa only [Lifetime.State.Live, rel.dead] using h.2
-    · cases checker
+    · cases taken
   case giveBack b g =>
-    split at checker
+    split at taken
     · rename_i h; simpa only [Lifetime.State.Live, rel.dead] using h.2
-    · cases checker
+    · cases taken
   case access t g =>
-    split at checker
+    split at taken
     · rename_i h
       have live := h.2
       have active := h.1
@@ -373,34 +342,33 @@ private theorem monitor_follows {facts : List Fact} {d : Mon} {m m' : Machine} {
       · exact .inl zero
       · exact .inr ⟨active.1.resolve_right zero, active.2,
           (share t g rfl).resolve_left zero⟩
-    · cases checker
+    · cases taken
   case join c =>
-    split at checker
+    split at taken
     · rename_i h
       have active := h.2.1
       have parent := h.2.2.1
       simp only [Lifetime.State.Active, rel.terminal] at active
       simp only [rel.parents, List.mem_map, Prod.mk.injEq, and_true, exists_eq_right] at parent
       exact ⟨parent, active.2⟩
-    · cases checker
+    · cases taken
   case write g =>
-    cases whole : m.exclusive g with
-    | false => simp [whole] at checker
-    | true =>
-      simp [whole] at checker
-      refine ⟨by simpa only [Lifetime.State.Live, rel.dead] using checker.1.2, back_iff.mpr ?_⟩
+    split at taken
+    · rename_i h
+      simp only [Machine.permits, Machine.exclusive, Bool.and_eq_true] at allowed
+      refine ⟨by simpa only [Lifetime.State.Live, rel.dead] using h.2, back_iff.mpr ?_⟩
       intro b lent
-      simp only [Machine.exclusive, Bool.and_eq_true] at whole
-      have back := List.all_eq_true.mp whole.1 (g, b) (rel.lent ▸ lent)
+      have back := List.all_eq_true.mp allowed.2.2.1 (g, b) (rel.lent ▸ lent)
       simpa [rel.terminal] using back
+    · cases taken
   case destroy t g =>
-    split at checker
+    split at taken
     · rename_i h
       obtain ⟨_, live, owner, quiet, _⟩ := h
       have zero := (mem_custody.mp ((rel.custody g t).mp owner).1).1
       subst zero
       exact ⟨⟨rfl, by simpa only [Lifetime.State.Live, rel.dead] using live⟩, backed quiet⟩
-    · cases checker
+    · cases taken
 
 private theorem run_cons_some {d last : Mon} {f : Fact} {rest : List Fact}
     (ok : d.run (f :: rest) = some last) : ∃ next, d.step f = some next ∧
@@ -503,7 +471,7 @@ private theorem forward {facts : List Fact} (post : List Fact) :
       (∀ f ∈ post, f ∈ facts) →
       (∀ g b, .lend b g ∈ facts → (g, b) ∈ d.scan.lent ∨ .lend b g ∈ post) →
       ∃ m', run m post = some m' ∧ Rel facts last m' ∧
-        ∀ t g, .access t g ∈ post → (t = 0 ∧ .create g ∈ facts) ∨ .lend t g ∈ facts := by
+        ∀ t g, .access t g ∈ post → t = 0 ∨ .lend t g ∈ facts := by
   induction post with
   | nil =>
     intro d last m rel ok _ _
@@ -538,26 +506,22 @@ private theorem forward {facts : List Fact} (post : List Fact) :
     rcases List.mem_cons.mp member with rfl | member
     · simp only [Mon.guard, decide_eq_true_eq] at guarded
       rcases guarded.2 with zero | h
-      · refine .inl ⟨zero, ?_⟩
-        simp only [scanStep] at scanned
-        split at scanned
-        · cases scanned
-        · rename_i h; exact rel.created g (Decidable.not_not.mp h)
+      · exact .inl zero
       · exact .inr (rel.lends g t h.2.2)
     · exact shares t g member
 
 private theorem backward {facts : List Fact} (post : List Fact) :
     ∀ {d : Mon} {m last : Machine} {s : Scan}, Rel facts d m → run m post = some last →
-      scan d.scan post = .ok s → (∀ f ∈ post, f ∈ facts) →
+      scan d.scan post = .ok s → (∀ f ∈ post, f ∈ facts) → Plain post →
       (∀ t g, .access t g ∈ post → t = 0 ∨ (g, t) ∈ d.scan.lent ∨ .lend t g ∈ post) →
       ∃ d', d.run post = some d' ∧ Rel facts d' last := by
   induction post with
   | nil =>
-    intro d m last s rel ok _ _ _
+    intro d m last s rel ok _ _ _ _
     cases ok
     exact ⟨d, rfl, rel⟩
   | cons f rest ih =>
-    intro d m last s rel ok scanned inside shares
+    intro d m last s rel ok scanned inside plain shares
     simp only [run] at ok
     cases taken : step m f with
     | none => simp [taken] at ok
@@ -581,9 +545,11 @@ private theorem backward {facts : List Fact} (post : List Fact) :
               split at one <;> cases one
               simp
         have stepped := monitor_follows rel one taken share
+          fun g h => plain g (by simp_all)
         have rel' := rel_step rel (inside f (by simp)) stepped taken
         obtain ⟨d', ran, rel''⟩ := ih rel' ok scanned
-          (fun f h => inside f (List.mem_cons_of_mem _ h)) (by
+          (fun f h => inside f (List.mem_cons_of_mem _ h))
+          (fun f h => plain f (List.mem_cons_of_mem _ h)) (by
             intro t g member
             have here : scan d.scan [f] = .ok s' := by simp [scan, one]
             rcases shares t g (List.mem_cons_of_mem _ member) with h | h | h
@@ -598,8 +564,9 @@ private theorem rel_start (facts : List Fact) : Rel facts {} { life := initial f
   constructor <;> simp [initial]
 
 /-- **The prefix monitor decides what `decideFacts` decides**, for every fact
-list: it needs no look at the facts still to come. -/
-theorem monitored_iff_admitted (facts : List Fact) :
+list that moves no generation into a worker: it needs no look at the facts still
+to come. -/
+theorem monitored_iff_admitted {facts : List Fact} (plain : Plain facts) :
     monitored facts = true ↔ decideFacts facts = .admitted := by
   constructor
   · intro ok
@@ -615,7 +582,9 @@ theorem monitored_iff_admitted (facts : List Fact) :
         simp only [authorized, List.all_eq_true]
         intro f member
         cases f <;> simp only [decide_eq_true_eq]
-        exact mem_holders.mpr (shares _ _ member)
+        rcases shares _ _ member with h | h
+        · exact .inl h
+        · exact .inr (.inl (mem_holders.mpr h))
       have joined : allJoined m = true := by
         simp only [allJoined, List.all_eq_true, rel.parents, rel.terminal, List.mem_map,
           decide_eq_true_eq]
@@ -629,13 +598,14 @@ theorem monitored_iff_admitted (facts : List Fact) :
       simp [decideFacts, scanned', checked, allowed, joined, gone]
   · intro ok
     obtain ⟨⟨s, scanned⟩, allowed, m, checked, joined, gone⟩ := admitted_facts ok
-    obtain ⟨d, ran, rel⟩ := backward facts (rel_start facts) checked scanned (fun _ h => h) (by
+    obtain ⟨d, ran, rel⟩ := backward facts (rel_start facts) checked scanned (fun _ h => h) plain (by
       intro t g member
       have held := List.all_eq_true.mp allowed _ member
       simp only [decide_eq_true_eq] at held
-      rcases mem_holders.mp held with h | h
-      · exact .inl h.1
-      · exact .inr (.inr h))
+      rcases held with h | h | h
+      · exact .inl h
+      · exact .inr (.inr (mem_holders.mp h))
+      · exact (plain _ h).elim)
     simp only [monitored, ran, Mon.closed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
     constructor
     · intro c member
@@ -647,10 +617,10 @@ theorem monitored_iff_admitted (facts : List Fact) :
         (mem_custody.mpr ⟨rfl, rel.created g member⟩)
       simpa [rel.dead] using this
 
-theorem admitted_generation_has_its_destroy {facts : List Fact} {g : Nat}
+theorem admitted_generation_has_its_destroy {facts : List Fact} {g : Nat} (plain : Plain facts)
     (ok : decideFacts facts = .admitted) (made : .create g ∈ facts) :
     ∃ t, .destroy t g ∈ facts := by
-  have closed := (monitored_iff_admitted facts).mpr ok
+  have closed := (monitored_iff_admitted plain).mpr ok
   simp only [monitored] at closed
   split at closed
   · cases closed

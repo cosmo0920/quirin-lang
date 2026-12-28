@@ -246,7 +246,10 @@ fn fact(value: CtorValue<'_>, id: &str) -> LivenessFact {
     let nat = |index| nat(value, index, id);
     match value.ctor {
         "create" => LivenessFact::Create { generation: nat(0) },
-        "write" => LivenessFact::Write { generation: nat(0) },
+        "write" => LivenessFact::Write {
+            task: 0,
+            generation: nat(0),
+        },
         "spawn" => LivenessFact::Spawn { child: nat(0) },
         "join" => LivenessFact::Join { child: nat(0) },
         "lend" => LivenessFact::Lend {

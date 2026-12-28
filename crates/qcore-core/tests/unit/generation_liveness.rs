@@ -96,11 +96,6 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
         payload: 7,
     };
     for outside in [
-        ObservedEvent::Written {
-            task: 1,
-            buffer: 1,
-            value: 2,
-        },
         ObservedEvent::JoinFailed { child: 1 },
         ObservedEvent::Allocated {
             task: 1,
@@ -108,7 +103,7 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
             payload: 7,
         },
         ObservedEvent::Completed {
-            task: 1,
+            task: 0,
             outcome: ObservedOutcome::Buffer(1),
         },
         ObservedEvent::Completed {
@@ -142,7 +137,10 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
         ]),
         Ok(vec![
             F::Create { generation: 1 },
-            F::Write { generation: 1 }
+            F::Write {
+                task: 0,
+                generation: 1
+            }
         ])
     );
 }
@@ -153,8 +151,20 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
 #[test]
 fn a_write_is_authorized_by_a_phase_the_root_holds_alone() {
     let mut facts = lent_and_joined();
-    facts.insert(1, F::Write { generation: 1 });
-    facts.insert(7, F::Write { generation: 1 });
+    facts.insert(
+        1,
+        F::Write {
+            task: 0,
+            generation: 1,
+        },
+    );
+    facts.insert(
+        7,
+        F::Write {
+            task: 0,
+            generation: 1,
+        },
+    );
     let program = lower_facts(&facts).unwrap();
     assert_eq!(
         program
@@ -209,7 +219,13 @@ fn a_write_is_authorized_by_a_phase_the_root_holds_alone() {
 #[test]
 fn a_phase_has_an_identity_of_its_own() {
     let mut facts = lent_and_joined();
-    facts.insert(6, F::Write { generation: 1 });
+    facts.insert(
+        6,
+        F::Write {
+            task: 0,
+            generation: 1,
+        },
+    );
     facts.extend([
         F::Create { generation: 2 },
         F::Destroy {
@@ -243,7 +259,13 @@ fn a_phase_has_an_identity_of_its_own() {
 #[test]
 fn a_borrower_created_before_the_write_is_refused() {
     let mut facts = lent_and_joined();
-    facts.insert(2, F::Write { generation: 1 });
+    facts.insert(
+        2,
+        F::Write {
+            task: 0,
+            generation: 1,
+        },
+    );
     let refusal = LivenessRefusal::LendOutsideWindow {
         borrower: 1,
         generation: 1,
@@ -253,4 +275,140 @@ fn a_borrower_created_before_the_write_is_refused() {
     let mut late = lent_and_joined();
     late.swap(0, 1);
     assert_eq!(check_facts(&late), Err(refusal));
+}
+
+fn moved_and_returned() -> Vec<F> {
+    vec![
+        F::Create { generation: 1 },
+        F::Spawn { child: 1 },
+        F::Move {
+            child: 1,
+            generation: 1,
+        },
+        F::Write {
+            task: 1,
+            generation: 1,
+        },
+        F::MoveBack {
+            child: 1,
+            generation: 1,
+        },
+        F::Join { child: 1 },
+        F::Destroy {
+            task: 0,
+            generation: 1,
+        },
+    ]
+}
+
+/// Each custodian has a phase it holds alone, handed over by the checker's own
+/// transfer, and both transfers carry a derived edge.
+#[test]
+fn a_moved_generation_has_a_phase_per_custodian() {
+    let program = lower_facts(&moved_and_returned()).unwrap();
+    assert_eq!(program.initial_custody, BTreeMap::from([(1, 0), (2, 0)]));
+    assert_eq!(
+        program
+            .permissions
+            .iter()
+            .map(|held| (held.footprint.resource, held.task, held.share))
+            .collect::<Vec<_>>(),
+        [(1, 0, FULL_ACCESS), (2, 1, FULL_ACCESS)]
+    );
+    let transfers = program
+        .events
+        .iter()
+        .filter(|event| matches!(event, ConcurrentEvent::TransferCustody { .. }))
+        .cloned()
+        .collect::<Vec<_>>();
+    assert_eq!(
+        transfers,
+        [
+            ConcurrentEvent::TransferCustody {
+                from: 0,
+                to: 1,
+                resource: 2,
+                synchronized: true
+            },
+            ConcurrentEvent::TransferCustody {
+                from: 1,
+                to: 0,
+                resource: 2,
+                synchronized: true
+            },
+        ]
+    );
+    let certificate = check_facts(&moved_and_returned()).unwrap();
+    assert_eq!(certificate.destroyed_resources, [1, 2]);
+}
+
+/// The edge is not a constant: a move apart from its worker's creation, or a
+/// return apart from the join, is an unsynchronized transfer.
+#[test]
+fn a_transfer_without_its_edge_is_refused() {
+    let read = F::Access {
+        task: 0,
+        generation: 2,
+    };
+    for (at, resource, event) in [(2, 3, 3), (5, 3, 4)] {
+        let mut facts = moved_and_returned();
+        facts.insert(at, read);
+        facts.insert(0, F::Create { generation: 2 });
+        facts.push(F::Destroy {
+            task: 0,
+            generation: 2,
+        });
+        let Err(LivenessRefusal::Concurrency(found)) = check_facts(&facts) else {
+            panic!("{at}");
+        };
+        assert_eq!(
+            found[0],
+            ConcurrencyDiagnostic::UnsynchronizedTransfer { event, resource },
+            "{found:?}"
+        );
+    }
+}
+
+/// The log has no line for a move. A release or a returned Buffer shows one; a
+/// loan of the same generation to the same child denies it.
+#[test]
+fn an_observed_move_is_derived_from_what_only_an_owner_does() {
+    let spawned = ObservedEvent::Spawned {
+        child: 1,
+        worker: 0,
+    };
+    let moved = F::Move {
+        child: 1,
+        generation: 1,
+    };
+    let dropped = ObservedEvent::Dropped { task: 1, buffer: 1 };
+    let returned = ObservedEvent::Completed {
+        task: 1,
+        outcome: ObservedOutcome::Buffer(1),
+    };
+    let written = ObservedEvent::Written {
+        task: 1,
+        buffer: 1,
+        value: 2,
+    };
+    let loaned = ObservedEvent::Loaned {
+        borrower: 1,
+        buffer: 1,
+    };
+    for (events, expected) in [
+        (vec![spawned.clone(), dropped.clone()], true),
+        (vec![spawned.clone(), returned.clone()], true),
+        (vec![spawned.clone(), dropped.clone(), returned], true),
+        (vec![spawned.clone(), written], false),
+        (vec![spawned.clone(), loaned, dropped.clone()], false),
+        (vec![spawned], false),
+    ] {
+        let facts = facts_of_trace(&events).unwrap();
+        assert_eq!(facts[0], F::Spawn { child: 1 });
+        assert_eq!(facts.get(1) == Some(&moved), expected, "{events:?}");
+        assert_eq!(
+            facts.iter().filter(|fact| **fact == moved).count(),
+            usize::from(expected)
+        );
+    }
 }

@@ -23,21 +23,29 @@ lifetime projection `QCore.Concurrency.Lifetime`, and decided.
 
 `decideFacts` classifies as the Rust does: first the structural windows (an
 identity is created once and before its uses, a lend lies in its borrower's
-spawn..join window with no write since the spawn), then the checker, then that every created generation was
-destroyed. It is bound to Rust by `generation_liveness.vectors.json`.
+spawn..join window with no write since the spawn), then the checker, then that
+every created generation was destroyed. It is bound to Rust by `generation_liveness.vectors.json`.
 
 The theorems are about this model for every fact list, not per fixture. That
 source text and the emitted C produce these facts is a correspondence kept by
 tests; no refinement theorem is claimed. Two Rust-only refusals are outside
 the model: identities beyond 32 bits and more holders than read shares.
 
-A payload write is the root's. Rust cuts a generation into authority phases,
-each its own checker resource, and ends a lent phase with the checker's
-`Destroy` before the write. The model keeps one resource and states what that
-`Destroy` decides (`Machine.exclusive`): every task the generation was lent to
-so far is joined and every read is ordered before. That the two agree is proved
-in `QCore.LivenessPhases.admitted_iff_certified`, for the Lean reading of the
+Rust cuts a generation into authority phases, each its own checker resource,
+and ends a lent phase with the checker's `Destroy` before the root writes. The
+model keeps one resource and states what that `Destroy` decides
+(`Machine.exclusive`): every task the generation was lent to so far is joined
+and every read is ordered before. That the two agree is proved in
+`QCore.LivenessPhases.admitted_iff_certified`, for the Lean reading of the
 phases; the Rust phases are bound to that reading by vectors.
+
+A Buffer moved into a worker (`move`, `workerWrite`, `moveBack`) gets a phase
+whose only holder is the worker, and the checker's `TransferCustody` hands it
+over. The model has the same transfer on the generation itself. Its flag is
+derived: a move is synchronized only as part of its worker's creation, and a
+return only when the join is the next fact. The checker ties no access to
+custody; the phases do, and `Machine.permits` states what they decide. For these
+three facts the two readings are tied by vectors only, not by a proof.
 -/
 namespace QCore.GenerationLiveness
 
@@ -49,6 +57,12 @@ inductive Fact where
   | lend (borrower generation : Nat)
   | access (task generation : Nat)
   | write (generation : Nat)
+  /-- The root moves the generation into `child` as part of creating it. -/
+  | move (child generation : Nat)
+  /-- A child replaces the payload. -/
+  | workerWrite (task generation : Nat)
+  /-- `child` completes with the generation as its result. -/
+  | moveBack (child generation : Nat)
   | join (child : Nat)
   | giveBack (borrower generation : Nat)
   | destroy (task generation : Nat)
@@ -56,7 +70,8 @@ inductive Fact where
 
 /-- The generation a fact uses. `create` starts one and is not a use. -/
 def Fact.uses : Fact → Option Nat
-  | .lend _ g | .access _ g | .giveBack _ g | .destroy _ g | .write g => some g
+  | .lend _ g | .access _ g | .giveBack _ g | .destroy _ g | .write g
+  | .move _ g | .workerWrite _ g | .moveBack _ g => some g
   | .create _ | .spawn _ | .join _ => none
 
 inductive Verdict where
@@ -88,6 +103,14 @@ def scanStep (s : Scan) : Fact → Except Verdict Scan
   | .write g =>
       if g ∉ s.created then .error .uncreatedGeneration
       else .ok { s with unordered := s.spawned.map (fun t => (g, t)) ++ s.unordered }
+  | .move _ g => if g ∉ s.created then .error .uncreatedGeneration else .ok s
+  | .workerWrite t g =>
+      if g ∉ s.created then .error .uncreatedGeneration
+      else .ok { s with acted := t :: s.acted,
+                        unordered := s.spawned.map (fun t => (g, t)) ++ s.unordered }
+  | .moveBack _ g =>
+      if g ∉ s.created then .error .uncreatedGeneration
+      else .ok { s with unordered := s.spawned.map (fun t => (g, t)) ++ s.unordered }
   | .spawn c => .ok { s with spawned := c :: s.spawned }
   | .join c => .ok { s with joined := c :: s.joined }
   | .lend b g =>
@@ -114,11 +137,11 @@ def scan (s : Scan) : List Fact → Except Verdict Scan
 
 /-! ## The lowering onto the lifetime checker -/
 
-/-- Who holds authority over which generation: the root over every one it
-creates, and each borrower over what it was lent. -/
+/-- Who holds a share of which generation beside its custodian: each borrower,
+of what it was lent. The custodian's own share goes where custody goes, so it is
+not listed; `Machine.permits` ties it to custody. -/
 def holders (facts : List Fact) : List (Nat × Nat) :=
   facts.filterMap fun
-    | .create g => some (g, 0)
     | .lend b g => some (g, b)
     | _ => none
 
@@ -134,6 +157,10 @@ structure Machine where
   life : Lifetime.State
   readers : List (Nat × Nat) := [] -- generation, task
   lent : List (Nat × Nat) := [] -- generation, borrower, so far
+  /-- The child whose creation the last facts state. -/
+  creating : Option Nat := none
+  /-- The child that has completed with a generation and is not joined yet. -/
+  returning : Option Nat := none
   deriving DecidableEq, Repr
 
 /-- The vector clock's answer for this event shape, whose only edges are the
@@ -148,45 +175,78 @@ def Machine.exclusive (m : Machine) (generation : Nat) : Bool :=
   (m.lent.all fun r => decide (r.1 ≠ generation ∨ r.2 ∈ m.life.terminalTasks)) &&
     m.ordered 0 generation
 
-def Machine.permits (m : Machine) : Fact → Bool
-  | .write g => m.exclusive g
-  | _ => true
+/-- `task` is the generation's custodian. -/
+def Machine.keeps (m : Machine) (task generation : Nat) : Bool :=
+  decide ((generation, task) ∈ m.life.custody)
+
+/-- What the phases decide and the lifetime checker does not. It ties no access
+to custody; the phases do, because a worker's phase has the worker as its only
+holder. A payload that came back is the root's only after the join, so the
+return and the join are one step: no fact may stand between them. -/
+def Machine.permits (m : Machine) (f : Fact) : Bool :=
+  (match m.returning with | none => true | some c => decide (f = .join c)) &&
+    match f with
+    | .write g => m.keeps 0 g && m.exclusive g
+    | .lend _ g | .giveBack _ g => m.keeps 0 g
+    | .access t g => m.keeps t g || decide (t ≠ 0 ∧ (g, t) ∈ m.lent)
+    | .workerWrite t g => decide (t ≠ 0) && m.keeps t g
+    | .move _ g => m.exclusive g
+    | .moveBack c _ => decide (c ≠ 0)
+    | _ => true
 
 def Machine.event (m : Machine) : Fact → Option Lifetime.Event
   | .create _ => none
   | .spawn c => some (.spawn 0 c)
   | .join c => some (.join 0 c)
   | .lend _ g | .giveBack _ g => some (.access 0 g)
-  | .access t g => some (.access t g)
+  | .access t g | .workerWrite t g => some (.access t g)
   | .write g => some (.access 0 g)
+  | .move c g => some (.transfer 0 c g (decide (m.creating = some c)))
+  | .moveBack c g => some (.transfer c 0 g true)
   | .destroy t g => some (.destroy t g (m.ordered t g))
 
+/-- The accesses an ordering question still has to ask about. A move is
+permitted only when all of the generation's are ordered before it, and it
+orders them before its worker. -/
 def Machine.read (m : Machine) : Fact → List (Nat × Nat)
   | .lend _ g | .giveBack _ g => (g, 0) :: m.readers
-  | .access t g => (g, t) :: m.readers
+  | .access t g | .workerWrite t g => (g, t) :: m.readers
+  | .move _ g => m.readers.filter fun r => decide (r.1 ≠ g)
   | _ => m.readers
 
 def Machine.lend (m : Machine) : Fact → List (Nat × Nat)
   | .lend b g => (g, b) :: m.lent
   | _ => m.lent
 
+def Machine.create (m : Machine) : Fact → Option Nat
+  | .spawn c => some c
+  | .move _ _ => m.creating
+  | _ => none
+
+def Fact.returns : Fact → Option Nat
+  | .moveBack c _ => some c
+  | _ => none
+
+def Machine.next (m : Machine) (f : Fact) (life : Lifetime.State) : Machine :=
+  { life, readers := m.read f, lent := m.lend f, creating := m.create f, returning := f.returns }
+
 def step (m : Machine) (f : Fact) : Option Machine :=
-  match m.event f with
-  | none => some m
-  | some e =>
-      if m.permits f = true then
-        (Lifetime.step m.life e).map fun life => { life, readers := m.read f, lent := m.lend f }
-      else none
+  if m.permits f = true then
+    match m.event f with
+    | none => some (m.next f m.life)
+    | some e => (Lifetime.step m.life e).map (m.next f)
+  else none
 
 def run (m : Machine) : List Fact → Option Machine
   | [] => some m
   | f :: rest => (step m f).bind fun next => run next rest
 
-/-- Every read is by a task that holds a share; the root's own lend and return
-reads are authorized by its creation. -/
+/-- Every read is by the root, which creates every generation, or by a task that
+was lent or moved it somewhere in the list. The checker's shares are fixed for
+the whole list; when a share may be used is `Machine.permits`. -/
 def authorized (facts : List Fact) : Bool :=
   facts.all fun
-    | .access t g => decide ((g, t) ∈ holders facts)
+    | .access t g => decide (t = 0 ∨ (g, t) ∈ holders facts ∨ .move t g ∈ facts)
     | _ => true
 
 def allJoined (m : Machine) : Bool :=
@@ -254,21 +314,32 @@ theorem run_append (m : Machine) (first second : List Fact) :
     | none => rfl
     | some next => exact ih next
 
-theorem step_life {m next : Machine} {f : Fact} (ok : step m f = some next) :
-    next.life = m.life ∨ ∃ e, m.event f = some e ∧ Lifetime.step m.life e = some next.life := by
+/-- A taken fact is permitted, and its event, if it has one, is the checker's. -/
+theorem step_shape {m next : Machine} {f : Fact} (ok : step m f = some next) :
+    m.permits f = true ∧ ∃ life, next = m.next f life ∧
+      ((m.event f = none ∧ life = m.life) ∨
+        ∃ e, m.event f = some e ∧ Lifetime.step m.life e = some life) := by
   unfold step at ok
   split at ok
-  · cases ok
-    exact .inl rfl
-  · rename_i e event
+  · rename_i allowed
+    refine ⟨allowed, ?_⟩
     split at ok
-    · cases stepped : Lifetime.step m.life e with
+    · rename_i event
+      cases ok
+      exact ⟨m.life, rfl, .inl ⟨event, rfl⟩⟩
+    · rename_i e event
+      cases stepped : Lifetime.step m.life e with
       | none => simp [stepped] at ok
       | some life =>
         simp only [stepped, Option.map_some, Option.some.injEq] at ok
-        subst ok
-        exact .inr ⟨e, event, stepped⟩
-    · cases ok
+        exact ⟨life, ok.symm, .inr ⟨e, event, stepped⟩⟩
+  · cases ok
+
+theorem step_life {m next : Machine} {f : Fact} (ok : step m f = some next) :
+    next.life = m.life ∨ ∃ e, m.event f = some e ∧ Lifetime.step m.life e = some next.life := by
+  obtain ⟨_, life, rfl, ⟨_, rfl⟩ | taken⟩ := step_shape ok
+  · exact .inl rfl
+  · exact .inr taken
 
 theorem step_keeps_destroyed {m next : Machine} {f : Fact} {g : Nat}
     (dead : g ∈ m.life.destroyedResources) (ok : step m f = some next) :
@@ -299,17 +370,9 @@ theorem dead_generation_use_is_refused {m : Machine} {f : Fact} {g : Nat}
 
 theorem destroy_marks_dead {m next : Machine} {t g : Nat}
     (ok : step m (.destroy t g) = some next) : g ∈ next.life.destroyedResources := by
-  rcases step_life ok with same | ⟨e, event, stepped⟩
-  · unfold step at ok
-    simp only [Machine.event, Machine.permits, ite_true] at ok
-    cases stepped : Lifetime.step m.life (.destroy t g (m.ordered t g)) with
-    | none => simp [stepped] at ok
-    | some life =>
-      simp only [stepped, Option.map_some, Option.some.injEq] at ok
-      subst ok
-      exact Lifetime.destruction_invalidates_generation stepped
-  · simp only [Machine.event, Option.some.injEq] at event
-    subst event
+  obtain ⟨_, life, rfl, ⟨event, _⟩ | ⟨e, event, stepped⟩⟩ := step_shape ok
+  · cases event
+  · cases event
     exact Lifetime.destruction_invalidates_generation stepped
 
 /-- **Access after destroy.** After a generation is destroyed, no later fact
@@ -412,6 +475,9 @@ def Fact.rekey (key : Nat → Nat) : Fact → Fact
   | .access t g => .access t (key g)
   | .join c => .join c
   | .write g => .write (key g)
+  | .move c g => .move c (key g)
+  | .workerWrite t g => .workerWrite t (key g)
+  | .moveBack c g => .moveBack c (key g)
   | .giveBack b g => .giveBack b (key g)
   | .destroy t g => .destroy t (key g)
 
@@ -506,11 +572,10 @@ theorem destroy_waits_for_every_borrower (before after : List Fact) (g b : Nat)
     | none => simp [destroyed] at ran
     | some dead =>
       have quiet : m.life.OtherAuthorityQuiescent 0 g := by
-        unfold step at destroyed
-        simp only [Machine.event, Machine.permits, ite_true] at destroyed
-        cases stepped : Lifetime.step m.life (.destroy 0 g (m.ordered 0 g)) with
-        | none => simp [stepped] at destroyed
-        | some life => exact (Lifetime.accepted_destruction_requires_quiescence stepped).1
+        obtain ⟨_, life, _, ⟨event, _⟩ | ⟨e, event, stepped⟩⟩ := step_shape destroyed
+        · cases event
+        · cases event
+          exact (Lifetime.accepted_destruction_requires_quiescence stepped).1
       have held : (g, b) ∈ m.life.permissionHolders := by
         rw [run_keeps_holders first]
         simp only [initial, holders, List.mem_filterMap]
@@ -527,28 +592,13 @@ theorem destroy_waits_for_every_borrower (before after : List Fact) (g b : Nat)
 
 theorem step_records_lend {m next : Machine} {b g : Nat}
     (ok : step m (.lend b g) = some next) : (g, b) ∈ next.lent := by
-  simp only [step, Machine.event, Machine.permits, ite_true] at ok
-  cases stepped : Lifetime.step m.life (.access 0 g) with
-  | none => simp [stepped] at ok
-  | some life =>
-    simp only [stepped, Option.map_some, Option.some.injEq] at ok
-    subst ok
-    simp [Machine.lend]
+  obtain ⟨_, life, rfl, _⟩ := step_shape ok
+  simp [Machine.next, Machine.lend]
 
 theorem step_keeps_lent {m next : Machine} {f : Fact} {entry : Nat × Nat}
     (known : entry ∈ m.lent) (ok : step m f = some next) : entry ∈ next.lent := by
-  unfold step at ok
-  split at ok
-  · cases ok; exact known
-  · rename_i e _
-    split at ok
-    · cases stepped : Lifetime.step m.life e with
-      | none => simp [stepped] at ok
-      | some life =>
-        simp only [stepped, Option.map_some, Option.some.injEq] at ok
-        subst ok
-        cases f <;> simp [Machine.lend, known]
-    · cases ok
+  obtain ⟨_, life, rfl, _⟩ := step_shape ok
+  cases f <;> simp [Machine.next, Machine.lend, known]
 
 theorem run_keeps_lent {m last : Machine} {facts : List Fact} {entry : Nat × Nat}
     (known : entry ∈ m.lent) (ok : run m facts = some last) : entry ∈ last.lent := by
@@ -592,12 +642,9 @@ theorem write_waits_for_every_borrower (before after : List Fact) (g b : Nat)
     cases written : step m (.write g) with
     | none => simp [written] at ran
     | some next =>
-      have whole : m.exclusive g = true := by
-        cases held : m.exclusive g with
-        | true => rfl
-        | false => simp [step, Machine.event, Machine.permits, held] at written
-      simp only [Machine.exclusive, Bool.and_eq_true] at whole
-      have back := List.all_eq_true.mp whole.1 (g, b) (run_records_lend lent first)
+      have whole := (step_shape written).1
+      simp only [Machine.permits, Machine.exclusive, Bool.and_eq_true] at whole
+      have back := List.all_eq_true.mp whole.2.2.1 (g, b) (run_records_lend lent first)
       simp only [ne_eq, not_true_eq_false, false_or, decide_eq_true_eq] at back
       rcases run_terminal_is_joined first back with start | joined
       · simp [initial] at start
@@ -700,10 +747,22 @@ theorem scanned_lend {s last : Scan} {b g : Nat} {after : List Fact}
         exact ⟨window.1, window.2.2.1, window.2.2.2⟩
       · cases stepped
 
+/-- The payload is set by a write, whoever makes it. -/
+def Fact.writes (g : Nat) : Fact → Prop
+  | .write g' | .workerWrite _ g' => g' = g
+  | _ => False
+
+/-- The task that makes a write. -/
+def Fact.writer : Fact → Nat
+  | .workerWrite t _ => t
+  | _ => 0
+
 /-- **A lend after a write is to a task created after it**, so the creation
-orders the write before everything the borrower does. -/
+orders the write before everything the borrower does. The write may be the
+root's or a worker's. -/
 theorem lend_after_write_is_to_a_later_task (before between after : List Fact) (g b : Nat)
-    (ok : decideFacts (before ++ .write g :: (between ++ .lend b g :: after)) = .admitted) :
+    {w : Fact} (writes : w.writes g)
+    (ok : decideFacts (before ++ w :: (between ++ .lend b g :: after)) = .admitted) :
     Fact.spawn b ∉ before ∧ Fact.spawn b ∈ between := by
   obtain ⟨⟨last, scanned⟩, _⟩ := admitted_facts ok
   obtain ⟨s, first, rest⟩ := scan_split scanned
@@ -715,27 +774,17 @@ theorem lend_after_write_is_to_a_later_task (before between after : List Fact) (
     have window := scanned_lend lend
     have same : written.spawned = s.spawned ∧
         ∀ t ∈ s.spawned, (g, t) ∈ written.unordered := by
-      simp only [scanStep] at stepped
-      split at stepped <;> cases stepped
-      exact ⟨rfl, fun t h => by simp [h]⟩
+      cases w <;> simp only [Fact.writes] at writes
+      all_goals subst writes
+      all_goals simp only [scanStep] at stepped
+      all_goals split at stepped <;> cases stepped
+      all_goals exact ⟨rfl, fun t h => by simp [h]⟩
     have fresh : b ∉ s.spawned := fun known =>
       window.2.2 ((scan_grows middle).2.2 _ (same.2 b known))
     refine ⟨fun early => fresh ((scan_records first).1 b early), ?_⟩
     rcases scan_spawned_origin middle window.1 with old | now
     · exact absurd (same.1 ▸ old) fresh
     · exact now
-
-theorem admitted_read_was_lent {facts : List Fact} {g b : Nat} (borrower : b ≠ 0)
-    (ok : decideFacts facts = .admitted) (reads : Fact.access b g ∈ facts) :
-    Fact.lend b g ∈ facts := by
-  obtain ⟨_, allowed, _⟩ := admitted_facts ok
-  have held := List.all_eq_true.mp allowed _ reads
-  simp only [decide_eq_true_eq, holders, List.mem_filterMap] at held
-  obtain ⟨f, member, holds⟩ := held
-  cases f <;> simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at holds
-  · exact absurd holds.2.symm borrower
-  · obtain ⟨rfl, rfl⟩ := holds
-    exact member
 
 theorem run_keeps_terminal {m last : Machine} {facts : List Fact} {b : Nat}
     (done : b ∈ m.life.terminalTasks) (ok : run m facts = some last) :
@@ -755,72 +804,453 @@ theorem run_keeps_terminal {m last : Machine} {facts : List Fact} {b : Nat}
 
 theorem step_join_is_terminal {m next : Machine} {b : Nat}
     (ok : step m (.join b) = some next) : b ∈ next.life.terminalTasks := by
-  simp only [step, Machine.event, Machine.permits, ite_true] at ok
-  cases stepped : Lifetime.step m.life (.join 0 b) with
-  | none => simp [stepped] at ok
-  | some life =>
-    simp only [stepped, Option.map_some, Option.some.injEq] at ok
-    subst ok
+  obtain ⟨_, life, rfl, ⟨event, _⟩ | ⟨e, event, stepped⟩⟩ := step_shape ok
+  · cases event
+  · cases event
     simp only [Lifetime.step] at stepped
     split at stepped
-    · cases stepped; simp
+    · cases stepped; simp [Machine.next]
     · cases stepped
 
-/-- A joined task reads nothing later. -/
-theorem read_after_own_join_is_never_admitted (before between after : List Fact) (b g : Nat) :
-    decideFacts (before ++ .join b :: (between ++ .access b g :: after)) ≠ .admitted := by
-  intro ok
+/-- A joined task reads and writes nothing later. -/
+theorem joined_task_acts_no_more {m : Machine} {b g : Nat}
+    (done : b ∈ m.life.terminalTasks) :
+    step m (.access b g) = none ∧ step m (.workerWrite b g) = none := by
+  constructor <;>
+    simp [step, Machine.event, Lifetime.step, Lifetime.State.Active, done]
+
+/-! ## Custody
+
+What a run knows of the generations it moved, read from the facts so far. -/
+
+structure Kept (past : List Fact) (m : Machine) : Prop where
+  /-- A generation has one custodian. -/
+  single : ∀ g a b, (g, a) ∈ m.life.custody → (g, b) ∈ m.life.custody → a = b
+  /-- A worker that has custody was moved the generation. -/
+  origin : ∀ g c, (g, c) ∈ m.life.custody → c ≠ 0 → .move c g ∈ past
+  /-- While a worker has custody, no borrower is left. -/
+  whole : ∀ g c, (g, c) ∈ m.life.custody → c ≠ 0 → ∀ b, (g, b) ∈ m.lent →
+    b ∈ m.life.terminalTasks
+  /-- A worker keeps what it was moved until it returns it, destroys it or ends. -/
+  moved : ∀ g c, .move c g ∈ past → c ∈ m.life.terminalTasks ∨ (g, c) ∈ m.life.custody ∨
+    m.returning = some c ∨ g ∈ m.life.destroyedResources
+  lentPast : ∀ g b, (g, b) ∈ m.lent → .lend b g ∈ past
+  lentNow : ∀ g b, .lend b g ∈ past → (g, b) ∈ m.lent
+  child : ∀ g c, .move c g ∈ past → c ≠ 0
+  root : 0 ∈ m.life.knownTasks ∧ 0 ∉ m.life.terminalTasks ∧ m.creating ≠ some 0 ∧
+    ∀ parent, (0, parent) ∉ m.life.parents
+
+theorem kept_start (facts : List Fact) : Kept [] { life := initial facts } := by
+  have zero : ∀ g t, (g, t) ∈ custody facts → t = 0 := by
+    intro g t member
+    simp only [custody, List.mem_filterMap] at member
+    obtain ⟨f, _, holds⟩ := member
+    cases f <;> simp at holds
+    exact holds.2.symm
+  constructor <;> (try dsimp only [initial])
+  · intro g a b ha hb; rw [zero g a ha, zero g b hb]
+  · intro g c h ne; exact absurd (zero g c h) ne
+  · intro g c h ne; exact absurd (zero g c h) ne
+  all_goals simp
+
+theorem kept_step {past : List Fact} {m next : Machine} {f : Fact} (kept : Kept past m)
+    (ok : step m f = some next) : Kept (past ++ [f]) next := by
+  obtain ⟨allowed, life, rfl, taken⟩ := step_shape ok
+  obtain ⟨single, origin, whole, moved, lentPast, lentNow, child, zero⟩ := kept
+  have waits : ∀ c, m.returning = some c → f = .join c := by
+    intro c h
+    simp only [Machine.permits, Bool.and_eq_true, h, decide_eq_true_eq] at allowed
+    exact allowed.1
+  simp only [Machine.permits, Bool.and_eq_true] at allowed
+  replace allowed := allowed.2
+  cases f <;> simp only [Machine.event, reduceCtorEq, Option.some.injEq, false_and, false_or,
+    exists_eq_left', true_and, or_false, exists_false] at taken
+  case create g =>
+    subst taken
+    constructor <;> (try dsimp only [Machine.next, Machine.lend, Machine.create,
+      Fact.returns]) <;> grind
+  all_goals simp only [Lifetime.step] at taken
+  all_goals split at taken
+  all_goals first | contradiction | skip
+  all_goals cases Option.some.inj taken
+  all_goals simp only [Machine.keeps, Machine.exclusive, Bool.and_eq_true, List.all_eq_true,
+    decide_eq_true_eq] at allowed
+  all_goals constructor <;> simp only [Machine.next, Machine.lend, Machine.create, Fact.returns,
+    List.mem_append, List.mem_cons, List.mem_filter, decide_eq_true_eq]
+  all_goals grind
+
+theorem kept_run {past facts : List Fact} {m last : Machine} (kept : Kept past m)
+    (ok : run m facts = some last) : Kept (past ++ facts) last := by
+  induction facts generalizing past m with
+  | nil => cases ok; simpa using kept
+  | cons f rest ih =>
+    simp only [run] at ok
+    cases stepped : step m f with
+    | none => simp [stepped] at ok
+    | some next =>
+      rw [stepped] at ok
+      simpa using ih (kept_step kept stepped) ok
+
+theorem step_keeps_known {m next : Machine} {f : Fact} {b : Nat} (known : b ∈ m.life.knownTasks)
+    (ok : step m f = some next) : b ∈ next.life.knownTasks := by
+  rcases step_life ok with same | ⟨e, _, life⟩
+  · rw [same]; exact known
+  · cases e <;> simp only [Lifetime.step] at life
+    all_goals split at life
+    all_goals first
+      | contradiction
+      | (rw [← Option.some.inj life]; simp [known])
+
+theorem run_knows_spawned {m last : Machine} {facts : List Fact} {b : Nat}
+    (ok : run m facts = some last) :
+    (b ∈ m.life.knownTasks ∨ .spawn b ∈ facts → b ∈ last.life.knownTasks) ∧
+      (b ∈ m.life.knownTasks → .spawn b ∉ facts) := by
+  induction facts generalizing m with
+  | nil => cases ok; simp
+  | cons f rest ih =>
+    simp only [run] at ok
+    cases stepped : step m f with
+    | none => simp [stepped] at ok
+    | some next =>
+      rw [stepped] at ok
+      obtain ⟨knows, never⟩ := ih ok
+      have here : f = .spawn b → b ∉ m.life.knownTasks ∧ b ∈ next.life.knownTasks := by
+        rintro rfl
+        obtain ⟨_, life, rfl, ⟨event, _⟩ | ⟨e, event, taken⟩⟩ := step_shape stepped
+        · cases event
+        · cases event
+          simp only [Lifetime.step] at taken
+          split at taken
+          · rename_i h
+            cases taken
+            exact ⟨h.2, by simp [Machine.next]⟩
+          · cases taken
+      constructor
+      · rintro (known | member)
+        · exact knows (.inl (step_keeps_known known stepped))
+        · rcases List.mem_cons.mp member with now | later
+          · exact knows (.inl (here now.symm).2)
+          · exact knows (.inr later)
+      · intro known member
+        rcases List.mem_cons.mp member with now | later
+        · exact (here now.symm).1 known
+        · exact never (step_keeps_known known stepped) later
+
+/-- A move is part of its worker's creation: nothing but other moves of the same
+creation stands between the two. -/
+theorem run_moves_at_creation {m last : Machine} {facts : List Fact} {b g : Nat}
+    (ok : run m facts = some last) (moves : .move b g ∈ facts) :
+    m.creating = some b ∨ .spawn b ∈ facts := by
+  induction facts generalizing m with
+  | nil => cases moves
+  | cons f rest ih =>
+    simp only [run] at ok
+    cases stepped : step m f with
+    | none => simp [stepped] at ok
+    | some next =>
+      rw [stepped] at ok
+      obtain ⟨_, life, rfl, taken⟩ := step_shape stepped
+      rcases List.mem_cons.mp moves with now | later
+      · subst now
+        rcases taken with ⟨event, _⟩ | ⟨e, event, taken⟩
+        · cases event
+        · cases event
+          simp only [Lifetime.step] at taken
+          split at taken
+          · rename_i h; exact .inl (by simpa using h.2.2.2.2)
+          · cases taken
+      · rcases ih ok later with h | h
+        · cases f <;> simp only [Machine.next, Machine.create, reduceCtorEq,
+            Option.some.injEq] at h
+          · exact .inr (by simp [h])
+          · exact .inl h
+        · exact .inr (List.mem_cons_of_mem _ h)
+
+/-- What an admitted run knows where it is cut. -/
+theorem admitted_cut {before after : List Fact} {f : Fact}
+    (ok : decideFacts (before ++ f :: after) = .admitted) :
+    ∃ m next last, run { life := initial (before ++ f :: after) } before = some m ∧
+      Kept before m ∧ step m f = some next ∧ run next after = some last := by
   obtain ⟨_, _, last, ran, _, _⟩ := admitted_facts ok
   rw [run_append] at ran
-  cases first : run { life := initial (before ++ .join b :: (between ++ .access b g :: after)) }
-      before with
+  cases first : run { life := initial (before ++ f :: after) } before with
   | none => simp [first] at ran
   | some m =>
     simp only [first, Option.bind_some, run] at ran
-    cases joined : step m (.join b) with
-    | none => simp [joined] at ran
-    | some done =>
-      simp only [joined, Option.bind_some] at ran
-      rw [run_append] at ran
-      cases middle : run done between with
-      | none => simp [middle] at ran
-      | some late =>
-        have gone := run_keeps_terminal (step_join_is_terminal joined) middle
-        simp [middle, run, step, Machine.event, Machine.permits, Lifetime.step,
-          Lifetime.State.Active, gone] at ran
+    cases stepped : step m f with
+    | none => simp [stepped] at ran
+    | some next =>
+      simp only [stepped, Option.bind_some] at ran
+      exact ⟨m, next, last, rfl, by simpa using kept_run (kept_start _) first, stepped, ran⟩
 
-/-- **No borrower's read races a write.** In an admitted run, a borrower that
-reads a generation before a write of it is joined before that write, and one
-that reads it after the write is created after that write. The order between
-the two is therefore the root's own, whichever schedule the tasks ran under. -/
+theorem terminal_was_joined {before facts : List Fact} {m : Machine} {b : Nat}
+    (first : run { life := initial facts } before = some m) (done : b ∈ m.life.terminalTasks) :
+    Fact.join b ∈ before :=
+  (run_terminal_is_joined first done).resolve_left (by simp [initial])
+
+/-- A joined task reads and writes nothing later. -/
+theorem act_after_own_join_is_never_admitted (before between after : List Fact) (b g : Nat)
+    {act : Fact} (acts : act = .access b g ∨ act = .workerWrite b g) :
+    decideFacts (before ++ .join b :: (between ++ act :: after)) ≠ .admitted := by
+  intro ok
+  obtain ⟨m, done, last, _, _, joined, ran⟩ := admitted_cut ok
+  rw [run_append] at ran
+  cases middle : run done between with
+  | none => simp [middle] at ran
+  | some late =>
+    have gone := run_keeps_terminal (step_join_is_terminal joined) middle
+    rcases acts with rfl | rfl <;>
+      simp [middle, run, joined_task_acts_no_more gone] at ran
+
+theorem read_after_own_join_is_never_admitted (before between after : List Fact) (b g : Nat) :
+    decideFacts (before ++ .join b :: (between ++ .access b g :: after)) ≠ .admitted :=
+  act_after_own_join_is_never_admitted before between after b g (.inl rfl)
+
+/-- **A move waits for every borrower**: nothing is moved while it is lent. -/
+theorem move_waits_for_every_borrower (before after : List Fact) (c g b : Nat)
+    (lent : Fact.lend b g ∈ before)
+    (ok : decideFacts (before ++ .move c g :: after) = .admitted) : Fact.join b ∈ before := by
+  obtain ⟨m, _, _, first, kept, stepped, _⟩ := admitted_cut ok
+  have allowed := (step_shape stepped).1
+  simp only [Machine.permits, Machine.exclusive, Bool.and_eq_true] at allowed
+  have back := List.all_eq_true.mp allowed.2.1 (g, b) (kept.lentNow g b lent)
+  simp only [ne_eq, not_true_eq_false, false_or, decide_eq_true_eq] at back
+  exact terminal_was_joined first back
+
+/-- A task other than the root reads only what it was lent or moved before. -/
+theorem admitted_read_was_given (before after : List Fact) (g b : Nat) (worker : b ≠ 0)
+    (ok : decideFacts (before ++ .access b g :: after) = .admitted) :
+    Fact.lend b g ∈ before ∨ Fact.move b g ∈ before := by
+  obtain ⟨m, _, _, _, kept, stepped, _⟩ := admitted_cut ok
+  have allowed := (step_shape stepped).1
+  simp only [Machine.permits, Machine.keeps, Bool.and_eq_true, Bool.or_eq_true,
+    decide_eq_true_eq] at allowed
+  rcases allowed.2 with held | lent
+  · exact .inr (kept.origin g b held worker)
+  · exact .inl (kept.lentPast g b lent.2)
+
+/-- **A worker writes only what it was moved.** A loan does not authorize it. -/
+theorem worker_write_needs_custody (before after : List Fact) (c g : Nat)
+    (ok : decideFacts (before ++ .workerWrite c g :: after) = .admitted) :
+    Fact.move c g ∈ before := by
+  obtain ⟨m, _, _, _, kept, stepped, _⟩ := admitted_cut ok
+  have allowed := (step_shape stepped).1
+  simp only [Machine.permits, Machine.keeps, Bool.and_eq_true, decide_eq_true_eq] at allowed
+  exact kept.origin g c allowed.2.2 allowed.2.1
+
+/-- What only the root does with a generation. -/
+def Fact.creatorUses (g : Nat) : Fact → Prop
+  | .access t g' => t = 0 ∧ g' = g
+  | .write g' | .lend _ g' | .giveBack _ g' | .move _ g' => g' = g
+  | .destroy t g' => t = 0 ∧ g' = g
+  | _ => False
+
+/-- A worker keeps custody until it hands the generation back or destroys it. -/
+private theorem run_keeps_custody {m last : Machine} {past facts : List Fact} {c g : Nat}
+    (kept : Kept past m) (worker : c ≠ 0) (ok : run m facts = some last)
+    (held : (g, c) ∈ m.life.custody) :
+    (g, c) ∈ last.life.custody ∨ g ∈ last.life.destroyedResources ∨ .moveBack c g ∈ facts := by
+  induction facts generalizing m past with
+  | nil => cases ok; exact .inl held
+  | cons f rest ih =>
+    simp only [run] at ok
+    cases stepped : step m f with
+    | none => simp [stepped] at ok
+    | some next =>
+      rw [stepped] at ok
+      have now : (g, c) ∈ next.life.custody ∨ g ∈ next.life.destroyedResources ∨
+          f = .moveBack c g := by
+        obtain ⟨_, life, rfl, taken⟩ := step_shape stepped
+        have single := kept.single
+        clear ih stepped ok
+        cases f <;> simp only [Machine.event, reduceCtorEq, Option.some.injEq, false_and,
+          false_or, exists_eq_left', true_and, or_false, exists_false] at taken
+        case create => subst taken; exact .inl held
+        all_goals simp only [Lifetime.step] at taken
+        all_goals split at taken
+        all_goals first | contradiction | skip
+        all_goals cases Option.some.inj taken
+        all_goals simp only [Machine.next, List.mem_cons, List.mem_filter, decide_eq_true_eq]
+        all_goals grind
+      rcases now with h | h | h
+      · rcases ih (kept_step kept stepped) ok h with h | h | h
+        · exact .inl h
+        · exact .inr (.inl h)
+        · exact .inr (.inr (List.mem_cons_of_mem _ h))
+      · exact .inr (.inl (run_keeps_destroyed h ok))
+      · exact .inr (.inr (by simp [h]))
+
+/-- A returned generation is taken at the join and nowhere else. -/
+private theorem run_return_is_joined {m last : Machine} {facts : List Fact} {c : Nat}
+    (ok : run m facts = some last) (waits : m.returning = some c) (done : last.returning ≠ some c) :
+    .join c ∈ facts := by
+  cases facts with
+  | nil => cases ok; exact absurd waits done
+  | cons f rest =>
+    simp only [run] at ok
+    cases stepped : step m f with
+    | none => simp [stepped] at ok
+    | some next =>
+      have allowed := (step_shape stepped).1
+      simp only [Machine.permits, waits, Bool.and_eq_true, decide_eq_true_eq] at allowed
+      simp [allowed.1]
+
+/-- **The creator has nothing after a move until the join.** If the creator uses
+a generation it has moved into a worker - reads, writes, lends, moves or
+destroys it - that worker returned it before, and was joined. -/
+theorem creator_use_after_move_waits_for_the_return (before between after : List Fact)
+    (c g : Nat) {use : Fact} (creator : use.creatorUses g)
+    (ok : decideFacts (before ++ .move c g :: (between ++ use :: after)) = .admitted) :
+    Fact.moveBack c g ∈ between ∧ Fact.join c ∈ between := by
+  have shape : before ++ .move c g :: (between ++ use :: after) =
+      (before ++ .move c g :: between) ++ use :: after := by simp
+  obtain ⟨m, next, last, _, kept, moved, ran⟩ := admitted_cut ok
+  rw [run_append] at ran
+  cases middle : run next between with
+  | none => simp [middle] at ran
+  | some late =>
+    simp only [middle, Option.bind_some, run] at ran
+    cases used : step late use with
+    | none => simp [used] at ran
+    | some final =>
+      have kept' := kept_step kept moved
+      have late' := kept_run kept' middle
+      have worker : c ≠ 0 := kept'.child g c (by simp)
+      have held : (g, c) ∈ next.life.custody := by
+        obtain ⟨_, life, rfl, ⟨event, _⟩ | ⟨e, event, taken⟩⟩ := step_shape moved
+        · cases event
+        · cases event
+          simp only [Lifetime.step] at taken
+          split at taken
+          · cases taken; simp [Machine.next]
+          · cases taken
+      -- The creator's use needs its own custody of a live generation.
+      have needs : (g, 0) ∈ late.life.custody ∧ g ∉ late.life.destroyedResources ∧
+          late.returning = none := by
+        obtain ⟨allowed, life, _, taken⟩ := step_shape used
+        have free : ∀ d, late.returning = some d → use = .join d := by
+          intro d h
+          simp only [Machine.permits, Bool.and_eq_true, h, decide_eq_true_eq] at allowed
+          exact allowed.1
+        have none' : late.returning = none := by
+          cases h : late.returning with
+          | none => rfl
+          | some d => have := free d h; subst this; exact creator.elim
+        replace allowed := (Bool.and_eq_true _ _ ▸ allowed).2
+        cases use <;> simp only [Fact.creatorUses] at creator
+        all_goals simp only [Machine.keeps, Bool.and_eq_true, Bool.or_eq_true,
+          decide_eq_true_eq] at allowed
+        all_goals simp only [Machine.event, reduceCtorEq, Option.some.injEq, false_and, false_or,
+          exists_eq_left', Lifetime.step] at taken
+        all_goals split at taken
+        all_goals first | contradiction | skip
+        all_goals rename_i h
+        all_goals simp only [Lifetime.State.Live] at h
+        all_goals refine ⟨?_, ?_, none'⟩ <;> grind
+      have back : .moveBack c g ∈ between := by
+        rcases run_keeps_custody kept' worker middle held with h | h | h
+        · exact absurd (late'.single g c 0 h needs.1) worker
+        · exact absurd h needs.2.1
+        · exact h
+      refine ⟨back, ?_⟩
+      obtain ⟨x, y, rfl⟩ := List.append_of_mem back
+      rw [run_append] at middle
+      cases early : run next x with
+      | none => simp [early] at middle
+      | some m₁ =>
+        simp only [early, Option.bind_some, run] at middle
+        cases returned : step m₁ (.moveBack c g) with
+        | none => simp [returned] at middle
+        | some m₂ =>
+          simp only [returned, Option.bind_some] at middle
+          obtain ⟨_, life, rfl, _⟩ := step_shape returned
+          have := run_return_is_joined (c := c) middle rfl (by simp [needs.2.2])
+          simp [this]
+
+/-! ## Reads and writes are ordered -/
+
+/-- **No worker's access races a write.** In an admitted run, take any write of a
+generation, by the root or by the worker it was moved into, and any worker other
+than the writer. If that worker reads or writes the generation before the write,
+it is joined before the write; if it does so after, it is created after. The
+order is therefore the root's own, whichever schedule the tasks ran under. The
+root's own accesses are `creator_use_after_move_waits_for_the_return`'s. -/
+theorem every_access_is_ordered_with_every_write (before after : List Fact) (g b : Nat)
+    {w act : Fact} (acts : act = .access b g ∨ act = .workerWrite b g) (writes : w.writes g) (worker : b ≠ 0) (other : b ≠ w.writer)
+    (ok : decideFacts (before ++ w :: after) = .admitted) :
+    (act ∈ before → Fact.join b ∈ before) ∧
+      (act ∈ after → Fact.spawn b ∉ before ∧ Fact.spawn b ∈ after) := by
+  have given_before (x y : List Fact) (ok : decideFacts (x ++ act :: y) = .admitted) :
+      Fact.lend b g ∈ x ∨ Fact.move b g ∈ x := by
+    rcases acts with rfl | rfl
+    · exact admitted_read_was_given x y g b worker ok
+    · exact .inr (worker_write_needs_custody x y b g ok)
+  obtain ⟨m, next, last, first, kept, stepped, ran⟩ := admitted_cut ok
+  obtain ⟨allowed, life, same, taken⟩ := step_shape stepped
+  have live : g ∉ m.life.destroyedResources := fun dead => by
+    have used : w.uses = some g := by
+      cases w <;> simp only [Fact.writes] at writes <;> simp [Fact.uses, writes]
+    simp [dead_generation_use_is_refused dead used] at stepped
+  -- Whoever was given the generation before the write is joined.
+  have back : Fact.lend b g ∈ before ∨ Fact.move b g ∈ before → b ∈ m.life.terminalTasks := by
+    have free : ∀ d, m.returning = some d → w = .join d := by
+      intro d h
+      simp only [Machine.permits, Bool.and_eq_true, h, decide_eq_true_eq] at allowed
+      exact allowed.1
+    have none' : ∀ d, m.returning ≠ some d := by
+      intro d h; have := free d h; subst this; exact writes.elim
+    obtain ⟨single, origin, whole, moved, _, lentNow, _, _⟩ := kept
+    clear ran same taken first ok
+    cases w <;> simp only [Fact.writes] at writes
+    all_goals subst writes
+    all_goals simp only [Fact.writer] at other
+    all_goals simp only [Machine.permits, Machine.keeps, Machine.exclusive, Bool.and_eq_true,
+      decide_eq_true_eq, List.all_eq_true] at allowed
+    all_goals grind
+  refine ⟨fun reads => ?_, fun reads => ?_⟩
+  · obtain ⟨x, y, rfl⟩ := List.append_of_mem reads
+    have shape : x ++ act :: y ++ w :: after = x ++ act :: (y ++ w :: after) := by
+      simp
+    have given' := given_before x (y ++ w :: after) (shape ▸ ok)
+    exact terminal_was_joined first (back (by
+      rcases given' with h | h
+      · exact .inl (by simp [h])
+      · exact .inr (by simp [h])))
+  · obtain ⟨x, y, rfl⟩ := List.append_of_mem reads
+    have shape : before ++ w :: (x ++ act :: y) =
+        (before ++ w :: x) ++ act :: y := by simp
+    have given' := given_before (before ++ w :: x) y (shape ▸ ok)
+    have open' : b ∉ m.life.terminalTasks := by
+      intro done
+      obtain ⟨p, q, eq⟩ := List.append_of_mem (terminal_was_joined first done)
+      have shape' : before ++ w :: (x ++ act :: y) =
+          p ++ .join b :: ((q ++ w :: x) ++ act :: y) := by simp [eq]
+      rw [shape'] at ok
+      exact act_after_own_join_is_never_admitted p _ y b g acts ok
+    have early : ¬ (Fact.lend b g ∈ before ∨ Fact.move b g ∈ before) := fun h => open' (back h)
+    have later : Fact.lend b g ∈ x ∨ Fact.move b g ∈ x := by
+      cases w <;> simp only [Fact.writes] at writes <;> simp at given' <;> grind
+    rcases later with lent | moves
+    · obtain ⟨x', y', rfl⟩ := List.append_of_mem lent
+      have fresh := lend_after_write_is_to_a_later_task before x' (y' ++ act :: y) g b
+        writes (by simpa using ok)
+      exact ⟨fresh.1, by simp [fresh.2]⟩
+    · have idle : next.creating = none := by
+        rw [same]
+        cases w <;> simp only [Fact.writes] at writes <;> rfl
+      have spawned := (run_moves_at_creation (b := b) (g := g) ran (by simp [moves])).resolve_left
+        (by simp [idle])
+      refine ⟨fun old => ?_, spawned⟩
+      have known := step_keeps_known ((run_knows_spawned first).1 (.inr old)) stepped
+      exact (run_knows_spawned ran).2 known spawned
+
+/-- The same for the root's writes and the borrowers' reads. -/
 theorem every_read_is_ordered_with_every_write (before after : List Fact) (g b : Nat)
     (borrower : b ≠ 0) (ok : decideFacts (before ++ .write g :: after) = .admitted) :
     (Fact.access b g ∈ before → Fact.join b ∈ before) ∧
-      (Fact.access b g ∈ after → Fact.spawn b ∉ before ∧ Fact.spawn b ∈ after) := by
-  have lent (reads : Fact.access b g ∈ before ++ .write g :: after) :
-      Fact.lend b g ∈ before ∨ Fact.lend b g ∈ after := by
-    simpa using admitted_read_was_lent borrower ok reads
-  refine ⟨fun reads => ?_, fun reads => ?_⟩
-  · rcases lent (by simp [reads]) with early | late
-    · exact write_waits_for_every_borrower before after g b early ok
-    · obtain ⟨x, y, rfl⟩ := List.append_of_mem late
-      obtain ⟨⟨last, scanned⟩, _⟩ := admitted_facts ok
-      have shape : before ++ .write g :: (x ++ .lend b g :: y) =
-          (before ++ .write g :: x) ++ .lend b g :: y := by simp
-      rw [shape] at scanned
-      obtain ⟨s, first, rest⟩ := scan_split scanned
-      exact absurd ((scan_records first).2 b g (by simp [reads])) (scanned_lend rest).2.1
-  · rcases lent (by simp [reads]) with early | late
-    · have joined := write_waits_for_every_borrower before after g b early ok
-      obtain ⟨x, y, rfl⟩ := List.append_of_mem joined
-      obtain ⟨z, w, rfl⟩ := List.append_of_mem reads
-      have shape : x ++ .join b :: y ++ .write g :: (z ++ .access b g :: w) =
-          x ++ .join b :: ((y ++ .write g :: z) ++ .access b g :: w) := by simp
-      rw [shape] at ok
-      exact absurd ok (read_after_own_join_is_never_admitted x _ w b g)
-    · obtain ⟨x, y, rfl⟩ := List.append_of_mem late
-      have fresh := lend_after_write_is_to_a_later_task before x y g b ok
-      exact ⟨fresh.1, by simp [fresh.2]⟩
+      (Fact.access b g ∈ after → Fact.spawn b ∉ before ∧ Fact.spawn b ∈ after) :=
+  every_access_is_ordered_with_every_write before after g b (w := .write g) (.inl rfl) rfl
+    borrower borrower ok
 
 /-- Every generation an admitted run creates, it also destroys. -/
 theorem admitted_generations_are_destroyed {facts : List Fact} {g : Nat}
@@ -840,10 +1270,13 @@ inductive Symbol where
   | write1 | write2
   | spawn1 | spawn2 | spawn3
   | lend1g1 | lend2g1 | lend3g1 | lend3g2
+  | write1g1 | write2g1
+  | move1g1 | move2g1 | move3g2
+  | back1g1 | back2g1
   | read0g1 | read0g2 | read1g1 | read2g1 | read3g2
   | join1 | join2 | join3
   | return1g1 | return2g1 | return3g1 | return3g2
-  | destroy0g1 | destroy0g2 | destroy1g1
+  | destroy0g1 | destroy0g2 | destroy1g1 | destroy2g1 | destroy3g2
   deriving DecidableEq, Repr
 
 def Symbol.fact : Symbol → Fact
@@ -851,6 +1284,13 @@ def Symbol.fact : Symbol → Fact
   | .create2 => .create 2
   | .write1 => .write 1
   | .write2 => .write 2
+  | .write1g1 => .workerWrite 1 1
+  | .write2g1 => .workerWrite 2 1
+  | .move1g1 => .move 1 1
+  | .move2g1 => .move 2 1
+  | .move3g2 => .move 3 2
+  | .back1g1 => .moveBack 1 1
+  | .back2g1 => .moveBack 2 1
   | .spawn1 => .spawn 1
   | .spawn2 => .spawn 2
   | .spawn3 => .spawn 3
@@ -873,6 +1313,8 @@ def Symbol.fact : Symbol → Fact
   | .destroy0g1 => .destroy 0 1
   | .destroy0g2 => .destroy 0 2
   | .destroy1g1 => .destroy 1 1
+  | .destroy2g1 => .destroy 2 1
+  | .destroy3g2 => .destroy 3 2
 
 def decideSymbols (symbols : List Symbol) : Verdict :=
   decideFacts (symbols.map Symbol.fact)

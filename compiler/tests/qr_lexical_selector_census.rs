@@ -663,12 +663,13 @@ fn every_tracked_selector_word_stands_where_pinned() {
     // three negative controls (`compiler/tests/fixtures/generation_liveness/`):
     // 163 -> 167 for both words. Card CONF-LIFETIME-SOURCE-SHAPES adds a
     // writing case and two negative controls there: 167 -> 170 for both words.
+    // Its moved-Buffer slice adds `move.qr`: 170 -> 171 for both words.
     assert_eq!(
         header,
         [
-            ("join", 170),
+            ("join", 171),
             ("mutex <", 1),
-            ("spawn", 170),
+            ("spawn", 171),
             ("task <", 1),
             ("throws < ArithmeticError", 4)
         ]

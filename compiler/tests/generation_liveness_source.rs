@@ -25,6 +25,10 @@
 //! `write.qr` writes both generations before lending them and again after every
 //! borrower is joined, which is when write authority is whole again.
 //!
+//! `move.qr` moves a Buffer into a worker that writes it and returns it, then
+//! into one that destroys it, and lends a second generation afterwards. Its
+//! negative sources are one edit away and are written in the tests.
+//!
 //! The five negative sources are refused twice: by the task checker, whose
 //! diagnostics are unchanged, and by the liveness obligation run on the same
 //! unchecked module, which is what shows the obligation decides by itself.
@@ -58,6 +62,7 @@ const DESTROY_WITHOUT_QUIESCENCE: &str =
     include_str!("fixtures/generation_liveness/destroy_without_quiescence.qr");
 const STALE_GENERATION: &str = include_str!("fixtures/generation_liveness/stale_generation.qr");
 const WRITE: &str = include_str!("fixtures/generation_liveness/write.qr");
+const MOVE: &str = include_str!("fixtures/generation_liveness/move.qr");
 const WRITE_WHILE_LENT: &str = include_str!("fixtures/generation_liveness/write_while_lent.qr");
 const WRITE_AFTER_DESTROY: &str =
     include_str!("fixtures/generation_liveness/write_after_destroy.qr");
@@ -110,7 +115,13 @@ fn fact(symbol: &str) -> LivenessFact {
     let word = name.split(|c: char| c.is_ascii_digit()).next().unwrap();
     match (word, digits.as_slice()) {
         ("create", &[generation]) => LivenessFact::Create { generation },
-        ("write", &[generation]) => LivenessFact::Write { generation },
+        ("write", &[generation]) => LivenessFact::Write {
+            task: 0,
+            generation,
+        },
+        ("write", &[task, generation]) => LivenessFact::Write { task, generation },
+        ("move", &[child, generation]) => LivenessFact::Move { child, generation },
+        ("back", &[child, generation]) => LivenessFact::MoveBack { child, generation },
         ("spawn", &[child]) => LivenessFact::Spawn { child },
         ("join", &[child]) => LivenessFact::Join { child },
         ("lend", &[borrower, generation]) => LivenessFact::Lend {
@@ -145,6 +156,10 @@ const FLAGSHIP: &str = "create1 spawn1 lend1g1 spawn2 lend2g1 read0g1 read1g1 jo
 const WRITE_FLAGSHIP: &str = "create1 write1 spawn1 lend1g1 spawn2 lend2g1 read0g1 read1g1 join1 \
      return1g1 read2g1 join2 return2g1 write1 read0g1 destroy0g1 create2 write2 spawn3 lend3g2 \
      read3g2 join3 return3g2 write2 destroy0g2";
+
+const MOVE_FLAGSHIP: &str = "create1 spawn1 move1g1 read1g1 write1g1 back1g1 join1 read0g1 \
+     spawn2 move2g1 read2g1 destroy2g1 join2 create2 spawn3 lend3g2 read3g2 join3 return3g2 \
+     destroy0g2";
 
 fn facts_of(symbols: &str) -> Vec<LivenessFact> {
     symbols.split_whitespace().map(fact).collect()
@@ -352,6 +367,163 @@ fn a_write_after_destroy_is_refused_by_both_checkers() {
     }
 }
 
+/// One edit of a source text or of an emitted program.
+fn edited(source: &str, from: &str, to: &str) -> String {
+    assert_eq!(source.matches(from).count(), 1, "edit anchor {from:?}");
+    source.replace(from, to)
+}
+
+/// The moving program: each creation failure leaves the Buffer with its
+/// creator, and on the success path custody goes out and back once and out for
+/// good once. Every worker holds a phase of its own.
+#[test]
+fn every_path_of_the_moving_program_is_checked() {
+    let module = compile(MOVE).unwrap();
+    let evidence = evidence(&module);
+    let facts = facts_of(MOVE_FLAGSHIP);
+    for path in [
+        "",
+        "create1 destroy0g1",
+        "create1 spawn1 move1g1 read1g1 write1g1 back1g1 join1 read0g1 destroy0g1",
+        "create1 spawn1 move1g1 read1g1 write1g1 back1g1 join1 read0g1 spawn2 move2g1 read2g1 \
+         destroy2g1 join2",
+        "create1 spawn1 move1g1 read1g1 write1g1 back1g1 join1 read0g1 spawn2 move2g1 read2g1 \
+         destroy2g1 join2 create2 destroy0g2",
+        MOVE_FLAGSHIP,
+    ] {
+        assert!(evidence.path_of(&facts_of(path)).is_some(), "{path}");
+    }
+    assert_eq!(evidence.paths().len(), 6);
+    let success = evidence.path_of(&facts).unwrap();
+    assert_eq!(success.certificate.completed_tasks, [1, 2, 3]);
+    // Generation 1: the creator, the first worker, the creator, the second
+    // worker. Generation 2 is never moved or written and has one phase.
+    assert_eq!(
+        authority_phases(&facts)
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        [(1, 1), (2, 2), (3, 1), (4, 1), (5, 1)]
+    );
+}
+
+const FIRST_JOIN: &str = "                let back = join move first?;\n";
+const SECOND_CREATION: &str = "                        let fresh = qcore_buffer_new(42)?;\n";
+
+/// What the creator may not do with a Buffer it has moved away. The task
+/// checker refuses each for the empty slot; the liveness checker, on the same
+/// module, for custody or for a destroyed generation.
+#[test]
+fn a_creator_use_after_a_move_is_refused_by_both_checkers() {
+    let before =
+        |statement: &str, anchor: &str| edited(MOVE, anchor, &format!("{statement}\n{anchor}"));
+    for (source, slot, expected) in [
+        (
+            before("let early = qcore_buffer_read(old);", FIRST_JOIN),
+            11,
+            "UnauthorizedAccess",
+        ),
+        (
+            before("let early = qcore_buffer_write(old, 5);", FIRST_JOIN),
+            11,
+            "UnauthorizedAccess",
+        ),
+        (before("drop old;", FIRST_JOIN), 11, "WrongCustodian"),
+        (
+            before("let late = qcore_buffer_read(back);", SECOND_CREATION),
+            14,
+            "DeadResource",
+        ),
+        (before("drop back;", SECOND_CREATION), 14, "DeadResource"),
+    ] {
+        assert_eq!(
+            compile(&source).unwrap_err()[0],
+            (
+                "Q600".to_owned(),
+                format!("slot {slot} is not an initialized owned buffer")
+            )
+        );
+        let refused = refused(&source);
+        assert!(
+            format!("{:?}", diagnostics(&refused)[0]).starts_with(expected),
+            "{expected}: {refused:?}"
+        );
+    }
+    // The name it was moved from stands for nothing, even after the return.
+    let renamed = edited(MOVE, "sink(move back)", "sink(move old)");
+    assert_eq!(compile(&renamed).unwrap_err()[0].0, "Q600");
+    assert_eq!(
+        check_module(&lowered(&renamed)).unwrap(),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Entry("move of an unbound slot"))
+    );
+}
+
+/// A worker that neither returns nor destroys what it was moved.
+#[test]
+fn a_moved_buffer_a_worker_keeps_is_refused_by_both_checkers() {
+    let source = edited(MOVE, "    drop payload;\n", "");
+    let errors = compile(&source).unwrap_err();
+    assert_eq!(
+        errors[0],
+        (
+            "Q600".to_owned(),
+            "return/error discards a handle, unconsumed Result or owned buffer".to_owned()
+        )
+    );
+    assert_eq!(
+        refused(&source).refusal,
+        LivenessRefusal::UndestroyedGeneration(1)
+    );
+}
+
+/// One worker takes two Buffers, handed over in the other order than they were
+/// created, with a scalar between them.
+const TWO_MOVED: &str = "#import std.concurrency;
+concurrency checked;
+fn both(second: own<Buffer> use one, n: i32, first: own<Buffer> use one) -> own<Buffer> {
+    let raised = qcore_buffer_write(first, n);
+    drop second;
+    return move first;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let a = qcore_buffer_new(1)?;
+    match qcore_buffer_new(2) {
+        Result::Ok { value: b } => {
+            let n = 5;
+            thread scope s {
+                match spawn s both(move b, copy n, move a) {
+                    Result::Ok { value: child } => {
+                        let kept = join move child?;
+                        let seen = qcore_buffer_read(kept);
+                        drop kept;
+                        return seen;
+                    }
+                    Result::Err { error: refused } => {
+                        drop b;
+                        drop a;
+                        return 0;
+                    }
+                }
+            }
+        }
+        Result::Err { error: shortfall } => {
+            drop a;
+            return 0;
+        }
+    }
+}";
+
+const TWO_MOVED_PATH: &str = "create1 create2 spawn1 move1g1 move1g2 write1g1 destroy1g2 back1g1 \
+     join1 read0g1 destroy0g1";
+
+#[test]
+fn two_buffers_moved_at_one_creation_have_one_order() {
+    let module = compile(TWO_MOVED).unwrap();
+    let evidence = evidence(&module);
+    assert_eq!(evidence.paths().len(), 4);
+    assert!(evidence.path_of(&facts_of(TWO_MOVED_PATH)).is_some());
+}
+
 /// Outside the shape nothing changes: the module is admitted as before and
 /// says that no liveness claim is made.
 #[test]
@@ -362,11 +534,11 @@ fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
         liveness(&leased),
         GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
-    // A Buffer moved into a worker, not lent.
-    let moved = compile(include_str!("fixtures/ct/CT01/case.qr")).unwrap();
+    // A worker that creates a Buffer of its own and raises errors.
+    let allocating = compile(include_str!("fixtures/ct/CT16/case.qr")).unwrap();
     assert!(matches!(
-        liveness(&moved),
-        GenerationLiveness::NotClaimed(_)
+        liveness(&allocating),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
     // No Buffer at all.
     let scalars = compile(
@@ -428,6 +600,15 @@ mod native {
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
     fn run(c_source: &str, extra: &str, sanitize: bool) -> Output {
+        run_over(REUSED_SLOT, c_source, extra, sanitize)
+    }
+
+    /// The ordinary allocator, one cell per generation.
+    fn run_apart(c_source: &str) -> Output {
+        run_over("", c_source, "", true)
+    }
+
+    fn run_over(allocator: &str, c_source: &str, extra: &str, sanitize: bool) -> Output {
         let directory = std::env::temp_dir().join(format!(
             "qcore-generation-liveness-{}-{}",
             std::process::id(),
@@ -438,7 +619,7 @@ mod native {
         let header = directory.join("harness.h");
         let executable = directory.join("module");
         fs::write(&c, diagnostic_sink::instrument(c_source)).unwrap();
-        fs::write(&header, format!("{REUSED_SLOT}\n{extra}")).unwrap();
+        fs::write(&header, format!("{allocator}\n{extra}")).unwrap();
         let mut compiler =
             Command::new(std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into()));
         compiler.args([
@@ -512,10 +693,7 @@ mod native {
             .collect()
     }
 
-    fn replaced(source: &str, from: &str, to: &str) -> String {
-        assert_eq!(source.matches(from).count(), 1, "mutation anchor {from:?}");
-        source.replace(from, to)
-    }
+    use super::edited as replaced;
 
     /// The emitted release of generation 1 on the success path, and the
     /// creation of generation 2 that follows it.
@@ -605,7 +783,10 @@ mod native {
             .iter()
             .map(|fact| match *fact {
                 LivenessFact::Create { .. } => LivenessFact::Create { generation: 9 },
-                LivenessFact::Write { .. } => LivenessFact::Write { generation: 9 },
+                LivenessFact::Write { task, .. } => LivenessFact::Write {
+                    task,
+                    generation: 9,
+                },
                 LivenessFact::Lend { borrower, .. } => LivenessFact::Lend {
                     borrower,
                     generation: 9,
@@ -643,6 +824,10 @@ mod native {
             (WRITE, 1, vec![], vec![1]),
             (WRITE, 2, vec![1], vec![1, 2, 3]),
             (WRITE, 3, vec![1, 2], vec![1, 2, 3, 4]),
+            // Nothing moves when the creation fails: the creator destroys it.
+            (MOVE, 1, vec![], vec![1]),
+            (MOVE, 2, vec![1], vec![1, 2, 3]),
+            (MOVE, 3, vec![1, 2], vec![1, 2, 3, 4, 5]),
         ] {
             let module = compile(source).unwrap();
             let header = format!(
@@ -965,6 +1150,169 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
         ));
     }
 
+    /// The creator's slot after the first move, emptied by the emission.
+    const EMPTIED: &str = "    s_11.value.buffer = NULL;
+        goto qcore_block_3;
+";
+
+    /// The creator uses the moved Buffer while the worker has it.
+    fn with_use_after_move(emitted: &str, usage: &str) -> String {
+        replaced(emitted, EMPTIED, &format!("        {usage}\n{EMPTIED}"))
+    }
+
+    const EARLY_READ: &str =
+        "(void)qcore_buffer_read(s_11.value.buffer, s_11.value.generation, context);";
+
+    /// The worker's own write and the return of the Buffer it was moved.
+    const WORKER_WRITE: &str =
+        "    qcore_buffer_write(s_4.value.buffer, s_4.value.generation, INT32_C(8), context);\n";
+
+    /// The moving program, sanitized. The log has no line for a move, so the
+    /// check derives it from what the worker does: it writes and returns
+    /// generation 1, and a second worker destroys it. The payloads agree with
+    /// the F02 reference run.
+    #[test]
+    fn the_native_moves_are_a_checked_path_over_a_reused_address() {
+        let module = compile(MOVE).unwrap();
+        let output = run(module.c_source.as_ref().unwrap(), "", true);
+        assert!(output.status.success(), "{output:?}");
+        let placed = placements(&output);
+        assert_eq!(
+            placed
+                .iter()
+                .map(|(verb, generation, _)| (verb.as_str(), *generation))
+                .collect::<Vec<_>>(),
+            [("PLACE", 1), ("RELEASE", 1), ("PLACE", 2), ("RELEASE", 2)]
+        );
+        assert!(placed.iter().all(|(_, _, address)| *address == placed[0].2));
+
+        let facts = observed(&output);
+        let certificate = check_facts(&facts).unwrap();
+        let path = evidence(&module).path_of(&facts).expect("a checked path");
+        assert_eq!(path.path.facts, facts_of(MOVE_FLAGSHIP));
+        assert_eq!(path.certificate, certificate);
+
+        let reference = execute_task_module(
+            module.checked.as_scoped_tasks().unwrap(),
+            &TaskExecutionScript::default(),
+        )
+        .unwrap();
+        let order = AdmittedCausalOrder::derive(&reference).unwrap();
+        let events = parse_observed_trace(std::str::from_utf8(&output.stdout).unwrap()).unwrap();
+        relate(&order, &events).unwrap();
+
+        // The worker's write is compared: without its line the run is no path.
+        let without = replaced(module.c_source.as_ref().unwrap(), WORKER_WRITE, "");
+        let facts = observed(&run(&without, "", true));
+        assert!(check_facts(&facts).is_ok());
+        assert!(evidence(&module).path_of(&facts).is_none());
+    }
+
+    /// Two Buffers moved at one creation. The derivation from the log and the
+    /// source path name them in the same order.
+    #[test]
+    fn a_native_run_with_two_moves_is_a_checked_path() {
+        let module = compile(TWO_MOVED).unwrap();
+        // Both live at once, so not over the one shared cell.
+        let output = run_apart(module.c_source.as_ref().unwrap());
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(observed(&output), facts_of(TWO_MOVED_PATH));
+        assert!(evidence(&module).path_of(&observed(&output)).is_some());
+    }
+
+    /// The creator reads or writes what it has moved into a worker
+    /// that has not been joined.
+    #[test]
+    fn a_native_creator_use_after_a_move_is_refused() {
+        let module = compile(MOVE).unwrap();
+        let emitted = module.c_source.as_ref().unwrap();
+        for (usage, expected) in [
+            (EARLY_READ, "UnauthorizedAccess"),
+            (
+                "qcore_buffer_write(s_11.value.buffer, s_11.value.generation, INT32_C(5), context);",
+                "UnauthorizedAccess",
+            ),
+        ] {
+            let output = run(&with_use_after_move(emitted, usage), "", false);
+            assert!(output.status.success(), "{output:?}");
+            let facts = observed(&output);
+            match check_facts(&facts) {
+                Err(LivenessRefusal::Concurrency(found)) => {
+                    assert!(format!("{:?}", found[0]).starts_with(expected), "{found:?}");
+                }
+                other => panic!("{other:?}"),
+            }
+            assert!(evidence(&module).path_of(&facts).is_none());
+        }
+    }
+
+    /// The creator's use of a generation the second worker has destroyed. Its
+    /// slot keeps the handle past the move.
+    #[test]
+    fn a_native_use_after_the_worker_destroyed_is_refused() {
+        let module = compile(MOVE).unwrap();
+        let kept = replaced(
+            module.c_source.as_ref().unwrap(),
+            "    s_14.value.buffer = NULL;\n        goto qcore_block_5;\n",
+            "        goto qcore_block_5;\n",
+        );
+        const TAKEN: &str =
+            "    s_17.value = s_25.result.value; s_25.result.value.buffer = NULL;\n";
+        let mutant = replaced(
+            &kept,
+            TAKEN,
+            &format!(
+                "{TAKEN}    (void)qcore_buffer_read(s_14.value.buffer, s_14.value.generation, context);\n"
+            ),
+        );
+        let output = run(&mutant, "", false);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(matches!(
+            check_facts(&facts),
+            Err(LivenessRefusal::Concurrency(found))
+                if matches!(found[..], [Diagnostic::DeadResource { .. }])
+        ));
+        let sanitized = run(&mutant, "", true);
+        assert!(!sanitized.status.success());
+        assert!(
+            String::from_utf8_lossy(&sanitized.stderr).contains("use-after-poison"),
+            "{sanitized:?}"
+        );
+    }
+
+    /// The third worker is lent its Buffer. A write or a release by it is no
+    /// move, and neither the run nor a sanitizer objects to the write.
+    #[test]
+    fn a_native_write_or_release_through_a_loan_is_refused() {
+        let module = compile(MOVE).unwrap();
+        const LOAN_READ: &str = "    s_10.value.scalar = qcore_buffer_read(s_9.value.buffer, s_9.value.generation, context);\n";
+        for (usage, sanitize) in [
+            (
+                "    qcore_buffer_write(s_9.value.buffer, s_9.value.generation, INT32_C(5), context);\n",
+                true,
+            ),
+            (
+                "    qcore_buffer_event(context, 3, s_9.value.generation, 0);\n",
+                true,
+            ),
+        ] {
+            let mutant = replaced(
+                module.c_source.as_ref().unwrap(),
+                LOAN_READ,
+                &format!("{LOAN_READ}{usage}"),
+            );
+            let output = run(&mutant, "", sanitize);
+            assert!(output.status.success(), "{output:?}");
+            let facts = observed(&output);
+            assert!(!facts.contains(&fact("move3g2")), "{facts:?}");
+            assert!(matches!(
+                check_facts(&facts),
+                Err(LivenessRefusal::Concurrency(_))
+            ));
+        }
+    }
+
     /// ThreadSanitizer over the unmodified emission, unforced and under both
     /// forced schedules, and over the early destruction as its control. These
     /// rows use the ordinary allocator, so they are about the threads and not
@@ -1037,6 +1385,31 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
                 assert!(evidence(&module).path_of(&facts).is_some());
             }
             let run = control("liveness-early-write", &with_early_write(emitted));
+            assert!(!run.clean, "{}", run.stderr);
+            assert!(
+                run.stderr.contains("qcore_buffer_read")
+                    && run.stderr.contains("qcore_buffer_write"),
+                "{}",
+                run.stderr
+            );
+        }
+
+        #[test]
+        fn the_moved_buffer_does_not_race() {
+            let module = compile(MOVE).unwrap();
+            let emitted = module.c_source.as_ref().unwrap();
+            for schedule in Schedule::ALL {
+                let run = row("liveness-move", emitted, schedule);
+                assert_eq!((run.races, run.clean), (0, true), "{}", run.stderr);
+                let facts = facts_of_trace(&parse_observed_trace(&run.stdout).unwrap()).unwrap();
+                assert!(check_facts(&facts).is_ok());
+                assert!(evidence(&module).path_of(&facts).is_some());
+            }
+            // The creator's read and the worker's write have no order.
+            let run = control(
+                "liveness-use-after-move",
+                &with_use_after_move(emitted, EARLY_READ),
+            );
             assert!(!run.clean, "{}", run.stderr);
             assert!(
                 run.stderr.contains("qcore_buffer_read")

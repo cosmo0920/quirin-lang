@@ -6,7 +6,7 @@
   "tables": [
     {
       "call_style": "args",
-      "expected_count": 57,
+      "expected_count": 95,
       "fields": [
         {
           "lean_kind": "list_enum",
@@ -915,6 +915,608 @@
               "create2",
               "read0g2",
               "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "move_flagship_success_path",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "read1g1",
+              "write1g1",
+              "back1g1",
+              "join1",
+              "read0g1",
+              "spawn2",
+              "move2g1",
+              "read2g1",
+              "destroy2g1",
+              "join2",
+              "create2",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "move_second_creation_fails",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "read1g1",
+              "write1g1",
+              "back1g1",
+              "join1",
+              "read0g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "moved_worker_only_destroys",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "destroy1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "two_generations_moved_into_two_workers",
+          "input": {
+            "facts": [
+              "create1",
+              "create2",
+              "spawn2",
+              "move2g1",
+              "spawn3",
+              "move3g2",
+              "read3g2",
+              "destroy3g2",
+              "join3",
+              "write2g1",
+              "back2g1",
+              "join2",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "lent_then_moved_then_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "spawn2",
+              "move2g1",
+              "write2g1",
+              "back2g1",
+              "join2",
+              "spawn3",
+              "lend3g1",
+              "join3",
+              "return3g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "moved_twice_in_turn",
+          "input": {
+            "facts": [
+              "create1",
+              "write1",
+              "spawn1",
+              "move1g1",
+              "write1g1",
+              "back1g1",
+              "join1",
+              "write1",
+              "spawn2",
+              "move2g1",
+              "read2g1",
+              "back2g1",
+              "join2",
+              "write1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_reads_after_the_move",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "read0g1",
+              "read1g1",
+              "back1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_writes_after_the_move",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "write1",
+              "read1g1",
+              "back1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_destroys_after_the_move",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "destroy0g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_lends_after_the_move",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "lend2g1",
+              "back1g1",
+              "join1",
+              "join2",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_reads_what_the_worker_destroyed",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "destroy1g1",
+              "join1",
+              "read0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_destroys_what_the_worker_destroyed",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "destroy1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creator_reads_a_buffer_never_returned",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "read1g1",
+              "join1",
+              "read0g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "read_between_the_return_and_the_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "back1g1",
+              "read0g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "creation_between_the_return_and_the_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "back1g1",
+              "create2",
+              "join1",
+              "destroy0g1",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "move_while_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "move2g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "back2g1",
+              "join2",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "move_to_a_task_created_earlier",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "spawn2",
+              "move1g1",
+              "back1g1",
+              "join1",
+              "join2",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "move_without_a_creation",
+          "input": {
+            "facts": [
+              "create1",
+              "move1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "move_after_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "spawn1",
+              "move1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "moved_into_two_workers",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "move2g1",
+              "back2g1",
+              "join2",
+              "back1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_writes_what_it_was_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "write1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_writes_what_it_was_never_given",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "write1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_writes_what_another_holds",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "write2g1",
+              "join2",
+              "back1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_reads_what_another_holds",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "read2g1",
+              "join2",
+              "back1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_writes_after_its_return",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "back1g1",
+              "write1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_writes_after_its_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "back1g1",
+              "join1",
+              "write1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_writes_after_its_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "destroy1g1",
+              "write1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_returns_after_its_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "destroy1g1",
+              "back1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_returns_what_it_was_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "back1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "worker_returns_what_another_holds",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "back2g1",
+              "join2",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "undestroyedGeneration",
+          "id": "returned_never_destroyed",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "back1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "undestroyedGeneration",
+          "id": "moved_never_returned",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "read1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "borrower_created_before_the_return",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "write1g1",
+              "back1g1",
+              "join1",
+              "lend2g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "move_without_creation_of_the_generation",
+          "input": {
+            "facts": [
+              "spawn1",
+              "move1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "worker_write_without_creation_of_the_generation",
+          "input": {
+            "facts": [
+              "spawn1",
+              "write1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "return_without_creation_of_the_generation",
+          "input": {
+            "facts": [
+              "spawn1",
+              "back1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "worker_writes_then_is_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "write1g1",
+              "lend1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "lend_after_a_worker_write",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "move1g1",
+              "spawn2",
+              "write1g1",
+              "lend2g1",
+              "back1g1",
+              "join1",
+              "join2",
+              "destroy0g1"
             ]
           }
         }

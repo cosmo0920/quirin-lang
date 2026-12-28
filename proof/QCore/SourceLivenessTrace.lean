@@ -18,7 +18,8 @@ import QCore.LivenessPhases
 generation events `qcore_core::generation_liveness` checks, and their lowering
 to per-path event lists.
 
-The fragment is the one the Rust route admits: an entry without parameters that
+The fragment is the one the Rust route admits, less its Buffers moved into a
+worker (`path_is_plain`): an entry without parameters that
 creates `i32` Buffers from literals, reads, writes and drops them, copies
 scalars, opens thread scopes, creates read-only leaf workers with at most one
 read loan each, joins them in any of the three forms, and leaves by `return` or
@@ -489,10 +490,11 @@ structure Rel (w : World) (d : Mon) : Prop where
   first : 1 ≤ w.gens ∧ 1 ≤ w.kids
   buried : ∀ g ∈ d.dead, g ∈ d.scan.created
 
-/-- The ledger's `sound` flag is the monitor's answer so far. -/
+/-- The ledger's `sound` flag is the monitor's answer so far. This fragment moves
+no generation into a worker, so its events are plain. -/
 def Good (w : World) : Prop :=
   (w.sound = true → ∃ d, Mon.run {} w.facts = some d ∧ Rel w d) ∧
-    (w.sound = false → Mon.run {} w.facts = none)
+    (w.sound = false → Mon.run {} w.facts = none) ∧ Plain w.facts
 
 /-- What a name may stand for, by the events so far. -/
 def BindingOk (facts : List Fact) : Binding → Prop
@@ -530,12 +532,17 @@ private theorem found {env : Env} {facts : List Fact} {x : Nat} {b : Binding}
 private theorem good_step {w w' : World} {fs : List Fact} {ok : Bool} (good : Good w)
     (facts : w'.facts = w.facts ++ fs) (sound : w'.sound = (w.sound && ok))
     (keep : ∀ d, Mon.run {} w.facts = some d → Rel w d →
-      (ok = true → ∃ d', d.run fs = some d' ∧ Rel w' d') ∧ (ok = false → d.run fs = none)) :
+      (ok = true → ∃ d', d.run fs = some d' ∧ Rel w' d') ∧ (ok = false → d.run fs = none))
+    (plain : Plain fs := by simp [Plain]) :
     Good w' := by
   unfold Good at good ⊢
   rw [facts, sound, LivenessMonitor.run_append]
+  have both : Plain (w.facts ++ fs) := fun f h =>
+    (List.mem_append.mp h).elim (good.2.2 f) (plain f)
+  rw [← and_assoc]
+  refine ⟨?_, both⟩
   cases was : w.sound with
-  | false => simp [good.2 was]
+  | false => simp [good.2.1 was]
   | true =>
     obtain ⟨d, ran, rel⟩ := good.1 was
     simpa [ran] using keep d ran rel
@@ -759,6 +766,7 @@ private theorem good_join {w : World} {c : Nat} {loan : Option Nat} (reads : Nat
     (good : Good w) (child : .spawn c ∈ w.facts)
     (named : ∀ g, loan = some g → .lend c g ∈ w.facts) : Good (w.join c loan reads) := by
   refine good_step (ok := decide (c ∈ w.open_)) good (fs := joinFacts c loan reads) rfl rfl ?_
+    (by cases loan <;> simp [Plain, joinFacts] <;> grind)
   intro d ran rel
   have known := spawned_of ran child
   have ended := rel.joined c known
@@ -1042,7 +1050,7 @@ private theorem exec_ok (sigs : List Signature) (result : Ty) (code : Code) :
       fun w' grow' good' => ih good' (envOk_mono grow' ok)
 
 private theorem good_start : Good {} :=
-  ⟨fun _ => ⟨{}, rfl, by constructor <;> simp <;> omega⟩, by simp⟩
+  ⟨fun _ => ⟨{}, rfl, by constructor <;> simp <;> omega⟩, by simp, by simp [Plain]⟩
 
 /-- Leaving with everything returned is what the monitor calls closed. -/
 private theorem leave_exact {w : World} (good : Good w) :
@@ -1050,7 +1058,7 @@ private theorem leave_exact {w : World} (good : Good w) :
   have facts : w.leave.facts = w.facts := rfl
   rw [facts]
   cases was : w.sound with
-  | false => simp [World.leave, was, monitored, good.2 was]
+  | false => simp [World.leave, was, monitored, good.2.1 was]
   | true =>
     obtain ⟨d, ran, rel⟩ := good.1 was
     simp only [World.leave, was, Bool.true_and, monitored, ran, Mon.closed, Bool.and_eq_true,
@@ -1092,7 +1100,13 @@ the frontend takes, accepted or not. -/
 theorem path_sound_iff_admitted {p : Program} {l : Lowered} (h : lower p = some l) {w : World}
     (path : w ∈ l.paths) : w.sound = true ↔ decideFacts w.facts = .admitted := by
   obtain ⟨w', good, rfl⟩ := lowered_paths h w path
-  rw [leave_exact good, monitored_iff_admitted]
+  rw [leave_exact good, monitored_iff_admitted (facts := w'.leave.facts) good.2.2]
+
+/-- No path of the fragment moves a generation into a worker. -/
+theorem path_is_plain {p : Program} {l : Lowered} (h : lower p = some l) {w : World}
+    (path : w ∈ l.paths) : Plain w.facts := by
+  obtain ⟨w', good, rfl⟩ := lowered_paths h w path
+  exact good.2.2
 
 theorem accepted_program_is_admitted {p : Program} {l : Lowered} (h : lower p = some l)
     (accepted : l.accepted = true) : ∀ w ∈ l.paths, decideFacts w.facts = .admitted := by
@@ -1111,8 +1125,9 @@ theorem accepted_program_is_certified {p : Program} {l : Lowered} (h : lower p =
         certificate.premises = [.initialAuthorityAndUniqueLifetimeIds] := by
   intro w path
   have ok := accepted_program_is_admitted h accepted w path
-  obtain ⟨c, checked, _, premises⟩ := LivenessPhases.admitted_program_is_certified ok
-  exact ⟨LivenessPhases.admitted_program_replays ok, c, checked, premises⟩
+  have plain := path_is_plain h path
+  obtain ⟨c, checked, _, premises⟩ := LivenessPhases.admitted_program_is_certified plain ok
+  exact ⟨LivenessPhases.admitted_program_replays plain ok, c, checked, premises⟩
 
 /-- No path of an accepted program names a destroyed generation again. -/
 theorem accepted_program_has_no_use_after_destroy {p : Program} {l : Lowered}
@@ -1139,7 +1154,8 @@ theorem accepted_program_destroys_quiescent {p : Program} {l : Lowered}
 theorem accepted_program_destroys_every_generation {p : Program} {l : Lowered}
     (h : lower p = some l) (accepted : l.accepted = true) {w : World} (path : w ∈ l.paths)
     {g : Nat} (created : .create g ∈ w.facts) : ∃ t, .destroy t g ∈ w.facts :=
-  admitted_generation_has_its_destroy (accepted_program_is_admitted h accepted w path) created
+  admitted_generation_has_its_destroy (path_is_plain h path)
+    (accepted_program_is_admitted h accepted w path) created
 
 /-- **What a refusal by a lifetime rule means**: some path is one the event
 checker refuses too. -/
@@ -1158,9 +1174,10 @@ theorem sound_iff_certified {p : Program} {l : Lowered} (h : lower p = some l) :
       (check (LivenessPhases.program w.facts).state).isSome = true := by
   simp only [Lowered.sound, List.all_eq_true]
   exact forall_congr' fun w => ⟨fun ok path =>
-      (LivenessPhases.admitted_iff_certified _).mp ((path_sound_iff_admitted h path).mp (ok path)),
+      (LivenessPhases.admitted_iff_certified (path_is_plain h path)).mp ((path_sound_iff_admitted h path).mp (ok path)),
     fun ok path =>
-      (path_sound_iff_admitted h path).mpr ((LivenessPhases.admitted_iff_certified _).mpr (ok path))⟩
+      (path_sound_iff_admitted h path).mpr ((LivenessPhases.admitted_iff_certified (path_is_plain h path)).mpr
+        (ok path))⟩
 
 /-- What a refused program means in full: a path the event checker refuses, or
 every path admitted and one that breaks a share or join-Result rule. -/
