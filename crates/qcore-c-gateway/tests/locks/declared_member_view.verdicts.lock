@@ -314,12 +314,13 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
-        "unsupported:counted users undecided: a counter may be written through `struct x_task * seen as unsigned long`",
+        "unsupported:counted users undecided: a counter may be written through `struct x_task * seen as unsigned long long`",
         "unsupported:unrecognized assignment destination"
       ],
       "entry": "w",
+      "input_rewritten_under": "8",
       "rule_citation": null,
-      "source_sha256": "ebf21df1c99afee32ad75dc804c4bb74ec8523557c1fa07c4b871dfad834696a",
+      "source_sha256": "b6460c91e0bfb8c641dd8264582c7f2d013bb971a0dc534d3e49bfc79b4e1c8c",
       "verdict": "Unknown"
     },
     "a_kept_view_of_a_counter_is_undecided#22": {
@@ -349,13 +350,13 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
-        "unsupported:counted users undecided: a counter may be written through `struct x_task * seen as unsigned long`",
+        "unsupported:counted users undecided: a counter may be written through `struct x_task * seen as unsigned long long`",
         "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
-      "input_rewritten_under": "10e",
+      "input_rewritten_under": "8",
       "rule_citation": null,
-      "source_sha256": "591146e3c9140da7f559330541557ddf82d9fd21a75e44d9d3692aba024853e7",
+      "source_sha256": "fc77eaa2842308e1afda89991fb3e7cc12d0cf8923bab740210c83f1609099c6",
       "verdict": "Unknown"
     },
     "a_kept_view_of_a_counter_is_undecided#25": {
