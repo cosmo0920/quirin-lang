@@ -226,12 +226,17 @@ fn reply(value: Value<'_>) -> Reply {
     }
 }
 
-/// The two authority queries are not [`LedgerStep`]s, since they change nothing.
 fn take(ledger: &mut ScopedTaskLedger, step: Value<'_>) -> Reply {
     let nat = |index| step.nat(index);
     let step = match step.name() {
-        "use" => return ledger.use_resource(nat(0), nat(1)).map(|()| None),
-        "read" => return ledger.read_resource(nat(0), nat(1)).map(|()| None),
+        "use" => LedgerStep::Use {
+            task: nat(0),
+            resource: nat(1),
+        },
+        "read" => LedgerStep::Read {
+            task: nat(0),
+            resource: nat(1),
+        },
         "acquire" => LedgerStep::Acquire {
             task: nat(0),
             resource: nat(1),
@@ -384,18 +389,28 @@ fn the_ledger_replies_like_the_lean_ledger() {
 }
 
 /// A recording ledger decides like any other and keeps exactly the admitted
-/// changes.
+/// calls, the check that a drop makes itself not among them.
 #[test]
 fn a_recording_ledger_keeps_the_admitted_steps() {
     let mut ledger = ScopedTaskLedger::recording();
     ledger.acquire(0, 1).unwrap();
     ledger.acquire(0, 1).unwrap_err();
     ledger.use_resource(0, 1).unwrap();
+    ledger.read_resource(0, 2).unwrap_err();
+    ledger.drop_resource(0, 1).unwrap();
     ledger.enter_scope(0, 10).unwrap();
-    ledger.reserve(0, 10, 3, &[1, 1]).unwrap_err();
+    ledger.reserve(0, 10, 3, &[1]).unwrap_err();
     ledger.exit_scope(0, 10).unwrap();
     let steps = [
         LedgerStep::Acquire {
+            task: 0,
+            resource: 1,
+        },
+        LedgerStep::Use {
+            task: 0,
+            resource: 1,
+        },
+        LedgerStep::Drop {
             task: 0,
             resource: 1,
         },

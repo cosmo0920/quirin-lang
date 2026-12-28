@@ -589,8 +589,8 @@ fn compiled_writes_and_read_loans_match_the_lean_lowering() {
     assert_eq!(measure(&file), expected);
 }
 
-/// One path of one function: the changes it makes to the ledger, what each join
-/// collects, and what is still live at the exit.
+/// One path of one function: the ledger calls it makes, what each join collects,
+/// and what is still live at the exit.
 #[derive(Debug, PartialEq)]
 struct Path {
     steps: Vec<LedgerStep>,
@@ -608,6 +608,14 @@ fn numbers(list: CtorValue<'_>, id: &str) -> Vec<u64> {
 fn expected_step(step: CtorValue<'_>, id: &str) -> LedgerStep {
     let nat = |index| natural(step.arg_int(index, id));
     match step.ctor {
+        "use" => LedgerStep::Use {
+            task: nat(0),
+            resource: nat(1),
+        },
+        "read" => LedgerStep::Read {
+            task: nat(0),
+            resource: nat(1),
+        },
         "acquire" => LedgerStep::Acquire {
             task: nat(0),
             resource: nat(1),
@@ -750,8 +758,7 @@ fn replayed(recorded: Vec<LedgerStep>, id: &str) -> Path {
 }
 
 /// The ledger steps the checker takes on every path of every function, against
-/// `QCore.TaskLedgerPaths.decideCase`. The `use` and `read` queries between them
-/// change nothing and are not recorded, so they are not compared.
+/// `QCore.TaskLedgerPaths.decideCase`.
 #[test]
 fn checked_ledger_steps_match_the_lean_paths() {
     let file = VectorFile::from_json(include_str!(
@@ -809,5 +816,5 @@ fn checked_ledger_steps_match_the_lean_paths() {
         accepted + refused,
         mismatches[0]
     );
-    assert_eq!((accepted, refused, paths, steps), (179, 87, 1464, 8556));
+    assert_eq!((accepted, refused, paths, steps), (179, 87, 1464, 10858));
 }

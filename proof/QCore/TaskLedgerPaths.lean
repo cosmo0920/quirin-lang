@@ -32,9 +32,8 @@ outstanding at the exit. `QCore.TaskLedgerAcceptance` proves it of every path of
 an accepted program.
 
 That `check_task_module` takes these paths is compared by
-`task_ledger_paths.vectors.json`, without the queries `use` and `read`; that the
-Rust ledger decides like `QCore.TaskLedger.step` by `task_ledger.vectors.json`.
-Neither is proved. -/
+`task_ledger_paths.vectors.json`; that the Rust ledger decides like
+`QCore.TaskLedger.step` by `task_ledger.vectors.json`. Neither is proved. -/
 
 namespace QCore.TaskLedgerPaths
 
@@ -242,18 +241,9 @@ def Admitted (l : Ledger) (path : Path) : Prop :=
 
 /-! ## The decision the shared vectors compare -/
 
-/-- The two authority queries change nothing, and the Rust ledger does not
-record them. -/
-def changes : Step → Bool
-  | .use _ _ => false
-  | .read _ _ => false
-  | _ => true
-
-def Path.changing (path : Path) : Path := { path with steps := path.steps.filter changes }
-
 inductive Decision where
   | refused
-  /-- Every worker's paths, then the entry's, without the authority queries. -/
+  /-- Every worker's paths, then the entry's. -/
   | paths (workers : List (List Path)) (entry : List Path)
   deriving DecidableEq, Repr
 
@@ -268,9 +258,7 @@ def decideCase (row : Case) : Decision :=
   if program.accepted then
     match entryPaths program 0 with
     | none => .refused
-    | some found =>
-        .paths (program.workers.map fun worker => (workerPaths worker).map Path.changing)
-          (found.map Path.changing)
+    | some found => .paths (program.workers.map workerPaths) found
   else .refused
 
 end QCore.TaskLedgerPaths

@@ -2748,7 +2748,7 @@ fn check_function(
                     let returned = value.resources();
                     state.exit(&returned)?;
                     if let Some(paths) = &mut paths {
-                        paths.push(state.ledger.recorded_steps().to_vec());
+                        paths.push(state.ledger.recorded_steps());
                     }
                     exits.push(WorkerExit {
                         returned: returned
@@ -2849,7 +2849,7 @@ fn check_function(
                     };
                     state.exit(carried.as_slice())?;
                     if let Some(paths) = &mut paths {
-                        paths.push(state.ledger.recorded_steps().to_vec());
+                        paths.push(state.ledger.recorded_steps());
                     }
                     let carried_index = carried.and_then(|resource| {
                         inputs

@@ -20,8 +20,7 @@ Card TASK-TRACE-LEDGER-ACCEPTANCE. The rows are the distinct programs of
 accepted one outside the random tables, every second random one, and every fourth
 refused one. `expected` is this script's own
 transcription of `QCore.TaskLedgerPaths`: the ledger steps of every path of every
-function, without the two authority queries `use` and `read`, with what each join
-collects and what leaves with the result. Neither side trusts it:
+function, with what each join collects and what leaves with the result. Neither side trusts it:
 `QCore.Vectors.TaskLedgerPathsVectors` decides every row in Lean, and
 `compiler/tests/source_task_failure_vectors.rs` compares the steps the compiler's
 own check records.
@@ -79,16 +78,17 @@ def exits(worker):
 
 
 def worker_paths(worker):
-    own = [["acquire", 0, 2], ["drop", 0, 2]]
-    found = []
+    own = [["acquire", 0, 2], ["use", 0, 2], ["drop", 0, 2]]
+    found, start = [], [["acquire", 0, 1]] + [["read", 0, 1]] * worker[1]
     for granted, end in zip((True, False), ends(worker)):
         middle = own if granted and worker[0] in ("attempt", "readerAttempt") else []
         if borrows(worker):
             found.append((middle, [], []))
         elif end in ("keep", "surrender"):
-            found.append(([["acquire", 0, 1]] + middle, [], [1]))
+            found.append((start + middle + [["use", 0, 1]], [], [1]))
         else:
-            found.append(([["acquire", 0, 1]] + middle + [["drop", 0, 1]], [], []))
+            last = [["read", 0, 1]] * (end == "yield")
+            found.append((start + middle + last + [["use", 0, 1], ["drop", 0, 1]], [], []))
     return found if worker[0] in ("attempt", "readerAttempt") else found[:1]
 
 
@@ -111,12 +111,14 @@ def entry_paths(workers, body):
         if op == "ret":
             done.append((steps + [["exitScope", 0, SCOPE]], collected, []))
         elif op == "read":
-            walk(code[3], {**env, code[1]: None}, fresh, steps, collected)
+            walk(code[3], {**env, code[1]: None}, fresh,
+                 steps + [["read", 0, env[code[2]]]], collected)
         elif op == "write":
-            walk(code[4], {**env, code[1]: None}, fresh, steps, collected)
+            walk(code[4], {**env, code[1]: None}, fresh,
+                 steps + [["use", 0, env[code[2]]]], collected)
         elif op == "drop":
             walk(code[2], {**env, code[1]: None}, fresh,
-                 steps + [["drop", 0, env[code[1]]]], collected)
+                 steps + [["use", 0, env[code[1]]], ["drop", 0, env[code[1]]]], collected)
         elif op == "take":
             walk(code[3], {**env, code[2]: None, code[1]: env[code[2]]}, fresh, steps, collected)
         elif op == "alloc":
@@ -129,7 +131,7 @@ def entry_paths(workers, body):
             worker, r = workers[w], env[x]
             moves = [r] if op == "spawn" else []
             loans = [(r, code[4])] if op == "share" else []
-            steps = steps + [["reserve", 0, SCOPE, fresh, moves, loans, []]]
+            steps = steps + [["use", 0, r]] * len(moves) + [["reserve", 0, SCOPE, fresh, moves, loans, []]]
             for end in reversed(exits(worker)):
                 child = [["commit", 0, fresh, fresh, fresh]]
                 if moves and end not in CARRIES:
