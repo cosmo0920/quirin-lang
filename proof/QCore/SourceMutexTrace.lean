@@ -2489,45 +2489,35 @@ theorem accepted_program_is_certified {program : Program} {trace : List Event}
 
 private theorem split_exit {A B pre post : List Event} {x : Event}
     (h : A ++ B = pre ++ x :: post) :
-    (∃ post', A = pre ++ x :: post' ∧ post = post' ++ B) ∨ ∃ pre', B = pre' ++ x :: post := by
-  rcases List.append_eq_append_iff.mp h with ⟨rest, _, b⟩ | ⟨rest, a, b⟩
-  · exact .inr ⟨rest, b⟩
+    (∃ post', A = pre ++ x :: post' ∧ post = post' ++ B) ∨
+      ∃ pre', B = pre' ++ x :: post ∧ pre = A ++ pre' := by
+  rcases List.append_eq_append_iff.mp h with ⟨rest, a, b⟩ | ⟨rest, a, b⟩
+  · exact .inr ⟨rest, b, a⟩
   · cases rest with
-    | nil => exact .inr ⟨[], by simpa using b.symm⟩
+    | nil => exact .inr ⟨[], by simpa using b.symm, by simpa using a.symm⟩
     | cons y rest =>
       obtain ⟨rfl, rfl⟩ := List.cons.inj (List.cons_append ▸ b)
       exact .inl ⟨rest, a, rfl⟩
 
-private theorem acts_exit {names : Names} {task : TaskId} {m : MutexId} {guard : GuardId}
-    (body : List Act) :
-    ∀ {σ final : Section} {events : List Event} {ok : Bool},
-      lowerActs names task m guard σ body = some (final, events, ok) →
-      ∀ t g, Event.errorExit t g ∉ events := by
-  induction body with
-  | nil => intro σ final events ok lowered; cases lowered; simp
-  | cons a rest ih =>
-    intro σ final events ok lowered t g
-    simp only [lowerActs] at lowered
-    split at lowered
-    · cases lowered
-    · rename_i σ' e first
-      split at lowered <;> cases lowered
-      rename_i later
-      have apart : Event.errorExit t g ≠ e := by
-        rintro rfl
-        cases a with
-        | openRegion | closeRegion => cases first
-        | closeUnchanged => simp only [lowerAct] at first; split at first <;> cases first
-        | touch r kind =>
-          cases kind <;> (obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp first; cases same)
-        | borrow x r =>
-          simp only [lowerAct] at first
-          split at first
-          · cases first
-          · obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp first; cases same
-        | drop x | assertFact f | useFact f =>
-          obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp first; cases same
-      simp [apart, ih later t g]
+private theorem act_exit {names : Names} {task t : TaskId} {m : MutexId} {guard g : GuardId}
+    {σ σ' : Section} {a : Act} :
+    lowerAct names task m guard σ a ≠ some (σ', .errorExit t g) := by
+  intro first
+  cases a with
+  | openRegion | closeRegion => cases first
+  | closeUnchanged => simp only [lowerAct] at first; split at first <;> cases first
+  | touch r kind =>
+    cases kind <;> (obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp first; cases same)
+  | borrow x r =>
+    simp only [lowerAct] at first
+    split at first
+    · cases first
+    · obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp first; cases same
+  | assertFact f =>
+    obtain ⟨_, _, same⟩ := Option.bind_eq_some_iff.mp first
+    split at same <;> cases same
+  | drop x | useFact f =>
+    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp first; cases same
 
 private theorem single_exit {a : Event} {t : TaskId} {g : GuardId} {pre post : List Event}
     (here : [a] = pre ++ .errorExit t g :: post) : a = .errorExit t g ∧ post = [] := by
@@ -2535,11 +2525,125 @@ private theorem single_exit {a : Event} {t : TaskId} {g : GuardId} {pre post : L
   | nil => cases here; exact ⟨rfl, rfl⟩
   | cons b pre => simp at here
 
-private theorem item_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId} {reach : Option ResourceId}
-    {g : GuardId} {n n' : Scope} {item : Item} {events pre post : List Event} {ok : Bool}
+private theorem alone {α : Type} {b : Bool} {rest : List α} (raised : b = true)
+    (kept : ¬(b && !rest.isEmpty) = true) : rest = [] := by
+  cases rest <;> simp_all
+
+/-- After a raise the task only unlocks sections it entered before, each named by
+the guard its lock minted; `tail` is what the trace holds after that. -/
+def Unwinds (task : TaskId) (pre tail post : List Event) : Prop :=
+  ∃ guards : List GuardId, post = guards.map (.unlock task) ++ tail ∧
+    ∀ g ∈ guards, ∃ m, .lock task m g ∈ pre
+
+private theorem Unwinds.after {task : TaskId} {pre tail post : List Event} (front : List Event)
+    (h : Unwinds task pre tail post) : Unwinds task (front ++ pre) tail post := by
+  obtain ⟨guards, rfl, locks⟩ := h
+  exact ⟨guards, rfl, fun g there =>
+    (locks g there).imp fun _ h => List.mem_append_right _ h⟩
+
+private theorem Unwinds.then {task : TaskId} {pre tail post : List Event} (more : List Event)
+    (h : Unwinds task pre tail post) : Unwinds task pre (tail ++ more) (post ++ more) := by
+  obtain ⟨guards, rfl, locks⟩ := h
+  exact ⟨guards, by simp, locks⟩
+
+/-- One section, given what its body does. -/
+private theorem section_exit {task t : TaskId} {m : MutexId} {guard g : GuardId}
+    {body : List Line} {events pre post : List Event} {ranked raises : Bool}
+    (inner : ∀ pre post, events = pre ++ .errorExit t g :: post →
+      t = task ∧ ends ranked body = true ∧ Unwinds task pre [] post)
+    (kept : ¬(raises && ends ranked body) = true)
+    (here : .lock task m guard :: events ++ [leaving task guard raises] =
+      pre ++ .errorExit t g :: post) :
+    t = task ∧ (raises || ends ranked body) = true ∧ Unwinds task pre [] post := by
+  rcases split_exit here with ⟨post', whole, rfl⟩ | ⟨before, last, _⟩
+  · cases pre with
+    | nil => cases whole
+    | cons a pre =>
+      obtain ⟨rfl, rest⟩ := List.cons.inj whole
+      obtain ⟨same, ended, guards, rfl, locks⟩ := inner _ _ rest
+      have quiet : raises = false := by cases raises <;> simp_all
+      subst quiet
+      refine ⟨same, by simp [ended], guards ++ [guard], by simp [leaving], fun x there => ?_⟩
+      rcases List.mem_append.mp there with there | there
+      · exact (locks x there).imp fun _ h => List.mem_cons_of_mem _ h
+      · cases List.mem_singleton.mp there
+        exact ⟨m, List.mem_cons_self⟩
+  · obtain ⟨same, rfl⟩ := single_exit last
+    cases raises with
+    | false => cases same
+    | true => cases same; exact ⟨rfl, rfl, [], rfl, by simp⟩
+
+mutual
+private theorem line_exit {names : Names} {task t : TaskId} {g : GuardId} (line : Line) :
+    ∀ {held : List MutexId} {m : MutexId} {guard : GuardId} {σ σ' : Section}
+      {events : List Event} {ok : Bool},
+      lowerLine names task held m guard σ line = some (σ', events, ok) →
+      ∀ pre post, events = pre ++ .errorExit t g :: post →
+      t = task ∧ line.ends (!names.ranks.isEmpty) = true ∧ Unwinds task pre [] post := by
+  match line with
+  | .act a =>
+    intro held m guard σ σ' events ok lowered pre post here
+    simp only [lowerLine] at lowered
+    obtain ⟨⟨σ', e⟩, one, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same
+    cases (single_exit here).1
+    exact absurd one act_exit
+  | .nested m' body raises =>
+    intro held m guard σ σ' events ok lowered pre post here
+    simp only [lowerLine] at lowered
+    split at lowered
+    · split at lowered <;> cases lowered
+      cases (single_exit here).1
+    rename_i on
+    split at lowered
+    case isFalse => cases lowered
+    split at lowered
+    · cases lowered
+    rename_i whole
+    split at lowered <;> cases lowered
+    rename_i kept
+    obtain ⟨same, ended, unwinds⟩ := section_exit (lines_exit body whole) kept here
+    exact ⟨same, by simp only [Line.ends, ended]; simpa using on, unwinds⟩
+  termination_by structural line
+private theorem lines_exit {names : Names} {task t : TaskId} {g : GuardId} (body : List Line) :
+    ∀ {held : List MutexId} {m : MutexId} {guard : GuardId} {σ σ' : Section}
+      {events : List Event} {ok : Bool},
+      lowerLines names task held m guard σ body = some (σ', events, ok) →
+      ∀ pre post, events = pre ++ .errorExit t g :: post →
+      t = task ∧ ends (!names.ranks.isEmpty) body = true ∧ Unwinds task pre [] post := by
+  match body with
+  | [] =>
+    intro held m guard σ σ' events ok lowered pre post here
+    simp only [lowerLines] at lowered
+    cases lowered; simp at here
+  | line :: rest =>
+    intro held m guard σ σ' events ok lowered pre post here
+    simp only [lowerLines] at lowered
+    split at lowered
+    · cases lowered
+    rename_i first
+    split at lowered
+    · cases lowered
+    rename_i kept
+    split at lowered <;> cases lowered
+    rename_i later
+    rcases split_exit here with ⟨_, inner, tail⟩ | ⟨front, inner, rfl⟩
+    · obtain ⟨same, ended, unwinds⟩ := line_exit line first _ _ inner
+      cases alone ended kept
+      simp only [lowerLines] at later
+      cases later
+      exact ⟨same, by simp [ends, ended], by simpa [tail] using unwinds⟩
+    · obtain ⟨same, ended, unwinds⟩ := lines_exit rest later _ _ inner
+      exact ⟨same, by simp [ends, ended], unwinds.after _⟩
+  termination_by structural body
+end
+
+private theorem item_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId}
+    {reach : Option ResourceId} {g : GuardId} {n n' : Scope} {item : Item}
+    {events pre post : List Event} {ok : Bool}
     (lowered : lowerItem sizes ranks task reach n item = some (n', events, ok))
     (here : events = pre ++ .errorExit t g :: post) :
-    t = task ∧ post = [] ∧ item.raises = true := by
+    t = task ∧ item.ends (!ranks.isEmpty) = true ∧ Unwinds task pre [] post := by
   cases item with
   | bare r kind =>
     obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
@@ -2551,26 +2655,18 @@ private theorem item_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId}
     simp only [lowerItem] at lowered
     split at lowered
     case isFalse => cases lowered
-    split at lowered <;> cases lowered
+    split at lowered
+    · cases lowered
     rename_i whole
-    have none := acts_exit body whole t g
-    rcases split_exit here with ⟨_, inner, _⟩ | ⟨before, last⟩
-    · cases pre with
-      | nil => cases inner
-      | cons a pre => exact absurd (by simp [(List.cons.inj inner).2]) none
-    · cases before with
-      | cons a before => simp at last
-      | nil => cases raises <;> simp_all [Item.raises]
+    split at lowered <;> cases lowered
+    rename_i kept
+    exact section_exit (lines_exit body whole) kept here
 
-private theorem alone {α : Type} {b : Bool} {rest : List α} (raised : b = true)
-    (kept : ¬(b && !rest.isEmpty) = true) : rest = [] := by
-  cases rest <;> simp_all
-
-private theorem items_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId} {reach : Option ResourceId}
-    {g : GuardId} (items : List Item) :
+private theorem items_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId}
+    {reach : Option ResourceId} {g : GuardId} (items : List Item) :
     ∀ {n n' : Scope} {events pre post : List Event} {ok : Bool},
       lowerItems sizes ranks task reach n items = some (n', events, ok) →
-      events = pre ++ .errorExit t g :: post → t = task ∧ post = [] := by
+      events = pre ++ .errorExit t g :: post → t = task ∧ Unwinds task pre [] post := by
   induction items with
   | nil => intro n n' events pre post ok lowered here; cases lowered; simp at here
   | cons item rest ih =>
@@ -2584,18 +2680,20 @@ private theorem items_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId
       · rename_i kept
         split at lowered <;> cases lowered
         rename_i later
-        rcases split_exit here with ⟨_, inner, tail⟩ | ⟨_, inner⟩
-        · obtain ⟨same, ended, raised⟩ := item_exit first inner
-          cases alone raised kept
+        rcases split_exit here with ⟨_, inner, tail⟩ | ⟨_, inner, rfl⟩
+        · obtain ⟨same, ended, unwinds⟩ := item_exit first inner
+          cases alone ended kept
           cases later
-          exact ⟨same, by simp [tail, ended]⟩
-        · exact ih later inner
+          exact ⟨same, by simpa [tail] using unwinds⟩
+        · obtain ⟨same, unwinds⟩ := ih later inner
+          exact ⟨same, unwinds.after _⟩
 
-private theorem stmt_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId} {n n' : Scope}
-    (positive : n.task ≠ 0) {stmt : Stmt} {events pre post : List Event} {ok : Bool}
-    (lowered : lowerStmt sizes ranks n stmt = some (n', events, ok))
+private theorem stmt_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId}
+    {n n' : Scope} (positive : n.task ≠ 0) {stmt : Stmt} {events pre post : List Event}
+    {ok : Bool} (lowered : lowerStmt sizes ranks n stmt = some (n', events, ok))
     (here : events = pre ++ .errorExit t g :: post) :
-    (t = 0 ∧ post = [] ∧ stmt.raises = true) ∨ (t ≠ 0 ∧ post = [.join 0 t]) := by
+    (t = 0 ∧ stmt.ends (!ranks.isEmpty) = true ∧ Unwinds t pre [] post) ∨
+      (t ≠ 0 ∧ Unwinds t pre [.join 0 t] post) := by
   cases stmt with
   | payload bytes => cases lowered; simp at here
   | mutex r rank =>
@@ -2606,20 +2704,21 @@ private theorem stmt_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g :
     simp only [lowerStmt] at lowered
     split at lowered <;> cases lowered
     simp at here
-  | own item => exact .inl (item_exit lowered here)
+  | own item =>
+    obtain ⟨rfl, ended, unwinds⟩ := item_exit lowered here
+    exact .inl ⟨rfl, ended, unwinds⟩
   | worker crossing body =>
     simp only [lowerStmt] at lowered
     split at lowered
     · cases lowered
     split at lowered <;> cases lowered
     rename_i whole
-    rcases split_exit here with ⟨_, inner, tail⟩ | ⟨before, last⟩
+    rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨before, last, _⟩
     · cases pre with
       | nil => cases inner
       | cons a pre =>
-        obtain ⟨same, ended⟩ := items_exit body whole (List.cons.inj inner).2
-        subst same ended
-        exact .inr ⟨positive, tail⟩
+        obtain ⟨rfl, unwinds⟩ := items_exit body whole (List.cons.inj inner).2
+        exact .inr ⟨positive, (unwinds.after [a]).then _⟩
     · cases (single_exit last).1
 
 private theorem stmt_task {sizes : List Nat} {ranks : RankMap} {n n' : Scope} {stmt : Stmt}
@@ -2642,11 +2741,12 @@ private theorem stmt_task {sizes : List Nat} {ranks : RankMap} {n n' : Scope} {s
     rw [(lowerItems_keeps body whole).task]
     exact Nat.succ_ne_zero _
 
-private theorem stmts_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId} (body : List Stmt) :
+private theorem stmts_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId}
+    (body : List Stmt) :
     ∀ {n n' : Scope} {events pre post : List Event} {ok : Bool}, n.task ≠ 0 →
       lowerStmts sizes ranks n body = some (n', events, ok) →
       events = pre ++ .errorExit t g :: post →
-      (t = 0 ∧ post = []) ∨ (t ≠ 0 ∧ ∃ rest, post = .join 0 t :: rest) := by
+      (t = 0 ∧ Unwinds t pre [] post) ∨ (t ≠ 0 ∧ ∃ rest, Unwinds t pre (.join 0 t :: rest) post) := by
   induction body with
   | nil => intro n n' events pre post ok _ lowered here; cases lowered; simp at here
   | cons stmt rest ih =>
@@ -2660,42 +2760,100 @@ private theorem stmts_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g 
       · rename_i kept
         split at lowered <;> cases lowered
         rename_i later
-        rcases split_exit here with ⟨_, inner, tail⟩ | ⟨_, inner⟩
-        · rcases stmt_exit positive first inner with ⟨root, ended, raised⟩ | ⟨child, joined⟩
-          · cases alone raised kept
+        rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨_, inner, rfl⟩
+        · rcases stmt_exit positive first inner with ⟨root, ended, unwinds⟩ | ⟨child, unwinds⟩
+          · cases alone ended kept
             cases later
-            exact .inl ⟨root, by simp [tail, ended]⟩
-          · exact .inr ⟨child, _, by simp [tail, joined]; rfl⟩
-        · exact ih (stmt_task first positive) later inner
+            exact .inl ⟨root, by simpa using unwinds⟩
+          · exact .inr ⟨child, _, unwinds.then _⟩
+        · rcases ih (stmt_task first positive) later inner with
+            ⟨root, unwinds⟩ | ⟨child, rest, unwinds⟩
+          · exact .inl ⟨root, unwinds.after _⟩
+          · exact .inr ⟨child, rest, unwinds.after _⟩
 
-/-- **Only compiler-emitted cleanup follows a raise.** After an error exit of the
-entry the trace holds the scope exit of every declared mutex and payload, and
-nothing else; after a worker's, that worker's join comes next. -/
+/-- **Only compiler-emitted cleanup follows a raise.** After an error exit the
+trace first unlocks sections the task had entered before, and holds no other event
+of that task. After the entry's comes the scope exit of every declared mutex and
+payload, and nothing else; after a worker's comes that worker's join. -/
 theorem error_exit_is_followed_by_cleanup_only {program : Program} {out : Lowered}
     (lowered : lower program = some out) {t : TaskId} {g : GuardId} {pre post : List Event}
     (here : out.trace = pre ++ .errorExit t g :: post) :
-    (t = 0 ∧ post = scopeExit program.mutexes program.sizes.length) ∨
-      (t ≠ 0 ∧ ∃ rest, post = .join 0 t :: rest) := by
+    (t = 0 ∧ Unwinds t pre (scopeExit program.mutexes program.sizes.length) post) ∨
+      (t ≠ 0 ∧ ∃ rest, Unwinds t pre (.join 0 t :: rest) post) := by
   simp only [lower] at lowered
   split at lowered
   · split at lowered <;> cases lowered
     rename_i body
-    rcases split_exit here with ⟨_, inner, tail⟩ | ⟨before, last⟩
+    rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨before, last, _⟩
     · rcases stmts_exit program.body Nat.one_ne_zero body inner with
-        ⟨root, ended⟩ | ⟨child, rest, joined⟩
-      · exact .inl ⟨root, by simp [tail, ended]⟩
-      · exact .inr ⟨child, _, by rw [tail, joined]; rfl⟩
+        ⟨root, unwinds⟩ | ⟨child, rest, unwinds⟩
+      · exact .inl ⟨root, unwinds.then _⟩
+      · exact .inr ⟨child, _, unwinds.then _⟩
     · have : Event.errorExit t g ∈ scopeExit program.mutexes program.sizes.length := by
         rw [last]; simp
       simp [scopeExit] at this
   · cases lowered
 
-private theorem items_after_raise {sizes : List Nat} {ranks : RankMap} {task : TaskId}
-    {reach : Option ResourceId} (pre : List Item) {item next : Item} {post : List Item}
-    (raised : item.raises = true) :
-    ∀ n, lowerItems sizes ranks task reach n (pre ++ item :: next :: post) = none := by
+/-! ### No statement after a raise -/
+
+/-- Somewhere in a section's body, at any depth, a statement of the task follows
+one that ends it. The section's own `raise` is such a statement. -/
+inductive Continues (ranked : Bool) : List Line → Prop where
+  | follows (pre : List Line) {line next : Line} (post : List Line)
+      (ended : line.ends ranked = true) : Continues ranked (pre ++ line :: next :: post)
+  | raises (pre : List Line) (m : MutexId) {body : List Line} (post : List Line)
+      (ended : ends ranked body = true) :
+      Continues ranked (pre ++ .nested m body true :: post)
+  | within (pre : List Line) (m : MutexId) {body : List Line} (raises : Bool)
+      (post : List Line) (inner : Continues ranked body) :
+      Continues ranked (pre ++ .nested m body raises :: post)
+
+private theorem lines_with_refused {names : Names} {task : TaskId} {held : List MutexId}
+    {m : MutexId} {guard : GuardId} (pre : List Line) {tail : List Line}
+    (refused : ∀ σ, lowerLines names task held m guard σ tail = none) :
+    ∀ σ, lowerLines names task held m guard σ (pre ++ tail) = none := by
   induction pre with
-  | nil => intro n; simp only [List.nil_append, lowerItems]; split <;> simp [raised]
+  | nil => exact refused
+  | cons a pre ih =>
+    intro σ
+    simp only [List.cons_append, lowerLines]
+    split
+    · rfl
+    · split
+      · rfl
+      · simp only [ih]
+
+private theorem continued_lines {names : Names} (ranked : names.ranks.isEmpty = false)
+    {task : TaskId} {body : List Line} (continued : Continues true body) :
+    ∀ held m guard σ, lowerLines names task held m guard σ body = none := by
+  induction continued with
+  | follows pre post ended =>
+    intro held m guard
+    refine lines_with_refused pre fun σ => ?_
+    simp only [lowerLines]
+    split <;> simp [ranked, ended]
+  | raises pre m' post ended =>
+    intro held m guard
+    refine lines_with_refused pre fun σ => ?_
+    simp only [lowerLines, lowerLine, ranked, Bool.false_eq_true, ite_false, Bool.not_false,
+      ended, Bool.and_self, ite_true]
+    split
+    · rfl
+    · rename_i h
+      split at h
+      · split at h <;> cases h
+      · cases h
+  | within pre m' raises post inner ih =>
+    intro held m guard
+    refine lines_with_refused pre fun σ => ?_
+    simp only [lowerLines, lowerLine, ranked, Bool.false_eq_true, ite_false, ih, ite_self]
+
+private theorem items_with_refused {sizes : List Nat} {ranks : RankMap} {task : TaskId}
+    {reach : Option ResourceId} (pre : List Item) {tail : List Item}
+    (refused : ∀ n, lowerItems sizes ranks task reach n tail = none) :
+    ∀ n, lowerItems sizes ranks task reach n (pre ++ tail) = none := by
+  induction pre with
+  | nil => exact refused
   | cons a pre ih =>
     intro n
     simp only [List.cons_append, lowerItems]
@@ -2705,8 +2863,28 @@ private theorem items_after_raise {sizes : List Nat} {ranks : RankMap} {task : T
       · rfl
       · simp only [ih]
 
-private theorem stmts_with_refused {sizes : List Nat} {ranks : RankMap} (pre : List Stmt) {tail : List Stmt}
-    (refused : ∀ n, lowerStmts sizes ranks n tail = none) :
+private theorem items_after_raise {sizes : List Nat} {ranks : RankMap} {task : TaskId}
+    {reach : Option ResourceId} (pre : List Item) {item next : Item} {post : List Item}
+    (raised : item.ends (!ranks.isEmpty) = true) :
+    ∀ n, lowerItems sizes ranks task reach n (pre ++ item :: next :: post) = none :=
+  items_with_refused pre fun n => by simp only [lowerItems]; split <;> simp [raised]
+
+private theorem continued_item {sizes : List Nat} {ranks : RankMap}
+    (ranked : ranks.isEmpty = false) {task : TaskId} {reach : Option ResourceId} {m : MutexId}
+    {body : List Line} {raises : Bool}
+    (continued : Continues true body ∨ (raises && ends true body) = true) (n : Scope) :
+    lowerItem sizes ranks task reach n (.locked m body raises) = none := by
+  simp only [lowerItem]
+  split
+  · rcases continued with continued | ended
+    · rw [continued_lines (names := n.names sizes ranks reach) ranked continued]
+    · split
+      · rfl
+      · simp [ranked, ended]
+  · rfl
+
+private theorem stmts_with_refused {sizes : List Nat} {ranks : RankMap} (pre : List Stmt)
+    {tail : List Stmt} (refused : ∀ n, lowerStmts sizes ranks n tail = none) :
     ∀ n, lowerStmts sizes ranks n (pre ++ tail) = none := by
   induction pre with
   | nil => exact refused
@@ -2720,29 +2898,64 @@ private theorem stmts_with_refused {sizes : List Nat} {ranks : RankMap} (pre : L
       · simp only [ih]
 
 private theorem lower_refused {program : Program}
-    (refused : ∀ sizes n, lowerStmts sizes ranks n program.body = none) : lower program = none := by
-  simp [lower, refused]
+    (refused : ∀ n, lowerStmts program.sizes program.ranks n program.body = none) :
+    lower program = none := by
+  simp only [lower, refused, ite_self]
 
-/-- A statement of the entry after a section of the entry that raises is
-refused, whatever surrounds the two: a declaration too. -/
-theorem entry_statement_after_a_raise_is_refused (pre post : List Stmt) (m : MutexId)
-    (acts : List Act) (next : Stmt) :
-    lower ⟨pre ++ .own (.locked m acts true) :: next :: post⟩ = none :=
-  lower_refused fun _ => stmts_with_refused pre fun n => by
-    simp only [lowerStmts]; split <;> simp [Stmt.raises, Item.raises]
+/-- A statement of the entry after one that ends it is refused, whatever
+surrounds the two: a declaration too. The section may raise itself, or hold one
+that does at any depth. -/
+theorem entry_statement_after_a_raise_is_refused {program : Program} (pre post : List Stmt)
+    (stmt next : Stmt) (body : program.body = pre ++ stmt :: next :: post)
+    (ended : stmt.ends (!program.ranks.isEmpty) = true) : lower program = none :=
+  lower_refused <| by
+    rw [body]
+    exact stmts_with_refused pre fun n => by simp only [lowerStmts]; split <;> simp [ended]
 
 /-- The same inside a worker. -/
-theorem worker_statement_after_a_raise_is_refused (front back : List Stmt)
-    (crossing : Crossing) (pre post : List Item) (m : MutexId) (acts : List Act)
-    (next : Item) :
-    lower ⟨front ++ .worker crossing (pre ++ .locked m acts true :: next :: post) :: back⟩ =
-      none :=
-  lower_refused fun _ => stmts_with_refused front fun n => by
-    have inner := fun sizes task reach =>
-      items_after_raise (sizes := sizes) (task := task) (reach := reach) pre
-        (item := .locked m acts true) (next := next) (post := post) rfl
-    simp only [lowerStmts, lowerStmt, inner]
-    cases crossing.reach n <;> rfl
+theorem worker_statement_after_a_raise_is_refused {program : Program}
+    (front back : List Stmt) (crossing : Crossing) (pre post : List Item) (item next : Item)
+    (body : program.body = front ++ .worker crossing (pre ++ item :: next :: post) :: back)
+    (ended : item.ends (!program.ranks.isEmpty) = true) : lower program = none :=
+  lower_refused <| by
+    rw [body]
+    exact stmts_with_refused front fun n => by
+      have inner := fun task reach =>
+        items_after_raise (sizes := program.sizes) (task := task) (reach := reach) pre
+          (next := next) (post := post) ended
+      simp only [lowerStmts, lowerStmt, inner]
+      cases crossing.reach n <;> rfl
+
+/-- **No statement of an enclosing section follows an inner raise.** In a section
+of the entry of a ranked program, at any depth of nesting, a statement after a
+section that raised is refused, and so is the enclosing section's own `raise`. -/
+theorem enclosing_statement_after_an_inner_raise_is_refused {program : Program}
+    (ranked : program.ranks ≠ []) (pre post : List Stmt) (m : MutexId) (body : List Line)
+    (raises : Bool) (whole : program.body = pre ++ .own (.locked m body raises) :: post)
+    (continued : Continues true body ∨ (raises && ends true body) = true) :
+    lower program = none :=
+  lower_refused <| by
+    rw [whole]
+    exact stmts_with_refused pre fun n => by
+      simp only [lowerStmts, lowerStmt, continued_item (by simpa using ranked) continued]
+
+/-- The same in a section of a worker. -/
+theorem worker_enclosing_statement_after_an_inner_raise_is_refused {program : Program}
+    (ranked : program.ranks ≠ []) (front back : List Stmt) (crossing : Crossing)
+    (pre post : List Item) (m : MutexId) (body : List Line) (raises : Bool)
+    (whole : program.body =
+      front ++ .worker crossing (pre ++ .locked m body raises :: post) :: back)
+    (continued : Continues true body ∨ (raises && ends true body) = true) :
+    lower program = none :=
+  lower_refused <| by
+    rw [whole]
+    exact stmts_with_refused front fun n => by
+      have inner := fun task reach =>
+        items_with_refused (sizes := program.sizes) (ranks := program.ranks) (task := task)
+          (reach := reach) pre (tail := .locked m body raises :: post) fun n => by
+            simp only [lowerItems, continued_item (by simpa using ranked) continued]
+      simp only [lowerStmts, lowerStmt, inner]
+      cases crossing.reach n <;> rfl
 
 /-! ## Named programs -/
 
