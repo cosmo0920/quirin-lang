@@ -2959,50 +2959,53 @@ theorem worker_enclosing_statement_after_an_inner_raise_is_refused {program : Pr
 
 /-! ## Named programs -/
 
+/-- A section body without a nested section. -/
+def plain (acts : List Act) : List Line := acts.map .act
+
 /-- The write-then-read guard fixture of `compiler/tests/checked_mutex_guards.rs`. -/
 theorem guarded_program_lowers_to_the_recorded_trace :
-    lower ⟨[.payload 4, .mutex 1, .own (.locked 1 [.openRegion, .touch 1 .write, .closeRegion,
-      .touch 1 .read] false)]⟩ = some ⟨true,
+    lower ⟨[.payload 4, .mutex 1 none, .own (.locked 1 (plain [.openRegion, .touch 1 .write, .closeRegion,
+      .touch 1 .read]) false)]⟩ = some ⟨true,
       [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .lock 0 1 1, .openInvariant 0 1,
        .access 0 ⟨1, 0, 4⟩ .write (some 1), .closeInvariant 0 1 1,
        .access 0 ⟨1, 0, 4⟩ .read (some 1), .unlock 0 1, .destroyMutex 0 1, .destroy 0 1]⟩ := by
-  decide
+  decide +kernel
 
 /-- Two payloads under two mutexes, the second declared after a section: a
 worker's section runs as the worker, a close names its own mutex's invariant, and
 scope exit retires both mutexes and then both payloads, latest first. -/
 theorem two_mutex_program_lowers_to_its_whole_trace :
-    lower ⟨[.payload 4, .mutex 1, .own (.locked 1 [.touch 1 .read] false), .payload 8,
-      .own (.bare 2 .write), .mutex 2,
-      .worker (.share 2 2) [.locked 2 [.openRegion, .touch 2 .write, .closeRegion] false],
-      .own (.locked 1 [.touch 1 .read] false)]⟩ = some ⟨true,
+    lower ⟨[.payload 4, .mutex 1 none, .own (.locked 1 (plain [.touch 1 .read]) false), .payload 8,
+      .own (.bare 2 .write), .mutex 2 none,
+      .worker (.share 2 2) [.locked 2 (plain [.openRegion, .touch 2 .write, .closeRegion]) false],
+      .own (.locked 1 (plain [.touch 1 .read]) false)]⟩ = some ⟨true,
       [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .lock 0 1 1, .access 0 ⟨1, 0, 4⟩ .read (some 1),
        .unlock 0 1, .access 0 ⟨2, 0, 8⟩ .write none, .createMutex 0 2 [⟨2, 0, 8⟩] 2,
        .spawn 0 1, .lock 1 2 2, .openInvariant 1 2, .access 1 ⟨2, 0, 8⟩ .write (some 2),
        .closeInvariant 1 2 2, .unlock 1 2, .join 0 1, .lock 0 1 3,
        .access 0 ⟨1, 0, 4⟩ .read (some 3), .unlock 0 3, .destroyMutex 0 2, .destroyMutex 0 1,
        .destroy 0 2, .destroy 0 1]⟩ := by
-  decide
+  decide +kernel
 
 /-- Each assertion mints a fresh identity, and a use names the latest one. The
 declaration's own identity, 1, is never asserted. -/
 theorem fact_program_lowers_to_fresh_identities :
-    lower ⟨[.payload 4, .mutex 1, .fact 1,
-      .own (.locked 1 [.assertFact 1, .useFact 1, .assertFact 1, .useFact 1] false)]⟩ =
+    lower ⟨[.payload 4, .mutex 1 none, .fact 1,
+      .own (.locked 1 (plain [.assertFact 1, .useFact 1, .assertFact 1, .useFact 1]) false)]⟩ =
       some ⟨true,
       [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .lock 0 1 1, .assertFact 0 1 ⟨1, 0, 4⟩ 2, .useFact 0 2,
        .assertFact 0 1 ⟨1, 0, 4⟩ 3, .useFact 0 3, .unlock 0 1, .destroyMutex 0 1,
        .destroy 0 1]⟩ := by
-  decide
+  decide +kernel
 
 /-- A raise ends its own task only: the entry goes on after joining a worker
 that raised. -/
 theorem entry_continues_after_a_worker_raises :
-    lower ⟨[.payload 4, .mutex 1, .worker (.share 1 1) [.locked 1 [] true],
+    lower ⟨[.payload 4, .mutex 1 none, .worker (.share 1 1) [.locked 1 [] true],
       .own (.locked 1 [] false)]⟩ = some ⟨true,
       [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .spawn 0 1, .lock 1 1 1, .errorExit 1 1, .join 0 1,
        .lock 0 1 2, .unlock 0 2, .destroyMutex 0 1, .destroy 0 1]⟩ := by
-  decide
+  decide +kernel
 
 /-- A fact lasts until its payload is written, a written region closes, or its
 section ends, whichever is first. One asserted after a write is usable until the
@@ -3013,7 +3016,7 @@ theorem fact_lifetimes :
       [.openRegion, .touch 1 .write, .assertFact 1, .useFact 1, .closeRegion],
       [.openRegion, .touch 1 .write, .closeRegion, .assertFact 1, .useFact 1]] :
         List (List Act)).all
-      (fun acts => (lower ⟨[.payload 4, .mutex 1, .fact 1, .own (.locked 1 acts false)]⟩).map
+      (fun acts => (lower ⟨[.payload 4, .mutex 1 none, .fact 1, .own (.locked 1 (plain acts) false)]⟩).map
         Lowered.accepted == some true) = true ∧
     ([[.useFact 1],
       [.assertFact 1, .openRegion, .touch 1 .write, .useFact 1, .closeRegion],
@@ -3021,52 +3024,135 @@ theorem fact_lifetimes :
       [.assertFact 1, .openRegion, .touch 1 .write, .closeRegion, .useFact 1],
       [.openRegion, .touch 1 .write, .assertFact 1, .closeRegion, .useFact 1]] :
         List (List Act)).all
-      (fun acts => (lower ⟨[.payload 4, .mutex 1, .fact 1, .own (.locked 1 acts false)]⟩).map
+      (fun acts => (lower ⟨[.payload 4, .mutex 1 none, .fact 1, .own (.locked 1 (plain acts) false)]⟩).map
         Lowered.accepted == some false) = true := by
-  decide
+  decide +kernel
 
 /-- One defect each: the trace is stated and refused. Every program declares two
 payloads, a mutex over each, and a fact about each. -/
 theorem defective_programs_are_not_accepted :
-    ([[.own (.locked 1 [.touch 1 .write] false)],
-      [.own (.locked 1 [.openRegion, .touch 1 .write] false)],
-      [.own (.locked 1 [.openRegion, .touch 1 .write] true)],
-      [.own (.locked 1 [.openRegion, .openRegion, .closeRegion] false)],
-      [.own (.locked 1 [.closeRegion] false)],
-      [.own (.locked 1 [.borrow 0 1] false)],
-      [.own (.locked 1 [.touch 2 .read] false)],
-      [.own (.locked 2 [.borrow 0 1, .drop 0] false)],
-      [.own (.locked 1 [.assertFact 2] false)],
-      [.own (.locked 1 [.assertFact 1] false), .own (.locked 1 [.useFact 1] false)],
-      [.worker .plain [.locked 1 [.assertFact 1] false], .own (.useFact 1)],
-      [.mutex 1],
+    ([[.own (.locked 1 (plain [.touch 1 .write]) false)],
+      [.own (.locked 1 (plain [.openRegion, .touch 1 .write]) false)],
+      [.own (.locked 1 (plain [.openRegion, .touch 1 .write]) true)],
+      [.own (.locked 1 (plain [.openRegion, .openRegion, .closeRegion]) false)],
+      [.own (.locked 1 (plain [.closeRegion]) false)],
+      [.own (.locked 1 (plain [.borrow 0 1]) false)],
+      [.own (.locked 1 (plain [.touch 2 .read]) false)],
+      [.own (.locked 2 (plain [.borrow 0 1, .drop 0]) false)],
+      [.own (.locked 1 (plain [.assertFact 2]) false)],
+      [.own (.locked 1 (plain [.assertFact 1]) false), .own (.locked 1 (plain [.useFact 1]) false)],
+      [.worker .plain [.locked 1 (plain [.assertFact 1]) false], .own (.useFact 1)],
+      [.mutex 1 none],
       [.own (.bare 1 .read)],
       [.payload 4, .worker .plain [.bare 3 .read]],
       [.worker (.share 1 1) [.bare 1 .write]]] : List (List Stmt)).all
-      (fun body => (lower ⟨[.payload 4, .payload 8, .mutex 1, .mutex 2, .fact 1, .fact 2] ++
+      (fun body => (lower ⟨[.payload 4, .payload 8, .mutex 1 none, .mutex 2 none, .fact 1, .fact 2] ++
         body⟩).map Lowered.accepted == some false) = true := by
-  decide
+  decide +kernel
 
 /-- One defect each: the lowering states no trace. -/
 theorem unstatable_programs_are_refused :
-    ([[.own (.locked 1 [.closeUnchanged] false)],
-      [.own (.locked 1 [.openRegion, .touch 1 .write, .closeUnchanged] false)],
-      [.own (.locked 1 [.openRegion, .assertFact 1, .closeUnchanged] false)],
-      [.own (.locked 1 [.borrow 0 1, .drop 0, .borrow 0 1, .drop 0] false)],
-      [.own (.locked 1 [.drop 0] false)],
-      [.own (.locked 1 [.borrow 0 1, .drop 0, .drop 0] false)],
+    ([[.own (.locked 1 (plain [.closeUnchanged]) false)],
+      [.own (.locked 1 (plain [.openRegion, .touch 1 .write, .closeUnchanged]) false)],
+      [.own (.locked 1 (plain [.openRegion, .assertFact 1, .closeUnchanged]) false)],
+      [.own (.locked 1 (plain [.borrow 0 1, .drop 0, .borrow 0 1, .drop 0]) false)],
+      [.own (.locked 1 (plain [.drop 0]) false)],
+      [.own (.locked 1 (plain [.borrow 0 1, .drop 0, .drop 0]) false)],
       [.own (.locked 1 [] true), .own (.locked 1 [] false)],
       [.own (.locked 1 [] true), .payload 4],
       [.own (.locked 3 [] false)],
-      [.own (.locked 1 [.touch 3 .read] false)],
-      [.own (.locked 1 [.useFact 3] false)],
+      [.own (.locked 1 (plain [.touch 3 .read]) false)],
+      [.own (.locked 1 (plain [.useFact 3]) false)],
       [.own (.bare 3 .read), .payload 4],
-      [.mutex 3], [.fact 3], [.payload 0], [.payload bytesLimit],
+      [.mutex 3 none], [.fact 3], [.payload 0], [.payload bytesLimit],
       [.worker (.share 1 2) []],
       [.worker (.share 1 3) []],
-      [.worker (.share 1 1) [.locked 2 [.touch 2 .read] false]]] : List (List Stmt)).all
-      (fun body => lower ⟨[.payload 4, .payload 8, .mutex 1, .mutex 2, .fact 1, .fact 2] ++
+      [.worker (.share 1 1) [.locked 2 (plain [.touch 2 .read]) false]],
+      [.worker (.share 1 1) [.locked 2 (plain [.assertFact 2]) false]]] : List (List Stmt)).all
+      (fun body => lower ⟨[.payload 4, .payload 8, .mutex 1 none, .mutex 2 none, .fact 1, .fact 2] ++
         body⟩ == none) = true := by
-  decide
+  decide +kernel
+
+/-- A nested section of a ranked program: the inner lock is taken while the outer
+is held, the inner section relies on a fact its enclosing guard keeps, and the two
+unlock in reverse order. -/
+theorem nested_program_lowers_to_its_whole_trace :
+    lower ⟨[.payload 4, .payload 8, .mutex 1 (some 1), .mutex 2 (some 5), .fact 1,
+      .own (.locked 1 [.act (.assertFact 1), .act .openRegion,
+        .nested 2 (plain [.touch 2 .read, .useFact 1]) false, .act (.touch 1 .write),
+        .act .closeRegion] false)]⟩ = some ⟨true,
+      [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .createMutex 0 2 [⟨2, 0, 8⟩] 2, .lock 0 1 1,
+       .assertFact 0 1 ⟨1, 0, 4⟩ 2, .openInvariant 0 1, .lock 0 2 2,
+       .access 0 ⟨2, 0, 8⟩ .read (some 2), .useFact 0 2, .unlock 0 2,
+       .access 0 ⟨1, 0, 4⟩ .write (some 1), .closeInvariant 0 1 1, .unlock 0 1,
+       .destroyMutex 0 2, .destroyMutex 0 1, .destroy 0 2, .destroy 0 1]⟩ := by
+  decide +kernel
+
+/-- A raise two sections deep releases its own lock; the two sections around it
+unlock, and the worker is joined. -/
+theorem inner_raise_unwinds_the_enclosing_sections :
+    lower ⟨[.payload 4, .payload 4, .payload 4, .mutex 1 (some 1), .mutex 2 (some 2),
+      .mutex 3 (some 3),
+      .worker .plain [.locked 1 [.nested 2 [.nested 3 [] true] false] false],
+      .own (.locked 3 [] false)]⟩ = some ⟨true,
+      [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .createMutex 0 2 [⟨2, 0, 4⟩] 2,
+       .createMutex 0 3 [⟨3, 0, 4⟩] 3, .spawn 0 1, .lock 1 1 1, .lock 1 2 2, .lock 1 3 3,
+       .errorExit 1 3, .unlock 1 2, .unlock 1 1, .join 0 1, .lock 0 3 4, .unlock 0 4,
+       .destroyMutex 0 3, .destroyMutex 0 2, .destroyMutex 0 1, .destroy 0 3, .destroy 0 2,
+       .destroy 0 1]⟩ := by
+  decide +kernel
+
+/-- Without a declared rank a nested section is stated as an unsupported
+construct, whatever its body does, and refused. -/
+theorem unranked_nested_section_is_unsupported :
+    lower ⟨[.payload 4, .payload 4, .mutex 1 none, .mutex 2 none,
+      .own (.locked 1 [.nested 2 [] true, .act (.touch 1 .read)] false)]⟩ = some ⟨false,
+      [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .createMutex 0 2 [⟨2, 0, 4⟩] 2, .lock 0 1 1,
+       .unsupportedConstruct 0, .access 0 ⟨1, 0, 4⟩ .read (some 1), .unlock 0 1,
+       .destroyMutex 0 2, .destroyMutex 0 1, .destroy 0 2, .destroy 0 1]⟩ := by
+  decide +kernel
+
+/-- Which nestings are accepted, with ranks 1 and 5 on mutexes 1 and 2 over
+payloads 1 and 2, and a fact about each. -/
+theorem nested_sections_accepted_and_not :
+    let program := fun body : List Line => lower ⟨[.payload 4, .payload 8,
+      .mutex 1 (some 1), .mutex 2 (some 5), .fact 1, .fact 2, .own (.locked 1 body false)]⟩
+    -- an outer fact is usable inside, and still after; the outer region stays open
+    ([[.act (.assertFact 1), .nested 2 [] false, .act (.useFact 1)],
+      [.act .openRegion, .nested 2 (plain [.openRegion, .touch 2 .write, .closeRegion]) false,
+        .act .closeRegion],
+      [.act (.borrow 0 1), .nested 2 (plain [.borrow 0 2, .drop 0]) false, .act (.drop 0)]] :
+        List (List Line)).all (fun body => (program body).map Lowered.accepted == some true) ∧
+    -- an inner fact ends with its section; an outer payload, region or mutex is not
+    -- the inner section's; an inner borrow does not outlive its section
+    ([[.nested 2 (plain [.assertFact 2]) false, .act (.useFact 2)],
+      [.act .openRegion, .act (.touch 1 .write), .act (.assertFact 1), .act (.touch 1 .write),
+        .nested 2 (plain [.useFact 1]) false, .act .closeRegion],
+      [.nested 2 (plain [.touch 1 .read]) false],
+      [.act .openRegion, .nested 2 (plain [.touch 2 .write]) false, .act .closeRegion],
+      [.nested 1 [] false],
+      [.nested 2 (plain [.borrow 0 2]) false]] :
+        List (List Line)).all (fun body => (program body).map Lowered.accepted == some false) ∧
+    -- refused by the lowering: a statement after an inner raise, an enclosing
+    -- raise after one, a region the nested section made undecidable, an outer
+    -- borrow dropped inside
+    ([[.nested 2 [] true, .act (.touch 1 .read)],
+      [.nested 2 [.nested 2 [] true] true],
+      [.act .openRegion, .nested 2 [] false, .act .closeUnchanged],
+      [.act (.borrow 0 1), .nested 2 (plain [.drop 0]) false],
+      [.nested 3 [] false]] :
+        List (List Line)).all (fun body => program body == none) := by
+  decide +kernel
+
+/-- The rank rule: a nested mutex ranks strictly above every held one, and a
+program that ranks one mutex ranks all. Listed: the two ranks, and acceptance. -/
+theorem nesting_follows_the_declared_ranks :
+    ([(some 1, some 2, true), (some 0, some 4294967295, true), (some 2, some 2, false),
+      (some 2, some 1, false), (some 1, none, false), (none, some 1, false),
+      (none, none, false)] : List (Option Nat × Option Nat × Bool)).all
+      (fun (a, b, accepted) => (lower ⟨[.payload 4, .payload 8, .mutex 1 a, .mutex 2 b,
+        .own (.locked 1 [.nested 2 [] false] false)]⟩).map Lowered.accepted == some accepted) ∧
+    lower ⟨[.payload 4, .mutex 1 (some bytesLimit)]⟩ = none := by
+  decide +kernel
 
 end QCore.SourceMutexTrace
