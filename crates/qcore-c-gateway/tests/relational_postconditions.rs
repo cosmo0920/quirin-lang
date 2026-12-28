@@ -503,10 +503,21 @@ fn the_loader_refuses_malformed_dispositions() {
     for clauses in refused {
         assert!(load(&take(clauses, "i32")).is_err(), "{clauses}");
     }
-    // An unsigned or pointer result.
+    // A pointer or unit result.
     let clauses = "    ensures normal resource_borrowed(q);\n    ensures normal resource_on_return(eq, 0, resource_consumed(p, nonnull));\n    ensures normal resource_on_return(ne, 0, resource_owned(p, nonnull));\n";
-    for result in ["u32", "ptr<mut, u8>", "unit"] {
+    for result in ["ptr<mut, u8>", "unit"] {
         assert!(load(&take(clauses, result)).is_err(), "{result}");
+    }
+    // An unsigned result has no negative value: a class may not name one.
+    for result in ["u32", "usize"] {
+        assert!(load(&take(clauses, result)).is_ok(), "{result}");
+        for (low, high) in [("lt, 0", "ge, 0"), ("eq, -1", "ne, -1")] {
+            let split = format!(
+                "    ensures normal resource_borrowed(q);\n    ensures normal resource_on_return({low}, resource_consumed(p, nonnull));\n    ensures normal resource_on_return({high}, resource_owned(p, nonnull));\n"
+            );
+            assert!(load(&take(&split, "i32")).is_ok(), "{split}");
+            assert!(load(&take(&split, result)).is_err(), "{result}: {split}");
+        }
     }
     // Beside a review marker.
     let marked = take(
@@ -631,6 +642,76 @@ fn a_stored_return_is_read_only_through_an_object_holding_every_int() {
                 );
             }
         }
+    }
+}
+
+/// An unsigned result is tested only where the C comparison and the declared
+/// classes agree: against no negative constant, and through an object that
+/// holds every value of the result.
+#[test]
+fn an_unsigned_return_code_is_read_only_where_the_test_is_exact() {
+    if !clang_available() {
+        return;
+    }
+    let declare = |name: &str, consumed: &str, owned: &str| {
+        format!(
+            "extern fn {name}(p: ptr<mut, u8>) -> usize\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_on_return({consumed}, resource_consumed(p, nonnull));\n    ensures normal resource_on_return({owned}, resource_owned(p, nonnull));\n    ensures normal resource_return_none();\n}};\n"
+        )
+    };
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        (
+            "q_base.qcore".to_owned(),
+            include_str!("fixtures/contracts/q_base.qv").to_owned(),
+        ),
+        (
+            "unsigned.qcore".to_owned(),
+            format!(
+                "module contract;\n{}{}",
+                declare("u_take", "eq, 0", "ne, 0"),
+                declare("u_five", "lt, 5", "ge, 5")
+            ),
+        ),
+    ]))
+    .expect("unsigned dispositions load");
+    for (body, safe) in [
+        ("if (u_take(p) != 0) q_free(p);", true),
+        ("if (u_five(p) >= 5) q_free(p);", true),
+        ("size_t rc; rc = u_take(p); if (rc != 0) q_free(p);", true),
+        // Always true in C: `-1` is converted to the largest value.
+        ("if (u_take(p) <= -1) q_free(p);", false),
+        ("if (u_five(p) == -1) q_free(p);", false),
+        ("if (u_take(p) > -1) return; q_free(p);", false),
+        ("size_t rc; rc = u_take(p); if (rc <= -1) q_free(p);", false),
+        // The object drops bits or turns large values negative.
+        ("int rc; rc = u_take(p); if (rc != 0) q_free(p);", false),
+        (
+            "unsigned rc; rc = u_take(p); if (rc != 0) q_free(p);",
+            false,
+        ),
+        (
+            "long long rc; rc = u_five(p); if (rc < 5) return; q_free(p);",
+            false,
+        ),
+    ] {
+        let source = format!(
+            "typedef __SIZE_TYPE__ size_t; void *q_alloc(void); void q_free(void *p); size_t u_take(void *p); size_t u_five(void *p); void subject(void) {{ void *p = q_alloc(); {body} }}"
+        );
+        let outcome = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "subject",
+            &contracts,
+        )
+        .expect("Clang reads the source");
+        let row = &summary_of(&outcome).expect("a summary").functions["subject"];
+        let expected = if safe {
+            AnalysisStatus::Safe
+        } else {
+            AnalysisStatus::Unknown
+        };
+        assert_eq!(row.status, expected, "{body}: {row:?}");
     }
 }
 

@@ -4492,11 +4492,22 @@ fn load_function_in(
         }
         let signed_ok = relational::SIGNED_RESULTS.contains(&return_type);
         let unsigned_ok = relational::UNSIGNED_RESULTS.contains(&return_type)
-            && conditional.iter().all(|(rel, _)| rel.constant >= 0);
+            && conditional.iter().all(|(rel, _)| {
+                // `lt 0` holds for no unsigned result: a class no return is in
+                // would still be selected by a caller's `f() <= -1`, which C
+                // compares as unsigned.
+                rel.constant >= 0
+                    && *rel
+                        != qcore_schemas::relational_post::ReturnRelation::new(
+                            qcore_schemas::relational_post::RelationOp::Lt,
+                            0,
+                        )
+            });
         if result != ResourceReturnMode::None || (!signed_ok && !unsigned_ok) {
             return Err(
                 "a return-code disposition requires `resource_return_none()` over a signed \
-                 integer result (or an unsigned integer result with non-negative constants)"
+                 integer result (or an unsigned integer result with non-negative constants \
+                 and no `lt 0` class)"
                     .into(),
             );
         }
