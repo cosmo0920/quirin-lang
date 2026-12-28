@@ -543,4 +543,42 @@ theorem blockScaledSafe_requires_pad_lt_out (divisible : Bool) (inBlock outBlock
   have h : ¬(padSub < outBlock) := by omega
   simp [h]
 
+-- ---------------------------------------------------------------------------
+-- C boolean index `[0, 1]` and two-pass validated-prefix element bound
+-- (mirrors `is_top_level_c_bool_expr` and `detect_validated_ptr_prefixes`
+-- in `crates/qcore-c-gateway/src/array_bounds.rs`).
+-- ---------------------------------------------------------------------------
+
+/-- Any C boolean expression (`0` or `1`) is provably in-bounds for any
+array of extent `n ≥ 2` (e.g. `mon_lengths[isleap(year)]`). -/
+theorem c_bool_index_in_bounds (b : Bool) (n : Nat) (hn : n ≥ 2) :
+    let v : Int := if b then 1 else 0
+    satisfies { lo := some 0, hi := some 1 } v ∧
+    checkBounds { lo := some 0, hi := some 1 } (.constLen n) = .safe := by
+  constructor
+  · cases b <;> constructor <;> simp
+  · unfold checkBounds
+    simp only []
+    split
+    · omega
+    · split
+      · omega
+      · split
+        · rfl
+        · omega
+
+/-- Two-pass validated-prefix soundness: if pass 1 establishes `0 ≤ buf[k] ≤ bound`
+for every `k < prefixLen`, and pass 2 reads `buf[m]` for `m < prefixLen`, then
+`buf[m]` satisfies `[0, bound]` and is provably in-bounds for any table of
+extent `tableLen > bound` (e.g. `base64_dec_map[128]` with `bound = 127`). -/
+theorem two_pass_validated_prefix_in_bounds
+    (buf : Nat → Int) (prefixLen m tableLen : Nat) (bound : Int)
+    (hpass1 : ∀ k, k < prefixLen → 0 ≤ buf k ∧ buf k ≤ bound)
+    (hm : m < prefixLen)
+    (htable : bound < (tableLen : Int)) :
+    satisfies { lo := some 0, hi := some bound } (buf m) ∧
+    0 ≤ buf m ∧ buf m < (tableLen : Int) := by
+  have ⟨h0, hle⟩ := hpass1 m hm
+  exact ⟨⟨h0, hle⟩, h0, by omega⟩
+
 end QCore.ArrayRefinement

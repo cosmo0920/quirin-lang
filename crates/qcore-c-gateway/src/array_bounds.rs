@@ -189,6 +189,9 @@ struct FlowState {
     ptr_alias: BTreeMap<String, String>,
     /// Variables holding `strlen(base)` (`base -> len_var`).
     str_len_of: BTreeMap<String, String>,
+    /// Pointer prefixes whose elements were validated in a prior pass to satisfy
+    /// `0 <= ptr[k] <= max_hi` for all `0 <= k < len_var`: `ptr -> (len_var, max_hi)`.
+    validated_ptr_elem_hi: BTreeMap<String, (String, i128)>,
     /// Intra-unit `static` helper functions whose every `return` yields a constant
     /// integer within `[lo, hi]`.
     static_ret_ranges: Rc<BTreeMap<String, (i128, i128)>>,
@@ -201,6 +204,9 @@ struct FlowState {
     /// Optional collector populated during pass 1 to record joined argument
     /// refinements at every direct call to an intra-unit `static` function.
     static_call_args: Option<StaticCallArgsCollector>,
+    /// Per-line C character literal byte values extracted from raw source
+    /// (since the shared lexer normalizes `'...'` tokens to `__qcore_literal__`).
+    line_char_literals: Rc<BTreeMap<usize, Vec<i128>>>,
 }
 
 impl FlowState {
@@ -229,6 +235,8 @@ impl FlowState {
             .retain(|k, v| other.ptr_alias.get(k) == Some(v));
         self.str_len_of
             .retain(|k, v| other.str_len_of.get(k) == Some(v));
+        self.validated_ptr_elem_hi
+            .retain(|k, v| other.validated_ptr_elem_hi.get(k) == Some(v));
     }
 
     fn reset_var(&mut self, name: &str) {
@@ -974,6 +982,22 @@ fn parse_c_int_literal(s: &str) -> Option<i128> {
     if trimmed.is_empty() {
         return None;
     }
+    if let Some(inner) = trimmed
+        .strip_prefix('\'')
+        .and_then(|r| r.strip_suffix('\''))
+    {
+        let bytes = inner.as_bytes();
+        return match bytes {
+            [b] if *b != b'\\' && b.is_ascii() => Some(i128::from(*b)),
+            [b'\\', b'n'] => Some(10),
+            [b'\\', b'r'] => Some(13),
+            [b'\\', b't'] => Some(9),
+            [b'\\', b'0'] => Some(0),
+            [b'\\', b'\\'] => Some(92),
+            [b'\\', b'\''] => Some(39),
+            _ => None,
+        };
+    }
     let (neg, body) = if let Some(rest) = trimmed.strip_prefix('-') {
         (true, rest.trim())
     } else if let Some(rest) = trimmed.strip_prefix('+') {
@@ -1532,6 +1556,13 @@ fn eval_index_expr(
         }
     }
 
+    // Top-level C boolean expressions (`||`, `&&`, `==`, `!=`, `<`, `<=`, `>`, `>=`,
+    // unary `!`) always evaluate to `0` or `1` (`[0, 1]`, C11 §6.5.3.3/8/9/13/14,
+    // e.g. `mon_lengths[isleap(year)]`).
+    if is_top_level_c_bool_expr(slice) {
+        return IndexRefinement::range(0, 1);
+    }
+
     // Top-level binary operators in C lowest-to-highest precedence order:
     // 1. Bitwise `&` (lowest among these): `expr & CONST_MASK` (when `CONST_MASK >= 0`)
     //    always clears the sign bit and all bits above `CONST_MASK` in two's complement
@@ -1767,6 +1798,501 @@ fn eval_index_expr(
     }
 
     IndexRefinement::top()
+}
+
+/// Return true when `slice` is a top-level C boolean expression (`||`, `&&`,
+/// `==`, `!=`, `<`, `<=`, `>`, `>=`, or unary `!`), which by C11 always
+/// evaluates to `0` or `1` (`[0, 1]`).
+fn is_top_level_c_bool_expr(slice: &[Token]) -> bool {
+    if slice.is_empty() {
+        return false;
+    }
+    if slice[0].text == "!" && slice.len() >= 2 && slice[1].text != "=" {
+        return true;
+    }
+    let mut depth = 0usize;
+    for (idx, tok) in slice.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            _ if depth == 0 && idx > 0 && idx + 1 < slice.len() => {
+                let next = slice.get(idx + 1).map(|t| t.text.as_str());
+                let prev = slice.get(idx - 1).map(|t| t.text.as_str());
+                match tok.text.as_str() {
+                    "|" if next == Some("|") => return true,
+                    "&" if next == Some("&") => return true,
+                    "=" if next == Some("=") => return true,
+                    "!" if next == Some("=") => return true,
+                    "<" if next != Some("<") && prev != Some("<") => return true,
+                    ">" if next != Some(">") && prev != Some(">") && prev != Some("-") => {
+                        return true;
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Strip outer parentheses and leading C type casts (`(const char *) expr`).
+fn strip_parens_and_casts(mut slice: &[Token]) -> &[Token] {
+    loop {
+        while slice.len() >= 2
+            && slice[0].text == "("
+            && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+        {
+            slice = &slice[1..slice.len() - 1];
+        }
+        if slice.first().is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(slice, 0, "(", ")")
+            && close + 1 < slice.len()
+        {
+            let inner = &slice[1..close];
+            let looks_like_cast = inner.iter().any(|t| {
+                matches!(
+                    t.text.as_str(),
+                    "*" | "const" | "void" | "char" | "unsigned" | "signed" | "int" | "long"
+                )
+            });
+            if looks_like_cast {
+                slice = &slice[close + 1..];
+                continue;
+            }
+        }
+        break;
+    }
+    slice
+}
+
+/// Unwrap either a direct call expression or every association arm of a C11
+/// `_Generic(controlling, type1: expr1, ..., default: exprN)` expression
+/// (as emitted by glibc's C23 `QChar` `strchr`/`strrchr`/`strstr` macros).
+fn unwrap_call_or_generic_arms(rhs: &[Token]) -> Vec<&[Token]> {
+    let slice = strip_parens_and_casts(rhs);
+    if slice.len() >= 4
+        && slice[0].text == "_Generic"
+        && slice[1].text == "("
+        && matching(slice, 1, "(", ")") == Some(slice.len() - 1)
+    {
+        let args = split_call_args(&slice[2..slice.len() - 1]);
+        if args.len() < 2 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for assoc in &args[1..] {
+            let mut depth = 0usize;
+            let mut colon = None;
+            for (idx, tok) in assoc.iter().enumerate() {
+                match tok.text.as_str() {
+                    "(" | "[" => depth += 1,
+                    ")" | "]" => depth = depth.saturating_sub(1),
+                    ":" if depth == 0 => {
+                        colon = Some(idx);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(c) = colon
+                && c + 1 < assoc.len()
+            {
+                out.push(strip_parens_and_casts(&assoc[c + 1..]));
+            } else {
+                return Vec::new();
+            }
+        }
+        return out;
+    }
+    vec![slice]
+}
+
+fn split_direct_call(slice: &[Token]) -> Option<(&str, Vec<&[Token]>)> {
+    if slice.len() >= 3
+        && is_ident(&slice[0].text)
+        && slice[1].text == "("
+        && matching(slice, 1, "(", ")") == Some(slice.len() - 1)
+    {
+        Some((
+            slice[0].text.as_str(),
+            split_call_args(&slice[2..slice.len() - 1]),
+        ))
+    } else {
+        None
+    }
+}
+
+/// Return true when `for`-loop init sets `var` to `0` (including chained
+/// assignments like `i = n = j = 0`).
+fn init_sets_var_to_zero(init: &[Token], var: &str) -> bool {
+    if init.last().is_none_or(|t| t.text != "0") {
+        return false;
+    }
+    init.windows(2)
+        .any(|w| w[0].text == var && w[1].text == "=")
+}
+
+/// Detect unsigned pointer prefixes validated by a Pass-1 loop over `0..idx_var`:
+/// every element is either skipped by an equality guard `ptr[idx_var] == C`
+/// with `0 <= C <= B` or passes an early-return guard `if (ptr[idx_var] > B || ...) return ...;`.
+fn detect_validated_ptr_prefixes(
+    body: &[Token],
+    idx_var: &str,
+    ptr_elem_types: &BTreeMap<String, IndexRefinement>,
+    defines: &BTreeMap<String, i128>,
+    line_char_literals: &BTreeMap<usize, Vec<i128>>,
+) -> Vec<(String, i128)> {
+    let mut out = Vec::new();
+    for (ptr, elem_ref) in ptr_elem_types {
+        if elem_ref.lo != Some(0) {
+            continue;
+        }
+        // Fail-closed: `ptr` itself must not be mutated in Pass 1.
+        if block_mutates_var(body, ptr) {
+            continue;
+        }
+        // Locate an early-return guard `if (ptr[idx_var] > B || ...) return ...;`.
+        let mut bound_hi: Option<i128> = None;
+        let mut i = 0usize;
+        while i < body.len() {
+            if body[i].text == "if"
+                && body.get(i + 1).is_some_and(|t| t.text == "(")
+                && let Some(close_cond) = matching(body, i + 1, "(", ")")
+            {
+                let cond = &body[i + 2..close_cond];
+                let then_end = find_stmt_end(body, close_cond + 1);
+                let then_slice = &body[close_cond + 1..then_end];
+                if stmt_always_returns(then_slice)
+                    && let Some(b) = extract_elem_upper_guard(cond, ptr, idx_var, defines)
+                {
+                    bound_hi = Some(bound_hi.map_or(b, |prev| prev.min(b)));
+                }
+                i = then_end;
+                continue;
+            }
+            i += 1;
+        }
+        let Some(b) = bound_hi else {
+            continue;
+        };
+        if b < 0 {
+            continue;
+        }
+        // Verify every `continue` and inner `while` advancing `idx_var` only
+        // skips elements with `ptr[idx_var] == C` where `0 <= C <= b`.
+        if all_skips_bounded_by(body, ptr, idx_var, b, defines, line_char_literals) {
+            out.push((ptr.clone(), b));
+        }
+    }
+    out
+}
+
+fn stmt_always_returns(stmt: &[Token]) -> bool {
+    let inner = if stmt.first().is_some_and(|t| t.text == "{")
+        && matching(stmt, 0, "{", "}") == Some(stmt.len() - 1)
+    {
+        &stmt[1..stmt.len() - 1]
+    } else {
+        stmt
+    };
+    inner.first().is_some_and(|t| t.text == "return")
+}
+
+/// Extract `B` from a top-level disjunct `ptr[idx_var] > B` or `ptr[idx_var] >= B + 1`.
+fn extract_elem_upper_guard(
+    cond: &[Token],
+    ptr: &str,
+    idx_var: &str,
+    defines: &BTreeMap<String, i128>,
+) -> Option<i128> {
+    let mut slice = cond;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    // Split on top-level `||`: any disjunct `ptr[idx] > B` implies the whole
+    // `if` returns when `ptr[idx] > B`.
+    let mut depth = 0usize;
+    for idx in 0..slice.len().saturating_sub(1) {
+        match slice[idx].text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            "|" if depth == 0 && slice[idx + 1].text == "|" => {
+                return extract_elem_upper_guard(&slice[..idx], ptr, idx_var, defines).or_else(
+                    || extract_elem_upper_guard(&slice[idx + 2..], ptr, idx_var, defines),
+                );
+            }
+            _ => {}
+        }
+    }
+    if slice.len() >= 6
+        && slice[0].text == ptr
+        && slice[1].text == "["
+        && slice[2].text == idx_var
+        && slice[3].text == "]"
+    {
+        if slice[4].text == ">" && slice.get(5).is_some_and(|t| t.text == "=") {
+            return eval_const_expr(&slice[6..], defines).and_then(|v| v.checked_sub(1));
+        }
+        if slice[4].text == ">" && slice.get(5).is_none_or(|t| t.text != "=") {
+            return eval_const_expr(&slice[5..], defines);
+        }
+    }
+    None
+}
+
+/// Verify that every `continue` statement and every inner `while` advancing
+/// `idx_var` in `body` is guarded by `ptr[idx_var] == C` with `0 <= C <= bound`.
+fn all_skips_bounded_by(
+    body: &[Token],
+    ptr: &str,
+    idx_var: &str,
+    bound: i128,
+    defines: &BTreeMap<String, i128>,
+    line_char_literals: &BTreeMap<usize, Vec<i128>>,
+) -> bool {
+    let inner = if body.first().is_some_and(|t| t.text == "{")
+        && matching(body, 0, "{", "}") == Some(body.len() - 1)
+    {
+        &body[1..body.len() - 1]
+    } else {
+        body
+    };
+    let mut i = 0usize;
+    while i < inner.len() {
+        match inner[i].text.as_str() {
+            "if" if inner.get(i + 1).is_some_and(|t| t.text == "(") => {
+                if let Some(close_cond) = matching(inner, i + 1, "(", ")") {
+                    let cond = &inner[i + 2..close_cond];
+                    let then_end = find_stmt_end(inner, close_cond + 1);
+                    let then_slice = &inner[close_cond + 1..then_end];
+                    if then_slice.iter().any(|t| t.text == "continue")
+                        && !cond_implies_elem_le(
+                            cond,
+                            ptr,
+                            idx_var,
+                            bound,
+                            defines,
+                            line_char_literals,
+                        )
+                    {
+                        return false;
+                    }
+                    i = then_end;
+                    continue;
+                }
+            }
+            "while" if inner.get(i + 1).is_some_and(|t| t.text == "(") => {
+                if let Some(close_cond) = matching(inner, i + 1, "(", ")") {
+                    let cond = &inner[i + 2..close_cond];
+                    let w_end = find_stmt_end(inner, close_cond + 1);
+                    let w_body = &inner[close_cond + 1..w_end];
+                    if block_mutates_var(w_body, idx_var)
+                        && !cond_implies_elem_le(
+                            cond,
+                            ptr,
+                            idx_var,
+                            bound,
+                            defines,
+                            line_char_literals,
+                        )
+                    {
+                        return false;
+                    }
+                    i = w_end;
+                    continue;
+                }
+            }
+            "continue" => return false,
+            _ => {}
+        }
+        i += 1;
+    }
+    true
+}
+
+/// True when `cond` (possibly a `&&` conjunction) contains `ptr[idx_var] == C`
+/// with `0 <= C <= bound`.
+fn cond_implies_elem_le(
+    cond: &[Token],
+    ptr: &str,
+    idx_var: &str,
+    bound: i128,
+    defines: &BTreeMap<String, i128>,
+    line_char_literals: &BTreeMap<usize, Vec<i128>>,
+) -> bool {
+    let mut slice = cond;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    let mut depth = 0usize;
+    for idx in 0..slice.len().saturating_sub(1) {
+        match slice[idx].text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            "&" if depth == 0 && slice[idx + 1].text == "&" => {
+                return cond_implies_elem_le(
+                    &slice[..idx],
+                    ptr,
+                    idx_var,
+                    bound,
+                    defines,
+                    line_char_literals,
+                ) || cond_implies_elem_le(
+                    &slice[idx + 2..],
+                    ptr,
+                    idx_var,
+                    bound,
+                    defines,
+                    line_char_literals,
+                );
+            }
+            _ => {}
+        }
+    }
+    if slice.len() >= 7
+        && slice[0].text == ptr
+        && slice[1].text == "["
+        && slice[2].text == idx_var
+        && slice[3].text == "]"
+        && slice[4].text == "="
+        && slice[5].text == "="
+    {
+        if let Some(val) = eval_const_expr(&slice[6..], defines) {
+            return val >= 0 && val <= bound;
+        }
+        if slice.len() == 7
+            && slice[6].text == "__qcore_literal__"
+            && let Some(vals) = line_char_literals.get(&slice[6].line)
+        {
+            return !vals.is_empty() && vals.iter().all(|&v| v >= 0 && v <= bound);
+        }
+    }
+    false
+}
+
+/// Extract per-line C character literal byte values from raw source (1-indexed),
+/// returning `256` (fail-closed out-of-ASCII) for any unrecognized escape.
+fn extract_char_literals_by_line(source: &str) -> BTreeMap<usize, Vec<i128>> {
+    let mut out: BTreeMap<usize, Vec<i128>> = BTreeMap::new();
+    let bytes = source.as_bytes();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    while i < bytes.len() {
+        if bytes[i] == b'\n' {
+            line += 1;
+            i += 1;
+        } else if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                if bytes[i] == b'\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+        } else if bytes[i] == b'"' {
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                } else if bytes[i] == b'"' {
+                    i += 1;
+                    break;
+                } else {
+                    if bytes[i] == b'\n' {
+                        line += 1;
+                    }
+                    i += 1;
+                }
+            }
+        } else if bytes[i] == b'\'' {
+            let start = i;
+            let lit_line = line;
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                } else if bytes[i] == b'\'' {
+                    i += 1;
+                    break;
+                } else {
+                    if bytes[i] == b'\n' {
+                        line += 1;
+                    }
+                    i += 1;
+                }
+            }
+            let val = source
+                .get(start..i)
+                .and_then(parse_c_int_literal)
+                .unwrap_or(256);
+            out.entry(lit_line).or_default().push(val);
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Match a Pass-2 decode loop `for (...; len_var > 0; len_var--, ptr++)`
+/// consuming a validated prefix `ptr -> (len_var, max_hi)` with no mutations to
+/// `ptr` or `len_var` in the loop body.
+fn match_pass2_validated_ptr_loop(
+    cond: &[Token],
+    step: &[Token],
+    body: &[Token],
+    validated: &BTreeMap<String, (String, i128)>,
+) -> Option<(String, i128)> {
+    // Match `len_var > 0` or `len_var != 0`.
+    let len_var = if (cond.len() == 3
+        && is_ident(&cond[0].text)
+        && cond[1].text == ">"
+        && cond[2].text == "0")
+        || (cond.len() == 4
+            && is_ident(&cond[0].text)
+            && cond[1].text == "!"
+            && cond[2].text == "="
+            && cond[3].text == "0")
+    {
+        cond[0].text.as_str()
+    } else {
+        return None;
+    };
+    let step_parts = split_call_args(step);
+    let has_len_dec = step_parts.iter().any(|p| {
+        p.len() == 3
+            && ((p[0].text == len_var && p[1].text == "-" && p[2].text == "-")
+                || (p[0].text == "-" && p[1].text == "-" && p[2].text == len_var))
+    });
+    if !has_len_dec || block_mutates_var(body, len_var) {
+        return None;
+    }
+    for (ptr, (v_len, max_hi)) in validated {
+        if v_len != len_var {
+            continue;
+        }
+        let has_ptr_inc = step_parts.iter().any(|p| {
+            p.len() == 3
+                && ((p[0].text == *ptr && p[1].text == "+" && p[2].text == "+")
+                    || (p[0].text == "+" && p[1].text == "+" && p[2].text == *ptr))
+        });
+        if has_ptr_inc && !block_mutates_var(body, ptr) {
+            return Some((ptr.clone(), *max_hi));
+        }
+    }
+    None
 }
 
 /// Evaluate a constant upper/lower bound appearing in a comparison (`N`, `sizeof(arr)`, etc.).
@@ -2920,31 +3446,57 @@ fn analyze_simple_stmt(
                 state.non_null_ptrs.remove(prev);
                 state.ptr_alias.remove(prev);
                 state.str_len_of.retain(|k, v| k != prev && v != prev);
+                state
+                    .validated_ptr_elem_hi
+                    .retain(|ptr, (len_v, _)| ptr != prev && len_v != prev);
                 if rhs.len() == 1 && is_ident(&rhs[0].text) {
                     state.ptr_alias.insert(prev.to_owned(), rhs[0].text.clone());
-                } else if rhs.len() >= 3
-                    && is_ident(&rhs[0].text)
-                    && rhs[1].text == "("
-                    && matching(rhs, 1, "(", ")") == Some(rhs.len() - 1)
-                {
-                    let callee = rhs[0].text.as_str();
-                    let args = split_call_args(&rhs[2..rhs.len() - 1]);
-                    if let Some(str_idx) = contracts.ret_strlen_param_of(callee)
-                        && let Some(str_arg) = args.get(str_idx)
-                        && str_arg.len() == 1
-                        && is_ident(&str_arg[0].text)
-                    {
-                        state
-                            .str_len_of
-                            .insert(str_arg[0].text.clone(), prev.to_owned());
-                    } else if let Some(base_idx) = contracts.ret_ptr_within_param_of(callee)
-                        && let Some(base_arg) = args.get(base_idx)
-                        && base_arg.len() == 1
-                        && is_ident(&base_arg[0].text)
-                    {
-                        state
-                            .ptr_within
-                            .insert(prev.to_owned(), base_arg[0].text.clone());
+                } else {
+                    let arms = unwrap_call_or_generic_arms(rhs);
+                    if !arms.is_empty() {
+                        let mut strlen_target: Option<String> = None;
+                        let mut all_strlen = true;
+                        let mut ptr_within_target: Option<String> = None;
+                        let mut all_ptr_within = true;
+                        for arm in &arms {
+                            if let Some((callee, args)) = split_direct_call(arm) {
+                                if let Some(str_idx) = contracts.ret_strlen_param_of(callee)
+                                    && let Some(str_arg) = args.get(str_idx)
+                                    && str_arg.len() == 1
+                                    && is_ident(&str_arg[0].text)
+                                {
+                                    match &strlen_target {
+                                        None => strlen_target = Some(str_arg[0].text.clone()),
+                                        Some(t) if t == &str_arg[0].text => {}
+                                        _ => all_strlen = false,
+                                    }
+                                } else {
+                                    all_strlen = false;
+                                }
+                                if let Some(base_idx) = contracts.ret_ptr_within_param_of(callee)
+                                    && let Some(base_arg) = args.get(base_idx)
+                                    && base_arg.len() == 1
+                                    && is_ident(&base_arg[0].text)
+                                {
+                                    match &ptr_within_target {
+                                        None => ptr_within_target = Some(base_arg[0].text.clone()),
+                                        Some(t) if t == &base_arg[0].text => {}
+                                        _ => all_ptr_within = false,
+                                    }
+                                } else {
+                                    all_ptr_within = false;
+                                }
+                            } else {
+                                all_strlen = false;
+                                all_ptr_within = false;
+                                break;
+                            }
+                        }
+                        if all_strlen && let Some(target) = strlen_target {
+                            state.str_len_of.insert(target, prev.to_owned());
+                        } else if all_ptr_within && let Some(target) = ptr_within_target {
+                            state.ptr_within.insert(prev.to_owned(), target);
+                        }
                     }
                 }
                 let mut val = eval_index_expr(rhs, state, defines, contracts);
@@ -3198,6 +3750,8 @@ fn walk_block(
                     let mut loop_state = state.clone();
                     let mut post_for_var: Option<(String, IndexRefinement)> = None;
                     let mut bounded_for_iters: Option<(String, i128)> = None;
+                    let mut pass1_prefix_var: Option<String> = None;
+                    let mut pass2_consumed_ptr: Option<String> = None;
                     if semis.len() >= 2 {
                         let init = &header[..semis[0]];
                         let cond = &header[semis[0] + 1..semis[1]];
@@ -3226,6 +3780,25 @@ fn walk_block(
                         } else {
                             None
                         };
+                        if let Some(ref iv) = step_unit_inc_var
+                            && init_sets_var_to_zero(init, iv)
+                        {
+                            pass1_prefix_var = Some(iv.clone());
+                        }
+                        // Two-pass validated-prefix decode loop:
+                        // `for (...; len_var > 0; len_var--, ptr++)` where `ptr` was validated
+                        // over `[0, len_var)` to satisfy `0 <= ptr[k] <= max_hi`.
+                        if let Some((ptr_name, max_hi)) = match_pass2_validated_ptr_loop(
+                            cond,
+                            step,
+                            body_slice,
+                            &state.validated_ptr_elem_hi,
+                        ) {
+                            if let Some(elem_ref) = loop_state.ptr_elem_types.get_mut(&ptr_name) {
+                                *elem_ref = elem_ref.narrow_le(max_hi);
+                            }
+                            pass2_consumed_ptr = Some(ptr_name);
+                        }
                         let mut loop_var_and_lo: Option<(String, i128)> = None;
                         if let Some(eq) = init.iter().position(|t| t.text == "=")
                             && eq >= 1
@@ -3368,6 +3941,22 @@ fn walk_block(
                     }
                     if let Some((var, exit_ref)) = post_for_var {
                         state.vars.insert(var, exit_ref);
+                    }
+                    if let Some(ptr_name) = pass2_consumed_ptr {
+                        state.validated_ptr_elem_hi.remove(&ptr_name);
+                    }
+                    if let Some(iv) = pass1_prefix_var {
+                        for (ptr_name, max_hi) in detect_validated_ptr_prefixes(
+                            body_slice,
+                            &iv,
+                            &state.ptr_elem_types,
+                            defines,
+                            &state.line_char_literals,
+                        ) {
+                            state
+                                .validated_ptr_elem_hi
+                                .insert(ptr_name, (iv.clone(), max_hi));
+                        }
                     }
                     i = body_end;
                     continue;
@@ -3875,6 +4464,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 function_verdicts: BTreeMap::new(),
                 diagnostics: Vec::new(),
             };
+            let line_char_literals = Rc::new(extract_char_literals_by_line(source));
             for func in &unit_funcs {
                 let mut state = FlowState {
                     arrays: func.visible_arrays.clone(),
@@ -3882,6 +4472,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                     static_helpers: Rc::clone(&static_helpers),
                     struct_field_types: Rc::clone(&struct_field_types),
                     static_call_args: Some(Rc::clone(&call_args_collector)),
+                    line_char_literals: Rc::clone(&line_char_literals),
                     ..Default::default()
                 };
                 seed_param_types(func.params, &mut state);
@@ -3900,12 +4491,14 @@ pub fn analyze_c_units_array_bounds_with_contracts(
 
         // Pass 2: real bounds check, seeding non-address-taken `static` helpers
         // with the sound join of all in-unit call-site argument refinements.
+        let line_char_literals = Rc::new(extract_char_literals_by_line(source));
         for func in &unit_funcs {
             let mut state = FlowState {
                 arrays: func.visible_arrays.clone(),
                 static_ret_ranges: Rc::clone(&static_ret_ranges),
                 static_helpers: Rc::clone(&static_helpers),
                 struct_field_types: Rc::clone(&struct_field_types),
+                line_char_literals: Rc::clone(&line_char_literals),
                 ..Default::default()
             };
             seed_param_types(func.params, &mut state);
@@ -5110,5 +5703,114 @@ int unk_mod_signed(int idx) {
         assert_eq!(per_fn.get("unk_hex_signed_shift"), Some(&Verdict::Unknown));
         assert_eq!(per_fn.get("unk_mod_signed"), Some(&Verdict::Unknown));
         assert_eq!(report.unsafe_accesses, 0);
+    }
+
+    #[test]
+    fn generic_strchr_bool_index_and_two_pass_base64_prove_safe_while_vsnprintf_stays_unknown() {
+        let qv = r#"
+#import std.contract.bounds;
+extern fn strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_ptr_within #s;
+};
+"#;
+        let contracts =
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("strchr.qv".into(), qv.into()),
+            ]))
+            .expect("parse strchr contract");
+
+        let src = r#"
+static const unsigned char base64_dec_map[128] = { 0 };
+static const int mon_lengths[2] = { 31, 31 };
+
+void ok_generic_strchr_addr_buf(const char *out_host) {
+    char *zone_id;
+    char addr_buf[46];
+    int len;
+    if (out_host && out_host[0] != '[') {
+        zone_id = _Generic (0 ? (out_host) : (void *) 1,
+            const void *: (const char *) (strchr (out_host, '%')),
+            default: strchr (out_host, '%'));
+        if (zone_id) {
+            len = zone_id - out_host;
+            if (len < 46) {
+                addr_buf[len] = '\0';
+            }
+        }
+    }
+}
+
+int ok_bool_isleap_index(int year) {
+    return mon_lengths[(((year) % 4) == 0 && (((year) % 100) != 0 || ((year) % 400) == 0))];
+}
+
+int ok_two_pass_base64_decode(const unsigned char *src, size_t slen) {
+    size_t i, n;
+    unsigned int j, x;
+    for (i = n = j = 0; i < slen; i++) {
+        x = 0;
+        while (i < slen && src[i] == ' ') {
+            ++i;
+            ++x;
+        }
+        if (i == slen)
+            break;
+        if ((slen - i) >= 2 && src[i] == '\r' && src[i + 1] == '\n')
+            continue;
+        if (src[i] == '\n')
+            continue;
+        if (x != 0)
+            return -1;
+        if (src[i] > 127 || base64_dec_map[src[i]] == 127)
+            return -1;
+        n++;
+    }
+    for (j = 3, n = x = 0; i > 0; i--, src++) {
+        if (*src == '\r' || *src == '\n' || *src == ' ')
+            continue;
+        j -= (base64_dec_map[*src] == 64);
+        x = (x << 6) | (base64_dec_map[*src] & 0x3F);
+    }
+    return (int)x;
+}
+
+void unk_vsnprintf_truncation_bug(const char *fmt, void *args) {
+    char buf[256];
+    int ret = vsnprintf(buf, 255, fmt, args);
+    if (ret >= 0) {
+        buf[ret] = '\0';
+    }
+}
+"#;
+        let report = analyze_c_units_array_bounds_with_contracts(
+            &[("fb_cases.c".into(), src.into())],
+            &contracts,
+        );
+        let per_fn = &report.function_verdicts;
+        assert_eq!(
+            per_fn.get("ok_generic_strchr_addr_buf"),
+            Some(&RefinementVerdict::Safe),
+            "glibc C23 _Generic(strchr) ptr_within must prove Safe: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_bool_isleap_index"),
+            Some(&RefinementVerdict::Safe),
+            "C boolean index into [2] must prove Safe: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("ok_two_pass_base64_decode"),
+            Some(&RefinementVerdict::Safe),
+            "two-pass validated prefix base64_dec_map[*src] must prove Safe: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            per_fn.get("unk_vsnprintf_truncation_bug"),
+            Some(&RefinementVerdict::Unknown),
+            "unclamped vsnprintf return index must stay Unknown (fail-closed)"
+        );
     }
 }
