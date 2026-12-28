@@ -138,7 +138,8 @@
 //!
 //! * a file-scope name (card MAY-ALIAS-FILE-SCOPE-NAME): `g->n` after a release
 //!   of `q`, and `p->n` after a release of `g`;
-//! * a loaded pointer: found, and not yet related (`MAY-ALIAS-LOADED-POINTER`).
+//! * a loaded pointer (card MAY-ALIAS-LOADED-POINTER): `h->m->n`, the read of `h`
+//!   that loads it, and a view of a name as another record.
 
 use std::collections::BTreeSet;
 
@@ -193,9 +194,9 @@ pub(crate) fn source_read_obliges(read: ReadThrough, peer: NameScope) -> bool {
         // Two names of the body, which the typed rules relate.
         (Name(Own), Own) => false,
 
-        // The follow-up MAY-ALIAS-LOADED-POINTER: the pointer has no name, or
-        // the typed rules do not ask about the name.
-        (NameToLoad, Own) | (Loaded, _) => false,
+        // MAY-ALIAS-LOADED-POINTER: the pointer has no name, or the typed
+        // rules do not ask about the name.
+        (NameToLoad, Own) | (Loaded, _) => true,
     }
 }
 

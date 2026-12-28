@@ -31,3 +31,5 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.no_release_refuses_no_source_read
 #print axioms QCore.MayAlias.a_file_scope_name_obliges
 #print axioms QCore.MayAlias.the_rule_over_names_missed_a_file_scope_read
+#print axioms QCore.MayAlias.a_loaded_read_obliges
+#print axioms QCore.MayAlias.the_rule_over_names_missed_a_loaded_read

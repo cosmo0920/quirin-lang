@@ -925,8 +925,8 @@ def sourceReadObliges : Through → Scope → Bool
   | .own, .own => false
 
   -- MAY-ALIAS-LOADED-POINTER
-  | .toLoad, .own => false
-  | .loaded, _ => false
+  | .toLoad, .own => true
+  | .loaded, _ => true
 
 /-- One record read of the source. -/
 structure SourceRead where
@@ -1007,6 +1007,21 @@ theorem the_rule_over_names_missed_a_file_scope_read :
     let s : State := recordRelease State.initial 1
     refuses c s 0 = false
       ∧ refusesSource c (fun _ => .own) s ⟨.file, .record 2, none, false⟩ = true := by
+  decide
+
+/-- A pointer with no name is related to a release through any name, and so is
+    the name it is loaded through. -/
+theorem a_loaded_read_obliges (peer : Scope) :
+    sourceReadObliges .loaded peer = true ∧ sourceReadObliges .toLoad .own = true :=
+  ⟨rfl, rfl⟩
+
+/-- `k_free(q); return h->m->n;`: `h` (0) points to record 1, `q` (1) and `h->m`
+    to record 2. The rule over names answered by silence. -/
+theorem the_rule_over_names_missed_a_loaded_read :
+    let c : Classes := { pointed := fun n => [.record (n + 1)] }
+    let s : State := recordRelease State.initial 1
+    refuses c s 0 = false
+      ∧ refusesSource c (fun _ => .own) s ⟨.loaded, .record 2, none, false⟩ = true := by
   decide
 
 end QCore.MayAlias

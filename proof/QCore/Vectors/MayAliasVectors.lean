@@ -88,10 +88,10 @@ def sourceReadVectors : List (Through × Scope × Bool) :=
   , (.own, .file, true)
   , (.file, .own, true)
   , (.file, .file, true)
-  , (.toLoad, .own, false)
+  , (.toLoad, .own, true)
   , (.toLoad, .file, true)
-  , (.loaded, .own, false)
-  , (.loaded, .file, false)
+  , (.loaded, .own, true)
+  , (.loaded, .file, true)
   ]
 
 theorem source_read_vectors_hold :

@@ -1931,6 +1931,51 @@
       "rule_refs": [
         "5f"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_h *h, struct ta_s *q) { q_free(q); return h->m->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "loaded-pointer-released-peer",
+      "origin": "card MAY-ALIAS-LOADED-POINTER",
+      "reason": "A record is read through a pointer loaded in the same expression after a release of a name of its record type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_s **pp, struct ta_s *q) { q_free(q); return pp[0]->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "loaded-pointer-released-peer-of-a-double-pointer",
+      "origin": "card MAY-ALIAS-LOADED-POINTER",
+      "reason": "A record is read through a pointer loaded in the same expression after a release of a name of its record type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_h *h, struct ta_h *q) { q_free(q); return h->m->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "loaded-pointer-through-a-released-peer",
+      "origin": "card MAY-ALIAS-LOADED-POINTER",
+      "reason": "The pointer is loaded from a record after a release of another name of that record type.",
+      "rule_refs": [
+        "5f"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

@@ -403,7 +403,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "toLoad_own",
           "input": {
             "peer": "own",
@@ -419,7 +419,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "loaded_own",
           "input": {
             "peer": "own",
@@ -427,7 +427,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "loaded_file",
           "input": {
             "peer": "file",
