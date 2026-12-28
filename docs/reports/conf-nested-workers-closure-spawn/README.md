@@ -65,7 +65,7 @@ through the enclosing function's own error, which the discovery reports first. N
 test here reaches the later message "this closure's spawn site was never lowered"
 on unmutated code.
 
-**Model theorems** (`QCore.NestedClosureSpawn`, 12 audited, no project axiom).
+**Model theorems** (`QCore.NestedClosureSpawn`, 12 audited besides the 4 vector theorems, no project axiom).
 They are about a transcription of the discovery, not about the emitted C.
 
 | Theorem | States |

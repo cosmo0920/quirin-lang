@@ -38,3 +38,9 @@ import QCore.Vectors.NestedClosureSpawnVectors
 -- The lift changes no task IR, whoever spawns.
 #print axioms QCore.NestedClosureSpawn.everySpawnLowersAsItsTwin
 #print axioms QCore.NestedClosureSpawn.aRefusedSpawnRefusesEveryTwin
+
+-- The shared vectors.
+#print axioms QCore.Vectors.NestedClosureSpawnVectors.spawned_worker_may_spawn_vectors_hold
+#print axioms QCore.Vectors.NestedClosureSpawnVectors.spawned_worker_may_spawn_vectors_count
+#print axioms QCore.Vectors.NestedClosureSpawnVectors.chain_admitted_vectors_hold
+#print axioms QCore.Vectors.NestedClosureSpawnVectors.chain_admitted_vectors_count
