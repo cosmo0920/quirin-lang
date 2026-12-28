@@ -26,9 +26,8 @@
 //! * it is dereferenced where it stands, and the caller's own reader sees
 //!   that place as the member's;
 //! * it is an actual, at a declared parameter, of a direct call to a function
-//!   with a contract in force and no body in this unit. That the callee keeps
-//!   the member's protocol is the stated premise of both rules (UC-FRAME,
-//!   P-CELL-PROTOCOL-DECLARED), not a finding.
+//!   with a contract in force and no body in this unit. Whether that callee
+//!   may write the member is [`super::declared_member_fill`]'s question.
 //!
 //! Every other use (a stored pointer, a cast that is then dereferenced, a
 //! comparison, a callee whose body is here) leaves the protocol undecided for
@@ -39,9 +38,8 @@
 //! without naming it too: [`counters_overwritten`], for the counters. The
 //! cell-write floor finds those of a protocol's record.
 //!
-//! **Limits.** An address that is no `&` of the member is not found: the
-//! record's own pointer converted to another type (`(int *) t`), and a union
-//! member sharing the storage.
+//! An address that is no `&` of the member, the record's own pointer converted
+//! to another type (`(int *) t`), is [`super::declared_member_view`]'s.
 
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::relational_post::RelationalOrigin;
@@ -54,7 +52,7 @@ use crate::typed_access_path::{StatementIndex, with_indirect_call_unit};
 use crate::typed_c_ast::{children, kind};
 
 /// The function a call's callee expression names.
-fn callee_name(mut node: &Value) -> Option<&str> {
+pub(super) fn callee_name(mut node: &Value) -> Option<&str> {
     while matches!(kind(node), "ParenExpr" | "ImplicitCastExpr") {
         node = children(node).first()?;
     }
@@ -211,10 +209,7 @@ pub(super) fn counters_overwritten(
     let mut found = Vec::new();
     visit(&index.function, None, &mut |node, place, _| {
         if index.aggregates.store_reaches(place, &|_, name, ty| {
-            let ty = ty["desugaredQualType"]
-                .as_str()
-                .or_else(|| ty["qualType"].as_str());
-            counters(name) && may_count(ty)
+            counters(name) && may_count(type_text(ty))
         }) {
             found.push((
                 index.node_line(node).unwrap_or(0),
@@ -223,6 +218,13 @@ pub(super) fn counters_overwritten(
         }
     });
     found
+}
+
+/// The spelling of a member's type.
+pub(super) fn type_text(ty: &Value) -> Option<&str> {
+    ty["desugaredQualType"]
+        .as_str()
+        .or_else(|| ty["qualType"].as_str())
 }
 
 /// Whether a member of this type can be a user counter: a scalar. A member

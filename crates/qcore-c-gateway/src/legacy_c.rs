@@ -574,6 +574,17 @@ pub(crate) mod cell_write_floor;
 // members that no declared position takes.
 #[path = "legacy_declared_member_address.rs"]
 mod declared_member_address;
+// Card DECLARED-MEMBER-FILLED-BY-CALLEE (rules 10e and 38c): declared members
+// a declared callee may write through an actual that does not name them.
+#[path = "legacy_declared_member_birth.rs"]
+mod declared_member_birth;
+#[path = "legacy_declared_member_fill.rs"]
+mod declared_member_fill;
+#[path = "legacy_declared_member_object.rs"]
+mod declared_member_object;
+// Card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE (rules 10e and 38c).
+#[path = "legacy_declared_member_view.rs"]
+mod declared_member_view;
 // Card W43-ABI-ENUM-AND-CONST-PP (rule 12w): guarded retention clauses.
 #[path = "legacy_retention_guard.rs"]
 pub(crate) mod retention_guard;

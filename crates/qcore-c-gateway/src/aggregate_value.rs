@@ -90,7 +90,7 @@
 //! The Lean model is `QCore.AggregateValue`; its decision vectors are this
 //! module's [`COPY_VECTORS`], [`LEAF_VECTORS`] and [`LITERAL_VECTORS`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -120,12 +120,23 @@ pub(crate) struct AggregateFacts {
     /// Card CG10-READER-GAPS (rule 71b): a typedef's name → whether every
     /// declaration of it is directly a function type.
     function_typedefs: BTreeMap<String, bool>,
+    /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: a typedef name declared more
+    /// than once → every declaration's id.
+    repeated_typedefs: BTreeMap<String, Vec<String>>,
     /// Card UNREAD-MEMBER-SPELLINGS: a named `RecordDecl` id → its tag.
     tags: BTreeMap<String, String>,
+    /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: the functions C declares to
+    /// return new untyped memory ([`allocator`]).
+    allocators: BTreeSet<String>,
+    /// Card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE: a union's
+    /// `FieldDecl` id → the union's id.
+    unions: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
 struct Member {
+    /// The `FieldDecl`'s id.
+    id: String,
     /// Empty for an unnamed member.
     name: String,
     ty: Value,
@@ -189,6 +200,30 @@ impl TypeClass {
     }
 }
 
+/// The name of a function whose declaration says that no other pointer reaches
+/// what it returns: a `void *` with the attribute `malloc`, or with
+/// `alloc_size` and no pointer parameter. `realloc` has the second attribute
+/// and may return the object it was handed.
+fn allocator(function: &Value) -> Option<String> {
+    let parts = children(function);
+    let has = |attribute: &str| parts.iter().any(|part| kind(part) == attribute);
+    let handed_a_pointer = || {
+        parts.iter().any(|part| {
+            kind(part) == "ParmVarDecl"
+                && part["type"]["desugaredQualType"]
+                    .as_str()
+                    .or_else(|| part["type"]["qualType"].as_str())
+                    .is_none_or(|ty| ty.contains(['*', '[']))
+        })
+    };
+    let returns_memory = function["type"]["qualType"]
+        .as_str()
+        .is_some_and(|ty| ty.starts_with("void *("));
+    (returns_memory && (has("RestrictAttr") || has("AllocSizeAttr") && !handed_a_pointer()))
+        .then(|| function["name"].as_str().map(str::to_owned))
+        .flatten()
+}
+
 impl AggregateFacts {
     /// Collect the facts of every record and typedef under `node`.
     pub(crate) fn collect(node: &Value, facts: &mut Self) {
@@ -197,6 +232,7 @@ impl AggregateFacts {
                 facts.record(node);
             }
             "TypedefDecl" => facts.typedef(node),
+            "FunctionDecl" => facts.allocators.extend(allocator(node)),
             _ => {}
         }
         for child in children(node) {
@@ -221,7 +257,12 @@ impl AggregateFacts {
                         .take()
                         .filter(|_| text.contains("(unnamed") || text.contains("(anonymous"))
                         .map(str::to_owned);
+                    let field = child["id"].as_str().unwrap_or_default();
+                    if record["tagUsed"].as_str() == Some("union") {
+                        self.unions.insert(field.to_owned(), id.to_owned());
+                    }
                     members.push(Member {
+                        id: field.to_owned(),
                         name: child["name"].as_str().unwrap_or_default().to_owned(),
                         ty: child["type"].clone(),
                         inline,
@@ -286,7 +327,10 @@ impl AggregateFacts {
                     .insert(name.to_owned(), Some(id.to_owned()));
             }
             Some(Some(existing)) if existing == id => {}
-            Some(_) => {
+            Some(previous) => {
+                let every = self.repeated_typedefs.entry(name.to_owned()).or_default();
+                every.extend(previous.clone());
+                every.push(id.to_owned());
                 self.typedef_names.insert(name.to_owned(), None);
             }
         }
@@ -412,6 +456,7 @@ impl AggregateFacts {
 }
 
 /// What a type is to a store of a whole value of it.
+#[derive(PartialEq, Eq)]
 enum Stored<'a> {
     /// No record: the store names its place.
     Plain,
@@ -432,6 +477,50 @@ impl AggregateFacts {
         declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
     ) -> bool {
         self.type_reaches(&node["type"], declared, 0)
+    }
+
+    /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: whether `name` is declared to
+    /// return new untyped memory.
+    pub(crate) fn allocates(&self, name: &str) -> bool {
+        self.allocators.contains(name)
+    }
+
+    /// [`Self::store_reaches`] for the object a pointer of type `ty` points
+    /// to. A type that is no pointer, and a pointer to `void`, a scalar, a
+    /// function or another pointer, reaches nothing.
+    pub(crate) fn pointee_reaches(
+        &self,
+        ty: &Value,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+    ) -> bool {
+        let Some(text) = ty["desugaredQualType"]
+            .as_str()
+            .or_else(|| ty["qualType"].as_str())
+        else {
+            return false;
+        };
+        // `struct s (*)[2]`: the elements of the array.
+        let pointee = match text.split_once("(*") {
+            Some((element, rest)) if rest.trim_start_matches(')').starts_with('[') => element,
+            Some(_) => return false,
+            None => {
+                let Some((pointee, qualifiers)) = text.rsplit_once('*') else {
+                    return false;
+                };
+                if qualifiers.contains(')') {
+                    return false;
+                }
+                pointee
+            }
+        };
+        if pointee.contains('*') {
+            return false;
+        }
+        match self.stored_text(pointee.trim(), None, 0) {
+            Stored::Plain => false,
+            Stored::Unread => true,
+            Stored::Record(id) => self.record_reaches(id, declared, 1),
+        }
     }
 
     fn type_reaches(
@@ -457,13 +546,70 @@ impl AggregateFacts {
             return true;
         };
         let tag = self.tags.get(id).map(String::as_str);
-        members.iter().any(|member| {
-            declared(tag, &member.name, &member.ty)
-                || match &member.inline {
-                    Some(inline) => self.record_reaches(inline, declared, depth + 1),
-                    None => self.type_reaches(&member.ty, declared, depth + 1),
-                }
-        })
+        members
+            .iter()
+            .any(|member| self.member_reaches(tag, member, declared, depth))
+    }
+
+    fn member_reaches(
+        &self,
+        tag: Option<&str>,
+        member: &Member,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+        depth: usize,
+    ) -> bool {
+        declared(tag, &member.name, &member.ty)
+            || match &member.inline {
+                Some(inline) => self.record_reaches(inline, declared, depth + 1),
+                None => self.type_reaches(&member.ty, declared, depth + 1),
+            }
+    }
+
+    /// The members of the union `field` belongs to but itself, with the
+    /// union's tag. Empty for a member of a struct.
+    fn union_peers(&self, field: &str) -> impl Iterator<Item = (Option<&str>, &Member)> {
+        let union = self.unions.get(field);
+        let tag = union.and_then(|id| self.tags.get(id)).map(String::as_str);
+        union
+            .and_then(|id| self.records.get(id))
+            .into_iter()
+            .flatten()
+            .filter(move |member| member.id != field)
+            .map(move |member| (tag, member))
+    }
+
+    /// Card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE: whether a member
+    /// that shares a union with the member `field` is declared, or holds a
+    /// declared one at any depth.
+    pub(crate) fn peer_reaches(
+        &self,
+        field: &str,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+    ) -> bool {
+        self.union_peers(field)
+            .any(|(tag, member)| self.member_reaches(tag, member, declared, 0))
+    }
+
+    /// The names a place can continue with where `field` stands, for the
+    /// members that share a union with it. An unnamed member gives its own.
+    pub(crate) fn peer_names(&self, field: &str) -> BTreeSet<&str> {
+        let mut names = BTreeSet::new();
+        for (_, member) in self.union_peers(field) {
+            self.names_of(member, &mut names, 0);
+        }
+        names
+    }
+
+    fn names_of<'a>(&'a self, member: &'a Member, names: &mut BTreeSet<&'a str>, depth: usize) {
+        if !member.name.is_empty() {
+            names.insert(&member.name);
+        } else if let Some(inner) = member.inline.as_ref().and_then(|id| self.records.get(id))
+            && depth <= DEPTH
+        {
+            for member in inner {
+                self.names_of(member, names, depth + 1);
+            }
+        }
     }
 
     fn stored(&self, ty: &Value, depth: usize) -> Stored<'_> {
@@ -509,11 +655,27 @@ impl AggregateFacts {
             ["struct" | "union", ..] => Stored::Unread,
             [name] => match self.typedef_names.get(*name) {
                 Some(Some(typedef)) => self.stored_alias(typedef, depth + 1),
-                Some(None) => Stored::Unread,
+                Some(None) => self.stored_repeated(name, depth + 1),
                 // A builtin's name.
                 None => Stored::Plain,
             },
             _ => Stored::Plain,
+        }
+    }
+
+    /// A typedef name with several declarations: C11 6.7p3 lets one scope
+    /// repeat it for the same type, and another scope give it another. What
+    /// all of them agree on holds whichever is in scope.
+    fn stored_repeated(&self, name: &str, depth: usize) -> Stored<'_> {
+        let mut every = self
+            .repeated_typedefs
+            .get(name)
+            .into_iter()
+            .flatten()
+            .map(|id| self.stored_alias(id, depth));
+        match every.next() {
+            Some(first) if every.all(|other| other == first) => first,
+            _ => Stored::Unread,
         }
     }
 

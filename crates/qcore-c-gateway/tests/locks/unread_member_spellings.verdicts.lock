@@ -774,13 +774,90 @@
       "source_sha256": "5689716d2a761763e75d8ef70b8ce4ececc87fb95c17da84429a0087f4cf6e43",
       "verdict": "Unknown"
     },
+    "an_address_handed_on_as_untyped_memory_is_undecided#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d4b6cd2b05dabafe33c4a9761ea3a1343a5c006633f706f8a538e9d99e8113de",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4e35696047126b075eb6291d737d7b6b0b2c2ee6011a9adc13b223e297003d4c",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "66386df7019e76ba22d15902293f2e3aa2f26f1d506d25dcc6e562226a412023",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8f965a4c503be477777353e4129b6f53b8cbcc0257406b160c4914316617cf10",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "18d34277dc13756eeb6901f7d8d3c5cedd9361dcb4d1cfd860990bfcc9848214",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#06": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0b8cbdad7ce848e5a424b921d134196615a3a527ed2f029cfa45daf4d55bfbdb",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#07": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "844f9ff4e515d14ee877affe9c67240ea5b01677f982127d27e93b67bd34ecde",
+      "verdict": "Unknown"
+    },
     "an_address_that_is_accounted_for_keeps_its_answer#01": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d4b6cd2b05dabafe33c4a9761ea3a1343a5c006633f706f8a538e9d99e8113de",
+      "source_sha256": "bc43d848584a3c53c2d24ef01a94b4a9862127e029747d91f635cb3c2baa8cfe",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#02": {
@@ -789,7 +866,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "4e35696047126b075eb6291d737d7b6b0b2c2ee6011a9adc13b223e297003d4c",
+      "source_sha256": "b41ddfa5ceff4b0ba5a4d4ad7459e143520c03191769d064a0a4120e1e424b33",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#03": {
@@ -798,7 +875,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "66386df7019e76ba22d15902293f2e3aa2f26f1d506d25dcc6e562226a412023",
+      "source_sha256": "8b6072dc35dd01d1d2eb72571151333393fedd1389994be61d3c18ed1ecd0a12",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#04": {
@@ -807,7 +884,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "8f965a4c503be477777353e4129b6f53b8cbcc0257406b160c4914316617cf10",
+      "source_sha256": "ac947a24c460abafb6b0a63a3a6314e7c65a4596794115e1e89f31e22c78f2e3",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#05": {
@@ -816,7 +893,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "18d34277dc13756eeb6901f7d8d3c5cedd9361dcb4d1cfd860990bfcc9848214",
+      "source_sha256": "584d60f26b8b53e3ce290d5efd99450134bf94531ddafd457e455b16aecb7b97",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#06": {
@@ -825,7 +902,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "0b8cbdad7ce848e5a424b921d134196615a3a527ed2f029cfa45daf4d55bfbdb",
+      "source_sha256": "e69e56c8ca59d320238a8c0294cf1e5ded6f3cb125d8dc7419a86f66b1c3f9da",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#07": {
@@ -834,7 +911,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "844f9ff4e515d14ee877affe9c67240ea5b01677f982127d27e93b67bd34ecde",
+      "source_sha256": "b64f60ad2655ceba13e301b01948cc0d4e30a3678734d308f28c801f4b396332",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#08": {
@@ -1589,7 +1666,8 @@
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q"
+        "unknown_alias:q",
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -1599,20 +1677,24 @@
     "an_element_access_keeps_the_may_alias_obligation#65": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "d23a973003a3a76d6ebd335a93168f674b6d62ab95e1f9fb4df31ce587056783",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "an_element_access_keeps_the_may_alias_obligation#66": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "8fb347dba35134177f4a7f23fecefa5cf18aed75b5b88ed0b5fb36f359345127",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "an_element_access_keeps_the_may_alias_obligation#67": {
       "contracts": "unread_member_spellings",
