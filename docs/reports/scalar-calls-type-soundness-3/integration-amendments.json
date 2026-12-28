@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
   "base": "6db2669db",
-  "measured_tip": "bcc523e91",
+  "measured_tip": "c46950f9f",
   "increment_paragraph": "**Type soundness with printing (SCALAR-CALLS-TYPE-SOUNDNESS, third slice).** [The report](../../reports/scalar-calls-type-soundness-3/README.md) covers row R04. The Lean checker, evaluator and soundness theorem for `source.scalar-calls.v1` now also cover `print(EXPR);`, the line statements, `flush;` and the `io` row. An accepted program that prints is never stuck, a function whose row does not list `io` writes nothing, and every line is the text of a value. The Rust checker, evaluator and compiler are compared with these definitions on 556 more programs, output included. That correspondence is tested, not proved. `f32` and `f64` stay outside: no axiom blocks them, but literals, their effect rows and their texts are not joined yet. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [

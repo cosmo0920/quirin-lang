@@ -159,3 +159,25 @@ The row's status does not move.
 
 Nothing under `crates/*/src` or `compiler/src` changed. Likely to conflict:
 `proof/QCore.lean` and `docs/reports/INDEX.md`. Regenerate them.
+
+## Gate
+
+Scoped gate at `c46950f9f` against base `6db2669db`. The commit after it changes only this
+section and the amendments' `measured_tip`. Logs are private, under `private/gate/`,
+`private/gate.log`, `private/clippy.log`, `private/winclippy.log`, `private/lean35.log`
+and `private/lean37.log`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits, 4.35.0 | 0 | 770 audits; this card adds 1 |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 13055 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `qcore-core` and `qcore-compiler` Clippy with 1.100.0, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| the scalar-calls modules and their 4 audits, 4.35.0 and 4.37.1 | 0, 0 | |
+
+Not run: the native C of any vector program, the LLP64 fixture scan (no C fixture was
+added), the provider gate, the full Fluent Bit audit, and the full or landing gate.
