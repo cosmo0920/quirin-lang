@@ -747,3 +747,48 @@ contract {
     ensures normal resource_borrowed(input_size);
     ensures normal resource_return_none();
 };
+
+extern fn compress_zlib(output_buffer: ptr<mut, ptr<mut, u8>>,
+                        output_size: ptr<mut, u8>,
+                        input_buffer: ptr<mut, u8>,
+                        input_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(ne, -1, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(output_size);
+    ensures normal resource_on_return(ne, -1, resource_written(output_size));
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_size);
+    ensures normal resource_return_none();
+};
+
+extern fn compress_snappy(output_buffer: ptr<mut, ptr<mut, u8>>,
+                          output_size: ptr<mut, u8>,
+                          input_buffer: ptr<mut, u8>,
+                          input_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(ne, -1, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(output_size);
+    ensures normal resource_on_return(ne, -1, resource_written(output_size));
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_size);
+    ensures normal resource_return_none();
+};
+
+extern fn compress_deflate(output_buffer: ptr<mut, ptr<mut, u8>>,
+                           output_size: ptr<mut, u8>,
+                           input_buffer: ptr<mut, u8>,
+                           input_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(ne, -1, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(output_size);
+    ensures normal resource_on_return(ne, -1, resource_written(output_size));
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_size);
+    ensures normal resource_return_none();
+};

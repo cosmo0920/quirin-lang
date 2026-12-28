@@ -258,8 +258,8 @@ contract {
     ensures normal resource_borrowed(item);
     ensures normal resource_borrowed(acknowledge_all_conflicts);
     ensures normal resource_borrowed(out_status);
-    ensures normal resource_on_return(ge, 0, resource_written(out_status));
+    ensures normal resource_on_return(ne, -1, resource_written(out_status));
     ensures normal resource_borrowed(out_operation);
-    ensures normal resource_on_return(ge, 0, resource_written(out_operation));
+    ensures normal resource_on_return(ne, -1, resource_written(out_operation));
     ensures normal resource_return_none();
 };

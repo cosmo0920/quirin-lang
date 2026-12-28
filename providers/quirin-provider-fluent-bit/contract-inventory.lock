@@ -6491,7 +6491,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6d719bdb42db856ccb2d4cad8ca64dd4d2a13ab0b77c69859ff4a64ee3d17ae2"
+      "sha256": "b63ffd8722ae491e4036b2838e05218ad4c223099679f0ed66dcb7eab4612fd4"
     },
     "fluent_bit/flb_hmac.qv": {
       "clause_count": 41,
@@ -6602,7 +6602,7 @@
       "sha256": "2f3dbcd9a4981226b096d6718d6a991d22e541341947ed3db99e2fe97fc8c182"
     },
     "fluent_bit/flb_http_client.qv": {
-      "clause_count": 254,
+      "clause_count": 257,
       "declaration_count": 59,
       "declarations": [
         {
@@ -7285,7 +7285,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 8,
           "name": "chunked_trailer_block_size",
           "resource_mode": {
             "parameters": [
@@ -7299,7 +7299,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "chunked_data_size",
           "resource_mode": {
             "parameters": [
@@ -7333,7 +7333,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e97b98e704dffd0dbf0a5c86d27339d94f3ae51edc07f048c55d56124ab391ee"
+      "sha256": "a24b86fc7d404f6897888f58cece88aef9c0ed710b4137077d2e2953e159e926"
     },
     "fluent_bit/flb_http_client_debug.qv": {
       "clause_count": 13,
@@ -7584,8 +7584,8 @@
       "sha256": "b807f554bc1ce83799157d120ea5e59eb97c53ad0e4075b3a52e525a7d53a88d"
     },
     "fluent_bit/flb_http_common.qv": {
-      "clause_count": 217,
-      "declaration_count": 49,
+      "clause_count": 241,
+      "declaration_count": 52,
       "declarations": [
         {
           "clauses": 6,
@@ -8187,13 +8187,31 @@
           "name": "compress_gzip",
           "resource_mode": null,
           "resource_table": "relational"
+        },
+        {
+          "clauses": 8,
+          "name": "compress_zlib",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 8,
+          "name": "compress_snappy",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 8,
+          "name": "compress_deflate",
+          "resource_mode": null,
+          "resource_table": "relational"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "91c07ce12d53e1141847cc67fb81f3b653844b78a390cdccc53a33cdd628dfd5"
+      "sha256": "0d0e5b4f7df5186152bcce2fa51629fbabba8ef993c0a9ef6532d3e28d1ce805"
     },
     "fluent_bit/flb_http_retry_after.qv": {
       "clause_count": 68,
@@ -21466,7 +21484,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "19f2c3e565ced936b80d77ac730879d261c640d6925a44115c5214a089724f44"
+      "sha256": "003ac29940eb823695ec1cb283dbd7e5adad208f58d58e50cfd29d40903da840"
     },
     "fluent_bit/flb_slist.qv": {
       "clause_count": 41,
@@ -23507,7 +23525,7 @@
       "sha256": "3b56d94ff96b306f063749adad89a4a1c6a49f0664f25ecf5e3300b2832dc058"
     },
     "fluent_bit/flb_unescape.qv": {
-      "clause_count": 40,
+      "clause_count": 41,
       "declaration_count": 10,
       "declarations": [
         {
@@ -23618,7 +23636,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "u8_read_escape_sequence",
           "resource_mode": {
             "parameters": [
@@ -23626,7 +23644,10 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              2
+            ]
           },
           "resource_table": "functions"
         }
@@ -23635,7 +23656,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "af182cb28db61fce23607b2533b2b4dba36c68ebb4ba09de3f286aab6e5d412c"
+      "sha256": "ec471280420a2884c3ae7c2329ad7382c50667b4cbb65817ee71af639a2d816f"
     },
     "fluent_bit/flb_unicode.qv": {
       "clause_count": 104,

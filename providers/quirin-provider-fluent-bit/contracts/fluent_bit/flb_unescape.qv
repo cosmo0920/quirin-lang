@@ -211,5 +211,6 @@ contract {
     ensures normal resource_borrowed(str);
     ensures normal resource_borrowed(size);
     ensures normal resource_borrowed(dest);
+    ensures normal resource_written(dest);
     ensures normal resource_return_none();
 };
