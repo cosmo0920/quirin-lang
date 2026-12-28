@@ -125,3 +125,20 @@ commits. After most had run, three controls were added to `prefixes.c`, and `m10
 The commit that records these rows changes only this file.
 
 Not run: the full and landing gates and the full audit.
+
+## Sixth step
+
+Measured above main `92397f23b`. The rows of the scoped gate come from
+`python3 scripts/gate_scope.py --base origin/main`.
+
+| Command | Exit | Result | Log |
+|---|---|---|---|
+| clippy 1.100.0, workspace, Linux and `x86_64-pc-windows-msvc` | 0 | no warning | `private/clip.log` |
+| Lean 4.37.1 on the module changed in this step, `FieldInvarianceAcrossCall` | 0 | no error | |
+| `scripts/mutants.py`, `m07`, `m29`, `m40`, `m41`, `m89` and the new `m121` to `m144` | | all killed but `m40`, a `SECOND_CHECKS` | `mutations/` |
+| token auditor before and after the loop change, 657 Fluent Bit files and 29 fixtures, with and without bounds contracts | 0 | the same reports | |
+| LLP64 fixture scan | 0 | 0 counted | |
+| report hygiene, documentation index, Lean roots and rule documents `--check` | 0 | valid | |
+
+The other 115 mutants were not run again: their patterns are in code this step does not
+change. Some of the new ones ran before the last controls were added.

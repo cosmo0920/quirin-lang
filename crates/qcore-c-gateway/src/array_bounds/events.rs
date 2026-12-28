@@ -2425,8 +2425,15 @@ pub(super) fn walk_loop(
     if let Some(mut after) = end {
         // What holds at the head holds at the entry, or after a pass from it.
         for _ in 0..2 {
-            head = state.clone();
-            head.join_with(&after);
+            let mut next = state.clone();
+            next.join_with(&after);
+            // A pass from the same facts ends where the last one did. Each
+            // pass walks every inner loop again, so one saved counts for the
+            // whole nest.
+            if next.same_facts(&head) {
+                break;
+            }
+            head = next;
             after = pass(&head);
         }
     } else {

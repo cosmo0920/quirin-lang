@@ -970,5 +970,198 @@
   "failed": [
    "the_token_reader_proves_no_changed_fact"
   ]
+ },
+ {
+  "id": "m121-review-linking-call-keeps-fresh",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m122-review-retaining-contract-links-nothing",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m123-review-stored-argument-links-nothing",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m124-review-fresh-in-an-exposed-name",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m125-review-fresh-from-the-unit-s-own-body",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m126-review-counted-reference-is-fresh",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m127-review-entry-keeps-fresh",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m128-review-store-keeps-fresh",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m129-review-later-pass-keeps-fresh",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m130-review-loop-store-to-a-reached-local",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m131-review-reassigned-formal-is-a-formal",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event",
+   "the_source_review_proves_no_changed_fact"
+  ]
+ },
+ {
+  "id": "m132-review-own-snprintf-reads-only",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m133-review-fresh-survives-a-branch",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m134-review-fresh-survives-reassignment",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m135-review-loop-reassigned-stays-fresh",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m136-review-helper-reaches-any-type",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m137-review-helper-parameter-moves",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m138-review-helper-parameter-exposed",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m139-review-helper-local-pointer-is-an-array",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m140-review-helper-cast-unread",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m141-review-helper-calls-reach-nothing",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m142-review-helper-store-links-nothing",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m143-review-published-entry-links-nothing",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
+ },
+ {
+  "id": "m144-review-any-side-clause-is-a-callback",
+  "file": "crates/qcore-c-gateway/src/index_extent/source_observations.rs",
+  "status": "killed",
+  "failed": [
+   "index_extent::source_observations::tests::guards_kept_across_fresh_objects_and_loops_end_at_every_event"
+  ]
  }
 ]

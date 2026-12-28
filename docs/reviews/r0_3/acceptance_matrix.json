@@ -16273,7 +16273,7 @@
   {
    "id": "ARRAY-BOUNDS-AUDIT-TIME",
    "title": "array-bounds takes about 15 times as long after rule 11rd",
-   "why": "Performance, no verdict. Measured when ARRAY-BOUNDS-INDEX-INVALIDATION landed, debug builds, Fluent Bit e7117a6d3 with --source-dir: src 1.6 s to 23.0 s, src and plugins 4.1 s to 60.0 s; flb_utils.c alone 47 ms to 915 ms. Release builds were not measured and the cause was not found. DISCHARGE: profile the event, scope and loop walks of array_bounds/events.rs, remove the repeated work, and show the same rows on Fluent Bit and on the controls of array_index_invalidation before and after.",
+   "why": "Performance, no verdict. Measured when ARRAY-BOUNDS-INDEX-INVALIDATION landed, debug builds, Fluent Bit e7117a6d3 with --source-dir: src 1.6 s to 23.0 s, src and plugins 4.1 s to 60.0 s; flb_utils.c alone 47 ms to 915 ms. CAUSE, found by the sixth step: events::walk_loop passes over a loop body several times, and each pass walks every inner loop again, so the time grows by a factor for each level of nesting (seven, now about five; five nested loops take 6.6 s in a release build). Two redundant passes were removed: src and plugins, 657 files, 9.2 s to 4.9 s in release builds, 1.0 s before the card, same reports. DISCHARGE: keep the state an inner loop settles in between the passes of the outer one, or bound the passes of a nest, and show the same rows on Fluent Bit and on the controls of array_index_invalidation before and after.",
    "source": "docs/reports/array-bounds-index-invalidation/README.md"
   }
  ],

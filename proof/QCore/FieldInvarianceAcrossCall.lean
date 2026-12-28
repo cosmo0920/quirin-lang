@@ -557,4 +557,48 @@ theorem all_steps_complete (step : InterveningStep) : step ∈ allSteps := by
       | contractedNoFieldClause => decide
       | uncontracted => decide
 
+/-! ## Which objects a call can reach (rule 11rd, clause 10)
+
+A pointer is the object it designates; `store m p v` writes that object. -/
+
+/-- The memory after a write to the object `p` designates. -/
+def store (memory : Nat → Int) (p : Nat) (value : Int) : Nat → Int :=
+  fun q => if q = p then value else memory q
+
+/-- A write to an object made after entry keeps every object that stood at
+entry, so also the one an unassigned parameter designates. -/
+theorem store_to_fresh_keeps_entry_object (stood : Nat → Prop) (memory : Nat → Int)
+    (parameter fresh : Nat) (value : Int) (hp : stood parameter) (hf : ¬ stood fresh) :
+    store memory fresh value parameter = memory parameter := by
+  have h : parameter ≠ fresh := fun e => hf (e ▸ hp)
+  simp [store, h]
+
+/-- After `parameter = fresh` the same write changes what it reads. -/
+theorem store_to_fresh_reaches_reassigned_parameter :
+    ∃ (memory : Nat → Int) (fresh : Nat) (value : Int),
+      let parameter := fresh
+      store memory fresh value parameter ≠ memory parameter :=
+  ⟨fun _ => 0, 1, 1, by decide⟩
+
+/-- A callee's writes to objects of its arguments keep an object that none of
+them is. -/
+theorem writes_to_arguments_keep_other_object (memory : Nat → Int) (guarded : Nat) :
+    ∀ writes : List (Nat × Int), (∀ w ∈ writes, w.1 ≠ guarded) →
+      (writes.foldl (fun m w => store m w.1 w.2) memory) guarded = memory guarded := by
+  intro writes
+  induction writes generalizing memory with
+  | nil => intro _; rfl
+  | cons w rest ih =>
+      intro h
+      have hw : guarded ≠ w.1 := fun e => h w (by simp) e.symm
+      rw [List.foldl_cons, ih _ (fun v hv => h v (by simp [hv]))]
+      simp [store, hw]
+
+/-- A callee that loads a new address into its own parameter writes an object
+its caller did not hand it. -/
+theorem reassigned_callee_parameter_reaches_other_object :
+    ∃ (memory : Nat → Int) (next : Nat → Nat) (argument guarded : Nat) (value : Int),
+      argument ≠ guarded ∧ store memory (next argument) value guarded ≠ memory guarded :=
+  ⟨fun _ => 0, fun _ => 1, 0, 1, 1, by decide, by decide⟩
+
 end QCore.FieldInvarianceAcrossCall

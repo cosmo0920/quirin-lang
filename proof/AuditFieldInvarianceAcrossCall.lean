@@ -52,6 +52,12 @@ import QCore.Vectors.FieldInvarianceAcrossCallVectors
 #print axioms QCore.FieldInvarianceAcrossCall.decide_step_sound
 #print axioms QCore.FieldInvarianceAcrossCall.decide_sequence_sound
 
+-- Rule 11rd, clause 10: which objects a call can reach
+#print axioms QCore.FieldInvarianceAcrossCall.store_to_fresh_keeps_entry_object
+#print axioms QCore.FieldInvarianceAcrossCall.store_to_fresh_reaches_reassigned_parameter
+#print axioms QCore.FieldInvarianceAcrossCall.writes_to_arguments_keep_other_object
+#print axioms QCore.FieldInvarianceAcrossCall.reassigned_callee_parameter_reaches_other_object
+
 -- Exhaustive domain enumeration and single-sourced decision vectors
 #print axioms QCore.FieldInvarianceAcrossCall.all_steps_complete
 #print axioms QCore.Vectors.FieldInvarianceAcrossCallVectors.step_decision_vectors_hold

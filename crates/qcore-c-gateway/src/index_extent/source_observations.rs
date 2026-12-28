@@ -2110,6 +2110,23 @@ fn call_event(callee: Option<&str>) -> Event {
     }
 }
 
+/// Whether a declaration states, beside its custody, only that the call runs
+/// a callback: nothing it is given is kept.
+fn only_calls_back(declared: &qcore_schemas::retained_by::RetainingContract) -> bool {
+    use qcore_schemas::callback::CallbackClause;
+    use qcore_schemas::retained_by::RetainingContract;
+    let mut rest = declared.clone();
+    rest.callbacks.retain(|clause| {
+        !matches!(
+            clause,
+            CallbackClause::Invoked { .. }
+                | CallbackClause::Table { .. }
+                | CallbackClause::RegistryInvoked { .. }
+        )
+    });
+    rest == RetainingContract::custody_only(declared.contract.clone())
+}
+
 /// The event of a node that is neither a call nor a named write. Clang gives
 /// the `__atomic_*` builtins a node of their own.
 fn node_event(node: &Value) -> Option<Event> {
@@ -3521,21 +3538,34 @@ impl Review<'_> {
     }
 
     /// Whether a call may leave one of its arguments, or an object it reaches
-    /// otherwise, inside another: no contract bounds it, or its contract keeps
-    /// an argument. A fresh object then no longer stands alone.
+    /// otherwise, inside another: no contract bounds it, nor a body of the unit
+    /// that stores no pointer, or its contract keeps an argument. A fresh
+    /// object then no longer stands alone.
     fn may_link_arguments(&self, callee: Option<&str>, arg_count: usize) -> bool {
         use qcore_schemas::contract::ResourceParameterMode;
         let contracts = self.callee_contracts_for_field_invariance(callee, arg_count);
-        contracts.is_empty()
-            || callee.is_some_and(|name| {
-                // The contract is then the retaining table's.
-                self.contracts.relational_contract(name).is_none()
-                    && !self.contracts.functions().contains_key(name)
-            })
+        if contracts.is_empty() {
+            return !callee
+                .and_then(|name| self.intra_tu_writes.get(name))
+                .and_then(|summary| summary.writes_only_params.as_ref())
+                .is_some_and(|writes| !writes.stores_pointer);
+        }
+        // A contract in neither other table is the retaining table's, which
+        // also holds those that only call a callback.
+        let keeps = callee.is_some_and(|name| {
+            self.contracts.relational_contract(name).is_none()
+                && !self.contracts.functions().contains_key(name)
+                && !self
+                    .contracts
+                    .retaining_contract(name)
+                    .is_some_and(only_calls_back)
+        });
+        keeps
             || contracts.iter().any(|c| {
-                c.parameters
-                    .iter()
-                    .any(|mode| matches!(mode, ResourceParameterMode::Stored { .. }))
+                !c.container_effects.is_empty()
+                    || c.parameters
+                        .iter()
+                        .any(|mode| matches!(mode, ResourceParameterMode::Stored { .. }))
             })
     }
 
@@ -3801,18 +3831,25 @@ impl Review<'_> {
         if guarded_path.is_empty() {
             return false;
         }
-        let intra_tu_writes_only_params = callee_contracts.is_empty()
-            && callee.is_some_and(|name| {
-                self.intra_tu_writes.get(name).is_some_and(|s| {
-                    s.writes_only_params
-                        && if s.variadic {
-                            args.len() >= s.arity
-                        } else {
-                            args.len() == s.arity
-                        }
-                })
-            });
-        if callee_contracts.is_empty() && !intra_tu_writes_only_params {
+        // A body of this unit that writes only through its parameters is held
+        // to its arguments below, as a contract is. What it reaches through
+        // another pointer must differ from the guarded object in type.
+        let writes_only_params = || {
+            let summary = self.intra_tu_writes.get(callee?)?;
+            let arity_matches = if summary.variadic {
+                args.len() >= summary.arity
+            } else {
+                args.len() == summary.arity
+            };
+            let base_type = self.decl_desugared_types.get(&key.base_id)?;
+            let reached = &summary.writes_only_params.as_ref()?.reached;
+            (arity_matches
+                && reached
+                    .iter()
+                    .all(|ty| self.pointees_differ_in_type(base_type, ty)))
+            .then_some(())
+        };
+        if callee_contracts.is_empty() && writes_only_params().is_none() {
             return decide_step(InterveningStep::Call {
                 alias_status: BaseAliasStatus::Disjoint,
                 contract_status: CalleeContractStatus::Uncontracted,
@@ -3996,26 +4033,26 @@ impl Review<'_> {
         // base pointer's declared type so C-style casts from `void *`/`char *`
         // or the same struct type cannot spoof disjointness.
         if let Some(base_ty) = self.decl_desugared_types.get(base_id) {
-            let resolved_base = resolve_pointer_type_with_typedefs(base_ty, self.typedefs);
-            let resolved_arg = resolve_pointer_type_with_typedefs(ty, self.typedefs);
             let inner_ty = inner["type"]["desugaredQualType"]
                 .as_str()
                 .or_else(|| inner["type"]["qualType"].as_str())
                 .unwrap_or("");
-            let resolved_inner = resolve_pointer_type_with_typedefs(inner_ty, self.typedefs);
-            if self
-                .struct_embeddings
-                .decide_c_pointer_pair(&resolved_base, &resolved_arg)
-                == qcore_contract::distinct_type_disjointness::AliasDecision::Disjoint
-                && self
-                    .struct_embeddings
-                    .decide_c_pointer_pair(&resolved_base, &resolved_inner)
-                    == qcore_contract::distinct_type_disjointness::AliasDecision::Disjoint
+            if self.pointees_differ_in_type(base_ty, ty)
+                && self.pointees_differ_in_type(base_ty, inner_ty)
             {
                 return true;
             }
         }
         false
+    }
+
+    /// Whether pointers of the two types cannot reach one object
+    /// (C11 §6.5p7): distinct structures, neither embedding the other.
+    fn pointees_differ_in_type(&self, left: &str, right: &str) -> bool {
+        let left = resolve_pointer_type_with_typedefs(left, self.typedefs);
+        let right = resolve_pointer_type_with_typedefs(right, self.typedefs);
+        self.struct_embeddings.decide_c_pointer_pair(&left, &right)
+            == qcore_contract::distinct_type_disjointness::AliasDecision::Disjoint
     }
 
     fn apply_guard_atom(key: GuardKey, effective: bool, state: &mut State) {
@@ -5988,22 +6025,37 @@ struct IntraTuWriteSummary {
     possible_returns: Option<BTreeSet<i64>>,
     /// Proven lower bound `ret >= lo` across all `ReturnStmt`s in this same-TU body.
     return_lower_bound: Option<i64>,
-    /// True when this same-TU body has no calls/asm/atomics and every write
-    /// targets either an automatic local/parameter directly or memory directly
-    /// through a formal pointer parameter (so disjoint arguments preserve pointer guards).
-    writes_only_params: bool,
+    /// [`body_writes_only_locals_and_params`]: disjoint arguments, and
+    /// [`ParamWrites::reached`], then preserve a pointer guard.
+    writes_only_params: Option<ParamWrites>,
 }
 
-/// True when `body` contains no asm or atomics, every call targets a
+/// What a body that writes only through its parameters does with them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct ParamWrites {
+    /// The pointer types through which it may write, itself or by a call, an
+    /// object its caller did not hand it.
+    reached: BTreeSet<String>,
+    /// It stores a pointer, or an object that may hold one, through a pointer.
+    stores_pointer: bool,
+}
+
+/// `Some` when `body` contains no asm or atomics, every call targets a
 /// contracted all-borrowed callee with only local/parameter arguments, and
 /// every write is either a direct assignment to an automatic local/parameter
 /// or a single-step write through a formal pointer parameter.
+///
+/// A parameter it reassigns or takes the address of, a cast, and a local
+/// pointer may each point anywhere ([`ParamWrites::reached`]). A parameter only
+/// stepped stays in the object of its argument.
 fn body_writes_only_locals_and_params(
     body: &Value,
     param_ids: &BTreeSet<String>,
     contracts: &ResourceContracts,
-) -> bool {
+) -> Option<ParamWrites> {
     let mut local_ids = BTreeSet::new();
+    let mut local_arrays = BTreeSet::new();
+    let mut moved = BTreeSet::new();
     let mut collect_stack = vec![body];
     while let Some(node) = collect_stack.pop() {
         if kind(node) == "VarDecl"
@@ -6011,6 +6063,15 @@ fn body_writes_only_locals_and_params(
             && let Some(id) = node["id"].as_str()
         {
             local_ids.insert(id.to_owned());
+            if qual(node).trim_end().ends_with(']') {
+                local_arrays.insert(id.to_owned());
+            }
+        }
+        if (kind(node) == "BinaryOperator" && node["opcode"] == "="
+            || kind(node) == "UnaryOperator" && node["opcode"] == "&")
+            && let Some((id, _, _)) = kids(node).next().and_then(|n| decl_ref(operand(n)))
+        {
+            moved.insert(id.to_owned());
         }
         collect_stack.extend(crate::typed_c_ast::children(node));
     }
@@ -6058,19 +6119,40 @@ fn body_writes_only_locals_and_params(
             _ => false,
         }
     }
+    let type_of = |node: &Value| {
+        node["type"]["desugaredQualType"]
+            .as_str()
+            .or_else(|| node["type"]["qualType"].as_str())
+            .unwrap_or("")
+            .to_owned()
+    };
+    let mut reached = BTreeSet::new();
+    let mut stores_pointer = false;
+    let mut reach = |pointer: &Value| {
+        let mut bare = strip(pointer);
+        while kind(bare) == "ImplicitCastExpr" {
+            let Some(inner) = kids(bare).next() else {
+                break;
+            };
+            bare = strip(inner);
+        }
+        let handed = decl_ref(bare).is_some_and(|(id, _, _)| {
+            param_ids.contains(id) && !moved.contains(id) || local_arrays.contains(id)
+        });
+        if !handed {
+            reached.insert(type_of(pointer));
+            reached.insert(type_of(operand(pointer)));
+        }
+    };
     let mut stack = vec![body];
     while let Some(node) = stack.pop() {
         match kind(node) {
-            "AtomicExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return false,
+            "AtomicExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return None,
             "CallExpr" => {
                 let children = crate::typed_c_ast::children(node);
-                let Some(callee) = callee_name(node) else {
-                    return false;
-                };
+                let callee = callee_name(node)?;
                 let args = children.get(1..).unwrap_or(&[]);
-                let Some(contract) = contracts.functions().get(&callee) else {
-                    return false;
-                };
+                let contract = contracts.functions().get(&callee)?;
                 if contract.parameters.len() != args.len()
                     || !contract
                         .parameters
@@ -6080,7 +6162,18 @@ fn body_writes_only_locals_and_params(
                         .iter()
                         .all(|a| expr_uses_only_locals_or_params(a, &local_ids, param_ids))
                 {
-                    return false;
+                    return None;
+                }
+                for arg in args {
+                    let own_object = address_actual(arg).is_some();
+                    if !own_object
+                        && !is_scalar_non_pointer_arg(arg)
+                        && !is_null_expr(arg)
+                        && kind(operand(arg)) != "StringLiteral"
+                        && !is_depth_one_const_pointer_type(&type_of(arg))
+                    {
+                        reach(arg);
+                    }
                 }
             }
             "BinaryOperator" if node["opcode"] == "=" => {
@@ -6088,7 +6181,7 @@ fn body_writes_only_locals_and_params(
                     .next()
                     .is_some_and(|l| lhs_allowed(l, &local_ids, param_ids))
                 {
-                    return false;
+                    return None;
                 }
             }
             "CompoundAssignOperator"
@@ -6096,7 +6189,7 @@ fn body_writes_only_locals_and_params(
                     .next()
                     .is_some_and(|l| lhs_allowed(l, &local_ids, param_ids)) =>
             {
-                return false;
+                return None;
             }
             "UnaryOperator"
                 if matches!(node["opcode"].as_str(), Some("++" | "--"))
@@ -6104,13 +6197,25 @@ fn body_writes_only_locals_and_params(
                         .next()
                         .is_some_and(|l| lhs_allowed(l, &local_ids, param_ids)) =>
             {
-                return false;
+                return None;
             }
             _ => {}
         }
+        if writes_operand(node)
+            && let Some(left) = kids(node).next().map(strip)
+            && (kind(left) != "MemberExpr" || left["isArrow"] == true)
+            && decl_ref(left).is_none()
+            && let Some(pointer) = kids(left).next()
+        {
+            reach(pointer);
+            stores_pointer |= !is_scalar_non_pointer_arg(left);
+        }
         stack.extend(crate::typed_c_ast::children(node));
     }
-    true
+    Some(ParamWrites {
+        reached,
+        stores_pointer,
+    })
 }
 
 /// Card GUARDED-CALL-STATUS-JOIN: prove a lower bound `ret >= lo` across all
@@ -6381,7 +6486,7 @@ fn infer_intra_tu_write_summaries(
                 if has_only_trailing_or_no_return(body) {
                     collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
                 }
-                if !unconditional.is_empty() || writes_only_params {
+                if !unconditional.is_empty() || writes_only_params.is_some() {
                     summaries.insert(
                         name.to_owned(),
                         IntraTuWriteSummary {
@@ -6565,7 +6670,7 @@ fn infer_intra_tu_write_summaries(
                 || !summary.return_correlated_const_writes.is_empty()
                 || summary.const_return.is_some()
                 || summary.return_lower_bound.is_some()
-                || summary.writes_only_params
+                || summary.writes_only_params.is_some()
             {
                 summaries.insert(name.to_owned(), summary);
             }
@@ -10612,6 +10717,1001 @@ void ok_sp_do_loop(struct task_s *tasks, int n) {
             !obs.contains_key("ok_sp_do_loop"),
             "standalone stack &out_buf/&out_size cannot alias struct task_s *task in loop, got: {:?}",
             obs.get("ok_sp_do_loop")
+        );
+    }
+
+    /// Card ARRAY-BOUNDS-INDEX-INVALIDATION, sixth step: a fresh object, a
+    /// guard kept through a loop and the arguments a format only reads,
+    /// crossed with every event. In each function `v` is set under
+    /// `ins->flags` and read under the same test; an `unk_` one may change
+    /// `ins->flags` between the two.
+    #[test]
+    fn guards_kept_across_fresh_objects_and_loops_end_at_every_event() {
+        let contracts =
+            qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+                "guard_events.qv".to_owned(),
+                r#"
+module contract;
+extern fn make(k: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_owned(nullable);
+};
+extern fn own_make(k: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_owned(nullable);
+};
+extern fn look_up(k: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(reference);
+};
+extern fn wrap(kept: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kept);
+    ensures normal resource_return_owned(nonnull);
+    ensures normal resource_retained_by(kept, result);
+};
+extern fn touch(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+extern fn put(owner: ptr<mut, u8>, item: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(owner, nonnull);
+    ensures normal resource_stored(item, owner, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn touch_other(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+extern fn touch_slot(at: ptr<mut, u8>, o: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(at);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_none();
+};
+extern fn log_line(k: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(k);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_none();
+};
+extern fn pack(p: ptr<mut, u8>, v: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_callback_registry_invoked(p, _, _);
+    ensures normal resource_return_none();
+};
+extern fn publish(entry: ptr<mut, u8>, list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_published(entry, list);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+extern fn use_int(v: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+extern fn snprintf(dst: ptr<mut, u8>, n: usize, fmt: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            )]))
+            .expect("parse contracts");
+        let prelude = r#"
+struct other_s;
+struct ins_s { int flags; struct ins_s *owner; int n; };
+struct ins_s *make(int k);
+struct ins_s *own_make(int k);
+struct ins_s *look_up(int k);
+struct ins_s *wrap(struct ins_s *kept);
+int touch(struct ins_s *p);
+void put(struct ins_s *owner, struct ins_s *item);
+void use_int(int v);
+int pack(struct ins_s *p, int v);
+void publish(struct ins_s *entry, struct ins_s *list);
+void log_line(int k, ...);
+void touch_slot(struct ins_s **at, struct other_s *o);
+void mystery(struct ins_s *a, struct ins_s *b);
+int snprintf(char *dst, __SIZE_TYPE__ n, const char *fmt, ...);
+int setjmp(int *env);
+extern struct ins_s *shared;
+struct ins_s *own_make(int k) { return shared; }
+struct other_s { struct other_s *next; struct ins_s *in; int n; };
+struct box_s { struct ins_s in; int n; };
+int touch_other(struct other_s *o);
+static void h_fill(char *out, const char *in, int n) {
+    int i;
+    if (!in) { in = "none"; }
+    for (i = 0; i < n; i++) { out[i] = in[i]; }
+}
+static void h_step(char *out, const char *in, int n) { while (n-- > 0) { *out = *in; out++; } }
+static void h_walk(struct other_s *o) {
+    struct other_s *at;
+    int sum = 0;
+    for (at = o->next; at; at = at->next) { sum += touch_other(at); }
+    o->n = sum;
+}
+static void h_walk_param(struct other_s *o, int *n) { o = o->next; o->n = *n; }
+static void h_own_objects(struct other_s *o) {
+    struct ins_s s = {0};
+    int a[3];
+    a[0] = 1;
+    s.flags = a[0];
+    touch(&s);
+    o->n = s.flags;
+}
+static int h_count_ins(struct ins_s *o) {
+    int n = 0;
+    struct ins_s *at;
+    for (at = o->owner; at != o; at = at->owner) { n++; }
+    return n;
+}
+static void h_link(struct ins_s *o, struct ins_s *i) { o->owner = i; }
+static void h_reset(struct ins_s *o) { o->flags = 0; }
+static void h_reset_int(int *o) { *o = 0; }
+static void h_reset_index(int *o) { o[0] = 0; }
+static void h_moved_param(struct other_s *o, struct ins_s *i) { i = o->in; i->flags = 0; }
+static void h_moved_in_loop(struct other_s *o, struct ins_s *i) {
+    int k;
+    for (k = 0; k < 2; k++) { i->flags = 0; i = o->in; }
+}
+static void h_local_index(struct other_s *o) { int *q = &o->in->flags; q[0] = 0; o->n = 1; }
+static void h_local_array_of_pointers(struct other_s *o) {
+    struct ins_s *q[1] = { o->in };
+    q[0]->flags = 0;
+}
+static void h_cast(struct other_s *o) { ((struct ins_s *)o)->flags = 0; }
+static void h_call_reached(struct other_s *o) { struct ins_s *i = o->in; touch(i); }
+static void h_call_member(struct other_s *o) { touch(o->in); }
+static void h_call_moved(struct other_s *o, struct ins_s *i) { i = o->in; touch(i); }
+static void h_call_exposed(struct other_s *o, struct ins_s *i) {
+    touch_slot(&i, o);
+    i->flags = 0;
+}
+static void h_call_unknown(struct other_s *o) { mystery(o->in, 0); }
+static void h_global(int *o) { shared->flags = 0; *o = 0; }
+static void h_static_local(struct other_s *o) { static struct ins_s *s; s = o->in; s->flags = 0; }
+static void h_box(struct box_s *b) { b->in.flags = 0; }
+static void h_box_walk(struct other_s *o, struct box_s *b) { b = (struct box_s *)o->in; b->n = 0; }
+static void h_asm(struct other_s *o) { __asm__ volatile("" ::: "memory"); o->n = 0; }
+"#;
+        // name, parameters, before the first test, between the two tests.
+        let ins = "struct ins_s *ins";
+        let cases: &[(&str, &str, &str, &str)] = &[
+            // A fresh object handed to a call.
+            ("ok_fresh", ins, "struct ins_s *p = make(k);", "touch(p);"),
+            (
+                "ok_fresh_assigned",
+                ins,
+                "struct ins_s *p; p = make(k);",
+                "touch(p);",
+            ),
+            (
+                "ok_fresh_after_branch",
+                ins,
+                "struct ins_s *p; if (k) p = make(1); else p = make(2);",
+                "touch(p);",
+            ),
+            (
+                "ok_fresh_kept_through_local_store",
+                ins,
+                "struct ins_s *p = make(k); int n = 0; n = k;",
+                "touch(p);",
+            ),
+            (
+                "ok_fresh_kept_through_a_callback",
+                ins,
+                "struct ins_s *p = make(k); struct ins_s own = {0}; pack(&own, k);",
+                "touch(p);",
+            ),
+            (
+                "unk_published_links",
+                ins,
+                "struct ins_s *p = make(k); publish(p, ins);",
+                "touch(p);",
+            ),
+            (
+                "unk_formal_becomes_fresh",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; ins = p;",
+                "touch(p);",
+            ),
+            (
+                "unk_formal_becomes_fresh_later",
+                ins,
+                "struct ins_s *p = make(k); if (k) ins = p;",
+                "touch(p);",
+            ),
+            (
+                "unk_reassigned",
+                ins,
+                "struct ins_s *p = make(k); p = ins;",
+                "touch(p);",
+            ),
+            (
+                "unk_reassigned_between",
+                ins,
+                "struct ins_s *p = make(k);",
+                "p = ins; touch(p);",
+            ),
+            (
+                "unk_reassigned_on_one_path",
+                ins,
+                "struct ins_s *p = make(k); if (k) p = ins;",
+                "touch(p);",
+            ),
+            (
+                "unk_reassigned_in_comma",
+                ins,
+                "struct ins_s *p = make(k);",
+                "touch((p = ins, p));",
+            ),
+            (
+                "unk_chosen",
+                ins,
+                "struct ins_s *p = k ? make(k) : ins;",
+                "touch(p);",
+            ),
+            (
+                "unk_volatile_pointer",
+                ins,
+                "struct ins_s *volatile p = make(k);",
+                "touch(p);",
+            ),
+            (
+                "unk_static_pointer",
+                ins,
+                "static struct ins_s *p; p = make(k); mystery(ins, 0);",
+                "touch(p);",
+            ),
+            (
+                "unk_global_pointer",
+                ins,
+                "shared = make(k);",
+                "touch(shared);",
+            ),
+            (
+                "unk_address_taken",
+                ins,
+                "struct ins_s *p = make(k); struct ins_s **pp = &p; *pp = ins;",
+                "touch(p);",
+            ),
+            (
+                "unk_asm",
+                ins,
+                "struct ins_s *p = make(k); __asm__(\"\" : \"+r\"(p));",
+                "touch(p);",
+            ),
+            (
+                "unk_label",
+                ins,
+                "struct ins_s *p; p = ins; if (k) goto l; p = make(k); l:;",
+                "touch(p);",
+            ),
+            (
+                "unk_label_later",
+                ins,
+                "struct ins_s *p = make(k); again:;",
+                "touch(p); p = ins; if (k) goto again;",
+            ),
+            (
+                "unk_case",
+                ins,
+                "struct ins_s *p = ins; switch (k) { case 1: p = make(k); case 2: ; }",
+                "touch(p);",
+            ),
+            (
+                "unk_second_return",
+                ins,
+                "struct ins_s *p = make(k); int env[8]; if (setjmp(env)) k = 1;",
+                "touch(p);",
+            ),
+            (
+                "unk_member_store_links",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; p->owner = ins;",
+                "touch(p);",
+            ),
+            (
+                "unk_star_store_links",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; struct ins_s *q = p; q->owner = ins;",
+                "touch(p);",
+            ),
+            (
+                "unk_uncontracted_call_links",
+                ins,
+                "struct ins_s *p = make(k); mystery(p, ins);",
+                "touch(p);",
+            ),
+            (
+                "unk_stored_argument_links",
+                ins,
+                "struct ins_s *p = make(k); put(p, ins);",
+                "touch(p);",
+            ),
+            (
+                "unk_constructor_keeps_argument",
+                ins,
+                "struct ins_s *p = wrap(ins);",
+                "touch(p);",
+            ),
+            (
+                "unk_counted_reference",
+                ins,
+                "struct ins_s *p = look_up(k);",
+                "touch(p);",
+            ),
+            (
+                "unk_own_definition",
+                ins,
+                "struct ins_s *p = own_make(k);",
+                "touch(p);",
+            ),
+            // A guard kept through a loop.
+            (
+                "ok_loop_counts",
+                ins,
+                "",
+                "for (int i = 0; i < k; i++) { touch(0); }",
+            ),
+            (
+                "ok_loop_assigns_local",
+                ins,
+                "int n = 0;",
+                "for (int j = 0; j < 9; j++) { n = k; n += 2; touch(0); }",
+            ),
+            (
+                "ok_loop_assigns_reached_local",
+                ins,
+                "int n = 0; int *q = &n;",
+                "for (int i = 0; i < 3; i++) { n = i; }",
+            ),
+            (
+                "ok_loop_fresh",
+                ins,
+                "struct ins_s *p = make(k);",
+                "for (int i = 0; i < k; i++) { touch(p); }",
+            ),
+            (
+                "ok_loop_do",
+                ins,
+                "int i = 0;",
+                "do { i++; } while (i < 9);",
+            ),
+            (
+                "unk_loop_struct_reached_by_local",
+                ins,
+                "struct ins_s s = {0}; struct ins_s t = {0}; struct ins_s *q = &s; ins = q; t.flags = 1;",
+                "for (int i = 0; i < 2; i++) { s = t; }",
+            ),
+            (
+                "unk_loop_member_store",
+                ins,
+                "",
+                "for (int i = 0; i < 2; i++) { ins->flags = i; }",
+            ),
+            (
+                "unk_loop_other_member_store",
+                "struct ins_s *ins, struct ins_s *o",
+                "",
+                "for (int j = 0; j < 9; j++) { o->flags = 1; }",
+            ),
+            (
+                "unk_loop_member_increment",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { ins->flags++; }",
+            ),
+            (
+                "unk_loop_member_compound",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { ins->flags |= 1; }",
+            ),
+            (
+                "unk_loop_step_store",
+                ins,
+                "",
+                "for (int i = 0; i < 2; ins->flags = ++i) { }",
+            ),
+            ("unk_loop_condition_call", ins, "", "while (touch(ins)) { }"),
+            (
+                "unk_loop_step_call",
+                ins,
+                "",
+                "for (int i = 0; i < 2; i += touch(ins)) { }",
+            ),
+            (
+                "unk_loop_do_condition_call",
+                ins,
+                "",
+                "do { } while (touch(ins));",
+            ),
+            (
+                "unk_loop_uncontracted_call",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { mystery(0, 0); }",
+            ),
+            (
+                "unk_loop_nested_store",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { for (int i = 0; i < 2; i++) { ins->flags = i; } }",
+            ),
+            (
+                "unk_loop_nested_call",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { do { touch(ins); } while (0); }",
+            ),
+            (
+                "unk_loop_base",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { ins = ins->owner; }",
+            ),
+            (
+                "unk_loop_asm",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { __asm__ volatile(\"\" ::: \"memory\"); }",
+            ),
+            (
+                "unk_loop_atomic",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { __atomic_store_n(&ins->flags, 1, 0); }",
+            ),
+            (
+                "unk_loop_label",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { l: touch(0); if (j == 3) goto l; }",
+            ),
+            (
+                "unk_loop_fresh_reassigned",
+                ins,
+                "struct ins_s *p = make(k);",
+                "for (int i = 0; i < k; i++) { touch(p); p = ins; }",
+            ),
+            (
+                "unk_loop_fresh_reassigned_outer",
+                ins,
+                "struct ins_s *p = make(k);",
+                "for (int j = 0; j < 9; j++) { for (int i = 0; i < 2; i++) { touch(p); } p = ins; }",
+            ),
+            (
+                "unk_loop_global_store",
+                ins,
+                "",
+                "for (int j = 0; j < 9; j++) { shared = 0; }",
+            ),
+            // The same, read again on the next pass.
+            (
+                "ok_next_pass_local",
+                ins,
+                "int n = 0;",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } n = i; }",
+            ),
+            (
+                "ok_next_pass_fresh",
+                ins,
+                "struct ins_s *p = make(k);",
+                "for (int i = 0; i < 9; i++) { touch(p); if (ins->flags) { use_int(v); }  }",
+            ),
+            (
+                "unk_next_pass_member_store",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } ins->flags = i; }",
+            ),
+            (
+                "unk_next_pass_call",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } touch(ins); }",
+            ),
+            (
+                "unk_next_pass_uncontracted_call",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } mystery(0, 0); }",
+            ),
+            (
+                "unk_next_pass_asm",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } __asm__ volatile(\"\" ::: \"memory\"); }",
+            ),
+            (
+                "unk_next_pass_atomic",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } __atomic_store_n(&ins->flags, 1, 0); }",
+            ),
+            (
+                "unk_next_pass_second_return",
+                ins,
+                "int env[8];",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } if (setjmp(env)) { return; } }",
+            ),
+            (
+                "unk_next_pass_format",
+                ins,
+                "char b[32];",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } snprintf(b, sizeof b, \"%n\", &ins->flags); }",
+            ),
+            (
+                "unk_next_pass_nested",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } do { ins->flags = i; } while (0); }",
+            ),
+            (
+                "unk_next_pass_fresh_reassigned",
+                ins,
+                "struct ins_s *p = make(k);",
+                "for (int i = 0; i < 9; i++) { touch(p); if (ins->flags) { use_int(v); } p = ins; }",
+            ),
+            (
+                "unk_next_pass_fresh_linked",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return;",
+                "for (int i = 0; i < 9; i++) { touch(p); if (ins->flags) { use_int(v); } p->owner = ins; }",
+            ),
+            (
+                "unk_next_pass_formal_was_fresh",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; ins = p;",
+                "for (int i = 0; i < 9; i++) {  if (ins->flags) { use_int(v); } touch(p); }",
+            ),
+            // A helper of the unit.
+            (
+                "ok_helper_fills_a_local",
+                ins,
+                "char b[8];",
+                "h_fill(b, 0, 8);",
+            ),
+            (
+                "ok_helper_steps_its_parameter",
+                ins,
+                "char b[8];",
+                "h_step(b, 0, 8);",
+            ),
+            (
+                "ok_helper_walks_another_type",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_walk(o);",
+            ),
+            (
+                "ok_helper_walks_its_parameter",
+                "struct ins_s *ins, struct other_s *o",
+                "int n = 0;",
+                "h_walk_param(o, &n);",
+            ),
+            (
+                "ok_helper_own_objects",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_own_objects(o);",
+            ),
+            (
+                "ok_helper_fresh",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return;",
+                "h_reset(p);",
+            ),
+            (
+                "ok_fresh_counted_by_a_helper",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return;",
+                "h_count_ins(p); touch(p);",
+            ),
+            (
+                "unk_helper_links",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; h_link(p, ins);",
+                "touch(p);",
+            ),
+            (
+                "ok_loop_helper",
+                ins,
+                "char b[8];",
+                "for (int i = 0; i < 9; i++) { h_step(b, 0, 8); }",
+            ),
+            ("unk_helper_given_the_object", ins, "", "h_reset(ins);"),
+            (
+                "unk_helper_given_the_member",
+                ins,
+                "",
+                "h_reset_int(&ins->flags);",
+            ),
+            (
+                "unk_helper_given_the_member_by_index",
+                ins,
+                "",
+                "h_reset_index(&ins->flags);",
+            ),
+            (
+                "unk_helper_given_an_alias",
+                ins,
+                "struct ins_s *q = ins;",
+                "h_reset(q);",
+            ),
+            (
+                "unk_helper_given_a_reassigned_formal",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; ins = p;",
+                "h_reset(p);",
+            ),
+            (
+                "unk_helper_in_loop",
+                ins,
+                "",
+                "for (int i = 0; i < 9; i++) { h_reset(ins); }",
+            ),
+            (
+                "unk_helper_moved_param",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_moved_param(o, 0);",
+            ),
+            (
+                "unk_helper_moved_in_loop",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_moved_in_loop(o, 0);",
+            ),
+            (
+                "unk_helper_local_index",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_local_index(o);",
+            ),
+            (
+                "unk_helper_local_array_of_pointers",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_local_array_of_pointers(o);",
+            ),
+            (
+                "unk_helper_cast",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_cast(o);",
+            ),
+            (
+                "unk_helper_call_reached",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_call_reached(o);",
+            ),
+            (
+                "unk_helper_call_member",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_call_member(o);",
+            ),
+            (
+                "unk_helper_call_moved",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_call_moved(o, 0);",
+            ),
+            (
+                "unk_helper_call_exposed",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_call_exposed(o, 0);",
+            ),
+            (
+                "unk_helper_call_unknown",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_call_unknown(o);",
+            ),
+            (
+                "unk_helper_static_local",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_static_local(o);",
+            ),
+            (
+                "unk_helper_box_walk",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_box_walk(o, 0);",
+            ),
+            (
+                "unk_helper_asm",
+                "struct ins_s *ins, struct other_s *o",
+                "",
+                "h_asm(o);",
+            ),
+            ("unk_helper_global", ins, "int n;", "h_global(&n);"),
+            (
+                "unk_helper_box",
+                "struct ins_s *ins, struct box_s *x",
+                "",
+                "h_box(x);",
+            ),
+            (
+                "unk_formal_read_back_from_a_slot",
+                "struct ins_s *ins, struct ins_s **slot",
+                "struct ins_s *p = make(k); *slot = p; if (!p) return; ins = *slot;",
+                "touch(p);",
+            ),
+            (
+                "unk_formal_read_back_from_a_global",
+                ins,
+                "struct ins_s *p = make(k); shared = p; if (!p) return; ins = shared;",
+                "touch(p);",
+            ),
+            (
+                "unk_formal_assigned_in_an_earlier_loop",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; for (int i = 0; i < k; i++) { ins = p; }",
+                "touch(p);",
+            ),
+            (
+                "unk_next_pass_formal_becomes_fresh",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return;",
+                "for (int i = 0; i < 9; i++) { touch(p); if (ins->flags) { use_int(v); } ins = p; }",
+            ),
+            // Arguments behind the declared ones.
+            (
+                "ok_tail_values",
+                ins,
+                "int n = 0;",
+                "log_line(1, k, n, \"a\");",
+            ),
+            (
+                "ok_tail_fresh",
+                ins,
+                "struct ins_s *p = make(k);",
+                "log_line(1, p);",
+            ),
+            ("unk_tail_object", ins, "", "log_line(1, ins);"),
+            ("unk_tail_member", ins, "", "log_line(1, &ins->flags);"),
+            (
+                "unk_tail_alias",
+                ins,
+                "struct ins_s *q = ins;",
+                "log_line(1, 2, q);",
+            ),
+            (
+                "unk_tail_formal_becomes_fresh",
+                ins,
+                "struct ins_s *p = make(k); if (!p) return; ins = p;",
+                "log_line(1, p);",
+            ),
+            // A format that only reads its arguments.
+            (
+                "ok_format",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"%5.2d%% %p\", k, (void *)ins);",
+            ),
+            (
+                "ok_loop_format",
+                ins,
+                "char b[32];",
+                "for (int j = 0; j < 9; j++) { snprintf(b, sizeof b, \"%p\", (void *)ins); }",
+            ),
+            (
+                "unk_format_writes",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"%d%n\", k, &ins->flags);",
+            ),
+            (
+                "unk_format_writes_short",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"%d%hhn\", k, (signed char *)&ins->flags);",
+            ),
+            (
+                "unk_format_writes_split",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"%\" \"n\", &ins->flags);",
+            ),
+            (
+                "unk_format_writes_escaped",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"\\x25n\", &ins->flags);",
+            ),
+            (
+                "unk_format_writes_after_backslash",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"\\\\%n\", &ins->flags);",
+            ),
+            (
+                "unk_format_variable",
+                "struct ins_s *ins, const char *f",
+                "char b[32];",
+                "snprintf(b, sizeof b, f, &ins->flags);",
+            ),
+            (
+                "unk_format_destination",
+                ins,
+                "",
+                "snprintf((char *)ins, 4, \"%d\", k);",
+            ),
+            (
+                "unk_format_argument_stores",
+                ins,
+                "char b[32];",
+                "snprintf(b, sizeof b, \"%d\", ins->flags = k);",
+            ),
+            (
+                "unk_format_loop_writes",
+                ins,
+                "char b[32];",
+                "for (int j = 0; j < 9; j++) { snprintf(b, sizeof b, \"%n\", &ins->flags); }",
+            ),
+        ];
+        let mut source = prelude.to_owned();
+        for (name, params, before, between) in cases {
+            source += &format!(
+                "void {name}({params}, int k) {{ int v; int w; {before} \
+                 if (ins->flags) {{ v = 1; }} {between} \
+                 if (ins->flags) {{ use_int(v); }} }}\n"
+            );
+        }
+        source += r#"
+void unk_link_later_in_loop(struct ins_s *ins, int k) {
+    struct ins_s *p = make(k);
+    if (!p) return;
+    for (int j = 0; j < 9; j++) {
+        int v;
+        if (ins->flags) { v = 1; }
+        touch(p);
+        if (ins->flags) { use_int(v); }
+        p->owner = ins;
+    }
+}
+void unk_alias_links_later_in_loop(struct ins_s *ins, int k) {
+    struct ins_s *p = make(k);
+    struct ins_s *q = p;
+    if (!p) return;
+    for (int j = 0; j < 9; j++) {
+        int v;
+        if (ins->flags) { v = 1; }
+        touch(p);
+        if (ins->flags) { use_int(v); }
+        q->owner = ins;
+    }
+}
+void unk_call_links_later_in_loop(struct ins_s *ins, int k) {
+    struct ins_s *p = make(k);
+    for (int j = 0; j < 9; j++) {
+        int v;
+        if (ins->flags) { v = 1; }
+        touch(p);
+        if (ins->flags) { use_int(v); }
+        mystery(p, ins);
+    }
+}
+void unk_reassigned_later_in_loop(struct ins_s *ins, int k) {
+    struct ins_s *p = make(k);
+    for (int j = 0; j < 9; j++) {
+        int v;
+        if (ins->flags) { v = 1; }
+        touch(p);
+        if (ins->flags) { use_int(v); }
+        p = ins;
+    }
+}
+void unk_base_is_a_local(int k) {
+    struct ins_s *p = make(k);
+    struct ins_s *q = p;
+    int v;
+    if (!q) return;
+    if (q->flags) { v = 1; }
+    touch(p);
+    if (q->flags) { use_int(v); }
+}
+void unk_next_pass_stores_struct_a_local_reaches(int k) {
+    struct ins_s s = {0};
+    struct ins_s t = {1};
+    struct ins_s *q = &s;
+    int v;
+    if (q->flags) { v = 1; }
+    for (int i = 0; i < 2; i++) {
+        if (q->flags) { use_int(v); }
+        s = t;
+    }
+}
+void unk_loop_stores_struct_a_local_reaches(int k) {
+    struct ins_s s = {0};
+    struct ins_s t = {1};
+    struct ins_s *q = &s;
+    int v;
+    if (q->flags) { v = 1; }
+    for (int i = 0; i < 2; i++) { s = t; }
+    if (q->flags) { use_int(v); }
+}
+"#;
+        let obs = observe(&source, &contracts);
+        let kept = |name: &str| {
+            !obs.get(name).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+            })
+        };
+        let wrong: Vec<&str> = cases
+            .iter()
+            .map(|(name, ..)| *name)
+            .chain([
+                "unk_next_pass_stores_struct_a_local_reaches",
+                "unk_link_later_in_loop",
+                "unk_alias_links_later_in_loop",
+                "unk_call_links_later_in_loop",
+                "unk_reassigned_later_in_loop",
+                "unk_base_is_a_local",
+                "unk_loop_stores_struct_a_local_reaches",
+            ])
+            .filter(|name| kept(name) != name.starts_with("ok_"))
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+
+        // What ISO C says of `snprintf` says nothing of the unit's own body.
+        let own = observe(
+            &format!(
+                "{prelude}
+int snprintf(char *dst, __SIZE_TYPE__ n, const char *fmt, ...) {{ return 0; }}
+void unk_own_snprintf(struct ins_s *ins) {{
+    char b[8];
+    int v;
+    if (ins->flags) {{ v = 1; }}
+    snprintf(b, sizeof b, \"%p\", (void *)ins);
+    if (ins->flags) {{ use_int(v); }}
+}}
+"
+            ),
+            &contracts,
+        );
+        assert!(
+            own.get("unk_own_snprintf").is_some_and(|rows| rows
+                .iter()
+                .any(|r| r.kind == ObservationKind::UninitializedCallArgument)),
+            "{own:?}"
         );
     }
 }

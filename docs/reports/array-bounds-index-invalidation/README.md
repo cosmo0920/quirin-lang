@@ -175,8 +175,8 @@ Rust. Not modelled: how each reader finds the events.
 
 ## Mutants
 
-[`scripts/mutants.py`](scripts/mutants.py) makes one-edit changes to the five
-steps. Of 120, 109 are caught by a named test. Eleven (`m37`, `m40`, `m42`, `m51`,
+[`scripts/mutants.py`](scripts/mutants.py) makes one-edit changes to the six
+steps. Of 144, 133 are caught by a named test. Eleven (`m37`, `m40`, `m42`, `m51`,
 `m55`, `m73`, `m81`, `m90`, `m97`, `m107`, `m109`) survive: each removes a check behind which
 another one still refuses the control aimed at it. `m97` is main's
 `comparison_is_exact`: a status is now also refused through a conversion that
@@ -416,6 +416,64 @@ to be `Unknown` with the rule:
 The audit now also covers main's `c_bool_index_in_bounds` and
 `two_pass_validated_prefix_in_bounds`.
 
+## Sixth step: main `92397f23b`
+
+Measured against `92397f23b` as "before". Main had given the source review five new
+ways to keep a guard on a member (`if (ins->flags) v = 1; f(); if (ins->flags)
+use(v);`) and with it `v`'s initialization. No range is involved, so the token auditor
+has none of them. Controls: 125 functions (101 bad, 24 good) in the unit test
+`guards_kept_across_fresh_objects_and_loops_end_at_every_event`.
+
+| Fact of main | Bad | Cleared by the base | Now 0, because |
+|---|---|---|---|
+| an object a `resource_return_owned` callee made is apart from a parameter's | 38 | 22 | only while the body never assigns the parameter, and until the pointer is reassigned or exposed, control may enter from elsewhere, or a store, an uncontracted call or a contract that keeps, stores or publishes an argument may link the objects (a helper that stores no pointer does not); not for a counted reference (`resource_return_kind(reference)`), nor for a function the unit defines |
+| a loop keeps a guard across named writes and preserving calls | 26 | 2 | a named write keeps in a loop what it keeps outside one: a local structure a local pointer may reach does not |
+| a helper of the unit writes only through its parameters | 22 | 11 | a parameter it reassigns, a cast, a local pointer and what it hands to a call may each point anywhere, so their type must differ from the guarded object's (C11 §6.5p7) |
+| a call with arguments behind the declared ones (`resource_variadic_borrowed_tail`) | 4 | 1 | already right but for a reassigned parameter: each such argument is held to the same test |
+| `snprintf` with a literal format without `%n` only reads its arguments | 11 | 0 | already right; a unit's own `snprintf` is now not read so |
+
+The false `Safe` the coordinator named is the first row: `ins = p;` with `p` fresh,
+then `touch(p)`. The parameter may also get the object through a slot, a global or an
+earlier loop. All use the card's test that a parameter the body assigns is none.
+
+The three tests main added keep passing unchanged. They are sound.
+
+Boundary: a contract bounds what the callee does with its arguments, not with what
+those point to. That is main's reading (`FieldInvarianceAcrossCall`), kept as it is.
+
+### Fluent Bit
+
+No full audit was run. The source review of 36 files of `src` at `1a9b0d532` (among
+them `flb_help.c`, `flb_storage.c`, input, output, filter and engine), with contracts, against `b18bcca3a`:
+`UninitializedCallArgument` stays at 5, the same rows, so the rows main's four facts were
+written for (`flb_help_output`, `flb_storage_quarantine_chunk`) stay cleared.
+`FixedArrayWrite` goes from 0 to 2: `flb_http_client.c:234` and `flb_oauth2.c:761`, both in
+the table of [the source review](#fluent-bit-source-review).
+
+### Time of the token auditor
+
+The cause is the loop walk, not the events: `events::walk_loop` passed over a body at
+least five times, and each pass walks the inner loops again, so the time grew about
+seven times for each level of nesting. Straight-line code costs what it did. Release
+builds, one file with 20 equal functions:
+
+| Loops nested | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| before the card | 1 ms | 1 ms | 1 ms | 1 ms | 1 ms | 1 ms |
+| fifth step | 2 ms | 15 ms | 79 ms | 618 ms | 4.6 s | 41.8 s |
+| now | 2 ms | 11 ms | 44 ms | 229 ms | 1.2 s | 6.6 s |
+
+Two of the passes started from the facts the pass before had started from; they are now
+left out. On the 657 files of `src` and `plugins` the time falls from 9.2 s to 4.9 s
+(1.0 s before the card), `flb_utils.c` from 141 to 56 ms (7 ms), and the
+reports are the same byte for byte, with the bounds contracts of the 13 providers and without any. The rest is `ARRAY-BOUNDS-AUDIT-TIME`.
+
+### Lean
+
+`QCore.FieldInvarianceAcrossCall`: `store_to_fresh_keeps_entry_object`,
+`store_to_fresh_reaches_reassigned_parameter`, `writes_to_arguments_keep_other_object`,
+`reassigned_callee_parameter_reaches_other_object`.
+
 ## Fluent Bit at landing
 
 Token auditor, `array-bounds --source-dir`, checkout `e7117a6d3`, read only, debug
@@ -441,7 +499,8 @@ accesses: `--source-dir` does not know the value of `INET6_ADDRSTRLEN`. With 46 
 place the row is `Safe` before and `Unknown` after.
 
 The time is `ARRAY-BOUNDS-AUDIT-TIME`. A file of `src` alone takes between 2.7 and 19
-times as long (the twelve largest); the cause was not found.
+times as long (the twelve largest); the sixth step names the cause and halves the time.
+The counts were taken before it, and it changes no row.
 
 ## What stays open
 
@@ -452,7 +511,7 @@ times as long (the twelve largest); the cause was not found.
 | `SOURCE-REVIEW-NESTED-CASE-INITIALIZATION` | soundness, found here: a `case` label inside an `if` of the `switch` body is not joined, so an uninitialised argument is missed |
 | `ARRAY-INDEX-CALLEE-WRITE-SET` | precision: no contract says a callee writes only its destination |
 | `DEPENDS-ON-UNFOUNDED-CLEARANCES` | soundness: the three open points of the second step |
-| `ARRAY-BOUNDS-AUDIT-TIME` | speed: the token auditor takes about 15 times as long on Fluent Bit |
+| `ARRAY-BOUNDS-AUDIT-TIME` | speed: each level of loop nesting costs the token auditor about five times the time; Fluent Bit takes about 5 times as long as before the card |
 | `ARRAY-INDEX-RANGE-PRECISION` | precision: counters and unsigned `for` in the review; an address given out elsewhere in the function; a label with a jump behind it; a validated prefix across a store to memory that does not overlap it |
 
 ## Files likely to conflict
