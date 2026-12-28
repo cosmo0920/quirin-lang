@@ -172,7 +172,7 @@ beyond the flat fragment":
 > guard-local children are outside it), and no Rust or native refinement, no
 > promotion
 
-In `support.source.test_stage`, `--test source_mutex (75)` becomes (@SM@).
+In `support.source.test_stage`, `--test source_mutex (75)` becomes (81).
 `full_conformance` stays false.
 
 ## Follow-ups
@@ -190,4 +190,26 @@ the vector JSON and `proof/QCore/Vectors/SourceMutexTraceVectors.lean` (generate
 
 ## Gate
 
-@GATE@
+Scoped gate at `2589c1ebd` against base `6db2669db`, 8 steps passed. The commit
+after it changes only this report and the amendments' `measured_tip`. Logs are
+private, under `private/gate/` and `private/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean, scoped | 0 | 2 targets, 1 audit |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 13054 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `check_lean_audits.py`, all | 0 | 769 audits; this card adds no audit file |
+| the card's modules and audit on Lean 4.37.1 | 0 | 138 declarations |
+| Clippy 1.100.0, frontend, gateway and compiler, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+`AuditSourceMutexTrace.lean` prints 138 declarations (88 before), with no axiom
+outside `propext`, `Classical.choice` and `Quot.sound` on either version.
+
+Not run: the full or landing gate, the provider gate, a Fluent Bit audit, the
+native C of any vector program, any test on Windows or macOS.

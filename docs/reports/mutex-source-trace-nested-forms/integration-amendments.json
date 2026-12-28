@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "MUTEX-SOURCE-TRACE-NESTED-FORMS",
  "base": "6db2669db",
- "measured_tip": "a59e8ca90",
+ "measured_tip": "2589c1ebd",
  "increment_paragraph": "**MUTEX-SOURCE-TRACE-NESTED-FORMS** and **MUTEX-SHARE-CHILD-FACT-REACH** (2026-12-28; base `6db2669db`, row R03; [report](../../reports/mutex-source-trace-nested-forms/README.md)). The source-to-trace theorem of the mutex route covers declared lock ranks and critical sections nested to any depth: `QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted` is stated against `runRanked` where a rank is declared and against `run` otherwise, an error exit is followed by enclosing unlocks and compiler cleanup only, and no statement of an enclosing section follows an inner raise. The route agrees with the Lean lowering on 1,568 vectors. A child that declared `share p under m` can no longer assert a fact about another payload (`Q600`); one vector relied on it, and no tracked source did. These are theorems about Lean definitions and a measured comparison, not a refinement of the Rust code or the emitted C.",
  "status_edits": [],
  "ledger": [
