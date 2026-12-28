@@ -133,6 +133,11 @@ Measured above main `92397f23b`. The rows of the scoped gate come from
 
 | Command | Exit | Result | Log |
 |---|---|---|---|
+| scoped gate, 8 steps | 0 | all passed | `private/gate-merge4.log` |
+| its format and clippy steps | 0 | clean, no warning | `private/gate-merge4/` |
+| its Lean 4.35.0 build and audits | 0 | 776 audits | `private/gate-merge4/lean.log` |
+| its Python suite | 0 | 939 tests | `private/gate-merge4/python.log` |
+| its Rust suite | 0 | 895 units, 13,175 passed, 0 failed, 28 ignored, 153 filtered out | `private/gate-merge4/rust-suite.log` |
 | clippy 1.100.0, workspace, Linux and `x86_64-pc-windows-msvc` | 0 | no warning | `private/clip.log` |
 | Lean 4.37.1 on the module changed in this step, `FieldInvarianceAcrossCall` | 0 | no error | |
 | `scripts/mutants.py`, `m07`, `m29`, `m40`, `m41`, `m89` and the new `m121` to `m144` | | all killed but `m40`, a `SECOND_CHECKS` | `mutations/` |
@@ -142,3 +147,7 @@ Measured above main `92397f23b`. The rows of the scoped gate come from
 
 The other 115 mutants were not run again: their patterns are in code this step does not
 change. Some of the new ones ran before the last controls were added.
+
+The commit that records these rows changes only this file.
+
+Not run: the full and landing gates, the full audit, and the whole tree with Lean 4.37.1.
