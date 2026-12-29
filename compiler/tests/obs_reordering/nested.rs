@@ -278,12 +278,14 @@ fn a_line_outside_its_window_is_caught() {
 fn nested_native_streams_are_admitted_under_their_creators_order() {
     // A delay before the child's body, or after the creator's `thrd_create`,
     // for nested tasks only. It changes the schedule, never the program.
+    // Uses `thrd_yield` rather than `thrd_sleep` because the Apple Clang
+    // compatibility header (`c11_threads_compat.h`) defines `thrd_yield` and
+    // omits `thrd_sleep` (card `NESTED-DELAY-THRD-SLEEP-MACOS`).
     const CHILD_LATE: &str = r#"
 #include <threads.h>
-#include <time.h>
 static int qcore_task_trampoline(void *);
 static int qcore_late(void *record) {
-    thrd_sleep(&(struct timespec){.tv_nsec = 2000000}, NULL);
+    for (int i = 0; i < 2000; ++i) thrd_yield();
     return qcore_task_trampoline(record);
 }
 #define QCORE_TASK_CREATE(thread, start, record) \
@@ -291,13 +293,14 @@ static int qcore_late(void *record) {
 "#;
     const CREATOR_LATE: &str = r#"
 #include <threads.h>
-#include <time.h>
-static int qcore_then_sleep(int status, int nested) {
-    if (nested) thrd_sleep(&(struct timespec){.tv_nsec = 2000000}, NULL);
+static int qcore_then_yield(int status, int nested) {
+    if (nested) {
+        for (int i = 0; i < 2000; ++i) thrd_yield();
+    }
     return status;
 }
 #define QCORE_TASK_CREATE(thread, start, record) \
-    qcore_then_sleep(thrd_create((thread), (start), (record)), (record)->identity > 255)
+    qcore_then_yield(thrd_create((thread), (start), (record)), (record)->identity > 255)
 "#;
     for (name, body) in [("two", TWO_LEVELS), ("four", FOUR_LEVELS)] {
         let module = compiled(body);
