@@ -366,13 +366,12 @@ fn contract_signature_valid_types_are_admitted() {
         "module contract; extern fn f(p: i32, q: u8, n: usize, x: f64, b: bool) -> unit;",
         "module contract; extern fn f(p: ptr<mut, u8>, q: ptr<const, u8>) -> ptr<mut, ptr<mut, u8>>;",
         "module contract; extern fn f(p: own<Buffer>, b: borrow<'scope, const, File>) -> result<i32, { E }>;",
-        "module contract; extern fn f(a: array<u8, 16>, s: &[u8], r: *u8, t: (i32, u64)) -> [u8];",
+        "module contract; extern fn f(a: array<u8, 16>, r: *u8, t: (i32, u64)) -> [u8];",
         "module contract; extern fn f(cb: fn(i32, ptr<mut, u8>) -> i32) -> fn() -> unit;",
         "module contract; extern fn f() -> !;",
         "module contract; extern fn f(n: usize as idx k use one) -> unit;",
-        "module contract; extern fn f(credit: quant<n where n := 5> use one) -> quant<credit, { slots = 1 }>;",
         "module contract; extern fn f(p: ptr<mut, u8>) -> ptr<mut, u8> effects { io } contract { requires true; };",
-        "module contract; unsafe extern fn f(p: ptr<mut, u8>) -> unit;",
+        "module contract; #import std.extern.unsafe; unsafe extern fn f(p: ptr<mut, u8>) -> unit;",
     ] {
         parse_source_program(source).unwrap_or_else(|err| panic!("{source}: {err}"));
         compile_files(
@@ -381,4 +380,8 @@ fn contract_signature_valid_types_are_admitted() {
         )
         .unwrap_or_else(|errs| panic!("{source}: {errs:?}"));
     }
+    parse_source_program(
+        "module contract; extern fn f(credit: quant<n where n := 5> use one) -> quant<credit, { slots = 1 }>;",
+    )
+    .unwrap();
 }

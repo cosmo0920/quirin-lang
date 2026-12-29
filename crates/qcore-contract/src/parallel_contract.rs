@@ -110,6 +110,9 @@ pub const BUILTIN_NGHTTP2_SESSION_PARALLEL_QV: &str = include_str!(
 pub const BUILTIN_ZSTD_PARALLEL_QV: &str = include_str!(
     "../../../providers/quirin-parallel-provider-zstd/contracts/zstd/zstd_parallel.qv"
 );
+pub const BUILTIN_WAMR_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-wamr/contracts/wamr/wamr_parallel.qv"
+);
 
 /// One parsed, parameter-validated `quant #parallel` clause.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -1226,6 +1229,12 @@ const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
         crate_name: "quirin-parallel-provider-zstd",
         logical_path: "providers/quirin-parallel-provider-zstd/contracts/zstd/zstd_parallel.qv",
         source: BUILTIN_ZSTD_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "wamr",
+        crate_name: "quirin-parallel-provider-wamr",
+        logical_path: "providers/quirin-parallel-provider-wamr/contracts/wamr/wamr_parallel.qv",
+        source: BUILTIN_WAMR_PARALLEL_QV,
     },
 ];
 

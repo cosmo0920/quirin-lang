@@ -2477,7 +2477,7 @@ impl VerifierRegistry {
             Ok(response) => response,
             Err(error) => return VerificationOutcome::unknown("QP006", error.to_string()),
         };
-        if let Err(refusal) = self.check_confinement_receipt(entry.provider.as_ref()) {
+        if let Some(refusal) = self.check_confinement_receipt(entry.provider.as_ref()) {
             return refusal;
         }
         self.check_response(manifest, request, response)
@@ -2490,14 +2490,14 @@ impl VerifierRegistry {
     fn check_confinement_receipt(
         &self,
         provider: &dyn VerifierProvider,
-    ) -> Result<(), VerificationOutcome> {
+    ) -> Option<VerificationOutcome> {
         if !self.require_confinement
             || !matches!(
                 provider.manifest().entrypoint,
                 PluginEntrypoint::Executable { .. }
             )
         {
-            return Ok(());
+            return None;
         }
         let valid_receipt = provider.last_execution().is_some_and(|record| {
             record.outcome == ProcessOutcome::Completed
@@ -2509,9 +2509,9 @@ impl VerifierRegistry {
                     .is_some()
         });
         if valid_receipt {
-            Ok(())
+            None
         } else {
-            Err(VerificationOutcome::unknown(
+            Some(VerificationOutcome::unknown(
                 "QP006",
                 "missing confinement enforcement receipt for required confined execution",
             ))
@@ -2665,7 +2665,7 @@ impl VerifierRegistry {
         }
         match entry.provider.verify_v2(request) {
             Ok(response) => {
-                if let Err(refusal) = self.check_confinement_receipt(entry.provider.as_ref()) {
+                if let Some(refusal) = self.check_confinement_receipt(entry.provider.as_ref()) {
                     return Err(Box::new(refusal));
                 }
                 Ok((manifest, response))

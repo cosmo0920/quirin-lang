@@ -1435,11 +1435,14 @@ fn isolation_refusal_and_lost_approval_never_run_a_legacy_checker() {
 fn non_admitted_checker_under_confined_policy_records_isolation_and_refuses_invalid_policy() {
     use qcore_verifier_host::{ExecutionPolicy, ProcessExecutionProfile};
 
-    let tree = Tree::new(true);
-    let ext = load_contract_load_path_manifest(&tree.load_path())
+    let (tree, _) = reviewed_tree();
+    let mut ext = load_contract_load_path_manifest(&tree.load_path())
         .unwrap()
         .extension
         .unwrap();
+    ext.admissions.clear();
+    ext.checkers[0].approved = None;
+    ext.checkers[0].replay = None;
     let confined = ExecutionPolicy::linux_confined_runtime_defaults();
     let binding = qcore_audit::user_plugins::run_with_policy(
         Some(&ext),
@@ -1449,7 +1452,10 @@ fn non_admitted_checker_under_confined_policy_records_isolation_and_refuses_inva
     .unwrap()
     .section["bindings"][0]
         .clone();
-    assert_eq!(binding["execution_profile"], "linux-confined-v1");
+    assert_eq!(
+        binding["execution_profile"], "linux-confined-v1",
+        "{binding}"
+    );
     if cfg!(target_os = "linux") {
         assert_eq!(binding["isolation"]["outcome"], "completed", "{binding}");
         assert_eq!(binding["isolation"]["filesystem"], "landlock");
