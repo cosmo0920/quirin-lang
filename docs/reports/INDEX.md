@@ -401,6 +401,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-lifetime-source-shapes](conf-lifetime-source-shapes/README.md) | CONF-LIFETIME-SOURCE-SHAPES: payload writes on the generation-liveness checker |
 
+| [conf-lifetime-worker-allocations](conf-lifetime-worker-allocations/README.md) | CONF-LIFETIME-SOURCE-SHAPES: Buffers a worker creates |
+
 | [conf-nested-workers-closure-spawn](conf-nested-workers-closure-spawn/README.md) | CONF-NESTED-WORKERS-CLOSURE-SPAWN: a leaf closure spawned by a nested worker |
 
 | [conf-nested-workers-stack-cells](conf-nested-workers-stack-cells/README.md) | CONF-NESTED-WORKERS-STACK-CELLS: stack cells in nested workers |

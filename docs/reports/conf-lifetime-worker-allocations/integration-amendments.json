@@ -1,0 +1,28 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-LIFETIME-SOURCE-SHAPES",
+ "base": "7745d77e0",
+ "measured_tip": "613c90d07",
+ "increment_paragraph": "**CONF-LIFETIME-SOURCE-SHAPES, worker allocations** ([report](../../reports/conf-lifetime-worker-allocations/README.md)). The generation-liveness route (row R01) now covers a leaf worker that creates `i32` Buffers of its own and destroys or returns them. Such a worker raises when an allocation fails, so the lowering walks every path of the worker and follows the join's success or error edge from it; a worker that ends with an error carrying nothing is inside the shape too. `check_concurrent` is unedited. A worker's generation starts in an authority phase that is the worker's alone, with the worker as first custodian, so the creator has no authority over it before the return and the join, even if it guesses the identity. The identity is the task's number and its own count, which keeps two workers' creations apart under every schedule. A native sanitized run places three tasks' generations at one address and is one of the checked paths, and so is each run with a failed allocation; a creator's use before the join or after the worker's release is refused. `QCore.GenerationLiveness` proves that the creator's use waits for the return and the join, that an identity has one creator, and that a creation is ordered with every other worker's access like any write. CT16 and CT37 carry the claim for the first time, and the emitted C of 13 tracked programs names Buffer uses by handle; no verdict moves. Lean audits +0 (one extended). Typed payloads, errors that carry a Buffer and the other shapes still make no claim.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-LIFETIME-SOURCE-SHAPES",
+   "operation": "amend",
+   "source": "docs/reports/conf-lifetime-worker-allocations/README.md",
+   "text": "AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the worker's allocation is discharged for leaf workers whose blocks form no cycle, with `i32` payloads (a first phase that is the worker's alone, one path per allocation outcome, the join's edge followed from the worker's path, native observation, negative controls, QCore.GenerationLiveness.creator_use_of_a_workers_generation_waits_for_the_return). With it, a worker of several blocks is inside the shape when its branches are allocations, and so is a worker that raises an error carrying nothing. What remains NotClaimed: a typed payload, an error that carries a Buffer, a worker with a computation that can raise or any other value statement, records, a range write lease, a nested worker and composed std-io."
+  },
+  {
+   "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
+   "operation": "amend",
+   "source": "docs/reports/conf-lifetime-worker-allocations/README.md",
+   "text": "AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the worker's allocation, a worker whose branches are allocations and a worker that raises an error carrying nothing are UNBLOCKED. generation_liveness::module_paths walks every path of such a worker and takes the creator's TryOutcome edge from it; QCore.SourceLivenessTrace.lower has neither, and path_is_plain states that its paths hold no workerCreate. To extend it, beside the steps for the moved Buffer: a worker's own list of paths, an allocation step with a per-task count for the identity, a raising end, and the join whose edge the worker's path decides. Still blocked by CONF-LIFETIME-SOURCE-SHAPES: a typed payload, an error that carries a Buffer, a worker with a raising computation, a write lease and a nested worker."
+  },
+  {
+   "id": "LIVENESS-PHASES-CUSTODY-PROOF",
+   "operation": "amend",
+   "source": "docs/reports/conf-lifetime-worker-allocations/README.md",
+   "text": "AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the same gap holds for a fourth fact, workerCreate, which Plain excludes too. Its phase starts in the worker's custody with a fresh number, and its creation is the worker's write. The Rust phase program agrees with the model on it by the decision vectors and one differential run of 600,000 lists, 218,625 of them admitted lists with such a creation. DISCHARGE also needs: the first custodian of a phase in Phases.step, and QCore.GenerationLiveness.scan_custody_is_single in place of the root's custody of everything (Rel.rooted)."
+  }
+ ]
+}
