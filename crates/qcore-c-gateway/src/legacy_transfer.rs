@@ -256,6 +256,26 @@ pub(super) struct AbstractState {
     /// one-sided link, which keeps the join, and with it the work-list
     /// schedule, as it was there (constraint 6).
     pub(super) partial_links: BTreeMap<usize, BTreeMap<String, BTreeSet<usize>>>,
+    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: the strict subset of
+    /// `partial_links` whose one-arm link holds on every path where the child
+    /// exists, with the member provably null on every other path under a
+    /// stable branch condition. Only `escape_cascade` consults this set; reads,
+    /// publications, move-outs and releases still see `partial_links`.
+    pub(super) conditional_links: BTreeMap<usize, BTreeMap<String, BTreeSet<usize>>>,
+    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: allocation sites produced by a
+    /// declared zero-filled allocator (`calloc` / `rd_calloc`) whose record
+    /// has not been passed as a whole argument to any callee. Joined by
+    /// intersection.
+    pub(super) zero_initialized_sites: BTreeSet<usize>,
+    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: `(owner, field)` pairs on a
+    /// zero-initialized record that were written with a non-null value or
+    /// consumed, so zero-initialization no longer implies the field is null.
+    /// Joined by union.
+    pub(super) dirty_zero_fields: BTreeMap<usize, BTreeSet<String>>,
+    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: `(owner, field)` pairs
+    /// explicitly cleared to `NULL` (`r->f = 0`) and not subsequently written
+    /// or passed through `r` to a callee. Joined by intersection.
+    pub(super) explicit_null_fields: BTreeMap<usize, BTreeSet<String>>,
     /// Custody retained after a rejected effect; its residual is not a proven
     /// leak because the unmodeled action may have discharged it.
     pub(super) unresolved_effect_sites: BTreeSet<usize>,
@@ -640,6 +660,15 @@ impl AbstractState {
     /// carry a target (a descriptor a contracted call produced) keeps the
     /// generic arm.
     pub(super) fn join(&mut self, incoming: &Self, scalars: &BTreeSet<String>) -> bool {
+        self.join_at(incoming, scalars, &BTreeSet::new())
+    }
+
+    pub(super) fn join_at(
+        &mut self,
+        incoming: &Self,
+        scalars: &BTreeSet<String>,
+        stably_guarded: &BTreeSet<usize>,
+    ) -> bool {
         let before = self.clone();
         self.widened_pointers
             .extend(incoming.widened_pointers.iter().cloned());
@@ -742,7 +771,25 @@ impl AbstractState {
             .retain(|key, value| incoming.lookup_links.get(key) == Some(value));
         self.lookup_aliases
             .extend(incoming.lookup_aliases.iter().cloned());
-        self.join_field_links(incoming);
+        self.join_field_links_at(&before, incoming, stably_guarded);
+        // Card W44-CALL-RESULT-ONE-ARM-LINK: join field-nullness provenance.
+        self.zero_initialized_sites
+            .retain(|site| incoming.zero_initialized_sites.contains(site));
+        for (&owner, fields) in &incoming.dirty_zero_fields {
+            self.dirty_zero_fields
+                .entry(owner)
+                .or_default()
+                .extend(fields.iter().cloned());
+        }
+        self.explicit_null_fields.retain(|owner, fields| {
+            match incoming.explicit_null_fields.get(owner) {
+                Some(other) => {
+                    fields.retain(|field| other.contains(field));
+                    !fields.is_empty()
+                }
+                None => false,
+            }
+        });
         container_publication::join(&mut self.published, &incoming.published);
         container_publication::join_members(
             &mut self.published_members,
@@ -1595,8 +1642,13 @@ impl AbstractState {
     /// an unresolved effect that no diagnostic reported, so the exit stayed
     /// `Safe` with the child's leak withheld. The union and the partial
     /// triples both only grow, so the work list still terminates.
-    pub(super) fn join_field_links(&mut self, incoming: &Self) {
-        field_link_join_route::join(self, incoming);
+    pub(super) fn join_field_links_at(
+        &mut self,
+        before: &Self,
+        incoming: &Self,
+        stably_guarded: &BTreeSet<usize>,
+    ) {
+        field_link_join_route::join_with(self, before, incoming, stably_guarded);
     }
 }
 
@@ -2776,6 +2828,9 @@ pub(super) struct TransferContext<'a> {
     /// false edge drops ([`correlated_guard_route::prunes`]); empty
     /// elsewhere.
     pub(super) correlated_prunes: BTreeMap<LegacyNodeId, BTreeSet<usize>>,
+    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: for each join node, the
+    /// non-caller produced sites stably guarded up to that join.
+    pub(super) stably_guarded: BTreeMap<LegacyNodeId, BTreeSet<usize>>,
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -3015,11 +3070,14 @@ fn analyze_cfg_with_entry_collected(
         owned_unless: cfg.owned_unless.clone(),
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
         correlated_prunes: BTreeMap::new(),
+        stably_guarded: BTreeMap::new(),
     };
     // Card CB-2 (rule 11qc): G6 on the finished CFG, the caller's sites
     // excluded.
+    // Card W44-CALL-RESULT-ONE-ARM-LINK: stably guarded sites per join node.
     let context = TransferContext {
         correlated_prunes: super::correlated_guard_route::prunes(&cfg, &context.caller_sites),
+        stably_guarded: field_link_join_route::stably_guarded(&cfg, &context.caller_sites),
         ..context
     };
     // C02-P-ALIAS: computed once, before the custody work list starts, and only
@@ -3286,8 +3344,15 @@ fn analyze_cfg_with_entry_collected(
             if !refine_collection_edge(node, edge, &mut edge_output, &context.collection_owners()) {
                 continue;
             }
+            let empty_guarded = BTreeSet::new();
+            let guarded_here = context
+                .stably_guarded
+                .get(&successor)
+                .unwrap_or(&empty_guarded);
             let changed = match &mut incoming[successor] {
-                Some(current) => current.join(&edge_output, &cfg.traversal.scalars),
+                Some(current) => {
+                    current.join_at(&edge_output, &cfg.traversal.scalars, guarded_here)
+                }
                 slot @ None => {
                     *slot = Some(edge_output);
                     true
@@ -6984,9 +7049,49 @@ pub(super) fn transfer_base(
                     state.field_links.remove(&owner_site);
                 }
             }
+            if let Some(nulls) = state.explicit_null_fields.get_mut(&owner_site) {
+                nulls.remove(field);
+                if nulls.is_empty() {
+                    state.explicit_null_fields.remove(&owner_site);
+                }
+            }
+            if state.zero_initialized_sites.contains(&owner_site) {
+                state
+                    .dirty_zero_fields
+                    .entry(owner_site)
+                    .or_default()
+                    .insert(field.to_owned());
+            }
         }
     }
     if let Some((owner_site, field, place)) = stored_field {
+        if matches!(node.instruction, LegacyInstruction::Clear { .. }) {
+            state
+                .explicit_null_fields
+                .entry(owner_site)
+                .or_default()
+                .insert(field.clone());
+            if let Some(dirty) = state.dirty_zero_fields.get_mut(&owner_site) {
+                dirty.remove(&field);
+                if dirty.is_empty() {
+                    state.dirty_zero_fields.remove(&owner_site);
+                }
+            }
+        } else {
+            if let Some(nulls) = state.explicit_null_fields.get_mut(&owner_site) {
+                nulls.remove(&field);
+                if nulls.is_empty() {
+                    state.explicit_null_fields.remove(&owner_site);
+                }
+            }
+            if state.zero_initialized_sites.contains(&owner_site) {
+                state
+                    .dirty_zero_fields
+                    .entry(owner_site)
+                    .or_default()
+                    .insert(field.clone());
+            }
+        }
         // Card W43-LIBC-RESULT-ALIAS: a derived pointer stored into a member
         // would link the *base* under the aggregate, so escaping the aggregate
         // would cascade to an object the member does not own. Refuse the link.
@@ -7828,6 +7933,19 @@ pub(super) fn apply_contract_call(
     } else {
         None
     };
+    // Card W44-CALL-RESULT-ONE-ARM-LINK: passing a zero-initialized or
+    // explicitly-null-field owner to any callee may mutate its fields, so
+    // conservatively clear its field-nullness provenance.
+    if !state.zero_initialized_sites.is_empty() || !state.explicit_null_fields.is_empty() {
+        for arg in arguments.iter().flatten() {
+            if let Some(pointer) = state.pointers.get(arg) {
+                for &site in &pointer.targets {
+                    state.zero_initialized_sites.remove(&site);
+                    state.explicit_null_fields.remove(&site);
+                }
+            }
+        }
+    }
     // Card W43-LIBC-RESULT-ALIAS: a derived pointer owns nothing, so no
     // custody-bearing parameter effect is ever applied through one. Each such
     // position is skipped below; the one accusable shape (an interior pointer
@@ -8630,6 +8748,12 @@ pub(super) fn apply_contract_call(
                 return;
             };
             create_resource(state, destination, site, nullable);
+            // Card W44-CALL-RESULT-ONE-ARM-LINK: a declared zero-filled
+            // allocator (`calloc`, `rd_calloc`) produces a zero-initialized
+            // record whose pointer members start null.
+            if crate::constructed_state::zeroing_allocators().admits(called) {
+                state.zero_initialized_sites.insert(site);
+            }
             // Card REFCOUNT-RESOURCE-KIND (rule 13b): a reference-returning
             // call starts an acquired family.
             if contract.result_kind == ResourceKind::Reference {

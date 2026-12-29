@@ -45,10 +45,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::json;
 
 use super::{
-    AbstractPointer, AbstractState, CONTAINED, ESCAPED, LIVE, LegacyDiagnostic,
-    LegacyDiagnosticKind, mark_unresolved_effect,
+    AbstractPointer, AbstractState, CONTAINED, ESCAPED, LIVE, LegacyCfg, LegacyDiagnostic,
+    LegacyDiagnosticKind, LegacyNodeId, Statement, Token, correlated_guard_route,
+    mark_unresolved_effect, may_write_names,
 };
-use crate::field_link_join::{EscapeStep, Link, escape_step, exit_refuses, join_link};
+use crate::field_link_join::{EscapeStep, exit_refuses};
+use crate::one_arm_link_join::{
+    CondLink, SideState, compose_path_link, escape_step_cond, join_cond_link, merge_reached_link,
+};
 use crate::typed_access_path::{parity_enabled, record_row};
 
 /// The refusal an escape reports for a linked child that may be live on a
@@ -62,19 +66,182 @@ pub(crate) const EXIT_WITHHELD: &str =
 
 type Links = BTreeMap<usize, BTreeMap<String, BTreeSet<usize>>>;
 
-/// The B08 field-link join of `incoming` into `state` (see the module
-/// comment). Both relations only grow over a fixed point's iterates, so the
-/// work list still terminates.
+/// Card **W44-CALL-RESULT-ONE-ARM-LINK**: record every `if` branch node whose
+/// condition is a pure conjunction over frame-protected, non-volatile operands
+/// never written from the `if` to the end of the body.
+pub(super) fn settle_stable_branches(
+    cfg: &mut LegacyCfg,
+    statements: &[Statement],
+    guard_nodes: &BTreeMap<usize, correlated_guard_route::GuardNode>,
+    tokens: &[Token],
+    function: &str,
+    body_start: usize,
+    volatile: Option<&dyn Fn(&str) -> bool>,
+) {
+    let Some(volatile) = volatile else {
+        return;
+    };
+    let Some(body_end) = super::matching(tokens, body_start, "{", "}") else {
+        return;
+    };
+    let Some(declarator) = (0..body_start).rev().find(|&at| {
+        tokens[at].text == function && tokens.get(at + 1).is_some_and(|next| next.text == "(")
+    }) else {
+        return;
+    };
+    let whole = tokens[declarator..=body_end]
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    if !crate::correlated_guard::body_admits(&whole) {
+        return;
+    }
+    let mut guarded = Vec::new();
+    collect_guarded_ifs(statements, guard_nodes, &mut guarded);
+    for (span, guard_node) in guarded {
+        let operands = crate::correlated_guard::operands(&span.conjuncts);
+        if operands.is_empty() || operands.iter().any(|name| volatile(name)) {
+            continue;
+        }
+        let tail = tokens[span.key..=body_end]
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if may_write_names(&tail).is_disjoint(&operands) {
+            cfg.stable_branch_nodes.insert(guard_node.decider);
+            cfg.stable_branch_nodes
+                .extend(guard_node.false_edges.iter().copied());
+        }
+    }
+}
+
+fn collect_guarded_ifs<'a>(
+    statements: &'a [Statement],
+    guard_nodes: &'a BTreeMap<usize, correlated_guard_route::GuardNode>,
+    out: &mut Vec<(
+        &'a correlated_guard_route::GuardSpan,
+        &'a correlated_guard_route::GuardNode,
+    )>,
+) {
+    for statement in statements {
+        match statement.unlocated() {
+            Statement::Block(inner) => collect_guarded_ifs(inner, guard_nodes, out),
+            Statement::If {
+                correlation,
+                then_body,
+                else_body,
+                ..
+            } => {
+                if let Some(span) = correlation
+                    && let Some(node) = guard_nodes.get(&span.key)
+                {
+                    out.push((span.as_ref(), node));
+                }
+                collect_guarded_ifs(then_body, guard_nodes, out);
+                collect_guarded_ifs(else_body, guard_nodes, out);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Card **W44-CALL-RESULT-ONE-ARM-LINK**: precompute, for each join node of
+/// `cfg`, the non-caller produced sites stably guarded up to that join.
+pub(super) fn stably_guarded(
+    cfg: &LegacyCfg,
+    excluded: &BTreeSet<usize>,
+) -> BTreeMap<LegacyNodeId, BTreeSet<usize>> {
+    if cfg.stable_branch_nodes.is_empty() {
+        return BTreeMap::new();
+    }
+    let successors = cfg
+        .nodes
+        .iter()
+        .map(|node| node.successors.clone())
+        .collect::<Vec<_>>();
+    let produced = cfg
+        .nodes
+        .iter()
+        .map(|node| super::instruction_produced_sites(&node.instruction))
+        .collect::<Vec<_>>();
+    crate::one_arm_link_join::stably_guarded_sites(
+        &successors,
+        &produced,
+        cfg.entry,
+        &cfg.stable_branch_nodes,
+        excluded,
+    )
+}
+
+/// Whether `owner->field` is provably null in `state`: either explicitly
+/// cleared to `NULL`, or allocated by a declared zeroing allocator and never
+/// dirtied.
+fn field_known_null(state: &AbstractState, owner: usize, field: &str) -> bool {
+    state
+        .explicit_null_fields
+        .get(&owner)
+        .is_some_and(|fields| fields.contains(field))
+        || (state.zero_initialized_sites.contains(&owner)
+            && !state
+                .dirty_zero_fields
+                .get(&owner)
+                .is_some_and(|fields| fields.contains(field)))
+}
+
+fn side_cond_link(
+    links: &BTreeSet<usize>,
+    partial: &Links,
+    conditional: &Links,
+    owner: usize,
+    field: &str,
+    child: usize,
+) -> CondLink {
+    if !links.contains(&child) {
+        CondLink::Absent
+    } else if conditional
+        .get(&owner)
+        .and_then(|fields| fields.get(field))
+        .is_some_and(|children| children.contains(&child))
+    {
+        CondLink::Conditional
+    } else if partial
+        .get(&owner)
+        .and_then(|fields| fields.get(field))
+        .is_some_and(|children| children.contains(&child))
+    {
+        CondLink::Partial
+    } else {
+        CondLink::Must
+    }
+}
+
+/// The B08 field-link join of `incoming` into `state` (no conditional
+/// one-arm promotion; used by unit tests and fallback paths).
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
-    let owners = state
+    let before = state.clone();
+    join_with(state, &before, incoming, &BTreeSet::new());
+}
+
+/// The B08 + W44-CALL-RESULT-ONE-ARM-LINK field-link join of `incoming` into
+/// `state`, reading the pre-join left state `before` and the join point's
+/// `stably_guarded` sites.
+pub(super) fn join_with(
+    state: &mut AbstractState,
+    before: &AbstractState,
+    incoming: &AbstractState,
+    stably_guarded: &BTreeSet<usize>,
+) {
+    let owners = before
         .field_links
         .keys()
         .chain(incoming.field_links.keys())
         .copied()
         .collect::<BTreeSet<_>>();
     let mut partial = Links::new();
+    let mut conditional = Links::new();
     for owner in owners {
-        let mine = state.field_links.get(&owner).cloned().unwrap_or_default();
+        let mine = before.field_links.get(&owner).cloned().unwrap_or_default();
         let theirs = incoming
             .field_links
             .get(&owner)
@@ -93,37 +260,61 @@ pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
             if union.is_empty() {
                 continue;
             }
-            // Each side's link of each child (`Link`), joined by
-            // `join_link`: partial when one side does not link it, or when a
-            // side already did not on some path of its own.
-            let side_link = |links: &BTreeSet<usize>, partial: &Links, child: usize| {
-                if !links.contains(&child) {
-                    Link::Absent
-                } else if partial
-                    .get(&owner)
-                    .and_then(|fields| fields.get(&field))
-                    .is_some_and(|children| children.contains(&child))
-                {
-                    Link::Partial
-                } else {
-                    Link::Must
+            let left_null = field_known_null(before, owner, &field);
+            let right_null = field_known_null(incoming, owner, &field);
+            let mut one_sided = BTreeSet::new();
+            let mut cond_children = BTreeSet::new();
+            for &child in &union {
+                let left_status = before.resources.get(&child).copied();
+                let right_status = incoming.resources.get(&child).copied();
+                let left_side = SideState {
+                    link: side_cond_link(
+                        &left,
+                        &before.partial_links,
+                        &before.conditional_links,
+                        owner,
+                        &field,
+                        child,
+                    ),
+                    child_exactly_live: left_status == Some(LIVE),
+                    child_absent: left_status.is_none(),
+                    field_null: left_null,
+                };
+                let right_side = SideState {
+                    link: side_cond_link(
+                        &right,
+                        &incoming.partial_links,
+                        &incoming.conditional_links,
+                        owner,
+                        &field,
+                        child,
+                    ),
+                    child_exactly_live: right_status == Some(LIVE),
+                    child_absent: right_status.is_none(),
+                    field_null: right_null,
+                };
+                match join_cond_link(left_side, right_side, stably_guarded.contains(&child)) {
+                    CondLink::Absent | CondLink::Must => {}
+                    CondLink::Conditional => {
+                        one_sided.insert(child);
+                        cond_children.insert(child);
+                    }
+                    CondLink::Partial => {
+                        one_sided.insert(child);
+                    }
                 }
-            };
-            let one_sided = union
-                .iter()
-                .copied()
-                .filter(|&child| {
-                    join_link(
-                        side_link(&left, &state.partial_links, child),
-                        side_link(&right, &incoming.partial_links, child),
-                    ) == Link::Partial
-                })
-                .collect::<BTreeSet<_>>();
+            }
             if !one_sided.is_empty() {
                 partial
                     .entry(owner)
                     .or_default()
                     .insert(field.clone(), one_sided);
+            }
+            if !cond_children.is_empty() {
+                conditional
+                    .entry(owner)
+                    .or_default()
+                    .insert(field.clone(), cond_children);
             }
             joined.insert(field, union);
         }
@@ -134,6 +325,7 @@ pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
         }
     }
     state.partial_links = partial;
+    state.conditional_links = conditional;
 }
 
 /// A store into `owner`'s `field` wrote the link on this path: it holds on
@@ -145,28 +337,48 @@ pub(super) fn stored(state: &mut AbstractState, owner: usize, field: &str) {
             state.partial_links.remove(&owner);
         }
     }
+    if let Some(fields) = state.conditional_links.get_mut(&owner) {
+        fields.remove(field);
+        if fields.is_empty() {
+            state.conditional_links.remove(&owner);
+        }
+    }
 }
 
-/// Drop every partial triple whose link a transfer removed.
+/// Drop every partial and conditional triple whose link a transfer removed.
 pub(super) fn prune(state: &mut AbstractState) {
-    if state.partial_links.is_empty() {
-        return;
-    }
-    let links = &state.field_links;
-    state.partial_links.retain(|owner, fields| {
-        fields.retain(|field, children| {
-            match links.get(owner).and_then(|linked| linked.get(field)) {
-                Some(linked) => children.retain(|child| linked.contains(child)),
-                None => children.clear(),
-            }
-            !children.is_empty()
+    if !state.partial_links.is_empty() {
+        let links = &state.field_links;
+        state.partial_links.retain(|owner, fields| {
+            fields.retain(|field, children| {
+                match links.get(owner).and_then(|linked| linked.get(field)) {
+                    Some(linked) => children.retain(|child| linked.contains(child)),
+                    None => children.clear(),
+                }
+                !children.is_empty()
+            });
+            !fields.is_empty()
         });
-        !fields.is_empty()
-    });
+    }
+    if !state.conditional_links.is_empty() {
+        let partial = &state.partial_links;
+        state.conditional_links.retain(|owner, fields| {
+            fields.retain(|field, children| {
+                match partial.get(owner).and_then(|p| p.get(field)) {
+                    Some(p) => children.retain(|child| p.contains(child)),
+                    None => children.clear(),
+                }
+                !children.is_empty()
+            });
+            !fields.is_empty()
+        });
+    }
 }
 
 /// Card CG04-LOOP-SITE-GENERATIONS' shift renames `from` to `into`: the
-/// partial triples follow, as the field links do.
+/// partial triples follow, as the field links do. Any conditional triple
+/// touching `from` is dropped (demoting it to `Partial`), because a loop
+/// generation shift never preserves one-arm conditional escape.
 pub(super) fn rename(state: &mut AbstractState, from: usize, into: usize) {
     if let Some(fields) = state.partial_links.remove(&from) {
         let merged = state.partial_links.entry(into).or_default();
@@ -181,6 +393,14 @@ pub(super) fn rename(state: &mut AbstractState, from: usize, into: usize) {
             }
         }
     }
+    state.conditional_links.remove(&from);
+    state.conditional_links.retain(|_, fields| {
+        fields.retain(|_, children| {
+            children.remove(&from);
+            !children.is_empty()
+        });
+        !fields.is_empty()
+    });
 }
 
 /// Whether a read through `owner`'s `field` may not denote the linked child
@@ -194,43 +414,55 @@ pub(super) fn partial_field(state: &AbstractState, owner: usize, field: &str) ->
 }
 
 /// The children an escape of `owner` reaches through field links (and
-/// through the containment and field links of what it reaches), with
-/// whether some link that reaches each may not hold on every path.
-fn reached(state: &AbstractState, owner: usize) -> BTreeMap<usize, bool> {
-    let mut reached = BTreeMap::<usize, bool>::new();
-    let mut pending = vec![(owner, false)];
+/// through the containment and field links of what it reaches), with the
+/// strongest link guarantee (`CondLink`) along reaching paths.
+fn reached(state: &AbstractState, owner: usize) -> BTreeMap<usize, CondLink> {
+    let mut reached = BTreeMap::<usize, CondLink>::new();
+    let mut pending = vec![(owner, CondLink::Must)];
     let mut expanded = BTreeSet::new();
-    while let Some((site, partial)) = pending.pop() {
-        if !expanded.insert((site, partial)) {
+    while let Some((site, path_link)) = pending.pop() {
+        let tag = match path_link {
+            CondLink::Must => 0u8,
+            CondLink::Conditional => 1u8,
+            CondLink::Partial | CondLink::Absent => 2u8,
+        };
+        if !expanded.insert((site, tag)) {
             continue;
         }
-        if site != owner || partial {
-            let entry = reached.entry(site).or_insert(false);
-            *entry |= partial;
+        if site != owner || path_link != CondLink::Must {
+            reached
+                .entry(site)
+                .and_modify(|current| *current = merge_reached_link(*current, path_link))
+                .or_insert(path_link);
         }
         for (field, children) in state.field_links.get(&site).into_iter().flatten() {
             for &child in children {
-                let one_sided = partial
-                    || state
-                        .partial_links
-                        .get(&site)
-                        .and_then(|fields| fields.get(field))
-                        .is_some_and(|partial| partial.contains(&child));
-                pending.push((child, one_sided));
+                let edge_link = side_cond_link(
+                    children,
+                    &state.partial_links,
+                    &state.conditional_links,
+                    site,
+                    field,
+                    child,
+                );
+                let next_link = compose_path_link(path_link, edge_link);
+                pending.push((child, next_link));
             }
         }
         if site != owner {
             for &child in state.contained.get(&site).into_iter().flatten() {
-                pending.push((child, partial));
+                let next_link = compose_path_link(path_link, CondLink::Must);
+                pending.push((child, next_link));
             }
         }
     }
     reached
 }
 
-/// Escape `owner`'s linked children (the B08 escape cascade): each child it
-/// reaches is decided by [`escape_step`]. Returns the refused children;
-/// the caller reports them ([`report_escape_refusal`]).
+/// Escape `owner`'s linked children (the B08 + W44-CALL-RESULT-ONE-ARM-LINK
+/// escape cascade): each child it reaches is decided by [`escape_step_cond`].
+/// Returns the refused children; the caller reports them
+/// ([`report_escape_refusal`]).
 pub(super) fn escape_cascade(state: &mut AbstractState, owner: usize) -> BTreeSet<usize> {
     let reached = reached(state, owner);
     // The links are consumed by the escape, as before: the owner's and every
@@ -243,8 +475,8 @@ pub(super) fn escape_cascade(state: &mut AbstractState, owner: usize) -> BTreeSe
     prune(state);
     let mut withdrawn = BTreeSet::new();
     let mut refused = BTreeSet::new();
-    for (&site, &partial) in &reached {
-        match escape_step(partial, state.resources.get(&site).copied()) {
+    for (&site, &link) in &reached {
+        match escape_step_cond(link, state.resources.get(&site).copied()) {
             EscapeStep::Keep => {}
             EscapeStep::Escape => {
                 state.resources.insert(site, ESCAPED);
@@ -322,7 +554,8 @@ pub(super) fn record_escape_exposure(
     if !parity_enabled() {
         return;
     }
-    for (child, partial) in reached(state, owner) {
+    for (child, link) in reached(state, owner) {
+        let partial = link != CondLink::Must;
         let status = state.resources.get(&child).copied().unwrap_or(0);
         let unresolved = state.unresolved_effect_sites.contains(&child);
         let possibly_live = status & LIVE != 0;
@@ -340,7 +573,7 @@ pub(super) fn record_escape_exposure(
             "partial": partial,
             "unresolved": unresolved,
             "mixed": mixed,
-            "step": escape_step(partial, state.resources.get(&child).copied()).code(),
+            "step": escape_step_cond(link, state.resources.get(&child).copied()).code(),
             "old_route": "flow",
             "old_admitted": true,
             "new_admitted": true,

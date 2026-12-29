@@ -601,6 +601,10 @@ pub(super) fn apply_frame(
     residue.nullable_sites.clear();
     residue.field_links.clear();
     residue.partial_links.clear();
+    residue.conditional_links.clear();
+    residue.zero_initialized_sites.clear();
+    residue.dirty_zero_fields.clear();
+    residue.explicit_null_fields.clear();
     // Card LERI-HELD-AND-LINK-MEMBER-PREMISES (gateway rule 46): as in
     // [`apply`], a link record is not a custody relation.
     residue.link_ready.clear();
