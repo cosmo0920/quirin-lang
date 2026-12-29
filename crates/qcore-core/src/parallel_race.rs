@@ -228,6 +228,11 @@ pub enum ParallelDiscipline {
     GuardedBy { field: String, lock_field: String },
     /// `quant #parallel immutable #ARG.FIELD;`
     Immutable { field: String },
+    /// `quant #parallel immutable_member [PARENT.]FIELD;`
+    ImmutableChained {
+        parent: Option<String>,
+        field: String,
+    },
     /// `quant #parallel thread_confined #ARG;`
     ThreadConfined,
     /// `quant #parallel single_threaded;`
@@ -268,6 +273,9 @@ pub enum UnreadCause {
 pub struct UnreadAccess {
     pub line: usize,
     pub field: String,
+    /// Immediate preceding member name for chained `UnreadCause::Base` accesses
+    /// (e.g. `Some("ins")` for `ctx->ins->log_level`), `None` otherwise.
+    pub parent_member: Option<String>,
     pub cause: UnreadCause,
     /// `Write` only where the member's own storage is written whatever its
     /// type is; an address or a write through the member is not one.
@@ -307,6 +315,22 @@ pub const fn unread_refuses(
         UnreadPosition::WorkerEntry => may_be_shared,
         UnreadPosition::Helper { checked } => may_be_shared && checked,
         UnreadPosition::Master => after_spawn_before_join,
+    }
+}
+
+/// Whether an unread access targeting a contracted `immutable_member` is
+/// `Safe` (direct read through an unread base), `Unsafe` (direct write), or
+/// `Unknown` (kept address / unclear operand / indirect use):
+/// `QCore.ParallelRace.immutableMemberUnreadVerdict`.
+#[must_use]
+pub const fn immutable_member_unread_verdict(is_base: bool, kind: AccessKind) -> ParallelVerdict {
+    if !is_base {
+        return ParallelVerdict::Unknown;
+    }
+    match kind {
+        AccessKind::Read => ParallelVerdict::Safe,
+        AccessKind::Write => ParallelVerdict::Unsafe,
+        AccessKind::WriteThrough | AccessKind::AddressPassed => ParallelVerdict::Unknown,
     }
 }
 
@@ -959,6 +983,24 @@ pub fn check_parallel_program(
         }
     }
 
+    let global_immutable_chained: BTreeSet<(Option<&str>, &str)> = disciplines
+        .get("__immutable_members__")
+        .into_iter()
+        .flatten()
+        .filter_map(|d| match d {
+            ParallelDiscipline::ImmutableChained { parent, field } => {
+                Some((parent.as_deref(), field.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    let matches_global_immutable = |unread: &UnreadAccess| {
+        global_immutable_chained.contains(&(None, unread.field.as_str()))
+            || unread.parent_member.as_deref().is_some_and(|p| {
+                global_immutable_chained.contains(&(Some(p), unread.field.as_str()))
+            })
+    };
+
     for (func, entries) in &worker_reachable {
         let is_worker_entry = worker_entries.contains(func);
         let Some(summary) = summaries.get(func) else {
@@ -1068,7 +1110,34 @@ pub fn check_parallel_program(
                 }
             }
         }
+        for unread in &summary.unread_accesses {
+            if matches_global_immutable(unread)
+                && immutable_member_unread_verdict(unread.cause == UnreadCause::Base, unread.kind)
+                    == ParallelVerdict::Unsafe
+            {
+                verdict = verdict.join(ParallelVerdict::Unsafe);
+                diagnostics.push(ParallelDiagnostic {
+                    function: summary.function.clone(),
+                    unit_path: summary.unit_path.clone(),
+                    line: unread.line,
+                    verdict: ParallelVerdict::Unsafe,
+                    severity: None,
+                    kind: ParallelDiagnosticKind::ImmutableWrite {
+                        field: unread.field.clone(),
+                    },
+                });
+            }
+        }
         let mut refused = unread_refusals(summary, |unread| {
+            if matches_global_immutable(unread) {
+                match immutable_member_unread_verdict(
+                    unread.cause == UnreadCause::Base,
+                    unread.kind,
+                ) {
+                    ParallelVerdict::Safe | ParallelVerdict::Unsafe => return false,
+                    ParallelVerdict::Unknown => {}
+                }
+            }
             let mut effective_locks = unread.must_held_locks.clone();
             if let Some(caller_locks) = propagated_locks.get(func) {
                 effective_locks.extend(caller_locks.iter().cloned());

@@ -600,4 +600,41 @@ theorem single_threaded_vs_multi_threaded_is_conditional_unsafe :
     classifyThreadingConflict .SingleThreaded .MultiThreaded = (.Unsafe, .ConditionalLow) := by
   decide
 
+/-! ## Immutable chained-member reads (`quant #parallel immutable_member`) -/
+
+/-- Matches `qcore_core::parallel_race::immutable_member_unread_verdict`:
+    for a member contracted immutable after parallel publication, a direct read
+    through an unread base is `Safe`, a direct write is `Unsafe`, and any
+    non-base cause (kept address / unclear operand) or indirect use stays
+    `Unknown` (fail-closed). -/
+def immutableMemberUnreadVerdict (isBase : Bool) (kind : MemberUse) : Verdict :=
+  if !isBase then .Unknown
+  else match kind with
+    | .read => .Safe
+    | .write => .Unsafe
+    | .writeThrough => .Unknown
+    | .addressPassed => .Unknown
+
+theorem immutable_member_read_through_base_is_safe :
+    immutableMemberUnreadVerdict true .read = .Safe := by
+  decide
+
+theorem immutable_member_write_through_base_is_unsafe :
+    immutableMemberUnreadVerdict true .write = .Unsafe := by
+  decide
+
+theorem immutable_member_non_base_is_unknown (kind : MemberUse) :
+    immutableMemberUnreadVerdict false kind = .Unknown := by
+  cases kind <;> decide
+
+theorem immutable_member_safe_never_writes (isBase : Bool) (kind : MemberUse)
+    (h : immutableMemberUnreadVerdict isBase kind = .Safe) (x : Bool) :
+    kind.writes x = false := by
+  cases isBase <;> cases kind <;> cases x <;> revert h <;> decide
+
+theorem immutable_member_unsafe_always_writes (isBase : Bool) (kind : MemberUse)
+    (h : immutableMemberUnreadVerdict isBase kind = .Unsafe) (x : Bool) :
+    kind.writes x = true := by
+  cases isBase <;> cases kind <;> cases x <;> revert h <;> decide
+
 end QCore.ParallelRace

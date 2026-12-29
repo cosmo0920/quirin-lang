@@ -311,6 +311,16 @@ pub fn disciplines_from_contracts(
             out.insert(func.clone(), list);
         }
     }
+    let immutable_members = contracts.immutable_members();
+    if !immutable_members.is_empty() {
+        out.insert(
+            "__immutable_members__".to_owned(),
+            immutable_members
+                .into_iter()
+                .map(|(parent, field)| ParallelDiscipline::ImmutableChained { parent, field })
+                .collect(),
+        );
+    }
     out
 }
 
@@ -439,6 +449,9 @@ fn parse_param_var_type(slice: &[&str]) -> Option<(String, String)> {
 /// Parse a simple C declaration prefix (e.g. `struct reload_ctx *reload`,
 /// `const struct flb_config *config`, `flb_ctx_t *ctx`) into `(var_name, type_key)`.
 fn parse_decl_var_type(slice: &[&str]) -> Option<(String, String)> {
+    if slice.first().is_some_and(|&s| s == "return") || slice.contains(&"(") {
+        return None;
+    }
     let name = last_ident(slice)?;
     let name_pos = slice.iter().rposition(|&s| s == name)?;
     let prefix = &slice[..name_pos];
@@ -1679,6 +1692,7 @@ fn record_selection(
             summary.unread_accesses.insert(UnreadAccess {
                 line: tokens[i].line,
                 field: field.to_owned(),
+                parent_member: None,
                 cause,
                 kind: AccessKind::Read,
                 may_be_shared: state.is_shared_root(root),
@@ -1754,18 +1768,32 @@ fn record_selection(
     if untyped {
         owner_types.clear();
     }
-    let kind = match member_use(tokens, start, after) {
-        MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::Write) => AccessKind::Write,
-        MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::WriteThrough) => {
-            AccessKind::WriteThrough
+    let (cause, kind) = match member_use(tokens, start, after) {
+        MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::Write) => {
+            (UnreadCause::Base, AccessKind::Write)
         }
-        _ => AccessKind::Read,
+        MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::WriteThrough) => {
+            (UnreadCause::Base, AccessKind::WriteThrough)
+        }
+        MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::AddressPassed) => {
+            (UnreadCause::Base, AccessKind::AddressPassed)
+        }
+        MemberUse::Unread(cause) => (cause, AccessKind::Read),
+        _ => (UnreadCause::Base, AccessKind::Read),
     };
     let live = |root: &str| !state.live_concurrent_entries(root).is_empty();
+    let parent_member = (!calls)
+        .then(|| {
+            base.last()
+                .filter(|tok| is_ident(&tok.text))
+                .map(|tok| tok.text.clone())
+        })
+        .flatten();
     summary.unread_accesses.insert(UnreadAccess {
         line: tokens[i].line,
         field: field.to_owned(),
-        cause: UnreadCause::Base,
+        parent_member,
+        cause,
         kind,
         may_be_shared: calls || roots.iter().any(|root| state.is_shared_root(root)),
         owner_types,
@@ -5514,6 +5542,104 @@ void spawn_detached(struct detached_ctx *ctx) {
             ParallelVerdict::Unsafe,
             "detached helper writing the shared detached context type must remain Unsafe: {:?}",
             unsafe_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn immutable_member_chained_read_is_safe_and_write_or_kept_address_stays_unsafe_or_unknown() {
+        let mut contracts =
+            qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let extra =
+            qcore_contract::parallel_contract::load_parallel_contracts(&BTreeMap::from([(
+                "immutable_chained.qv".to_owned(),
+                r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn __immutable_test_members() -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        immutable_member cfg.level;
+    };
+};
+"#
+                .to_owned(),
+            )]))
+            .unwrap();
+        contracts.extend(extra).unwrap();
+
+        let make_src = |stmt: &str| {
+            format!(
+                r#"
+struct inner_cfg {{ int level; int mutable_flag; }};
+struct plugin_ctx {{ struct inner_cfg *cfg; }};
+
+static int read_helper(struct plugin_ctx *ctx) {{
+    {stmt}
+    return 0;
+}}
+
+static void *worker(void *arg) {{
+    struct plugin_ctx *ctx = arg;
+    return (void *)(long)read_helper(ctx);
+}}
+
+void launch(struct plugin_ctx *ctx) {{
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, ctx);
+    pthread_create(&t2, 0, worker, ctx);
+}}
+"#
+            )
+        };
+
+        let safe_report = analyze_c_units_parallel(
+            &[("imm_read.c".into(), make_src("int x = ctx->cfg->level;"))],
+            &contracts,
+        );
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "chained read of contracted immutable_member must be Safe: {:?}",
+            safe_report.diagnostics
+        );
+
+        let write_report = analyze_c_units_parallel(
+            &[("imm_write.c".into(), make_src("ctx->cfg->level = 2;"))],
+            &contracts,
+        );
+        assert_eq!(
+            write_report.verdict,
+            ParallelVerdict::Unsafe,
+            "chained write of contracted immutable_member must be Unsafe: {:?}",
+            write_report.diagnostics
+        );
+
+        let addr_report = analyze_c_units_parallel(
+            &[("imm_addr.c".into(), make_src("int *p = &ctx->cfg->level;"))],
+            &contracts,
+        );
+        assert_eq!(
+            addr_report.verdict,
+            ParallelVerdict::Unknown,
+            "taking address of contracted immutable_member must remain Unknown: {:?}",
+            addr_report.diagnostics
+        );
+
+        let uncontracted_report = analyze_c_units_parallel(
+            &[(
+                "imm_other.c".into(),
+                make_src("int y = ctx->cfg->mutable_flag;"),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            uncontracted_report.verdict,
+            ParallelVerdict::Unknown,
+            "uncontracted chained member read must remain Unknown: {:?}",
+            uncontracted_report.diagnostics
         );
     }
 }

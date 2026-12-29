@@ -347,6 +347,10 @@ contract {
         descriptor_workers flb_output_plugin, workers, cb_worker_init;
         descriptor_workers flb_output_plugin, workers, cb_worker_exit;
         descriptor_flagged_worker flb_input_plugin, flags, FLB_INPUT_THREADED, cb_collect;
+        immutable_member ins.log_level;
+        immutable_member ins.log_suppress_interval;
+        immutable_member ins.p;
+        immutable_member p.name;
     };
 };
 

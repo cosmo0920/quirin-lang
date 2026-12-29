@@ -225,6 +225,13 @@ pub enum ParallelClause {
         param_index: usize,
         field: String,
     },
+    /// `quant #parallel immutable_member [PARENT.]FIELD;` — declares a struct
+    /// member (optionally qualified by its immediate parent member name, e.g.
+    /// `ins.log_level`) as read-only after parallel publication.
+    ImmutableMember {
+        parent: Option<String>,
+        field: String,
+    },
     /// `quant #parallel thread_confined #ARG;`
     ThreadConfined { param: String, param_index: usize },
     /// `quant #parallel channel_send #CH;` — directional happens-before send
@@ -498,6 +505,20 @@ impl ParallelContractTable {
                 None
             }
         })
+    }
+
+    /// Return all `(parent_member, field)` pairs declared via `immutable_member`.
+    #[must_use]
+    pub fn immutable_members(&self) -> BTreeSet<(Option<String>, String)> {
+        let mut out = BTreeSet::new();
+        for contract in self.functions.values() {
+            for clause in &contract.clauses {
+                if let ParallelClause::ImmutableMember { parent, field } = clause {
+                    out.insert((parent.clone(), field.clone()));
+                }
+            }
+        }
+        out
     }
 
     /// Return the mutex parameter index for a declared `lock` function.
@@ -928,6 +949,29 @@ fn parse_parallel_clause(
             param: param.to_owned(),
             param_index: idx,
         });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("immutable_member")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let trimmed = arg.trim();
+        let (parent, field) = if let Some((p, f)) = trimmed.split_once('.') {
+            if !is_c_ident(p) || !is_c_ident(f) {
+                return Err(format!(
+                    "expected `immutable_member [PARENT.]FIELD`, found `{trimmed}`"
+                ));
+            }
+            (Some(p.to_owned()), f.to_owned())
+        } else {
+            if !is_c_ident(trimmed) {
+                return Err(format!(
+                    "expected `immutable_member [PARENT.]FIELD`, found `{trimmed}`"
+                ));
+            }
+            (None, trimmed.to_owned())
+        };
+        return Ok(ParallelClause::ImmutableMember { parent, field });
     }
 
     if let Some(arg) = rest
