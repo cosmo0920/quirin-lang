@@ -170,12 +170,14 @@ pub fn module_text(mode: &str, base: &str, shape: &str, word: &str) -> String {
         ),
         "type-argument" => format!("extern fn {CONTROL}(x: {word}<i32>) -> i32;\n"),
         // The scalar route's `throws < ArithmeticError` test, written in an
-        // extern declaration's row; its control drops the row.
+        // extern declaration's effect row; its control drops the row.
         "throws-row" => {
             if word == CONTROL {
                 format!("extern fn {CONTROL}(x: i32) -> i32;\n")
             } else {
-                format!("extern fn {CONTROL}(x: i32) -> i32 throws<ArithmeticError>;\n")
+                format!(
+                    "extern fn {CONTROL}(x: i32) -> i32 effects {{ throws<ArithmeticError> }};\n"
+                )
             }
         }
         other => panic!("unknown shape {other}"),
@@ -431,6 +433,18 @@ fn no_declaration_name_moves_a_selection() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A `throws` row stands in an `effects` clause. Bare after the result type it
+/// was once carried unread as part of that type and moved a selection; the
+/// type is now read to its end (`SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD`).
+#[test]
+fn a_throws_row_outside_an_effects_clause_is_refused() {
+    for head in ["module contract;", "module library;", ""] {
+        let text = format!("{head}\nextern fn {CONTROL}(x: i32) -> i32 throws<ArithmeticError>;\n");
+        let refused = parse_source_program(&text).expect_err("the bare row must be refused");
+        assert_eq!(refused.span.start, text.find("throws").unwrap(), "{text}");
+    }
 }
 
 #[test]

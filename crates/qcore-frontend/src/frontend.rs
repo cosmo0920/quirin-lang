@@ -2751,6 +2751,9 @@ impl<'a> SourceParser<'a> {
                 {
                     return Ok(Some((Item::Quant, quant_end)));
                 }
+                if let Some(whole) = self.whole_type(index, end)? {
+                    return Ok(Some((Item::Quant, whole)));
+                }
                 Ok(Some((Item::of(&self.tokens[index].kind), index + 1)))
             },
             |index, message| self.error(index, message),
@@ -2759,6 +2762,51 @@ impl<'a> SourceParser<'a> {
             return Err(self.error(after, "unexpected token in type"));
         }
         Ok(())
+    }
+
+    /// The index after a type at `index` that is no name with arguments, before
+    /// `end`: `c"struct TAG"`, whose spelling the FFI readers check, or
+    /// `quant variant NAME(SUBJECT)`, whose names the variant reader resolves.
+    fn whole_type(&self, index: usize, end: usize) -> Result<Option<usize>, SourceParseError> {
+        let kind = |at: usize| {
+            self.tokens
+                .get(at)
+                .filter(|_| at < end)
+                .map(|token| &token.kind)
+        };
+        if self.word(index, "c") && matches!(kind(index + 1), Some(TokenKind::StringLiteral(_))) {
+            return Ok(Some(index + 2));
+        }
+        if !self.words(index, &["quant", "variant"]) {
+            return Ok(None);
+        }
+        for (at, what, found) in [
+            (
+                index + 2,
+                "a variant name",
+                matches!(kind(index + 2), Some(TokenKind::Word(_))),
+            ),
+            (
+                index + 3,
+                "`(`",
+                kind(index + 3) == Some(&TokenKind::Symbol(Symbol::LeftParen)),
+            ),
+            (
+                index + 4,
+                "the variant's subject",
+                matches!(kind(index + 4), Some(TokenKind::Word(_))),
+            ),
+            (
+                index + 5,
+                "`)`",
+                kind(index + 5) == Some(&TokenKind::Symbol(Symbol::RightParen)),
+            ),
+        ] {
+            if !found {
+                return Err(self.error(at, format!("expected {what}")));
+            }
+        }
+        Ok(Some(index + 6))
     }
 
     /// The `(` of the parameter list of the function declared at `start`.

@@ -337,6 +337,16 @@ fn contract_signature_malformed_and_trailing_types_are_refused_at_exact_span() {
         "module contract; extern fn f(cb: fn(i32 §i32) -> i32) -> unit;",
         "module contract; extern fn f(p: (i32, §)) -> unit;",
         "module contract; extern fn f(p: ptr<const, u8>§::x) -> unit;",
+        "module contract; extern fn f(p: c\"struct s\" §7) -> unit;",
+        "module contract; extern fn f(p: §\"struct s\") -> unit;",
+        "module contract; extern fn f(p: c §7) -> unit;",
+        "module contract; extern fn f(p: ptr<const, c\"struct s\" §7>) -> unit;",
+        "module contract; extern fn f() -> c\"struct s\" §7;",
+        "module contract; extern fn f(p: u8, v: quant variant V(p§, p)) -> unit;",
+        "module contract; extern fn f(p: u8, v: quant variant V(p) §7) -> unit;",
+        "module contract; extern fn f(p: u8, v: quant variant §7(p)) -> unit;",
+        "module contract; extern fn f(p: u8, v: quant variant V§) -> unit;",
+        "module contract; extern fn f(p: u8, v: quant variant V(§7)) -> unit;",
     ] {
         let at = marked.find(MARK).unwrap();
         let source = marked.replace(MARK, "");
@@ -384,4 +394,13 @@ fn contract_signature_valid_types_are_admitted() {
         "module contract; extern fn f(credit: quant<n where n := 5> use one) -> quant<credit, { slots = 1 }>;",
     )
     .unwrap();
+    // Two forms that are no name with arguments: an imported struct, by value and
+    // behind a pointer, and a delayed quant variant of an earlier parameter.
+    for source in [
+        "module contract; extern fn f(p: ptr<const, c\"struct s\">, n: u32) -> c\"struct s\";",
+        "module library; fn f(p: ptr<mut, u8>, v: quant variant V(p)) -> i32 { return 0; }",
+        "module contract; extern fn f(p: ptr<mut, u8>, v: quant variant V(p) use one) -> unit;",
+    ] {
+        parse_source_program(source).unwrap_or_else(|err| panic!("{source}: {err}"));
+    }
 }

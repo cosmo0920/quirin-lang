@@ -301,8 +301,7 @@
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [
-        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -313,8 +312,7 @@
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [
-        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
       ],
       "entry": "w",
       "rule_citation": null,

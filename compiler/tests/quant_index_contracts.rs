@@ -270,7 +270,11 @@ fn mixed_or_unterminated_quant_delimiters_are_refused_not_repaired() {
     // no program containing a bare `|` checks, and the message is actionable
     // rather than `unexpected character '|'`.
     let bar = source("quant<n where n := 5> | i32");
-    assert!(parse_source_program(&bar).is_ok());
+    // **Second deliberate pin update, `SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD`:** a
+    // parameter's type is read to its end, so the parser refuses the bar at its
+    // own span, before the operator gate.
+    let refused = parse_source_program(&bar).expect_err("a bare vertical bar must be refused");
+    assert_eq!(refused.span.start, bar.find('|').unwrap());
     let diagnostics = compile_files(
         &[SourceFile::new("quant.qcore", &bar)],
         &CompileOptions {
@@ -287,6 +291,6 @@ fn mixed_or_unterminated_quant_delimiters_are_refused_not_repaired() {
             .iter()
             .map(|diagnostic| diagnostic.code.as_str())
             .collect::<Vec<_>>(),
-        ["Q038"]
+        ["Q000"]
     );
 }

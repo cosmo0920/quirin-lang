@@ -944,17 +944,16 @@ fn the_contextual_len_rule_still_leaves_a_contract_parameter_resolvable() {
         "    return;",
         "}",
     ]);
-    // Card `W48-QR-SCALAR-TYPES-R3` (`W48-INERT-EXTERN-DECLARATION-TYPES`):
-    // this uncalled declaration's unbraced clauses are carried as part of its
-    // result annotation, which nothing read before the card; it is now read
-    // and refused at `Q020`. What this test pins is unchanged: `len` resolves
-    // against its parameter — name resolution's `Q013` does not fire — and the
-    // one refusal is the declaration check, after every earlier pass.
-    let refused = compile(&source).expect_err("the unbraced result annotation is read and refused");
+    // The unbraced clauses are no part of a declaration. They were once carried
+    // unread as part of the result annotation, then refused at `Q020` (card
+    // `W48-QR-SCALAR-TYPES-R3`). A signature's type is now read to its end
+    // (`SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD`), so the parser refuses the
+    // first token after it. That `len` resolves is pinned by the braced form.
+    let refused = compile(&source).expect_err("the unbraced clauses are refused");
     assert_eq!(
         refused.iter().map(|d| d.code.as_str()).collect::<Vec<_>>(),
-        ["Q020"],
-        "`len` in a contract clause must still resolve against its parameter: {refused:?}"
+        ["Q000"],
+        "{refused:?}"
     );
     // The braced contract form of the same declaration is read, admitted, and
     // stays on the ordinary sequential route: a contract clause is not a
