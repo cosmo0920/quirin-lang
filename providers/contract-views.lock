@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 86,
+  "multi_module_functions": 96,
   "relation_count": 73,
   "relation_kinds": {
     "lifecycle_profiles": 29,
@@ -167,10 +167,16 @@
     ],
     "evutil_closesocket": [
       "monkey/composition.qv",
+      "monkey/evutil.qv",
+      "monkey/win32_evutil.qv"
+    ],
+    "evutil_make_socket_nonblocking": [
+      "monkey/evutil.qv",
       "monkey/win32_evutil.qv"
     ],
     "evutil_socket_geterror": [
       "monkey/composition.qv",
+      "monkey/evutil.qv",
       "monkey/win32_evutil.qv"
     ],
     "flb_calloc": [
@@ -269,6 +275,10 @@
       "libc/socket.qv",
       "libc/win32/winsock2.qv"
     ],
+    "inet_ntop": [
+      "libc/socket.qv",
+      "libc/win32/winsock2.qv"
+    ],
     "listen": [
       "libc/socket.qv",
       "libc/win32/winsock2.qv"
@@ -280,6 +290,10 @@
     "mk_list_del": [
       "chunkio/list_unlink.qv",
       "monkey/intrusive_list.qv"
+    ],
+    "ntohs": [
+      "libc/socket.qv",
+      "libc/win32/winsock2.qv"
     ],
     "open": [
       "libc/result_sets.qv",
@@ -360,6 +374,34 @@
     "socket": [
       "libc/socket.qv",
       "libc/win32/winsock2.qv"
+    ],
+    "wcschr": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
+    ],
+    "wcscmp": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
+    ],
+    "wcscspn": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
+    ],
+    "wcslen": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
+    ],
+    "wcsncmp": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
+    ],
+    "wcspbrk": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
+    ],
+    "wcsrchr": [
+      "libc/wchar.qv",
+      "libc/win32/win32_handles.qv"
     ]
   },
   "relations": [

@@ -1021,6 +1021,40 @@
       ]
     },
     {
+      "function": "evutil_closesocket",
+      "platform_scope": {
+        "platforms": [
+          "linux"
+        ]
+      },
+      "module": "monkey/evutil.qv",
+      "contract_sha256": "daae49b7ae2da1af60307a46ca86115bdb4070de775540b02af8220dc7cac259",
+      "pinned_at": "2026-12-29T23:41:03Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/evutil.c",
+              "kind": "definition",
+              "declaration_sha256": "4519202345947cc620ad1439ebfe35ae2620d736eb5d1f1d2281d9d04d33fe9c",
+              "body_sha256": "32b5c87f0a345a0cae896f35683163bccc32838ee2b83aead306ebd036704c92"
+            },
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/include/event2/util.h",
+              "kind": "declaration",
+              "declaration_sha256": "d43f17ded66770a9a1ae56f7c30844b6ed49e73704749eceb6ba46f757e73675"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "evutil_make_socket_nonblocking",
       "platform_scope": {
         "platforms": [
@@ -1059,6 +1093,40 @@
       ]
     },
     {
+      "function": "evutil_make_socket_nonblocking",
+      "platform_scope": {
+        "platforms": [
+          "linux"
+        ]
+      },
+      "module": "monkey/evutil.qv",
+      "contract_sha256": "0c133f68b0a361d2cec244b146230c2e586854807c47a22db69f2fa5d77e7ce8",
+      "pinned_at": "2026-12-29T23:35:29Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/evutil.c",
+              "kind": "definition",
+              "declaration_sha256": "5a6b5e314bd2742c8a869603d9d2d108b0680f99bbf0eea6af0b8811c063d0a4",
+              "body_sha256": "66fb6960ba09c315be4c38e96a39c948a2d8f4afad8071ae44347acc8c29b5c5"
+            },
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/include/event2/util.h",
+              "kind": "declaration",
+              "declaration_sha256": "2a97c2fa844beb68a4733a9811c74bf7d975c69057e5016cee8317805c88e8a1"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "evutil_socket_geterror",
       "platform_scope": {
         "platforms": [
@@ -1078,6 +1146,40 @@
             {
               "kind": "git",
               "revision": "e7117a6d3b8dbec1bc51e73d56793377e80e5fc1"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/evutil.c",
+              "kind": "definition",
+              "declaration_sha256": "be467ecd94671ea50cdfcb82f92005d1902fe61f834b59bfb9afe70b3ceb2fd5",
+              "body_sha256": "907e18825fec9c6bd53f565c60b165b47ed4e18b5f11dc05ad3563786a8431e9"
+            },
+            {
+              "path": "lib/monkey/mk_core/deps/libevent/include/event2/util.h",
+              "kind": "declaration",
+              "declaration_sha256": "076c8cff48c27bb17295e33f825fb0dfcb8e512421374644d842633b3dbaf159"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "evutil_socket_geterror",
+      "platform_scope": {
+        "platforms": [
+          "linux"
+        ]
+      },
+      "module": "monkey/evutil.qv",
+      "contract_sha256": "30ed5ab8d2f9c8b9e92bddcde50833d761fa186fda13a69f1e6facf9a366c083",
+      "pinned_at": "2026-12-29T23:41:03Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [

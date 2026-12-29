@@ -27,6 +27,7 @@ module contract;
 // - `evutil_socket_geterror(evutil_socket_t sock)`: borrows `sock` and returns
 //   the platform socket error (expanded to `errno` on POSIX).
 
+[[quant #platform Linux]]
 extern fn evutil_closesocket(sock: i32) -> i32
 contract {
     requires resource_contract_v1;
@@ -35,6 +36,7 @@ contract {
     ensures normal resource_return_none();
 };
 
+[[quant #platform Linux]]
 extern fn evutil_make_socket_nonblocking(sock: i32) -> i32
 contract {
     requires resource_contract_v1;
@@ -42,6 +44,7 @@ contract {
     ensures normal resource_return_none();
 };
 
+[[quant #platform Linux]]
 extern fn evutil_socket_geterror(sock: i32) -> i32
 contract {
     requires resource_contract_v1;

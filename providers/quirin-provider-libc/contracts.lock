@@ -1006,6 +1006,12 @@
     },
     {
       "function": "inet_ntop",
+      "module": "libc/socket.qv",
+      "contract_sha256": "d8eef9c7bcfd49bcacaed09ccdc914be40c84cf23621bc85c8e970cf361cbdd7",
+      "pinned_at": "2026-12-29T23:35:29Z"
+    },
+    {
+      "function": "inet_ntop",
       "platform_scope": {
         "platforms": [
           "nt"
@@ -1162,6 +1168,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "b49efadd62efeafd271c408a44311de26a57edf30b081684e84da25d30a5b957",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "ntohs",
+      "module": "libc/socket.qv",
+      "contract_sha256": "6d65033111b44a2b881667df3068fb625a1ce0847fe53eb086cbab39762741bc",
+      "pinned_at": "2026-12-29T23:35:29Z"
     },
     {
       "function": "ntohs",
@@ -1991,6 +2003,12 @@
     },
     {
       "function": "wcschr",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "a056ea4ba7db2949adfee786770758e815801867465db39650ed9a77dbbbab8d",
+      "pinned_at": "2026-12-29T23:35:29Z"
+    },
+    {
+      "function": "wcschr",
       "platform_scope": {
         "platforms": [
           "nt"
@@ -1999,6 +2017,12 @@
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "35586fcc66bb9a1fdecc84029221b58edeeb7a46678ab1c703e67c7b30977621",
       "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcscmp",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "a271473c91f83f8a1b3f985b62d390cecc8322e442db36e9504bd79560b421f7",
+      "pinned_at": "2026-12-29T23:35:29Z"
     },
     {
       "function": "wcscmp",
@@ -2013,6 +2037,12 @@
     },
     {
       "function": "wcscspn",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "9c0a876ffa5e89a53c2973e31cb1b5c577f272aa6d8f118182ebc3b0fa016ec1",
+      "pinned_at": "2026-12-29T23:35:29Z"
+    },
+    {
+      "function": "wcscspn",
       "platform_scope": {
         "platforms": [
           "nt"
@@ -2021,6 +2051,12 @@
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "9c0a876ffa5e89a53c2973e31cb1b5c577f272aa6d8f118182ebc3b0fa016ec1",
       "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcslen",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "dd378a5f2e9d648e42043ea7fa836d8354b067e13ee7bd946eab87198659f8b0",
+      "pinned_at": "2026-12-29T23:35:29Z"
     },
     {
       "function": "wcslen",
@@ -2035,6 +2071,12 @@
     },
     {
       "function": "wcsncmp",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "9b55e54daa8277f785fda1f54460d05027e0cb02783649b7b6b046b175d79ecb",
+      "pinned_at": "2026-12-29T23:35:29Z"
+    },
+    {
+      "function": "wcsncmp",
       "platform_scope": {
         "platforms": [
           "nt"
@@ -2046,6 +2088,12 @@
     },
     {
       "function": "wcspbrk",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "c08dbe53704558cacf6dc92374152df07b196c3a63cefbe4730bd3b81c1794ef",
+      "pinned_at": "2026-12-29T23:35:29Z"
+    },
+    {
+      "function": "wcspbrk",
       "platform_scope": {
         "platforms": [
           "nt"
@@ -2054,6 +2102,12 @@
       "module": "libc/win32/win32_handles.qv",
       "contract_sha256": "c08dbe53704558cacf6dc92374152df07b196c3a63cefbe4730bd3b81c1794ef",
       "pinned_at": "2026-12-22T09:41:50Z"
+    },
+    {
+      "function": "wcsrchr",
+      "module": "libc/wchar.qv",
+      "contract_sha256": "b2f7caac0b31d4460e397e03744a2726b25dc462da966414766030146404f933",
+      "pinned_at": "2026-12-29T23:35:29Z"
     },
     {
       "function": "wcsrchr",

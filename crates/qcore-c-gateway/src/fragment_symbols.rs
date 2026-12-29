@@ -753,7 +753,11 @@ mod tests {
         for (records, locals, label) in [
             (vec![call_f.clone()], &["f"][..], "shadowed by local"),
             (vec![call_g], &[][..], "other symbol"),
-            (Vec::new(), &[][..], "no structured record despite backquotes"),
+            (
+                Vec::new(),
+                &[][..],
+                "no structured record despite backquotes",
+            ),
         ] {
             let (read, waits) = attributed(
                 table(vec![(f(), vec![site(9)])]),
@@ -778,7 +782,10 @@ mod tests {
                         .collect(),
                 ),
                 Verdict::Unknown,
-                &on(9, "indirect memory access is outside the resource projection"),
+                &on(
+                    9,
+                    "indirect memory access is outside the resource projection",
+                ),
                 std::slice::from_ref(&field_x),
                 false,
                 &[],

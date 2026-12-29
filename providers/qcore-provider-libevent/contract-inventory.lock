@@ -459,6 +459,11 @@
         {
           "clauses": 4,
           "name": "evutil_closesocket",
+          "platform_scope": {
+            "platforms": [
+              "linux"
+            ]
+          },
           "resource_mode": {
             "parameter_kinds": {
               "0": "descriptor"
@@ -477,6 +482,11 @@
         {
           "clauses": 3,
           "name": "evutil_make_socket_nonblocking",
+          "platform_scope": {
+            "platforms": [
+              "linux"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -488,6 +498,11 @@
         {
           "clauses": 3,
           "name": "evutil_socket_geterror",
+          "platform_scope": {
+            "platforms": [
+              "linux"
+            ]
+          },
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -501,7 +516,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a7c24adf09a3dd34e9dd37d6c959bda017c30ba4887a11568c08f768e2ff5345"
+      "sha256": "165dd8cf5cebfcbc1e35c5422ae562a095b1a6816b9b4d6411e179f6cbeebf92"
     },
     "monkey/intrusive_list.qv": {
       "clause_count": 100,

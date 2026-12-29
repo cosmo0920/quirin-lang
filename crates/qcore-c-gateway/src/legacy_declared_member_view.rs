@@ -409,12 +409,7 @@ impl ReadOnlyCheck<'_> {
         let opcode = node["opcode"].as_str();
         match kind(node) {
             "UnaryExprOrTypeTraitExpr" => true,
-            "FunctionDecl"
-            | "DeclStmt"
-            | "ForStmt"
-            | "SwitchStmt"
-            | "LabelStmt"
-            | "CaseStmt"
+            "FunctionDecl" | "DeclStmt" | "ForStmt" | "SwitchStmt" | "LabelStmt" | "CaseStmt"
             | "DefaultStmt" => self.check_all(target, parts, Use::Discarded, visited_vars),
             "CompoundStmt" => {
                 if used == Use::Discarded {
@@ -538,12 +533,7 @@ impl Walk<'_> {
         let parts = children(node);
         let opcode = node["opcode"].as_str();
         match kind(node) {
-            "FunctionDecl"
-            | "DeclStmt"
-            | "ForStmt"
-            | "SwitchStmt"
-            | "LabelStmt"
-            | "CaseStmt"
+            "FunctionDecl" | "DeclStmt" | "ForStmt" | "SwitchStmt" | "LabelStmt" | "CaseStmt"
             | "DefaultStmt" => self.all(parts, View::Discarded),
             "CompoundStmt" => {
                 if used == View::Discarded {
@@ -606,7 +596,10 @@ impl Walk<'_> {
             }
             "UnaryOperator" if opcode == Some("!") => self.all(parts, View::Compared),
             "BinaryOperator"
-                if matches!(opcode, Some("==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||")) =>
+                if matches!(
+                    opcode,
+                    Some("==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||")
+                ) =>
             {
                 self.all(parts, View::Compared);
             }
