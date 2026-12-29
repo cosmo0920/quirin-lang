@@ -167,6 +167,15 @@ pub(crate) fn carries_obligation(step: &str, record_pointer: bool) -> bool {
     }
 }
 
+/// Card **MAY-ALIAS-ELEMENT-INEQUALITY**, `QCore.MayAlias.offsetComparable`:
+/// whether a read through an own name at `exact_zero_offset` may be discharged
+/// by a pointer-inequality guard (`p != q`). Only exact offset 0 (`p->n`,
+/// `(*p).n`, `p[0].n`, `0[p].n`) is separated by `p != q`; non-zero or
+/// variable offsets (`p[1].n`, `p[i].n`, `(p + 1)->n`, `(p + i)->n`) are not.
+pub(crate) fn offset_comparable(exact_zero_offset: bool) -> bool {
+    exact_zero_offset
+}
+
 /// Where a name is declared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NameScope {

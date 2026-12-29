@@ -1087,10 +1087,14 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
         let bound_name = read.through != ReadThrough::Loaded
             && !walk.file_scope.contains(&read.place)
             && read.through != ReadThrough::Name(NameScope::File);
-        // An inequality is kept of two names of the body only (a place can
-        // change between the test and the read), so the peers it
-        // cannot tell apart from the read must not withhold it from the others.
-        let (named, others) = if bound_name && read.exact {
+        // Card MAY-ALIAS-ELEMENT-INEQUALITY (`QCore.MayAlias.offsetComparable`):
+        // an inequality `p != q` separates `p` from `q`, not `p + i` or `p + 1`
+        // from `q`. Only exact offset 0 (`p->n`, `(*p).n`, `p[0].n`, `0[p].n`)
+        // on a body name against body-name peers is comparable; a file-scope
+        // peer or released place can also change between the test and the read,
+        // so those are partitioned out rather than withholding comparability
+        // from other peers.
+        let (named, others) = if bound_name && crate::may_alias::offset_comparable(read.exact) {
             peers.into_iter().partition::<Vec<_>, _>(|peer| {
                 !walk.file_scope.contains(peer) && !walk.places.contains_key(peer)
             })

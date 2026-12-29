@@ -36,6 +36,12 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.a_read_through_a_name_of_a_released_object_is_refused
 #print axioms QCore.MayAlias.a_source_read_of_a_name_is_refused_as_the_rule_over_names
 #print axioms QCore.MayAlias.a_test_of_a_pointer_member_is_refused
+#print axioms QCore.MayAlias.exact_zero_offset_is_comparable
+#print axioms QCore.MayAlias.nonzero_or_unknown_offset_is_not_comparable
+#print axioms QCore.MayAlias.a_nonzero_offset_read_is_not_discharged_by_inequality
+#print axioms QCore.MayAlias.an_exact_zero_offset_read_is_discharged_by_inequality
+#print axioms QCore.MayAlias.provenance_still_discharges_nonzero_offset_read
+#print axioms QCore.MayAlias.element_inequality_distinction_is_load_bearing
 #print axioms QCore.MayAlias.a_released_place_obliges
 #print axioms QCore.MayAlias.a_read_after_a_release_of_a_place_is_refused
 #print axioms QCore.MayAlias.provenance_discharges_a_released_place

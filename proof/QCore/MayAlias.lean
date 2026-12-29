@@ -1083,6 +1083,98 @@ theorem a_test_of_a_pointer_member_is_refused :
       ∧ refusesSource c (fun _ => .own) (assumeDistinct s 0 1) r = false := by
   decide
 
+/-! ### Pointer inequality and element offset (card MAY-ALIAS-ELEMENT-INEQUALITY)
+
+A pointer-inequality guard `p != q` separates the base pointer `p` from `q`,
+not `p + i` or `p + 1` from `q`: `p != q` can hold while `p + i == q` (for
+example, `p` points to element 0 and `q` points to element 1 of an array).
+Therefore `p != q` may discharge a read only when the access is at exact
+offset 0 (`p->n`, `(*p).n`, `p[0].n`, `0[p].n`); a non-zero or variable
+offset (`p[i].n`, `p[1].n`, `(p + i)->n`, `(p + 1)->n`) is never
+`comparable` and keeps the may-alias obligation.
+
+Models `crates/qcore-c-gateway/src/may_alias.rs` (`offset_comparable`) and
+`crates/qcore-c-gateway/src/legacy_source_record_reads.rs` (`Read.exact`,
+`SourceRead.comparable`, `Walk::expression` on `ArraySubscriptExpr`,
+`Walk::note_as` on `+`/`-`). -/
+
+/-- How a record read offsets its base pointer. -/
+inductive AccessOffset where
+  /-- Exact offset 0: `p->n`, `(*p).n`, `p[0].n`, `0[p].n`. -/
+  | exactZero
+  /-- Non-zero or statically unknown offset: `p[1].n`, `p[i].n`, `(p + 1)->n`,
+      `(p + i)->n`, `(p - 1)->n`. -/
+  | nonZeroOrUnknown
+  deriving DecidableEq, Repr
+
+/-- Whether a read through an own name at `offset` against an own peer is
+    eligible for discharge by a pointer-inequality guard `p != q`. -/
+def offsetComparable : AccessOffset → Bool
+  | .exactZero => true
+  | .nonZeroOrUnknown => false
+
+/-- The `SourceRead` for a read through an own name `y` of pointee `p` at
+    `offset`. -/
+def ownSourceReadAt (p : Pointed) (y : Name) (offset : AccessOffset) : SourceRead :=
+  ⟨.own, p, some y, offsetComparable offset⟩
+
+/-- Exact offset 0 is comparable under `p != q`. -/
+theorem exact_zero_offset_is_comparable : offsetComparable .exactZero = true := rfl
+
+/-- A non-zero or variable offset is never comparable under `p != q`. -/
+theorem nonzero_or_unknown_offset_is_not_comparable :
+    offsetComparable .nonZeroOrUnknown = false := rfl
+
+/-- **Fail-closed (MAY-ALIAS-ELEMENT-INEQUALITY)**: a non-zero or variable
+    offset read (`p[i].n`, `p[1].n`, `(p + i)->n`, `(p + 1)->n`) is STILL
+    refused even under a pointer-inequality guard `p != q`. -/
+theorem a_nonzero_offset_read_is_not_discharged_by_inequality {c : Classes}
+    {scope : Name → Scope} {s : State} {x y : Name} {p rp : Pointed} {t : Tag}
+    (hne : x ≠ y) (hreleased : x ∈ s.released) (hx : p ∈ c.pointed x)
+    (hp : p.mayBe t) (hr : rp.mayBe t)
+    (hprov : dischargedByProvenance s y = false) :
+    refusesSource c scope (assumeDistinct s y x) (ownSourceReadAt rp y .nonZeroOrUnknown) = true :=
+  a_read_through_a_name_of_a_released_object_is_refused
+    (r := ownSourceReadAt rp y .nonZeroOrUnknown)
+    rfl hne (by simpa [assumeDistinct] using hreleased) hx hp hr
+    (by simpa [dischargedByProvenance, assumeDistinct] using hprov)
+    (by intro hc; simp [ownSourceReadAt, offsetComparable] at hc)
+
+/-- **Exact-zero control**: an exact offset 0 read (`p->n`, `(*p).n`, `p[0].n`)
+    of an own name is discharged by `p != q` when `x` is the sole released peer
+    and `y` and `x` are not definitely aliased. -/
+theorem an_exact_zero_offset_read_is_discharged_by_inequality {c : Classes}
+    {s : State} {x y : Name} {rp : Pointed}
+    (hrel : s.released = [x])
+    (hnotalias : definitelyAliased s y x = false) :
+    refusesSource c (fun _ => .own) (assumeDistinct s y x)
+      (ownSourceReadAt rp y .exactZero) = false := by
+  have hguard : guardDischarges (assumeDistinct s y x) y x = true := by
+    simp [guardDischarges, dischargedByGuard, assumeDistinct,
+      definitelyAliased, denotes] at hnotalias ⊢
+    exact hnotalias
+  have hrel' : (assumeDistinct s y x).released = [x] := hrel
+  simp [refusesSource, ownSourceReadAt, offsetComparable, hrel', hguard]
+
+/-- Provenance on `y` (fresh body acquisition) still discharges a non-zero or
+    variable offset read of `y`. -/
+theorem provenance_still_discharges_nonzero_offset_read {c : Classes}
+    {scope : Name → Scope} {s : State} {y : Name} {rp : Pointed}
+    (hprov : dischargedByProvenance s y = true) :
+    refusesSource c scope s (ownSourceReadAt rp y .nonZeroOrUnknown) = false := by
+  simp [refusesSource, ownSourceReadAt, hprov]
+
+/-- **Load-bearing witness**: under `k_free(q); if (p != q) ...`, an exact
+    offset 0 read (`p->n`, `(*p).n`, `p[0].n`) is discharged, while a non-zero
+    or variable offset read (`p[i].n`, `p[1].n`, `(p + i)->n`, `(p + 1)->n`) is
+    refused. -/
+theorem element_inequality_distinction_is_load_bearing :
+    let c : Classes := { pointed := fun _ => [.record 2] }
+    let s : State := assumeDistinct (recordRelease State.initial 1) 0 1
+    refusesSource c (fun _ => .own) s (ownSourceReadAt (.record 2) 0 .exactZero) = false
+      ∧ refusesSource c (fun _ => .own) s (ownSourceReadAt (.record 2) 0 .nonZeroOrUnknown) = true := by
+  decide
+
 /-! ### A release through a pointer with no name
 
 Card **MAY-ALIAS-RELEASED-PLACE**. `k_free(h->m)` releases an object no declared
