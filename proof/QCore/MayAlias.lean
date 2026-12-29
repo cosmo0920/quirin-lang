@@ -94,34 +94,19 @@ private theorem beq_symm (a b : Nat) : (a == b) = (b == a) := by
     | false => rfl
 
 /-- What a declared type points to (`record_pointer_class::PointedRecord`). A
-    type that is read and points to no classed object (`void *`, multi-star,
-    non-pointer) has no value here. -/
+    type that is read and points to no record has no value here. -/
 inductive Pointed where
   /-- One pointer to the record of this key. -/
   | record (key : Tag)
-  /-- One pointer to a non-character scalar of this class
-      (card MAY-ALIAS-SCALAR-POINTEE; signed/unsigned corresponding integer
-      types share one class per C11 6.5p7). -/
-  | scalar (key : Tag)
-  /-- One pointer to a character type (`char`, `signed char`, `unsigned char`),
-      which C11 6.5p7 allows to alias any object type. -/
-  | char
-  /-- Possibly a pointer to a record or scalar, and the reader cannot say to which. -/
+  /-- Possibly a pointer to a record, and the reader cannot say to which. -/
   | unread
   deriving DecidableEq, Repr
 
-/-- Whether two declared types may point to one object (C11 6.5p7).
-    A character pointer and an unread type are each related to every classed
-    pointee. -/
+/-- Whether two declared types may point to one record. An unread type is
+    related to every record pointer: it must not relate to nothing. -/
 def related : Pointed → Pointed → Bool
   | .record t, .record u => t == u
-  | .scalar s, .scalar r => s == r
-  | .record _, .scalar _ => false
-  | .scalar _, .record _ => false
-  | .char, _ => true
-  | _, .char => true
-  | .unread, _ => true
-  | _, .unread => true
+  | _, _ => true
 
 /-- The declared record-pointer classes of one function body, as
     `MayAliasClasses` reads them.
@@ -341,9 +326,7 @@ declaration give its derivations is a review premise (trust boundary 28). -/
 /-- What a declaration names below its derivations. -/
 inductive Base where
   | record (key : Tag)
-  | scalar (key : Tag)
-  | char
-  | void
+  | plain
   | unread
   deriving DecidableEq, Repr
 
@@ -363,8 +346,6 @@ structure Shape where
 /-- The classes of a declared type. An unread name may itself be the pointer. -/
 def Shape.pointed : Shape → List Pointed
   | ⟨[.pointer], .record t⟩ => [.record t]
-  | ⟨[.pointer], .scalar s⟩ => [.scalar s]
-  | ⟨[.pointer], .char⟩ => [.char]
   | ⟨[], .unread⟩ => [.unread]
   | ⟨[.pointer], .unread⟩ => [.unread]
   | _ => []
@@ -384,38 +365,31 @@ def Outer.levels : Outer → List Level
   | .arrayPointer => [.pointer, .array]
 
 inductive VectorBase where
-  | one | scalar | char | void | unread
+  | one | plain | unread
   deriving DecidableEq, Repr
 
 def VectorBase.base : VectorBase → Base
   | .one => .record 1
-  | .scalar => .scalar 1
-  | .char => .char
-  | .void => .void
+  | .plain => .plain
   | .unread => .unread
 
 inductive VectorClass where
-  | record | scalar | char | unread | none
+  | record | unread | none
   deriving DecidableEq, Repr
 
 def vectorClass (outer : Outer) (base : VectorBase) : VectorClass :=
   match (Shape.mk outer.levels base.base).pointed with
   | [.record _] => .record
-  | [.scalar _] => .scalar
-  | [.char] => .char
   | [.unread] => .unread
   | _ => .none
 
 inductive VectorPointed where
-  | recordOne | recordTwo | scalarOne | scalarTwo | char | unread
+  | recordOne | recordTwo | unread
   deriving DecidableEq, Repr
 
 def VectorPointed.pointed : VectorPointed → Pointed
   | .recordOne => .record 1
   | .recordTwo => .record 2
-  | .scalarOne => .scalar 1
-  | .scalarTwo => .scalar 2
-  | .char => .char
   | .unread => .unread
 
 def vectorRelated (one other : VectorPointed) : Bool :=
@@ -489,7 +463,7 @@ theorem an_unread_type_relates_to_every_class {c : Classes} {x y : Name}
   obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil _ hy
   have hs : sameTag c x y = true := by
     simp only [sameTag, List.any_eq_true]
-    exact ⟨_, hx, b, hb, by cases b <;> rfl⟩
+    exact ⟨_, hx, b, hb, by simp [related]⟩
   simp [peer, hs, h]
 
 /-- An unread typedef leaves both `S x` and `S *x` unread. -/
@@ -497,64 +471,6 @@ theorem an_undeclared_typedef_is_unread {types : Typedefs} {s : Name}
     (h : types s = none) :
     (viaTypedef types [] s).pointed = [.unread]
       ∧ (viaTypedef types [.pointer] s).pointed = [.unread] := by
-  simp [viaTypedef, h, Shape.pointed]
-
-/-! ## Scalar pointees and the C11 6.5p7 character-type exception
-
-Card **MAY-ALIAS-SCALAR-POINTEE**. Two same-typed scalar pointers (`int *`)
-are peers; distinct non-character scalar classes (`int *` vs `double *`) and
-a non-character scalar vs a record (`int *` vs `struct s *`) are not; a
-character pointer (`char *`, `signed char *`, `unsigned char *`) is a peer of
-every classed pointee (C11 6.5p7); `void *` has no class. -/
-
-/-- Two distinct names pointing to the same scalar class are peers. -/
-theorem two_same_scalar_names_are_peers {c : Classes} {x y : Name} {k : Tag}
-    (hne : x ≠ y) (hx : .scalar k ∈ c.pointed x) (hy : .scalar k ∈ c.pointed y) :
-    peer c x y = true := by
-  have h : ¬ (y = x) := fun h => hne h.symm
-  have hs : sameTag c x y = true := by
-    simp only [sameTag, List.any_eq_true]
-    exact ⟨_, hx, _, hy, by simp [related]⟩
-  simp [peer, hs, h]
-
-/-- Different non-character scalar classes are never peers. -/
-theorem different_scalar_classes_are_never_peers {c : Classes} {x y : Name} {s r : Tag}
-    (hx : c.pointed x = [.scalar s]) (hy : c.pointed y = [.scalar r]) (h : s ≠ r) :
-    peer c x y = false := by
-  simp [peer, sameTag, related, hx, hy, h]
-
-/-- A record pointer and a non-character scalar pointer are never peers. -/
-theorem a_record_and_non_char_scalar_are_never_peers {c : Classes} {x y : Name} {t s : Tag}
-    (hx : c.pointed x = [.record t]) (hy : c.pointed y = [.scalar s]) :
-    peer c x y = false := by
-  simp [peer, sameTag, related, hx, hy]
-
-/-- C11 6.5p7 character-type exception: a character pointer is a peer of every
-    other classed name (record, scalar, character, or unread). -/
-theorem a_char_pointer_is_a_peer_of_any_classed_name {c : Classes} {x y : Name}
-    (hne : x ≠ y) (hx : .char ∈ c.pointed x) (hy : c.pointed y ≠ []) :
-    peer c x y = true := by
-  have h : ¬ (y = x) := fun h => hne h.symm
-  obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil _ hy
-  have hs : sameTag c x y = true := by
-    simp only [sameTag, List.any_eq_true]
-    exact ⟨_, hx, b, hb, by cases b <;> rfl⟩
-  simp [peer, hs, h]
-
-/-- `void *` has no pointee class. -/
-theorem a_void_pointer_has_no_class :
-    (Shape.mk [.pointer] .void).pointed = [] := rfl
-
-/-- A typedef of a scalar preserves its scalar class. -/
-theorem a_typedef_of_a_scalar_is_the_scalar {types : Typedefs} {s : Name} {k : Tag}
-    (h : types s = some ⟨[], .scalar k⟩) :
-    (viaTypedef types [.pointer] s).pointed = [.scalar k] := by
-  simp [viaTypedef, h, Shape.pointed]
-
-/-- A typedef of a character type preserves the character class. -/
-theorem a_typedef_of_char_is_char {types : Typedefs} {s : Name}
-    (h : types s = some ⟨[], .char⟩) :
-    (viaTypedef types [.pointer] s).pointed = [.char] := by
   simp [viaTypedef, h, Shape.pointed]
 
 /-! ## The refusal fires exactly on a released, undischarged peer -/
@@ -569,31 +485,6 @@ theorem a_released_peer_refuses_the_read {c : Classes} {s : State} {x y : Name}
     refuses c s y = true := by
   simp only [refuses, hprov, Bool.not_false, Bool.true_and, List.any_eq_true]
   exact ⟨x, hx, by simp [hpeer, hguard]⟩
-
-/-- Releasing a same-typed scalar peer refuses `*p` and `p[i]` when
-    undischarged. -/
-theorem a_released_scalar_peer_refuses_dereference {c : Classes} {s : State}
-    {x y : Name} {k : Tag}
-    (hne : y ≠ x) (hx : x ∈ s.released)
-    (hpx : .scalar k ∈ c.pointed x) (hpy : .scalar k ∈ c.pointed y)
-    (hguard : guardDischarges s y x = false)
-    (hprov : dischargedByProvenance s y = false) :
-    refuses c s y = true :=
-  a_released_peer_refuses_the_read hx (two_same_scalar_names_are_peers hne hpy hpx) hguard hprov
-
-/-- Releasing a character pointer refuses an undischarged read of any classed
-    pointer (record or scalar). -/
-theorem a_released_char_peer_refuses_any_classed_read {c : Classes} {s : State}
-    {x y : Name}
-    (hne : x ≠ y) (hx : x ∈ s.released)
-    (hpx : .char ∈ c.pointed x) (hpy : c.pointed y ≠ [])
-    (hguard : guardDischarges s y x = false)
-    (hprov : dischargedByProvenance s y = false) :
-    refuses c s y = true := by
-  have hpeer : peer c y x = true := by
-    rw [peer_is_symmetric]
-    exact a_char_pointer_is_a_peer_of_any_classed_name hne hpx hpy
-  exact a_released_peer_refuses_the_read hx hpeer hguard hprov
 
 /-- The converse, and the statement that the rule invents nothing: a refusal
     always names a released peer that no discharge covered. -/
@@ -1066,11 +957,9 @@ def refusesSource (c : Classes) (scope : Name → Scope) (s : State) (r : Source
     && s.released.any (fun x => sourcePeer c scope r x
       && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x)))
 
-/-- A class names the record `t`, or may alias it (character type or unread). -/
+/-- A class names the record `t`, or does not say which record it is. -/
 def Pointed.mayBe : Pointed → Tag → Prop
   | .record u, t => u = t
-  | .scalar _, _ => False
-  | .char, _ => True
   | .unread, _ => True
 
 theorem classes_of_one_object_are_related {a b : Pointed} {t : Tag}

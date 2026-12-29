@@ -92,7 +92,7 @@
     },
     {
       "call_style": "args",
-      "expected_count": 30,
+      "expected_count": 18,
       "fields": [
         {
           "lean_kind": "enum",
@@ -120,25 +120,9 @@
         },
         {
           "expected": "none",
-          "id": "object_scalar",
+          "id": "object_plain",
           "input": {
-            "base": "scalar",
-            "outer": "object"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "object_char",
-          "input": {
-            "base": "char",
-            "outer": "object"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "object_void",
-          "input": {
-            "base": "void",
+            "base": "plain",
             "outer": "object"
           }
         },
@@ -159,26 +143,10 @@
           }
         },
         {
-          "expected": "scalar",
-          "id": "pointer_scalar",
-          "input": {
-            "base": "scalar",
-            "outer": "pointer"
-          }
-        },
-        {
-          "expected": "char",
-          "id": "pointer_char",
-          "input": {
-            "base": "char",
-            "outer": "pointer"
-          }
-        },
-        {
           "expected": "none",
-          "id": "pointer_void",
+          "id": "pointer_plain",
           "input": {
-            "base": "void",
+            "base": "plain",
             "outer": "pointer"
           }
         },
@@ -200,25 +168,9 @@
         },
         {
           "expected": "none",
-          "id": "pointers_scalar",
+          "id": "pointers_plain",
           "input": {
-            "base": "scalar",
-            "outer": "pointers"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "pointers_char",
-          "input": {
-            "base": "char",
-            "outer": "pointers"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "pointers_void",
-          "input": {
-            "base": "void",
+            "base": "plain",
             "outer": "pointers"
           }
         },
@@ -240,25 +192,9 @@
         },
         {
           "expected": "none",
-          "id": "array_scalar",
+          "id": "array_plain",
           "input": {
-            "base": "scalar",
-            "outer": "array"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "array_char",
-          "input": {
-            "base": "char",
-            "outer": "array"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "array_void",
-          "input": {
-            "base": "void",
+            "base": "plain",
             "outer": "array"
           }
         },
@@ -280,25 +216,9 @@
         },
         {
           "expected": "none",
-          "id": "function_scalar",
+          "id": "function_plain",
           "input": {
-            "base": "scalar",
-            "outer": "function"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "function_char",
-          "input": {
-            "base": "char",
-            "outer": "function"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "function_void",
-          "input": {
-            "base": "void",
+            "base": "plain",
             "outer": "function"
           }
         },
@@ -320,25 +240,9 @@
         },
         {
           "expected": "none",
-          "id": "arrayPointer_scalar",
+          "id": "arrayPointer_plain",
           "input": {
-            "base": "scalar",
-            "outer": "arrayPointer"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "arrayPointer_char",
-          "input": {
-            "base": "char",
-            "outer": "arrayPointer"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "arrayPointer_void",
-          "input": {
-            "base": "void",
+            "base": "plain",
             "outer": "arrayPointer"
           }
         },
@@ -354,7 +258,7 @@
     },
     {
       "call_style": "args",
-      "expected_count": 36,
+      "expected_count": 9,
       "fields": [
         {
           "lean_kind": "enum",
@@ -389,30 +293,6 @@
           }
         },
         {
-          "expected": false,
-          "id": "recordOne_scalarOne",
-          "input": {
-            "one": "recordOne",
-            "other": "scalarOne"
-          }
-        },
-        {
-          "expected": false,
-          "id": "recordOne_scalarTwo",
-          "input": {
-            "one": "recordOne",
-            "other": "scalarTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "recordOne_char",
-          "input": {
-            "one": "recordOne",
-            "other": "char"
-          }
-        },
-        {
           "expected": true,
           "id": "recordOne_unread",
           "input": {
@@ -437,178 +317,10 @@
           }
         },
         {
-          "expected": false,
-          "id": "recordTwo_scalarOne",
-          "input": {
-            "one": "recordTwo",
-            "other": "scalarOne"
-          }
-        },
-        {
-          "expected": false,
-          "id": "recordTwo_scalarTwo",
-          "input": {
-            "one": "recordTwo",
-            "other": "scalarTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "recordTwo_char",
-          "input": {
-            "one": "recordTwo",
-            "other": "char"
-          }
-        },
-        {
           "expected": true,
           "id": "recordTwo_unread",
           "input": {
             "one": "recordTwo",
-            "other": "unread"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarOne_recordOne",
-          "input": {
-            "one": "scalarOne",
-            "other": "recordOne"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarOne_recordTwo",
-          "input": {
-            "one": "scalarOne",
-            "other": "recordTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarOne_scalarOne",
-          "input": {
-            "one": "scalarOne",
-            "other": "scalarOne"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarOne_scalarTwo",
-          "input": {
-            "one": "scalarOne",
-            "other": "scalarTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarOne_char",
-          "input": {
-            "one": "scalarOne",
-            "other": "char"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarOne_unread",
-          "input": {
-            "one": "scalarOne",
-            "other": "unread"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarTwo_recordOne",
-          "input": {
-            "one": "scalarTwo",
-            "other": "recordOne"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarTwo_recordTwo",
-          "input": {
-            "one": "scalarTwo",
-            "other": "recordTwo"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarTwo_scalarOne",
-          "input": {
-            "one": "scalarTwo",
-            "other": "scalarOne"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarTwo_scalarTwo",
-          "input": {
-            "one": "scalarTwo",
-            "other": "scalarTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarTwo_char",
-          "input": {
-            "one": "scalarTwo",
-            "other": "char"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarTwo_unread",
-          "input": {
-            "one": "scalarTwo",
-            "other": "unread"
-          }
-        },
-        {
-          "expected": true,
-          "id": "char_recordOne",
-          "input": {
-            "one": "char",
-            "other": "recordOne"
-          }
-        },
-        {
-          "expected": true,
-          "id": "char_recordTwo",
-          "input": {
-            "one": "char",
-            "other": "recordTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "char_scalarOne",
-          "input": {
-            "one": "char",
-            "other": "scalarOne"
-          }
-        },
-        {
-          "expected": true,
-          "id": "char_scalarTwo",
-          "input": {
-            "one": "char",
-            "other": "scalarTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "char_char",
-          "input": {
-            "one": "char",
-            "other": "char"
-          }
-        },
-        {
-          "expected": true,
-          "id": "char_unread",
-          "input": {
-            "one": "char",
             "other": "unread"
           }
         },
@@ -626,30 +338,6 @@
           "input": {
             "one": "unread",
             "other": "recordTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "unread_scalarOne",
-          "input": {
-            "one": "unread",
-            "other": "scalarOne"
-          }
-        },
-        {
-          "expected": true,
-          "id": "unread_scalarTwo",
-          "input": {
-            "one": "unread",
-            "other": "scalarTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "unread_char",
-          "input": {
-            "one": "unread",
-            "other": "char"
           }
         },
         {
