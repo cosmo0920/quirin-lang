@@ -28,6 +28,7 @@ pub enum ObservationKind {
     UncheckedZeroIndexDeref,
     LoopCarriedDanglingPointer,
     UncheckedSnprintfTruncation,
+    UncheckedNullableReturn,
     SourceReviewUnavailable,
 }
 
@@ -1196,6 +1197,9 @@ struct State {
     /// Automatic locals holding an `snprintf`/`vsnprintf` return value whose
     /// truncation bound (`ret < cap`) has not been verified on the current path.
     snprintf_unbounded_ret: BTreeMap<String, SnprintfResult>,
+    /// Automatic pointer locals initialized from a `resource_return_owned(nullable)`
+    /// callee that have not yet been checked `!= NULL` (`var_id -> (var_name, alloc_name)`).
+    nullable_owned_ptrs: BTreeMap<String, (String, String)>,
     /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
     /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
     pending_in_bounds: BTreeMap<String, String>,
@@ -1497,6 +1501,9 @@ impl State {
             }
             for (id, info) in other.snprintf_unbounded_ret {
                 self.snprintf_unbounded_ret.entry(id).or_insert(info);
+            }
+            for (id, info) in other.nullable_owned_ptrs {
+                self.nullable_owned_ptrs.entry(id).or_insert(info);
             }
         }
     }
@@ -2649,6 +2656,7 @@ impl Review<'_> {
                     state.unchecked_zero_index_ptrs.remove(id);
                     state.stale_loop_ptrs.remove(id);
                     state.snprintf_unbounded_ret.remove(id);
+                    state.nullable_owned_ptrs.remove(id);
                     self.record_unchecked_zero_index(id, var_name, right, state);
                     self.record_snprintf_result(id, var_name, operand(right), state);
                     if !self.witnesses.contains(id) {
@@ -3466,6 +3474,16 @@ impl Review<'_> {
                                 ),
                             ));
                         }
+                        if let Some((var_name, alloc_name)) = state.nullable_owned_ptrs.get(var_id)
+                        {
+                            self.unsafe_observations.insert((
+                                offset,
+                                ObservationKind::UncheckedNullableReturn,
+                                format!(
+                                    "dereference of `{var_name}->{field}` without NULL check after nullable `{alloc_name}`"
+                                ),
+                            ));
+                        }
                     }
                 }
             }
@@ -3484,6 +3502,7 @@ impl Review<'_> {
                     }
                 }
                 self.check_call_release_after_escape(callee.as_deref(), args, state);
+                self.check_call_unchecked_nullable_arg(callee.as_deref(), args, state);
                 // Card S3 (Rule 11rb, §C04.27): preserve `->` struct-field
                 // guards across a call ONLY when `field_invariance::decide_step`
                 // proves the call non-mutating for `(base, field)`; invalidate
@@ -3501,6 +3520,7 @@ impl Review<'_> {
                         state.owned_handles.remove(id);
                         state.escaped_owned.remove(id);
                         state.snprintf_unbounded_ret.remove(id);
+                        state.nullable_owned_ptrs.remove(id);
                         if self.unsigned_locals.contains(id) {
                             state
                                 .refinements
@@ -3868,14 +3888,73 @@ impl Review<'_> {
         if let Some(contract) = declared
             && contract.parameters.len() == args.len()
             && contract.result_kind.is_heap()
-            && matches!(
-                contract.result,
-                qcore_schemas::contract::ResourceReturnMode::Owned { .. }
-            )
+            && let qcore_schemas::contract::ResourceReturnMode::Owned { nullable } = contract.result
         {
             state
                 .owned_handles
                 .insert(var_id.to_owned(), var_name.to_owned());
+            if nullable {
+                state
+                    .nullable_owned_ptrs
+                    .insert(var_id.to_owned(), (var_name.to_owned(), name));
+            }
+        }
+    }
+
+    /// Flag passing an unchecked nullable owned struct pointer directly to a
+    /// contracted callee expecting a borrowed parameter (e.g.
+    /// `c = flb_http_client(...); flb_http_buffer_size(c, 0);`).
+    fn check_call_unchecked_nullable_arg(
+        &mut self,
+        callee: Option<&str>,
+        args: &[Value],
+        state: &State,
+    ) {
+        if state.nullable_owned_ptrs.is_empty() {
+            return;
+        }
+        let Some(name) = callee else {
+            return;
+        };
+        let declared = self.contracts.functions().get(name).or_else(|| {
+            self.contracts
+                .retaining_contract(name)
+                .filter(|r| !r.references_withdrawn)
+                .map(|r| &r.contract)
+        });
+        let Some(contract) = declared else {
+            return;
+        };
+        if contract.parameters.len() != args.len() {
+            return;
+        }
+        for (i, arg) in args.iter().enumerate() {
+            if !matches!(
+                contract.parameters.get(i),
+                Some(ResourceParameterMode::Borrowed)
+            ) {
+                continue;
+            }
+            let Some((var_id, _, _)) = decl_ref(operand(arg)) else {
+                continue;
+            };
+            let Some((var_name, alloc_name)) = state.nullable_owned_ptrs.get(var_id) else {
+                continue;
+            };
+            let is_struct_ptr = self
+                .decl_desugared_types
+                .get(var_id)
+                .is_some_and(|ty| ty.starts_with("struct ") && ty.contains('*'));
+            if is_struct_ptr && let Some(offset) = offset_of(arg) {
+                self.unsafe_observations.insert((
+                    offset,
+                    ObservationKind::UncheckedNullableReturn,
+                    format!(
+                        "argument {} of {name}: unchecked nullable `{var_name}` from `{alloc_name}` passed without NULL check",
+                        i + 1
+                    ),
+                ));
+            }
         }
     }
 
@@ -6400,9 +6479,13 @@ impl Review<'_> {
             }
             return;
         }
-        if !truth && let Some((var_id, _, _)) = decl_ref(operand(value)) {
-            state.escaped_owned.remove(var_id);
-            state.stale_loop_ptrs.remove(var_id);
+        if let Some((var_id, _, _)) = decl_ref(operand(value)) {
+            if truth {
+                state.nullable_owned_ptrs.remove(var_id);
+            } else {
+                state.escaped_owned.remove(var_id);
+                state.stale_loop_ptrs.remove(var_id);
+            }
         }
         if truth && let Some((base_path, leaf)) = member_path_and_leaf(operand(value)) {
             state
@@ -6551,6 +6634,17 @@ impl Review<'_> {
                             {
                                 state.strict_lt.extend(pairs);
                             }
+                        }
+                    }
+                    if eff_op == RelationOp::Ne {
+                        if (signed_int_literal(right) == Some(0) || is_null_expr(right))
+                            && let Some((var_id, _, _)) = decl_ref(operand(left))
+                        {
+                            state.nullable_owned_ptrs.remove(var_id);
+                        } else if (signed_int_literal(left) == Some(0) || is_null_expr(left))
+                            && let Some((var_id, _, _)) = decl_ref(operand(right))
+                        {
+                            state.nullable_owned_ptrs.remove(var_id);
                         }
                     }
                     // Track `p->...size > 0`, `p->...size != 0`, `p->...ptr != NULL`
@@ -11500,11 +11594,13 @@ void ok_help_output_shape(struct ins_s *ins) {
     }
     if (ins->flags & 4) {
         http_map = get_map(ins->config);
-        for (head = http_map->next; head != http_map; head = head->next) {
-            m = (struct entry_s *)0;
-            pack_entry(&pck, m);
+        if (http_map) {
+            for (head = http_map->next; head != http_map; head = head->next) {
+                m = (struct entry_s *)0;
+                pack_entry(&pck, m);
+            }
+            destroy_map(http_map);
         }
-        destroy_map(http_map);
     }
     if (ins->flags & 2) {
         destroy_map(tls_map);
@@ -13093,5 +13189,75 @@ void patched_array_write(const char *s) {
                 obs.get(ok_fn)
             );
         }
+    }
+
+    #[test]
+    fn unchecked_nullable_return_flags_missing_null_check_and_clears_when_guarded() {
+        let mut contracts = ResourceContracts::default();
+        contracts.insert_contract(
+            "make_client",
+            ResourceFunctionContract {
+                parameters: vec![],
+                result: ResourceReturnMode::Owned { nullable: true },
+                result_kind: qcore_schemas::contract::ResourceKind::Heap,
+                ..Default::default()
+            },
+        );
+        contracts.insert_contract(
+            "set_client_buf",
+            ResourceFunctionContract {
+                parameters: vec![
+                    ResourceParameterMode::Borrowed,
+                    ResourceParameterMode::Borrowed,
+                ],
+                result: ResourceReturnMode::None,
+                ..Default::default()
+            },
+        );
+        let source = r#"
+struct cli { int size; };
+struct cli *make_client(void);
+int set_client_buf(struct cli *c, int sz);
+
+int unpatched_call(void) {
+    struct cli *c = make_client();
+    set_client_buf(c, 0);
+    return 0;
+}
+
+int unpatched_deref(void) {
+    struct cli *c = make_client();
+    return c->size;
+}
+
+int patched_guard(void) {
+    struct cli *c = make_client();
+    if (!c) {
+        return -1;
+    }
+    set_client_buf(c, 0);
+    return c->size;
+}
+"#;
+        let obs = observe(source, &contracts);
+        for bad_fn in ["unpatched_call", "unpatched_deref"] {
+            let rows = obs.get(bad_fn).expect("unpatched must report Unsafe");
+            assert!(
+                rows.iter().any(|r| {
+                    r.status == qcore_schemas::verdict::Verdict::Unsafe
+                        && r.kind == ObservationKind::UncheckedNullableReturn
+                }),
+                "expected Unsafe UncheckedNullableReturn on {bad_fn}, got {rows:?}"
+            );
+        }
+        let patched_has_null = obs.get("patched_guard").is_some_and(|rows| {
+            rows.iter()
+                .any(|r| r.kind == ObservationKind::UncheckedNullableReturn)
+        });
+        assert!(
+            !patched_has_null,
+            "patched_guard must clear UncheckedNullableReturn, got {:?}",
+            obs.get("patched_guard")
+        );
     }
 }

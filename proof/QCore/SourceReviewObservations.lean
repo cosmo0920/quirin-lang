@@ -240,4 +240,17 @@ theorem extent_checked_snprintf_array_write_is_safe (boundedByCap : Bool) :
     snprintfArrayWriteVerdict true boundedByCap = .safe := by
   cases boundedByCap <;> decide
 
+/-! ## Unchecked nullable return dereference / borrowed call argument -/
+
+/-- Using a pointer returned from a `resource_return_owned(nullable)` callee
+without first establishing `p != NULL` is `Unsafe`. -/
+def nullableReturnUseVerdict (nullChecked : Bool) : Verdict :=
+  if nullChecked then .safe else .«unsafe»
+
+theorem unchecked_nullable_return_is_unsafe :
+    nullableReturnUseVerdict false = .«unsafe» := by decide
+
+theorem null_checked_return_is_safe :
+    nullableReturnUseVerdict true = .safe := by decide
+
 end QCore.SourceReviewObservations
