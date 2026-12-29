@@ -2111,6 +2111,8 @@ fn a_loop_in_a_hoisted_continuation_runs() {
     // The other gates hold there too.
     let code = |arm: &str, rest: &str| refusal(&program("1 < 2", arm, rest)).0;
     assert_eq!(code("", &exact(1, "    drop x;\n")), "Q046");
+    let held = format!("{}{}    drop b;\n", take("b", 6), churning(1, 4));
+    assert_eq!(code("", &held), "Q103");
     assert_eq!(code("", &exact(1, &take("y", 4))), "Q202");
     assert_eq!(code("", &exact(2, &take("y", 4))), "Q099");
     assert_eq!(code(&exact(1, &take("y", 4)), ""), "Q202");
@@ -2200,6 +2202,21 @@ fn a_loop_that_leaks_or_releases_in_one_arm_is_refused() {
     // An acquisition outside a loop keeps its refusal.
     let bare = format!("{}    drop y;\n", take("y", 2));
     assert_eq!(both(&bare, "").0, "Q103");
+    for beside in [
+        format!("{bare}{}", churning(1, 4)),
+        format!("{}{bare}", churning(1, 4)),
+    ] {
+        assert_eq!(both(&beside, "").0, "Q103");
+    }
+    // A copied arm acquires in a branch of its own too, in either arm of it.
+    for inner in [
+        branch("1 < 2", &churning(1, 4), ""),
+        branch("1 < 2", "", &churning(1, 4)),
+    ] {
+        let copied = holding(&branch("1 < 2 && 2 < 1", "", &inner));
+        assert_eq!(refusal(&copied).0, "Q097");
+        compile(&holding(&branch("1 < 2 && 2 < 1", &inner, ""))).unwrap();
+    }
     // The bound's own gates.
     for bound in ["0", "4097"] {
         let source = entry(&branch(
