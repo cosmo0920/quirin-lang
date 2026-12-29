@@ -250,6 +250,25 @@ pub trait VerifierProvider: Send + Sync {
             "provider does not implement evidence schema v2".into(),
         ))
     }
+
+    /// The execution profile under which an executable provider runs, if any.
+    ///
+    /// Built-in providers return `None`. An executable provider that does not
+    /// report a confining profile is refused by a confinement-requiring
+    /// [`VerifierRegistry`].
+    fn execution_profile(&self) -> Option<ProcessExecutionProfile> {
+        None
+    }
+
+    /// The execution receipt recorded by the most recent process invocation,
+    /// if any.
+    ///
+    /// A confinement-requiring [`VerifierRegistry`] verifies this receipt
+    /// after dispatch so a missing or non-confined execution can never be
+    /// accepted.
+    fn last_execution(&self) -> Option<ProcessExecutionRecord> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1224,6 +1243,14 @@ impl VerifierProvider for ProcessProvider {
         &self.manifest
     }
 
+    fn execution_profile(&self) -> Option<ProcessExecutionProfile> {
+        Some(self.profile)
+    }
+
+    fn last_execution(&self) -> Option<ProcessExecutionRecord> {
+        ProcessProvider::last_execution(self)
+    }
+
     fn verify(
         &self,
         request: &VerificationRequest,
@@ -2110,6 +2137,7 @@ struct RegistryEntry {
 #[derive(Default)]
 pub struct VerifierRegistry {
     entries: BTreeMap<PluginId, RegistryEntry>,
+    require_confinement: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2146,9 +2174,46 @@ impl fmt::Display for ScopeResolutionError {
 impl std::error::Error for ScopeResolutionError {}
 
 impl VerifierRegistry {
+    /// Creates a registry that requires every executable provider to declare a
+    /// confining execution profile (`linux-confined-v1` or `linux-admitted-v1`)
+    /// at registration and to produce a completed confinement receipt on every
+    /// invocation.
+    ///
+    /// Fails closed at registration (`RegistryError::ConfinementRequired`) and
+    /// at dispatch (`QP006`, `Unknown`) whenever confinement is absent,
+    /// unavailable on the host, or unverified by an execution receipt.
+    #[must_use]
+    pub fn requiring_confinement() -> Self {
+        Self {
+            entries: BTreeMap::new(),
+            require_confinement: true,
+        }
+    }
+
+    /// Whether this registry enforces confining execution profiles and
+    /// post-execution confinement receipts for executable providers.
+    #[must_use]
+    pub const fn requires_confinement(&self) -> bool {
+        self.require_confinement
+    }
+
     pub fn register(&mut self, provider: Arc<dyn VerifierProvider>) -> Result<(), RegistryError> {
         provider.manifest().validate()?;
         let id = provider.manifest().plugin_id.clone();
+        if self.require_confinement
+            && matches!(
+                provider.manifest().entrypoint,
+                PluginEntrypoint::Executable { .. }
+            )
+        {
+            let profile = provider.execution_profile();
+            if !profile.is_some_and(ProcessExecutionProfile::confines) {
+                return Err(RegistryError::ConfinementRequired {
+                    plugin_id: id,
+                    profile,
+                });
+            }
+        }
         if self.entries.contains_key(&id) {
             return Err(RegistryError::DuplicatePlugin(id));
         }
@@ -2175,7 +2240,32 @@ impl VerifierRegistry {
         &mut self,
         root: impl AsRef<Path>,
     ) -> Result<usize, Vec<PackageLoadError>> {
+        self.discover_packages_with_policy(root, &ExecutionPolicy::default())
+    }
+
+    /// Discovers immediate child packages and applies `policy` to every
+    /// verified package before registration.
+    ///
+    /// Fails closed before touching any package if `policy` is invalid or if
+    /// this registry requires confinement and `policy` selects a non-confining
+    /// profile.
+    pub fn discover_packages_with_policy(
+        &mut self,
+        root: impl AsRef<Path>,
+        policy: &ExecutionPolicy,
+    ) -> Result<usize, Vec<PackageLoadError>> {
         let root = root.as_ref();
+        let policy_check = if self.require_confinement {
+            policy.validate_confined()
+        } else {
+            policy.validate()
+        };
+        if let Err(error) = policy_check {
+            return Err(vec![PackageLoadError {
+                path: root.to_string_lossy().into_owned(),
+                message: error.to_string(),
+            }]);
+        }
         let mut paths = match std::fs::read_dir(root) {
             Ok(entries) => entries
                 .filter_map(Result::ok)
@@ -2194,8 +2284,14 @@ impl VerifierRegistry {
         let mut errors = Vec::new();
         for path in paths {
             match verify_executable_package(&path) {
-                Ok(provider) => match self.register(Arc::new(provider)) {
-                    Ok(()) => installed += 1,
+                Ok(provider) => match policy.apply(provider) {
+                    Ok(provider) => match self.register(Arc::new(provider)) {
+                        Ok(()) => installed += 1,
+                        Err(error) => errors.push(PackageLoadError {
+                            path: path.to_string_lossy().into_owned(),
+                            message: error.to_string(),
+                        }),
+                    },
                     Err(error) => errors.push(PackageLoadError {
                         path: path.to_string_lossy().into_owned(),
                         message: error.to_string(),
@@ -2381,7 +2477,45 @@ impl VerifierRegistry {
             Ok(response) => response,
             Err(error) => return VerificationOutcome::unknown("QP006", error.to_string()),
         };
+        if let Err(refusal) = self.check_confinement_receipt(entry.provider.as_ref()) {
+            return refusal;
+        }
         self.check_response(manifest, request, response)
+    }
+
+    /// Defense-in-depth receipt check for registries that require confinement:
+    /// an executable provider's response is accepted only when its execution
+    /// record attests a completed run under a confining profile with a
+    /// populated [`Confinement`] receipt.
+    fn check_confinement_receipt(
+        &self,
+        provider: &dyn VerifierProvider,
+    ) -> Result<(), VerificationOutcome> {
+        if !self.require_confinement
+            || !matches!(
+                provider.manifest().entrypoint,
+                PluginEntrypoint::Executable { .. }
+            )
+        {
+            return Ok(());
+        }
+        let valid_receipt = provider.last_execution().is_some_and(|record| {
+            record.outcome == ProcessOutcome::Completed
+                && record.profile.confines()
+                && record
+                    .enforced
+                    .as_ref()
+                    .and_then(|limits| limits.confinement.as_ref())
+                    .is_some()
+        });
+        if valid_receipt {
+            Ok(())
+        } else {
+            Err(VerificationOutcome::unknown(
+                "QP006",
+                "missing confinement enforcement receipt for required confined execution",
+            ))
+        }
     }
 
     /// Evidence-v2 dispatch (design §3.1). The manifest gates QP001–QP005 are
@@ -2530,7 +2664,12 @@ impl VerifierRegistry {
             );
         }
         match entry.provider.verify_v2(request) {
-            Ok(response) => Ok((manifest, response)),
+            Ok(response) => {
+                if let Err(refusal) = self.check_confinement_receipt(entry.provider.as_ref()) {
+                    return Err(Box::new(refusal));
+                }
+                Ok((manifest, response))
+            }
             Err(error) => unknown("QP006", error.to_string()),
         }
     }
@@ -2839,6 +2978,10 @@ pub enum RegistryError {
     Manifest(ManifestError),
     DuplicatePlugin(PluginId),
     MissingPlugin(PluginId),
+    ConfinementRequired {
+        plugin_id: PluginId,
+        profile: Option<ProcessExecutionProfile>,
+    },
 }
 
 impl From<ManifestError> for RegistryError {
@@ -2853,6 +2996,24 @@ impl fmt::Display for RegistryError {
             Self::Manifest(error) => error.fmt(formatter),
             Self::DuplicatePlugin(id) => write!(formatter, "duplicate plugin `{id}`"),
             Self::MissingPlugin(id) => write!(formatter, "missing plugin `{id}`"),
+            Self::ConfinementRequired {
+                plugin_id,
+                profile: Some(profile),
+            } => write!(
+                formatter,
+                "plugin `{plugin_id}` uses non-confining execution profile `{profile}`, \
+                 but this registry requires a confining profile (`{}` or `{}`)",
+                ProcessExecutionProfile::LinuxConfinedV1,
+                ProcessExecutionProfile::LinuxAdmittedV1
+            ),
+            Self::ConfinementRequired {
+                plugin_id,
+                profile: None,
+            } => write!(
+                formatter,
+                "plugin `{plugin_id}` is an executable provider without a confining execution \
+                 profile, but this registry requires confinement"
+            ),
         }
     }
 }

@@ -166,6 +166,9 @@ pub enum ExecutionPolicyError {
     PolicyWithoutConfinement(ProcessExecutionProfile),
     /// An admitted path whose meaning depends on the reader's directory.
     RelativePath(String),
+    /// The caller required a confining execution profile, but the written
+    /// policy selects a profile that enforces no confinement.
+    ConfinementRequired(ProcessExecutionProfile),
 }
 
 impl fmt::Display for ExecutionPolicyError {
@@ -195,6 +198,13 @@ impl fmt::Display for ExecutionPolicyError {
                 "admitted path `{path}` is relative, so what it admits would depend on the \
                  reader's working directory rather than on this configuration"
             ),
+            Self::ConfinementRequired(profile) => write!(
+                formatter,
+                "execution profile `{profile}` enforces no confinement, but confined execution \
+                 is required; select `{}` or `{}`",
+                ProcessExecutionProfile::LinuxConfinedV1,
+                ProcessExecutionProfile::LinuxAdmittedV1
+            ),
         }
     }
 }
@@ -206,6 +216,49 @@ impl ExecutionPolicy {
     #[must_use]
     pub fn unenforced_legacy() -> Self {
         Self::default()
+    }
+
+    /// A confining Linux policy starting from
+    /// [`ConfinementBase::LinuxRuntimeDefaults`].
+    #[must_use]
+    pub fn linux_confined_runtime_defaults() -> Self {
+        Self {
+            version: EXECUTION_POLICY_VERSION,
+            profile: ProcessExecutionProfile::LinuxConfinedV1,
+            confinement: Some(ConfinementSelection {
+                base: ConfinementBase::LinuxRuntimeDefaults,
+                ..ConfinementSelection::default()
+            }),
+        }
+    }
+
+    /// The fixed, mandatory admission profile (`linux-admitted-v1`).
+    #[must_use]
+    pub fn linux_admitted() -> Self {
+        Self {
+            version: EXECUTION_POLICY_VERSION,
+            profile: ProcessExecutionProfile::LinuxAdmittedV1,
+            confinement: None,
+        }
+    }
+
+    /// Whether this selection uses a confining execution profile.
+    #[must_use]
+    pub const fn is_confining(&self) -> bool {
+        self.profile.confines()
+    }
+
+    /// Checks the written selection and additionally requires a confining
+    /// execution profile (`linux-confined-v1` or `linux-admitted-v1`).
+    ///
+    /// Fails closed on any non-confining profile (`unenforced-legacy`,
+    /// `linux-rlimit-v1`) rather than silently downgrading.
+    pub fn validate_confined(&self) -> Result<(), ExecutionPolicyError> {
+        self.validate()?;
+        if !self.profile.confines() {
+            return Err(ExecutionPolicyError::ConfinementRequired(self.profile));
+        }
+        Ok(())
     }
 
     /// Checks the written selection without building anything.
@@ -406,5 +459,36 @@ mod tests {
         let default = serde_json::to_string(&ExecutionPolicy::default()).unwrap();
         assert!(!default.contains("confinement"));
         assert!(default.contains("unenforced-legacy"));
+    }
+
+    #[test]
+    fn named_confining_policies_validate_and_require_confinement_refuses_non_confining_profiles() {
+        let confined = ExecutionPolicy::linux_confined_runtime_defaults();
+        assert!(confined.is_confining());
+        assert_eq!(confined.profile, ProcessExecutionProfile::LinuxConfinedV1);
+        assert!(confined.validate().is_ok());
+        assert!(confined.validate_confined().is_ok());
+
+        let admitted = ExecutionPolicy::linux_admitted();
+        assert!(admitted.is_confining());
+        assert_eq!(admitted.profile, ProcessExecutionProfile::LinuxAdmittedV1);
+        assert!(admitted.validate().is_ok());
+        assert!(admitted.validate_confined().is_ok());
+
+        for profile in [
+            ProcessExecutionProfile::UnenforcedLegacy,
+            ProcessExecutionProfile::LinuxRlimitV1,
+        ] {
+            let policy = ExecutionPolicy {
+                profile,
+                ..ExecutionPolicy::default()
+            };
+            assert!(!policy.is_confining());
+            assert!(policy.validate().is_ok());
+            assert_eq!(
+                policy.validate_confined(),
+                Err(ExecutionPolicyError::ConfinementRequired(profile))
+            );
+        }
     }
 }

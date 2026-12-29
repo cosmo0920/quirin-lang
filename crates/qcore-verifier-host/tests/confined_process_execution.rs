@@ -719,6 +719,140 @@ fn the_default_profile_still_confines_nothing() {
     assert!(provider.enforced_limits().unwrap().confinement.is_none());
 }
 
+/// 13. A confinement-requiring registry refuses non-confining executable
+///     providers at registration, runs confined providers with a verified
+///     confinement receipt, and fails closed pre-spawn when a kernel mechanism
+///     is unavailable.
+#[test]
+fn registry_requiring_confinement_enforces_confined_execution_and_fails_closed() {
+    let fixture = Fixture::new("registry-confined");
+    let req = request();
+    fixture.response(&req);
+    fixture.script("/bin/cat response.bin");
+    fixture.install(manifest());
+
+    // Registration refuses non-confining profiles (unenforced-legacy and linux-rlimit-v1).
+    let mut registry = VerifierRegistry::requiring_confinement();
+    assert!(registry.requires_confinement());
+    for profile in [
+        ProcessExecutionProfile::UnenforcedLegacy,
+        ProcessExecutionProfile::LinuxRlimitV1,
+    ] {
+        let provider = ProcessProvider::from_package(fixture.package())
+            .unwrap()
+            .with_execution_profile(profile);
+        let err = registry.register(Arc::new(provider)).unwrap_err();
+        assert_eq!(
+            err,
+            RegistryError::ConfinementRequired {
+                plugin_id: manifest().plugin_id,
+                profile: Some(profile),
+            }
+        );
+    }
+
+    // Default package discovery (unenforced-legacy) is refused before registering anything.
+    let err = registry.discover_packages(&fixture.root).unwrap_err();
+    assert!(
+        err.iter()
+            .any(|e| e.message.contains("enforces no confinement")),
+        "{err:?}"
+    );
+
+    // Discovery with an explicit confining policy registers and runs confined.
+    let discovered = registry
+        .discover_packages_with_policy(
+            &fixture.root,
+            &ExecutionPolicy::linux_confined_runtime_defaults(),
+        )
+        .unwrap();
+    assert_eq!(discovered, 1);
+    let outcome = registry.verify(&req);
+    assert_eq!(outcome.verdict, ProposedVerdict::Unknown);
+    assert!(outcome.diagnostics.is_empty(), "{:?}", outcome.diagnostics);
+
+    // When confinement is unavailable on the host, the provider fails closed
+    // pre-spawn with QP006 and never runs the executable.
+    let unavailable_fixture = Fixture::new("registry-unavailable");
+    unavailable_fixture.response(&req);
+    unavailable_fixture.script("echo ran > ran.marker; /bin/cat response.bin");
+    unavailable_fixture.install(manifest());
+    let unavailable = ExecutionPolicy::linux_confined_runtime_defaults()
+        .apply(ProcessProvider::from_package(unavailable_fixture.package()).unwrap())
+        .unwrap()
+        .with_mechanism_availability(MechanismAvailability {
+            landlock: MechanismProbe::ForcedUnavailable,
+            ..MechanismAvailability::default()
+        });
+    let unavailable = Arc::new(unavailable);
+    let mut strict = VerifierRegistry::requiring_confinement();
+    strict.register(unavailable.clone()).unwrap();
+    let outcome = strict.verify(&req);
+    assert_eq!(outcome.verdict, ProposedVerdict::Unknown);
+    assert!(outcome.certificate.is_none());
+    assert_eq!(outcome.diagnostics[0].code, "QP006");
+    assert!(
+        !unavailable_fixture.ran_marker().exists(),
+        "package must not execute when confinement is unavailable"
+    );
+    let record = unavailable.last_execution().unwrap();
+    assert_eq!(record.outcome, ProcessOutcome::RefusedByProfile);
+    assert!(record.enforced.is_none());
+}
+
+/// 14. Defense in depth: an executable provider that declares a confining
+///     profile at registration but returns an answer without a completed
+///     confinement receipt is refused fail-closed as QP006 / Unknown.
+#[test]
+fn registry_requiring_confinement_refuses_executable_provider_without_confinement_receipt() {
+    struct UnreceiptedExecutableProvider {
+        manifest: PluginManifest,
+    }
+
+    impl VerifierProvider for UnreceiptedExecutableProvider {
+        fn manifest(&self) -> &PluginManifest {
+            &self.manifest
+        }
+
+        fn execution_profile(&self) -> Option<ProcessExecutionProfile> {
+            Some(ProcessExecutionProfile::LinuxConfinedV1)
+        }
+
+        fn verify(
+            &self,
+            request: &VerificationRequest,
+        ) -> Result<VerificationResponse, ProviderFailure> {
+            Ok(VerificationResponse {
+                protocol_version: request.protocol_version,
+                request_id: request.request_id.clone(),
+                plugin_id: request.plugin_id.clone(),
+                verdict: ProposedVerdict::Unknown,
+                diagnostics: vec![],
+                evidence: None,
+            })
+        }
+    }
+
+    let mut registry = VerifierRegistry::requiring_confinement();
+    registry
+        .register(Arc::new(UnreceiptedExecutableProvider {
+            manifest: manifest(),
+        }))
+        .unwrap();
+    let outcome = registry.verify(&request());
+    assert_eq!(outcome.verdict, ProposedVerdict::Unknown);
+    assert!(outcome.certificate.is_none());
+    assert_eq!(outcome.diagnostics.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "QP006");
+    assert!(
+        outcome.diagnostics[0]
+            .message
+            .contains("missing confinement enforcement receipt"),
+        "{}",
+        outcome.diagnostics[0].message
+    );
+}
+
 #[cfg(all(target_arch = "x86_64", target_pointer_width = "64"))]
 #[path = "support/admitted_isolation.rs"]
 mod admitted_isolation;

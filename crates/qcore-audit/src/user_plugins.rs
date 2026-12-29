@@ -65,10 +65,10 @@ use qcore_contract::load_path_manifest::{
 use qcore_schemas::taint::TaintMask;
 use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
 use qcore_verifier_host::{
-    CounterexampleChecker, PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION, PluginAnswer,
-    PluginClaim, ProcessExecutionProfile, ProcessExecutionRecord, ProcessOutcome, ProcessProvider,
-    UserContractWitnessChecker, VerificationRequestV2, VerificationTask, VerifierCapability,
-    VerifierProvider, VerifierRegistry, WitnessChecker,
+    CounterexampleChecker, ExecutionPolicy, PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION,
+    PluginAnswer, PluginClaim, ProcessExecutionProfile, ProcessExecutionRecord, ProcessOutcome,
+    ProcessProvider, UserContractWitnessChecker, VerificationRequestV2, VerificationTask,
+    VerifierCapability, VerifierProvider, VerifierRegistry, WitnessChecker,
 };
 use serde_json::{Value, json};
 
@@ -489,17 +489,19 @@ fn matches_approval(
 
 /// Keep checkpoint evidence stable across runs. A requested policy or a
 /// failed spawn is insufficient to accept an answer.
-fn record_isolation(record: Option<&ProcessExecutionRecord>, answer: &mut PluginAnswer) -> Value {
+fn record_isolation(
+    record: Option<&ProcessExecutionRecord>,
+    required_profile: ProcessExecutionProfile,
+    answer: &mut PluginAnswer,
+) -> Value {
     let limits = record.and_then(|r| r.enforced.as_ref());
     let confinement = limits.and_then(|l| l.confinement.as_ref());
-    let completed = record.is_some_and(|r| {
-        r.outcome == ProcessOutcome::Completed
-            && r.profile == ProcessExecutionProfile::LinuxAdmittedV1
-    });
+    let completed = record
+        .is_some_and(|r| r.outcome == ProcessOutcome::Completed && r.profile == required_profile);
     if answer.proposed.is_some() && (!completed || confinement.is_none()) {
         answer.claim = PluginClaim::Failure {
             code: "QP006".into(),
-            reason: "missing enforcement receipt for admitted checker".into(),
+            reason: format!("missing enforcement receipt for `{required_profile}` checker"),
         };
     }
     json!({
@@ -517,6 +519,21 @@ fn record_isolation(record: Option<&ProcessExecutionRecord>, answer: &mut Plugin
 pub fn run(
     extension: Option<&LoadPathExtension>,
     checkers: PluginCheckers<'_>,
+) -> Option<PluginRun> {
+    run_with_policy(extension, checkers, &ExecutionPolicy::default())
+}
+
+/// Run every checker binding of a user load path once under `policy` for
+/// non-admitted checkers, and mandatory `linux-admitted-v1` isolation for
+/// operator-admitted checkers.
+///
+/// An invalid `policy` or an unavailable confinement mechanism fails closed
+/// (`QP006`, `Unknown`) before spawning any checker process.
+#[must_use]
+pub fn run_with_policy(
+    extension: Option<&LoadPathExtension>,
+    checkers: PluginCheckers<'_>,
+    policy: &ExecutionPolicy,
 ) -> Option<PluginRun> {
     let extension = extension.filter(|extension| !extension.checkers.is_empty())?;
     let mut links = PluginLinks::default();
@@ -560,53 +577,79 @@ pub fn run(
                 )
             }
             Ok(provider) => {
-                let provider = Arc::new(if let Some(pin) = admission {
+                let configured = if let Some(pin) = admission {
                     row["publisher"] = json!(pin.publisher);
-                    provider.with_admitted_isolation()
+                    Ok(provider.with_admitted_isolation())
                 } else {
-                    provider
-                });
-                let manifest = provider.manifest().clone();
-                row["plugin_id"] = json!(manifest.plugin_id);
-                row["package_digest"] = json!(manifest.package_digest);
-                package = json!({
-                    "version": manifest.package_version,
-                    "digest": manifest.package_digest,
-                });
-                row["execution_profile"] = json!(provider.execution_profile().to_string());
-                row["limits"] = json!({
-                    "timeout_ms": manifest.limits.timeout_ms,
-                    "memory_bytes": manifest.limits.memory_bytes,
-                    "output_bytes": manifest.limits.output_bytes,
-                });
-                let replay = AdmittedReplay::new(binding);
-                let checker = checkers.witness.map(|existing| -> &dyn WitnessChecker {
-                    if binding.approved.is_some() {
-                        &replay
-                    } else {
-                        existing
-                    }
-                });
-                let mut registry = VerifierRegistry::default();
-                let mut answer = match registry.register(provider.clone()) {
-                    Ok(()) => registry.verify_plugin_answer(
-                        &checker_request(&manifest.plugin_id, &task),
-                        &task,
-                        checker,
-                        checkers
-                            .counterexample
-                            .map(|checker| checker as &dyn CounterexampleChecker),
-                    ),
-                    Err(error) => unanswered(PluginClaim::Failure {
-                        code: "registry".into(),
-                        reason: error.to_string(),
-                    }),
+                    policy.apply(provider)
                 };
-                if admission.is_some() {
-                    row["isolation"] =
-                        record_isolation(provider.last_execution().as_ref(), &mut answer);
+                match configured {
+                    Err(error) => (
+                        binding.package_spelling.clone(),
+                        unanswered(PluginClaim::Failure {
+                            code: "QP006".into(),
+                            reason: format!("execution policy refused checker: {error}"),
+                        }),
+                    ),
+                    Ok(provider) => {
+                        let provider = Arc::new(provider);
+                        let manifest = provider.manifest().clone();
+                        row["plugin_id"] = json!(manifest.plugin_id);
+                        row["package_digest"] = json!(manifest.package_digest);
+                        package = json!({
+                            "version": manifest.package_version,
+                            "digest": manifest.package_digest,
+                        });
+                        row["execution_profile"] = json!(provider.execution_profile().to_string());
+                        row["limits"] = json!({
+                            "timeout_ms": manifest.limits.timeout_ms,
+                            "memory_bytes": manifest.limits.memory_bytes,
+                            "output_bytes": manifest.limits.output_bytes,
+                        });
+                        let replay = AdmittedReplay::new(binding);
+                        let checker = checkers.witness.map(|existing| -> &dyn WitnessChecker {
+                            if binding.approved.is_some() {
+                                &replay
+                            } else {
+                                existing
+                            }
+                        });
+                        let require_confinement =
+                            admission.is_some() || provider.execution_profile().confines();
+                        let mut registry = if require_confinement {
+                            VerifierRegistry::requiring_confinement()
+                        } else {
+                            VerifierRegistry::default()
+                        };
+                        let mut answer = match registry.register(provider.clone()) {
+                            Ok(()) => registry.verify_plugin_answer(
+                                &checker_request(&manifest.plugin_id, &task),
+                                &task,
+                                checker,
+                                checkers
+                                    .counterexample
+                                    .map(|checker| checker as &dyn CounterexampleChecker),
+                            ),
+                            Err(error) => unanswered(PluginClaim::Failure {
+                                code: "registry".into(),
+                                reason: error.to_string(),
+                            }),
+                        };
+                        if require_confinement {
+                            let required_profile = if admission.is_some() {
+                                ProcessExecutionProfile::LinuxAdmittedV1
+                            } else {
+                                provider.execution_profile()
+                            };
+                            row["isolation"] = record_isolation(
+                                provider.last_execution().as_ref(),
+                                required_profile,
+                                &mut answer,
+                            );
+                        }
+                        (manifest.plugin_id.to_string(), answer)
+                    }
                 }
-                (manifest.plugin_id.to_string(), answer)
             }
         };
         if let Some(held) = &binding.replay {

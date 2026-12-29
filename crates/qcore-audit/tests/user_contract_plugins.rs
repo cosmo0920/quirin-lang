@@ -1430,3 +1430,52 @@ fn isolation_refusal_and_lost_approval_never_run_a_legacy_checker() {
     ext.checkers[0].approved = approved;
     assert_eq!(run(&ext)["verdict"], uncertified_admission());
 }
+
+#[test]
+fn non_admitted_checker_under_confined_policy_records_isolation_and_refuses_invalid_policy() {
+    use qcore_verifier_host::{ExecutionPolicy, ProcessExecutionProfile};
+
+    let tree = Tree::new(true);
+    let ext = load_contract_load_path_manifest(&tree.load_path())
+        .unwrap()
+        .extension
+        .unwrap();
+    let confined = ExecutionPolicy::linux_confined_runtime_defaults();
+    let binding = qcore_audit::user_plugins::run_with_policy(
+        Some(&ext),
+        PluginCheckers::default(),
+        &confined,
+    )
+    .unwrap()
+    .section["bindings"][0]
+        .clone();
+    assert_eq!(binding["execution_profile"], "linux-confined-v1");
+    if cfg!(target_os = "linux") {
+        assert_eq!(binding["isolation"]["outcome"], "completed", "{binding}");
+        assert_eq!(binding["isolation"]["filesystem"], "landlock");
+        assert_eq!(binding["verdict"], "Pending", "{binding}");
+    } else {
+        assert_eq!(
+            binding["isolation"]["outcome"], "refused-by-profile",
+            "{binding}"
+        );
+        assert!(binding["isolation"]["filesystem"].is_null());
+        assert_eq!(binding["code"], "QP006");
+        assert_eq!(binding["verdict"], "Unknown");
+    }
+
+    // A confining profile without an explicit confinement policy fails closed
+    // before spawning any process.
+    let invalid = ExecutionPolicy {
+        profile: ProcessExecutionProfile::LinuxConfinedV1,
+        ..ExecutionPolicy::default()
+    };
+    let refused =
+        qcore_audit::user_plugins::run_with_policy(Some(&ext), PluginCheckers::default(), &invalid)
+            .unwrap()
+            .section["bindings"][0]
+            .clone();
+    assert_eq!(refused["code"], "QP006", "{refused}");
+    assert_eq!(refused["verdict"], "Unknown", "{refused}");
+    assert!(refused.get("isolation").is_none(), "{refused}");
+}
