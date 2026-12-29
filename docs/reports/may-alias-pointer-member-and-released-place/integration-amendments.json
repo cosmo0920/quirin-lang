@@ -2,8 +2,8 @@
  "schema": "quirin-amendments/2",
  "card": "MAY-ALIAS-RELEASED-PLACE",
  "base": "243566b80",
- "measured_tip": "a5fca6c20",
- "increment_paragraph": "**MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE** (2026-12-29; base `243566b80`, discharges two soundness follow-ups of row W01; gateway rule 5f amended; [report](../../reports/may-alias-pointer-member-and-released-place/README.md)). After a release of `q`, a test of a pointer member of its record (`if (p->next)`) was `Safe`, and so was every read of a record after a release of a pointer with no name (`k_free(h->m)`); both are `Unknown`. The reader of Clang's tree relates two names of the body too, and finds released places with the records of their expressions. `QCore.MayAlias` gains both relations. On Fluent Bit `1a9b0d532`: no verdict of the 4,967 functions moves with this fix; 84 rows gain a diagnostic. the audit is recorded in the report. Two soundness gaps and one precision cost are registered.",
+ "measured_tip": "ae16c071c",
+ "increment_paragraph": "**MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE** (2026-12-29; base `243566b80`, discharges two soundness follow-ups of row W01; gateway rule 5f amended; [report](../../reports/may-alias-pointer-member-and-released-place/README.md)). After a release of `q`, a test of a pointer member of its record (`if (p->next)`) was `Safe`, and so was every read of a record after a release of a pointer with no name (`k_free(h->m)`); both are `Unknown`. The reader of Clang's tree relates two names of the body too, and finds released places with the records of their expressions. `QCore.MayAlias` gains both relations. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves with either fix; 84 rows gain a diagnostic from the first and 102 from the second. Two soundness gaps and one precision cost are registered.",
  "status_edits": [],
  "ledger": [
   {
@@ -15,7 +15,7 @@
   {
    "id": "MAY-ALIAS-RELEASED-PLACE",
    "operation": "retire",
-   "why": "DISCHARGED. An argument with no plain name at a released position is a released place with the records of its expression, and every later read of one of them is refused unless provenance discharges it (rule 5f, legacy_source_record_reads.rs, may_alias::source_release_obliges, QCore.MayAlias.a_read_after_a_release_of_a_place_is_refused). Fluent Bit 1a9b0d532: the audit is recorded in the report.",
+   "why": "DISCHARGED. An argument with no plain name at a released position is a released place with the records of its expression, and every later read of one of them is refused unless provenance discharges it (rule 5f, legacy_source_record_reads.rs, may_alias::source_release_obliges, QCore.MayAlias.a_read_after_a_release_of_a_place_is_refused). Fluent Bit 1a9b0d532: no verdict of the 4,967 functions moves with this fix; 102 rows gain a diagnostic.",
    "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md"
   },
   {

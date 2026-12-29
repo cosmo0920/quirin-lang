@@ -83,3 +83,107 @@ lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c	unittest_msgset_mixed_magic
 lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c	unittest_msgset_mixed_success_crc_success	Unknown	gains _RKTP/rko, response_q/rko, rkbuf/rko, rkshare/rko
 lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c	unittest_msgset_unsupported_magic_share_consumer	Unknown	gains _RKTP/rko, response_q/rko, rkbuf/rko, rkshare/rko
 lib/monkey/mk_server/mk_vhost.c	mk_vhost_read	Unsafe	gains line/list
+
+R: rows that differ between T, and T and R
+lib/cmetrics/src/cmetrics.c	cmt_destroy	Unknown	gains cmt->external_metadata/cmt->internal_metadata
+lib/cmetrics/src/cmt_encode_opentelemetry.c	otlp_array_destroy	Unknown	gains array->values[index]/array->values[index]
+lib/cmetrics/src/cmt_encode_opentelemetry.c	otlp_kvlist_destroy	Unknown	gains kvlist->values[index]/kvlist->values[index]
+lib/cmetrics/src/cmt_encode_opentelemetry.c	otlp_kvpair_list_destroy	Unknown	gains pair_list[index]/pair_list[index]
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c	destroy_prometheus_label_list	Unknown	gains label_list[index]/label_list[index]
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c	destroy_prometheus_sample_list	Unknown	gains sample_list[index]/sample_list[index]
+lib/cmetrics/src/cmt_otlp_metadata.c	commit_map_metadata	Unknown	gains legacy/map->metric.otlp_metadata, legacy/map->otlp_metadata, legacy/sample->otlp_metadata, map->metric.otlp_metadata/map->otlp_metadata, sample->otlp_metadata/map->metric.otlp_metadata, sample->otlp_metadata/map->otlp_metadata, sample->otlp_metadata/sample->otlp_metadata
+lib/cmetrics/src/cmt_otlp_metadata.c	restore_native_metadata	Unknown	gains context->internal_metadata/state.staged[family_index].family, context->internal_metadata/state.staged[family_index].points[point_index], state.staged[family_index].family/state.staged[family_index].family, state.staged[family_index].family/state.staged[family_index].points[point_index], state.staged[family_index].points[point_index]/state.staged[family_index].family, state.staged[family_index].points[point_index]/state.staged[family_index].points[point_index]
+lib/ctraces/src/ctr_encode_opentelemetry.c	otlp_array_destroy	Unknown	gains array->values[index]/array->values[index]
+lib/ctraces/src/ctr_encode_opentelemetry.c	otlp_kvlist_destroy	Unknown	gains kvlist->values[index]/kvlist->values[index]
+lib/ctraces/src/ctr_encode_opentelemetry.c	otlp_kvpair_list_destroy	Unknown	gains pair_list[index]/pair_list[index]
+src/flb_input_chunk.c	flb_input_chunk_release_space	Unknown	gains old_input_chunk->task/old_input_chunk->task
+src/flb_input_chunk.c	memrb_input_chunk_release_space	Unknown	gains ic->task/ic->task
+lib/librdkafka-2.15.0/src/cJSON.c	cJSON_Delete	Unknown	gains item->child/item->child, item/item->child
+lib/librdkafka-2.15.0/src/rdkafka.c	rd_kafka_destroy_final	Unknown	gains rk->rk_eos.transactional_id/rk->rk_client_id, rk->rk_eos.transactional_id/rk->rk_group_id, rk->rk_group_id/rk->rk_client_id
+lib/librdkafka-2.15.0/src/rdkafka.c	rd_kafka_group_list_destroy	Unknown	gains gi->members/gi->members, mi/gi->members
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_AclBinding_destroy_array	Unknown	gains acl_bindings[i]/acl_bindings[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_AlterConsumerGroupOffsets_destroy_array	Unknown	gains alter_grpoffsets[i]/alter_grpoffsets[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_ConfigResource_destroy_array	Unknown	gains config[i]/config[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_ConsumerGroupDescription_destroy	Unknown	gains grpdesc->coordinator/grpdesc->error
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_DeleteConsumerGroupOffsets_destroy_array	Unknown	gains del_grpoffsets[i]/del_grpoffsets[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_DeleteGroup_destroy_array	Unknown	gains del_groups[i]/del_groups[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_DeleteTopic_destroy_array	Unknown	gains del_topics[i]/del_topics[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_ListConsumerGroupOffsets_destroy_array	Unknown	gains list_grpoffsets[i]/list_grpoffsets[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_ListOffsets_response_merge	Unknown	gains partial_result_info->topic_partition/result_info->topic_partition, result_info->topic_partition/result_info->topic_partition, rko_fanout/result_info->topic_partition, rko_partial/result_info->topic_partition
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_MemberDescription_destroy	Unknown	gains member->target_assignment->partitions/member->assignment.partitions
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_NewPartitions_destroy_array	Unknown	gains newps[i]/newps[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_NewTopic_destroy_array	Unknown	gains new_topics[i]/new_topics[i]
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_UserScramCredentialAlteration_destroy	Unknown	gains alteration->alteration.upsertion.password/alteration->alteration.upsertion.salt
+lib/librdkafka-2.15.0/src/rdkafka_admin.c	rd_kafka_UserScramCredentialAlteration_destroy_array	Unknown	gains alterations[i]/alterations[i]
+lib/librdkafka-2.15.0/src/rdkafka_assignment.c	rd_kafka_assignment_destroy	Unknown	gains rk->rk_consumer.assignment.pending/rk->rk_consumer.assignment.all, rk->rk_consumer.assignment.queried/rk->rk_consumer.assignment.all, rk->rk_consumer.assignment.queried/rk->rk_consumer.assignment.pending, rk->rk_consumer.assignment.removed/rk->rk_consumer.assignment.all, rk->rk_consumer.assignment.removed/rk->rk_consumer.assignment.pending, rk->rk_consumer.assignment.removed/rk->rk_consumer.assignment.queried
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c	rd_kafka_assignor_destroy	Unknown	gains rkas->rkas_protocol_name/rkas->rkas_protocol_type
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c	rd_kafka_group_member_clear	Unknown	gains rkgm->rkgm_assignment/rkgm->rkgm_owned, rkgm->rkgm_assignment/rkgm->rkgm_subscription, rkgm->rkgm_group_instance_id/rkgm->rkgm_member_id, rkgm->rkgm_member_metadata/rkgm->rkgm_userdata, rkgm->rkgm_rack_id/rkgm->rkgm_group_instance_id, rkgm->rkgm_rack_id/rkgm->rkgm_member_id, rkgm->rkgm_subscription/rkgm->rkgm_owned
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c	ut_assignors	Unknown	gains rkgm->rkgm_assignment/rkgm->rkgm_assignment, rkgm->rkgm_subscription/rkgm->rkgm_assignment
+lib/librdkafka-2.15.0/src/rdkafka_assignor.c	ut_set_owned	Unknown	gains rkgm->rkgm_assignment/rkgm->rkgm_owned
+lib/librdkafka-2.15.0/src/rdkafka_aux.c	rd_kafka_topic_partition_result_destroy_array	Unknown	gains partition_results[i]/partition_results[i]
+lib/librdkafka-2.15.0/src/rdkafka_broker.c	rd_kafka_broker_destroy_final	Unknown	gains rkb/rkb->rkb_ApiVersions
+lib/librdkafka-2.15.0/src/rdkafka_broker.c	rd_kafka_broker_set_api_versions	Unknown	gains apis/rkb->rkb_ApiVersions, rkb/rkb->rkb_ApiVersions
+lib/librdkafka-2.15.0/src/rdkafka_broker.c	rd_kafka_broker_update	Unknown	gains rkb/rd_kafka_op_req(rkb->rkb_ops,rko,-1)
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_consumer_apply_next_subscribe	Unknown	gains rkcg/rkcg->rkcg_next_subscription
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_consumer_handle_next_assignment	Unknown	gains new_target_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_next_target_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_target_assignment, rkcg/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_consumer_incr_unassign_done	Unknown	gains rkcg/rkcg->rkcg_rebalance_incr_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_consumer_reset	Unknown	gains rkcg->rkcg_next_target_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_current_assignment, rkcg/rkcg->rkcg_current_assignment, rkcg/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_consumer_subscribe	Unknown	gains rkcg/rkcg->rkcg_next_subscription
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_destroy_final	Unknown	gains rkcg->rkcg_client_rack/rkcg->rkcg_group_instance_id, rkcg->rkcg_client_rack/rkcg->rkcg_group_remote_assignor, rkcg->rkcg_errored_topics/rkcg->rkcg_current_assignment, rkcg->rkcg_errored_topics/rkcg->rkcg_next_target_assignment, rkcg->rkcg_errored_topics/rkcg->rkcg_target_assignment, rkcg->rkcg_group_remote_assignor/rkcg->rkcg_group_instance_id, rkcg->rkcg_next_target_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_current_assignment, rkcg/rkcg->rkcg_client_rack, rkcg/rkcg->rkcg_current_assignment, rkcg/rkcg->rkcg_errored_topics, rkcg/rkcg->rkcg_group_instance_id, rkcg/rkcg->rkcg_group_remote_assignor, rkcg/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_group_assignment_modify	Unknown	gains rkcg->rkcg_group_assignment/rkcg->rkcg_group_assignment, rkcg/rkcg->rkcg_group_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_group_assignment_set	Unknown	gains partitions/rkcg->rkcg_group_assignment, rkcg->rkcg_group_assignment/rkcg->rkcg_group_assignment, rkcg/rkcg->rkcg_group_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_group_leader_reset	Unknown	gains rkcg/rkcg->rkcg_group_leader.members
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_handle_ConsumerGroupHeartbeat	Unknown	gains assigned_topic_partitions/rkcg->rkcg_next_target_assignment, rkb/rkcg->rkcg_current_assignment, rkb/rkcg->rkcg_next_target_assignment, rkb/rkcg->rkcg_target_assignment, rkcg->rkcg_current_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_current_assignment/rkcg->rkcg_next_target_assignment, rkcg->rkcg_current_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_next_target_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_current_assignment, rkcg/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_handle_ShareGroupHeartbeat	Unknown	gains assigned_topic_partitions/rkcg->rkcg_next_target_assignment, rkb/rkcg->rkcg_current_assignment, rkb/rkcg->rkcg_next_target_assignment, rkb/rkcg->rkcg_target_assignment, rkcg->rkcg_current_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_current_assignment/rkcg->rkcg_next_target_assignment, rkcg->rkcg_current_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_next_target_assignment, rkcg->rkcg_next_target_assignment/rkcg->rkcg_target_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_current_assignment, rkcg->rkcg_target_assignment/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_current_assignment, rkcg/rkcg->rkcg_next_target_assignment, rkcg/rkcg->rkcg_target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_handle_assign_op	Unknown	gains rkcg->rkcg_rebalance_incr_assignment/rko->rko_u.assign.partitions, rkcg/rkcg->rkcg_rebalance_incr_assignment, rkcg/rko->rko_u.assign.partitions, rko->rko_u.assign.partitions/rkcg->rkcg_rebalance_incr_assignment, rko->rko_u.assign.partitions/rko->rko_u.assign.partitions, rko/rkcg->rkcg_rebalance_incr_assignment, rko/rko->rko_u.assign.partitions
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_incr_unassign_done	Unknown	gains rkcg/rkcg->rkcg_rebalance_incr_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_set_member_id	Unknown	gains rkcg/rkcg->rkcg_member_id
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cgrp_subscription_set	Unknown	gains rkcg->rkcg_next_subscription/rkcg->rkcg_subscription, rkcg->rkcg_next_subscription/rkcg->rkcg_subscription_topics, rkcg->rkcg_subscription/rkcg->rkcg_subscription, rkcg->rkcg_subscription/rkcg->rkcg_subscription_topics, rkcg->rkcg_subscription_topics/rkcg->rkcg_subscription, rkcg/rkcg->rkcg_next_subscription, rkcg/rkcg->rkcg_subscription, rkcg/rkcg->rkcg_subscription_regex, rkcg/rkcg->rkcg_subscription_topics
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_cooperative_protocol_adjust_assignment	Unknown	gains pmi->member->rkgm_assignment/rkgm->rkgm_assignment, rkcg/rkgm->rkgm_assignment, rkgm->rkgm_assignment/rkgm->rkgm_assignment
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_propagate_consumer_topic_errors	Unknown	gains rkcg/rkcg->rkcg_errored_topics
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c	rd_kafka_share_topic_err_propagate	Unknown	gains rkcg/rkcg->rkcg_errored_topics
+lib/librdkafka-2.15.0/src/rdkafka_conf.c	rd_kafka_conf_set_default_topic_conf	Unknown	gains tconf/conf->topic_conf
+lib/librdkafka-2.15.0/src/rdkafka_fetcher.c	rd_kafka_share_acknowledge_reply_handle	Unknown	gains rkb/NodeEndpoints.NodeEndpoints
+lib/librdkafka-2.15.0/src/rdkafka_fetcher.c	rd_kafkap_Fetch_reply_tags_destroy	Unknown	gains reply_tags->Topics[i].Partitions/reply_tags->Topics[i].Partitions
+lib/librdkafka-2.15.0/src/rdkafka_mock.c	rd_kafka_mock_commit_offset	Unknown	gains group/coff->metadata, metadata/coff->metadata
+lib/librdkafka-2.15.0/src/rdkafka_mock.c	rd_kafka_mock_request_destroy_array	Unknown	gains mrequests[i]/mrequests[i]
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c	rd_kafka_mock_cgrp_classic_member_assignment_set	Unknown	gains Metadata/member->assignment
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c	rd_kafka_mock_cgrp_classic_protos_destroy	Unknown	gains protos[i].metadata/protos[i].metadata, protos[i].name/protos[i].name
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c	rd_kafka_mock_cgrp_consumer_member_current_assignment_set	Unknown	gains current_assignment/member->current_assignment
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c	rd_kafka_mock_cgrp_consumer_member_destroy	Unknown	gains member->current_assignment/member->target_assignment, member->returned_assignment/member->current_assignment, member->returned_assignment/member->target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c	rd_kafka_mock_cgrp_consumer_member_returned_assignment_set	Unknown	gains returned_assignment/member->returned_assignment
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c	rd_kafka_mock_cgrp_consumer_member_target_assignment_set	Unknown	gains member->target_assignment/member->target_assignment, rktparlist/member->target_assignment
+lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c	rd_kafka_mock_handle_ShareFetch	Unknown	gains forgotten_partitions/session->partitions, requested_partitions/session->partitions, session->partitions/session->partitions
+lib/librdkafka-2.15.0/src/rdkafka_mock_sharegrp.c	rd_kafka_mock_sharegroup_assignment_recalculate	Unknown	gains member->assignment/member->assignment
+lib/librdkafka-2.15.0/src/rdkafka_mock_sharegrp.c	rd_kafka_mock_sharegroup_target_assignment_set	Unknown	gains member->assignment/member->assignment, partitions/member->assignment
+lib/librdkafka-2.15.0/src/rdkafka_offset.c	rd_kafka_offset_file_close	Unknown	gains rktp/rktp->rktp_offset_fp
+lib/librdkafka-2.15.0/src/rdkafka_op.c	rd_kafka_op_destroy	Unknown	gains _RKTP/rko->rko_u.assign.partitions, _RKTP/rko->rko_u.leaders.partitions, _RKTP/rko->rko_u.offset_commit.partitions, _RKTP/rko->rko_u.offset_fetch.partitions, _RKTP/rko->rko_u.rebalance.partitions, _RKTP/rko->rko_u.share_commit_sync_fanout.results, _RKTP/rko->rko_u.share_commit_sync_fanout_reply.results, _RKTP/rko->rko_u.subscribe.topics, _RKTP/rko->rko_u.txn.offsets, rko/rko->rko_error, rko/rko->rko_u.assign.partitions, rko/rko->rko_u.leaders.partitions, rko/rko->rko_u.offset_commit.partitions, rko/rko->rko_u.offset_fetch.partitions, rko/rko->rko_u.rebalance.partitions, rko/rko->rko_u.share_commit_sync_fanout.results, rko/rko->rko_u.share_commit_sync_fanout_reply.results, rko/rko->rko_u.subscribe.topics, rko/rko->rko_u.txn.offsets
+lib/librdkafka-2.15.0/src/rdkafka_partition.c	rd_kafka_topic_partition_list_destroy	Unknown	gains rktparlist->elems/&rktparlist->elems[i]
+lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c	rd_kafka_range_assignor_unittest	Unknown	gains ALL_RACKS[i]/ALL_RACKS[i]
+lib/librdkafka-2.15.0/src/rdkafka_request.c	rd_kafka_handle_OffsetFetch	Unknown	gains rktpar/topic_id
+lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c	rd_kafka_oidc_assertion_parse_template_file	Unknown	gains template_json/*header
+lib/librdkafka-2.15.0/src/rdkafka_ssl.c	rd_kafka_ssl_set_certs	Unknown	gains cert_names/ossl_check_X509_NAME_sk_type(cert_names), ctx/ossl_check_X509_NAME_sk_type(cert_names), ossl_check_X509_NAME_sk_type(cert_names)/ossl_check_X509_NAME_sk_type(cert_names), pkey/ossl_check_X509_NAME_sk_type(cert_names), rk->rk_conf.ssl.engine/ossl_check_X509_NAME_sk_type(cert_names), rk/ossl_check_X509_NAME_sk_type(cert_names), x509/ossl_check_X509_NAME_sk_type(cert_names)
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	assignToMembers	Unknown	gains partitions/rkgm->rkgm_assignment, rkgm->rkgm_assignment/rkgm->rkgm_assignment
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	rd_kafka_sticky_assignor_on_assignment_cb	Unknown	gains partitions/state->prev_assignment
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	rd_kafka_sticky_assignor_unittest	Unknown	gains ALL_RACKS[i]/ALL_RACKS[i]
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	setupRackAwareAssignment0	Unknown	gains members[i].rkgm_owned/members[i].rkgm_owned, owned_tp_list[i]/members[i].rkgm_owned
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_populate_member_owned_partitions_generation	Unknown	gains rkgm->rkgm_owned/rkgm->rkgm_owned
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testLargeAssignmentWithMultipleConsumersLeaving	Unknown	gains members[i].rkgm_subscription/members[i].rkgm_subscription, subscription/members[i].rkgm_subscription
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testMoveExistingAssignments	Unknown	gains assignments[i]/assignments[i]
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testMoveExistingAssignments_j	Unknown	gains assignments[i]/assignments[i]
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testNewSubscription	Unknown	gains members[0].rkgm_subscription/members[i].rkgm_subscription, members[i].rkgm_subscription/members[i].rkgm_subscription
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testRackAwareAssignmentWithNonEqualSubscription	Unknown	gains owned[i]/owned[i]
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testRackAwareAssignmentWithUniformSubscription	Unknown	gains owned[i]/owned[i]
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testReassignmentAfterOneConsumerAdded	Unknown	gains members[i-1].rkgm_subscription/members[i-1].rkgm_subscription
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testReassignmentAfterOneConsumerLeaves	Unknown	gains members[i-1].rkgm_subscription/members[i-1].rkgm_subscription, subscription/members[i-1].rkgm_subscription
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testSameSubscriptions	Unknown	gains members[i-1].rkgm_subscription/members[i-1].rkgm_subscription, subscription/members[i-1].rkgm_subscription
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testStickiness	Unknown	gains members[0].rkgm_assignment/members[0].rkgm_assignment, members[1].rkgm_assignment/members[0].rkgm_assignment, members[1].rkgm_assignment/members[1].rkgm_assignment, members[2].rkgm_assignment/members[0].rkgm_assignment, members[2].rkgm_assignment/members[1].rkgm_assignment, members[2].rkgm_assignment/members[2].rkgm_assignment
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c	ut_testStickiness_j	Unknown	gains assignments[i]/assignments[i]
+lib/librdkafka-2.15.0/src/rdkafka_subscription.c	rd_kafka_share_subscribe	Unknown	gains rkshare/rd_kafka_op_req(rkcg->rkcg_ops,rko,-1)
+lib/librdkafka-2.15.0/src/rdkafka_telemetry_encode.c	free_metrics	Unknown	gains data_points[i]/data_points[i], metrics[i]/metrics[i]
+lib/librdkafka-2.15.0/src/rdkafka_telemetry_encode.c	free_resource_attributes	Unknown	gains resource_attributes_key_values[i]/resource_attributes_key_values[i]
+lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c	rd_kafka_txns_term	Unknown	gains rk->rk_eos.txn_coord/rk->rk_eos.txn_curr_api.error, rk->rk_eos.txn_curr_coord/rk->rk_eos.txn_curr_api.error
+lib/librdkafka-2.15.0/src/rdunittest.c	ut_tq_test	Unknown	gains (e)->link.tqe_prev/tqh[qi], (tqh[0])->tqh_last/tqh[qi], (tqh[qi])->tqh_last/tqh[qi], tqh[0]/tqh[qi], tqh[qi]/tqh[qi]
+lib/monkey/mk_server/mk_plugin.c	mk_plugin_exit_all	Unknown	gains plugin->network/plugin->network
+lib/monkey/mk_server/monkey.c	mk_exit_all	Unknown	gains server->lib_evl_start/server->lib_evl
+lib/monkey/mk_server/monkey.c	mk_server_create	Unknown	gains server->lib_evl_start/server->lib_evl

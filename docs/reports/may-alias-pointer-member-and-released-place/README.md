@@ -47,12 +47,13 @@ whose tree is not read.
 ## 3. Fluent Bit
 
 Full opt-in audit of Fluent Bit `1a9b0d532`, 187 units, one binary for each step.
-R was measured on top of T, as the commits are stacked.
+T is `b233d9f64`; T and R is `ae16c071c`, whose sources are the final ones.
 
 | | Functions | Safe | Unknown | Pending | Unsafe (provisional) |
 |---|---:|---:|---:|---:|---:|
 | base `243566b80` | 4,967 | 1,222 | 3,672 | 51 | 22 |
 | T | 4,967 | 1,222 | 3,672 | 51 | 22 |
+| T and R | 4,967 | 1,222 | 3,672 | 51 | 22 |
 
 The base is a new run. The totals recorded at `6db2669db` were 3,671 `Unknown` and
 23 `Unsafe`; the difference is not of this card.
@@ -64,17 +65,34 @@ Monkey's `mk_vhost_read`, which was a provisional `Unsafe` before. Many pairs jo
 handle with an op (`rk/rko`): their typedefs are read as an unread record, which is
 `MAY-ALIAS-REPEATED-TYPEDEF-UNREAD`.
 
-The audit of R was queued when this revision was written.
+**R moves no verdict either.** 102 `Unknown` rows gain diagnostics and none loses
+one: 86 of librdkafka, eight of CMetrics, three of CTraces, three of Monkey and two
+of Fluent Bit's own sources. Five of them gained one from T too, so 181 rows differ
+from the base. In 37 rows every new pair is a place with itself: a loop that
+destroys the elements of an array (`label_list[index]/label_list[index]`). That is
+correct C where the elements are distinct, which only a caller can promise. The
+others are mostly destructors that release several members of one type, and setters
+that replace a member (`rkcg/rkcg->rkcg_member_id`). The pairs were read from the
+audit; the flagged lines were not all read in the C, and no use of a released object
+is claimed.
+
+CPU time was 6,473 s (base), 4,198 s (T) and 4,219 s (T and R); wall time 3,003 s,
+1,665 s and 1,695 s. The base shared the
+host with another audit and builds, so it is no measure of the two fixes. R costs
+0.5 % over T, which is within the noise of such runs. The audits were run one at a
+time, but for ten minutes of the base run, when an earlier build of T was
+running too; that run was stopped and is not used.
 
 ## 4. Movements in the tests
 
 - `tests/pointer_member_test_alias.rs` (new): 313 locked cases.
 - `tests/released_place_alias.rs` (new): 180 locked cases.
 - Six cases join the never-Safe corpus.
-- T: `untracked_null_test`, `linked-child-released`, stays `Unknown` and names one
-  more pair.
-- R: `borrow_residuals_boundary`, `a_bound_read_of_a_released_child`, stays
-  `Unknown` and names one more pair.
+- T: four earlier `Unknown` cases stay `Unknown` and name one more pair: two in
+  `fq70_uncast_later_lowerings`, one each in `untracked_null_test` and
+  `typedef_alias_actual`.
+- R: three do so: two in `indirect_access_sole_residuals_r3`, one in
+  `borrow_residuals_boundary`.
 - R: in `sr5_soundness`, a destructor that releases `n->next` and then `n` has no
   summary any more, because `n` may be its own `next`. Its caller moves from `Safe`
   to `Unknown`, and the caller that released `n->next` first moves from `Unsafe` to
@@ -123,3 +141,7 @@ is tested and not proved.
 > MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE); a release of a
 > `void *` and one inside a callee of the unit are not (MAY-ALIAS-VOID-RELEASE,
 > MAY-ALIAS-RELEASED-IN-CALLEE).
+
+## 7. Gate and files
+
+The gate is recorded with the last commit of this card.
