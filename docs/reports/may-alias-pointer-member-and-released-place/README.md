@@ -144,4 +144,25 @@ is tested and not proved.
 
 ## 7. Gate and files
 
-The gate is recorded with the last commit of this card.
+Scoped gate `scripts/gate_scope.py --base 243566b80` on `3bb6bf2a3`, all eight
+steps with exit 0:
+
+| Step | Result |
+|---|---|
+| submodules, fmt, clippy | passed |
+| Lean | 4 modules, 3 audits |
+| Python | 939 tests |
+| Rust suite | 13,213 passed, 0 failed, 28 ignored, in 899 units |
+| `reevaluation_probe`, `reevaluation_followup` | passed |
+
+A first run on `09ad89df9` failed in three verdict locks, the diagnostics-only ones
+of section 4; they were read and accepted, and the gate was run again in full.
+Besides the gate: Clippy of `qcore-c-gateway` for the host and for
+`x86_64-pc-windows-msvc`, and all 776 Lean audits (4.35.0). A build of every Lean
+module from nothing passed the 16 GiB limit in `QCore.ExecutionCoverage`, which this
+card does not touch; its build output was taken from another worktree with the same
+source and toolchain.
+
+Files likely to conflict: `docs/agents/rules/5f.md` and the generated
+`docs/agents/gateway.md`, `tests/fixtures/adversarial_never_safe.json`,
+`legacy_transfer.rs`, `proof/AuditRecordAccessObligation.lean` and the report index.
