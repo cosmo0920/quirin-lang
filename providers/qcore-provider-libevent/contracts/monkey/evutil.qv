@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY: POSIX / non-Windows libevent
+// socket utility resource-custody contracts, where `evutil_socket_t` is `int`
+// (`i32`) in `lib/monkey/mk_core/deps/libevent/include/event2/util.h`.
+// Windows (`_WIN32`, where `evutil_socket_t` is `intptr_t` / `isize`) keeps
+// its `[[quant #platform Windows]]` overrides in `monkey/win32_evutil.qv`.
+//
+// - `evutil_closesocket(evutil_socket_t sock)`: calls `close(sock)` on POSIX,
+//   releasing a valid socket descriptor.
+// - `evutil_make_socket_nonblocking(evutil_socket_t sock)`: calls
+//   `fcntl(sock, F_GETFL/F_SETFL, ... | O_NONBLOCK)`, borrowing `sock`.
+// - `evutil_socket_geterror(evutil_socket_t sock)`: borrows `sock` and returns
+//   the platform socket error (expanded to `errno` on POSIX).
+
+extern fn evutil_closesocket(sock: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sock, valid);
+    ensures normal resource_kind(sock, descriptor);
+    ensures normal resource_return_none();
+};
+
+extern fn evutil_make_socket_nonblocking(sock: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sock);
+    ensures normal resource_return_none();
+};
+
+extern fn evutil_socket_geterror(sock: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sock);
+    ensures normal resource_return_none();
+};

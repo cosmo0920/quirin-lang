@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY: ISO C / POSIX `<wchar.h>`
+// wide-character string helpers (`revision flexible`, trusted assumptions about
+// the C library, trust boundary 28).
+//
+// Read from `/usr/include/wchar.h` on SysV LP64 Linux (`wchar_t` = `int` =
+// `i32`). Windows (LLP64, where `wchar_t` = `unsigned short` = `u16`) keeps its
+// `[[quant #platform Windows]]` overrides in `libc/win32/win32_handles.qv`.
+//
+// - `wcslen`, `wcscmp`, `wcsncmp`, `wcscspn`: read-only queries returning a
+//   scalar (`resource_return_none()`).
+// - `wcschr`, `wcsrchr`, `wcspbrk`: read-only searches returning a non-owning
+//   interior pointer into `s` or NULL (`resource_return_interior(s, nullable)`).
+
+extern fn wcslen(s: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn wcscmp(s1: ptr<const, u8>, s2: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_borrowed(s2);
+    ensures normal resource_return_none();
+};
+
+extern fn wcsncmp(s1: ptr<const, u8>, s2: ptr<const, u8>, n: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_borrowed(s2);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+extern fn wcscspn(s: ptr<const, u8>, reject: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(reject);
+    ensures normal resource_return_none();
+};
+
+extern fn wcschr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+extern fn wcsrchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+extern fn wcspbrk(s: ptr<const, u8>, accept: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(accept);
+    ensures normal resource_return_interior(s, nullable);
+};

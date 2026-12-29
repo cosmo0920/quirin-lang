@@ -452,6 +452,57 @@
       "premises": {},
       "sha256": "ad2203f6bcee7e208ea65fa0fbb86ff66a97ec282ad19d844c4ef2849d1d1063"
     },
+    "monkey/evutil.qv": {
+      "clause_count": 10,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "evutil_closesocket",
+          "resource_mode": {
+            "parameter_kinds": {
+              "0": "descriptor"
+            },
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "evutil_make_socket_nonblocking",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "evutil_socket_geterror",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a7c24adf09a3dd34e9dd37d6c959bda017c30ba4887a11568c08f768e2ff5345"
+    },
     "monkey/intrusive_list.qv": {
       "clause_count": 100,
       "declaration_count": 7,
@@ -3696,6 +3747,7 @@
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
     "monkey/event_loop.qv",
+    "monkey/evutil.qv",
     "monkey/intrusive_list.qv",
     "monkey/logging.qv",
     "monkey/memory.qv",

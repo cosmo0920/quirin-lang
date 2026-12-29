@@ -181,6 +181,18 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY: POSIX `<netinet/in.h>`
+// `extern uint16_t ntohs (uint16_t __netshort) __THROW __attribute__ ((__const__));`
+// Pure scalar byte-order transform (same custody as `htons`). Windows keeps
+// its `[[quant #platform Windows]]` override in `libc/win32/winsock2.qv`.
+extern fn ntohs(netshort: u16) -> u16
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(netshort);
+    ensures normal resource_return_none();
+};
+
 // glibc `<bits/byteswap.h>` byte-order swap helpers expanded by `be16toh`,
 // `be32toh`, `be64toh`, `htons`, `htonl`, `ntohs`, and `ntohl` under
 // `__OPTIMIZE__`: one scalar in, one scalar out, pure value transform with
@@ -511,6 +523,25 @@ contract {
     ensures normal resource_borrowed(src);
     ensures normal resource_borrowed(dst);
     ensures normal resource_return_none();
+};
+
+// Card POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY: POSIX `<arpa/inet.h>`
+// `extern const char *inet_ntop (int __af, const void *__restrict __cp,
+//                                char *__restrict __buf, socklen_t __len) __THROW;`
+// `socklen_t` is `unsigned int` (`u32`) on POSIX/Linux (vs `size_t`/`usize` in
+// Winsock2 `<ws2tcpip.h>`, overridden by `libc/win32/winsock2.qv`). Formats
+// `*src` into caller buffer `dst` and returns `dst` on success or NULL on error:
+// every parameter is `resource_borrowed`, and the result is a non-owning exact
+// alias of `dst` (`resource_return_alias(dst, nullable)`).
+extern fn inet_ntop(af: i32, src: ptr<const, u8>, dst: ptr<mut, u8>, size: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(af);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_alias(dst, nullable);
 };
 
 // ## Address lookup: `getaddrinfo` and `freeaddrinfo`

@@ -113,6 +113,7 @@
         "monkey/descriptor_observation.qv",
         "monkey/event_loop.qv",
         "monkey/event_payload.qv",
+        "monkey/evutil.qv",
         "monkey/intrusive_list.qv",
         "monkey/logging.qv",
         "monkey/memory.qv",
@@ -200,6 +201,7 @@
       ],
       "resource_view": [
         "monkey/event_loop.qv",
+        "monkey/evutil.qv",
         "monkey/intrusive_list.qv",
         "monkey/logging.qv",
         "monkey/memory.qv",
@@ -1725,6 +1727,7 @@
         "libc/threads.qv",
         "libc/time.qv",
         "libc/unistd.qv",
+        "libc/wchar.qv",
         "libc/win32/win32_handles.qv",
         "libc/win32/winsock2.qv",
         "libc/zero_filled.qv"
@@ -1752,6 +1755,7 @@
         "libc/threads.qv",
         "libc/time.qv",
         "libc/unistd.qv",
+        "libc/wchar.qv",
         "libc/win32/win32_handles.qv",
         "libc/win32/winsock2.qv"
       ],
