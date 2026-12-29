@@ -97,28 +97,44 @@ impl RecordMemberTable {
         field: &str,
         subscript_count: usize,
     ) -> MemberDeclClass {
-        let Some(mut ty) = owner_type else {
-            return MemberDeclClass::UnknownType;
-        };
-        for _ in 0..8 {
-            if let Some(fields) = self.records.get(ty)
-                && let Some(&kind) = fields.get(field)
-            {
-                return match kind {
-                    MemberDeclKind::Array { dims } if subscript_count < dims => {
-                        MemberDeclClass::DecayingArray
-                    }
-                    MemberDeclKind::Array { .. } | MemberDeclKind::NonArray => {
-                        MemberDeclClass::NonArray
-                    }
-                };
-            }
-            match self.aliases.get(ty) {
-                Some(next) if next != ty => ty = next.as_str(),
-                _ => break,
+        if let Some(mut ty) = owner_type {
+            for _ in 0..8 {
+                if let Some(fields) = self.records.get(ty)
+                    && let Some(&kind) = fields.get(field)
+                {
+                    return match kind {
+                        MemberDeclKind::Array { dims } if subscript_count < dims => {
+                            MemberDeclClass::DecayingArray
+                        }
+                        MemberDeclKind::Array { .. } | MemberDeclKind::NonArray => {
+                            MemberDeclClass::NonArray
+                        }
+                    };
+                }
+                match self.aliases.get(ty) {
+                    Some(next) if next != ty => ty = next.as_str(),
+                    _ => break,
+                }
             }
         }
-        MemberDeclClass::UnknownType
+        // Chained member fallback (e.g. `r->stream->user_data` where `owner_type`
+        // is `r`'s struct, not `stream`'s): if at least one record in the TU
+        // declares `field` and EVERY declaration of `field` is non-array (or
+        // fully subscripted), classify as `NonArray`; otherwise fail closed.
+        let mut saw_decl = false;
+        for fields in self.records.values() {
+            if let Some(&kind) = fields.get(field) {
+                saw_decl = true;
+                if matches!(kind, MemberDeclKind::Array { dims } if subscript_count < dims) {
+                    return MemberDeclClass::UnknownType;
+                }
+            }
+        }
+        if saw_decl {
+            MemberDeclClass::NonArray
+        } else {
+            MemberDeclClass::UnknownType
+        }
     }
 }
 
