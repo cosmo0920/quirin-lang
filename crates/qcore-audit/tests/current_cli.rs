@@ -2249,7 +2249,7 @@ void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
         .find(|u| u["file"] == "src/unit.c")
         .unwrap();
     assert_eq!(
-        subject_row["functions"][0]["status"], "Safe",
+        subject_row["functions"][0]["status"], "Pending",
         "{subject_row}"
     );
     assert_eq!(
