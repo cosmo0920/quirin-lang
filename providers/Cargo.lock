@@ -439,6 +439,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-parallel-provider-luajit"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-libc",
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
 name = "quirin-parallel-provider-nghttp2"
 version = "0.1.0"
 dependencies = [

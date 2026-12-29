@@ -301,6 +301,9 @@ pub fn disciplines_from_contracts(
                 ParallelClause::ThreadConfined { .. } => {
                     list.push(ParallelDiscipline::ThreadConfined);
                 }
+                ParallelClause::SingleThreaded => {
+                    list.push(ParallelDiscipline::SingleThreaded);
+                }
                 _ => {}
             }
         }
@@ -352,7 +355,7 @@ fn extract_param_types(tokens: &[Token]) -> BTreeMap<String, String> {
             "(" => depth += 1,
             ")" => depth = depth.saturating_sub(1),
             "," if depth == 0 => {
-                if let Some((name, ty)) = parse_decl_var_type(&current) {
+                if let Some((name, ty)) = parse_param_var_type(&current) {
                     out.insert(name, ty);
                 }
                 current.clear();
@@ -364,10 +367,73 @@ fn extract_param_types(tokens: &[Token]) -> BTreeMap<String, String> {
             }
         }
     }
-    if let Some((name, ty)) = parse_decl_var_type(&current) {
+    if let Some((name, ty)) = parse_param_var_type(&current) {
         out.insert(name, ty);
     }
     out
+}
+
+/// Returns `true` when `tok` is a C type qualifier, storage-class specifier, or
+/// built-in scalar type keyword rather than a user-defined typedef name.
+fn is_c_scalar_or_qualifier(tok: &str) -> bool {
+    matches!(
+        tok,
+        "const"
+            | "volatile"
+            | "restrict"
+            | "__restrict"
+            | "__restrict__"
+            | "register"
+            | "static"
+            | "extern"
+            | "inline"
+            | "struct"
+            | "union"
+            | "enum"
+            | "void"
+            | "char"
+            | "short"
+            | "int"
+            | "long"
+            | "float"
+            | "double"
+            | "signed"
+            | "unsigned"
+            | "_Bool"
+            | "bool"
+            | "size_t"
+            | "ssize_t"
+            | "int8_t"
+            | "uint8_t"
+            | "int16_t"
+            | "uint16_t"
+            | "int32_t"
+            | "uint32_t"
+            | "int64_t"
+            | "uint64_t"
+            | "intptr_t"
+            | "uintptr_t"
+            | "ptrdiff_t"
+            | "off_t"
+            | "time_t"
+    )
+}
+
+/// Parse a function parameter declaration (including non-pointer typedef
+/// structs/handles such as `msgpack_object o` or `stream_handle_t st`) into
+/// `(param_name, type_key)`.
+fn parse_param_var_type(slice: &[&str]) -> Option<(String, String)> {
+    if let Some(pair) = parse_decl_var_type(slice) {
+        return Some(pair);
+    }
+    let name = last_ident(slice)?;
+    let name_pos = slice.iter().rposition(|&s| s == name)?;
+    let prefix = &slice[..name_pos];
+    let ty = prefix
+        .iter()
+        .copied()
+        .find(|&s| is_ident(s) && !is_c_scalar_or_qualifier(s))?;
+    Some((name.to_owned(), ty.to_owned()))
 }
 
 /// Parse a simple C declaration prefix (e.g. `struct reload_ctx *reload`,
@@ -5238,6 +5304,142 @@ void launch(void *arg) {
             ParallelVerdict::Unsafe,
             "distinct static_mutex constants must remain Unsafe: {:?}",
             unsafe_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn typedef_value_and_handle_helper_params_disjoint_from_shared_context_are_safe_and_shared_stays_unknown()
+     {
+        let contracts = qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let safe_src = r#"
+struct worker_ctx {
+    int id;
+};
+
+static int inspect_value_and_stream(value_obj_t obj, stream_handle_t st) {
+    if (obj.via.flag) {
+        return ((stream_state_t *)st->state)->status;
+    }
+    return obj.via.map.size;
+}
+
+static void *worker(void *arg) {
+    struct worker_ctx *ctx = arg;
+    value_obj_t local_obj;
+    stream_handle_t local_st;
+    int r = inspect_value_and_stream(local_obj, local_st);
+    return ctx;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, arg);
+    pthread_create(&t2, 0, worker, arg);
+}
+"#;
+        let safe_report = analyze_c_units_parallel(
+            &[("typedef_disjoint.c".into(), safe_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "helper chaining on typedef params disjoint from shared worker context must be Safe: {:?}",
+            safe_report.diagnostics
+        );
+
+        let shared_src = r#"
+static int inspect_shared(shared_ctx_t ctx) {
+    return ctx.inner.flag;
+}
+
+static void *worker(void *arg) {
+    shared_ctx_t *ctx = arg;
+    int r = inspect_shared(*ctx);
+    return ctx;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, arg);
+    pthread_create(&t2, 0, worker, arg);
+}
+"#;
+        let unknown_report = analyze_c_units_parallel(
+            &[("typedef_shared.c".into(), shared_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            unknown_report.verdict,
+            ParallelVerdict::Unknown,
+            "helper chaining on a typedef param matching the shared worker context type must stay Unknown: {:?}",
+            unknown_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn single_threaded_helper_contract_exempts_unread_base_while_uncontracted_stays_unknown() {
+        let mut contracts =
+            qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let extra =
+            qcore_contract::parallel_contract::load_parallel_contracts(&BTreeMap::from([(
+                "single_threaded_helper.qv".to_owned(),
+                r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn vm_helper_confined(vm: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+"#
+                .to_owned(),
+            )]))
+            .unwrap();
+        contracts.extend(extra).unwrap();
+
+        let src = r#"
+static int vm_helper_confined(void *vm) {
+    return ((vm_state_t *)vm)->inner.flag;
+}
+
+static void *worker(void *arg) {
+    int r = vm_helper_confined(arg);
+    return arg;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, arg);
+    pthread_create(&t2, 0, worker, arg);
+}
+"#;
+        let safe_report =
+            analyze_c_units_parallel(&[("vm_confined.c".into(), src.into())], &contracts);
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "single_threaded contracted helper must not report multi-worker unread-base Unknown: {:?}",
+            safe_report.diagnostics
+        );
+
+        let uncontracted_src = src.replace("vm_helper_confined", "vm_helper_uncontracted");
+        let unknown_report = analyze_c_units_parallel(
+            &[("vm_uncontracted.c".into(), uncontracted_src)],
+            &contracts,
+        );
+        assert_eq!(
+            unknown_report.verdict,
+            ParallelVerdict::Unknown,
+            "uncontracted helper with unread-base access must remain Unknown: {:?}",
+            unknown_report.diagnostics
         );
     }
 }

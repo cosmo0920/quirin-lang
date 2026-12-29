@@ -116,6 +116,9 @@ pub const BUILTIN_WAMR_PARALLEL_QV: &str = include_str!(
 pub const BUILTIN_SQLITE_PARALLEL_QV: &str = include_str!(
     "../../../providers/quirin-parallel-provider-sqlite/contracts/sqlite/sqlite_parallel.qv"
 );
+pub const BUILTIN_LUAJIT_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-luajit/contracts/luajit/luajit_parallel.qv"
+);
 
 /// One parsed, parameter-validated `quant #parallel` clause.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -1310,6 +1313,12 @@ const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
         crate_name: "quirin-parallel-provider-sqlite",
         logical_path: "providers/quirin-parallel-provider-sqlite/contracts/sqlite/sqlite_parallel.qv",
         source: BUILTIN_SQLITE_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "luajit",
+        crate_name: "quirin-parallel-provider-luajit",
+        logical_path: "providers/quirin-parallel-provider-luajit/contracts/luajit/luajit_parallel.qv",
+        source: BUILTIN_LUAJIT_PARALLEL_QV,
     },
 ];
 

@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// LuaJIT VM parallel-race contracts (`c.parallel.race.v1`).
+// Quarantined in `quirin-parallel-provider-luajit` (built on
+// `quirin-parallel-provider-plugin`).
+//
+// Every `lua_State *` VM instance is strictly single-threaded / thread-confined
+// (LuaJIT C API does not permit concurrent unsynchronized calls on the same
+// `lua_State *`) and is not async-signal-safe.
+
+extern fn lua_getallocf(L: ptr<mut, u8>, ud: ptr<mut, ptr<mut, u8>>) -> fnptr
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn lua_setallocf(L: ptr<mut, u8>, f: fnptr, ud: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn lua_getinfo(L: ptr<mut, u8>, what: ptr<const, u8>, ar: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn lua_rawseti(L: ptr<mut, u8>, idx: i32, n: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn luaC_linkupval(L: ptr<mut, u8>, uv: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn luaD_poscall(L: ptr<mut, u8>, firstResult: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn luaD_precall(L: ptr<mut, u8>, func: ptr<mut, u8>, nresults: i32) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn luaV_concat(L: ptr<mut, u8>, total: i32, last: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn luaV_tostring(L: ptr<mut, u8>, obj: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn newkey(L: ptr<mut, u8>, t: ptr<mut, u8>, key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn addinfo(L: ptr<mut, u8>, msg: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};
+
+extern fn adjust_varargs(L: ptr<mut, u8>, p: ptr<mut, u8>, actual: i32) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        thread_confined #L;
+        single_threaded;
+        async_signal_unsafe;
+    };
+};

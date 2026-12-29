@@ -349,3 +349,58 @@ contract {
         descriptor_flagged_worker flb_input_plugin, flags, FLB_INPUT_THREADED, cb_collect;
     };
 };
+
+// Monkey TLS server lifecycle (`lib/monkey/tls/tls_openssl.c`):
+// `mk_tls_init` runs once on server startup before workers spawn; `mk_tls_exit`
+// runs once at shutdown after workers stop; `mk_tls_thread_init` runs per
+// worker thread under `server_context->mutex`.
+extern fn mk_tls_init(server: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn mk_tls_exit(server: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn mk_tls_thread_init(server: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+// `in_gpu_metrics` NVML dynamic symbol table lifecycle
+// (`plugins/in_gpu_metrics/nvml_gpu.c`): populated once on plugin init and
+// cleared once on shutdown outside collector threads.
+extern fn nvml_gpu_initialize(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn nvml_reset_api_symbols() -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn nvml_gpu_shutdown(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};

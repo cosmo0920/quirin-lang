@@ -230,6 +230,8 @@ pub enum ParallelDiscipline {
     Immutable { field: String },
     /// `quant #parallel thread_confined #ARG;`
     ThreadConfined,
+    /// `quant #parallel single_threaded;`
+    SingleThreaded,
 }
 
 /// One registered POSIX signal handler (`signal(SIG, handler)` / `sigaction`).
@@ -1074,8 +1076,12 @@ pub fn check_parallel_program(
                         .owner_types
                         .iter()
                         .any(|ty| shared_types.contains(ty));
+                let is_single_threaded_helper = disciplines
+                    .get(func)
+                    .is_some_and(|ds| ds.contains(&ParallelDiscipline::SingleThreaded));
+                let helper_concurrent = several && !is_single_threaded_helper;
                 UnreadPosition::Helper {
-                    checked: several && reaches_context
+                    checked: helper_concurrent && reaches_context
                         || active.iter().any(|discipline| {
                             matches!(discipline,
                                 ParallelDiscipline::GuardedBy { field, .. }
