@@ -1614,19 +1614,39 @@ mod tests {
         enum conf16_at conf16_where(void) { return CONF16_AT; }\n";
 
     /// Card CONF-16, negative controls: a unit the gateway refuses for its
-    /// `__builtin_LINE` (rule 11ab), and one whose command the gateway does
+    /// `__builtin_COLUMN` (rule 11ab), and one whose command the gateway does
     /// not read (`-std=c89`), whose own `-E -P` text names the builtin, yield
     /// no member facts and no record graph: the unit is unread.
     #[test]
     fn a_fallback_text_naming_a_source_location_builtin_is_not_read() {
-        for standard in ["c11", "c89"] {
-            let (root, entry) = fallback_unit(&format!("line-{standard}"), LINE_UNIT, standard);
-            let why = read_facts(&entry).expect_err("a fallback text with __builtin_LINE is read");
+        let column = LINE_UNIT.replace("__builtin_LINE", "__builtin_COLUMN");
+        for (name, unit, standard) in [
+            ("line", LINE_UNIT, "c89"),
+            ("column", column.as_str(), "c89"),
+            ("column", column.as_str(), "c11"),
+        ] {
+            let (root, entry) = fallback_unit(&format!("{name}-{standard}"), unit, standard);
+            let why = read_facts(&entry).expect_err("a fallback text with the builtin is read");
             assert!(why.contains("card CONF-16"), "{why}");
             let graph = read_unit_text(&entry, qcore_c_gateway::outer_record_graph::read_unit);
             assert!(graph.is_err(), "the record graph read a refused text");
             let _ = fs::remove_dir_all(root);
         }
+    }
+
+    /// Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: the gateway admits
+    /// `__builtin_LINE` on its own route through a line-marked copy, so the
+    /// unit is read there; its enumerator gets no value from this reader.
+    #[test]
+    fn a_unit_the_gateway_marks_for_builtin_line_is_read_without_its_value() {
+        let (root, entry) = fallback_unit("line-c11", LINE_UNIT, "c11");
+        let facts = read_facts(&entry).expect("the gateway admits the marked copy");
+        assert!(
+            !facts.typed_constants.contains_key("CONF16_AT"),
+            "{:?}",
+            facts.typed_constants
+        );
+        let _ = fs::remove_dir_all(root);
     }
 
     /// Card CONF-16, positive controls: the same unit with a literal
