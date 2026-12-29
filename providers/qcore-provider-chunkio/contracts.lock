@@ -2239,8 +2239,8 @@
     {
       "function": "cio_file_open",
       "module": "chunkio/cio_file.qv",
-      "contract_sha256": "513e0b522f6f178000125df3c8516c338e80c666f0b41b008d398b8e1b749a7d",
-      "pinned_at": "2026-12-27T23:54:48Z",
+      "contract_sha256": "e395a7ced7114370f9254dbaa396d1c13f0c8534dbe8704bb1835437beabcaee",
+      "pinned_at": "2026-12-29T00:15:49Z",
       "identities": [
         {
           "reviewed_at": [
