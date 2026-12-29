@@ -173,6 +173,13 @@ const ADMITTED: &[(&str, &str)] = &[
         "acquired-after",
         "int subject(struct S *o) { struct S *r = o->next; struct S *t; int x; q_observe(o); if (!r) return 0; t = q_alloc(); x = r->a; q_free(t); return x; }",
     ),
+    // Card CG10-UNTRACKED-ALIAS-RETURN: returning a null-tested untracked
+    // alias under rule 77a's conditions (nothing tracked, nothing refused,
+    // no owned-return custody contract) escapes nothing.
+    (
+        "return-of-the-alias",
+        "struct S * subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; return r; }",
+    ),
 ];
 
 /// `(id, body)`: the test does not dominate the access, so the alias is
@@ -295,11 +302,6 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "consume-of-the-alias",
         "r",
         "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_consume(r); return 1; }",
-    ),
-    (
-        "return-of-the-alias",
-        "r",
-        "struct S * subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; return r; }",
     ),
 ];
 

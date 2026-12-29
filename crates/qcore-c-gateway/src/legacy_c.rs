@@ -4425,6 +4425,27 @@ fn analyze_defined_function_unscoped(
         None => build_function_cfg(tokens, function, derivation.environment())?,
     };
     let double_releases = member_release::callee_double_releases(&cfg);
+    // Card CG10-UNTRACKED-ALIAS-RETURN: even if entry validation falls back to
+    // the contract-free analysis, a function whose contract in force claims an
+    // owned-return custody result must keep refusing an untracked-alias return.
+    let owned_return_contract = derivation
+        .entry_contract(function)
+        .is_some_and(transfer::has_owned_return_contract)
+        || derivation
+            .environment()
+            .retaining_contract(function)
+            .is_some_and(|declared| transfer::has_owned_return_contract(&declared.contract));
+    let analyze_fallback = |cfg: LegacyCfg| {
+        if owned_return_contract {
+            let entry = EntryCustody {
+                owned_return_contract: true,
+                ..EntryCustody::default()
+            };
+            analyze_cfg_with_entry(cfg, &entry).0
+        } else {
+            analyze_cfg(cfg)
+        }
+    };
     let mut summary = match derivation.entry_contract(function) {
         Some(contract) => match function_parameters(tokens, function) {
             Some(parameters) => {
@@ -4456,7 +4477,7 @@ fn analyze_defined_function_unscoped(
                     Some(entry_cfg) => {
                         let Some(entry) = EntryCustody::build(&entry_cfg, &parameters, contract)
                         else {
-                            return analyze_cfg(fallback.unwrap_or(entry_cfg));
+                            return analyze_fallback(fallback.unwrap_or(entry_cfg));
                         };
                         let (candidate, observations) = analyze_cfg_with_entry(entry_cfg, &entry);
                         if crate::legacy_summary::observations_match_contract(
@@ -4507,30 +4528,32 @@ fn analyze_defined_function_unscoped(
                                 );
                                 premised
                             } else {
-                                analyze_cfg(fallback.unwrap_or(candidate.cfg))
+                                analyze_fallback(fallback.unwrap_or(candidate.cfg))
                             }
                         } else {
-                            analyze_cfg(fallback.unwrap_or(candidate.cfg))
+                            analyze_fallback(fallback.unwrap_or(candidate.cfg))
                         }
                     }
-                    None => analyze_cfg(fallback.expect("derived CFG retains ordinary fallback")),
+                    None => {
+                        analyze_fallback(fallback.expect("derived CFG retains ordinary fallback"))
+                    }
                 })()
             }
-            None => analyze_cfg(cfg),
+            None => analyze_fallback(cfg),
         },
         // Card DETACH-RESULT-WRAPPER-COMPOSITION (rule 33): a validated
         // selection frame is decided under its selection entry; a run that
         // does not validate falls back to the contract-free analysis.
         None if derivation.self_init_frame(function) => {
             self_link_init::row(tokens, function, derivation.environment(), cfg.clone())
-                .unwrap_or_else(|| analyze_cfg(cfg))
+                .unwrap_or_else(|| analyze_fallback(cfg))
         }
         None if let Some(frame) = derivation.selection(function) => {
             match function_parameters(tokens, function)
                 .and_then(|parameters| selection_route::row(cfg.clone(), &parameters, frame))
             {
                 Some(summary) => summary,
-                None => analyze_cfg(cfg),
+                None => analyze_fallback(cfg),
             }
         }
         // Card CALLEE-RETENTION-CLASS1 (rule 12s(2)): a function whose own
@@ -4560,7 +4583,7 @@ fn analyze_defined_function_unscoped(
                     },
                 )
             })
-            .unwrap_or_else(|| analyze_cfg(cfg)),
+            .unwrap_or_else(|| analyze_fallback(cfg)),
     };
     if let Some((inferred, declared)) = derivation.conflict(function) {
         let line = find_function_body(tokens, function).map_or(0, |(_, line)| line);

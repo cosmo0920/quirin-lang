@@ -32,5 +32,12 @@ import QCore.Vectors.UntrackedNullTestVectors
 #print axioms QCore.UntrackedNullTest.a_join_with_an_untested_path_may_be_null
 #print axioms QCore.UntrackedNullTest.a_join_with_the_null_edge_may_be_null
 #print axioms QCore.UntrackedNullTest.a_rebound_name_may_be_null
+#print axioms QCore.UntrackedNullTest.the_return_is_decided_exactly_under_its_premises
+#print axioms QCore.UntrackedNullTest.an_owned_return_contract_refuses_untracked_return
+#print axioms QCore.UntrackedNullTest.a_tracking_path_refuses_untracked_return
+#print axioms QCore.UntrackedNullTest.a_refused_path_refuses_untracked_return
+#print axioms QCore.UntrackedNullTest.a_decided_return_escapes_nothing
+#print axioms QCore.UntrackedNullTest.a_refused_return_keeps_the_old_report
+#print axioms QCore.UntrackedNullTest.a_decided_return_still_refuses_release
 
 #print axioms QCore.Vectors.UntrackedNullTestVectors.decision_vectors_hold

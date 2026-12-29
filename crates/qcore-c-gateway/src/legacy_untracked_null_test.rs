@@ -27,12 +27,14 @@ use serde_json::json;
 use super::{AbstractState, LegacyCfg, LegacyInstruction, Parser};
 use crate::bound_untracked::rooted_at;
 use crate::typed_access_path::{parity_enabled, record_row};
-use crate::untracked_null_test::{Decision, Facts, decide};
+use crate::untracked_null_test::{
+    Decision, Facts, ReturnDecision, ReturnFacts, decide, decide_return,
+};
 
 impl Parser<'_> {
-    /// The automatic pointer locals a null test of `cfg` names that rule 11d
-    /// calls eligible roots (one automatic declaration of pointer type, no
-    /// foreign reference, no `&`); a formal is never one.
+    /// The automatic pointer locals a null test or `return` of `cfg` names
+    /// that rule 11d calls eligible roots (one automatic declaration of
+    /// pointer type, no foreign reference, no `&`); a formal is never one.
     pub(super) fn null_tested_locals(
         &self,
         cfg: &LegacyCfg,
@@ -42,7 +44,8 @@ impl Parser<'_> {
             .nodes
             .iter()
             .filter_map(|node| match &node.instruction {
-                LegacyInstruction::BranchOnNull { source, .. } => Some(source),
+                LegacyInstruction::BranchOnNull { source, .. }
+                | LegacyInstruction::EscapeIfOwned { source } => Some(source),
                 _ => None,
             })
             .filter(|name| !scalars.contains(*name) && !self.formal_parameters.contains(*name))
@@ -96,6 +99,21 @@ fn facts(state: &AbstractState, name: &str, eligible: &BTreeSet<String>) -> Fact
 /// Whether a null test of `name` entered in `state` is decided under rule 77a.
 pub(super) fn decides(state: &AbstractState, name: &str, eligible: &BTreeSet<String>) -> bool {
     decide(facts(state, name, eligible)) == Decision::Decided
+}
+
+/// Card **CG10-UNTRACKED-ALIAS-RETURN**: whether `return name;` entered in
+/// `state` escapes nothing under rule 77a's conditions when the function does
+/// not have an owned-return custody contract.
+pub(super) fn return_decides(
+    state: &AbstractState,
+    name: &str,
+    eligible: &BTreeSet<String>,
+    owned_return_contract: bool,
+) -> bool {
+    decide_return(ReturnFacts {
+        base: facts(state, name, eligible),
+        owned_return_contract,
+    }) == ReturnDecision::Decided
 }
 
 /// Parity only: one row per settled null test of an unknown binding, with the

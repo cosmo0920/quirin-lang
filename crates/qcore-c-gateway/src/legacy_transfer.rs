@@ -1600,6 +1600,18 @@ impl AbstractState {
     }
 }
 
+/// Card **CG10-UNTRACKED-ALIAS-RETURN**: whether a function contract's result
+/// mode claims an owned-return custody obligation.
+pub(crate) fn has_owned_return_contract(contract: &ResourceFunctionContract) -> bool {
+    matches!(
+        contract.result,
+        ResourceReturnMode::Owned { .. }
+            | ResourceReturnMode::Removed { .. }
+            | ResourceReturnMode::Reallocated { .. }
+            | ResourceReturnMode::ArenaOrOwned { .. }
+    )
+}
+
 /// Custody the caller hands to a function's formal parameters, derived from the
 /// contract in force for that function.
 ///
@@ -1623,6 +1635,11 @@ pub(crate) struct EntryCustody {
     /// possibly-null place only when its own contract says the caller has to
     /// null-check the result; otherwise the escape reports an unresolved alias.
     pub(crate) result_nullable: bool,
+    /// Card **CG10-UNTRACKED-ALIAS-RETURN**: whether the contract in force
+    /// claims an owned-return custody result (`Owned`, `Removed`,
+    /// `Reallocated`, or `ArenaOrOwned`). Returning an untracked alias under
+    /// rule 77a's conditions is refused whenever this is set.
+    pub(crate) owned_return_contract: bool,
     /// Card **W43-RESULT-ALIAS-RETURNED**: the *name-only* sites of the
     /// borrowed formals a derived result may be derived from, keyed by site to
     /// the formal's position.
@@ -1701,6 +1718,7 @@ impl EntryCustody {
                 // runtime nullness of `arena_param`; fail closed.
                 ResourceReturnMode::ArenaOrOwned { .. } => return None,
             },
+            owned_return_contract: has_owned_return_contract(contract),
             derived_bases: BTreeMap::new(),
             site_kinds: BTreeMap::new(),
             selection: None,
@@ -2695,6 +2713,9 @@ pub(super) struct TransferContext<'a> {
     pub(super) sanctioned: BTreeSet<&'a str>,
     /// Whether the contract's result mode obliges callers to null-check.
     pub(super) result_nullable: bool,
+    /// Card **CG10-UNTRACKED-ALIAS-RETURN**: whether the function's contract in
+    /// force claims an owned-return custody result.
+    pub(super) owned_return_contract: bool,
     /// Card **NULLABLE-LAZY-CONSTRUCTOR-IN-LOOP** (rule 74d): the formals the
     /// entry's contract names ([`EntryCustody::parameter_names`]); empty for
     /// the contract-free run. A returned formal keeps the identity refusal the
@@ -2951,6 +2972,7 @@ fn analyze_cfg_with_entry_collected(
             .unwrap_or_default(),
         sanctioned: entry_custody.sanctioned_places(),
         result_nullable: entry_custody.result_nullable,
+        owned_return_contract: entry_custody.owned_return_contract,
         formal_names: entry_custody
             .parameter_names
             .iter()
@@ -6274,6 +6296,17 @@ pub(super) fn transfer_base(
                 &context.traversal.borrowed_path,
             ) => {}
         // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+        // Card CG10-UNTRACKED-ALIAS-RETURN: returning an eligible automatic
+        // pointer local under rule 77a's conditions (target-free, no rooted
+        // place, no reaching path refused, nothing tracked) when the function
+        // does not have an owned-return custody contract escapes nothing.
+        LegacyInstruction::EscapeIfOwned { source }
+            if super::untracked_null_test_route::return_decides(
+                &state,
+                source,
+                &context.traversal.null_tested,
+                context.owned_return_contract,
+            ) => {}
         // QCore.ConstScalarCursor: returning an unbound read-only `const` scalar
         // byte-pointer cursor escapes no owned resource.
         LegacyInstruction::EscapeIfOwned { source }

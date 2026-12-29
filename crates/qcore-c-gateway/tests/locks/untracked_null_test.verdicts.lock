@@ -275,13 +275,11 @@
     "return-of-the-alias": {
       "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
       "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
-      "diagnostics": [
-        "UnknownAlias { variable: \"r\" }"
-      ],
+      "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
+      "rule_citation": "CG10-UNTRACKED-ALIAS-RETURN",
       "source_sha256": "fadf8c6046e7cc46ec6a7e8ddac84a31dd74435c9b46751656ec1fb8360b76dd",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "scalar-store": {
       "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",

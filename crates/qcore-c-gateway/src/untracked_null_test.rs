@@ -117,6 +117,45 @@ pub(crate) fn decide(facts: Facts) -> Decision {
     }
 }
 
+/// Card **CG10-UNTRACKED-ALIAS-RETURN**: the facts of the state entering
+/// `return name;` (`EscapeIfOwned`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ReturnFacts {
+    /// Rule 77a's five state facts for the local entering the `return`.
+    pub(crate) base: Facts,
+    /// Whether the function's contract in force claims an owned-return custody
+    /// result (`Owned`, `Removed`, `Reallocated`, or `ArenaOrOwned`).
+    pub(crate) owned_return_contract: bool,
+}
+
+/// Card **CG10-UNTRACKED-ALIAS-RETURN**: the decision for `return name;`,
+/// naming the first premise that fails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReturnDecision {
+    /// The return escapes nothing: no identity refusal, no unmodelled mark.
+    Decided,
+    /// One of rule 77a's five premises failed.
+    Base(Decision),
+    /// The function has an owned-return custody contract: an untracked alias
+    /// cannot satisfy an owned-return obligation.
+    OwnedReturnContract,
+}
+
+/// `QCore.UntrackedNullTest.decideReturn`.
+#[must_use]
+pub(crate) fn decide_return(facts: ReturnFacts) -> ReturnDecision {
+    match decide(facts.base) {
+        Decision::Decided => {
+            if facts.owned_return_contract {
+                ReturnDecision::OwnedReturnContract
+            } else {
+                ReturnDecision::Decided
+            }
+        }
+        refusal => ReturnDecision::Base(refusal),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +185,41 @@ mod tests {
                 row["id"]
             );
         }
+    }
+
+    /// Exhaustive check of all 64 combinations of `ReturnFacts`: decided
+    /// exactly when all five rule 77a premises hold and the function has no
+    /// owned-return custody contract.
+    #[test]
+    fn return_decision_holds_exhaustively() {
+        let mut decided_count = 0usize;
+        for bits in 0u8..64 {
+            let base = Facts {
+                eligible: (bits & 1) != 0,
+                target_free: (bits & 2) != 0,
+                rooted: (bits & 4) != 0,
+                path_refused: (bits & 8) != 0,
+                tracks: (bits & 16) != 0,
+            };
+            let owned_return_contract = (bits & 32) != 0;
+            let answer = decide_return(ReturnFacts {
+                base,
+                owned_return_contract,
+            });
+            let expected_decided = base.eligible
+                && base.target_free
+                && !base.rooted
+                && !base.path_refused
+                && !base.tracks
+                && !owned_return_contract;
+            assert_eq!(answer == ReturnDecision::Decided, expected_decided);
+            if expected_decided {
+                decided_count += 1;
+            }
+            if owned_return_contract && decide(base) == Decision::Decided {
+                assert_eq!(answer, ReturnDecision::OwnedReturnContract);
+            }
+        }
+        assert_eq!(decided_count, 1);
     }
 }

@@ -226,4 +226,87 @@ theorem a_rebound_name_may_be_null (st : State) (x : Nat) :
       = some true := by
   simp [QCore.BorrowedPathLocal.setBinding, loaded]
 
+/-! ## Returning an untracked alias (card CG10-UNTRACKED-ALIAS-RETURN) -/
+
+/-- `untracked_null_test::ReturnFacts`. -/
+structure ReturnFacts where
+  base : Facts
+  ownedReturnContract : Bool
+  deriving DecidableEq, Repr
+
+/-- `untracked_null_test::ReturnDecision`. -/
+inductive ReturnDecision where
+  | decided
+  | base (d : Decision)
+  | ownedReturnContract
+  deriving DecidableEq, Repr
+
+/-- `untracked_null_test::decide_return`. -/
+def decideReturn (f : ReturnFacts) : ReturnDecision :=
+  match decide f.base with
+  | .decided =>
+      if f.ownedReturnContract then .ownedReturnContract else .decided
+  | d => .base d
+
+theorem the_return_is_decided_exactly_under_its_premises (f : ReturnFacts) :
+    decideReturn f = .decided ↔
+      f.base.eligible = true ∧ f.base.targetFree = true ∧ f.base.rooted = false ∧
+        f.base.pathRefused = false ∧ f.base.tracks = false ∧
+        f.ownedReturnContract = false := by
+  rcases f with ⟨⟨e, t, r, p, k⟩, o⟩
+  cases e <;> cases t <;> cases r <;> cases p <;> cases k <;> cases o <;>
+    simp [decideReturn, decide]
+
+theorem an_owned_return_contract_refuses_untracked_return (f : ReturnFacts)
+    (h : f.ownedReturnContract = true) : decideReturn f ≠ .decided := by
+  simp [the_return_is_decided_exactly_under_its_premises, h]
+
+theorem a_tracking_path_refuses_untracked_return (f : ReturnFacts)
+    (h : f.base.tracks = true) : decideReturn f ≠ .decided := by
+  simp [the_return_is_decided_exactly_under_its_premises, h]
+
+theorem a_refused_path_refuses_untracked_return (f : ReturnFacts)
+    (h : f.base.pathRefused = true) : decideReturn f ≠ .decided := by
+  simp [the_return_is_decided_exactly_under_its_premises, h]
+
+/-- The return arm of CG10-UNTRACKED-ALIAS-RETURN: rule 77's return, admitted
+by `decideReturn`. -/
+def returned (f : ReturnFacts) (st : State) (x : Nat) : List Nat × Bool :=
+  QCore.BorrowedPathLocal.returned (decideReturn f == .decided) st x
+
+theorem a_decided_return_escapes_nothing (f : ReturnFacts) (st : State) (x : Nat)
+    (hd : decideReturn f = .decided) (hf : f.base.targetFree = targetFreeIn st x) :
+    returned f st x = ([], false) ∧ QCore.BorrowedPathLocal.escapes st x = [] := by
+  have ht := ((the_return_is_decided_exactly_under_its_premises f).mp hd).2.1
+  rw [hf] at ht
+  unfold targetFreeIn at ht
+  cases hb : st.bindings x with
+  | none => simp [hb] at ht
+  | some b =>
+      simp only [hb, Bool.and_eq_true] at ht
+      unfold returned
+      rw [hd]
+      exact ⟨QCore.BorrowedPathLocal.returning_an_untracked_local_escapes_nothing st x b hb ht.1,
+        QCore.BorrowedPathLocal.the_old_return_escaped_nothing_either st x b hb ht.1⟩
+
+theorem a_refused_return_keeps_the_old_report (f : ReturnFacts) (st : State) (x : Nat)
+    (b : Binding) (hd : decideReturn f ≠ .decided) (hb : st.bindings x = some b) :
+    returned f st x = (b.targets, b.unknown) := by
+  have hfalse : (decideReturn f == ReturnDecision.decided) = false := by simp [hd]
+  unfold returned QCore.BorrowedPathLocal.returned
+  rw [hfalse, hb]
+  simp
+
+theorem a_decided_return_still_refuses_release (f : ReturnFacts) (st : State) (x : Nat)
+    (hd : decideReturn f = .decided) (hf : f.base.targetFree = targetFreeIn st x) :
+    QCore.BorrowedPathLocal.release st x = .refused := by
+  have ht := ((the_return_is_decided_exactly_under_its_premises f).mp hd).2.1
+  rw [hf] at ht
+  unfold targetFreeIn at ht
+  cases hb : st.bindings x with
+  | none => simp [hb] at ht
+  | some b =>
+      simp only [hb, Bool.and_eq_true] at ht
+      exact QCore.BorrowedPathLocal.a_release_of_an_untracked_local_still_refuses st x b hb ht.1
+
 end QCore.UntrackedNullTest
