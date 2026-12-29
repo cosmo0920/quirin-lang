@@ -411,11 +411,13 @@ fn marked_copy_renders_multi_file_and_same_line_occurrences() {
             byte_offset: occ_a,
             line: 1,
             presumed: "src/a.h".to_owned(),
+            presumed_line: 1,
         },
         PresumedOccurrence {
             byte_offset: occ_b,
             line: 2,
             presumed: "src/b.h".to_owned(),
+            presumed_line: 2,
         },
     ];
     let probed = format!("{multi_line}int added;\n");
@@ -447,11 +449,13 @@ fn marked_copy_renders_multi_file_and_same_line_occurrences() {
                 byte_offset: first,
                 line: 1,
                 presumed: "inc/one.h".to_owned(),
+                presumed_line: 1,
             },
             PresumedOccurrence {
                 byte_offset: second,
                 line: 1,
                 presumed: "inc/two.h".to_owned(),
+                presumed_line: 1,
             },
         ],
     )
@@ -462,6 +466,38 @@ fn marked_copy_renders_multi_file_and_same_line_occurrences() {
          const char *x(void) { return __builtin_FILE(); } const char *y(void) { return \n\
          #line 1 \"inc/two.h\"\n\
          __builtin_FILE(); }\n"
+    );
+
+    // Same file with non-contiguous presumed lines (e.g., blank lines dropped
+    // by `-E -P`) emits a `#line` directive at each line jump.
+    let line_jump = "int a = __builtin_LINE();\nint b = __builtin_LINE();\n";
+    let first_line = line_jump.find("__builtin_LINE()").unwrap();
+    let second_line = line_jump.rfind("__builtin_LINE()").unwrap();
+    let line_jump_rendered = render_marked_text(
+        line_jump,
+        line_jump.len(),
+        &[
+            PresumedOccurrence {
+                byte_offset: first_line,
+                line: 1,
+                presumed: "src/unit.c".to_owned(),
+                presumed_line: 4,
+            },
+            PresumedOccurrence {
+                byte_offset: second_line,
+                line: 2,
+                presumed: "src/unit.c".to_owned(),
+                presumed_line: 10,
+            },
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        line_jump_rendered,
+        "#line 4 \"src/unit.c\"\n\
+         int a = __builtin_LINE();\n\
+         #line 10 \"src/unit.c\"\n\
+         int b = __builtin_LINE();\n"
     );
 }
 
@@ -492,11 +528,13 @@ fn marked_copy_refuses_unpresentable_spellings_and_probes_naming_builtin() {
                     byte_offset: occ_a,
                     line: 1,
                     presumed: "src/a.h".to_owned(),
+                    presumed_line: 1,
                 },
                 PresumedOccurrence {
                     byte_offset: occ_b,
                     line: 2,
                     presumed: bad.to_owned(),
+                    presumed_line: 2,
                 },
             ],
         )
@@ -515,10 +553,27 @@ fn marked_copy_refuses_unpresentable_spellings_and_probes_naming_builtin() {
                 byte_offset: pragma_occ,
                 line: 1,
                 presumed: "src/a.h".to_owned(),
+                presumed_line: 1,
             }],
         )
         .unwrap_err()
         .contains("#pragma")
+    );
+
+    // Presumed line 0 is refused fail-closed.
+    assert!(
+        render_marked_text(
+            text,
+            text.len(),
+            &[PresumedOccurrence {
+                byte_offset: occ_a,
+                line: 1,
+                presumed: "src/a.h".to_owned(),
+                presumed_line: 0,
+            }],
+        )
+        .unwrap_err()
+        .contains("invalid")
     );
 
     // Admission record binds marked copy and refuses appended probe naming the builtin.
@@ -528,11 +583,13 @@ fn marked_copy_refuses_unpresentable_spellings_and_probes_naming_builtin() {
             byte_offset: occ_a,
             line: 1,
             presumed: "src/a.h".to_owned(),
+            presumed_line: 1,
         },
         PresumedOccurrence {
             byte_offset: occ_b,
             line: 2,
             presumed: "src/b.h".to_owned(),
+            presumed_line: 2,
         },
     ];
     record(
@@ -553,6 +610,12 @@ fn marked_copy_refuses_unpresentable_spellings_and_probes_naming_builtin() {
     let probe_naming = format!("{text}const char *c(void) {{ return __builtin_FILE(); }}\n");
     assert!(
         admitted(&input, &probe_naming)
+            .unwrap_err()
+            .contains("appended")
+    );
+    let probe_naming_line = format!("{text}unsigned d(void) {{ return __builtin_LINE(); }}\n");
+    assert!(
+        admitted(&input, &probe_naming_line)
             .unwrap_err()
             .contains("appended")
     );

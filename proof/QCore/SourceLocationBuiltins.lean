@@ -142,7 +142,11 @@ inductive Decision where
 structure Facts where
   input : InputClass
   occurs : Bool
-  lineColumnOccurs : Bool
+  /-- Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: an occurrence is
+  `__builtin_LINE`. -/
+  lineOccurs : Bool
+  /-- Card `CONF-11`: an occurrence is `__builtin_COLUMN`. -/
+  columnOccurs : Bool
   forgedMarker : Bool
   streamsPair : Bool
   allPresumedMain : Bool
@@ -156,8 +160,9 @@ structure Facts where
   onePresumedFile : Bool
   /-- The copy transport can present the text as that file. -/
   copyTransportable : Bool
-  /-- Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: every occurrence is
-  attributed to a presentable presumed file and can be placed in a
+  /-- Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES` and
+  `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: every occurrence is attributed to
+  a presentable presumed file and non-zero presumed line and can be placed in a
   `#line`-marked copy. -/
   allPresumedTransportable : Bool
   deriving DecidableEq, Repr
@@ -169,11 +174,15 @@ def admission (f : Facts) : Decision :=
     match f.input with
     | .historicalStdin => .historicalExemption
     | .anonymousText =>
-      if f.lineColumnOccurs then .refusedLineColumnCoordinates else .refusedAnonymousText
+      if f.columnOccurs || f.lineOccurs then .refusedLineColumnCoordinates
+      else .refusedAnonymousText
     | .declaredFile =>
-      if f.lineColumnOccurs then .refusedLineColumnCoordinates
+      if f.columnOccurs then .refusedLineColumnCoordinates
       else if f.forgedMarker then .refusedForgedMarker
       else if !f.streamsPair then .refusedUnpairedStreams
+      else if f.lineOccurs then
+        if f.allPresumedTransportable then .answeredByMarkedCopy
+        else .refusedLineColumnCoordinates
       else if !f.allPresumedMain then
         if f.onePresumedFile && f.copyTransportable then .answeredByCopy
         else if f.allPresumedTransportable then .answeredByMarkedCopy
@@ -214,7 +223,8 @@ def declaredFacts (spelled : Path) (occurrences : List Occurrence)
     (fileNameOnly portable transportable allTransportable : Bool) : Facts where
   input := .declaredFile
   occurs := !occurrences.isEmpty
-  lineColumnOccurs := false
+  lineOccurs := false
+  columnOccurs := false
   forgedMarker := false
   streamsPair := true
   allPresumedMain := occurrences.all (fun o => o.presumed == spelled)
@@ -366,13 +376,14 @@ theorem presumed_elsewhere_is_refused (spelled : Path) (occurrences : List Occur
 holds an occurrence, whatever the other facts say. -/
 theorem anonymous_text_is_refused (f : Facts) (hi : f.input = .anonymousText)
     (ho : f.occurs = true) : admits (admission f) = false := by
-  cases hl : f.lineColumnOccurs <;> simp [admission, hi, ho, hl, admits]
+  cases hc : f.columnOccurs <;> cases hl : f.lineOccurs <;>
+    simp [admission, hi, ho, hc, hl, admits]
 
-/-- `answered` is reached only on a declared file, with no forged marker,
-paired streams, every occurrence presumed in the spelled input, and no
-`__builtin_FILE_NAME` against a directory part. -/
+/-- `answered` is reached only on a declared file, with no coordinate builtin,
+no forged marker, paired streams, every occurrence presumed in the spelled
+input, and no `__builtin_FILE_NAME` against a directory part. -/
 theorem answered_requires_every_check (f : Facts) (h : admission f = .answered) :
-    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineColumnOccurs = false
+    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineOccurs = false ∧ f.columnOccurs = false
       ∧ f.forgedMarker = false
       ∧ f.streamsPair = true ∧ f.allPresumedMain = true
       ∧ (f.fileNameOccurs && f.spelledHasDirectory
@@ -429,12 +440,12 @@ theorem one_presumed_covers (occurrences : List Occurrence) (p : Path)
         simpa using this
     · cases h
 
-/-- `answeredByCopy` is reached only on a declared file with every stream
-check passed, one presumed file and a transportable spelling, and only where
-the map does not answer. -/
+/-- `answeredByCopy` is reached only on a declared file with no coordinate
+builtin, every stream check passed, one presumed file and a transportable
+spelling, and only where the map does not answer. -/
 theorem answered_by_copy_requires_every_check (f : Facts)
     (h : admission f = .answeredByCopy) :
-    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineColumnOccurs = false
+    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineOccurs = false ∧ f.columnOccurs = false
       ∧ f.forgedMarker = false ∧ f.streamsPair = true
       ∧ f.onePresumedFile = true ∧ f.copyTransportable = true := by
   unfold admission at h
@@ -449,7 +460,7 @@ theorem copied_answered_agrees_with_direct (spelled : Path)
     (h : admission (declaredFacts spelled occurrences fo portable tr allTr) = .answeredByCopy) :
     ∃ p, onePresumed occurrences = some p ∧
       ∀ o ∈ occurrences, copyAnswer p o.builtin = directAnswer o := by
-  have hone := (answered_by_copy_requires_every_check _ h).2.2.2.2.2.1
+  obtain ⟨_, _, _, _, _, _, hone, _⟩ := answered_by_copy_requires_every_check _ h
   cases hp : onePresumed occurrences with
   | none => simp [declaredFacts, hp] at hone
   | some p =>
@@ -457,12 +468,13 @@ theorem copied_answered_agrees_with_direct (spelled : Path)
     have := one_presumed_covers occurrences p hp o mem
     cases hb : o.builtin <;> simp [copyAnswer, directAnswer, hb, this]
 
-/-- Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: `answeredByMarkedCopy` is
-reached only on a declared file with every stream check passed and every
-presumed file transportable. -/
+/-- Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES` and
+`CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: `answeredByMarkedCopy` is reached
+only on a declared file with no `__builtin_COLUMN`, every stream check passed,
+and every presumed location transportable. -/
 theorem answered_by_marked_copy_requires_every_check (f : Facts)
     (h : admission f = .answeredByMarkedCopy) :
-    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineColumnOccurs = false
+    f.input = .declaredFile ∧ f.occurs = true ∧ f.columnOccurs = false
       ∧ f.forgedMarker = false ∧ f.streamsPair = true
       ∧ f.allPresumedTransportable = true := by
   unfold admission at h
@@ -496,7 +508,7 @@ theorem several_presumed_files_with_untransportable_are_refused (spelled : Path)
     exfalso
     rcases (declared_file_admits_only_when_answered _ rfl hOcc).mp hadm with
       hans | hcopy | hmarked
-    · have hAll := (answered_requires_every_check _ hans).2.2.2.2.2.1
+    · obtain ⟨_, _, _, _, _, _, hAll, _⟩ := answered_requires_every_check _ hans
       have eqs : ∀ o ∈ occurrences, o.presumed = spelled := fun o mem => by
         have := List.all_eq_true.mp hAll o mem
         simpa using this
@@ -505,7 +517,7 @@ theorem several_presumed_files_with_untransportable_are_refused (spelled : Path)
         copied_answered_agrees_with_direct spelled occurrences fo portable tr false hcopy
       have eqs := one_presumed_covers occurrences p hp
       exact hne ((eqs a ha).trans (eqs b hb).symm)
-    · have hAllTr := (answered_by_marked_copy_requires_every_check _ hmarked).2.2.2.2.2
+    · obtain ⟨_, _, _, _, _, hAllTr⟩ := answered_by_marked_copy_requires_every_check _ hmarked
       simp [declaredFacts] at hAllTr
 
 /-- **Fail-closed: an untransportable presumed file keeps its refusal**: with
@@ -518,12 +530,12 @@ theorem without_a_copy_only_the_map_answers (f : Facts) (hi : f.input = .declare
   · intro h
     rcases (declared_file_admits_only_when_answered f hi ho).mp h with h | h | h
     · exact h
-    · have := (answered_by_copy_requires_every_check f h).2.2.2.2.2.2
-      rw [ht] at this
-      cases this
-    · have := (answered_by_marked_copy_requires_every_check f h).2.2.2.2.2
-      rw [hat] at this
-      cases this
+    · obtain ⟨_, _, _, _, _, _, _, htr⟩ := answered_by_copy_requires_every_check f h
+      rw [ht] at htr
+      cases htr
+    · obtain ⟨_, _, _, _, _, htr⟩ := answered_by_marked_copy_requires_every_check f h
+      rw [hat] at htr
+      cases htr
   · intro h
     simp [h, admits]
 
@@ -537,9 +549,16 @@ theorem mapped_units_keep_standard_input (f : Facts) (one transportable allTrans
         copyTransportable := transportable,
         allPresumedTransportable := allTransportable }
         = .answered := by
-  unfold admission
-  repeat' split
-  all_goals simp_all
+  cases f with
+  | mk inp occ l c fm sp am fn sd fo lc op ct atp =>
+    cases inp <;> simp [admission]
+    cases occ <;> simp
+    cases l <;> cases c <;> simp
+    · cases fm <;> cases sp <;> simp
+      cases am <;> cases fn <;> cases sd <;> cases fo <;> cases lc <;> simp
+      all_goals (repeat' split) <;> simp
+    · cases fm <;> cases sp <;> simp
+      (repeat' split) <;> simp
 
 /-- One step of a relative path, as the lexical walk reads it. -/
 inductive Step where
@@ -637,33 +656,105 @@ theorem stdin_coordinate_agrees_iff (c : Coordinate) :
     stdinCoordinateAnswer c = directCoordinateAnswer c ↔ c.analysed = c.presumed := by
   simp [stdinCoordinateAnswer, directCoordinateAnswer]
 
-/-- **Fail-closed: a coordinate builtin refuses on every route but the
-historical one**, whatever every other fact says. -/
-theorem line_column_is_refused (f : Facts) (hi : f.input ≠ .historicalStdin)
-    (ho : f.occurs = true) (hl : f.lineColumnOccurs = true) :
+/-- What a `#line`-marked copy frontend answers for `__builtin_LINE`:
+each occurrence is preceded by `#line <presumed> "<file>"`, so Clang answers
+the presumed line from the line-marked stream. -/
+def markedCopyLineAnswer (c : Coordinate) : Nat := c.presumed
+
+/-- **Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: the `#line`-marked copy
+frontend answers `__builtin_LINE` with the presumed line**, agreeing with the
+direct compile on every coordinate. -/
+theorem marked_copy_line_agrees_with_direct (c : Coordinate) :
+    markedCopyLineAnswer c = directCoordinateAnswer c := rfl
+
+/-- On the measured Clang 21.1.8 line-4 witness, the marked copy agrees with
+the direct compile (answering 4, not the `-E -P` line 2). -/
+theorem marked_copy_line_witness_agrees :
+    markedCopyLineAnswer measuredLine = directCoordinateAnswer measuredLine := by
+  decide
+
+/-- **Fail-closed: `__builtin_COLUMN` refuses on every route but the historical
+one**, whatever every other fact says (including `allPresumedTransportable`),
+because `-E` drops comments and reflows spacing with or without markers. -/
+theorem column_is_refused (f : Facts) (hi : f.input ≠ .historicalStdin)
+    (ho : f.occurs = true) (hc : f.columnOccurs = true) :
     admission f = .refusedLineColumnCoordinates ∧ admits (admission f) = false := by
   unfold admission
   cases hin : f.input
-  · simp [ho, hl, admits]
-  · simp [ho, hl, admits]
+  · simp [ho, hc, admits]
+  · simp [ho, hc, admits]
   · exact absurd hin hi
 
-/-- A unit holding a coordinate builtin is admitted only on the pinned
-historical route (constraint 11). -/
-theorem line_column_admitted_only_on_historical (f : Facts) (ho : f.occurs = true)
-    (hl : f.lineColumnOccurs = true) (ha : admits (admission f) = true) :
+/-- A unit holding `__builtin_COLUMN` is admitted only on the pinned historical
+route (constraint 11). -/
+theorem column_admitted_only_on_historical (f : Facts) (ho : f.occurs = true)
+    (hc : f.columnOccurs = true) (ha : admits (admission f) = true) :
     f.input = .historicalStdin := by
   cases hin : f.input
-  · have := (line_column_is_refused f (by simp [hin]) ho hl).2
+  · have := (column_is_refused f (by simp [hin]) ho hc).2
     simp_all
-  · have := (line_column_is_refused f (by simp [hin]) ho hl).2
+  · have := (column_is_refused f (by simp [hin]) ho hc).2
     simp_all
   · rfl
 
+/-- **Fail-closed: `__builtin_LINE` on an anonymous text is refused** with
+`refusedLineColumnCoordinates`. -/
+theorem line_on_anonymous_is_refused (f : Facts) (hi : f.input = .anonymousText)
+    (ho : f.occurs = true) (hl : f.lineOccurs = true) :
+    admission f = .refusedLineColumnCoordinates ∧ admits (admission f) = false := by
+  cases hc : f.columnOccurs <;> simp [admission, hi, ho, hl, hc, admits]
+
+/-- **A unit holding `__builtin_LINE` is never answered through standard input
+or an unmarked copy**: it is admitted only by a `#line`-marked copy or the
+pinned historical route. -/
+theorem line_admitted_only_by_marked_copy_or_historical (f : Facts)
+    (ho : f.occurs = true) (hl : f.lineOccurs = true) (ha : admits (admission f) = true) :
+    admission f = .answeredByMarkedCopy ∨ admission f = .historicalExemption := by
+  unfold admission at ha ⊢
+  cases hin : f.input
+  · cases hc : f.columnOccurs <;> simp [ho, hl, hin, hc, admits] at ha
+  · cases hc : f.columnOccurs
+    · cases hf : f.forgedMarker
+      · cases hs : f.streamsPair
+        · simp [ho, hin, hc, hf, hs, admits] at ha
+        · cases hat : f.allPresumedTransportable
+          · simp [ho, hl, hin, hc, hf, hs, hat, admits] at ha
+          · simp [ho, hl]
+      · simp [ho, hin, hc, hf, admits] at ha
+    · simp [ho, hin, hc, admits] at ha
+  · simp [ho]
+
+/-- **A declared-file `__builtin_LINE` unit is answered by a `#line`-marked
+copy when every check passes** (no `__builtin_COLUMN`, no forged marker, paired
+streams, and every presumed location transportable). -/
+theorem line_with_marked_copy_is_answered (f : Facts) (hi : f.input = .declaredFile)
+    (ho : f.occurs = true) (hl : f.lineOccurs = true) (hc : f.columnOccurs = false)
+    (hf : f.forgedMarker = false) (hs : f.streamsPair = true)
+    (hat : f.allPresumedTransportable = true) :
+    admission f = .answeredByMarkedCopy := by
+  simp [admission, hi, ho, hl, hc, hf, hs, hat]
+
+/-- **Fail-closed: a declared-file `__builtin_LINE` unit without a transportable
+marked-copy plan is refused** (never falls back to standard input or an unmarked
+copy). -/
+theorem unmarked_line_is_refused (f : Facts) (hi : f.input = .declaredFile)
+    (ho : f.occurs = true) (hl : f.lineOccurs = true)
+    (hat : f.allPresumedTransportable = false) :
+    admits (admission f) = false := by
+  cases hc : f.columnOccurs <;> cases hf : f.forgedMarker <;> cases hs : f.streamsPair <;>
+    simp [admission, hi, ho, hl, hc, hf, hs, hat, admits]
+
 /-- `answered` never carries a coordinate builtin. -/
 theorem answered_has_no_coordinate (f : Facts) (h : admission f = .answered) :
-    f.lineColumnOccurs = false :=
-  (answered_requires_every_check f h).2.2.1
+    f.lineOccurs = false ∧ f.columnOccurs = false := by
+  obtain ⟨_, _, hl, hc, _⟩ := answered_requires_every_check f h
+  exact ⟨hl, hc⟩
+
+/-- `answeredByCopy` (unmarked copy) never carries a coordinate builtin. -/
+theorem answered_by_copy_has_no_coordinate (f : Facts) (h : admission f = .answeredByCopy) :
+    f.lineOccurs = false ∧ f.columnOccurs = false := by
+  obtain ⟨_, _, hl, hc, _⟩ := answered_by_copy_requires_every_check f h
+  exact ⟨hl, hc⟩
 
 /-! ### Card `FIX-WIN-BUILTIN-FILE`: Clang's path processing after the remap
 

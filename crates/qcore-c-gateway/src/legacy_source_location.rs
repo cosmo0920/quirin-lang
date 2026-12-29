@@ -193,6 +193,7 @@ impl Builtin {
     }
 
     /// Whether the frontend answers it from a coordinate of the text it reads.
+    #[cfg(test)]
     pub(crate) const fn is_coordinate(self) -> bool {
         matches!(self, Self::Line | Self::Column)
     }
@@ -222,8 +223,11 @@ pub(crate) struct Facts {
     pub(crate) input: InputClass,
     /// The `-E -P` text holds at least one occurrence of any of the four.
     pub(crate) occurs: bool,
-    /// Card CONF-11: an occurrence is `__builtin_LINE` or `__builtin_COLUMN`.
-    pub(crate) line_column_occurs: bool,
+    /// Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: an occurrence is
+    /// `__builtin_LINE`.
+    pub(crate) line_occurs: bool,
+    /// Card CONF-11: an occurrence is `__builtin_COLUMN`.
+    pub(crate) column_occurs: bool,
     /// The `-E -P` text holds a stray `#` that a marked stream could read as
     /// a marker.
     pub(crate) forged_marker: bool,
@@ -246,9 +250,10 @@ pub(crate) struct Facts {
     /// The copy transport can present the text as that file
     /// ([`frontend_copy::transportable`]).
     pub(crate) copy_transportable: bool,
-    /// Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: every marked occurrence
-    /// is attributed to a presentable presumed file and can be placed in a
-    /// `#line`-marked copy.
+    /// Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES` and
+    /// `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: every marked occurrence is
+    /// attributed to a presentable presumed file and non-zero presumed line
+    /// and can be placed in a `#line`-marked copy.
     pub(crate) all_presumed_transportable: bool,
 }
 
@@ -317,7 +322,8 @@ impl Decision {
             }
             Self::RefusedLineColumnCoordinates => {
                 "the frontend answers `__builtin_LINE`/`__builtin_COLUMN` from the coordinates \
-                 of the `-E -P` text it reads, which are not the source file's"
+                 of the `-E -P` text it reads, which are not the source file's, unless \
+                 `__builtin_LINE` is transported through a line-marked copy"
             }
         }
     }
@@ -331,19 +337,25 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
     match facts.input {
         InputClass::HistoricalStdin => Decision::HistoricalExemption,
         InputClass::AnonymousText => {
-            if facts.line_column_occurs {
+            if facts.column_occurs || facts.line_occurs {
                 Decision::RefusedLineColumnCoordinates
             } else {
                 Decision::RefusedAnonymousText
             }
         }
         InputClass::DeclaredFile => {
-            if facts.line_column_occurs {
+            if facts.column_occurs {
                 Decision::RefusedLineColumnCoordinates
             } else if facts.forged_marker {
                 Decision::RefusedForgedMarker
             } else if !facts.streams_pair {
                 Decision::RefusedUnpairedStreams
+            } else if facts.line_occurs {
+                if facts.all_presumed_transportable {
+                    Decision::AnsweredByMarkedCopy
+                } else {
+                    Decision::RefusedLineColumnCoordinates
+                }
             } else if !facts.all_presumed_main {
                 if facts.one_presumed_file && facts.copy_transportable {
                     Decision::AnsweredByCopy
@@ -374,7 +386,7 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
 
 /// One occurrence: which builtin, the `-E -P` (or marked) line and byte offset
 /// it is at, whether it lies on a `#pragma` line, and, in the marked stream,
-/// the escaped body of the latest marker before it.
+/// the escaped body and presumed line of the latest marker before it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Occurrence {
     pub(crate) builtin: Builtin,
@@ -382,6 +394,7 @@ pub(crate) struct Occurrence {
     pub(crate) byte_offset: usize,
     pub(crate) on_pragma_line: bool,
     pub(crate) presumed: Option<String>,
+    pub(crate) presumed_line: Option<usize>,
 }
 
 /// A stream's occurrences, or `None` when a line cannot be lexed.
@@ -407,6 +420,7 @@ pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
         ..Scan::default()
     };
     let mut presumed: Option<String> = None;
+    let mut presumed_line: Option<usize> = None;
     let mut line_offset = 0usize;
     for (index, line) in text.split('\n').enumerate() {
         let current_line_offset = line_offset;
@@ -416,7 +430,12 @@ pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
             && let Some(marker) = line_marker(line)
         {
             presumed = Some(marker.file);
+            presumed_line = (marker.number > 0).then_some(marker.number);
             continue;
+        }
+        let current_presumed_line = presumed_line;
+        if read_markers {
+            presumed_line = presumed_line.and_then(|line| line.checked_add(1));
         }
         let (names, hash) = identifiers(line)?;
         let on_pragma_line = line.trim_start().starts_with("#pragma");
@@ -431,6 +450,7 @@ pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
                     byte_offset: current_line_offset + offset_in_line,
                     on_pragma_line,
                     presumed: presumed.clone(),
+                    presumed_line: current_presumed_line,
                 });
             }
         }
@@ -543,9 +563,9 @@ fn one_presumed_file(marked: &Scan) -> Option<String> {
         .then(|| presumed_name(presumed))?
 }
 
-/// Build the per-occurrence presumed-file plan for a `#line`-marked copy, or
-/// `None` when streams do not pair, any occurrence is unattributed or lies on
-/// a `#pragma` line, or any presumed file spelling is untransportable.
+/// Build the per-occurrence presumed-location plan for a `#line`-marked copy,
+/// or `None` when streams do not pair, any occurrence is unattributed or lies
+/// on a `#pragma` line, or any presumed file spelling is untransportable.
 fn marked_presumed_occurrences(plain: &Scan, marked: &Scan) -> Option<Vec<PresumedOccurrence>> {
     if plain.occurrences.is_empty() || marked.occurrences.len() != plain.occurrences.len() {
         return None;
@@ -557,6 +577,7 @@ fn marked_presumed_occurrences(plain: &Scan, marked: &Scan) -> Option<Vec<Presum
         }
         let raw = m.presumed.as_deref()?;
         let presumed = presumed_name(raw)?;
+        let presumed_line = m.presumed_line.filter(|&line| line > 0)?;
         if !frontend_copy::transportable(&presumed) {
             return None;
         }
@@ -564,6 +585,7 @@ fn marked_presumed_occurrences(plain: &Scan, marked: &Scan) -> Option<Vec<Presum
             byte_offset: p.byte_offset,
             line: p.line,
             presumed,
+            presumed_line,
         });
     }
     Some(out)
@@ -595,7 +617,8 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
     Facts {
         input: InputClass::DeclaredFile,
         occurs: !plain.occurrences.is_empty(),
-        line_column_occurs: line_column_occurs(plain),
+        line_occurs: line_occurs(plain),
+        column_occurs: column_occurs(plain),
         forged_marker: plain.stray_hash_lines != 0,
         streams_pair,
         all_presumed_main: marked_occurrences.is_some_and(|occurrences| {
@@ -618,12 +641,20 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
     }
 }
 
-/// Whether the `-E -P` text holds a `__builtin_LINE` or `__builtin_COLUMN`.
-fn line_column_occurs(plain: &Scan) -> bool {
+/// Whether the `-E -P` text holds a `__builtin_LINE`.
+fn line_occurs(plain: &Scan) -> bool {
     plain
         .occurrences
         .iter()
-        .any(|occurrence| occurrence.builtin.is_coordinate())
+        .any(|occurrence| occurrence.builtin == Builtin::Line)
+}
+
+/// Whether the `-E -P` text holds a `__builtin_COLUMN`.
+fn column_occurs(plain: &Scan) -> bool {
+    plain
+        .occurrences
+        .iter()
+        .any(|occurrence| occurrence.builtin == Builtin::Column)
 }
 
 /// Admit or refuse the unit's deferred source-location builtins, given its
@@ -662,11 +693,14 @@ pub(crate) fn admit_source_location_builtins(
     let mut spawned = false;
     let mut presumed = None;
     let mut marked_plan = None;
-    let coordinate = line_column_occurs(&plain);
+    let has_line = line_occurs(&plain);
+    let has_column = column_occurs(&plain);
     let facts = match &unit.input {
-        // Card CONF-11: a coordinate builtin refuses whatever the marked
-        // stream says, so no line-marked run is spent on it.
-        CSourceInput::DeclaredFile { spelled, .. } if coordinate => Facts {
+        // Card CONF-11 / CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND:
+        // `__builtin_COLUMN` refuses whatever the marked stream says, so no
+        // line-marked run is spent on it. `__builtin_LINE` alone reads the
+        // line-marked stream so it can be transported in a `#line`-marked copy.
+        CSourceInput::DeclaredFile { spelled, .. } if has_column => Facts {
             streams_pair: false,
             all_presumed_main: false,
             ..declared_file_facts(spelled, &plain, None)
@@ -684,7 +718,8 @@ pub(crate) fn admit_source_location_builtins(
         input => Facts {
             input: InputClass::from(input),
             occurs: true,
-            line_column_occurs: coordinate,
+            line_occurs: has_line,
+            column_occurs: has_column,
             forged_marker: plain.stray_hash_lines != 0,
             streams_pair: false,
             all_presumed_main: false,
@@ -727,7 +762,13 @@ pub(crate) fn admit_source_location_builtins(
         plain
             .occurrences
             .iter()
-            .find(|occurrence| occurrence.builtin.is_coordinate())
+            .find(|occurrence| occurrence.builtin == Builtin::Column)
+            .or_else(|| {
+                plain
+                    .occurrences
+                    .iter()
+                    .find(|occurrence| occurrence.builtin == Builtin::Line)
+            })
             .unwrap_or(first)
     } else {
         first

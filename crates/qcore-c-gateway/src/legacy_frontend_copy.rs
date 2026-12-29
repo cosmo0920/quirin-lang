@@ -65,15 +65,23 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 const FILE: &str = "__builtin_FILE";
+const LINE: &str = "__builtin_LINE";
+const COLUMN: &str = "__builtin_COLUMN";
 
-/// One occurrence's location in the admitted `-E -P` text and the file Clang
-/// presumes it in, used by [`Transport::MarkedCopy`] when occurrences are
-/// presumed in several distinct files.
+fn names_source_location_builtin(text: &str) -> bool {
+    text.contains(FILE) || text.contains(LINE) || text.contains(COLUMN)
+}
+
+/// One occurrence's location in the admitted `-E -P` text and the file and
+/// line Clang presumes it at, used by [`Transport::MarkedCopy`] when
+/// occurrences are presumed in several distinct files or include
+/// `__builtin_LINE`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PresumedOccurrence {
     pub(crate) byte_offset: usize,
     pub(crate) line: usize,
     pub(crate) presumed: String,
+    pub(crate) presumed_line: usize,
 }
 
 /// How an admitted unit's frontend phases read its text.
@@ -185,7 +193,7 @@ pub(crate) fn record(
 /// The text names a FILE builtin but is not the admitted text of a unit that
 /// needs a copy, or a probe appended to it names one.
 pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<CopyPlan>, String> {
-    if *input == CSourceInput::HistoricalStdin || !text.contains(FILE) {
+    if *input == CSourceInput::HistoricalStdin || !names_source_location_builtin(text) {
         return Ok(None);
     }
     let declared = match input {
@@ -223,10 +231,10 @@ pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<CopyPl
     match found.as_slice() {
         [Transport::MappedStdin] => Ok(None),
         [Transport::Copy { presumed }] => {
-            if text[longest..].contains(FILE) {
+            if names_source_location_builtin(&text[longest..]) {
                 return Err(format!(
-                    "text appended to the admitted unit names `{FILE}`, which its copy \
-                     would answer as `{presumed}` (rule 11ab)"
+                    "text appended to the admitted unit names a source-location builtin, \
+                     which its copy would answer as `{presumed}` (rule 11ab)"
                 ));
             }
             Ok(Some(CopyPlan::SingleFile {
@@ -234,28 +242,32 @@ pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<CopyPl
             }))
         }
         [Transport::MarkedCopy { occurrences }] => {
-            if text[longest..].contains(FILE) {
-                return Err(format!(
-                    "text appended to the admitted unit names `{FILE}`, which its marked \
-                     copy would answer under the last presumed file (rule 11ab)"
-                ));
+            if names_source_location_builtin(&text[longest..]) {
+                return Err(
+                    "text appended to the admitted unit names a source-location builtin, \
+                     which its marked copy would answer under the last presumed location \
+                     (rule 11ab)"
+                        .to_owned(),
+                );
             }
             Ok(Some(CopyPlan::Marked {
                 admitted_len: longest,
                 occurrences: occurrences.clone(),
             }))
         }
-        [] if copied_input => Err(format!(
-            "the frontend text names `{FILE}` but is not the admitted text of this unit: \
-             its digest differs (rule 11ab)"
-        )),
+        [] if copied_input => Err(
+            "the frontend text names a source-location builtin but is not the admitted \
+             text of this unit: its digest differs (rule 11ab)"
+                .to_owned(),
+        ),
         // No admission needs a copy: the launch is the one it always was.
         [] => Ok(None),
         _ if found.iter().all(|found| **found == Transport::MappedStdin) => Ok(None),
-        _ => Err(format!(
-            "the frontend text names `{FILE}` and was admitted under more than one \
-             transport (rule 11ab)"
-        )),
+        _ => Err(
+            "the frontend text names a source-location builtin and was admitted under \
+             more than one transport (rule 11ab)"
+                .to_owned(),
+        ),
     }
 }
 
@@ -274,9 +286,10 @@ pub(crate) fn identity_bytes(input: &CSourceInput, text: &str) -> Vec<u8> {
                 use std::fmt::Write;
                 let _ = write!(
                     out,
-                    "\n{}:{}:{}:{}",
+                    "\n{}:{}:{}:{}:{}",
                     occ.byte_offset,
                     occ.line,
+                    occ.presumed_line,
                     occ.presumed.len(),
                     occ.presumed
                 );
@@ -457,12 +470,12 @@ fn escape_line_string(presumed: &str) -> String {
 }
 
 /// Render `text` with `#line` directives so Clang presumes each admitted
-/// occurrence in its recorded file. Any non-builtin suffix after `admitted_len`
-/// is preserved verbatim.
+/// occurrence at its recorded file and line. Any non-builtin suffix after
+/// `admitted_len` is preserved verbatim.
 ///
 /// # Errors
-/// Any presumed file is untransportable, an occurrence offset/line is invalid
-/// or out of order, or an occurrence lies on a `#pragma` line.
+/// Any presumed file is untransportable, an occurrence offset/line/presumed
+/// line is invalid or out of order, or an occurrence lies on a `#pragma` line.
 pub(crate) fn render_marked_text(
     text: &str,
     admitted_len: usize,
@@ -480,6 +493,7 @@ pub(crate) fn render_marked_text(
     let mut last_occ_offset = 0usize;
     let mut last_occ_line = 0usize;
     let mut current_presumed: Option<&str> = None;
+    let mut current_line = 0usize;
 
     for occ in occurrences {
         if !transportable(&occ.presumed) {
@@ -489,6 +503,7 @@ pub(crate) fn render_marked_text(
             ));
         }
         if occ.line == 0
+            || occ.presumed_line == 0
             || occ.byte_offset > admitted.len()
             || !admitted.is_char_boundary(occ.byte_offset)
             || occ.byte_offset < last_occ_offset
@@ -510,18 +525,31 @@ pub(crate) fn render_marked_text(
                 "marked copy refuses a source-location builtin on a `#pragma` line".to_owned(),
             );
         }
-        if current_presumed != Some(occ.presumed.as_str()) {
-            let escaped = escape_line_string(&occ.presumed);
-            if occ.line > last_occ_line {
+        if occ.line > last_occ_line {
+            let newlines = admitted[cursor..line_start]
+                .bytes()
+                .filter(|&byte| byte == b'\n')
+                .count();
+            let projected_line = current_line.checked_add(newlines);
+            if current_presumed != Some(occ.presumed.as_str())
+                || projected_line != Some(occ.presumed_line)
+            {
+                let escaped = escape_line_string(&occ.presumed);
                 out.push_str(&admitted[cursor..line_start]);
-                out.push_str(&format!("#line {} \"{escaped}\"\n", occ.line));
+                out.push_str(&format!("#line {} \"{escaped}\"\n", occ.presumed_line));
                 cursor = line_start;
-            } else {
-                out.push_str(&admitted[cursor..occ.byte_offset]);
-                out.push_str(&format!("\n#line {} \"{escaped}\"\n", occ.line));
-                cursor = occ.byte_offset;
+                current_presumed = Some(&occ.presumed);
+                current_line = occ.presumed_line;
             }
+        } else if current_presumed != Some(occ.presumed.as_str())
+            || current_line != occ.presumed_line
+        {
+            let escaped = escape_line_string(&occ.presumed);
+            out.push_str(&admitted[cursor..occ.byte_offset]);
+            out.push_str(&format!("\n#line {} \"{escaped}\"\n", occ.presumed_line));
+            cursor = occ.byte_offset;
             current_presumed = Some(&occ.presumed);
+            current_line = occ.presumed_line;
         }
         last_occ_offset = occ.byte_offset;
         last_occ_line = occ.line;
