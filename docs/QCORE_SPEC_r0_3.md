@@ -855,6 +855,16 @@ follows its `if`. Any other token is refused at its own span (`Q000`), so
 `const C: i32 7 = 0;` is not a constant. This reads forms, not meanings: whether a
 name is declared or a type exists is not decided here.
 
+A statement begins with a word, a block or an attribute, and its head is read to its
+end by the same reader. A block ends its statement: `for NAME in LOW..HIGH { … }`,
+`thread scope NAME { … }`, `with lock MUTEX as GUARD { … }`, `error region NAME { … }`
+and `unsafe { … }` have one block and nothing after it, and the block of a `match` or a
+`while` is the first after its expression. `drop` and `move` name one place and
+`discharge` one name. Any other token is refused at its own span (`Q000`), so
+`for i in 0..3 { … } 7 { … }` is not a loop. A form the parser reads and a route gives
+no meaning, such as a scope clause (`epoch`, `under …`, `share …`) or a field path after
+`drop`, is refused by that route.
+
 For each declaration, the AST retains parameter lists (`SourceParameter`), exact
 result-type token slices and spans (`SourceResultType`), parsed quantitative
 index types (`SourceQuantIndexType`), structured contract-clause envelopes

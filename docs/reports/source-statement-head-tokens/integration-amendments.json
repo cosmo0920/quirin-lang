@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SOURCE-STATEMENT-HEAD-TOKENS-UNREAD",
+ "base": "7745d77e0",
+ "measured_tip": "431f04bf4",
+ "increment_paragraph": "**A statement head is read to its end and a block ends its statement (SOURCE-STATEMENT-HEAD-TOKENS-UNREAD).** [The report](../../reports/source-statement-head-tokens/README.md) covers row R07. A `for` followed by a stray token and a second block lost its first body, `for i in 0..7 3` looped to 7, and stray tokens in the heads of `drop`, `move`, `discharge`, `thread scope`, `with lock`, `error region` and the task statements of two routes were dropped. The reader of the declaration bodies now reads these heads too and refuses any other token at its own span; a scope clause or a field path that a route gives no meaning is refused by that route. QCore.DeclarationBody holds the same table and proves that a statement with a body has exactly one, as its last item; 2,723 shared item lists are compared. None of 49,733 captured programs and tracked texts is newly refused, and the C of those that compile is unchanged. The card registers SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SOURCE-STATEMENT-HEAD-TOKENS-UNREAD",
+   "operation": "retire",
+   "source": "docs/reports/source-statement-head-tokens/README.md",
+   "why": "declaration_body.rs reads the heads of for, unsafe, error region, thread scope, with lock, drop, move and discharge and the first token of every other statement to their end, and a block ends its statement; the disjoint-field and task-mutex routes read `let NAME = TASK;` with the same reader. Every listed case was reproduced at the base and is refused at its own span. QCore.DeclarationBody.body_ends_the_head, scope_shape, lock_shape, loop_shape, task_local_shape. compiler/tests/declaration_body.rs and statement_heads.rs compare 2,723 item lists with Lean and refuse whole programs on nine routes. Census: no program newly refused, emitted C unchanged. Mutations in the report's mutations.log."
+  },
+  {
+   "id": "SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD",
+   "operation": "register",
+   "title": "Parameter and result types of a contract file's extern functions are not read",
+   "source": "docs/reports/source-statement-head-tokens/README.md",
+   "recorded_by": "SOURCE-STATEMENT-HEAD-TOKENS-UNREAD",
+   "text": "Row R07. Found by the sweep of SOURCE-STATEMENT-HEAD-TOKENS-UNREAD. In a contract file `module contract; extern fn f(p: 7 7) -> unit;`, `extern fn f(p: ptr< 7 const, u8>) -> unit;` and `extern fn f() -> 7 unit;` compile; a .qr source refuses such a parameter type (Q020). DISCHARGE: the parameter and result types of an extern function are read to their end in .qv files too, any other token is refused at its own span; census of the provider and Fluent Bit contracts; Lean table and vectors, controls and a mutation caught."
+  }
+ ],
+ "profiles": []
+}
