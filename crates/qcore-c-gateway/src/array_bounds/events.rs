@@ -2397,6 +2397,131 @@ pub(super) struct Loop<'a> {
     pub(super) body_first: bool,
 }
 
+/// Syntactic identity of a loop within a function's immutable token slice.
+type LoopKey = (usize, usize, usize, usize, usize, usize, bool);
+
+/// Cycle-free snapshot of the seven fact maps compared by [`FlowState::same_facts`]
+/// and joined by [`FlowState::join_with`].
+#[derive(Clone, Debug)]
+struct FactSnapshot {
+    vars: BTreeMap<String, IndexRefinement>,
+    nul_terminated: BTreeSet<String>,
+    ptr_within: BTreeMap<String, String>,
+    non_null_ptrs: BTreeSet<String>,
+    ptr_alias: BTreeMap<String, String>,
+    str_len_of: BTreeMap<String, String>,
+    validated_prefixes: BTreeMap<String, (String, i128)>,
+}
+
+impl FactSnapshot {
+    fn of(state: &FlowState) -> Self {
+        Self {
+            vars: state.vars.clone(),
+            nul_terminated: state.nul_terminated.clone(),
+            ptr_within: state.ptr_within.clone(),
+            non_null_ptrs: state.non_null_ptrs.clone(),
+            ptr_alias: state.ptr_alias.clone(),
+            str_len_of: state.str_len_of.clone(),
+            validated_prefixes: state.validated_prefixes.clone(),
+        }
+    }
+
+    /// True when `wider` is at least as wide as `self` (`wider ⊔ self == wider`).
+    fn subsumed_by(&self, wider: &FlowState) -> bool {
+        for (k, w_ref) in &wider.vars {
+            match self.vars.get(k) {
+                Some(s_ref) => {
+                    if w_ref.join(s_ref) != *w_ref {
+                        return false;
+                    }
+                }
+                None => {
+                    if is_memory_path(k) {
+                        return false;
+                    }
+                    let widened = wider
+                        .base_types
+                        .get(k)
+                        .cloned()
+                        .unwrap_or_else(IndexRefinement::top);
+                    if *w_ref != widened {
+                        return false;
+                    }
+                }
+            }
+        }
+        wider
+            .nul_terminated
+            .iter()
+            .all(|k| self.nul_terminated.contains(k))
+            && wider
+                .ptr_within
+                .iter()
+                .all(|(k, v)| self.ptr_within.get(k) == Some(v))
+            && wider
+                .non_null_ptrs
+                .iter()
+                .all(|k| self.non_null_ptrs.contains(k))
+            && wider
+                .ptr_alias
+                .iter()
+                .all(|(k, v)| self.ptr_alias.get(k) == Some(v))
+            && wider
+                .str_len_of
+                .iter()
+                .all(|(k, v)| self.str_len_of.get(k) == Some(v))
+            && wider
+                .validated_prefixes
+                .iter()
+                .all(|(k, v)| self.validated_prefixes.get(k) == Some(v))
+    }
+
+    fn join_into(&self, target: &mut FlowState) {
+        let keys: Vec<String> = target.vars.keys().cloned().collect();
+        for k in keys {
+            if let Some(other_ref) = self.vars.get(&k) {
+                if let Some(my_ref) = target.vars.get_mut(&k) {
+                    *my_ref = my_ref.join(other_ref);
+                }
+            } else if is_memory_path(&k) {
+                target.vars.remove(&k);
+            } else if let Some(base) = target.base_types.get(&k).cloned() {
+                target.vars.insert(k, base);
+            } else {
+                target.vars.insert(k, IndexRefinement::top());
+            }
+        }
+        target
+            .nul_terminated
+            .retain(|k| self.nul_terminated.contains(k));
+        target
+            .ptr_within
+            .retain(|k, v| self.ptr_within.get(k) == Some(v));
+        target
+            .non_null_ptrs
+            .retain(|k| self.non_null_ptrs.contains(k));
+        target
+            .ptr_alias
+            .retain(|k, v| self.ptr_alias.get(k) == Some(v));
+        target
+            .str_len_of
+            .retain(|k, v| self.str_len_of.get(k) == Some(v));
+        target
+            .validated_prefixes
+            .retain(|k, v| self.validated_prefixes.get(k) == Some(v));
+    }
+}
+
+/// Settled fixpoint head of a loop together with the entry state that produced it.
+#[derive(Clone, Debug)]
+pub(super) struct SettledLoop {
+    entry: FactSnapshot,
+    head: FactSnapshot,
+}
+
+/// Per-function cache of settled inner-loop heads across outer-loop passes.
+pub(super) type LoopCache = Rc<std::cell::RefCell<BTreeMap<LoopKey, SettledLoop>>>;
+
 /// Walk a loop from a state that holds on every pass, and leave `state` at
 /// its exit.
 ///
@@ -2404,6 +2529,14 @@ pub(super) struct Loop<'a> {
 /// pass ends in, until a pass adds nothing. A range that still moves after two
 /// passes jumps to the next constant the loop compares the name with, and
 /// then to no bound. Lean: `loop_invariant_sound`.
+///
+/// Card ARRAY-BOUNDS-AUDIT-TIME: when an outer loop revisits an inner loop
+/// with a monotonically wider (or equal) entry state, the inner loop warm-starts
+/// from its previously settled head and still verifies `joined.same_facts(&head)`
+/// before accepting it. During trial passes (`state.in_trial`), once the loop
+/// converges with no `in_body` overrides, the already-computed exit and goto
+/// state from the converging pass are reused directly instead of running a
+/// redundant final pass into `scratch`.
 pub(super) fn walk_loop(
     parts: Loop<'_>,
     state: &mut FlowState,
@@ -2414,6 +2547,15 @@ pub(super) fn walk_loop(
     let mut effects = facts.unit.effects(parts.body);
     effects.merge(facts.unit.effects(parts.condition));
     effects.merge(facts.unit.effects(parts.step));
+    let loop_key: LoopKey = (
+        parts.condition.as_ptr() as usize,
+        parts.condition.len(),
+        parts.step.as_ptr() as usize,
+        parts.step.len(),
+        parts.body.as_ptr() as usize,
+        parts.body.len(),
+        parts.body_first,
+    );
     let mut scratch = ArrayBoundsReport {
         diagnostics: Vec::new(),
         ..report.clone()
@@ -2421,19 +2563,26 @@ pub(super) fn walk_loop(
     let mut pass = |head: &FlowState| {
         let mut trial = head.clone();
         trial.static_call_args = None;
+        trial.in_trial = true;
         // What a trial pass carries to a label is not what the loop does.
         let carried = head.gotos.borrow().clone();
         trial.gotos = Rc::new(std::cell::RefCell::new(carried));
-        one_pass(parts, &trial, &[], context, &mut scratch).0
+        let (after, exit) = one_pass(parts, &trial, &[], context, &mut scratch);
+        (after, exit, trial.gotos)
     };
     let mut head = state.clone();
+    if let Some(settled) = state.loop_cache.borrow().get(&loop_key)
+        && settled.entry.subsumed_by(state)
+    {
+        settled.head.join_into(&mut head);
+    }
     let mut end = None;
     for round in 0..12 {
-        let after = pass(&head);
+        let (after, exit, gotos) = pass(&head);
         let mut joined = head.clone();
         joined.join_with(&after);
         if joined.same_facts(&head) {
-            end = Some(after);
+            end = Some((after, exit, gotos));
             break;
         }
         if round > 0 {
@@ -2451,7 +2600,8 @@ pub(super) fn walk_loop(
         }
         head = joined;
     }
-    if let Some(mut after) = end {
+    let mut converged_exit = None;
+    if let Some((mut after, mut exit, mut gotos)) = end {
         // What holds at the head holds at the entry, or after a pass from it.
         for _ in 0..2 {
             let mut next = state.clone();
@@ -2463,8 +2613,16 @@ pub(super) fn walk_loop(
                 break;
             }
             head = next;
-            after = pass(&head);
+            (after, exit, gotos) = pass(&head);
         }
+        converged_exit = Some((exit, gotos));
+        state.loop_cache.borrow_mut().insert(
+            loop_key,
+            SettledLoop {
+                entry: FactSnapshot::of(state),
+                head: FactSnapshot::of(&head),
+            },
+        );
     } else {
         head.drop_reached(Event::Entry);
         head.nul_terminated.clear();
@@ -2479,14 +2637,25 @@ pub(super) fn walk_loop(
         .map(|(name, in_body, _)| (name, in_body))
         .chain(validated_prefix::consumed_by(parts, state, &effects))
         .collect();
-    let (_, exit) = one_pass(parts, &head, &in_body, context, report);
+    let exit = if state.in_trial
+        && in_body.is_empty()
+        && let Some((mut exit, gotos)) = converged_exit
+    {
+        *state.gotos.borrow_mut() = gotos.borrow().clone();
+        exit.gotos = Rc::clone(&state.gotos);
+        exit
+    } else {
+        one_pass(parts, &head, &in_body, context, report).1
+    };
     let breaks = state.breaks.clone();
     let continues = state.continues.clone();
     let arrays = state.arrays.clone();
+    let in_trial = state.in_trial;
     *state = exit;
     state.breaks = breaks;
     state.continues = continues;
     state.arrays = arrays;
+    state.in_trial = in_trial;
 }
 
 /// Loosen the bounds of `range` that moved since `before` to the next of

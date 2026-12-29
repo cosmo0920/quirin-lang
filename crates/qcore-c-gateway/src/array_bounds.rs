@@ -209,6 +209,12 @@ struct FlowState {
     breaks: Option<events::JumpExit>,
     continues: Option<events::JumpExit>,
     gotos: events::Jumps,
+    /// Card ARRAY-BOUNDS-AUDIT-TIME: settled inner-loop heads cached across
+    /// outer-loop passes so nested loops converge without exponential re-walks.
+    loop_cache: events::LoopCache,
+    /// True while inside a trial pass of an enclosing loop's fixpoint search,
+    /// where diagnostics and static call-arg summaries are discarded.
+    in_trial: bool,
 }
 
 impl FlowState {
@@ -5083,5 +5089,122 @@ void ok_memset_strncpy_strlen_loop(const char *s, size_t n) {
             report.diagnostics
         );
         assert_eq!(report.unsafe_accesses, 0);
+    }
+
+    #[test]
+    fn nested_loops_converge_fast_with_sound_verdicts() {
+        // Card ARRAY-BOUNDS-AUDIT-TIME: 3-level nested loops with safe,
+        // dependent-bound, unsafe off-by-one, and unknown-bound accesses, plus
+        // a 5-level nest that would take exponential passes without inner-loop
+        // settled-state reuse.
+        let src = r#"
+void ok_three_level_nest(void) {
+    int a[8];
+    int b[8];
+    int c[8];
+    int i, j, k;
+    for (i = 0; i < 8; i++) {
+        for (j = 0; j < 8; j++) {
+            for (k = 0; k < 8; k++) {
+                a[i] = b[j] + c[k];
+            }
+        }
+    }
+}
+
+void ok_three_level_dependent_bounds(void) {
+    int a[8];
+    int i, j, k;
+    for (i = 0; i < 8; i++) {
+        for (j = 0; j < i; j++) {
+            for (k = 0; k <= j; k++) {
+                a[k] = i;
+            }
+        }
+    }
+}
+
+void bad_three_level_off_by_one(void) {
+    int a[8];
+    int i, j, k;
+    for (i = 0; i < 8; i++) {
+        for (j = 0; j < 8; j++) {
+            for (k = 0; k <= 8; k++) {
+                a[k] = 0;
+            }
+        }
+    }
+}
+
+void unk_three_level_outer_invalidated(int n) {
+    int a[8];
+    int i, j, k;
+    for (i = 0; i < 8; i++) {
+        for (j = 0; j < 8; j++) {
+            for (k = 0; k < n; k++) {
+                a[k] = 0;
+            }
+        }
+    }
+}
+
+void ok_five_level_nest(void) {
+    int a[4];
+    int i0, i1, i2, i3, i4;
+    for (i0 = 0; i0 < 4; i0++) {
+        for (i1 = 0; i1 < 4; i1++) {
+            for (i2 = 0; i2 < 4; i2++) {
+                for (i3 = 0; i3 < 4; i3++) {
+                    for (i4 = 0; i4 < 4; i4++) {
+                        a[i0] = a[i1] + a[i2] + a[i3] + a[i4];
+                    }
+                }
+            }
+        }
+    }
+}
+"#;
+        let started = std::time::Instant::now();
+        let report = analyze_c_units_array_bounds(&[("nested.c".into(), src.into())]);
+        let elapsed = started.elapsed();
+
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "3-level and 5-level nested loops must converge quickly, took {elapsed:?}"
+        );
+        assert_eq!(
+            report.function_verdicts.get("ok_three_level_nest"),
+            Some(&RefinementVerdict::Safe),
+            "3-level bounded nest must be Safe: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            report
+                .function_verdicts
+                .get("ok_three_level_dependent_bounds"),
+            Some(&RefinementVerdict::Safe),
+            "3-level dependent-bound nest must be Safe: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            report.function_verdicts.get("bad_three_level_off_by_one"),
+            Some(&RefinementVerdict::Unknown),
+            "3-level off-by-one nest must never be Safe: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            report
+                .function_verdicts
+                .get("unk_three_level_outer_invalidated"),
+            Some(&RefinementVerdict::Unknown),
+            "3-level unbounded inner loop must stay Unknown: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            report.function_verdicts.get("ok_five_level_nest"),
+            Some(&RefinementVerdict::Safe),
+            "5-level bounded nest must be Safe: {:?}",
+            report.diagnostics
+        );
     }
 }
