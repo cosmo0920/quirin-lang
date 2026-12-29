@@ -1038,3 +1038,290 @@ void half_ternary_clamp(int i) {
         );
     }
 }
+
+#[test]
+fn fragment_relink_dialect_uses_unit_dialect_not_hardcoded_c11() {
+    // Card FRAGMENT-RELINK-DIALECT: `true` is a plain identifier in C11, but a
+    // registered unadopted keyword difference (`c23-true`) in C23. Without
+    // Stage 1 typed audits (`extract_source_unit`), `audit_single_component`
+    // must re-analyse the fragment tokens in the unit's own dialect rather than
+    // hardcoding `CCompilerDialect::C11`.
+    let contracts = malloc_free_contracts();
+    let callee_src = r#"
+void *alloc_flag(void) {
+    int true = 16;
+    return malloc(true);
+}
+"#;
+    let caller_src = r#"
+void use_flag(void) {
+    void *p = alloc_flag();
+    free(p);
+}
+"#;
+    let mut homes = BTreeMap::new();
+    homes.insert("alloc_flag".to_owned(), "callee.c".to_owned());
+    let premise = ExternalLinkPremise {
+        premise: "test-c11-vs-c23".to_owned(),
+        homes,
+    };
+
+    // Under C11: `true` is a valid identifier; `alloc_flag` is Safe, exports an
+    // inferred Owned summary, and `use_flag` imports it and discharges `Safe`.
+    let scratch_c11 = Scratch::new();
+    let store_c11 = scratch_c11.store();
+    let callee_c11 = extract_source_unit(
+        &store_c11,
+        "callee.c",
+        "callee.c",
+        callee_src,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let caller_c11 = extract_source_unit(
+        &store_c11,
+        "caller.c",
+        "caller.c",
+        caller_src,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let manifests_c11 = vec![
+        store_c11.read_manifest(&callee_c11.manifest_id).unwrap(),
+        store_c11.read_manifest(&caller_c11.manifest_id).unwrap(),
+    ];
+    let report_c11 = link_audit(&store_c11, &manifests_c11, &contracts, &premise).unwrap();
+    assert_eq!(
+        report_c11.functions["callee.c::alloc_flag"].verdict,
+        Verdict::Safe
+    );
+    assert!(
+        report_c11.functions["callee.c::alloc_flag"]
+            .inferred_summary
+            .is_some(),
+        "C11 callee should export an inferred summary"
+    );
+    assert_eq!(
+        report_c11.functions["caller.c::use_flag"].verdict,
+        Verdict::Safe
+    );
+
+    // Under C23: `true` is a refused C23 difference (`c23-true`); `alloc_flag`
+    // must fail closed to Unknown, export no inferred summary, and `use_flag`
+    // must stay Unknown rather than inheriting a C11-inferred summary.
+    let scratch_c23 = Scratch::new();
+    let store_c23 = scratch_c23.store();
+    let callee_c23 = extract_source_unit(
+        &store_c23,
+        "callee.c",
+        "callee.c",
+        callee_src,
+        CCompilerDialect::C23,
+        &contracts,
+    )
+    .unwrap();
+    let caller_c23 = extract_source_unit(
+        &store_c23,
+        "caller.c",
+        "caller.c",
+        caller_src,
+        CCompilerDialect::C23,
+        &contracts,
+    )
+    .unwrap();
+    let manifests_c23 = vec![
+        store_c23.read_manifest(&callee_c23.manifest_id).unwrap(),
+        store_c23.read_manifest(&caller_c23.manifest_id).unwrap(),
+    ];
+    let report_c23 = link_audit(&store_c23, &manifests_c23, &contracts, &premise).unwrap();
+    let callee_verdict = &report_c23.functions["callee.c::alloc_flag"];
+    assert_eq!(
+        callee_verdict.verdict,
+        Verdict::Unknown,
+        "C23 component must not be re-analysed as C11: {callee_verdict:?}"
+    );
+    assert!(
+        callee_verdict.inferred_summary.is_none(),
+        "refused C23 component must export no inferred summary"
+    );
+    assert!(
+        callee_verdict
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("c23-true")),
+        "expected c23-true refusal diagnostic, got: {:?}",
+        callee_verdict.diagnostics
+    );
+    assert_eq!(
+        report_c23.functions["caller.c::use_flag"].verdict,
+        Verdict::Unknown,
+        "caller of refused C23 callee must stay Unknown"
+    );
+}
+
+#[test]
+fn fragment_relink_dialect_mismatched_component_dialects_fail_closed() {
+    // Card FRAGMENT-RELINK-DIALECT: two units forming one mutual-recursion SCC
+    // component succeed when they share a dialect (e.g., Gnu11), and fail
+    // closed to Unknown when their dialects differ (e.g., C11 vs Gnu11 or C99).
+    let contracts = ResourceContracts::default();
+    let unit_a_src = r#"
+int ping(int n) {
+    if (n <= 0) {
+        return 0;
+    }
+    return pong(n - 1);
+}
+"#;
+    let unit_b_src = r#"
+int pong(int n) {
+    if (n <= 0) {
+        return 0;
+    }
+    return ping(n - 1);
+}
+"#;
+    let mut homes = BTreeMap::new();
+    homes.insert("ping".to_owned(), "unit_a.c".to_owned());
+    homes.insert("pong".to_owned(), "unit_b.c".to_owned());
+    let premise = ExternalLinkPremise {
+        premise: "mutual-recursion-dialect-check".to_owned(),
+        homes,
+    };
+
+    // Control 1: both units share Gnu11 -> Safe.
+    {
+        let scratch = Scratch::new();
+        let store = scratch.store();
+        let a = extract_source_unit(
+            &store,
+            "unit_a.c",
+            "unit_a.c",
+            unit_a_src,
+            CCompilerDialect::Gnu11,
+            &contracts,
+        )
+        .unwrap();
+        let b = extract_source_unit(
+            &store,
+            "unit_b.c",
+            "unit_b.c",
+            unit_b_src,
+            CCompilerDialect::Gnu11,
+            &contracts,
+        )
+        .unwrap();
+        let manifests = vec![
+            store.read_manifest(&a.manifest_id).unwrap(),
+            store.read_manifest(&b.manifest_id).unwrap(),
+        ];
+        let report = link_audit(&store, &manifests, &contracts, &premise).unwrap();
+        assert_eq!(report.stats.component_count, 1);
+        assert_eq!(report.functions["unit_a.c::ping"].verdict, Verdict::Safe);
+        assert_eq!(report.functions["unit_b.c::pong"].verdict, Verdict::Safe);
+    }
+
+    // Control 2: differing dialects across the same SCC (C11 vs Gnu11, C11 vs C99)
+    // must fail closed to Unknown with no inferred summary.
+    for (dialect_a, dialect_b) in [
+        (CCompilerDialect::C11, CCompilerDialect::Gnu11),
+        (CCompilerDialect::C11, CCompilerDialect::C99),
+    ] {
+        let scratch = Scratch::new();
+        let store = scratch.store();
+        let a = extract_source_unit(
+            &store,
+            "unit_a.c",
+            "unit_a.c",
+            unit_a_src,
+            dialect_a,
+            &contracts,
+        )
+        .unwrap();
+        let b = extract_source_unit(
+            &store,
+            "unit_b.c",
+            "unit_b.c",
+            unit_b_src,
+            dialect_b,
+            &contracts,
+        )
+        .unwrap();
+        let manifests = vec![
+            store.read_manifest(&a.manifest_id).unwrap(),
+            store.read_manifest(&b.manifest_id).unwrap(),
+        ];
+        let report = link_audit(&store, &manifests, &contracts, &premise).unwrap();
+        assert_eq!(report.stats.component_count, 1);
+        for qname in ["unit_a.c::ping", "unit_b.c::pong"] {
+            let entry = &report.functions[qname];
+            assert_eq!(
+                entry.verdict,
+                Verdict::Unknown,
+                "{qname} under ({dialect_a:?}, {dialect_b:?}) must fail closed to Unknown: {entry:?}"
+            );
+            assert!(
+                entry.inferred_summary.is_none(),
+                "{qname} must not export a summary on dialect mismatch"
+            );
+            assert!(
+                entry
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.message.contains("differing dialects")),
+                "expected differing-dialects diagnostic for {qname}, got: {:?}",
+                entry.diagnostics
+            );
+        }
+    }
+}
+
+#[test]
+fn fragment_relink_dialect_unrecognized_dialect_fails_closed() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = ResourceContracts::default();
+    let source = r#"
+int ok_fn(int x) {
+    return x + 1;
+}
+"#;
+    let receipt = extract_source_unit(
+        &store,
+        "unit.c",
+        "unit.c",
+        source,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let mut manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    let mut fragment = store
+        .read_function(&manifest.functions[0].fragment_id)
+        .unwrap();
+    manifest.unit_identity.dialect = "UnknownDialect".to_owned();
+    fragment.unit_identity.dialect = "UnknownDialect".to_owned();
+    let new_frag_id = store.write_function(&fragment).unwrap();
+    manifest.functions[0].fragment_id = new_frag_id;
+
+    let report = link_audit(
+        &store,
+        std::slice::from_ref(&manifest),
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    let entry = &report.functions["unit.c::ok_fn"];
+    assert_eq!(entry.verdict, Verdict::Unknown);
+    assert!(entry.inferred_summary.is_none());
+    assert!(
+        entry
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("unrecognized unit dialect")),
+        "expected unrecognized-dialect diagnostic, got: {:?}",
+        entry.diagnostics
+    );
+}

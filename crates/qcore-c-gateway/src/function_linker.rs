@@ -967,6 +967,10 @@ fn audit_single_component(
             .iter()
             .map(|planned| planned.target.as_deref()),
     );
+    // Card FRAGMENT-RELINK-DIALECT: every unit in a component must share one
+    // recognized C dialect; differing or unknown dialects fail closed to
+    // Unknown rather than defaulting to C11.
+    let dialect = component_dialect(&planned_members);
     let base_contracts = contracts.of(target);
 
     let mut callee_imports = BTreeMap::new();
@@ -1021,6 +1025,7 @@ fn audit_single_component(
         .transpose()?;
     let cache_key = component_cache_key(
         target,
+        dialect.as_ref().ok().map(|d| d.std_name()),
         &planned_members,
         &consulted_symbols,
         base_contracts,
@@ -1063,6 +1068,58 @@ fn audit_single_component(
 
     stats.peak_loaded_fragments = stats.peak_loaded_fragments.max(loaded.len());
     stats.total_fragment_loads += loaded.len();
+
+    // Card FRAGMENT-RELINK-DIALECT: fail closed to Unknown (joined with any
+    // Stage 1 typed floor so Unsafe is never hidden) when the component's
+    // units do not share one recognized C dialect.
+    let component_dialect = match dialect {
+        Ok(dialect) => dialect,
+        Err(refusal_message) => {
+            let mut component_verdicts = Vec::with_capacity(loaded.len());
+            for (planned, fragment) in &loaded {
+                let floor = fragment
+                    .typed_audit
+                    .as_ref()
+                    .map_or(Verdict::Safe, |typed| typed.verdict);
+                let verdict = Verdict::Unknown.join(floor);
+                let mut diagnostics = vec![LinkedDiagnostic {
+                    line: planned.definition_line,
+                    presentation: None,
+                    message: refusal_message.clone(),
+                }];
+                if verdict != Verdict::Unknown
+                    && let Some(typed) = &fragment.typed_audit
+                {
+                    diagnostics.extend(LinkedDiagnostic::typed(typed));
+                }
+                let verdict_record = LinkedFunctionVerdict {
+                    unit_label: planned.unit_label.clone(),
+                    function: planned.function.clone(),
+                    verdict,
+                    diagnostics,
+                    inferred_summary: None,
+                    refutations: Vec::new(),
+                };
+                component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
+                results.insert(planned.qualified_name.clone(), verdict_record);
+            }
+            if !has_run_facts && !ctx.enforce_link_standing {
+                let _ = store.write_component_cache(
+                    &cache_key,
+                    &CachedComponentVerdict {
+                        verdicts: component_verdicts,
+                        validated_summaries: Vec::new(),
+                        refutations: Vec::new(),
+                    },
+                );
+            }
+            drop(loaded);
+            return Ok(ComponentAuditOutcome {
+                validated_summaries: Vec::new(),
+                refutations: Vec::new(),
+            });
+        }
+    };
 
     // Fast path (full Clang-typed parity): when every loaded fragment carries a
     // Stage 1 `TypedFunctionAudit` computed under matching symbol-scoped
@@ -1171,7 +1228,7 @@ fn audit_single_component(
                 &entry,
                 &local_contracts,
                 Some(&selected_names),
-                (CCompilerDialect::C11, None),
+                (component_dialect, None),
             )
         })
     });
@@ -1334,9 +1391,59 @@ fn audit_single_component(
     })
 }
 
+/// Parse the canonical dialect name persisted in `UnitIdentity::dialect`
+/// (`format!("{dialect:?}")`). Unrecognized or empty names return `None` so
+/// the caller fails closed rather than defaulting to C11.
+fn parse_unit_dialect(name: &str) -> Option<CCompilerDialect> {
+    match name {
+        "C11" => Some(CCompilerDialect::C11),
+        "Gnu99" => Some(CCompilerDialect::Gnu99),
+        "Gnu11" => Some(CCompilerDialect::Gnu11),
+        "Gnu17" => Some(CCompilerDialect::Gnu17),
+        "C17" => Some(CCompilerDialect::C17),
+        "C23" => Some(CCompilerDialect::C23),
+        "C2y" => Some(CCompilerDialect::C2y),
+        "C99" => Some(CCompilerDialect::C99),
+        "Gnu90" => Some(CCompilerDialect::Gnu90),
+        _ => None,
+    }
+}
+
+/// Resolve the single C dialect shared by every unit in a component
+/// (card `FRAGMENT-RELINK-DIALECT`).
+fn component_dialect(planned_members: &[&PlannedFunction]) -> Result<CCompilerDialect, String> {
+    let Some(first) = planned_members.first() else {
+        return Err("empty SCC component has no unit dialect".to_owned());
+    };
+    let first_raw = first.unit_identity.dialect.as_str();
+    let first_dialect = parse_unit_dialect(first_raw).ok_or_else(|| {
+        format!(
+            "unrecognized unit dialect `{first_raw}` for {} (fail-closed)",
+            first.qualified_name
+        )
+    })?;
+    for member in &planned_members[1..] {
+        let raw = member.unit_identity.dialect.as_str();
+        let dialect = parse_unit_dialect(raw).ok_or_else(|| {
+            format!(
+                "unrecognized unit dialect `{raw}` for {} (fail-closed)",
+                member.qualified_name
+            )
+        })?;
+        if dialect != first_dialect {
+            return Err(format!(
+                "component units have differing dialects: {} (`{first_raw}`) vs {} (`{raw}`) (fail-closed)",
+                first.qualified_name, member.qualified_name
+            ));
+        }
+    }
+    Ok(first_dialect)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn component_cache_key(
     target: Option<&str>,
+    dialect: Option<&str>,
     planned_members: &[&PlannedFunction],
     consulted_symbols: &BTreeSet<String>,
     base_contracts: &ResourceContracts,
@@ -1370,6 +1477,7 @@ fn component_cache_key(
     let encoded = serde_json::to_vec(&(
         crate::function_fragment::FRAGMENT_SCHEMA_VERSION,
         target,
+        dialect,
         enforce_link_standing,
         member_facts_digest,
         sync_facts_digest,
