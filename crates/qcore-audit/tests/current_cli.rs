@@ -2091,12 +2091,14 @@ fn a_linked_monkey_unlinked_unit_does_not_open_constructor_stated_members() {
 extern fn op_new() -> ptr<mut, u8>\n\
 contract {\n\
     requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
     ensures normal resource_return_owned(nonnull);\n\
     quant live #result: op.op_cb |-> #absent;\n\
 };\n\
 extern fn op_destroy(o: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
     ensures normal resource_released(o, nonnull);\n\
     ensures normal resource_callback_member_invoked(o, op.op_cb, _, o);\n\
     ensures normal resource_return_none();\n\
@@ -2249,7 +2251,7 @@ void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
         .find(|u| u["file"] == "src/unit.c")
         .unwrap();
     assert_eq!(
-        subject_row["functions"][0]["status"], "Pending",
+        subject_row["functions"][0]["status"], "Safe",
         "{subject_row}"
     );
     assert_eq!(
