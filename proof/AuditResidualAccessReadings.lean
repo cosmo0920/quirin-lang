@@ -23,6 +23,7 @@ import QCore.ResidualAccessReadings
 #print axioms QCore.ResidualAccessReadings.an_admitted_call_takes_no_custody
 #print axioms QCore.ResidualAccessReadings.interior_vectors_hold
 #print axioms QCore.ResidualAccessReadings.a_bound_root_is_never_read
+#print axioms QCore.ResidualAccessReadings.a_refused_cast_is_never_read
 #print axioms QCore.ResidualAccessReadings.the_interior_alias_is_the_pointer_reads
 #print axioms QCore.ResidualAccessReadings.a_release_through_the_alias_discharges_nothing
 #print axioms QCore.ResidualAccessReadings.the_alias_is_never_known_non_null

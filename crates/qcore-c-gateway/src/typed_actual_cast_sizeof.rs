@@ -253,7 +253,7 @@ pub const fn admit_cast_chain(input: CastChainInput) -> bool {
 /// class `class`. A `volatile` or `_Atomic` pointee on **either** side counts:
 /// a cast that drops `volatile` from its operand is refused like one that
 /// adds it.
-fn cast_input(
+pub(crate) fn cast_input(
     class: ConversionClass,
     from_text: &str,
     to_text: &str,

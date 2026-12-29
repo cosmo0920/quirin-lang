@@ -167,17 +167,123 @@ fn roots(plan: &StatementPlan) -> Vec<&str> {
     names
 }
 
-/// A pointer value through parentheses and value-preserving implicit casts.
-fn strip_value(mut node: &Value) -> Option<&Value> {
+/// Resolve a single-star pointer spelling whose pointee is an agreeing scalar
+/// typedef (`u8_t *`, `const u8_t *`) using the unit's `scalar_typedefs` table
+/// (rule 66). Any other spelling (multi-star, `volatile`, `_Atomic`,
+/// `restrict`, struct, union, function, or disagreeing/unknown typedef) is
+/// returned unchanged.
+fn resolve_scalar_pointer_typedef(
+    spelling: &str,
+    scalar_typedefs: &std::collections::BTreeMap<String, Option<String>>,
+) -> String {
+    let trimmed = spelling.trim();
+    if let Some(pointee) = trimmed.strip_suffix('*')
+        && !pointee.contains(['*', '(', '['])
+    {
+        let words = pointee.split_whitespace().collect::<Vec<_>>();
+        let (is_const, name) = match words.as_slice() {
+            [name] => (false, *name),
+            ["const", name] => (true, *name),
+            _ => return trimmed.to_owned(),
+        };
+        if let Some(Some(builtin)) = scalar_typedefs.get(name) {
+            return if is_const && !builtin.starts_with("const ") {
+                format!("const {builtin} *")
+            } else {
+                format!("{builtin} *")
+            };
+        }
+    }
+    trimmed.to_owned()
+}
+
+/// A pointer value through parentheses, value-preserving implicit casts
+/// (`LValueToRValue`, `NoOp`), and identity-preserving pointer casts
+/// (`CStyleCastExpr` or implicit `BitCast` whose conversion class in rule 12h's
+/// table is `ByteView`, `TypedView`, or `Qualifier`, with non-volatile,
+/// non-atomic, positively classified pointees, and whose composed chain is
+/// likewise admitted).
+///
+/// Any disallowed cast (punned, volatile, atomic, union, function pointer,
+/// integer-to-pointer, null-pointer, or a chain whose composition is punned)
+/// refuses fail-closed (`None`), keeping the gate's refusal.
+fn peel_interior_value<'a>(
+    mut node: &'a Value,
+    scalar_typedefs: &std::collections::BTreeMap<String, Option<String>>,
+) -> Option<&'a Value> {
+    use crate::typed_actual_cast_sizeof::{
+        ActualPosition, CastChainInput, admit_cast_chain, admit_pointer_cast_actual, cast_input,
+    };
+
+    let mut outermost_to: Option<String> = None;
+    let mut innermost_from: Option<String> = None;
     loop {
         match kind(node) {
-            "ParenExpr" => {}
+            "ParenExpr" => {
+                node = children(node).first()?;
+            }
             "ImplicitCastExpr"
-                if matches!(node["castKind"].as_str()?, "LValueToRValue" | "NoOp") => {}
-            _ => return Some(node),
+                if matches!(node["castKind"].as_str()?, "LValueToRValue" | "NoOp") =>
+            {
+                node = children(node).first()?;
+            }
+            "CStyleCastExpr" => {
+                let cast_kind = node["castKind"].as_str()?;
+                let to_text = resolve_scalar_pointer_typedef(
+                    crate::typed_access_path::qual(node)?,
+                    scalar_typedefs,
+                );
+                let operand = children(node).first()?;
+                let from_text = resolve_scalar_pointer_typedef(
+                    crate::typed_access_path::qual(operand)?,
+                    scalar_typedefs,
+                );
+                let class = crate::cast_semantics::classify(cast_kind, &from_text, &to_text);
+                let input = cast_input(class, &from_text, &to_text, ActualPosition::Borrowed);
+                if !admit_pointer_cast_actual(input) {
+                    return None;
+                }
+                if outermost_to.is_none() {
+                    outermost_to = Some(to_text);
+                }
+                innermost_from = Some(from_text);
+                node = operand;
+            }
+            "ImplicitCastExpr" if node["castKind"].as_str() == Some("BitCast") => {
+                let to_text = resolve_scalar_pointer_typedef(
+                    crate::typed_access_path::qual(node)?,
+                    scalar_typedefs,
+                );
+                let operand = children(node).first()?;
+                let from_text = resolve_scalar_pointer_typedef(
+                    crate::typed_access_path::qual(operand)?,
+                    scalar_typedefs,
+                );
+                let class = crate::cast_semantics::classify("BitCast", &from_text, &to_text);
+                let input = cast_input(class, &from_text, &to_text, ActualPosition::Borrowed);
+                if !admit_pointer_cast_actual(input) {
+                    return None;
+                }
+                if outermost_to.is_none() {
+                    outermost_to = Some(to_text);
+                }
+                innermost_from = Some(from_text);
+                node = operand;
+            }
+            _ => break,
         }
-        node = children(node).first()?;
     }
+    if let (Some(from_text), Some(to_text)) = (innermost_from, outermost_to) {
+        let class = crate::cast_semantics::classify("BitCast", &from_text, &to_text);
+        let composed = cast_input(class, &from_text, &to_text, ActualPosition::Borrowed);
+        if !admit_cast_chain(CastChainInput {
+            links_admitted: true,
+            composed,
+        }) {
+            return None;
+        }
+    }
+    Some(node)
 }
 
 /// Whether `value` is `P + n` or `P - n` with a pointer result: rule 14b's
@@ -336,8 +442,8 @@ impl StatementIndex {
             }
             _ => return None,
         };
-        let value = strip_value(value)?;
         let mut reader = self.reader(never_bound).recording(decisions);
+        let value = peel_interior_value(value, reader.scalar_typedefs())?;
         let form = match kind(value) {
             "UnaryOperator" if value["opcode"].as_str() == Some("&") => {
                 reader.address(value, false)?;
@@ -368,18 +474,29 @@ impl StatementIndex {
 pub(crate) const INTERIOR_VECTORS: &[(&str, &str, bool, bool)] = &[
     ("pointer-local", "address", true, true),
     ("pointer-local", "offset", true, true),
+    ("pointer-local", "preserving-cast-address", true, true),
+    ("pointer-local", "preserving-cast-offset", true, true),
     ("pointer-local", "address", false, false),
     ("pointer-local", "offset", false, false),
+    ("pointer-local", "preserving-cast-address", false, false),
+    ("pointer-local", "preserving-cast-offset", false, false),
     ("pointer-local", "call", true, false),
     ("pointer-local", "cast", true, false),
     ("member-place", "address", true, false),
+    ("member-place", "preserving-cast-address", true, false),
     ("scalar-local", "address", true, false),
+    ("scalar-local", "preserving-cast-address", true, false),
 ];
 
 /// Rule 14b's decision on the table's terms.
 #[cfg(test)]
 pub(crate) fn interior_admitted(shape: &str, form: &str, roots_never_bound: bool) -> bool {
-    shape == "pointer-local" && matches!(form, "address" | "offset") && roots_never_bound
+    shape == "pointer-local"
+        && matches!(
+            form,
+            "address" | "offset" | "preserving-cast-address" | "preserving-cast-offset"
+        )
+        && roots_never_bound
 }
 
 /// Rule 14a's decision on a call's contract, amended by rule 67: (calls in
@@ -531,5 +648,121 @@ mod tests {
                     .is_none()
             );
         });
+    }
+
+    #[test]
+    fn rule_14b_reads_identity_preserving_pointer_casts_and_refuses_others() {
+        let extra =
+            "typedef unsigned char u8_t; struct Other { int x; }; union U { int x; char *p; };";
+        // Positive: explicit byte-view cast around element address (assignment and declaration),
+        // implicit byte-view cast to void *, explicit qualifier cast on interior offset,
+        // and valid composed cast chain (char * -> void * -> unsigned char *).
+        let source = format!(
+            "{S} {extra} void f(struct S *s, char *map, __SIZE_TYPE__ off) {{ \
+             u8_t *buffer; buffer = (u8_t *)&map[off]; \
+             u8_t *decl = (u8_t *)&map[off]; \
+             void *vp = &s->one; \
+             const char *cp = (const char *)(s->buf + s->off); \
+             u8_t *chained = (u8_t *)(void *)&map[off]; \
+             (void)buffer; (void)decl; (void)vp; (void)cp; (void)chained; }}"
+        );
+        with_node(&source, "buffer = (u8_t *)&map[off]", |index, node| {
+            let (plan, form) = index
+                .interior_pointer_statement(node, &|_| true, None)
+                .expect("cast of element address assignment");
+            assert_eq!(form, InteriorForm::Address);
+            assert!(plan.borrowed_destination);
+            assert_eq!(plan.scalar.destination.as_deref(), Some("buffer"));
+            assert_eq!(plan.scalar.bases, ["map"]);
+            // Bound root stays refused fail-closed.
+            assert!(
+                index
+                    .interior_pointer_statement(node, &|_| false, None)
+                    .is_none()
+            );
+        });
+        with_node(&source, "u8_t *decl = (u8_t *)&map[off]", |index, node| {
+            let (plan, form) = index
+                .interior_pointer_statement(node, &|_| true, None)
+                .expect("cast of element address declaration");
+            assert_eq!(form, InteriorForm::Address);
+            assert!(plan.borrowed_destination);
+            assert_eq!(plan.scalar.destination.as_deref(), Some("decl"));
+        });
+        with_node(&source, "void *vp = &s->one", |index, node| {
+            let (plan, form) = index
+                .interior_pointer_statement(node, &|_| true, None)
+                .expect("implicit byte-view cast to void *");
+            assert_eq!(form, InteriorForm::Address);
+            assert!(plan.borrowed_destination);
+            assert_eq!(plan.scalar.destination.as_deref(), Some("vp"));
+        });
+        with_node(
+            &source,
+            "const char *cp = (const char *)(s->buf + s->off)",
+            |index, node| {
+                let (plan, form) = index
+                    .interior_pointer_statement(node, &|_| true, None)
+                    .expect("qualifier cast on interior offset");
+                assert_eq!(form, InteriorForm::Offset);
+                assert!(plan.borrowed_destination);
+                assert_eq!(plan.scalar.destination.as_deref(), Some("cp"));
+            },
+        );
+        with_node(
+            &source,
+            "u8_t *chained = (u8_t *)(void *)&map[off]",
+            |index, node| {
+                let (plan, form) = index
+                    .interior_pointer_statement(node, &|_| true, None)
+                    .expect("composed byte-view cast chain");
+                assert_eq!(form, InteriorForm::Address);
+                assert!(plan.borrowed_destination);
+                assert_eq!(plan.scalar.destination.as_deref(), Some("chained"));
+            },
+        );
+
+        // Negative fail-closed controls: punned cast, punned cast laundered through void *,
+        // volatile cast, union pointer cast, function pointer cast, slot address under cast,
+        // plain-variable offset under cast, cast on inner offset operand, integer-to-pointer cast,
+        // member destination, and call under cast.
+        let refused_source = format!(
+            "{S} {extra} void f(struct S *s, char *map, __SIZE_TYPE__ off) {{ \
+             int *punned = (int *)&s->one; \
+             struct Other *laundered = (struct Other *)(void *)&s->one; \
+             volatile u8_t *vol = (volatile u8_t *)&map[off]; \
+             union U *un = (union U *)&map[off]; \
+             void (*fn_p)(void) = (void (*)(void))&map[off]; \
+             void *slot = (void *)&s->buf; \
+             u8_t *var_off = (u8_t *)(map + off); \
+             char *inner_cast = (char *)s->v + s->n; \
+             u8_t *int_ptr = (u8_t *)0x1000; \
+             s->buf = (char *)&map[off]; \
+             u8_t *call_cast = (u8_t *)h(s->buf); \
+             (void)punned; (void)laundered; (void)vol; (void)un; (void)fn_p; \
+             (void)slot; (void)var_off; (void)inner_cast; (void)int_ptr; (void)call_cast; }}"
+        );
+        for stmt in [
+            "int *punned = (int *)&s->one",
+            "struct Other *laundered = (struct Other *)(void *)&s->one",
+            "volatile u8_t *vol = (volatile u8_t *)&map[off]",
+            "union U *un = (union U *)&map[off]",
+            "void (*fn_p)(void) = (void (*)(void))&map[off]",
+            "void *slot = (void *)&s->buf",
+            "u8_t *var_off = (u8_t *)(map + off)",
+            "char *inner_cast = (char *)s->v + s->n",
+            "u8_t *int_ptr = (u8_t *)0x1000",
+            "s->buf = (char *)&map[off]",
+            "u8_t *call_cast = (u8_t *)h(s->buf)",
+        ] {
+            with_node(&refused_source, stmt, |index, node| {
+                assert!(
+                    index
+                        .interior_pointer_statement(node, &|_| true, None)
+                        .is_none(),
+                    "must refuse fail-closed: {stmt}"
+                );
+            });
+        }
     }
 }

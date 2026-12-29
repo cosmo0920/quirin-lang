@@ -155,6 +155,8 @@ inductive Shape where
 inductive Form where
   | address
   | offset
+  | preservingCastAddress
+  | preservingCastOffset
   | call
   | cast
   deriving DecidableEq, Repr
@@ -163,6 +165,8 @@ inductive Form where
 def interiorAdmitted : Shape → Form → Bool → Bool
   | .pointerLocal, .address, n => n
   | .pointerLocal, .offset, n => n
+  | .pointerLocal, .preservingCastAddress, n => n
+  | .pointerLocal, .preservingCastOffset, n => n
   | _, _, _ => false
 
 /-- What rule 14b binds when it admits (else the gate's refusal stands). -/
@@ -172,15 +176,26 @@ def interiorBinding (shape : Shape) (form : Form) (neverBound : Bool) : Option B
 /-- The Rust's `INTERIOR_VECTORS`. -/
 def interiorVectors : List (Shape × Form × Bool × Bool) :=
   [(.pointerLocal, .address, true, true), (.pointerLocal, .offset, true, true),
+   (.pointerLocal, .preservingCastAddress, true, true),
+   (.pointerLocal, .preservingCastOffset, true, true),
    (.pointerLocal, .address, false, false), (.pointerLocal, .offset, false, false),
+   (.pointerLocal, .preservingCastAddress, false, false),
+   (.pointerLocal, .preservingCastOffset, false, false),
    (.pointerLocal, .call, true, false), (.pointerLocal, .cast, true, false),
-   (.memberPlace, .address, true, false), (.scalarLocal, .address, true, false)]
+   (.memberPlace, .address, true, false),
+   (.memberPlace, .preservingCastAddress, true, false),
+   (.scalarLocal, .address, true, false),
+   (.scalarLocal, .preservingCastAddress, true, false)]
 
 theorem interior_vectors_hold :
     interiorVectors.all (fun (s, f, n, a) => interiorAdmitted s f n == a) = true := by decide
 
 theorem a_bound_root_is_never_read (s : Shape) (f : Form) : interiorAdmitted s f false = false := by
   cases s <;> cases f <;> rfl
+
+theorem a_refused_cast_is_never_read (s : Shape) (n : Bool) :
+    interiorAdmitted s .cast n = false := by
+  cases s <;> rfl
 
 theorem the_interior_alias_is_the_pointer_reads (s : Shape) (f : Form) (n : Bool) (b : Binding)
     (h : interiorBinding s f n = some b) : b = borrowedAlias := by

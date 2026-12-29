@@ -203,6 +203,44 @@ fn rule_14b_keeps_the_refusal_where_custody_could_move() {
 }
 
 #[test]
+fn rule_14b_reads_cast_element_address_and_keeps_fail_closed_controls() {
+    if !clang_available() {
+        return;
+    }
+    // Positive: CG10-R5-CAST-OF-ELEMENT-ADDRESS (`buffer = (uint8_t *) &map[offset];`).
+    assert_safe(
+        "unsigned char subject(char *map, __SIZE_TYPE__ offset) { \
+         unsigned char *buffer; buffer = (unsigned char *)&map[offset]; return buffer[0]; }",
+    );
+    assert_safe(
+        "void subject(struct S *a) { \
+         void *p = &a->next[a->a]; const char *q = (const char *)(a->name + a->a); \
+         (void)p; (void)q; }",
+    );
+    // Negative: bound/allocated root keeps refusal (never Safe).
+    assert_not_safe(
+        "void subject(__SIZE_TYPE__ offset) { \
+         char *map = q_alloc(); unsigned char *buf = (unsigned char *)&map[offset]; \
+         (void)buf; q_free(map); }",
+    );
+    // Negative: releasing the cast interior alias discharges no tracked identity.
+    assert_not_safe(
+        "void subject(char *map, __SIZE_TYPE__ offset) { \
+         unsigned char *buf = (unsigned char *)&map[offset]; q_free(buf); }",
+    );
+    // Negative: punned cast keeps the gate's refusal.
+    assert_keeps_the_gate("void subject(struct S *a) { int *p = (int *)&a->next[0]; (void)p; }");
+    // Negative: punned cast laundered through void * keeps the gate's refusal.
+    assert_keeps_the_gate(
+        "void subject(struct S *a) { int *p = (int *)(void *)&a->next[0]; (void)p; }",
+    );
+    // Negative: slot address under a byte-view cast keeps the gate's refusal.
+    assert_keeps_the_gate(
+        "void subject(struct S *a) { void *slot = (void *)&a->name; (void)slot; }",
+    );
+}
+
+#[test]
 fn rule_14c_reads_a_scalar_element_address_at_a_borrowed_actual() {
     if !clang_available() {
         return;
