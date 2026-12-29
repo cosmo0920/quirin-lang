@@ -12,14 +12,15 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
-import QCore.TaskTraceWrites
+import QCore.TaskTraceFailures
 
 /-!
 # TRACE-ALPHABET-LEASE-BOUNDARY — the other side of CT03's boundary
 
 `QCore.TaskTraceWrites` is the transcription of the F02 relation over the
 *observable* alphabet card `CT03-PROOF-ALPHABET` grew by the T05 Buffer write,
-and its conservativity theorems are about that alphabet. This module is about
+and `QCore.TaskTraceFailures` carries it on to the failure events and typed error
+outcomes of card CTP-1; the encoder below maps into the latter. This module is about
 the **observation** alphabet on the other side of the same boundary — the
 reference run's own `qcore_core::task_execution::TaskEvent` — and about the
 function that crosses it, `qcore_core::task_trace_relation::reference_trace`.
@@ -61,43 +62,42 @@ What is proved here, about `referenceTrace`:
 * `the_dropped_encoding_would_have_been_admitted` — **why the refusal is the
   fail-closed answer, rather than a matter of taste.** Had the arm dropped the
   lease events and encoded the rest, the remainder is not merely a shorter
-  trace: `TaskTraceWrites.declare` **admits** it, as an admitted causal order
+  trace: `TaskTraceFailures.declare` **admits** it, as an admitted causal order
   for a run in which two workers held outstanding write authority the order does
   not mention. Dropping is therefore a move in the *admitting* direction, which
   invariant 1 forbids. Refusing blocks a comparison; dropping would have
   licensed a false one.
 
-What this module does **not** establish, stated so the boundary keeps its
-shape: it says nothing about whether the observable alphabet *should* grow to
-carry leases. That question belongs to the card that makes a worker exercise
-its lease (`WRITE-LEND-TASKS-EXERCISE`); CT03's method — a conservativity
-theorem plus a rule shown non-vacuous in both directions — is the only
-precedent for taking it, and its second half is unavailable while no worker-side
-range write exists to admit or refuse. Nor does it say anything about native
-executions or about the Rust implementation's faithfulness beyond the
-transcription.
+What this module does **not** establish: that the observable alphabet should stay
+without leases. Card `WRITE-LEND-TASKS-EXERCISE` decided that, and constraint 15n
+records why. Nor does it say anything about native executions or about the Rust
+implementation's faithfulness beyond the transcription. What a lease run itself
+obeys is in `QCore.TaskLeaseDiscipline` and `QCore.SourceTaskLeases`.
 -/
 
 namespace QCore.TaskTraceLeaseBoundary
 
-open TaskTraceRelation (Outcome)
-open TaskTraceWrites (Event declare)
+open TaskTraceFailures (FOutcome FEvent declare)
 
 /-! ## The observation alphabet
 
-The twin of `qcore_core::task_execution::TaskEvent` in the shape card
-`WRITE-LEND-TASKS` left it: the eight pre-existing observation constructors,
-the T05 Buffer write CT03 admits, and the two range-write-lease events. A
-result's outcome is modelled with its own refusing case, because
-`reference_trace`'s two refusals share one index space and a model with only
-one of them would overstate the encoder's totality. -/
+The twin of `qcore_core::task_execution::TaskEvent`: the pre-existing observation
+constructors, the T05 Buffer write CT03 admits, the two range-write-lease events
+of card `WRITE-LEND-TASKS`, and the two byte events a lease holder's accesses
+leave (card `WRITE-LEND-TASKS-EXERCISE`), which card TASK-TRACE-LOANS-WRITES added
+here. Not modelled: the typed payload events, which `reference_trace` refuses in
+the same way, and the failed join, which has its own alphabet in
+`QCore.TaskTraceJoinFailure`. A result's outcome is modelled with its own refusing
+case, because `reference_trace`'s two refusals share one index space and a model
+with only one of them would overstate the encoder's totality. -/
 
-/-- The twin of `qcore_core::task_execution::TaskOutcome`'s renderability:
-`errorWithBuffer` is the one shape `outcome()` refuses
-(`UnsupportedOutcome`). -/
+/-- The twin of `qcore_core::scoped_tasks::TaskOutcome`'s renderability. A typed
+error, with or without its Buffer, is encodable since card CTP-1; `unrenderable`
+stands for the shapes `outcome()` still refuses (`UnsupportedOutcome`), a record
+and an aborted join. -/
 inductive RunOutcome where
-  | encodable (outcome : Outcome)
-  | errorWithBuffer (tag generation : Nat)
+  | encodable (outcome : FOutcome)
+  | unrenderable
   deriving DecidableEq, BEq, Repr, Inhabited
 
 inductive Observed where
@@ -111,6 +111,9 @@ inductive Observed where
   | bufferReturned (borrower buffer : Nat)
   | bufferLeased (borrower buffer low high : Nat)
   | bufferLeaseReturned (borrower buffer : Nat)
+  /-- `index` is the owner's byte, the lease's `low` already added. -/
+  | bufferByteWritten (task buffer index byte : Nat)
+  | bufferByteRead (task buffer index byte : Nat)
   | createFailed (worker : Nat)
   | result (task : Nat) (outcome : RunOutcome)
   | join (task : Nat)
@@ -134,12 +137,14 @@ def isLease : Observed → Bool
   | .bufferLeaseReturned .. => true
   | _ => false
 
-/-- Every shape `reference_trace` refuses: a lease event, or a result carrying
-the outcome the observable alphabet has no rendering for. -/
+/-- Every shape `reference_trace` refuses: a lease event, a byte event, or a
+result carrying an outcome the observable alphabet has no rendering for. -/
 def isRefusable : Observed → Bool
   | .bufferLeased .. => true
   | .bufferLeaseReturned .. => true
-  | .result _ (.errorWithBuffer ..) => true
+  | .bufferByteWritten .. => true
+  | .bufferByteRead .. => true
+  | .result _ .unrenderable => true
   | _ => false
 
 theorem lease_is_refusable {e : Observed} (h : isLease e = true) : isRefusable e = true := by
@@ -151,7 +156,7 @@ theorem lease_is_refusable {e : Observed} (h : isLease e = true) : isRefusable e
 all; `traceFrom` is the `enumerate().map(...).collect::<Result<_, _>>()` around
 it, which stops at the first `Err` and produces nothing. -/
 
-def encodeEventAt (index : Nat) : Observed → Except Refusal Event
+def encodeEventAt (index : Nat) : Observed → Except Refusal FEvent
   | .bufferAllocated task buffer initial => .ok (.allocated task buffer initial)
   | .bufferAllocationFailed task => .ok (.allocationFailed task)
   | .bufferRead task buffer value => .ok (.read task buffer value)
@@ -164,11 +169,13 @@ def encodeEventAt (index : Nat) : Observed → Except Refusal Event
   | .join task => .ok (.joined task)
   | .result task (.encodable outcome) => .ok (.completed task outcome)
   -- The two refusals, each at the offending event's own index.
-  | .result _ (.errorWithBuffer ..) => .error (.unsupportedOutcome index)
+  | .result _ .unrenderable => .error (.unsupportedOutcome index)
   | .bufferLeased .. => .error (.unsupportedObservedEvent index)
   | .bufferLeaseReturned .. => .error (.unsupportedObservedEvent index)
+  | .bufferByteWritten .. => .error (.unsupportedObservedEvent index)
+  | .bufferByteRead .. => .error (.unsupportedObservedEvent index)
 
-def traceFrom (index : Nat) : List Observed → Except Refusal (List Event)
+def traceFrom (index : Nat) : List Observed → Except Refusal (List FEvent)
   | [] => .ok []
   | event :: rest =>
       match encodeEventAt index event with
@@ -179,7 +186,7 @@ def traceFrom (index : Nat) : List Observed → Except Refusal (List Event)
           | .ok tail => .ok (encoded :: tail)
 
 /-- `qcore_core::task_trace_relation::reference_trace`. -/
-def referenceTrace (events : List Observed) : Except Refusal (List Event) :=
+def referenceTrace (events : List Observed) : Except Refusal (List FEvent) :=
   traceFrom 0 events
 
 /-! ## The event-level boundary
@@ -250,7 +257,7 @@ theorem a_lease_carrying_observation_is_refused {events : List Observed}
 
 /-- The negative half on its own: an encoded trace's source carries no lease,
 so no lease event can reach an `AdmittedCausalOrder` by this route. -/
-theorem no_lease_reaches_an_encoded_trace {events : List Observed} {encoded : List Event}
+theorem no_lease_reaches_an_encoded_trace {events : List Observed} {encoded : List FEvent}
     (h : referenceTrace events = .ok encoded) : events.any isLease = false := by
   have hall := (succeeds_iff_no_event_is_refusable events).mp ⟨encoded, h⟩
   cases hany : events.any isLease with
@@ -267,7 +274,7 @@ of the in-code claim "refused rather than encoded — never silently dropped":
 nothing is elided, reordered or invented. -/
 
 theorem traceFrom_preserves_length {index : Nat} :
-    ∀ {events : List Observed} {encoded : List Event},
+    ∀ {events : List Observed} {encoded : List FEvent},
       traceFrom index events = .ok encoded → encoded.length = events.length := by
   intro events
   induction events generalizing index with
@@ -284,14 +291,14 @@ theorem traceFrom_preserves_length {index : Nat} :
         cases h
         simp [ih htail]
 
-theorem encoding_preserves_length {events : List Observed} {encoded : List Event}
+theorem encoding_preserves_length {events : List Observed} {encoded : List FEvent}
     (h : referenceTrace events = .ok encoded) : encoded.length = events.length :=
   traceFrom_preserves_length h
 
 /-- Position for position, the output is the per-event encoding of the input at
 the same position. -/
 theorem traceFrom_positionwise {index : Nat} :
-    ∀ {events : List Observed} {encoded : List Event},
+    ∀ {events : List Observed} {encoded : List FEvent},
       traceFrom index events = .ok encoded →
         ∀ i e f, events[i]? = some e → encoded[i]? = some f →
           encodeEventAt (index + i) e = .ok f := by
@@ -319,7 +326,7 @@ theorem traceFrom_positionwise {index : Nat} :
           have harith : index + 1 + j = index + (j + 1) := by omega
           rwa [harith] at this
 
-theorem encoding_is_positionwise {events : List Observed} {encoded : List Event}
+theorem encoding_is_positionwise {events : List Observed} {encoded : List FEvent}
     (h : referenceTrace events = .ok encoded) :
     ∀ i e f, events[i]? = some e → encoded[i]? = some f → encodeEventAt i e = .ok f := by
   intro i e f he hf
@@ -335,7 +342,7 @@ theorem encodeEventAt_error_index {index : Nat} {e : Observed} {refusal : Refusa
   | result _ outcome =>
     cases outcome with
     | encodable _ => simp [encodeEventAt] at h
-    | errorWithBuffer _ _ =>
+    | unrenderable =>
       simp only [encodeEventAt, Except.error.injEq] at h
       subst h
       rfl
@@ -344,6 +351,14 @@ theorem encodeEventAt_error_index {index : Nat} {e : Observed} {refusal : Refusa
     subst h
     rfl
   | bufferLeaseReturned _ _ =>
+    simp only [encodeEventAt, Except.error.injEq] at h
+    subst h
+    rfl
+  | bufferByteWritten _ _ _ _ =>
+    simp only [encodeEventAt, Except.error.injEq] at h
+    subst h
+    rfl
+  | bufferByteRead _ _ _ _ =>
     simp only [encodeEventAt, Except.error.injEq] at h
     subst h
     rfl
@@ -511,7 +526,7 @@ def shareRun : List Observed :=
   , .result 0 (.encodable (.i32 7)) ]
 
 /-- The control crosses, and what it crosses into is an admitted causal order of
-the extended (CT03) relation — `declare = 0`. The boundary blocks the lease,
+the extended relation — `declare = 0`. The boundary blocks the lease,
 not the shape. -/
 theorem the_lease_free_twin_is_an_admitted_causal_order :
     ∃ encoded, referenceTrace shareRun = .ok encoded ∧ declare encoded = 0 := by

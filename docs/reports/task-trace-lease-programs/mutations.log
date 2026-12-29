@@ -1,0 +1,26 @@
+caught   ledger_admits_overlapping_leases: exit 101; 43 of 512 rows differ from the Lean lowering; first: ranges_22
+caught   ledger_admits_a_third_writer: exit 101; 1 of 512 rows differ from the Lean lowering; first: ranges_79
+caught   ledger_owner_reads_a_leased_buffer: exit 101; 4 of 512 rows differ from the Lean lowering; first: under_0
+caught   ledger_owner_alters_a_leased_buffer: exit 101; 2 of 512 rows differ from the Lean lowering; first: under_8
+caught   checker_footprint_may_pass_the_lease: exit 101; compiler/tests/source_task_failure_vectors.rs:520:13: footprints_4: reference byte 4 is outside the payload's [0, 4) extent at 82..118 at 403..667
+caught   checker_mixes_loans_and_leases: exit 101; 1 of 512 rows differ from the Lean lowering; first: under_26
+caught   reference_opens_no_lease: exit 101; 221 of 512 rows differ from the Lean lowering; first: ranges_1
+caught   reference_returns_no_lease: exit 101; 221 of 512 rows differ from the Lean lowering; first: ranges_1
+caught   reference_forgets_the_base: exit 101; 109 of 512 rows differ from the Lean lowering; first: footprints_6
+caught   reference_byte_write_changes_nothing: exit 101; 63 of 512 rows differ from the Lean lowering; first: footprints_1
+caught   crossing_encodes_a_lease: exit 101; 204 of 512 rows differ from the Lean lowering; first: ranges_1
+caught   crossing_names_the_next_position: exit 101; 204 of 512 rows differ from the Lean lowering; first: ranges_1
+caught   crossing_encodes_an_owner_byte: exit 101; 19 of 512 rows differ from the Lean lowering; first: under_7
+baseline rust: exit 0; 
+caught   lean_admits_overlapping_leases: exit 1; 4 vector theorems false
+caught   lean_admits_a_third_writer: exit 1; 1 vector theorems false
+caught   lean_admits_a_lease_past_the_payload: exit 1; 1 vector theorems false
+caught   lean_owner_uses_a_leased_buffer: exit 1; 1 vector theorems false
+caught   lean_footprint_may_pass_the_lease: exit 1; 1 vector theorems false
+caught   lean_mixes_loans_and_leases: exit 1; 2 vector theorems false
+caught   lean_opens_no_lease: exit 1; 21 vector theorems false
+caught   lean_returns_no_lease: exit 1; 21 vector theorems false
+caught   lean_forgets_the_base: exit 1; 14 vector theorems false
+caught   lean_byte_write_changes_nothing: exit 1; 14 vector theorems false
+caught   lean_crossing_names_the_next_position: exit 1; 20 vector theorems false
+baseline lean: exit 0; 

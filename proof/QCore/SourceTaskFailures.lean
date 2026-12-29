@@ -2887,12 +2887,12 @@ theorem run_is_monitored_and_closed {workers : List Worker} :
 
 /-! ## An accepted program has a run under every script -/
 
-private theorem has_finish (worker : Worker) (refused : Bool) :
+theorem has_finish (worker : Worker) (refused : Bool) :
     worker.has (worker.finish refused) = true := by
   cases refused <;> simp [Worker.has]
 
 /-- The `Ok` arm is checked against the value a normal finish really gives. -/
-private theorem returned_is_the_result {worker : Worker} (formed : worker.wellFormed = true)
+theorem returned_is_the_result {worker : Worker} (formed : worker.wellFormed = true)
     (refused : Bool) (normal : (worker.finish refused).fails = false) (b v : Nat) :
     worker.returned b v = (worker.finish refused).result b v := by
   have here := has_finish worker refused
@@ -2901,7 +2901,7 @@ private theorem returned_is_the_result {worker : Worker} (formed : worker.wellFo
   cases f : worker.finish refused <;> rw [f] at here normal <;>
     simp_all [Worker.returned, Finish.result, Finish.fails]
 
-private theorem raised_is_the_result {worker : Worker} (formed : worker.wellFormed = true)
+theorem raised_is_the_result {worker : Worker} (formed : worker.wellFormed = true)
     (refused : Bool) (fails : (worker.finish refused).fails = true) (b v : Nat) :
     worker.raised b v = (worker.finish refused).result b v := by
   have here := has_finish worker refused
