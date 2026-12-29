@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "MUTEX-SOURCE-TRACE-REMAINING-FORMS",
  "base": "7745d77e0",
- "measured_tip": "7745d77e0",
+ "measured_tip": "4f1f5690f",
  "increment_paragraph": "**MUTEX-SOURCE-TRACE-REMAINING-FORMS** (2026-12-29; base `7745d77e0`, row R03; [report](../../reports/mutex-source-trace-remaining-forms/README.md)). The mutex route accepted a program that broke its crossing rule: a plain child block inside `thread scope c share p under m` was lowered without the declaration, so it reached any payload under that payload's own mutex. A child now inherits its creator's declaration (`Q600`); the accesses were correctly locked, and no tracked source relied on it. The source-to-trace theorem `QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted` now covers announced acquisitions, protection growth and workers created by workers, and `a_declared_crossing_bounds_its_subtree` proves the crossing rule for every task below a declaring one. The checker model kept no fact intervals and was stricter than the Rust checker on two forms; it is corrected. The route agrees with the Lean lowering on 2,313 vectors. These are theorems about Lean definitions and a measured comparison, not a refinement of the Rust code or the emitted C.",
  "status_edits": [],
  "ledger": [

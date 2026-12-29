@@ -207,4 +207,28 @@ on the task-mutex route.
 
 ## Gate
 
-@@GATE@@
+Scoped gate at `4f1f5690f` against base `7745d77e0`, 8 steps passed. The commit after it
+changes only this report and the amendments' `measured_tip`. Logs are private, under
+`private/gate/` and `private/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean, scoped | 0 | 21 audits |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 13178 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `check_lean_audits.py`, all | 0 | 776 audits, as at the base; this card adds no audit file |
+| the changed modules, their importers and four audits on Lean 4.37.1 | 0 | |
+| Clippy 1.100.0, frontend, core and compiler, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan of the changed test files | 0 | 0 counted |
+
+`check_lean_audits.py` was killed twice at its memory cap (12 GB, then 16 GB) before it
+passed at 16 GB. The cause is `QCore.ExecutionCoverage`, which this card does not touch:
+it peaked at 12.7 GB alone when built from nothing. The new vector module peaks at
+2.7 GB.
+
+Not run: the full or landing gate, the provider gate, a Fluent Bit audit, the native C
+of any vector program, any test on Windows or macOS.
