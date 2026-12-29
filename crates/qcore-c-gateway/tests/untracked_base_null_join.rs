@@ -447,6 +447,10 @@ fn grouped_reads_of_null_joined_locals_do_not_infer_nonnull_formal() {
                 .to_owned(),
         ),
         (
+            "grouped star before binary plus",
+            "long w(void) { const long *p = 0; return *(p) + 1; }".to_owned(),
+        ),
+        (
             "grouped subscript",
             "long w(const long *f) { const long *p = 0; if (f) p = f; return (p)[0] + 1; }"
                 .to_owned(),

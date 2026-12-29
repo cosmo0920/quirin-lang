@@ -138,6 +138,7 @@ import QCore.CmetricsScalarWrapperConditions
 import QCore.CollectorIdentity
 import QCore.CompatibleFunctionCast
 import QCore.Compiler
+import QCore.ComposableSyntax
 import QCore.ComposeEventLines
 import QCore.ComposedStdIo
 import QCore.ComposedTasks

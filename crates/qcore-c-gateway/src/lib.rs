@@ -82,6 +82,7 @@ pub mod contract_clause_standing;
 mod clang_reuse;
 pub use clang_reuse::with_audit_unit_lifetimes;
 pub mod cleanup_replay_source;
+pub mod composable_syntax;
 pub mod composition_source;
 #[cfg(feature = "indirect-census")]
 pub mod condition_call_census;

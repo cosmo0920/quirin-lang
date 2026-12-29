@@ -636,7 +636,7 @@ fn group_dereferenced(texts: &[&str], open: usize, close: usize, names: &impl Na
 /// `( p )` before the end, a `)` or a binary-only operator is a value group,
 /// and its name may be a root (`* ( long * ) ( p )`). A name this calls a
 /// type word only keeps the base's reading.
-fn cast_type_word(texts: &[&str], index: usize) -> bool {
+fn cast_type_word(texts: &[&str], index: usize, names: &impl NameFacts) -> bool {
     let mut first = index;
     while first
         .checked_sub(1)
@@ -654,13 +654,8 @@ fn cast_type_word(texts: &[&str], index: usize) -> bool {
     {
         close += 1;
     }
-    texts.get(close) == Some(&")")
-        && (close - open > 2
-            || texts.get(close + 1).is_some_and(|text| {
-                super::is_identifier(text)
-                    || text.as_bytes().first().is_some_and(u8::is_ascii_digit)
-                    || matches!(*text, "(" | "*" | "&" | "+" | "-" | "!" | "~")
-            }))
+    crate::composable_syntax::classify_paren_group(texts, open, close, |w| names.type_name(&[w]))
+        == crate::composable_syntax::ParenGroupKind::CastType
 }
 
 /// Card RETURN-FAMILY-UNTRACKED-DEREF-THROUGH-CAST (rule 74r): whether a `*`
@@ -673,7 +668,7 @@ fn cast_type_word(texts: &[&str], index: usize) -> bool {
 /// cast's type name ([`cast_type_word`]) is no root, so `long` in
 /// `* ( long * ) p` is not made a base.
 fn dereferenced_through_groups(texts: &[&str], index: usize, names: &impl NameFacts) -> bool {
-    if cast_type_word(texts, index) {
+    if cast_type_word(texts, index, names) {
         return false;
     }
     let mut at = index;
