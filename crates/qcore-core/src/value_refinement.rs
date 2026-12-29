@@ -375,6 +375,7 @@ pub enum QuirinRefinementKind {
     Custody,
     Nullability,
     ViewQualifier,
+    RelationalOctagon,
 }
 
 /// Trait implemented by derived refinement types built over [`RefinementBase`]

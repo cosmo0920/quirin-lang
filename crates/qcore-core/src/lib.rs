@@ -84,6 +84,7 @@ pub mod null_member_scope;
 pub mod null_paths;
 pub mod null_triage;
 pub mod obs_reordering;
+pub mod octagon_refinement;
 pub mod os_endpoint;
 pub mod ownership;
 pub mod parallel_race;

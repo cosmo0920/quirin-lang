@@ -492,6 +492,7 @@ import QCore.NullableResultRetention
 import QCore.ObsReordering
 import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition
+import QCore.OctagonRefinement
 import QCore.OffsetReturnRefusal
 import QCore.OnigmoContractPlugin
 import QCore.OpCallbacks
