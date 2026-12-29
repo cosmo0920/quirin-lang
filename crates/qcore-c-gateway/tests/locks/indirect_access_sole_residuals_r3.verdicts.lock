@@ -276,6 +276,7 @@
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
       "diagnostics": [
         "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r/*a\" }",
         "indirect memory access is outside the resource projection",
         "unsupported assignment expression"
       ],
@@ -312,6 +313,7 @@
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
       "diagnostics": [
         "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r/*o\" }",
         "indirect memory access is outside the resource projection",
         "store through `*o` without an out-parameter contract"
       ],
