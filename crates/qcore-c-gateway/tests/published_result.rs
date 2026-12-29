@@ -83,7 +83,7 @@ fn body(text: &str) -> String {
 /// The refused cases that are `Safe` without the clause. Not each is a
 /// violation: `calls-after-null` and `untested`, for example, are refused
 /// because the rule does not decide them.
-const HIDDEN: [&str; 13] = [
+const HIDDEN: [&str; 14] = [
     "reads-the-member-after-null",
     "closes-after-null",
     "gives-the-object-away-after-null",
@@ -96,6 +96,7 @@ const HIDDEN: [&str; 13] = [
     "closes-after-the-store",
     "jumps",
     "stores-the-call-into-the-member",
+    "returns-the-call",
     "a-parameters-object",
 ];
 

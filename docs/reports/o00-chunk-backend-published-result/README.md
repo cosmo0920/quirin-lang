@@ -46,7 +46,7 @@ object; no other thread reaches the object during the body.
 ## 3. Controls
 
 `crates/qcore-c-gateway/tests/published_result.rs` holds 41 callers. Four
-constructor shapes are `Safe`. Thirteen refused callers are `Safe` when the clause is
+constructor shapes are `Safe`. Fourteen refused callers are `Safe` when the clause is
 taken out of the same declaration, among them the ones that read the member after
 null, close it after null, and release the result while the member keeps it.
 
