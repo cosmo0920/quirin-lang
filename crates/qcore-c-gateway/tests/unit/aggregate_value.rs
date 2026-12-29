@@ -421,3 +421,123 @@ void probe(Disagree *d, DisagreeScalar *ds, Dup *dup, TypeofA *ta,
     assert!(matches!(an2, ClangPointee::Record(_)));
     assert_ne!(an1, an2);
 }
+
+/// Collect the LHS of each `=` assignment in `probe` and evaluate
+/// `AggregateFacts::store_reaches` for both a `users` counter predicate and an
+/// `x_chan` protocol-tag predicate.
+fn probe_store_reaches(source: &str) -> Option<Vec<(bool, bool)>> {
+    if crate::clang_command().is_err() {
+        assert!(
+            std::env::var_os("QCORE_CLANG").is_none(),
+            "explicit QCORE_CLANG configuration is invalid"
+        );
+        return None;
+    }
+    let ast = crate::typed_c_ast::translation_unit_ast(
+        source,
+        &crate::legacy_c::C11TranslationUnit::default(),
+    )
+    .unwrap_or_else(|error| panic!("Clang rejected fixture: {error}\n{source}"));
+    let mut facts = AggregateFacts::default();
+    AggregateFacts::collect(&ast, &mut facts);
+    let probe = children(&ast)
+        .iter()
+        .find(|node| kind(node) == "FunctionDecl" && node["name"].as_str() == Some("probe"))
+        .expect("missing function `probe`");
+    let mut out = Vec::new();
+    fn walk(node: &Value, facts: &AggregateFacts, out: &mut Vec<(bool, bool)>) {
+        if kind(node) == "BinaryOperator"
+            && node["opcode"].as_str() == Some("=")
+            && let Some(lhs) = children(node).first()
+        {
+            let reaches_counter = facts.store_reaches(lhs, &|_, name, ty| {
+                name == "users"
+                    && ty["desugaredQualType"]
+                        .as_str()
+                        .or_else(|| ty["qualType"].as_str())
+                        .is_none_or(|t| !t.contains(['*', '[', '(']))
+            });
+            let reaches_chan = facts.store_reaches(lhs, &|tag, _, _| tag == Some("x_chan"));
+            out.push((reaches_counter, reaches_chan));
+        }
+        for child in children(node) {
+            walk(child, facts, out);
+        }
+    }
+    walk(probe, &facts, &mut out);
+    Some(out)
+}
+
+/// Card **DECLARED-MEMBER-STORE-UNNAMED-RECORD**: `store_reaches` resolves
+/// inline unnamed record members through their `FieldDecl` so stores of
+/// unnamed records without declared counters/protocols return `false`, while
+/// unnamed records containing declared counters/protocols still return `true`.
+#[test]
+fn store_reaches_resolves_unnamed_member_records() {
+    let Some(results) = probe_store_reaches(
+        "\
+struct x_task { int users; int other; };
+struct x_chan { int n[2]; int on; };
+struct holder {
+    struct { int x; int y; } plain;
+    struct { int v; } a, b;
+    union {
+        struct { int err; int count; } offset_commit;
+        int raw;
+    } rko_u;
+    struct { int x; } arr[2];
+    struct { int users; } has_counter;
+    struct { struct { int users; } inner; } nested_counter;
+    struct { struct x_task t; } embedded_task;
+    struct { struct x_chan ch; } embedded_chan;
+    union { int users; int other; } union_counter;
+    struct { int users; } arr_counter[2];
+    struct { int users; } *ptr;
+    struct { int x; } *p2, after_ptr;
+    struct { int users; } *p3, after_ptr_bad;
+    struct { struct { struct x_chan ch; } inner; } nested_chan;
+};
+void probe(struct holder *dst, struct holder *src) {
+    dst->plain = src->plain;
+    dst->b = src->a;
+    (dst->plain) = src->plain;
+    dst->rko_u.offset_commit = src->rko_u.offset_commit;
+    dst->rko_u = src->rko_u;
+    dst->arr[0] = src->arr[1];
+    dst->has_counter = src->has_counter;
+    dst->nested_counter = src->nested_counter;
+    dst->embedded_task = src->embedded_task;
+    dst->embedded_chan = src->embedded_chan;
+    dst->union_counter = src->union_counter;
+    dst->arr_counter[0] = src->arr_counter[1];
+    dst->ptr = src->ptr;
+    *dst->ptr = *src->ptr;
+    dst->after_ptr = src->after_ptr;
+    dst->after_ptr_bad = src->after_ptr_bad;
+    dst->nested_chan.inner = src->nested_chan.inner;
+}
+",
+    ) else {
+        return;
+    };
+    let expected = vec![
+        (false, false), // dst->plain
+        (false, false), // dst->b (multi-declarator)
+        (false, false), // (dst->plain)
+        (false, false), // dst->rko_u.offset_commit
+        (false, false), // dst->rko_u
+        (false, false), // dst->arr[0]
+        (true, false),  // dst->has_counter
+        (true, false),  // dst->nested_counter
+        (true, false),  // dst->embedded_task
+        (false, true),  // dst->embedded_chan
+        (true, false),  // dst->union_counter
+        (true, false),  // dst->arr_counter[0]
+        (false, false), // dst->ptr (pointer store, not record)
+        (true, true),   // *dst->ptr (deref of unnamed record pointer: fail-closed)
+        (false, false), // dst->after_ptr (value after pointer declarator)
+        (true, false),  // dst->after_ptr_bad
+        (false, true),  // dst->nested_chan.inner
+    ];
+    assert_eq!(results, expected);
+}

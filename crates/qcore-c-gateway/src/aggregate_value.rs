@@ -101,6 +101,15 @@ use crate::typed_c_ast::{children, kind};
 /// value, so a chain this deep is refused as unread.
 const DEPTH: usize = 32;
 
+/// Split off the `(unnamed ...)` or `(anonymous ...)` location tag from a
+/// Clang record type spelling, returning `(tag, remainder_after_tag)`.
+fn split_unnamed_tag(text: &str) -> Option<(&str, &str)> {
+    let start = text.find("(unnamed").or_else(|| text.find("(anonymous"))?;
+    let tail = &text[start..];
+    let close = tail.find(')')?;
+    Some((&tail[..=close], &tail[close + 1..]))
+}
+
 // ---------------------------------------------------------------------------
 // Record facts
 // ---------------------------------------------------------------------------
@@ -135,6 +144,10 @@ pub(crate) struct AggregateFacts {
     /// function's return type text (before `(`), when every declaration of
     /// that name agrees (`None` on disagreement).
     function_return_types: BTreeMap<String, Option<String>>,
+    /// Card DECLARED-MEMBER-STORE-UNNAMED-RECORD: a `FieldDecl` id whose
+    /// member type is an inline unnamed record (by value or array of values,
+    /// not a pointer) → that complete `RecordDecl`'s id.
+    field_inline: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -252,21 +265,53 @@ impl AggregateFacts {
             return;
         };
         let mut members = Vec::new();
-        let mut previous: Option<&str> = None;
+        // The immediately preceding complete inline `RecordDecl` id, paired
+        // with the `(unnamed ...)` / `(anonymous ...)` location tag of the
+        // first `FieldDecl` that referenced it, so `struct { int x; } a, b;`
+        // binds every declarator in the group without bleeding into an
+        // unrelated later field.
+        let mut previous: Option<(&str, Option<&str>)> = None;
         for child in children(record) {
             match kind(child) {
                 "RecordDecl" => {
-                    previous = child["id"].as_str();
+                    previous = (child["completeDefinition"].as_bool() == Some(true))
+                        .then(|| child["id"].as_str())
+                        .flatten()
+                        .map(|rec_id| (rec_id, None));
                 }
                 "FieldDecl" => {
                     let text = child["type"]["qualType"].as_str().unwrap_or("");
-                    let inline = previous
-                        .take()
-                        .filter(|_| text.contains("(unnamed") || text.contains("(anonymous"))
-                        .map(str::to_owned);
+                    let inline = if let (Some((rec_id, pinned_tag)), Some((tag, rest))) =
+                        (&mut previous, split_unnamed_tag(text))
+                    {
+                        let matches_tag = match pinned_tag {
+                            Some(expected) => *expected == tag,
+                            None => {
+                                *pinned_tag = Some(tag);
+                                true
+                            }
+                        };
+                        let prefix = &text[..text.len() - tag.len() - rest.len()];
+                        let is_pointer = prefix.contains(['*', '(']) || rest.contains(['*', '(']);
+                        if matches_tag {
+                            (!is_pointer).then(|| (*rec_id).to_owned())
+                        } else {
+                            previous = None;
+                            None
+                        }
+                    } else {
+                        previous = None;
+                        None
+                    };
                     let field = child["id"].as_str().unwrap_or_default();
                     if record["tagUsed"].as_str() == Some("union") {
                         self.unions.insert(field.to_owned(), id.to_owned());
+                    }
+                    if let Some(ref inline_id) = inline
+                        && !field.is_empty()
+                    {
+                        self.field_inline
+                            .insert(field.to_owned(), inline_id.clone());
                     }
                     members.push(Member {
                         id: field.to_owned(),
@@ -356,7 +401,18 @@ impl AggregateFacts {
 
     /// The class of the type of a Clang node (`node["type"]`).
     pub(crate) fn class_of(&self, node: &Value) -> TypeClass {
-        self.class_of_type(&node["type"], 0)
+        match self.class_of_type(&node["type"], 0) {
+            TypeClass::Unread
+                if !qual(node)
+                    .is_some_and(|text| text.contains("volatile") || text.contains("_Atomic")) =>
+            {
+                match self.inline_record_of(node) {
+                    Some(id) => self.record_class(id, 1),
+                    None => TypeClass::Unread,
+                }
+            }
+            other => other,
+        }
     }
 
     fn class_of_type(&self, ty: &Value, depth: usize) -> TypeClass {
@@ -479,16 +535,60 @@ enum Stored<'a> {
 }
 
 impl AggregateFacts {
-    /// Card **UNREAD-MEMBER-SPELLINGS** (`QCore.DeclaredMemberAddress.holds`):
-    /// whether a store of a whole value of `node`'s type writes a member
-    /// `declared(tag, name, type)` accepts, in the record or in a record it
-    /// embeds. A record that is not read may hold one.
+    /// Card **UNREAD-MEMBER-SPELLINGS** (`QCore.DeclaredMemberAddress.holds`)
+    /// and **DECLARED-MEMBER-STORE-UNNAMED-RECORD**: whether a store of a
+    /// whole value of `node`'s type writes a member `declared(tag, name, type)`
+    /// accepts, in the record or in a record it embeds. A record that is not
+    /// read may hold one; an inline unnamed member record is resolved through
+    /// its `MemberExpr`'s `referencedMemberDecl`.
     pub(crate) fn store_reaches(
         &self,
         node: &Value,
         declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
     ) -> bool {
-        self.type_reaches(&node["type"], declared, 0)
+        match self.stored(&node["type"], 0) {
+            Stored::Plain => false,
+            Stored::Record(id) => self.record_reaches(id, declared, 1),
+            Stored::Unread => match self.inline_record_of(node) {
+                Some(id) => self.record_reaches(id, declared, 1),
+                None => true,
+            },
+        }
+    }
+
+    /// Card **DECLARED-MEMBER-STORE-UNNAMED-RECORD**: resolve the inline
+    /// unnamed `RecordDecl` id for a `MemberExpr` (through parentheses and
+    /// array subscripts on an inline array member) using Clang's
+    /// `referencedMemberDecl`.
+    fn inline_record_of(&self, node: &Value) -> Option<&str> {
+        let mut cursor = node;
+        for _ in 0..DEPTH {
+            match kind(cursor) {
+                "ParenExpr" => {
+                    cursor = children(cursor).first()?;
+                }
+                "ImplicitCastExpr"
+                    if matches!(
+                        cursor["castKind"].as_str(),
+                        Some("ArrayToPointerDecay" | "LValueToRValue" | "NoOp")
+                    ) =>
+                {
+                    cursor = children(cursor).first()?;
+                }
+                "ArraySubscriptExpr" => {
+                    cursor = children(cursor).iter().find(|child| {
+                        kind(child) == "ImplicitCastExpr"
+                            && child["castKind"].as_str() == Some("ArrayToPointerDecay")
+                    })?;
+                }
+                "MemberExpr" => {
+                    let field = cursor["referencedMemberDecl"].as_str()?;
+                    return self.field_inline.get(field).map(String::as_str);
+                }
+                _ => return None,
+            }
+        }
+        None
     }
 
     /// Card DECLARED-MEMBER-FILLED-BY-CALLEE: whether `name` is declared to
@@ -777,9 +877,16 @@ impl AggregateFacts {
         {
             return self.stored_text(inner, alias, depth + 1);
         }
-        // Clang spells an unnamed record `struct (unnamed at FILE:LINE:COLUMN)`.
-        let named = match element.split_once("(unnamed") {
-            Some((_, rest)) => rest.rsplit(')').next().unwrap_or_default(),
+        // Clang spells an unnamed record `struct (unnamed at FILE:LINE:COLUMN)`
+        // or `(anonymous at FILE:LINE:COLUMN)`.
+        let named = match split_unnamed_tag(element) {
+            Some((tag, rest)) => {
+                let prefix = &element[..element.len() - tag.len() - rest.len()];
+                if prefix.contains(['*', '(']) || rest.contains(['*', '(']) {
+                    return Stored::Plain;
+                }
+                ""
+            }
             None => element,
         };
         if named.contains(['*', '(']) {
