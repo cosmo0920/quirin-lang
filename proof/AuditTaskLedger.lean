@@ -41,6 +41,34 @@ import QCore.Vectors.TaskLedgerPathsVectors
 #print axioms QCore.TaskLedgerPaths.accepted_program_paths_are_admitted
 #print axioms QCore.TaskLedgerPaths.release_under_a_loan_is_refused
 
+-- Card TASK-LEDGER-PATHS-BEYOND-FRAGMENT: ledger-acceptance correspondence
+-- beyond the straight-line fragment (range write leases, record outcomes,
+-- nested scopes, failed joins, and worker-allocated Buffers).
+#print axioms QCore.TaskLedgerPaths.Beyond.ext_worker_path_is_admitted
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.atEntry
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.alloc
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.read
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.write
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.drop
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.enterScope
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.exitScope
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.close
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.spawn
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.share
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.lease
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.join
+#print axioms QCore.TaskLedgerPaths.Beyond.ExtHolds.failJoin
+#print axioms QCore.TaskLedgerPaths.Beyond.ext_accepted_code_is_admitted
+#print axioms QCore.TaskLedgerPaths.Beyond.ext_accepted_program_paths_are_admitted
+#print axioms QCore.TaskLedgerPaths.Beyond.combined_beyond_program_is_admitted
+#print axioms QCore.TaskLedgerPaths.Beyond.lease_overlapping_is_refused
+#print axioms QCore.TaskLedgerPaths.Beyond.lease_third_writer_is_refused
+#print axioms QCore.TaskLedgerPaths.Beyond.lease_owner_drop_is_refused
+#print axioms QCore.TaskLedgerPaths.Beyond.lease_under_loan_is_refused
+#print axioms QCore.TaskLedgerPaths.Beyond.nested_scope_unjoined_exit_is_refused
+#print axioms QCore.TaskLedgerPaths.Beyond.record_other_leaf_is_refused
+#print axioms QCore.TaskLedgerPaths.Beyond.failed_join_blocks_scope_exit
+
 #print axioms QCore.Vectors.TaskLedgerVectors.named_vectors_hold
 #print axioms QCore.Vectors.TaskLedgerVectors.named_vectors_count
 #print axioms QCore.Vectors.TaskLedgerVectors.random_0_vectors_hold
