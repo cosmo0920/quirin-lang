@@ -2301,7 +2301,7 @@ void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
         "with-absent.json",
         &json!({
             "schema_version": 1,
-            "groups": [{"label": "sample", "units": ["src/unit.c", "src/absent.c"]}],
+            "groups": [{"library": "sample", "files": ["src/unit.c", "src/absent.c"]}],
         }),
     );
     let mut args = fixture.base_args("linked-absent");
