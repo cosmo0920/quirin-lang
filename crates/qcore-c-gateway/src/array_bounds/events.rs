@@ -2393,8 +2393,12 @@ pub(super) struct Loop<'a> {
     pub(super) condition: &'a [Token],
     pub(super) step: &'a [Token],
     pub(super) body: &'a [Token],
+    pub(super) body_base: usize,
+    pub(super) body_conds: &'a [ConditionalMark],
     /// `do ... while`: the body runs before the first test.
     pub(super) body_first: bool,
+    pub(super) cond_has_pp: bool,
+    pub(super) step_has_pp: bool,
 }
 
 /// Syntactic identity of a loop within a function's immutable token slice.
@@ -2724,6 +2728,10 @@ fn one_pass(
     state.continues = Some(Rc::clone(&continues));
     let test = |state: &mut FlowState, report: &mut ArrayBoundsReport| {
         read_condition(parts.condition, state, context, report);
+        if parts.cond_has_pp {
+            state.widen_for_conditional();
+            return state.clone();
+        }
         update_nul_termination_from_stmt(parts.condition, state, defines, contracts);
         let mut exit = state.clone();
         narrow_state_by_condition(parts.condition, false, &mut exit, defines, contracts);
@@ -2735,7 +2743,15 @@ fn one_pass(
         state.vars.insert(name.clone(), range.clone());
     }
     walk_stmt_or_block(
-        parts.body, unit_path, function, &mut state, defines, contracts, report,
+        parts.body,
+        parts.body_base,
+        parts.body_conds,
+        unit_path,
+        function,
+        &mut state,
+        defines,
+        contracts,
+        report,
     );
     join_jump(&mut state, &continues);
     if parts.body_first {
@@ -2744,6 +2760,9 @@ fn one_pass(
         analyze_simple_stmt(
             parts.step, unit_path, function, &mut state, defines, contracts, report,
         );
+        if parts.step_has_pp {
+            state.widen_for_conditional();
+        }
     }
     let mut exit = exit.unwrap_or_else(|| state.clone());
     join_jump(&mut exit, &breaks);
@@ -2792,7 +2811,14 @@ fn bounded_counters(
                 .is_some_and(|ty| ty.lower_after_increments(1) == Some(1) || ty.is_unsigned())
     };
     let writes = |name: &str| effects.named.iter().filter(|(n, _)| n == name).count();
-    if unchecked || parts.body_first || !trusted(counter) || writes(counter) != 1 {
+    if unchecked
+        || parts.body_first
+        || parts.cond_has_pp
+        || parts.step_has_pp
+        || !parts.body_conds.is_empty()
+        || !trusted(counter)
+        || writes(counter) != 1
+    {
         return Vec::new();
     }
     let mut first = head.clone();

@@ -34,7 +34,9 @@ use qcore_contract::array_bounds_contract::ArrayBoundsContractTable;
 pub use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
 
 use crate::index_invalidation::{self, IntType};
-use crate::legacy_c::{Token, matching, tokenize_with_conditionals};
+use crate::legacy_c::{
+    ConditionalDirective, ConditionalMark, Token, matching, tokenize_with_conditionals,
+};
 
 /// Card ARRAY-BOUNDS-INDEX-INVALIDATION: what ends a known range.
 mod events;
@@ -245,6 +247,47 @@ impl FlowState {
             .retain(|k, v| other.str_len_of.get(k) == Some(v));
         self.validated_prefixes
             .retain(|k, v| other.validated_prefixes.get(k) == Some(v));
+    }
+
+    /// Join another preprocessor conditional arm into `self`, conservatively
+    /// intersecting array declarations (keeping the smaller extent when both
+    /// arms declare the same array name).
+    fn join_conditional_arm(&mut self, other: &Self) {
+        self.join_with(other);
+        self.arrays.retain(|name, decl| {
+            if let Some(other_decl) = other.arrays.get(name) {
+                decl.extent = decl.extent.min(other_decl.extent);
+                decl.is_byte_elem = decl.is_byte_elem && other_decl.is_byte_elem;
+                decl.elem_refinement = match (&decl.elem_refinement, &other_decl.elem_refinement) {
+                    (Some(a), Some(b)) => Some(a.join(b)),
+                    _ => None,
+                };
+                true
+            } else {
+                false
+            }
+        });
+    }
+
+    /// Fail-closed widening used when an unbalanced or mid-statement
+    /// preprocessor conditional prevents clean per-arm joining.
+    fn widen_for_conditional(&mut self) {
+        let keys: Vec<String> = self.vars.keys().cloned().collect();
+        for k in keys {
+            if events::is_memory_path(&k) {
+                self.vars.remove(&k);
+            } else if let Some(base) = self.base_types.get(&k).cloned() {
+                self.vars.insert(k, base);
+            } else {
+                self.vars.insert(k, IndexRefinement::top());
+            }
+        }
+        self.nul_terminated.clear();
+        self.ptr_within.clear();
+        self.non_null_ptrs.clear();
+        self.ptr_alias.clear();
+        self.str_len_of.clear();
+        self.validated_prefixes.clear();
     }
 
     /// Enter a `case`: from the statement before, or from the `switch`.
@@ -808,7 +851,9 @@ fn strip_disabled_if0_blocks(source: &str) -> String {
     let mut out = String::with_capacity(source.len());
     for raw_line in source.lines() {
         let trimmed = raw_line.trim();
-        let mut emit_line = !stack.contains(&PpFrame::DisabledIf0);
+        let outer_disabled = stack.contains(&PpFrame::DisabledIf0);
+        let mut emit_line = !outer_disabled;
+        let mut replacement: Option<String> = None;
         if let Some(rest) = trimmed.strip_prefix('#') {
             let dir = rest.trim_start();
             if let Some(after) = dir
@@ -839,17 +884,25 @@ fn strip_disabled_if0_blocks(source: &str) -> String {
                 .is_some_and(|r| r.starts_with(char::is_whitespace))
             {
                 stack.push(PpFrame::Normal);
+                emit_line = !stack.contains(&PpFrame::DisabledIf0);
             } else if dir.strip_prefix("else").is_some_and(|r| {
                 r.is_empty() || r.starts_with(char::is_whitespace) || r.starts_with('/')
             }) {
                 if let Some(top) = stack.last_mut() {
-                    if *top == PpFrame::DisabledIf0 {
-                        *top = PpFrame::ActiveAfterIf0;
-                    } else if *top == PpFrame::ActiveAfterIf0 {
-                        *top = PpFrame::DisabledIf0;
+                    match *top {
+                        PpFrame::DisabledIf0 => {
+                            *top = PpFrame::ActiveAfterIf0;
+                            emit_line = false;
+                        }
+                        PpFrame::ActiveAfterIf0 => {
+                            *top = PpFrame::DisabledIf0;
+                            emit_line = false;
+                        }
+                        PpFrame::Normal => {
+                            emit_line = !outer_disabled;
+                        }
                     }
                 }
-                emit_line = !stack.contains(&PpFrame::DisabledIf0);
             } else if let Some(after) = dir
                 .strip_prefix("elif")
                 .filter(|r| r.starts_with(char::is_whitespace) || r.starts_with('('))
@@ -865,23 +918,49 @@ fn strip_disabled_if0_blocks(source: &str) -> String {
                     .trim_start_matches('(')
                     .trim_end_matches(')')
                     .trim();
+                let outer_before_top_disabled =
+                    stack.len() > 1 && stack[..stack.len() - 1].contains(&PpFrame::DisabledIf0);
                 if let Some(top) = stack.last_mut() {
-                    *top = if cond == "0" {
-                        PpFrame::DisabledIf0
-                    } else {
-                        PpFrame::Normal
-                    };
+                    match *top {
+                        PpFrame::DisabledIf0 => {
+                            if cond == "0" {
+                                emit_line = false;
+                            } else {
+                                *top = PpFrame::Normal;
+                                if !outer_before_top_disabled {
+                                    replacement = Some(format!("#if{after}"));
+                                    emit_line = true;
+                                } else {
+                                    emit_line = false;
+                                }
+                            }
+                        }
+                        PpFrame::ActiveAfterIf0 => {
+                            *top = PpFrame::DisabledIf0;
+                            emit_line = false;
+                        }
+                        PpFrame::Normal => {
+                            emit_line = !outer_before_top_disabled;
+                        }
+                    }
                 }
-                emit_line = !stack.contains(&PpFrame::DisabledIf0);
             } else if dir.strip_prefix("endif").is_some_and(|r| {
                 r.is_empty() || r.starts_with(char::is_whitespace) || r.starts_with('/')
             }) {
-                stack.pop();
-                emit_line = !stack.contains(&PpFrame::DisabledIf0);
+                let popped = stack.pop();
+                if matches!(popped, Some(PpFrame::DisabledIf0 | PpFrame::ActiveAfterIf0)) {
+                    emit_line = false;
+                } else {
+                    emit_line = !stack.contains(&PpFrame::DisabledIf0);
+                }
             }
         }
         if emit_line {
-            out.push_str(raw_line);
+            if let Some(rep) = replacement {
+                out.push_str(&rep);
+            } else {
+                out.push_str(raw_line);
+            }
         }
         out.push('\n');
     }
@@ -3012,8 +3091,172 @@ fn find_stmt_end(tokens: &[Token], start: usize) -> usize {
     tokens.len()
 }
 
+/// One parsed `#if ... [#elif ...]* [#else ...] #endif` group within a
+/// block's `conds` slice.
+struct ConditionalGroup<'c> {
+    /// Each arm's `(abs_start_tok, abs_end_tok, inner_conds)`.
+    arms: Vec<(usize, usize, &'c [ConditionalMark])>,
+    /// True if the group ended with an explicit `#else` arm.
+    has_else: bool,
+    /// Absolute token index immediately after `#endif`.
+    end_tok: usize,
+    /// Index in `conds` immediately after the matching `Close` mark.
+    next_mark_idx: usize,
+}
+
+fn parse_conditional_group<'c>(
+    conds: &'c [ConditionalMark],
+    open_idx: usize,
+    block_end_tok: usize,
+) -> Option<ConditionalGroup<'c>> {
+    if conds.get(open_idx)?.directive() != ConditionalDirective::Open {
+        return None;
+    }
+    let mut arms = Vec::new();
+    let mut arm_start_tok = conds[open_idx].token_index();
+    let mut arm_start_mark = open_idx + 1;
+    let mut has_else = false;
+    let mut depth = 0usize;
+    for (m_idx, &mark) in conds.iter().enumerate().skip(open_idx + 1) {
+        match mark.directive() {
+            ConditionalDirective::Open => depth += 1,
+            ConditionalDirective::Alternative if depth == 0 => {
+                if has_else {
+                    return None;
+                }
+                let tok = mark.token_index();
+                if tok > block_end_tok {
+                    return None;
+                }
+                arms.push((arm_start_tok, tok, &conds[arm_start_mark..m_idx]));
+                arm_start_tok = tok;
+                arm_start_mark = m_idx + 1;
+            }
+            ConditionalDirective::Otherwise if depth == 0 => {
+                if has_else {
+                    return None;
+                }
+                let tok = mark.token_index();
+                if tok > block_end_tok {
+                    return None;
+                }
+                arms.push((arm_start_tok, tok, &conds[arm_start_mark..m_idx]));
+                arm_start_tok = tok;
+                arm_start_mark = m_idx + 1;
+                has_else = true;
+            }
+            ConditionalDirective::Close => {
+                if depth == 0 {
+                    let tok = mark.token_index();
+                    if tok > block_end_tok {
+                        return None;
+                    }
+                    arms.push((arm_start_tok, tok, &conds[arm_start_mark..m_idx]));
+                    return Some(ConditionalGroup {
+                        arms,
+                        has_else,
+                        end_tok: tok,
+                        next_mark_idx: m_idx + 1,
+                    });
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whether a conditional arm's tokens form a balanced sequence of complete
+/// statements (so it can be walked independently and joined with sibling arms).
+fn arm_is_statement_balanced(arm_tokens: &[Token]) -> bool {
+    if arm_tokens.is_empty() {
+        return true;
+    }
+    if arm_tokens[0].text == "else" {
+        return false;
+    }
+    let mut brace_depth = 0usize;
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
+    for tok in arm_tokens {
+        match tok.text.as_str() {
+            "{" => brace_depth += 1,
+            "}" => {
+                if brace_depth == 0 {
+                    return false;
+                }
+                brace_depth -= 1;
+            }
+            "(" => paren_depth += 1,
+            ")" => {
+                if paren_depth == 0 {
+                    return false;
+                }
+                paren_depth -= 1;
+            }
+            "[" => bracket_depth += 1,
+            "]" => {
+                if bracket_depth == 0 {
+                    return false;
+                }
+                bracket_depth -= 1;
+            }
+            _ => {}
+        }
+    }
+    if brace_depth != 0 || paren_depth != 0 || bracket_depth != 0 {
+        return false;
+    }
+    matches!(
+        arm_tokens.last().map(|t| t.text.as_str()),
+        Some(";" | "}" | ":")
+    )
+}
+
+/// Return the index range `(lo, hi)` within `conds[start_mark..]` belonging to
+/// the absolute token range `[sub_start..sub_end]`: all marks strictly before
+/// `sub_end`, plus any `Close` marks at `sub_end` that close an `Open` opened
+/// inside this range.
+fn slice_conds_for_range(
+    conds: &[ConditionalMark],
+    start_mark: usize,
+    sub_start: usize,
+    sub_end: usize,
+) -> (usize, usize) {
+    let mut lo = start_mark;
+    while lo < conds.len() && conds[lo].token_index() < sub_start {
+        lo += 1;
+    }
+    let mut hi = lo;
+    let mut open_depth = 0usize;
+    while hi < conds.len() {
+        let m = conds[hi];
+        if m.token_index() < sub_end {
+            match m.directive() {
+                ConditionalDirective::Open => open_depth += 1,
+                ConditionalDirective::Close => open_depth = open_depth.saturating_sub(1),
+                _ => {}
+            }
+            hi += 1;
+        } else if m.token_index() == sub_end
+            && open_depth > 0
+            && m.directive() == ConditionalDirective::Close
+        {
+            open_depth -= 1;
+            hi += 1;
+        } else {
+            break;
+        }
+    }
+    (lo, hi)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn walk_block(
     tokens: &[Token],
+    base: usize,
+    conds: &[ConditionalMark],
     unit_path: &str,
     function: &str,
     state: &mut FlowState,
@@ -3028,21 +3271,97 @@ fn walk_block(
         contracts,
     };
     let mut i = 0usize;
+    let mut mark_idx = 0usize;
     while i < tokens.len() {
+        let abs_i = base + i;
+        while mark_idx < conds.len() && conds[mark_idx].token_index() < abs_i {
+            state.widen_for_conditional();
+            mark_idx += 1;
+        }
+        if mark_idx < conds.len() && conds[mark_idx].token_index() == abs_i {
+            if conds[mark_idx].directive() == ConditionalDirective::Open
+                && let Some(group) = parse_conditional_group(conds, mark_idx, base + tokens.len())
+                && group.arms.iter().all(|&(s, e, _)| {
+                    let rs = s.saturating_sub(base).min(tokens.len());
+                    let re = e.saturating_sub(base).min(tokens.len());
+                    arm_is_statement_balanced(&tokens[rs..re])
+                })
+                && !tokens
+                    .get(group.end_tok.saturating_sub(base))
+                    .is_some_and(|t| t.text == "else")
+            {
+                let entry_state = state.clone();
+                let mut arm_outcomes: Vec<(FlowState, bool)> = Vec::new();
+                for &(arm_start_tok, arm_end_tok, arm_conds) in &group.arms {
+                    let rel_start = arm_start_tok.saturating_sub(base).min(tokens.len());
+                    let rel_end = arm_end_tok.saturating_sub(base).min(tokens.len());
+                    let arm_tokens = &tokens[rel_start..rel_end];
+                    let mut arm_state = entry_state.clone();
+                    walk_block(
+                        arm_tokens,
+                        arm_start_tok,
+                        arm_conds,
+                        unit_path,
+                        function,
+                        &mut arm_state,
+                        defines,
+                        contracts,
+                        report,
+                    );
+                    let arm_exits = arm_conds.is_empty() && events::always_leaves(arm_tokens);
+                    arm_outcomes.push((arm_state, arm_exits));
+                }
+                if !group.has_else {
+                    arm_outcomes.push((entry_state, false));
+                }
+                let any_falls_through = arm_outcomes.iter().any(|(_, exits)| !*exits);
+                let mut joined: Option<FlowState> = None;
+                for (arm_state, exits) in arm_outcomes {
+                    if any_falls_through && exits {
+                        continue;
+                    }
+                    match &mut joined {
+                        None => joined = Some(arm_state),
+                        Some(acc) => acc.join_conditional_arm(&arm_state),
+                    }
+                }
+                if let Some(joined_state) = joined {
+                    *state = joined_state;
+                }
+                i = group.end_tok.saturating_sub(base);
+                mark_idx = group.next_mark_idx;
+                continue;
+            }
+            // Unbalanced or non-statement-level directive: consume mark and
+            // widen state fail-closed.
+            state.widen_for_conditional();
+            mark_idx += 1;
+            continue;
+        }
         match tokens[i].text.as_str() {
             "if" if tokens.get(i + 1).is_some_and(|t| t.text == "(") => {
                 if let Some(close_paren) = matching(tokens, i + 1, "(", ")") {
                     let cond = &tokens[i + 2..close_paren];
+                    let (c_lo, c_hi) =
+                        slice_conds_for_range(conds, mark_idx, base + i, base + close_paren + 1);
+                    let cond_has_pp = c_lo < c_hi;
                     events::read_condition(cond, state, context, report);
                     let then_start = close_paren + 1;
                     let then_end = find_stmt_end(tokens, then_start);
                     let then_slice = &tokens[then_start..then_end];
+                    let (t_lo, t_hi) =
+                        slice_conds_for_range(conds, c_hi, base + then_start, base + then_end);
+                    let then_conds = &conds[t_lo..t_hi];
 
                     let mut then_state = state.clone();
-                    update_nul_termination_from_stmt(cond, &mut then_state, defines, contracts);
-                    narrow_state_by_condition(cond, true, &mut then_state, defines, contracts);
+                    if !cond_has_pp {
+                        update_nul_termination_from_stmt(cond, &mut then_state, defines, contracts);
+                        narrow_state_by_condition(cond, true, &mut then_state, defines, contracts);
+                    }
                     walk_stmt_or_block(
                         then_slice,
+                        base + then_start,
+                        then_conds,
                         unit_path,
                         function,
                         &mut then_state,
@@ -3052,13 +3371,28 @@ fn walk_block(
                     );
 
                     if tokens.get(then_end).is_some_and(|t| t.text == "else") {
+                        let else_is_pp =
+                            t_hi < conds.len() && conds[t_hi].token_index() == base + then_end;
                         let else_start = then_end + 1;
                         let else_end = find_stmt_end(tokens, else_start);
                         let else_slice = &tokens[else_start..else_end];
+                        let (e_lo, e_hi) =
+                            slice_conds_for_range(conds, t_hi, base + else_start, base + else_end);
+                        let else_conds = &conds[e_lo..e_hi];
                         let mut else_state = state.clone();
-                        narrow_state_by_condition(cond, false, &mut else_state, defines, contracts);
+                        if !cond_has_pp {
+                            narrow_state_by_condition(
+                                cond,
+                                false,
+                                &mut else_state,
+                                defines,
+                                contracts,
+                            );
+                        }
                         walk_stmt_or_block(
                             else_slice,
+                            base + else_start,
+                            else_conds,
                             unit_path,
                             function,
                             &mut else_state,
@@ -3066,31 +3400,52 @@ fn walk_block(
                             contracts,
                             report,
                         );
-                        let then_exits = events::always_leaves(then_slice);
-                        let else_exits = events::always_leaves(else_slice);
+                        let then_exits = !cond_has_pp
+                            && then_conds.is_empty()
+                            && events::always_leaves(then_slice);
+                        let else_exits = !cond_has_pp
+                            && !else_is_pp
+                            && else_conds.is_empty()
+                            && events::always_leaves(else_slice);
                         if then_exits && !else_exits {
+                            if else_is_pp {
+                                else_state.join_with(state);
+                            }
                             *state = else_state;
                         } else if else_exits && !then_exits {
                             *state = then_state;
                         } else {
                             then_state.join_with(&else_state);
+                            if else_is_pp {
+                                then_state.join_with(state);
+                            }
                             *state = then_state;
                         }
                         i = else_end;
+                        mark_idx = e_hi;
                         continue;
                     }
-                    if events::always_leaves(then_slice) {
+                    if !cond_has_pp && then_conds.is_empty() && events::always_leaves(then_slice) {
                         narrow_state_by_condition(cond, false, state, defines, contracts);
                     } else {
                         // Implicit `else` path satisfies `!cond`: narrow before joining
                         // so clamp-in-place idioms (`if (len > MAX) len = MAX;`) retain
                         // `hi <= MAX`.
                         let mut else_state = state.clone();
-                        narrow_state_by_condition(cond, false, &mut else_state, defines, contracts);
+                        if !cond_has_pp {
+                            narrow_state_by_condition(
+                                cond,
+                                false,
+                                &mut else_state,
+                                defines,
+                                contracts,
+                            );
+                        }
                         else_state.join_with(&then_state);
                         *state = else_state;
                     }
                     i = then_end;
+                    mark_idx = t_hi;
                     continue;
                 }
             }
@@ -3098,6 +3453,12 @@ fn walk_block(
                 if let Some(close_paren) = matching(tokens, i + 1, "(", ")") {
                     let header = &tokens[i + 2..close_paren];
                     let body_end = find_stmt_end(tokens, close_paren + 1);
+                    let (h_lo, h_hi) =
+                        slice_conds_for_range(conds, mark_idx, base + i, base + close_paren + 1);
+                    let header_has_pp = h_lo < h_hi;
+                    let (b_lo, b_hi) =
+                        slice_conds_for_range(conds, h_hi, base + close_paren + 1, base + body_end);
+                    let body_conds = &conds[b_lo..b_hi];
                     // Split `for (init; cond; step)` on its `;`.
                     let parts: Vec<&[Token]> = header.split(|t| t.text == ";").collect();
                     let (init, condition, step) = match parts.as_slice() {
@@ -3114,33 +3475,53 @@ fn walk_block(
                         contracts,
                         report,
                     );
+                    if header_has_pp {
+                        loop_state.widen_for_conditional();
+                    }
                     let parts = events::Loop {
                         condition,
                         step,
                         body: &tokens[close_paren + 1..body_end],
+                        body_base: base + close_paren + 1,
+                        body_conds,
                         body_first: false,
+                        cond_has_pp: header_has_pp,
+                        step_has_pp: header_has_pp,
                     };
-                    let prefixes =
-                        validated_prefix::validated_by(init, parts, &loop_state, defines);
+                    let prefixes = if header_has_pp || !body_conds.is_empty() {
+                        Vec::new()
+                    } else {
+                        validated_prefix::validated_by(init, parts, &loop_state, defines)
+                    };
                     events::walk_loop(parts, &mut loop_state, context, report);
                     loop_state.validated_prefixes.extend(prefixes);
                     loop_state.leave_scope_of(&events::declared_in(init), state);
                     state.leave_scope(loop_state);
                     i = body_end;
+                    mark_idx = b_hi;
                     continue;
                 }
             }
             "while" if tokens.get(i + 1).is_some_and(|t| t.text == "(") => {
                 if let Some(close_paren) = matching(tokens, i + 1, "(", ")") {
                     let body_end = find_stmt_end(tokens, close_paren + 1);
+                    let (c_lo, c_hi) =
+                        slice_conds_for_range(conds, mark_idx, base + i, base + close_paren + 1);
+                    let (b_lo, b_hi) =
+                        slice_conds_for_range(conds, c_hi, base + close_paren + 1, base + body_end);
                     let parts = events::Loop {
                         condition: &tokens[i + 2..close_paren],
                         step: &tokens[..0],
                         body: &tokens[close_paren + 1..body_end],
+                        body_base: base + close_paren + 1,
+                        body_conds: &conds[b_lo..b_hi],
                         body_first: false,
+                        cond_has_pp: c_lo < c_hi,
+                        step_has_pp: false,
                     };
                     events::walk_loop(parts, state, context, report);
                     i = body_end;
+                    mark_idx = b_hi;
                     continue;
                 }
             }
@@ -3150,36 +3531,52 @@ fn walk_block(
                     && tokens.get(body_end + 1).is_some_and(|t| t.text == "("))
                 .then(|| matching(tokens, body_end + 1, "(", ")"))
                 .flatten();
-                let parts = events::Loop {
-                    condition: close_paren
-                        .map_or(&tokens[..0], |close| &tokens[body_end + 2..close]),
-                    step: &tokens[..0],
-                    body: &tokens[i + 1..body_end],
-                    body_first: true,
-                };
-                events::walk_loop(parts, state, context, report);
-                i = match close_paren {
+                let next_i = match close_paren {
                     Some(close) if tokens.get(close + 1).is_some_and(|t| t.text == ";") => {
                         close + 2
                     }
                     Some(close) => close + 1,
                     None => body_end,
                 };
+                let (b_lo, b_hi) =
+                    slice_conds_for_range(conds, mark_idx, base + i + 1, base + body_end);
+                let (c_lo, c_hi) =
+                    slice_conds_for_range(conds, b_hi, base + body_end, base + next_i);
+                let parts = events::Loop {
+                    condition: close_paren
+                        .map_or(&tokens[..0], |close| &tokens[body_end + 2..close]),
+                    step: &tokens[..0],
+                    body: &tokens[i + 1..body_end],
+                    body_base: base + i + 1,
+                    body_conds: &conds[b_lo..b_hi],
+                    body_first: true,
+                    cond_has_pp: c_lo < c_hi,
+                    step_has_pp: false,
+                };
+                events::walk_loop(parts, state, context, report);
+                i = next_i;
+                mark_idx = c_hi;
                 continue;
             }
             "switch" if tokens.get(i + 1).is_some_and(|t| t.text == "(") => {
                 if let Some(close_paren) = matching(tokens, i + 1, "(", ")") {
                     let expr = &tokens[i + 2..close_paren];
+                    let (_, c_hi) =
+                        slice_conds_for_range(conds, mark_idx, base + i, base + close_paren + 1);
                     events::read_condition(expr, state, context, report);
                     let body_start = close_paren + 1;
                     let body_end = find_stmt_end(tokens, body_start);
                     let body_slice = &tokens[body_start..body_end];
+                    let (b_lo, b_hi) =
+                        slice_conds_for_range(conds, c_hi, base + body_start, base + body_end);
                     let mut switch_state = state.clone();
                     let breaks = events::JumpExit::default();
                     switch_state.switch_entry = Some(Rc::new(state.clone()));
                     switch_state.breaks = Some(Rc::clone(&breaks));
                     walk_stmt_or_block(
                         body_slice,
+                        base + body_start,
+                        &conds[b_lo..b_hi],
                         unit_path,
                         function,
                         &mut switch_state,
@@ -3190,6 +3587,7 @@ fn walk_block(
                     state.join_with(&switch_state);
                     events::join_jump(state, &breaks);
                     i = body_end;
+                    mark_idx = b_hi;
                     continue;
                 }
             }
@@ -3220,9 +3618,13 @@ fn walk_block(
             }
             "{" => {
                 if let Some(close) = matching(tokens, i, "{", "}") {
+                    let (b_lo, b_hi) =
+                        slice_conds_for_range(conds, mark_idx, base + i + 1, base + close);
                     let mut inner = state.clone();
                     walk_block(
                         &tokens[i + 1..close],
+                        base + i + 1,
+                        &conds[b_lo..b_hi],
                         unit_path,
                         function,
                         &mut inner,
@@ -3233,6 +3635,7 @@ fn walk_block(
                     inner.leave_scope_of(&events::declared_in(&tokens[i + 1..close]), state);
                     state.join_with(&inner);
                     i = close + 1;
+                    mark_idx = b_hi;
                     continue;
                 }
             }
@@ -3243,6 +3646,14 @@ fn walk_block(
                 && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
                 && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}") =>
             {
+                let (h_lo, h_hi) =
+                    slice_conds_for_range(conds, mark_idx, base + i, base + close_paren + 1);
+                let (b_lo, b_hi) = slice_conds_for_range(
+                    conds,
+                    h_hi,
+                    base + close_paren + 1,
+                    base + close_brace + 1,
+                );
                 // The macro may assign any name of its header on each pass.
                 let header = &tokens[i + 2..close_paren];
                 for token in header {
@@ -3254,7 +3665,11 @@ fn walk_block(
                     condition: &tokens[i..=close_paren],
                     step: &tokens[..0],
                     body: &tokens[close_paren + 1..=close_brace],
+                    body_base: base + close_paren + 1,
+                    body_conds: &conds[b_lo..b_hi],
                     body_first: false,
+                    cond_has_pp: h_lo < h_hi,
+                    step_has_pp: false,
                 };
                 events::walk_loop(parts, state, context, report);
                 for token in header {
@@ -3263,6 +3678,7 @@ fn walk_block(
                     }
                 }
                 i = close_brace + 1;
+                mark_idx = b_hi;
                 continue;
             }
             _ => {}
@@ -3274,13 +3690,21 @@ fn walk_block(
         } else {
             &tokens[i..end]
         };
+        let (s_lo, s_hi) = slice_conds_for_range(conds, mark_idx, base + i, base + end);
         analyze_simple_stmt(stmt, unit_path, function, state, defines, contracts, report);
+        if s_lo < s_hi {
+            state.widen_for_conditional();
+        }
+        mark_idx = s_hi;
         i = end.max(i + 1);
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn walk_stmt_or_block(
     tokens: &[Token],
+    base: usize,
+    conds: &[ConditionalMark],
     unit_path: &str,
     function: &str,
     state: &mut FlowState,
@@ -3288,19 +3712,31 @@ fn walk_stmt_or_block(
     contracts: &ArrayBoundsContractTable,
     report: &mut ArrayBoundsReport,
 ) {
-    if tokens.len() >= 2
+    let wraps_braces = conds
+        .iter()
+        .any(|m| m.token_index() == base || m.token_index() == base + tokens.len());
+    if !wraps_braces
+        && tokens.len() >= 2
         && tokens[0].text == "{"
         && matching(tokens, 0, "{", "}") == Some(tokens.len() - 1)
     {
         let block = &tokens[1..tokens.len() - 1];
         let outer = state.clone();
         walk_block(
-            block, unit_path, function, state, defines, contracts, report,
+            block,
+            base + 1,
+            conds,
+            unit_path,
+            function,
+            state,
+            defines,
+            contracts,
+            report,
         );
         state.leave_scope_of(&events::declared_in(block), &outer);
     } else {
         walk_block(
-            tokens, unit_path, function, state, defines, contracts, report,
+            tokens, base, conds, unit_path, function, state, defines, contracts, report,
         );
     }
 }
@@ -3507,7 +3943,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
         let active_source = strip_disabled_if0_blocks(source);
         let define_events = extract_integer_define_events(&active_source);
         let unit_defines = defines_at_line(&define_events, usize::MAX);
-        let (tokens, _) = tokenize_with_conditionals(&active_source);
+        let (tokens, conditionals) = tokenize_with_conditionals(&active_source);
         let static_ret_ranges = Rc::new(collect_static_const_return_ranges(&tokens, &unit_defines));
         let static_helpers = Rc::new(collect_static_helpers(&tokens));
         let struct_field_types = Rc::new(collect_struct_field_types(&tokens));
@@ -3521,6 +3957,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
             name: String,
             params: &'a [Token],
             body: &'a [Token],
+            body_base: usize,
+            body_conds: &'a [ConditionalMark],
             visible_arrays: BTreeMap<String, ArrayDecl>,
             defines: BTreeMap<String, i128>,
         }
@@ -3536,10 +3974,14 @@ pub fn analyze_c_units_array_bounds_with_contracts(
             {
                 let start_line = tokens[idx].line;
                 let end_line = tokens[close_brace].line;
+                let body_base = close_paren + 2;
+                let (c_lo, c_hi) = slice_conds_for_range(&conditionals, 0, body_base, close_brace);
                 unit_funcs.push(UnitFunction {
                     name: tokens[idx].text.clone(),
                     params: &tokens[idx + 2..close_paren],
-                    body: &tokens[close_paren + 2..close_brace],
+                    body: &tokens[body_base..close_brace],
+                    body_base,
+                    body_conds: &conditionals[c_lo..c_hi],
                     visible_arrays: file_arrays.clone(),
                     defines: defines_for_function(&define_events, start_line, end_line),
                 });
@@ -3617,6 +4059,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 seed_param_types(func.params, &mut state);
                 walk_block(
                     func.body,
+                    func.body_base,
+                    func.body_conds,
                     unit_path,
                     &func.name,
                     &mut state,
@@ -3677,6 +4121,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 .or_insert(RefinementVerdict::Safe);
             walk_block(
                 func.body,
+                func.body_base,
+                func.body_conds,
                 unit_path,
                 &func.name,
                 &mut state,
@@ -5206,5 +5652,176 @@ void ok_five_level_nest(void) {
             "5-level bounded nest must be Safe: {:?}",
             report.diagnostics
         );
+    }
+
+    #[test]
+    fn preprocessor_conditionals_join_arms_soundly_and_never_certify_oob_safe() {
+        let src = r#"
+void bad_if_else_oob_first_arm(void) {
+    int a[4];
+    int i;
+#if FOO
+    i = 9;
+#else
+    i = 1;
+#endif
+    a[i] = 0;
+}
+
+void bad_if_else_oob_second_arm(void) {
+    int a[4];
+    int i;
+#ifdef FOO
+    i = 1;
+#else
+    i = 9;
+#endif
+    a[i] = 0;
+}
+
+void ok_ifdef_both_arms_in_bounds(void) {
+    int a[4];
+    int i;
+#ifdef FOO
+    i = 1;
+#else
+    i = 2;
+#endif
+    a[i] = 0;
+}
+
+void bad_if_without_else_oob(void) {
+    int a[4];
+    int i = 1;
+#if FOO
+    i = 9;
+#endif
+    a[i] = 0;
+}
+
+void ok_if_without_else_both_in_bounds(void) {
+    int a[4];
+    int i = 1;
+#if FOO
+    i = 2;
+#endif
+    a[i] = 0;
+}
+
+void bad_if_without_else_uninit_implicit_arm(void) {
+    int a[4];
+    int i;
+#ifndef FOO
+    i = 1;
+#endif
+    a[i] = 0;
+}
+
+void bad_elif_chain_oob_arm(void) {
+    int a[4];
+    int i;
+#if A
+    i = 9;
+#elif B
+    i = 2;
+#else
+    i = 1;
+#endif
+    a[i] = 0;
+}
+
+void ok_elif_chain_all_in_bounds(void) {
+    int a[4];
+    int i;
+#if A
+    i = 0;
+#elif B
+    i = 2;
+#else
+    i = 3;
+#endif
+    a[i] = 0;
+}
+
+void bad_nested_if_oob(void) {
+    int a[4];
+    int i;
+#if A
+#if B
+    i = 9;
+#else
+    i = 2;
+#endif
+#else
+    i = 1;
+#endif
+    a[i] = 0;
+}
+
+void bad_conditional_early_return(int x) {
+    int a[4];
+    if (x < 0 || x >= 4) {
+#if FOO
+        return;
+#endif
+    }
+    a[x] = 0;
+}
+
+void bad_mid_statement_conditional(void) {
+    int a[4];
+    int i = 9
+#if FOO
+        - 8
+#endif
+        ;
+    a[i] = 0;
+}
+
+void bad_if0_elif_oob(void) {
+    int a[4];
+    int i;
+#if 0
+    i = 100;
+#elif FOO
+    i = 9;
+#else
+    i = 1;
+#endif
+    a[i] = 0;
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("pp_cond.c".into(), src.into())]);
+        let per_fn = &report.function_verdicts;
+        for bad in [
+            "bad_if_else_oob_first_arm",
+            "bad_if_else_oob_second_arm",
+            "bad_if_without_else_oob",
+            "bad_if_without_else_uninit_implicit_arm",
+            "bad_elif_chain_oob_arm",
+            "bad_nested_if_oob",
+            "bad_conditional_early_return",
+            "bad_mid_statement_conditional",
+            "bad_if0_elif_oob",
+        ] {
+            assert_ne!(
+                per_fn.get(bad),
+                Some(&RefinementVerdict::Safe),
+                "{bad} must NOT be certified Safe: {:?}",
+                report.diagnostics
+            );
+        }
+        for good in [
+            "ok_ifdef_both_arms_in_bounds",
+            "ok_if_without_else_both_in_bounds",
+            "ok_elif_chain_all_in_bounds",
+        ] {
+            assert_eq!(
+                per_fn.get(good),
+                Some(&RefinementVerdict::Safe),
+                "{good} must prove Safe: {:?}",
+                report.diagnostics
+            );
+        }
     }
 }
