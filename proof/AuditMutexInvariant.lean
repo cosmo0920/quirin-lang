@@ -140,6 +140,9 @@ happens-before conditions on destruction are not among these. -/
 
 -- Everything outside the rule keeps refusing.
 #print axioms QCore.Concurrency.MutexInvariant.the_quiet_subtree_contains_the_child
+#print axioms QCore.Concurrency.MutexInvariant.subtreeOf_lower_bound
+#print axioms QCore.Concurrency.MutexInvariant.subtreeOf_closed_under_parents
+#print axioms QCore.Concurrency.MutexInvariant.subtreeOf_mono
 #print axioms QCore.Concurrency.MutexInvariant.guard_local_join_requires_a_quiet_subtree
 #print axioms QCore.Concurrency.MutexInvariant.guard_local_join_refuses_a_keyed_descendant
 #print axioms QCore.Concurrency.MutexInvariant.guard_local_join_requires_creation_in_the_same_section

@@ -1899,6 +1899,147 @@ theorem the_quiet_subtree_contains_the_child (s : State) (child : TaskId) :
     child ∈ s.subtreeOf child :=
   subtreeAux_keeps _ _ _ _ (by simp)
 
+private theorem subtreeAux_lower_bound {parents : List (TaskId × TaskId)} {bound : TaskId}
+    (hclosed : ∀ p ∈ parents, bound ≤ p.2 → bound ≤ p.1) :
+    ∀ n acc, (∀ t ∈ acc, bound ≤ t) → ∀ t ∈ subtreeAux n parents acc, bound ≤ t := by
+  intro n
+  induction n with
+  | zero => intro acc hacc t ht; exact hacc t ht
+  | succ n ih =>
+    intro acc hacc t ht
+    simp only [subtreeAux] at ht
+    split at ht
+    · exact hacc t ht
+    · apply ih _ _ t ht
+      intro u hu
+      simp only [growSubtree, List.mem_append, List.mem_map, List.mem_filter, Bool.and_eq_true,
+        List.contains_eq_mem, decide_eq_true_eq] at hu
+      rcases hu with hu | ⟨p, ⟨hp, hmem2, _⟩, rfl⟩
+      · exact hacc u hu
+      · exact hclosed p hp (hacc p.2 hmem2)
+
+/-- Every task in `s.subtreeOf root` satisfies any lower bound preserved by `s.parents`. -/
+theorem subtreeOf_lower_bound {s : State} {root bound : TaskId} (hroot : bound ≤ root)
+    (hclosed : ∀ p ∈ s.parents, bound ≤ p.2 → bound ≤ p.1) :
+    ∀ t ∈ s.subtreeOf root, bound ≤ t := by
+  unfold State.subtreeOf
+  apply subtreeAux_lower_bound hclosed
+  intro t ht; simp at ht; subst ht; exact hroot
+
+private theorem filter_le_length {α : Type} (p q : α → Bool) (l : List α)
+    (himp : ∀ x ∈ l, p x = true → q x = true) :
+    (l.filter p).length ≤ (l.filter q).length := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+    have ha := himp a (List.mem_cons_self ..)
+    have has := ih (fun y hy => himp y (List.mem_cons_of_mem _ hy))
+    simp only [List.filter_cons]
+    cases hpa : p a <;> cases hqa : q a <;> simp_all <;> omega
+
+private theorem filter_strict_sub_length {α : Type} (p q : α → Bool) (l : List α)
+    (himp : ∀ x ∈ l, p x = true → q x = true)
+    (hwit : ∃ x ∈ l, q x = true ∧ p x = false) :
+    (l.filter p).length < (l.filter q).length := by
+  induction l with
+  | nil => rcases hwit with ⟨_, h, _⟩; cases h
+  | cons hd tl ih =>
+    simp only [List.filter_cons]
+    rcases hwit with ⟨x, hx, hqx, hpx⟩
+    rcases List.mem_cons.mp hx with rfl | hxtl
+    · simp only [hpx, hqx, Bool.false_eq_true, ↓reduceIte, List.length_cons]
+      have hle := filter_le_length p q tl (fun y hy => himp y (List.mem_cons_of_mem _ hy))
+      omega
+    · have hih := ih (fun y hy => himp y (List.mem_cons_of_mem _ hy)) ⟨x, hxtl, hqx, hpx⟩
+      have hhd := himp hd (List.mem_cons_self ..)
+      cases hph : p hd <;> cases hqh : q hd <;> simp_all <;> omega
+
+private theorem subtreeAux_closed (parents : List (TaskId × TaskId)) :
+    ∀ n acc, (parents.filter (fun p => !acc.contains p.1)).length < n →
+      ∀ v u, (v, u) ∈ parents → u ∈ subtreeAux n parents acc → v ∈ subtreeAux n parents acc := by
+  intro n
+  induction n with
+  | zero => intro acc h; omega
+  | succ n ih =>
+    intro acc hlt v u hvu hu
+    simp only [subtreeAux] at hu ⊢
+    split at hu
+    · rename_i hlen
+      simp only [hlen, ↓reduceIte]
+      have hadded : (parents.filter (fun p => acc.contains p.2 && !acc.contains p.1)).length = 0 := by
+        simp only [growSubtree, List.length_append, List.length_map, beq_iff_eq] at hlen
+        omega
+      have hempty := List.eq_nil_of_length_eq_zero hadded
+      exact Classical.byContradiction fun hv => by
+        have hmem : (v, u) ∈ parents.filter (fun p => acc.contains p.2 && !acc.contains p.1) := by
+          simp [List.mem_filter, hvu, hu, hv]
+        rw [hempty] at hmem
+        cases hmem
+    · rename_i hlen
+      have hlenf : ((growSubtree parents acc).length == acc.length) = false :=
+        Bool.eq_false_iff.mpr hlen
+      simp only [hlenf, Bool.false_eq_true, ↓reduceIte]
+      have hne : parents.filter (fun p => acc.contains p.2 && !acc.contains p.1) ≠ [] := by
+        intro hnil
+        have : (growSubtree parents acc).length = acc.length := by
+          unfold growSubtree
+          rw [hnil]
+          simp
+        exact (beq_eq_false_iff_ne.mp hlenf) this
+      rcases List.exists_mem_of_ne_nil _ hne with ⟨w, hw⟩
+      simp only [List.mem_filter, Bool.and_eq_true, Bool.not_eq_true',
+        List.contains_eq_mem, decide_eq_true_eq, decide_eq_false_iff_not] at hw
+      have hdrop : (parents.filter (fun p => !(growSubtree parents acc).contains p.1)).length <
+          (parents.filter (fun p => !acc.contains p.1)).length := by
+        apply filter_strict_sub_length
+        · intro x _ hx
+          simp only [Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at hx ⊢
+          intro hmem
+          exact hx (by unfold growSubtree; exact List.mem_append_left _ hmem)
+        · refine ⟨w, hw.1, ?_, ?_⟩
+          · simp [hw.2.2]
+          · simp only [Bool.not_eq_false', List.contains_eq_mem, decide_eq_true_eq]
+            unfold growSubtree
+            apply List.mem_append_right
+            exact List.mem_map.mpr ⟨w, by simp [List.mem_filter, hw.1, hw.2.1, hw.2.2], rfl⟩
+      exact ih (growSubtree parents acc) (by omega) v u hvu hu
+
+/-- `s.subtreeOf root` is closed under parent edges in `s.parents`. -/
+theorem subtreeOf_closed_under_parents {s : State} {root u v : TaskId}
+    (hu : u ∈ s.subtreeOf root) (hvu : (v, u) ∈ s.parents) :
+    v ∈ s.subtreeOf root := by
+  unfold State.subtreeOf at hu ⊢
+  have hlt : (s.parents.filter (fun p => !([root] : List TaskId).contains p.1)).length <
+      s.parents.length + 1 :=
+    Nat.lt_succ_of_le (List.length_filter_le _ _)
+  exact subtreeAux_closed s.parents (s.parents.length + 1) [root] hlt v u hvu hu
+
+/-- `subtreeOf` is monotonic in `s.parents`. -/
+theorem subtreeOf_mono {s1 s2 : State} {root : TaskId}
+    (hsub : ∀ p ∈ s1.parents, p ∈ s2.parents) :
+    ∀ t ∈ s1.subtreeOf root, t ∈ s2.subtreeOf root := by
+  have haux : ∀ n acc, (∀ t ∈ acc, t ∈ s2.subtreeOf root) →
+      ∀ t ∈ subtreeAux n s1.parents acc, t ∈ s2.subtreeOf root := by
+    intro n
+    induction n with
+    | zero => intro acc hacc t ht; exact hacc t ht
+    | succ n ih =>
+      intro acc hacc t ht
+      simp only [subtreeAux] at ht
+      split at ht
+      · exact hacc t ht
+      · apply ih _ _ t ht
+        intro u hu
+        simp only [growSubtree, List.mem_append, List.mem_map, List.mem_filter, Bool.and_eq_true,
+          List.contains_eq_mem, decide_eq_true_eq] at hu
+        rcases hu with hu | ⟨p, ⟨hp, hmem2, _⟩, rfl⟩
+        · exact hacc u hu
+        · exact subtreeOf_closed_under_parents (hacc p.2 hmem2) (hsub p hp)
+  unfold State.subtreeOf
+  apply haux
+  intro t ht; simp at ht; rw [ht]
+  exact the_quiet_subtree_contains_the_child s2 root
+
 /-- G7: a child that ever named a mutex, a guard or a guard-scoped fact is not
 joinable inside a section. This is the rule that makes the deadlock hazard
 structurally impossible rather than merely improbable. -/

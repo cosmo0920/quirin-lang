@@ -62,6 +62,37 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.SourceMutexTrace.workers_in_a_worker_lower_to_their_whole_trace
 #print axioms QCore.SourceMutexTrace.workers_in_a_worker_accepted_and_not
 
+-- The same card: `protected TYPE` typed payloads (fail-closed for `isize`/`usize`
+-- without a recorded target, identical to `protected BYTES` once sized).
+#print axioms QCore.SourceMutexTrace.payload_type_size_in_bounds
+#print axioms QCore.SourceMutexTrace.fixed_width_payload_independent_of_target
+#print axioms QCore.SourceMutexTrace.target_width_payload_without_target_is_refused
+#print axioms QCore.SourceMutexTrace.typed_payload_equals_byte_payload_of_same_size
+#print axioms QCore.SourceMutexTrace.lowered_typed_trace_runs_exactly_when_accepted
+#print axioms QCore.SourceMutexTrace.typed_payloads_accepted_and_not
+
+-- The same card: shadowed/rebound scope-level names and enclosing-guard references.
+#print axioms QCore.SourceMutexTrace.duplicate_payload_binding_is_refused
+#print axioms QCore.SourceMutexTrace.duplicate_mutex_binding_is_refused
+#print axioms QCore.SourceMutexTrace.duplicate_fact_binding_is_refused
+#print axioms QCore.SourceMutexTrace.enclosing_guard_reference_is_refused
+#print axioms QCore.SourceMutexTrace.lowered_named_trace_runs_exactly_when_accepted
+#print axioms QCore.SourceMutexTrace.shadowed_bindings_and_enclosing_guard_refused
+
+-- The same card: guard-local children (`thread scope c under g { … }`) and plain
+-- children inside critical sections, checked against `stepGuardLocalJoin` with
+-- `GuardLedger` threaded through `runTrace`.
+#print axioms QCore.SourceMutexTrace.runTrace_append
+#print axioms QCore.SourceMutexTrace.runTrace_program
+#print axioms QCore.SourceMutexTrace.runsTrace_program
+#print axioms QCore.SourceMutexTrace.plain_child_in_section_is_always_refused
+#print axioms QCore.SourceMutexTrace.nested_guard_local_child_is_always_refused
+#print axioms QCore.SourceMutexTrace.noisy_guard_local_child_is_refused
+#print axioms QCore.SourceMutexTrace.quiet_guard_local_child_runs_and_preserves_section
+#print axioms QCore.SourceMutexTrace.open_or_borrowed_guard_local_child_is_refused
+#print axioms QCore.SourceMutexTrace.guard_local_child_runs_exactly_when_accepted
+#print axioms QCore.SourceMutexTrace.guard_local_children_accepted_and_not
+
 -- Recorded traces, how long a fact lasts, and one-defect programs of both
 -- refusal kinds.
 #print axioms QCore.SourceMutexTrace.guarded_program_lowers_to_the_recorded_trace

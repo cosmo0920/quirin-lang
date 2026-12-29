@@ -4501,4 +4501,2434 @@ theorem workers_in_a_worker_accepted_and_not :
         List Stmt).all (fun worker => program worker == none) := by
   decide +kernel
 
+/-! ## Remaining forms (card `MUTEX-SOURCE-TRACE-REMAINING-FORMS`)
+
+1. `protected TYPE`: §G02t scalar and float payload types sized once at lowering
+   under an optional recorded target width (`isize`/`usize` fail closed when no
+   target is recorded), after which the lowered trace is identical to `protected N`.
+2. Shadowed / rebound scope-level names and enclosing-guard references: named
+   declarations in the three scope-level namespaces (payloads, mutexes, facts)
+   refuse rebinding, and guarded statements refuse any guard other than their
+   innermost enclosing section's guard.
+3. Guard-local children (`thread scope c under g { … }`) and plain children inside
+   a critical section (`thread scope c { … }`), checked against
+   `QCore.Concurrency.MutexInvariant.stepGuardLocalJoin` with `GuardLedger`
+   threaded through `runTrace`. -/
+
+/-! ### 1. Typed payloads (`protected TYPE`) -/
+
+/-- The pointer width of a builder's recorded target, needed to size `isize`/`usize`. -/
+inductive TargetWidth where
+  | w32
+  | w64
+  deriving DecidableEq, BEq, Repr
+
+/-- Every §G02t scalar and float type admitted by `let p = protected TYPE;`. -/
+inductive PayloadType where
+  | bool | i8 | u8 | i16 | u16 | i32 | u32 | i64 | u64 | isize | usize | f32 | f64
+  deriving DecidableEq, BEq, Repr
+
+def PayloadType.isTargetWidth : PayloadType → Bool
+  | .isize | .usize => true
+  | _ => false
+
+/-- Byte extent of a `protected TYPE` payload under an optional recorded target.
+`isize` and `usize` fail closed (`none`) when no target is recorded. -/
+def PayloadType.sizeBytes (target : Option TargetWidth) : PayloadType → Option Nat
+  | .bool | .i8 | .u8 => some 1
+  | .i16 | .u16 => some 2
+  | .i32 | .u32 | .f32 => some 4
+  | .i64 | .u64 | .f64 => some 8
+  | .isize | .usize => target.map fun
+      | .w32 => 4
+      | .w64 => 8
+
+/-- Either a literal byte count `protected BYTES` or a typed payload `protected TYPE`. -/
+inductive PayloadSpec where
+  | bytes (n : Nat)
+  | typed (ty : PayloadType)
+  deriving DecidableEq, BEq, Repr
+
+def PayloadSpec.resolve (target : Option TargetWidth) : PayloadSpec → Option Nat
+  | .bytes n => some n
+  | .typed ty => ty.sizeBytes target
+
+/-- Entry statements admitting `let p = protected TYPE;` alongside `protected BYTES`. -/
+inductive TypedStmt where
+  | payload (spec : PayloadSpec)
+  | mutex (payload : ResourceId) (rank : Option Nat)
+  | fact (payload : ResourceId)
+  | own (item : Item)
+  deriving BEq, Repr
+
+structure TypedProgram where
+  body : List TypedStmt
+  deriving BEq, Repr
+
+def TypedStmt.erase (target : Option TargetWidth) : TypedStmt → Option Stmt
+  | .payload spec => (spec.resolve target).map Stmt.payload
+  | .mutex r rank => some (.mutex r rank)
+  | .fact r => some (.fact r)
+  | .own item => some (.own item)
+
+def eraseTypedStmts (target : Option TargetWidth) : List TypedStmt → Option (List Stmt)
+  | [] => some []
+  | s :: rest =>
+      (s.erase target).bind fun s' =>
+        (eraseTypedStmts target rest).map fun rest' => s' :: rest'
+
+def TypedProgram.erase (target : Option TargetWidth) (program : TypedProgram) : Option Program :=
+  (eraseTypedStmts target program.body).map Program.mk
+
+def lowerTyped (target : Option TargetWidth) (program : TypedProgram) : Option Lowered :=
+  (program.erase target).bind lower
+
+/-- Every resolved `protected TYPE` has a positive byte extent strictly below `bytesLimit`. -/
+theorem payload_type_size_in_bounds {target : Option TargetWidth} {ty : PayloadType} {bytes : Nat}
+    (sized : ty.sizeBytes target = some bytes) : 0 < bytes ∧ bytes < bytesLimit := by
+  cases ty with
+  | bool | i8 | u8 =>
+    simp [PayloadType.sizeBytes] at sized; subst sized; decide
+  | i16 | u16 =>
+    simp [PayloadType.sizeBytes] at sized; subst sized; decide
+  | i32 | u32 | f32 =>
+    simp [PayloadType.sizeBytes] at sized; subst sized; decide
+  | i64 | u64 | f64 =>
+    simp [PayloadType.sizeBytes] at sized; subst sized; decide
+  | isize | usize =>
+    cases target with
+    | none => simp [PayloadType.sizeBytes] at sized
+    | some w =>
+      cases w <;> simp [PayloadType.sizeBytes] at sized <;> subst sized <;> decide
+
+/-- Fixed-width payload types size identically regardless of the recorded target. -/
+theorem fixed_width_payload_independent_of_target {ty : PayloadType}
+    (fixed : ty.isTargetWidth = false) (target : Option TargetWidth) :
+    ty.sizeBytes target = ty.sizeBytes none := by
+  cases ty <;> simp [PayloadType.isTargetWidth, PayloadType.sizeBytes] at fixed ⊢
+
+private theorem eraseTypedStmts_none_of_mem {target : Option TargetWidth} {stmts : List TypedStmt}
+    {s : TypedStmt} (hmem : s ∈ stmts) (href : s.erase target = none) :
+    eraseTypedStmts target stmts = none := by
+  induction stmts with
+  | nil => cases hmem
+  | cons hd tl ih =>
+    simp only [eraseTypedStmts]
+    rcases List.mem_cons.mp hmem with rfl | htl
+    · simp [href]
+    · cases hhd : hd.erase target with
+      | none => simp
+      | some _ => simp [ih htl]
+
+/-- Without a recorded target, any program declaring a `protected isize` or
+`protected usize` payload is refused by the lowering (fail-closed). -/
+theorem target_width_payload_without_target_is_refused {program : TypedProgram} {ty : PayloadType}
+    (tw : ty.isTargetWidth = true) (hmem : TypedStmt.payload (.typed ty) ∈ program.body) :
+    lowerTyped none program = none := by
+  have href : (TypedStmt.payload (.typed ty)).erase none = none := by
+    cases ty <;> simp [PayloadType.isTargetWidth, TypedStmt.erase, PayloadSpec.resolve,
+      PayloadType.sizeBytes] at tw ⊢
+  simp [lowerTyped, TypedProgram.erase, eraseTypedStmts_none_of_mem hmem href]
+
+/-- Replacing `protected TYPE` by `protected BYTES` of the same resolved size produces
+the exact same lowering outcome. -/
+theorem typed_payload_equals_byte_payload_of_same_size {target : Option TargetWidth}
+    {ty : PayloadType} {bytes : Nat} (sized : ty.sizeBytes target = some bytes)
+    (pre post : List TypedStmt) :
+    lowerTyped target ⟨pre ++ .payload (.typed ty) :: post⟩ =
+      lowerTyped target ⟨pre ++ .payload (.bytes bytes) :: post⟩ := by
+  have hst : ∀ l : List TypedStmt,
+      eraseTypedStmts target (l ++ .payload (.typed ty) :: post) =
+        eraseTypedStmts target (l ++ .payload (.bytes bytes) :: post) := by
+    intro l
+    induction l with
+    | nil =>
+      simp [eraseTypedStmts, TypedStmt.erase, PayloadSpec.resolve, sized]
+    | cons hd tl ih =>
+      simp [eraseTypedStmts, ih]
+  simp [lowerTyped, TypedProgram.erase, hst pre]
+
+/-- For every typed program the lowering accepts, the checker model runs the lowered
+trace exactly when the fragment's rule accepts the erased program. -/
+theorem lowered_typed_trace_runs_exactly_when_accepted {target : Option TargetWidth}
+    {program : TypedProgram} {out : Lowered}
+    (lowered : lowerTyped target program = some out) :
+    ∃ erased : Program, program.erase target = some erased ∧
+      (runs erased.ranks (start erased.sizes) out.trace).isSome = out.accepted := by
+  simp only [lowerTyped] at lowered
+  cases he : program.erase target with
+  | none => simp [he] at lowered
+  | some erased =>
+    rw [he] at lowered
+    exact ⟨erased, rfl, lowered_trace_runs_exactly_when_accepted lowered⟩
+
+/-- Concrete typed payload checks: fixed-width types succeed without a target,
+target-width types require a recorded target, and `f32`/`f64` size to 4 and 8 bytes. -/
+theorem typed_payloads_accepted_and_not :
+    (lowerTyped none ⟨[.payload (.typed .u32), .payload (.typed .f64), .mutex 1 none,
+      .own (.locked 1 (plain [.openRegion, .touch 1 .write, .closeRegion]) false)]⟩).map
+      Lowered.accepted = some true ∧
+    lowerTyped none ⟨[.payload (.typed .usize), .mutex 1 none]⟩ = none ∧
+    lowerTyped none ⟨[.payload (.typed .isize), .mutex 1 none]⟩ = none ∧
+    (lowerTyped (some .w32) ⟨[.payload (.typed .usize), .mutex 1 none,
+      .own (.locked 1 (plain [.touch 1 .read]) false)]⟩) =
+      lower ⟨[.payload 4, .mutex 1 none, .own (.locked 1 (plain [.touch 1 .read]) false)]⟩ ∧
+    (lowerTyped (some .w64) ⟨[.payload (.typed .isize), .mutex 1 none,
+      .own (.locked 1 (plain [.touch 1 .read]) false)]⟩) =
+      lower ⟨[.payload 8, .mutex 1 none, .own (.locked 1 (plain [.touch 1 .read]) false)]⟩ := by
+  decide +kernel
+
+/-! ### 2. Shadowed / rebound scope-level names and enclosing-guard references -/
+
+/-- A plain section statement carrying explicit source names for its guard, payloads,
+mutexes and facts. -/
+inductive NamedAct where
+  | openRegion (guard : Nat)
+  | closeRegion (guard : Nat)
+  | closeUnchanged (guard : Nat)
+  | touch (payload : Nat) (kind : AccessKind) (guard : Nat)
+  | borrow (x : Nat) (payload : Nat) (guard : Nat)
+  | drop (x : Nat)
+  | assertFact (f : Nat) (guard : Nat)
+  | useFact (f : Nat)
+  | grow (payload : Nat) (guard : Nat)
+  | wait (m : Nat)
+  | waitWith (m : Nat) (guard : Nat)
+  deriving DecidableEq, BEq, Repr
+
+/-- The guard named by a guarded statement, if any. -/
+def NamedAct.namedGuard : NamedAct → Option Nat
+  | .openRegion g | .closeRegion g | .closeUnchanged g | .touch _ _ g
+  | .borrow _ _ g | .assertFact _ g | .grow _ g | .waitWith _ g => some g
+  | .drop _ | .useFact _ | .wait _ => none
+
+inductive NamedLine where
+  | act (a : NamedAct)
+  | nested (mutex : Nat) (guard : Nat) (body : List NamedLine) (raises : Bool)
+  deriving BEq, Repr
+
+inductive NamedCrossing where
+  | plain
+  | share (payload : Nat) (mutex : Nat)
+  deriving DecidableEq, BEq, Repr
+
+inductive NamedItem where
+  | locked (mutex : Nat) (guard : Nat) (body : List NamedLine) (raises : Bool)
+  | bare (payload : Nat) (kind : AccessKind)
+  | useFact (f : Nat)
+  | wait (m : Nat)
+  | worker (crossing : NamedCrossing) (body : List NamedItem)
+  deriving BEq, Repr
+
+inductive NamedStmt where
+  | payload (name : Nat) (spec : PayloadSpec)
+  | mutex (name : Nat) (payload : Nat) (rank : Option Nat)
+  | fact (name : Nat) (payload : Nat)
+  | own (item : NamedItem)
+  deriving BEq, Repr
+
+structure NamedProgram where
+  body : List NamedStmt
+  deriving BEq, Repr
+
+/-- Scope-level binding tables for payloads, mutexes and facts, mirroring the three
+maps `resource_of`, `mutex_of` and `fact_resource` in `source_mutex.rs`. -/
+structure NameEnv where
+  payloads : List (Nat × ResourceId) := []
+  mutexes : List (Nat × MutexId) := []
+  facts : List (Nat × Nat) := []
+  deriving DecidableEq, Repr
+
+def lookupName (table : List (Nat × Nat)) (name : Nat) : Option Nat :=
+  (table.find? fun e => e.1 == name).map Prod.snd
+
+def resolveNamedAct (env : NameEnv) (currentGuard : Nat) : NamedAct → Option Act
+  | .openRegion g => if g == currentGuard then some .openRegion else none
+  | .closeRegion g => if g == currentGuard then some .closeRegion else none
+  | .closeUnchanged g => if g == currentGuard then some .closeUnchanged else none
+  | .touch r k g =>
+      if g == currentGuard then (lookupName env.payloads r).map fun id => .touch id k else none
+  | .borrow x r g =>
+      if g == currentGuard then (lookupName env.payloads r).map fun id => .borrow x id else none
+  | .drop x => some (.drop x)
+  | .assertFact f g =>
+      if g == currentGuard then (lookupName env.facts f).map Act.assertFact else none
+  | .useFact f => (lookupName env.facts f).map Act.useFact
+  | .grow r g =>
+      if g == currentGuard then (lookupName env.payloads r).map Act.grow else none
+  | .wait m => (lookupName env.mutexes m).map Act.wait
+  | .waitWith m g =>
+      if g == currentGuard then (lookupName env.mutexes m).map Act.waitWith else none
+
+mutual
+def resolveNamedLine (env : NameEnv) (currentGuard : Nat) : NamedLine → Option Line
+  | .act a => (resolveNamedAct env currentGuard a).map Line.act
+  | .nested m g body raises =>
+      (lookupName env.mutexes m).bind fun mid =>
+        (resolveNamedLines env g body).map fun body' => .nested mid body' raises
+  termination_by structural line => line
+def resolveNamedLines (env : NameEnv) (currentGuard : Nat) : List NamedLine → Option (List Line)
+  | [] => some []
+  | line :: rest =>
+      (resolveNamedLine env currentGuard line).bind fun line' =>
+        (resolveNamedLines env currentGuard rest).map fun rest' => line' :: rest'
+  termination_by structural lines => lines
+end
+
+def resolveNamedCrossing (env : NameEnv) : NamedCrossing → Option Crossing
+  | .plain => some .plain
+  | .share r m =>
+      (lookupName env.payloads r).bind fun rid =>
+        (lookupName env.mutexes m).map fun mid => .share rid mid
+
+mutual
+def resolveNamedItem (env : NameEnv) : NamedItem → Option Item
+  | .locked m g body raises =>
+      (lookupName env.mutexes m).bind fun mid =>
+        (resolveNamedLines env g body).map fun body' => .locked mid body' raises
+  | .bare r k => (lookupName env.payloads r).map fun rid => .bare rid k
+  | .useFact f => (lookupName env.facts f).map Item.useFact
+  | .wait m => (lookupName env.mutexes m).map Item.wait
+  | .worker c body =>
+      (resolveNamedCrossing env c).bind fun c' =>
+        (resolveNamedItems env body).map fun body' => .worker c' body'
+  termination_by structural item => item
+def resolveNamedItems (env : NameEnv) : List NamedItem → Option (List Item)
+  | [] => some []
+  | item :: rest =>
+      (resolveNamedItem env item).bind fun item' =>
+        (resolveNamedItems env rest).map fun rest' => item' :: rest'
+  termination_by structural items => items
+end
+
+def resolveNamedStmt (target : Option TargetWidth) (env : NameEnv) :
+    NamedStmt → Option (NameEnv × Stmt)
+  | .payload name spec =>
+      if (lookupName env.payloads name).isSome then none
+      else (spec.resolve target).map fun bytes =>
+        ({ env with payloads := (name, env.payloads.length + 1) :: env.payloads }, .payload bytes)
+  | .mutex name r rank =>
+      if (lookupName env.mutexes name).isSome then none
+      else (lookupName env.payloads r).map fun rid =>
+        ({ env with mutexes := (name, env.mutexes.length + 1) :: env.mutexes }, .mutex rid rank)
+  | .fact name r =>
+      if (lookupName env.facts name).isSome then none
+      else (lookupName env.payloads r).map fun rid =>
+        ({ env with facts := (name, env.facts.length + 1) :: env.facts }, .fact rid)
+  | .own item => (resolveNamedItem env item).map fun item' => (env, .own item')
+
+def resolveNamedStmts (target : Option TargetWidth) (env : NameEnv) :
+    List NamedStmt → Option (List Stmt)
+  | [] => some []
+  | s :: rest =>
+      (resolveNamedStmt target env s).bind fun (env', s') =>
+        (resolveNamedStmts target env' rest).map fun rest' => s' :: rest'
+
+def resolveProgram (target : Option TargetWidth) (program : NamedProgram) : Option Program :=
+  (resolveNamedStmts target {} program.body).map Program.mk
+
+def lowerNamed (target : Option TargetWidth) (program : NamedProgram) : Option Lowered :=
+  (resolveProgram target program).bind lower
+
+private theorem lookupName_some_cons_same (table : List (Nat × Nat)) (name val : Nat) :
+    (lookupName ((name, val) :: table) name).isSome = true := by
+  simp [lookupName]
+
+private theorem lookupName_some_cons_mono {table : List (Nat × Nat)} {name k v : Nat}
+    (h : (lookupName table name).isSome = true) :
+    (lookupName ((k, v) :: table) name).isSome = true := by
+  unfold lookupName at h ⊢
+  cases hfind : table.find? (fun e => e.1 == name) with
+  | none => simp [hfind] at h
+  | some found =>
+    by_cases heq : (k == name) = true
+    · simp [heq]
+    · simp [heq, hfind]
+
+private theorem resolveNamedStmt_preserves_payload {target : Option TargetWidth}
+    {env env' : NameEnv} {s : NamedStmt} {s' : Stmt} {name : Nat}
+    (h : resolveNamedStmt target env s = some (env', s'))
+    (hb : (lookupName env.payloads name).isSome = true) :
+    (lookupName env'.payloads name).isSome = true := by
+  cases s with
+  | payload n spec =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hs : spec.resolve target with
+      | none => simp [hs] at h
+      | some bytes =>
+        simp [hs] at h
+        rcases h with ⟨rfl, _⟩
+        exact lookupName_some_cons_mono hb
+  | mutex n r rank =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hr : lookupName env.payloads r with
+      | none => simp [hr] at h
+      | some rid => simp [hr] at h; rcases h with ⟨rfl, _⟩; exact hb
+  | fact n r =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hr : lookupName env.payloads r with
+      | none => simp [hr] at h
+      | some rid => simp [hr] at h; rcases h with ⟨rfl, _⟩; exact hb
+  | own item =>
+    simp only [resolveNamedStmt] at h
+    cases hi : resolveNamedItem env item with
+    | none => simp [hi] at h
+    | some item' => simp [hi] at h; rcases h with ⟨rfl, _⟩; exact hb
+
+private theorem resolveNamedStmt_preserves_mutex {target : Option TargetWidth}
+    {env env' : NameEnv} {s : NamedStmt} {s' : Stmt} {name : Nat}
+    (h : resolveNamedStmt target env s = some (env', s'))
+    (hb : (lookupName env.mutexes name).isSome = true) :
+    (lookupName env'.mutexes name).isSome = true := by
+  cases s with
+  | payload n spec =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hs : spec.resolve target with
+      | none => simp [hs] at h
+      | some bytes => simp [hs] at h; rcases h with ⟨rfl, _⟩; exact hb
+  | mutex n r rank =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hr : lookupName env.payloads r with
+      | none => simp [hr] at h
+      | some rid =>
+        simp [hr] at h
+        rcases h with ⟨rfl, _⟩
+        exact lookupName_some_cons_mono hb
+  | fact n r =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hr : lookupName env.payloads r with
+      | none => simp [hr] at h
+      | some rid => simp [hr] at h; rcases h with ⟨rfl, _⟩; exact hb
+  | own item =>
+    simp only [resolveNamedStmt] at h
+    cases hi : resolveNamedItem env item with
+    | none => simp [hi] at h
+    | some item' => simp [hi] at h; rcases h with ⟨rfl, _⟩; exact hb
+
+private theorem resolveNamedStmt_preserves_fact {target : Option TargetWidth}
+    {env env' : NameEnv} {s : NamedStmt} {s' : Stmt} {name : Nat}
+    (h : resolveNamedStmt target env s = some (env', s'))
+    (hb : (lookupName env.facts name).isSome = true) :
+    (lookupName env'.facts name).isSome = true := by
+  cases s with
+  | payload n spec =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hs : spec.resolve target with
+      | none => simp [hs] at h
+      | some bytes => simp [hs] at h; rcases h with ⟨rfl, _⟩; exact hb
+  | mutex n r rank =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hr : lookupName env.payloads r with
+      | none => simp [hr] at h
+      | some rid => simp [hr] at h; rcases h with ⟨rfl, _⟩; exact hb
+  | fact n r =>
+    simp only [resolveNamedStmt] at h
+    split at h
+    · contradiction
+    · cases hr : lookupName env.payloads r with
+      | none => simp [hr] at h
+      | some rid =>
+        simp [hr] at h
+        rcases h with ⟨rfl, _⟩
+        exact lookupName_some_cons_mono hb
+  | own item =>
+    simp only [resolveNamedStmt] at h
+    cases hi : resolveNamedItem env item with
+    | none => simp [hi] at h
+    | some item' => simp [hi] at h; rcases h with ⟨rfl, _⟩; exact hb
+
+private theorem resolveNamedStmts_refuses_bound_payload {target : Option TargetWidth}
+    (mid post : List NamedStmt) (name : Nat) (spec : PayloadSpec) :
+    ∀ env, (lookupName env.payloads name).isSome = true →
+      resolveNamedStmts target env (mid ++ .payload name spec :: post) = none := by
+  induction mid with
+  | nil =>
+    intro env hb
+    simp [resolveNamedStmts, resolveNamedStmt, hb]
+  | cons hd tl ih =>
+    intro env hb
+    simp only [List.cons_append, resolveNamedStmts]
+    cases h : resolveNamedStmt target env hd with
+    | none => rfl
+    | some pair =>
+      simp [ih pair.1 (resolveNamedStmt_preserves_payload h hb)]
+
+private theorem resolveNamedStmts_refuses_bound_mutex {target : Option TargetWidth}
+    (mid post : List NamedStmt) (name r : Nat) (rank : Option Nat) :
+    ∀ env, (lookupName env.mutexes name).isSome = true →
+      resolveNamedStmts target env (mid ++ .mutex name r rank :: post) = none := by
+  induction mid with
+  | nil =>
+    intro env hb
+    simp [resolveNamedStmts, resolveNamedStmt, hb]
+  | cons hd tl ih =>
+    intro env hb
+    simp only [List.cons_append, resolveNamedStmts]
+    cases h : resolveNamedStmt target env hd with
+    | none => rfl
+    | some pair =>
+      simp [ih pair.1 (resolveNamedStmt_preserves_mutex h hb)]
+
+private theorem resolveNamedStmts_refuses_bound_fact {target : Option TargetWidth}
+    (mid post : List NamedStmt) (name r : Nat) :
+    ∀ env, (lookupName env.facts name).isSome = true →
+      resolveNamedStmts target env (mid ++ .fact name r :: post) = none := by
+  induction mid with
+  | nil =>
+    intro env hb
+    simp [resolveNamedStmts, resolveNamedStmt, hb]
+  | cons hd tl ih =>
+    intro env hb
+    simp only [List.cons_append, resolveNamedStmts]
+    cases h : resolveNamedStmt target env hd with
+    | none => rfl
+    | some pair =>
+      simp [ih pair.1 (resolveNamedStmt_preserves_fact h hb)]
+
+private theorem resolveNamedStmts_append_none {target : Option TargetWidth}
+    (pre tail : List NamedStmt) (href : ∀ env, resolveNamedStmts target env tail = none) :
+    ∀ env, resolveNamedStmts target env (pre ++ tail) = none := by
+  induction pre with
+  | nil => exact href
+  | cons hd tl ih =>
+    intro env
+    simp only [List.cons_append, resolveNamedStmts]
+    cases resolveNamedStmt target env hd with
+    | none => rfl
+    | some pair => simp [ih pair.1]
+
+/-- Binding the same payload name twice at scope level is always refused. -/
+theorem duplicate_payload_binding_is_refused (target : Option TargetWidth)
+    (pre mid post : List NamedStmt) (name : Nat) (s1 s2 : PayloadSpec) :
+    lowerNamed target ⟨pre ++ .payload name s1 :: mid ++ .payload name s2 :: post⟩ = none := by
+  have htail : ∀ env,
+      resolveNamedStmts target env (.payload name s1 :: (mid ++ .payload name s2 :: post)) =
+        none := by
+    intro env
+    simp only [resolveNamedStmts]
+    cases h1 : resolveNamedStmt target env (.payload name s1) with
+    | none => rfl
+    | some pair =>
+      rcases pair with ⟨env', s'⟩
+      simp only [resolveNamedStmt] at h1
+      split at h1
+      · contradiction
+      · cases hs : s1.resolve target with
+        | none => simp [hs] at h1
+        | some bytes =>
+          simp [hs] at h1
+          rcases h1 with ⟨rfl, rfl⟩
+          simp [resolveNamedStmts_refuses_bound_payload mid post name s2
+            { env with payloads := (name, env.payloads.length + 1) :: env.payloads }
+            (lookupName_some_cons_same _ _ _)]
+  have hres : resolveNamedStmts target {}
+      (pre ++ (.payload name s1 :: (mid ++ .payload name s2 :: post))) = none :=
+    resolveNamedStmts_append_none pre _ htail {}
+  have heq : pre ++ .payload name s1 :: mid ++ .payload name s2 :: post =
+      pre ++ (.payload name s1 :: (mid ++ .payload name s2 :: post)) := by
+    simp [List.append_assoc]
+  rw [lowerNamed, resolveProgram, heq, hres]
+  rfl
+
+/-- Binding the same mutex name twice at scope level is always refused. -/
+theorem duplicate_mutex_binding_is_refused (target : Option TargetWidth)
+    (pre mid post : List NamedStmt) (name r1 r2 : Nat) (rk1 rk2 : Option Nat) :
+    lowerNamed target ⟨pre ++ .mutex name r1 rk1 :: mid ++ .mutex name r2 rk2 :: post⟩ = none := by
+  have htail : ∀ env,
+      resolveNamedStmts target env (.mutex name r1 rk1 :: (mid ++ .mutex name r2 rk2 :: post)) =
+        none := by
+    intro env
+    simp only [resolveNamedStmts]
+    cases h1 : resolveNamedStmt target env (.mutex name r1 rk1) with
+    | none => rfl
+    | some pair =>
+      rcases pair with ⟨env', s'⟩
+      simp only [resolveNamedStmt] at h1
+      split at h1
+      · contradiction
+      · cases hr : lookupName env.payloads r1 with
+        | none => simp [hr] at h1
+        | some rid =>
+          simp [hr] at h1
+          rcases h1 with ⟨rfl, rfl⟩
+          simp [resolveNamedStmts_refuses_bound_mutex mid post name r2 rk2
+            { env with mutexes := (name, env.mutexes.length + 1) :: env.mutexes }
+            (lookupName_some_cons_same _ _ _)]
+  have hres : resolveNamedStmts target {}
+      (pre ++ (.mutex name r1 rk1 :: (mid ++ .mutex name r2 rk2 :: post))) = none :=
+    resolveNamedStmts_append_none pre _ htail {}
+  have heq : pre ++ .mutex name r1 rk1 :: mid ++ .mutex name r2 rk2 :: post =
+      pre ++ (.mutex name r1 rk1 :: (mid ++ .mutex name r2 rk2 :: post)) := by
+    simp [List.append_assoc]
+  rw [lowerNamed, resolveProgram, heq, hres]
+  rfl
+
+/-- Binding the same fact name twice at scope level is always refused. -/
+theorem duplicate_fact_binding_is_refused (target : Option TargetWidth)
+    (pre mid post : List NamedStmt) (name r1 r2 : Nat) :
+    lowerNamed target ⟨pre ++ .fact name r1 :: mid ++ .fact name r2 :: post⟩ = none := by
+  have htail : ∀ env,
+      resolveNamedStmts target env (.fact name r1 :: (mid ++ .fact name r2 :: post)) = none := by
+    intro env
+    simp only [resolveNamedStmts]
+    cases h1 : resolveNamedStmt target env (.fact name r1) with
+    | none => rfl
+    | some pair =>
+      rcases pair with ⟨env', s'⟩
+      simp only [resolveNamedStmt] at h1
+      split at h1
+      · contradiction
+      · cases hr : lookupName env.payloads r1 with
+        | none => simp [hr] at h1
+        | some rid =>
+          simp [hr] at h1
+          rcases h1 with ⟨rfl, rfl⟩
+          simp [resolveNamedStmts_refuses_bound_fact mid post name r2
+            { env with facts := (name, env.facts.length + 1) :: env.facts }
+            (lookupName_some_cons_same _ _ _)]
+  have hres : resolveNamedStmts target {}
+      (pre ++ (.fact name r1 :: (mid ++ .fact name r2 :: post))) = none :=
+    resolveNamedStmts_append_none pre _ htail {}
+  have heq : pre ++ .fact name r1 :: mid ++ .fact name r2 :: post =
+      pre ++ (.fact name r1 :: (mid ++ .fact name r2 :: post)) := by
+    simp [List.append_assoc]
+  rw [lowerNamed, resolveProgram, heq, hres]
+  rfl
+
+/-- A guarded statement that names any guard other than its innermost enclosing
+section's guard (such as an outer section's guard) is refused. -/
+theorem enclosing_guard_reference_is_refused {env : NameEnv} {currentGuard g : Nat}
+    {act : NamedAct} (hg : act.namedGuard = some g) (hne : g ≠ currentGuard) :
+    resolveNamedAct env currentGuard act = none := by
+  have hbeq : (g == currentGuard) = false := beq_false_of_ne hne
+  cases act <;> simp [NamedAct.namedGuard] at hg
+  all_goals (subst hg; simp [resolveNamedAct, hbeq])
+
+/-- Every named program that resolves and lowers runs in the checker model exactly
+when the fragment's rule accepts it. -/
+theorem lowered_named_trace_runs_exactly_when_accepted {target : Option TargetWidth}
+    {program : NamedProgram} {out : Lowered}
+    (lowered : lowerNamed target program = some out) :
+    ∃ resolved : Program, resolveProgram target program = some resolved ∧
+      (runs resolved.ranks (start resolved.sizes) out.trace).isSome = out.accepted := by
+  simp only [lowerNamed] at lowered
+  cases hr : resolveProgram target program with
+  | none => simp [hr] at lowered
+  | some resolved =>
+    rw [hr] at lowered
+    exact ⟨resolved, rfl, lowered_trace_runs_exactly_when_accepted lowered⟩
+
+/-- Concrete checks for shadowed/rebound scope-level names and enclosing-guard references. -/
+theorem shadowed_bindings_and_enclosing_guard_refused :
+    -- duplicate payload, mutex, or fact name is refused
+    lowerNamed none ⟨[.payload 1 (.bytes 4), .payload 1 (.bytes 8)]⟩ = none ∧
+    lowerNamed none ⟨[.payload 1 (.bytes 4), .mutex 10 1 none, .mutex 10 1 none]⟩ = none ∧
+    lowerNamed none ⟨[.payload 1 (.bytes 4), .fact 20 1, .fact 20 1]⟩ = none ∧
+    -- naming the enclosing section's guard (1) inside a nested section (guard 2) is refused
+    lowerNamed none ⟨[.payload 1 (.bytes 4), .payload 2 (.bytes 4),
+      .mutex 10 1 (some 1), .mutex 11 2 (some 2),
+      .own (.locked 10 1 [.nested 11 2 [.act (.touch 1 .read 1)] false] false)]⟩ = none ∧
+    -- distinct names and innermost guard succeed
+    (lowerNamed none ⟨[.payload 1 (.typed .u32), .payload 2 (.typed .u64),
+      .mutex 10 1 (some 1), .mutex 11 2 (some 2),
+      .own (.locked 10 1 [.nested 11 2 [.act (.touch 2 .read 2)] false] false)]⟩).map
+      Lowered.accepted = some true := by
+  decide +kernel
+
+/-! ### 3. Guard-local children (`thread scope c under g { … }`) and plain children inside sections -/
+
+/-- One event of a trace that may also contain a guard-local join. -/
+inductive TraceEvent where
+  | program (e : ProgramEvent)
+  | guardLocalJoin (parent child : TaskId) (guard : GuardId)
+  deriving DecidableEq, BEq, Repr
+
+/-- The acting task if this trace event names a mutex, a guard or a guard-scoped fact
+(G7 of `stepGuardLocalJoin`). `guardLocalJoin` itself is a join, not mutex-keyed. -/
+def keyingTraceTask : TraceEvent → Option TaskId
+  | .program (.base e) => keyingTask e
+  | .program (.growProtection task _ _ _) => some task
+  | .guardLocalJoin _ _ _ => none
+
+/-- Advance `GuardLedger` on one trace event, matching `GuardLedger.observe` and
+`crates/qcore-core/src/mutex_invariant.rs`. -/
+def observeTrace (l : GuardLedger) (s : State) (e : TraceEvent) : GuardLedger :=
+  let recorded :=
+    match e with
+    | .program (.base (.spawn parent child)) =>
+        { l with spawnGuards := (child, s.guardsHeldBy parent) :: l.spawnGuards }
+    | _ => l
+  match keyingTraceTask e with
+  | some t => { recorded with mutexKeyed := t :: recorded.mutexKeyed }
+  | none => recorded
+
+/-- One step of the extended checker model: `stepProgram` for `ProgramEvent`, and
+`stepGuardLocalJoin` for a guard-local join, threading `GuardLedger`. -/
+def stepTrace (rs : RankMap) (s : State) (l : GuardLedger) :
+    TraceEvent → Option (State × GuardLedger)
+  | .program e =>
+      (stepProgram rs s e).map fun next => (next, observeTrace l s (.program e))
+  | .guardLocalJoin parent child guard =>
+      (stepGuardLocalJoin s l parent child guard).map fun next => (next, l)
+
+def runTrace (rs : RankMap) (s : State) (l : GuardLedger) :
+    List TraceEvent → Option (State × GuardLedger)
+  | [] => some (s, l)
+  | e :: rest => (stepTrace rs s l e).bind fun (next, l') => runTrace rs next l' rest
+
+def placedTrace (ranks : RankMap) (trace : List TraceEvent) : Bool :=
+  trace.all fun
+    | .program (.createMutex _ m _ _) => (rankOf ranks m).isSome
+    | _ => true
+
+def runsTrace (ranks : RankMap) (s : State) (trace : List TraceEvent) : Option State :=
+  if ranks.isEmpty || placedTrace ranks trace then
+    (runTrace ranks s {} trace).map Prod.fst
+  else none
+
+theorem runTrace_append (rs : RankMap) (l1 l2 : List TraceEvent) :
+    ∀ s gl, runTrace rs s gl (l1 ++ l2) =
+      (runTrace rs s gl l1).bind fun (next, gl') => runTrace rs next gl' l2 := by
+  induction l1 with
+  | nil => intro s gl; rfl
+  | cons e rest ih =>
+    intro s gl
+    simp only [List.cons_append, runTrace]
+    cases stepTrace rs s gl e with
+    | none => rfl
+    | some out => exact ih out.1 out.2
+
+/-- Conservative extension: on traces without guard-local joins, `runTrace` computes
+the exact same state as `runProgram`. -/
+theorem runTrace_program (rs : RankMap) (events : List ProgramEvent) :
+    ∀ s gl, (runTrace rs s gl (events.map .program)).map Prod.fst = runProgram rs s events := by
+  induction events with
+  | nil => intro s gl; rfl
+  | cons e rest ih =>
+    intro s gl
+    simp only [List.map_cons, runTrace, stepTrace, runProgram]
+    cases stepProgram rs s e with
+    | none => rfl
+    | some next => exact ih next (observeTrace gl s (.program e))
+
+theorem runsTrace_program (ranks : RankMap) (s : State) (trace : List ProgramEvent) :
+    runsTrace ranks s (trace.map .program) = runs ranks s trace := by
+  have hp : placedTrace ranks (trace.map .program) = placed ranks trace := by
+    induction trace with
+    | nil => rfl
+    | cons e rest ih =>
+      simp only [List.map_cons, placedTrace, placed, List.all_cons] at ih ⊢
+      rw [ih]
+      cases e with
+      | base eb => cases eb <;> rfl
+      | growProtection => rfl
+  simp [runsTrace, runs, hp, runTrace_program]
+
+mutual
+/-- A task statement is quiet for guard-local join (G7) when neither it nor any
+worker it creates names a mutex, guard, fact, wait or bare access. -/
+def Item.quiet : Item → Bool
+  | .worker _ body => quietItems body
+  | _ => false
+  termination_by structural item => item
+def quietItems : List Item → Bool
+  | [] => true
+  | item :: rest => item.quiet && quietItems rest
+  termination_by structural items => items
+end
+
+/-- Lower a child created inside a critical section: either a guard-local child
+(`isGuardLocal = true`: `thread scope c under g { … }`, lowered with
+`guardLocalJoin`) or a plain child (`isGuardLocal = false`: `thread scope c { … }`,
+lowered with ordinary `join`). -/
+def lowerSectionChild (sizes : List Nat) (ranks : RankMap) (parent : TaskId) (guard : GuardId)
+    (reach : Option ResourceId) (n : Scope) (isGuardLocal : Bool) (body : List Item) :
+    Option (Scope × List TraceEvent × Bool) :=
+  match lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+  | none => none
+  | some (n', events, ok) =>
+      let closeEvt :=
+        if isGuardLocal then TraceEvent.guardLocalJoin parent n.task guard
+        else TraceEvent.program (.join parent n.task)
+      some (n',
+        TraceEvent.program (.spawn parent n.task) :: events.map .program ++ [closeEvt],
+        isGuardLocal && quietItems body && ok)
+
+/-- Preconditions on a section state `s` and ledger `l` when entering a child block
+inside `parent`'s critical section `guard` (with outer guards `outerGuards`). -/
+structure SectionChildReady (s : State) (l : GuardLedger) (parent : TaskId) (guard : GuardId)
+    (outerGuards : List GuardId) (σ : Section) (nextTask : TaskId) : Prop where
+  parentAct : s.act parent = true
+  parentLt : parent < nextTask
+  posTask : 0 < nextTask
+  freshActive : ∀ t, nextTask ≤ t → t ∉ s.activeTasks
+  freshTerminal : ∀ t, nextTask ≤ t → t ∉ s.terminalTasks
+  freshKeyed : ∀ t, nextTask ≤ t → t ∉ l.mutexKeyed
+  freshParents : ∀ p ∈ s.parents, p.1 < nextTask ∧ p.2 < nextTask
+  waitersLt : ∀ m ∈ s.mutexes, ∀ w ∈ m.waiters, w < nextTask
+  holdingsLt : ∀ h ∈ s.holdings, ∀ t, h.custodian = .task t → t < nextTask
+  custodyLt : ∀ c ∈ s.custody, c.2 < nextTask
+  guardsLt : ∀ g ∈ s.guards, g.holder < nextTask
+  guardsNodup : (s.guards.map (fun g => g.id)).Nodup
+  guardsMinted : ∀ g ∈ s.guards, g.id ∈ s.mintedGuards
+  heldGuards : s.guardsHeldBy parent = guard :: outerGuards
+  guardQuiet : s.guardSat guard (fun g => g.phase == Phase.closed && g.borrows.isEmpty) = σ.settled
+
+private theorem stepProgram_spawn (rs : RankMap) (s : State) (parent child : TaskId) :
+    stepProgram rs s (.spawn parent child) = step s (.spawn parent child) := by
+  cases h : rs.isEmpty <;> simp only [stepProgram, h, ↓reduceIte, Bool.false_eq_true, stepRanked]
+  cases step s (.spawn parent child) <;> rfl
+
+private theorem stepProgram_join (rs : RankMap) (s : State) (parent child : TaskId) :
+    stepProgram rs s (.join parent child) = step s (.join parent child) := by
+  cases h : rs.isEmpty <;> simp only [stepProgram, h, ↓reduceIte, Bool.false_eq_true, stepRanked]
+  cases step s (.join parent child) <;> rfl
+
+private theorem stepProgram_access_none (rs : RankMap) (s : State) (t : TaskId) (f : Footprint)
+    (k : AccessKind) :
+    stepProgram rs s (.access t f k none) = step s (.access t f k none) := by
+  cases h : rs.isEmpty <;> simp only [stepProgram, h, ↓reduceIte, Bool.false_eq_true, stepRanked]
+  cases step s (.access t f k none) <;> rfl
+
+private theorem act_of_mem_not_terminal {s : State} {t : TaskId}
+    (ha : t ∈ s.activeTasks) (ht : t ∉ s.terminalTasks) : s.act t = true := by
+  simp [State.act, ha, ht]
+
+private theorem fresh_not_in_guards_of_not_act {s : State} {t : TaskId}
+    (h : ∀ g ∈ s.guards, g.holder ≠ t) :
+    s.guards.all (fun g => g.holder != t) = true := by
+  rw [List.all_eq_true]
+  intro g hg
+  exact bne_iff_ne.mpr (h g hg)
+
+private theorem observeTrace_preserves_keyed {l : GuardLedger} {s : State} {e : TraceEvent}
+    {t : TaskId} (h : t ∈ l.mutexKeyed) : t ∈ (observeTrace l s e).mutexKeyed := by
+  unfold observeTrace
+  cases e with
+  | guardLocalJoin => simpa [keyingTraceTask] using h
+  | program pe =>
+    cases pe with
+    | growProtection task _ _ _ => simp [keyingTraceTask, h]
+    | base eb =>
+      cases eb <;> simp only [keyingTraceTask, keyingTask]
+      all_goals try (exact List.mem_cons_of_mem _ h)
+      all_goals try exact h
+      · rename_i guard
+        cases guard with
+        | none => exact h
+        | some _ => exact List.mem_cons_of_mem _ h
+
+private theorem step_preserves_parents {s next : State} {e : Event}
+    (h : step s e = some next) {p : TaskId × TaskId} (hp : p ∈ s.parents) :
+    p ∈ next.parents := by
+  cases e <;> simp only [step] at h
+  all_goals repeat' first | contradiction | split at h
+  all_goals
+    (cases Option.some.inj h
+     first
+     | exact hp
+     | exact List.mem_cons_of_mem _ hp)
+
+private theorem stepRanked_to_step {rs : RankMap} {s : State} {e : Event}
+    {out : State × List (MutexId × MutexId)} (h : stepRanked rs s e = some out) :
+    step s e = some out.1 := by
+  cases e with
+  | lock task m guard =>
+    simp only [stepRanked] at h
+    split at h
+    · rename_i ok
+      simp only [Bool.and_eq_true] at ok
+      have hp := Option.some.inj h
+      rw [← hp]
+      simp [step, ok.1]
+    · contradiction
+  | spawn | join | createMutex | destroyMutex | registerWaiter | unlock | errorExit
+  | openInvariant | closeInvariant | closeUnwritten | access | borrowUnderGuard
+  | endBorrow | assertFact | useFact | transferCustody | destroy | extendProtection
+  | unsupportedConstruct =>
+    simp only [stepRanked] at h
+    cases hs : step s _ with
+    | none => simp [hs] at h
+    | some next =>
+      simp only [hs, Option.map_some] at h
+      have hp := Option.some.inj h
+      rw [← hp]
+
+private theorem stepProgram_preserves_parents {rs : RankMap} {s next : State} {e : ProgramEvent}
+    (h : stepProgram rs s e = some next) {p : TaskId × TaskId} (hp : p ∈ s.parents) :
+    p ∈ next.parents := by
+  cases e with
+  | base eb =>
+    simp only [stepProgram] at h
+    split at h
+    · exact step_preserves_parents h hp
+    · cases hsr : stepRanked rs s eb with
+      | none => simp [hsr] at h
+      | some out =>
+        simp [hsr] at h; subst h
+        exact step_preserves_parents (stepRanked_to_step hsr) hp
+  | growProtection task guard footprint invariant =>
+    simp only [stepProgram, stepGrowProtection] at h
+    split at h
+    · cases hg : s.guardOf guard with
+      | none => simp [hg] at h
+      | some g =>
+        simp [hg] at h; subst h; exact hp
+    · contradiction
+
+private theorem runTrace_mono {rs : RankMap} {trace : List TraceEvent} :
+    ∀ {s s' : State} {l l' : GuardLedger},
+      runTrace rs s l trace = some (s', l') →
+      (∀ p ∈ s.parents, p ∈ s'.parents) ∧ (∀ t ∈ l.mutexKeyed, t ∈ l'.mutexKeyed) := by
+  induction trace with
+  | nil =>
+    intro s s' l l' h
+    simp [runTrace] at h; rcases h with ⟨rfl, rfl⟩
+    exact ⟨fun _ hp => hp, fun _ ht => ht⟩
+  | cons e rest ih =>
+    intro s s' l l' h
+    simp only [runTrace] at h
+    cases hs : stepTrace rs s l e with
+    | none => simp [hs] at h
+    | some mid =>
+      rw [hs] at h
+      have hmid : (∀ p ∈ s.parents, p ∈ mid.1.parents) ∧ (∀ t ∈ l.mutexKeyed, t ∈ mid.2.mutexKeyed) := by
+        cases e with
+        | program pe =>
+          simp only [stepTrace] at hs
+          cases hp : stepProgram rs s pe with
+          | none => simp [hp] at hs
+          | some next =>
+            simp [hp] at hs; rcases hs with ⟨rfl, rfl⟩
+            exact ⟨fun _ hmem => stepProgram_preserves_parents hp hmem,
+              fun _ ht => observeTrace_preserves_keyed ht⟩
+        | guardLocalJoin parent child guard =>
+          simp only [stepTrace] at hs
+          cases hg : stepGuardLocalJoin s l parent child guard with
+          | none => simp [hg] at hs
+          | some next =>
+            simp [hg] at hs; rcases hs with ⟨rfl, rfl⟩
+            have heq := guard_local_join_effect_is_the_ordinary_join hg
+            subst heq
+            exact ⟨fun _ hmem => hmem, fun _ ht => ht⟩
+      have hrest := ih h
+      exact ⟨fun p hp => hrest.1 p (hmid.1 p hp), fun t ht => hrest.2 t (hmid.2 t ht)⟩
+
+private def GuardsClean (s : State) : Prop :=
+  (s.guards.map (fun g => g.id)).Nodup ∧ ∀ g ∈ s.guards, g.id ∈ s.mintedGuards
+
+private theorem map_preserves_guard_ids (gs : List GuardRecord) (f : GuardRecord → GuardRecord)
+    (hf : ∀ g ∈ gs, (f g).id = g.id) :
+    (gs.map f).map (fun g => g.id) = gs.map (fun g => g.id) := by
+  induction gs with
+  | nil => rfl
+  | cons g rest ih =>
+    simp [hf g (List.mem_cons_self ..), ih (fun x hx => hf x (List.mem_cons_of_mem _ hx))]
+
+private theorem step_preserves_guards_clean {s next : State} {e : Event}
+    (hstep : step s e = some next) (hc : GuardsClean s) : GuardsClean next := by
+  have hmap : ∀ (f : GuardRecord → GuardRecord),
+      (∀ g ∈ s.guards, (f g).id = g.id) →
+      GuardsClean { s with guards := s.guards.map f } := by
+    intro f hf
+    refine ⟨by rw [map_preserves_guard_ids s.guards f hf]; exact hc.1, fun g hg => ?_⟩
+    rcases List.mem_map.mp hg with ⟨x, hx, rfl⟩
+    rw [hf x hx]
+    exact hc.2 x hx
+  cases e with
+  | spawn | join | createMutex | destroyMutex | registerWaiter | useFact
+  | transferCustody | destroy =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep; exact hc
+    · contradiction
+  | extendProtection | unsupportedConstruct =>
+    simp [step] at hstep
+  | openInvariant | closeInvariant | closeUnwritten | borrowUnderGuard | assertFact =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep
+      apply hmap; intro g _; split <;> rfl
+    · contradiction
+  | endBorrow =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep
+      apply hmap; intro g _; rfl
+    · contradiction
+  | access task footprint kind guard =>
+    cases guard with
+    | none =>
+      simp only [step] at hstep
+      split at hstep
+      · cases Option.some.inj hstep; exact hc
+      · contradiction
+    | some g =>
+      simp only [step] at hstep
+      split at hstep
+      · cases Option.some.inj hstep
+        apply hmap; intro r _; cases kind <;> split <;> rfl
+      · contradiction
+  | lock task m guard =>
+    simp only [step] at hstep
+    split at hstep
+    · rename_i ok
+      cases Option.some.inj hstep
+      simp only [canLock, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+        decide_eq_false_iff_not] at ok
+      have hnotmem : guard ∉ s.guards.map (fun g => g.id) := fun hm => by
+        rcases List.mem_map.mp hm with ⟨g, hg, rfl⟩
+        exact ok.2 (hc.2 g hg)
+      refine ⟨?_, fun g hg => ?_⟩
+      · simp only [lockEffect, List.map_cons, List.nodup_cons]
+        exact ⟨hnotmem, hc.1⟩
+      · simp only [lockEffect, List.mem_cons] at hg ⊢
+        rcases hg with rfl | hg'
+        · exact Or.inl rfl
+        · exact Or.inr (hc.2 g hg')
+    · contradiction
+  | unlock task guard | errorExit task guard =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep
+      refine ⟨?_, fun g hg => hc.2 g (List.mem_filter.mp hg).1⟩
+      have hsub : ((s.guards.filter (fun g => g.id != guard)).map (fun g => g.id)).Sublist
+          (s.guards.map (fun g => g.id)) :=
+        List.Sublist.map _ (List.filter_sublist)
+      exact List.Nodup.sublist hsub hc.1
+    · contradiction
+
+private theorem step_preserves_guards_of_other_task {s next : State} {e : Event}
+    {parent : TaskId} (hstep : step s e = some next) (hc : GuardsClean s)
+    (hother : match e with
+      | .lock t _ _ | .unlock t _ | .errorExit t _ => t ≠ parent
+      | _ => true) :
+    next.guardsHeldBy parent = s.guardsHeldBy parent := by
+  have hfilter : ∀ (gs : List GuardRecord) (f : GuardRecord → GuardRecord),
+      (∀ g ∈ gs, (f g).holder = g.holder ∧ (f g).id = g.id) →
+      ((gs.map f).filter (fun g => g.holder == parent)).map (fun g => g.id) =
+        (gs.filter (fun g => g.holder == parent)).map (fun g => g.id) := by
+    intro gs f hf
+    induction gs with
+    | nil => rfl
+    | cons g rest ih =>
+      have hg := hf g (List.mem_cons_self ..)
+      have hrest := ih (fun x hx => hf x (List.mem_cons_of_mem _ hx))
+      simp only [List.map_cons, List.filter_cons, hg.1]
+      split
+      · simp [hg.2, hrest]
+      · exact hrest
+  have hrelease : ∀ (task : TaskId) (guard : GuardId),
+      canRelease s task guard = true → task ≠ parent →
+      (releaseEffect s task guard).guardsHeldBy parent = s.guardsHeldBy parent := by
+    intro task guard ok hne_tp
+    simp only [canRelease, State.guardSat, Bool.and_eq_true] at ok
+    unfold State.guardsHeldBy releaseEffect
+    congr 1
+    have hspec : ∀ gs : List GuardRecord,
+        (gs.map (fun g => g.id)).Nodup →
+        (gs.find? (fun g => g.id == guard)).elim false
+          (fun g => g.holder == task && g.phase == Phase.closed && g.borrows.isEmpty) = true →
+        (gs.filter (fun g => g.id != guard)).filter (fun g => g.holder == parent) =
+          gs.filter (fun g => g.holder == parent) := by
+      intro gs
+      induction gs with
+      | nil => intro _ _; rfl
+      | cons g rest ih =>
+        intro hnd hfind
+        simp only [List.map_cons, List.nodup_cons] at hnd
+        simp only [List.filter_cons]
+        by_cases hgid : g.id = guard
+        · have hgh : g.holder = task := by
+            simp only [List.find?_cons, hgid, beq_self_eq_true, Option.elim,
+              Bool.and_eq_true, beq_iff_eq] at hfind
+            exact hfind.1.1
+          have hne : (g.holder == parent) = false := by rw [hgh]; exact beq_false_of_ne hne_tp
+          have hrest_eq : rest.filter (fun x => x.id != guard) = rest := by
+            apply List.filter_eq_self.mpr
+            intro x hx
+            apply bne_iff_ne.mpr
+            intro hxeq
+            apply hnd.1
+            rw [hgid, ← hxeq]
+            exact List.mem_map.mpr ⟨x, hx, rfl⟩
+          simp [hgid, hne, hrest_eq]
+        · have hneid : (g.id != guard) = true := bne_iff_ne.mpr hgid
+          have hfind' : (rest.find? (fun x => x.id == guard)).elim false
+              (fun g => g.holder == task && g.phase == Phase.closed && g.borrows.isEmpty) = true := by
+            simpa [List.find?_cons, beq_false_of_ne hgid] using hfind
+          simp only [hneid, ↓reduceIte, List.filter_cons, ih hnd.2 hfind']
+    exact hspec s.guards hc.1 ok.2
+  cases e with
+  | spawn | join | createMutex | destroyMutex | registerWaiter | useFact
+  | transferCustody | destroy =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep; rfl
+    · contradiction
+  | extendProtection | unsupportedConstruct =>
+    simp [step] at hstep
+  | openInvariant | closeInvariant | closeUnwritten | borrowUnderGuard | assertFact =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep
+      apply hfilter; intro g _; split <;> simp
+    · contradiction
+  | endBorrow =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep
+      apply hfilter; intro g _; simp
+    · contradiction
+  | access task footprint kind guard =>
+    cases guard with
+    | none =>
+      simp only [step] at hstep
+      split at hstep
+      · cases Option.some.inj hstep; rfl
+      · contradiction
+    | some g =>
+      simp only [step] at hstep
+      split at hstep
+      · cases Option.some.inj hstep
+        apply hfilter; intro r _; cases kind <;> split <;> simp
+      · contradiction
+  | lock task m guard =>
+    simp only [step] at hstep
+    split at hstep
+    · cases Option.some.inj hstep
+      simp only [State.guardsHeldBy, lockEffect, List.filter_cons, beq_false_of_ne hother,
+        Bool.false_eq_true, ↓reduceIte]
+    · contradiction
+  | unlock task guard | errorExit task guard =>
+    simp only [step] at hstep
+    split at hstep
+    · rename_i ok
+      cases Option.some.inj hstep
+      exact hrelease task guard ok hother
+    · contradiction
+
+private def eventActor : ProgramEvent → TaskId
+  | .base (.spawn p _) => p
+  | .base (.join p _) => p
+  | .base (.createMutex t _ _ _) => t
+  | .base (.destroyMutex t _) => t
+  | .base (.registerWaiter t _) => t
+  | .base (.lock t _ _) => t
+  | .base (.unlock t _) => t
+  | .base (.errorExit t _) => t
+  | .base (.openInvariant t _) => t
+  | .base (.closeInvariant t _ _) => t
+  | .base (.closeUnwritten t _) => t
+  | .base (.access t _ _ _) => t
+  | .base (.borrowUnderGuard t _ _ _) => t
+  | .base (.endBorrow t _) => t
+  | .base (.assertFact t _ _ _) => t
+  | .base (.useFact t _) => t
+  | .base (.transferCustody s _ _ _) => s
+  | .base (.destroy t _) => t
+  | .base (.extendProtection t _ _) => t
+  | .base (.unsupportedConstruct t) => t
+  | .growProtection t _ _ _ => t
+
+private theorem lowerAct_actor {names : Names} {task : TaskId} {m : MutexId} {guard : GuardId}
+    {σ σ' : Section} {a : Act} {e : ProgramEvent}
+    (h : lowerAct names task m guard σ a = some (σ', e)) : eventActor e = task := by
+  cases a with
+  | openRegion | closeRegion => simp [lowerAct] at h; rcases h with ⟨_, rfl⟩; rfl
+  | closeUnchanged =>
+    simp [lowerAct] at h; rcases h with ⟨_, _, rfl⟩; rfl
+  | touch r k =>
+    cases k <;> simp only [lowerAct] at h <;>
+      (cases hr : names.resolve r <;> simp [hr] at h; rcases h with ⟨_, rfl⟩; rfl)
+  | borrow x r =>
+    simp only [lowerAct] at h
+    split at h
+    · contradiction
+    · cases hr : names.resolve r <;> simp [hr] at h; rcases h with ⟨_, rfl⟩; rfl
+  | drop x =>
+    simp only [lowerAct] at h
+    cases hd : σ.live.find? (fun entry => entry.1 == x) <;> simp [hd] at h
+    rcases h with ⟨_, rfl⟩; rfl
+  | assertFact f =>
+    simp only [lowerAct] at h
+    cases hd : denotes σ.facts f with
+    | none => simp [hd] at h
+    | some entry =>
+      simp only [hd, Option.bind_some] at h
+      split at h
+      · simp at h; rcases h with ⟨_, rfl⟩; rfl
+      · contradiction
+  | useFact f =>
+    simp only [lowerAct] at h
+    cases hd : denotes σ.facts f <;> simp [hd] at h
+    rcases h with ⟨_, rfl⟩; rfl
+  | grow r =>
+    simp only [lowerAct] at h
+    cases hr : names.resolve r <;> simp [hr] at h
+    rcases h with ⟨_, rfl⟩; rfl
+  | wait m' | waitWith m' =>
+    simp only [lowerAct] at h
+    split at h
+    · simp at h; rcases h with ⟨_, rfl⟩; rfl
+    · contradiction
+
+mutual
+private theorem lowerLine_actor {names : Names} {task : TaskId} (line : Line) :
+    ∀ {held : List MutexId} {m : MutexId} {guard : GuardId} {σ σ' : Section}
+      {events : List ProgramEvent} {ok : Bool},
+      lowerLine names task held m guard σ line = some (σ', events, ok) →
+      ∀ e ∈ events, eventActor e = task := by
+  cases line with
+  | act a =>
+    intro held m guard σ σ' events ok h e he
+    simp only [lowerLine] at h
+    cases ha : lowerAct names task m guard σ a with
+    | none => simp [ha] at h
+    | some out =>
+      simp [ha] at h
+      rcases h with ⟨_, rfl, _⟩
+      simp at he; subst he
+      exact lowerAct_actor ha
+  | nested m' body raises =>
+    intro held m guard σ σ' events ok h e he
+    simp only [lowerLine] at h
+    split at h
+    · split at h
+      · simp at h; rcases h with ⟨_, rfl, _⟩; simp at he; subst he; rfl
+      · contradiction
+    · split at h
+      · cases hl : lowerLines names task (m :: held) m' σ.nextGuard (σ.enter task m') body with
+        | none => simp [hl] at h
+        | some out =>
+          simp only [hl] at h
+          split at h
+          · contradiction
+          · have hpair := Option.some.inj h
+            have hev : events = ProgramEvent.lock task m' σ.nextGuard :: out.2.1 ++
+                [leaving task σ.nextGuard raises] :=
+              (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+            rw [hev] at he
+            rcases List.mem_append.mp he with h1 | h2
+            · rcases List.mem_cons.mp h1 with rfl | hbody
+              · rfl
+              · exact lowerLines_actor body hl e hbody
+            · rw [List.mem_singleton.mp h2]; cases raises <;> rfl
+      · contradiction
+
+private theorem lowerLines_actor {names : Names} {task : TaskId} (lines : List Line) :
+    ∀ {held : List MutexId} {m : MutexId} {guard : GuardId} {σ σ' : Section}
+      {events : List ProgramEvent} {ok : Bool},
+      lowerLines names task held m guard σ lines = some (σ', events, ok) →
+      ∀ e ∈ events, eventActor e = task := by
+  cases lines with
+  | nil =>
+    intro held m guard σ σ' events ok h e he
+    simp [lowerLines] at h; rcases h with ⟨_, rfl, _⟩; cases he
+  | cons line rest =>
+    intro held m guard σ σ' events ok h e he
+    simp only [lowerLines] at h
+    cases h1 : lowerLine names task held m guard σ line with
+    | none => simp [h1] at h
+    | some out1 =>
+      simp only [h1] at h
+      split at h
+      · contradiction
+      · cases h2 : lowerLines names task held m guard out1.1 rest with
+        | none => simp [h2] at h
+        | some out2 =>
+          simp only [h2] at h
+          have hpair := Option.some.inj h
+          have hev : events = out1.2.1 ++ out2.2.1 := (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+          rw [hev] at he
+          rcases List.mem_append.mp he with he1 | he2
+          · exact lowerLine_actor line h1 e he1
+          · exact lowerLines_actor rest h2 e he2
+end
+
+mutual
+private theorem lowerItem_actor_ge {sizes : List Nat} {ranks : RankMap} (item : Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events : List ProgramEvent} {ok : Bool},
+      task ≤ n.task →
+      lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      n.task ≤ n'.task ∧ ∀ e ∈ events, task ≤ eventActor e := by
+  cases item with
+  | bare r k =>
+    intro task reach n n' events ok _ h
+    simp only [lowerItem] at h
+    cases hr : (n.names sizes ranks reach).resolve r with
+    | none => simp [hr] at h
+    | some f =>
+      simp [hr] at h; rcases h with ⟨rfl, rfl, _⟩
+      exact ⟨Nat.le_refl _, fun e he => by simp at he; subst he; exact Nat.le_refl _⟩
+  | useFact f =>
+    intro task reach n n' events ok _ h
+    simp only [lowerItem] at h
+    cases hd : denotes n.facts f with
+    | none => simp [hd] at h
+    | some entry =>
+      simp [hd] at h; rcases h with ⟨rfl, rfl, _⟩
+      exact ⟨Nat.le_refl _, fun e he => by simp at he; subst he; exact Nat.le_refl _⟩
+  | wait m =>
+    intro task reach n n' events ok _ h
+    simp only [lowerItem] at h
+    split at h
+    · simp at h; rcases h with ⟨rfl, rfl, _⟩
+      exact ⟨Nat.le_refl _, fun e he => by simp at he; subst he; exact Nat.le_refl _⟩
+    · contradiction
+  | locked m body raises =>
+    intro task reach n n' events ok _ h
+    simp only [lowerItem] at h
+    split at h
+    · cases hl : lowerLines (n.names sizes ranks reach) task [] m n.guard (n.enter task m) body with
+      | none => simp [hl] at h
+      | some out =>
+        simp only [hl] at h
+        split at h
+        · contradiction
+        · have hpair := Option.some.inj h
+          have hn' : n' = n.leave out.1 := (Prod.mk.inj hpair).1.symm
+          have hev : events = ProgramEvent.lock task m n.guard :: out.2.1 ++
+              [leaving task n.guard raises] :=
+            (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+          rw [hn', hev]
+          refine ⟨Nat.le_refl _, fun e he => ?_⟩
+          rcases List.mem_append.mp he with h1 | h2
+          · rcases List.mem_cons.mp h1 with rfl | hbody
+            · exact Nat.le_refl _
+            · rw [lowerLines_actor body hl e hbody]; exact Nat.le_refl _
+          · rw [List.mem_singleton.mp h2]; cases raises <;> exact Nat.le_refl _
+    · contradiction
+  | worker crossing body =>
+    intro task reach n n' events ok hle h
+    simp only [lowerItem] at h
+    cases hc : crossing.reach n reach with
+    | none => simp [hc] at h
+    | some reach' =>
+      simp only [hc] at h
+      cases hl : lowerItems sizes ranks n.task reach' { n with task := n.task + 1 } body with
+      | none => simp [hl] at h
+      | some out =>
+        simp only [hl] at h
+        have hpair := Option.some.inj h
+        have hn' : n' = out.1 := (Prod.mk.inj hpair).1.symm
+        have hev : events = ProgramEvent.spawn task n.task :: out.2.1 ++ [ProgramEvent.join task n.task] :=
+          (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+        have ih := lowerItems_actor_ge body (Nat.le_succ _) hl
+        rw [hn', hev]
+        refine ⟨Nat.le_trans (Nat.le_succ _) ih.1, fun e he => ?_⟩
+        rcases List.mem_append.mp he with h1 | h2
+        · rcases List.mem_cons.mp h1 with rfl | hbody
+          · exact Nat.le_refl _
+          · exact Nat.le_trans hle (ih.2 e hbody)
+        · rw [List.mem_singleton.mp h2]; exact Nat.le_refl _
+
+private theorem lowerItems_actor_ge {sizes : List Nat} {ranks : RankMap} (items : List Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events : List ProgramEvent} {ok : Bool},
+      task ≤ n.task →
+      lowerItems sizes ranks task reach n items = some (n', events, ok) →
+      n.task ≤ n'.task ∧ ∀ e ∈ events, task ≤ eventActor e := by
+  cases items with
+  | nil =>
+    intro task reach n n' events ok _ h
+    simp [lowerItems] at h; rcases h with ⟨rfl, rfl, _⟩
+    exact ⟨Nat.le_refl _, fun _ he => by cases he⟩
+  | cons item rest =>
+    intro task reach n n' events ok hle h
+    simp only [lowerItems] at h
+    cases h1 : lowerItem sizes ranks task reach n item with
+    | none => simp [h1] at h
+    | some out1 =>
+      simp only [h1] at h
+      split at h
+      · contradiction
+      · cases h2 : lowerItems sizes ranks task reach out1.1 rest with
+        | none => simp [h2] at h
+        | some out2 =>
+          simp only [h2] at h
+          have hpair := Option.some.inj h
+          have hn' : n' = out2.1 := (Prod.mk.inj hpair).1.symm
+          have hev : events = out1.2.1 ++ out2.2.1 :=
+            (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+          have ih1 := lowerItem_actor_ge item hle h1
+          have ih2 := lowerItems_actor_ge rest (Nat.le_trans hle ih1.1) h2
+          rw [hn', hev]
+          refine ⟨Nat.le_trans ih1.1 ih2.1, fun e he => ?_⟩
+          rcases List.mem_append.mp he with he1 | he2
+          · exact ih1.2 e he1
+          · exact ih2.2 e he2
+end
+
+private theorem stepProgram_preserves_guards_clean {rs : RankMap} {s next : State}
+    {e : ProgramEvent} (h : stepProgram rs s e = some next) (hc : GuardsClean s) :
+    GuardsClean next := by
+  cases e with
+  | base eb =>
+    simp only [stepProgram] at h
+    split at h
+    · exact step_preserves_guards_clean h hc
+    · cases hsr : stepRanked rs s eb with
+      | none => simp [hsr] at h
+      | some out =>
+        simp [hsr] at h; subst h
+        exact step_preserves_guards_clean (stepRanked_to_step hsr) hc
+  | growProtection task guard footprint invariant =>
+    simp only [stepProgram, stepGrowProtection] at h
+    split at h
+    · cases hg : s.guardOf guard with
+      | none => simp [hg] at h
+      | some g =>
+        simp [hg] at h; subst h
+        refine ⟨?_, fun x hx => ?_⟩
+        · unfold growProtectionEffect
+          dsimp only
+          rw [map_preserves_guard_ids s.guards _ (fun y _ => by split <;> rfl)]
+          exact hc.1
+        · unfold growProtectionEffect at hx ⊢
+          dsimp only at hx ⊢
+          rcases List.mem_map.mp hx with ⟨y, hy, rfl⟩
+          have hid : (if y.id == guard then { y with facts := untouched [footprint] y.facts, written := footprint :: y.written } else y).id = y.id := by
+            split <;> rfl
+          rw [hid]
+          exact hc.2 y hy
+    · contradiction
+
+private theorem stepProgram_preserves_guards_of_other_task {rs : RankMap} {s next : State}
+    {e : ProgramEvent} {parent : TaskId}
+    (h : stepProgram rs s e = some next) (hc : GuardsClean s) (hne : eventActor e ≠ parent) :
+    next.guardsHeldBy parent = s.guardsHeldBy parent := by
+  cases e with
+  | base eb =>
+    simp only [stepProgram] at h
+    have hstep : step s eb = some next := by
+      split at h
+      · exact h
+      · cases hsr : stepRanked rs s eb with
+        | none => simp [hsr] at h
+        | some out =>
+          simp [hsr] at h; subst h
+          exact stepRanked_to_step hsr
+    apply step_preserves_guards_of_other_task hstep hc
+    cases eb <;> simp [eventActor] at hne ⊢ <;> exact hne
+  | growProtection task guard footprint invariant =>
+    simp only [stepProgram, stepGrowProtection] at h
+    split at h
+    · cases hg : s.guardOf guard with
+      | none => simp [hg] at h
+      | some g =>
+        simp [hg] at h; subst h
+        unfold State.guardsHeldBy growProtectionEffect
+        have hfilt : ∀ (gs : List GuardRecord) (f : GuardRecord → GuardRecord),
+            (∀ x ∈ gs, (f x).holder = x.holder ∧ (f x).id = x.id) →
+            ((gs.map f).filter (fun x => x.holder == parent)).map (fun x => x.id) =
+              (gs.filter (fun x => x.holder == parent)).map (fun x => x.id) := by
+          intro gs f hf
+          induction gs with
+          | nil => rfl
+          | cons x rest ih =>
+            have hx := hf x (List.mem_cons_self ..)
+            have hrest := ih (fun y hy => hf y (List.mem_cons_of_mem _ hy))
+            simp only [List.map_cons, List.filter_cons, hx.1]
+            split
+            · simp [hx.2, hrest]
+            · exact hrest
+        apply hfilt
+        intro x _; split <;> simp
+    · contradiction
+
+private theorem runTrace_preserves_parent_guards {rs : RankMap} {events : List ProgramEvent}
+    {parent : TaskId} (hne : ∀ e ∈ events, eventActor e ≠ parent) :
+    ∀ {s s' : State} {l l' : GuardLedger},
+      GuardsClean s →
+      runTrace rs s l (events.map .program) = some (s', l') →
+      s'.guardsHeldBy parent = s.guardsHeldBy parent := by
+  induction events with
+  | nil =>
+    intro s s' l l' _ h; simp [runTrace] at h; rcases h with ⟨rfl, _⟩; rfl
+  | cons e rest ih =>
+    intro s s' l l' hc h
+    simp only [List.map_cons, runTrace, stepTrace] at h
+    cases hp : stepProgram rs s e with
+    | none => simp [hp] at h
+    | some next =>
+      simp [hp] at h
+      have h1 := stepProgram_preserves_guards_of_other_task hp hc (hne e (List.mem_cons_self ..))
+      have hc1 := stepProgram_preserves_guards_clean hp hc
+      have h2 := ih (fun x hx => hne x (List.mem_cons_of_mem _ hx)) hc1 h
+      exact h2.trans h1
+
+local macro "tomega" : tactic => `(tactic| (dsimp only [TaskId] at *; omega))
+
+/-- A plain child `thread scope c { … }` inside a critical section (lowered with
+ordinary `join`) is always refused, regardless of its body. -/
+theorem plain_child_in_section_is_always_refused {sizes : List Nat} {ranks : RankMap}
+    {s : State} {l : GuardLedger} {parent : TaskId} {guard : GuardId}
+    {outerGuards : List GuardId} {σ : Section} {reach : Option ResourceId}
+    {n n' : Scope} {body : List Item} {trace : List TraceEvent} {childOk : Bool}
+    (ready : SectionChildReady s l parent guard outerGuards σ n.task)
+    (lowered : lowerSectionChild sizes ranks parent guard reach n false body =
+      some (n', trace, childOk)) :
+    runTrace ranks s l trace = none := by
+  simp only [lowerSectionChild] at lowered
+  cases hl : lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+  | none => simp [hl] at lowered
+  | some out =>
+    simp [hl] at lowered
+    rcases lowered with ⟨rfl, rfl, rfl⟩
+    simp only [runTrace, stepTrace, stepProgram_spawn]
+    cases hsp : step s (.spawn parent n.task) with
+    | none => rfl
+    | some s1 =>
+      simp only [Option.map_some, Option.bind_some, runTrace_append]
+      cases hbody : runTrace ranks s1 (observeTrace l s (.program (.spawn parent n.task)))
+          (out.2.1.map .program) with
+      | none => rfl
+      | some mid =>
+        simp only [Option.bind_some, runTrace, stepTrace, stepProgram_join]
+        have hact := lowerItems_actor_ge body (Nat.le_succ _) hl
+        have hne : ∀ e ∈ out.2.1, eventActor e ≠ parent := fun e he => by
+          have h1 := hact.2 e he; have h2 := ready.parentLt; tomega
+        have hc0 : GuardsClean s := ⟨ready.guardsNodup, ready.guardsMinted⟩
+        have hc1 : GuardsClean s1 := step_preserves_guards_clean hsp hc0
+        have hgp1 : s1.guardsHeldBy parent = s.guardsHeldBy parent :=
+          step_preserves_guards_of_other_task hsp hc0 (by trivial)
+        have hgp2 : mid.1.guardsHeldBy parent = guard :: outerGuards := by
+          rw [runTrace_preserves_parent_guards hne hc1 hbody, hgp1, ready.heldGuards]
+        have hmem : ∃ g ∈ mid.1.guards, g.holder = parent := by
+          have hne_nil : (mid.1.guards.filter (fun g => g.holder == parent)) ≠ [] := by
+            intro hempty
+            simp [State.guardsHeldBy, hempty] at hgp2
+          rcases List.exists_mem_of_ne_nil _ hne_nil with ⟨g, hg⟩
+          simp only [List.mem_filter, beq_iff_eq] at hg
+          exact ⟨g, hg.1, hg.2⟩
+        rcases hmem with ⟨g, hg, hgh⟩
+        have hcj : canJoin mid.1 parent n.task = false := by
+          have hall : mid.1.guards.all (fun x => x.holder != parent && x.holder != n.task) = false :=
+            List.all_eq_false.mpr ⟨g, hg, by simp [hgh]⟩
+          simp [canJoin, hall]
+        simp [step, hcj]
+
+/-- Inside a nested critical section (`outerGuards ≠ []`), even a guard-local child
+`thread scope c under g { … }` is always refused (G2/G3). -/
+theorem nested_guard_local_child_is_always_refused {sizes : List Nat} {ranks : RankMap}
+    {s : State} {l : GuardLedger} {parent : TaskId} {guard : GuardId}
+    {outerGuards : List GuardId} {σ : Section} {reach : Option ResourceId}
+    {n n' : Scope} {body : List Item} {trace : List TraceEvent} {childOk : Bool}
+    (nested : outerGuards ≠ [])
+    (ready : SectionChildReady s l parent guard outerGuards σ n.task)
+    (lowered : lowerSectionChild sizes ranks parent guard reach n true body =
+      some (n', trace, childOk)) :
+    runTrace ranks s l trace = none := by
+  simp only [lowerSectionChild] at lowered
+  cases hl : lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+  | none => simp [hl] at lowered
+  | some out =>
+    simp [hl] at lowered
+    rcases lowered with ⟨rfl, rfl, rfl⟩
+    simp only [runTrace, stepTrace, stepProgram_spawn]
+    cases hsp : step s (.spawn parent n.task) with
+    | none => rfl
+    | some s1 =>
+      simp only [Option.map_some, Option.bind_some, runTrace_append]
+      cases hbody : runTrace ranks s1 (observeTrace l s (.program (.spawn parent n.task)))
+          (out.2.1.map .program) with
+      | none => rfl
+      | some mid =>
+        simp only [Option.bind_some, runTrace, stepTrace]
+        have hact := lowerItems_actor_ge body (Nat.le_succ _) hl
+        have hne : ∀ e ∈ out.2.1, eventActor e ≠ parent := fun e he => by
+          have h1 := hact.2 e he; have h2 := ready.parentLt; tomega
+        have hc0 : GuardsClean s := ⟨ready.guardsNodup, ready.guardsMinted⟩
+        have hc1 : GuardsClean s1 := step_preserves_guards_clean hsp hc0
+        have hgp1 : s1.guardsHeldBy parent = s.guardsHeldBy parent :=
+          step_preserves_guards_of_other_task hsp hc0 (by trivial)
+        have hgp2 : mid.1.guardsHeldBy parent = guard :: outerGuards := by
+          rw [runTrace_preserves_parent_guards hne hc1 hbody, hgp1, ready.heldGuards]
+        have hgl : glSection mid.1 parent guard = false := by
+          simp only [glSection, hgp2, beq_eq_false_iff_ne]
+          intro heq
+          injection heq with _ htail
+          exact nested htail
+        simp [stepGuardLocalJoin, canGuardLocalJoin, hgl]
+
+/-- Invariant carried across quiet worker trees (`quietItems body = true`). -/
+private structure QuietState (s0 s : State) (l0 l : GuardLedger)
+    (bound minNew nextTask : TaskId) : Prop where
+  active : s.activeTasks = s0.activeTasks
+  mutexes : s.mutexes = s0.mutexes
+  guards : s.guards = s0.guards
+  minted : s.mintedGuards = s0.mintedGuards
+  holdings : s.holdings = s0.holdings
+  custody : s.custody = s0.custody
+  keyed : l.mutexKeyed = l0.mutexKeyed
+  spawnSub : ∀ e ∈ l0.spawnGuards, e ∈ l.spawnGuards
+  parentsSub : ∀ p ∈ s0.parents, p ∈ s.parents
+  termNew : ∀ t ∈ s.terminalTasks, t ∈ s0.terminalTasks ∨ minNew ≤ t
+  freshActive : ∀ t, nextTask ≤ t → t ∉ s.activeTasks
+  freshTerminal : ∀ t, nextTask ≤ t → t ∉ s.terminalTasks
+  freshParents : ∀ p ∈ s.parents, p.1 < nextTask ∧ p.2 < nextTask
+  guardsLt : ∀ g ∈ s.guards, g.holder < nextTask
+  parentLower : ∀ p ∈ s.parents, bound ≤ p.2 → bound ≤ p.1
+  boundLe : bound ≤ nextTask
+
+private theorem quiet_item_ends_false (ranked : Bool) {item : Item} (hq : item.quiet = true) :
+    item.ends ranked = false := by
+  cases item <;> simp [Item.quiet, Item.ends] at hq ⊢
+
+mutual
+private theorem quiet_item_runs {sizes : List Nat} {ranks : RankMap} (item : Item) :
+    ∀ {task bound minNew : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events : List ProgramEvent} {ok : Bool} {s0 s : State} {l0 l : GuardLedger},
+      item.quiet = true →
+      lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      s.act task = true →
+      (∀ g ∈ s.guards, g.holder ≠ task) →
+      bound ≤ task → task < n.task → minNew ≤ n.task →
+      QuietState s0 s l0 l bound minNew n.task →
+      ok = true ∧ n.task ≤ n'.task ∧
+      ∃ s' l', runTrace ranks s l (events.map .program) = some (s', l') ∧
+        s'.act task = true ∧
+        QuietState s0 s' l0 l' bound minNew n'.task := by
+  cases item with
+  | bare _ _ | useFact _ | wait _ | locked _ _ _ =>
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hq; simp [Item.quiet] at hq
+  | worker crossing body =>
+    intro task bound minNew reach n n' events ok s0 s l0 l hq h hact hng hbt htn hmn hqs
+    simp only [Item.quiet] at hq
+    simp only [lowerItem] at h
+    cases hc : crossing.reach n reach with
+    | none => simp [hc] at h
+    | some reach' =>
+      simp [hc] at h
+      cases hl : lowerItems sizes ranks n.task reach' { n with task := n.task + 1 } body with
+      | none => simp [hl] at h
+      | some out =>
+        simp [hl] at h
+        rcases h with ⟨rfl, rfl, rfl⟩
+        have hspawn_ok : canSpawn s task n.task = true := by
+          simp [canSpawn, hact, hqs.freshActive n.task (Nat.le_refl _),
+            hqs.freshTerminal n.task (Nat.le_refl _)]
+        let s1 := spawnEffect s task n.task
+        let l1 := observeTrace l s (.program (.spawn task n.task))
+        have hstep1 : stepTrace ranks s l (.program (.spawn task n.task)) = some (s1, l1) := by
+          simp [stepTrace, stepProgram_spawn, step, hspawn_ok, s1, l1]
+        have hs1_act : s1.act n.task = true :=
+          act_of_mem_not_terminal (List.mem_cons_self ..) (hqs.freshTerminal n.task (Nat.le_refl _))
+        have hs1_ng : ∀ g ∈ s1.guards, g.holder ≠ n.task := fun g hg => by
+          have := hqs.guardsLt g hg; tomega
+        have hqs1 : QuietState s1 s1 l1 l1 bound (n.task + 1) (n.task + 1) :=
+          { active := rfl, mutexes := rfl, guards := rfl, minted := rfl, holdings := rfl, custody := rfl
+            keyed := rfl, spawnSub := fun _ h => h, parentsSub := fun _ h => h
+            termNew := fun _ ht => Or.inl ht
+            freshActive := fun t ht hm => by
+              rcases List.mem_cons.mp hm with rfl | hm'
+              · tomega
+              · exact hqs.freshActive t (by tomega) hm'
+            freshTerminal := fun t ht => hqs.freshTerminal t (by tomega)
+            freshParents := fun p hp => by
+              rcases List.mem_cons.mp hp with rfl | hp'
+              · exact ⟨by tomega, by tomega⟩
+              · have := hqs.freshParents p hp'; exact ⟨by tomega, by tomega⟩
+            guardsLt := fun g hg => by have := hqs.guardsLt g hg; tomega
+            parentLower := fun p hp hge => by
+              rcases List.mem_cons.mp hp with rfl | hp'
+              · exact Nat.le_trans hbt (Nat.le_of_lt htn)
+              · exact hqs.parentLower p hp' hge
+            boundLe := by have := hqs.boundLe; tomega }
+        have ih := quiet_items_run body hq hl hs1_act hs1_ng
+          (Nat.le_trans hbt (Nat.le_of_lt htn)) (Nat.lt_succ_self _) (Nat.le_refl _) hqs1
+        rcases ih with ⟨hok, hle, s2, l2, hrun2, hs2_act, hqs2⟩
+        have htask_act2 : s2.act task = true := by
+          have hact' := hact
+          simp only [State.act, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+            decide_eq_true_eq, decide_eq_false_iff_not] at hact'
+          simp only [State.act, hqs2.active, s1, spawnEffect, List.contains_eq_mem,
+            Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, decide_eq_false_iff_not]
+          have hnot_term2 : task ∉ s2.terminalTasks := fun hm => by
+            rcases hqs2.termNew task hm with hm1 | hge
+            · exact hact'.2 hm1
+            · tomega
+          exact ⟨List.mem_cons_of_mem _ hact'.1, hnot_term2⟩
+        have hjoin_ok : canJoin s2 task n.task = true := by
+          have hp_mem : (n.task, task) ∈ s2.parents :=
+            hqs2.parentsSub (n.task, task) (List.mem_cons_self ..)
+          have hga : s2.guards.all (fun g => g.holder != task && g.holder != n.task) = true := by
+            rw [List.all_eq_true]
+            intro g hg
+            rw [hqs2.guards] at hg
+            simp [bne_iff_ne, hng g hg, hs1_ng g hg]
+          simp [canJoin, htask_act2, hs2_act, hp_mem, hga]
+        let s3 := joinEffect s2 task n.task
+        have hstep3 : stepTrace ranks s2 l2 (.program (.join task n.task)) = some (s3, l2) := by
+          simp [stepTrace, stepProgram_join, step, hjoin_ok, observeTrace, keyingTraceTask,
+            keyingTask, s3]
+        refine ⟨hok, Nat.le_trans (Nat.le_succ _) hle, s3, l2, ?_, ?_, ?_⟩
+        · simp only [List.map_cons, List.map_append, runTrace, hstep1,
+            Option.bind_some, runTrace_append, hrun2, hstep3]
+          rfl
+        · simp only [State.act, s3, joinEffect, hqs2.active, s1, spawnEffect, List.erase_cons_head,
+            List.contains_eq_mem, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq,
+            decide_eq_false_iff_not]
+          have hmem_t : task ∈ s.activeTasks := by
+            simp only [State.act, Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq] at hact
+            exact hact.1
+          have hnt2 : task ∉ s2.terminalTasks := by
+            simp only [State.act, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+              decide_eq_false_iff_not] at htask_act2
+            exact htask_act2.2
+          exact ⟨hmem_t, fun hmem => by
+            rcases List.mem_cons.mp hmem with rfl | hmem'
+            · tomega
+            · exact hnt2 hmem'⟩
+        · exact
+            { active := by
+                simp [s3, joinEffect, hqs2.active, s1, spawnEffect, hqs.active]
+              mutexes := by rw [← hqs.mutexes]; exact hqs2.mutexes
+              guards := by rw [← hqs.guards]; exact hqs2.guards
+              minted := by rw [← hqs.minted]; exact hqs2.minted
+              holdings := by rw [← hqs.holdings]; exact hqs2.holdings
+              custody := by rw [← hqs.custody]; exact hqs2.custody
+              keyed := by
+                rw [hqs2.keyed]
+                simp [l1, observeTrace, keyingTraceTask, keyingTask, hqs.keyed]
+              spawnSub := fun e he => hqs2.spawnSub e (List.mem_cons_of_mem _ (hqs.spawnSub e he))
+              parentsSub := fun p hp =>
+                hqs2.parentsSub p (List.mem_cons_of_mem _ (hqs.parentsSub p hp))
+              termNew := fun t ht => by
+                rcases List.mem_cons.mp ht with rfl | ht2
+                · exact Or.inr hmn
+                · rcases hqs2.termNew t ht2 with ht1 | hge
+                  · exact hqs.termNew t ht1
+                  · exact Or.inr (by tomega)
+              freshActive := fun t ht hm => by
+                simp only [s3, joinEffect, hqs2.active, s1, spawnEffect, List.erase_cons_head] at hm
+                exact hqs.freshActive t (by tomega) hm
+              freshTerminal := fun t ht hm => by
+                rcases List.mem_cons.mp hm with rfl | hm'
+                · tomega
+                · exact hqs2.freshTerminal t ht hm'
+              freshParents := hqs2.freshParents
+              guardsLt := hqs2.guardsLt
+              parentLower := hqs2.parentLower
+              boundLe := Nat.le_trans hqs.boundLe (Nat.le_trans (Nat.le_succ _) hle) }
+
+private theorem quiet_items_run {sizes : List Nat} {ranks : RankMap} (items : List Item) :
+    ∀ {task bound minNew : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events : List ProgramEvent} {ok : Bool} {s0 s : State} {l0 l : GuardLedger},
+      quietItems items = true →
+      lowerItems sizes ranks task reach n items = some (n', events, ok) →
+      s.act task = true →
+      (∀ g ∈ s.guards, g.holder ≠ task) →
+      bound ≤ task → task < n.task → minNew ≤ n.task →
+      QuietState s0 s l0 l bound minNew n.task →
+      ok = true ∧ n.task ≤ n'.task ∧
+      ∃ s' l', runTrace ranks s l (events.map .program) = some (s', l') ∧
+        s'.act task = true ∧
+        QuietState s0 s' l0 l' bound minNew n'.task := by
+  cases items with
+  | nil =>
+    intro task bound minNew reach n n' events ok s0 s l0 l _ h hact _ _ _ _ hqs
+    simp [lowerItems] at h; rcases h with ⟨rfl, rfl, rfl⟩
+    exact ⟨rfl, Nat.le_refl _, s, l, rfl, hact, hqs⟩
+  | cons item rest =>
+    intro task bound minNew reach n n' events ok s0 s l0 l hq h hact hng hbt htn hmn hqs
+    simp only [quietItems, Bool.and_eq_true] at hq
+    simp only [lowerItems] at h
+    cases h1 : lowerItem sizes ranks task reach n item with
+    | none => simp [h1] at h
+    | some out1 =>
+      simp only [h1] at h
+      rw [quiet_item_ends_false _ hq.1] at h
+      simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte] at h
+      cases h2 : lowerItems sizes ranks task reach out1.1 rest with
+      | none => simp [h2] at h
+      | some out2 =>
+        simp only [h2] at h
+        have hpair := Option.some.inj h
+        have hn' : n' = out2.1 := (Prod.mk.inj hpair).1.symm
+        have hev : events = out1.2.1 ++ out2.2.1 := (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+        have hok_eq : ok = (out1.2.2 && out2.2.2) := (Prod.mk.inj (Prod.mk.inj hpair).2).2.symm
+        rw [hn', hev, hok_eq]
+        have ih1 := quiet_item_runs item hq.1 h1 hact hng hbt htn hmn hqs
+        rcases ih1 with ⟨hok1, hle1, s1, l1, hrun1, hs1_act, hqs1⟩
+        have hng1 : ∀ g ∈ s1.guards, g.holder ≠ task := fun g hg => by
+          rw [hqs1.guards, ← hqs.guards] at hg; exact hng g hg
+        have ih2 := quiet_items_run rest hq.2 h2 hs1_act hng1 hbt (Nat.lt_of_lt_of_le htn hle1)
+          (Nat.le_trans hmn hle1) hqs1
+        rcases ih2 with ⟨hok2, hle2, s2, l2, hrun2, hs2_act, hqs2⟩
+        refine ⟨by simp [hok1, hok2], Nat.le_trans hle1 hle2, s2, l2, ?_, hs2_act, hqs2⟩
+        simp [List.map_append, runTrace_append, hrun1, hrun2]
+end
+
+private theorem taskShare_zero_of_no_holding {s : State} {t : TaskId} {f : Footprint}
+    (hno : ∀ h ∈ s.holdings, h.custodian ≠ .task t) : s.taskShare t f = 0 := by
+  have hempty : s.holdings.filter (fun h => h.custodian == .task t && h.footprint.contains f) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro h hh
+    simp [hno h hh]
+  simp [State.taskShare, hempty]
+
+mutual
+private theorem noisy_item_fails_or_keys {sizes : List Nat} {ranks : RankMap} (item : Item) :
+    ∀ {task child : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events : List ProgramEvent} {ok : Bool} {s s' : State} {l l' : GuardLedger},
+      item.quiet = false →
+      lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      child ≤ task → task < n.task →
+      task ∈ s.subtreeOf child →
+      (∀ h ∈ s.holdings, ∀ u, h.custodian = .task u → u < child) →
+      (∀ t, n.task ≤ t → t ∉ s.activeTasks) →
+      (∀ t, n.task ≤ t → t ∉ s.terminalTasks) →
+      (∀ p ∈ s.parents, p.1 < n.task ∧ p.2 < n.task) →
+      (∀ g ∈ s.guards, g.holder < child) →
+      (∀ p ∈ s.parents, child ≤ p.2 → child ≤ p.1) →
+      s.act task = true →
+      runTrace ranks s l (events.map .program) = some (s', l') →
+      ∃ t ∈ s'.subtreeOf child, t ∈ l'.mutexKeyed := by
+  cases item with
+  | bare r k =>
+    intro task child reach n n' events ok s s' l l' _ h hct _ _ hhold _ _ _ _ _ _ hrun
+    simp only [lowerItem] at h
+    cases hr : (n.names sizes ranks reach).resolve r with
+    | none => simp [hr] at h
+    | some f =>
+      simp [hr] at h; rcases h with ⟨rfl, rfl, rfl⟩
+      simp only [List.map_singleton, runTrace, stepTrace, stepProgram_access_none, step] at hrun
+      have hzero : s.taskShare task f = 0 :=
+        taskShare_zero_of_no_holding fun hh hmem heq => by
+          have := hhold hh hmem task heq; tomega
+      have hca : canAccessUnguarded s task f k = false := by
+        cases k <;> simp [canAccessUnguarded, hzero, fullAccess]
+      simp [hca] at hrun
+  | useFact f =>
+    intro task child reach n n' events ok s s' l l' _ h _ _ hsub _ _ _ _ _ _ _ hrun
+    simp only [lowerItem] at h
+    cases hd : denotes n.facts f with
+    | none => simp [hd] at h
+    | some entry =>
+      simp [hd] at h; rcases h with ⟨rfl, rfl, rfl⟩
+      simp only [List.map_singleton, runTrace, stepTrace] at hrun
+      cases hp : stepProgram ranks s (.useFact task entry.current) with
+      | none => simp [hp] at hrun
+      | some next =>
+        simp [hp] at hrun; rcases hrun with ⟨rfl, rfl⟩
+        have hsub' : task ∈ next.subtreeOf child :=
+          subtreeOf_mono (fun p hp' => stepProgram_preserves_parents hp hp') task hsub
+        exact ⟨task, hsub', by simp [observeTrace, keyingTraceTask, keyingTask]⟩
+  | wait m =>
+    intro task child reach n n' events ok s s' l l' _ h _ _ hsub _ _ _ _ _ _ _ hrun
+    simp only [lowerItem] at h
+    split at h
+    · simp at h; rcases h with ⟨rfl, rfl, rfl⟩
+      simp only [List.map_singleton, runTrace, stepTrace] at hrun
+      cases hp : stepProgram ranks s (.registerWaiter task m) with
+      | none => simp [hp] at hrun
+      | some next =>
+        simp [hp] at hrun; rcases hrun with ⟨rfl, rfl⟩
+        have hsub' : task ∈ next.subtreeOf child :=
+          subtreeOf_mono (fun p hp' => stepProgram_preserves_parents hp hp') task hsub
+        exact ⟨task, hsub', by simp [observeTrace, keyingTraceTask, keyingTask]⟩
+    · contradiction
+  | locked m body raises =>
+    intro task child reach n n' events ok s s' l l' _ h _ _ hsub _ _ _ _ _ _ _ hrun
+    simp only [lowerItem] at h
+    split at h
+    · cases hl : lowerLines (n.names sizes ranks reach) task [] m n.guard (n.enter task m) body with
+      | none => simp [hl] at h
+      | some out =>
+        simp only [hl] at h
+        split at h
+        · contradiction
+        · have hpair := Option.some.inj h
+          have hev : events = ProgramEvent.lock task m n.guard :: out.2.1 ++
+              [leaving task n.guard raises] :=
+            (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+          rw [hev, List.cons_append] at hrun
+          simp only [List.map_cons, runTrace, stepTrace] at hrun
+          cases hp : stepProgram ranks s (.lock task m n.guard) with
+          | none => simp [hp] at hrun
+          | some next =>
+            simp [hp] at hrun
+            have hmono := runTrace_mono hrun
+            have hsub1 : task ∈ next.subtreeOf child :=
+              subtreeOf_mono (fun p hp' => stepProgram_preserves_parents hp hp') task hsub
+            have hsub' : task ∈ s'.subtreeOf child := subtreeOf_mono hmono.1 task hsub1
+            have hk1 : task ∈ (observeTrace l s (.program (.lock task m n.guard))).mutexKeyed := by
+              simp [observeTrace, keyingTraceTask, keyingTask]
+            exact ⟨task, hsub', hmono.2 task hk1⟩
+    · contradiction
+  | worker crossing body =>
+    intro task child reach n n' events ok s s' l l' hq h hct htn hsub hhold hfa hft hfp hgl hpl hact hrun
+    simp only [Item.quiet] at hq
+    simp only [lowerItem] at h
+    cases hc : crossing.reach n reach with
+    | none => simp [hc] at h
+    | some reach' =>
+      simp only [hc] at h
+      cases hl : lowerItems sizes ranks n.task reach' { n with task := n.task + 1 } body with
+      | none => simp [hl] at h
+      | some out =>
+        simp only [hl] at h
+        have hpair := Option.some.inj h
+        have hev : events = ProgramEvent.spawn task n.task :: out.2.1 ++ [ProgramEvent.join task n.task] :=
+          (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+        rw [hev, List.cons_append] at hrun
+        simp only [List.map_cons, List.map_append, runTrace, stepTrace,
+          stepProgram_spawn] at hrun
+        cases hsp : step s (.spawn task n.task) with
+        | none => simp [hsp] at hrun
+        | some s1 =>
+          simp only [hsp, Option.map_some, Option.bind_some, runTrace_append] at hrun
+          cases hbody : runTrace ranks s1 (observeTrace l s (.program (.spawn task n.task)))
+              (out.2.1.map .program) with
+          | none => simp [hbody] at hrun
+          | some mid =>
+            simp [hbody] at hrun
+            have hs1_eq : s1 = spawnEffect s task n.task := by
+              simp only [step] at hsp
+              split at hsp
+              · exact (Option.some.inj hsp).symm
+              · contradiction
+            have hsub1 : n.task ∈ s1.subtreeOf child := by
+              have htask1 : task ∈ s1.subtreeOf child :=
+                subtreeOf_mono (fun p hp => step_preserves_parents hsp hp) task hsub
+              exact subtreeOf_closed_under_parents htask1 (by rw [hs1_eq]; exact List.mem_cons_self ..)
+            have hs1_act : s1.act n.task = true := by
+              rw [hs1_eq]
+              exact act_of_mem_not_terminal (List.mem_cons_self ..) (hft n.task (Nat.le_refl _))
+            have ih := noisy_items_fail_or_key body hq hl
+              (Nat.le_trans hct (Nat.le_of_lt htn)) (Nat.lt_succ_self _) hsub1
+              (by rw [hs1_eq]; exact hhold)
+              (fun t ht hm => by
+                rw [hs1_eq] at hm
+                rcases List.mem_cons.mp hm with rfl | hm'
+                · tomega
+                · exact hfa t (by tomega) hm')
+              (fun t ht => by rw [hs1_eq]; exact hft t (by tomega))
+              (fun p hp => by
+                rw [hs1_eq] at hp
+                rcases List.mem_cons.mp hp with rfl | hp'
+                · exact ⟨by tomega, by tomega⟩
+                · have := hfp p hp'; exact ⟨by tomega, by tomega⟩)
+              (fun g hg => by rw [hs1_eq] at hg; exact hgl g hg)
+              (fun p hp hge => by
+                rw [hs1_eq] at hp
+                rcases List.mem_cons.mp hp with rfl | hp'
+                · exact Nat.le_trans hct (Nat.le_of_lt htn)
+                · exact hpl p hp' hge)
+              hs1_act hbody
+            rcases ih with ⟨t, htsub, htk⟩
+            have hmono := runTrace_mono (trace := [.program (.join task n.task)]) (by simpa [runTrace] using hrun)
+            exact ⟨t, subtreeOf_mono hmono.1 t htsub, hmono.2 t htk⟩
+
+private theorem noisy_items_fail_or_key {sizes : List Nat} {ranks : RankMap} (items : List Item) :
+    ∀ {task child : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events : List ProgramEvent} {ok : Bool} {s s' : State} {l l' : GuardLedger},
+      quietItems items = false →
+      lowerItems sizes ranks task reach n items = some (n', events, ok) →
+      child ≤ task → task < n.task →
+      task ∈ s.subtreeOf child →
+      (∀ h ∈ s.holdings, ∀ u, h.custodian = .task u → u < child) →
+      (∀ t, n.task ≤ t → t ∉ s.activeTasks) →
+      (∀ t, n.task ≤ t → t ∉ s.terminalTasks) →
+      (∀ p ∈ s.parents, p.1 < n.task ∧ p.2 < n.task) →
+      (∀ g ∈ s.guards, g.holder < child) →
+      (∀ p ∈ s.parents, child ≤ p.2 → child ≤ p.1) →
+      s.act task = true →
+      runTrace ranks s l (events.map .program) = some (s', l') →
+      ∃ t ∈ s'.subtreeOf child, t ∈ l'.mutexKeyed := by
+  cases items with
+  | nil => intro _ _ _ _ _ _ _ _ _ _ _ hq; simp [quietItems] at hq
+  | cons item rest =>
+    intro task child reach n n' events ok s s' l l' hq h hct htn hsub hhold hfa hft hfp hgl hpl hact hrun
+    simp only [lowerItems] at h
+    cases h1 : lowerItem sizes ranks task reach n item with
+    | none => simp [h1] at h
+    | some out1 =>
+      simp only [h1] at h
+      split at h
+      · contradiction
+      · cases h2 : lowerItems sizes ranks task reach out1.1 rest with
+        | none => simp [h2] at h
+        | some out2 =>
+          simp only [h2] at h
+          have hpair := Option.some.inj h
+          have hev : events = out1.2.1 ++ out2.2.1 := (Prod.mk.inj (Prod.mk.inj hpair).2).1.symm
+          rw [hev] at hrun
+          simp only [List.map_append, runTrace_append] at hrun
+          cases hr1 : runTrace ranks s l (out1.2.1.map .program) with
+          | none => simp [hr1] at hrun
+          | some mid =>
+            simp [hr1] at hrun
+            cases hqi : item.quiet with
+            | false =>
+              have ih1 := noisy_item_fails_or_keys item hqi h1 hct htn hsub hhold hfa hft hfp hgl hpl hact hr1
+              rcases ih1 with ⟨t, htsub, htk⟩
+              have hmono := runTrace_mono hrun
+              exact ⟨t, subtreeOf_mono hmono.1 t htsub, hmono.2 t htk⟩
+            | true =>
+              have hqr : quietItems rest = false := by
+                simp [quietItems, hqi] at hq; exact hq
+              have hqs : QuietState s s l l child n.task n.task :=
+                { active := rfl, mutexes := rfl, guards := rfl, minted := rfl, holdings := rfl, custody := rfl
+                  keyed := rfl, spawnSub := fun _ x => x, parentsSub := fun _ x => x
+                  termNew := fun _ x => Or.inl x
+                  freshActive := hfa, freshTerminal := hft, freshParents := hfp
+                  guardsLt := fun g hg => by have := hgl g hg; tomega
+                  parentLower := hpl
+                  boundLe := Nat.le_trans hct (Nat.le_of_lt htn) }
+              have hng : ∀ g ∈ s.guards, g.holder ≠ task := fun g hg => by
+                have := hgl g hg; tomega
+              have hq1 := quiet_item_runs item hqi h1 hact hng hct htn (Nat.le_refl _) hqs
+              rcases hq1 with ⟨_, hle1, s1, l1, hrun1, hs1_act, hqs1⟩
+              rw [hr1] at hrun1
+              have hmid := Option.some.inj hrun1
+              rcases Prod.mk.inj hmid with ⟨rfl, rfl⟩
+              exact noisy_items_fail_or_key rest hqr h2 hct (Nat.lt_of_lt_of_le htn hle1)
+                (subtreeOf_mono hqs1.parentsSub task hsub)
+                (by rw [hqs1.holdings]; exact hhold)
+                hqs1.freshActive hqs1.freshTerminal hqs1.freshParents
+                (by rw [hqs1.guards]; exact hgl)
+                hqs1.parentLower hs1_act hrun
+end
+
+/-- A guard-local child whose body (or any nested worker inside it) is not quiet
+(names a mutex, guard, fact, wait or bare access) is always refused. -/
+theorem noisy_guard_local_child_is_refused {sizes : List Nat} {ranks : RankMap}
+    {s : State} {l : GuardLedger} {parent : TaskId} {guard : GuardId}
+    {outerGuards : List GuardId} {σ : Section} {reach : Option ResourceId}
+    {n n' : Scope} {body : List Item} {trace : List TraceEvent} {childOk : Bool}
+    (noisy : quietItems body = false)
+    (ready : SectionChildReady s l parent guard outerGuards σ n.task)
+    (lowered : lowerSectionChild sizes ranks parent guard reach n true body =
+      some (n', trace, childOk)) :
+    runTrace ranks s l trace = none := by
+  simp only [lowerSectionChild] at lowered
+  cases hl : lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+  | none => simp [hl] at lowered
+  | some out =>
+    simp [hl] at lowered
+    rcases lowered with ⟨rfl, rfl, rfl⟩
+    simp only [runTrace, stepTrace, stepProgram_spawn]
+    cases hsp : step s (.spawn parent n.task) with
+    | none => rfl
+    | some s1 =>
+      simp only [Option.map_some, Option.bind_some, runTrace_append]
+      cases hbody : runTrace ranks s1 (observeTrace l s (.program (.spawn parent n.task)))
+          (out.2.1.map .program) with
+      | none => rfl
+      | some mid =>
+        simp only [Option.bind_some, runTrace, stepTrace]
+        have hs1_eq : s1 = spawnEffect s parent n.task := by
+          simp only [step] at hsp
+          split at hsp
+          · exact (Option.some.inj hsp).symm
+          · contradiction
+        have hs1_act : s1.act n.task = true := by
+          rw [hs1_eq]
+          exact act_of_mem_not_terminal (List.mem_cons_self ..) (ready.freshTerminal n.task (Nat.le_refl _))
+        have hkey := noisy_items_fail_or_key body noisy hl (Nat.le_refl _) (Nat.lt_succ_self _)
+          (the_quiet_subtree_contains_the_child s1 n.task)
+          (by rw [hs1_eq]; exact ready.holdingsLt)
+          (fun t ht hm => by
+            rw [hs1_eq] at hm
+            rcases List.mem_cons.mp hm with rfl | hm'
+            · tomega
+            · exact ready.freshActive t (by tomega) hm')
+          (fun t ht => by rw [hs1_eq]; exact ready.freshTerminal t (by tomega))
+          (fun p hp => by
+            rw [hs1_eq] at hp
+            rcases List.mem_cons.mp hp with rfl | hp'
+            · exact ⟨Nat.lt_succ_self _, by have := ready.parentLt; tomega⟩
+            · have := ready.freshParents p hp'; exact ⟨by tomega, by tomega⟩)
+          (by rw [hs1_eq]; exact ready.guardsLt)
+          (fun p hp hge => by
+            rw [hs1_eq] at hp
+            rcases List.mem_cons.mp hp with rfl | hp'
+            · exact Nat.le_refl _
+            · have := ready.freshParents p hp'; tomega)
+          hs1_act hbody
+        rcases hkey with ⟨t, htsub, htk⟩
+        have href := guard_local_join_refuses_a_keyed_descendant (s := mid.1) (l := mid.2)
+          (parent := parent) (child := n.task) (guard := guard) htsub htk
+        simp [href]
+
+/-- A quiet guard-local child in an outermost closed section with no live borrows
+succeeds through `runTrace` (`spawn`, body, `stepGuardLocalJoin`) and preserves the
+enclosing section state (`SectionChildReady`). -/
+theorem quiet_guard_local_child_runs_and_preserves_section {sizes : List Nat} {ranks : RankMap}
+    {s : State} {l : GuardLedger} {parent : TaskId} {guard : GuardId}
+    {σ : Section} {reach : Option ResourceId} {n n' : Scope}
+    {body : List Item} {trace : List TraceEvent} {childOk : Bool}
+    (quiet : quietItems body = true)
+    (settled : σ.settled = true)
+    (ready : SectionChildReady s l parent guard [] σ n.task)
+    (lowered : lowerSectionChild sizes ranks parent guard reach n true body =
+      some (n', trace, childOk)) :
+    childOk = true ∧ n.task < n'.task ∧
+    ∃ s' l', runTrace ranks s l trace = some (s', l') ∧
+      s'.activeTasks = s.activeTasks ∧ s'.mutexes = s.mutexes ∧
+      s'.guards = s.guards ∧ s'.holdings = s.holdings ∧
+      s'.custody = s.custody ∧ l'.mutexKeyed = l.mutexKeyed ∧
+      SectionChildReady s' l' parent guard [] σ n'.task := by
+  simp only [lowerSectionChild] at lowered
+  cases hl : lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+  | none => simp [hl] at lowered
+  | some out =>
+    simp [hl] at lowered
+    rcases lowered with ⟨rfl, rfl, rfl⟩
+    have hspawn_ok : canSpawn s parent n.task = true := by
+      simp [canSpawn, ready.parentAct, ready.freshActive n.task (Nat.le_refl _),
+        ready.freshTerminal n.task (Nat.le_refl _)]
+    let s1 := spawnEffect s parent n.task
+    let l1 := observeTrace l s (.program (.spawn parent n.task))
+    have hstep1 : stepTrace ranks s l (.program (.spawn parent n.task)) = some (s1, l1) := by
+      simp [stepTrace, stepProgram_spawn, step, hspawn_ok, s1, l1]
+    have hs1_act : s1.act n.task = true :=
+      act_of_mem_not_terminal (List.mem_cons_self ..) (ready.freshTerminal n.task (Nat.le_refl _))
+    have hs1_ng : ∀ g ∈ s1.guards, g.holder ≠ n.task := fun g hg => by
+      have := ready.guardsLt g hg; tomega
+    have hqs1 : QuietState s1 s1 l1 l1 n.task (n.task + 1) (n.task + 1) :=
+      { active := rfl, mutexes := rfl, guards := rfl, minted := rfl, holdings := rfl, custody := rfl
+        keyed := rfl, spawnSub := fun _ h => h, parentsSub := fun _ h => h
+        termNew := fun _ ht => Or.inl ht
+        freshActive := fun t ht hm => by
+          rcases List.mem_cons.mp hm with rfl | hm'
+          · tomega
+          · exact ready.freshActive t (by tomega) hm'
+        freshTerminal := fun t ht => ready.freshTerminal t (by tomega)
+        freshParents := fun p hp => by
+          rcases List.mem_cons.mp hp with rfl | hp'
+          · exact ⟨Nat.lt_succ_self _, by have := ready.parentLt; tomega⟩
+          · have := ready.freshParents p hp'; exact ⟨by tomega, by tomega⟩
+        guardsLt := fun g hg => by have := ready.guardsLt g hg; tomega
+        parentLower := fun p hp hge => by
+          rcases List.mem_cons.mp hp with rfl | hp'
+          · exact Nat.le_refl _
+          · have := ready.freshParents p hp'; tomega
+        boundLe := Nat.le_succ _ }
+    have hrun := quiet_items_run body quiet hl hs1_act hs1_ng (Nat.le_refl _)
+      (Nat.lt_succ_self _) (Nat.le_refl _) hqs1
+    rcases hrun with ⟨hok, hle, s2, l2, hrun2, hs2_act, hqs2⟩
+    have hsub_ge : ∀ t ∈ s2.subtreeOf n.task, n.task ≤ t :=
+      subtreeOf_lower_bound (Nat.le_refl _) hqs2.parentLower
+    have hparent_act2 : s2.act parent = true := by
+      have hpa := ready.parentAct
+      simp only [State.act, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+        decide_eq_true_eq, decide_eq_false_iff_not] at hpa ⊢
+      refine ⟨by rw [hqs2.active]; exact List.mem_cons_of_mem _ hpa.1, fun hm => ?_⟩
+      rcases hqs2.termNew parent hm with hm1 | hge
+      · exact hpa.2 hm1
+      · have := ready.parentLt; tomega
+    have hgl_struct : glStructure s2 parent n.task = true := by
+      have hp_mem : (n.task, parent) ∈ s2.parents :=
+        hqs2.parentsSub (n.task, parent) (List.mem_cons_self ..)
+      have hng2 : s2.guards.all (fun g => g.holder != n.task) = true := by
+        rw [List.all_eq_true]; intro g hg; rw [hqs2.guards] at hg
+        exact bne_iff_ne.mpr (hs1_ng g hg)
+      simp [glStructure, hparent_act2, hs2_act, hp_mem, hng2]
+    have hgl_sec : glSection s2 parent guard = true := by
+      simp [glSection, State.guardsHeldBy, hqs2.guards, s1, spawnEffect,
+        show (s.guards.filter (fun g => g.holder == parent)).map (fun g => g.id) = [guard] from
+          ready.heldGuards]
+    have hgl_created : glCreatedInSection l2 n.task guard = true := by
+      have hmem1 : (n.task, [guard]) ∈ l1.spawnGuards := by
+        simp [l1, observeTrace, keyingTraceTask, keyingTask, ready.heldGuards]
+      have hmem2 := hqs2.spawnSub _ hmem1
+      simp [glCreatedInSection, hmem2]
+    have hgl_quiet_sec : glSectionQuiet s2 guard = true := by
+      simp [glSectionQuiet, State.guardSat, State.guardOf, hqs2.guards, s1, spawnEffect]
+      have := ready.guardQuiet
+      rw [settled] at this
+      simpa [State.guardSat, State.guardOf] using this
+    have hgl_quiet_sub : glQuietSubtree s2 l2 n.task = true := by
+      rw [glQuietSubtree, List.all_eq_true]
+      intro t ht
+      have hge := hsub_ge t ht
+      have hnk : t ∉ l2.mutexKeyed := by
+        rw [hqs2.keyed]
+        simpa [l1, observeTrace, keyingTraceTask, keyingTask] using ready.freshKeyed t hge
+      simp [hnk]
+    have hgl_wait : glNoWaiter s2 n.task = true := by
+      rw [glNoWaiter, List.all_eq_true]
+      intro m hm
+      rw [hqs2.mutexes] at hm
+      rw [List.all_eq_true]
+      intro w hw
+      simp only [Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not]
+      intro hmem
+      have h1 := ready.waitersLt m hm w hw
+      have h2 := hsub_ge w hmem
+      tomega
+    have hgl_share : glNoShare s2 n.task = true := by
+      rw [glNoShare, List.all_eq_true]
+      intro h hh
+      rw [hqs2.holdings] at hh
+      cases hc : h.custodian with
+      | mutex _ => rfl
+      | task u =>
+        simp only [Bool.or_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+          decide_eq_false_iff_not]
+        left
+        intro hmem
+        have h1 := ready.holdingsLt h hh u hc
+        have h2 := hsub_ge u hmem
+        tomega
+    have hgl_cust : glNoCustody s2 n.task = true := by
+      rw [glNoCustody, List.all_eq_true]
+      intro c hc
+      rw [hqs2.custody] at hc
+      simp only [Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not]
+      intro hmem
+      have h1 := ready.custodyLt c hc
+      have h2 := hsub_ge c.2 hmem
+      tomega
+    have hcan : canGuardLocalJoin s2 l2 parent n.task guard = true := by
+      simp [canGuardLocalJoin, hgl_struct, hgl_sec, hgl_created, hgl_quiet_sec, hgl_quiet_sub,
+        hgl_wait, hgl_share, hgl_cust]
+    let s3 := joinEffect s2 parent n.task
+    have hstep3 : stepTrace ranks s2 l2 (.guardLocalJoin parent n.task guard) = some (s3, l2) := by
+      simp [stepTrace, stepGuardLocalJoin, hcan, s3]
+    refine ⟨by simp [quiet, hok], by tomega, s3, l2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · simp only [runTrace, hstep1, Option.bind_some, runTrace_append, hrun2, hstep3]
+    · simp [s3, joinEffect, hqs2.active, s1, spawnEffect]
+    · exact hqs2.mutexes
+    · exact hqs2.guards
+    · exact hqs2.holdings
+    · exact hqs2.custody
+    · rw [hqs2.keyed]; simp [l1, observeTrace, keyingTraceTask, keyingTask]
+    · exact
+        { parentAct := by
+            simp only [State.act, s3, joinEffect, hqs2.active, s1, spawnEffect,
+              List.erase_cons_head, List.contains_eq_mem, Bool.and_eq_true, Bool.not_eq_true',
+              decide_eq_true_eq, decide_eq_false_iff_not]
+            have hpa := ready.parentAct
+            simp only [State.act, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+              decide_eq_true_eq, decide_eq_false_iff_not] at hpa
+            refine ⟨hpa.1, fun hm => ?_⟩
+            rcases List.mem_cons.mp hm with rfl | hm2
+            · have := ready.parentLt; tomega
+            · rcases hqs2.termNew parent hm2 with hm1 | hge
+              · exact hpa.2 hm1
+              · have := ready.parentLt; tomega
+          parentLt := by have := ready.parentLt; tomega
+          posTask := by have := ready.posTask; tomega
+          freshActive := fun t ht hm => by
+            simp only [s3, joinEffect, hqs2.active, s1, spawnEffect, List.erase_cons_head] at hm
+            exact ready.freshActive t (by tomega) hm
+          freshTerminal := fun t ht hm => by
+            rcases List.mem_cons.mp hm with rfl | hm2
+            · tomega
+            · exact hqs2.freshTerminal t ht hm2
+          freshKeyed := fun t ht hm => by
+            rw [hqs2.keyed] at hm
+            simp only [l1, observeTrace, keyingTraceTask, keyingTask] at hm
+            exact ready.freshKeyed t (by tomega) hm
+          freshParents := hqs2.freshParents
+          waitersLt := fun m hm w hw => by
+            simp only [s3, joinEffect, hqs2.mutexes, s1, spawnEffect] at hm
+            have h1 := ready.waitersLt m hm w hw
+            dsimp only at hle; tomega
+          holdingsLt := fun h hh u hu => by
+            simp only [s3, joinEffect, hqs2.holdings, s1, spawnEffect] at hh
+            have h1 := ready.holdingsLt h hh u hu
+            dsimp only at hle; tomega
+          custodyLt := fun c hc => by
+            simp only [s3, joinEffect, hqs2.custody, s1, spawnEffect] at hc
+            have h1 := ready.custodyLt c hc
+            dsimp only at hle; tomega
+          guardsLt := hqs2.guardsLt
+          guardsNodup := by
+            simp only [s3, joinEffect, hqs2.guards, s1, spawnEffect]
+            exact ready.guardsNodup
+          guardsMinted := by
+            intro g hg
+            simp only [s3, joinEffect, hqs2.guards, hqs2.minted, s1, spawnEffect] at hg ⊢
+            exact ready.guardsMinted g hg
+          heldGuards := by
+            simp only [State.guardsHeldBy, s3, joinEffect, hqs2.guards, s1, spawnEffect]
+            exact ready.heldGuards
+          guardQuiet := by
+            simp only [State.guardSat, State.guardOf, s3, joinEffect, hqs2.guards, s1, spawnEffect]
+            exact ready.guardQuiet }
+
+/-- While the enclosing section's invariant is open or a borrow is live (`σ.settled = false`),
+a guard-local child is always refused (G5/G6). -/
+theorem open_or_borrowed_guard_local_child_is_refused {sizes : List Nat} {ranks : RankMap}
+    {s : State} {l : GuardLedger} {parent : TaskId} {guard : GuardId}
+    {outerGuards : List GuardId} {σ : Section} {reach : Option ResourceId}
+    {n n' : Scope} {body : List Item} {trace : List TraceEvent} {childOk : Bool}
+    (unsettled : σ.settled = false)
+    (ready : SectionChildReady s l parent guard outerGuards σ n.task)
+    (lowered : lowerSectionChild sizes ranks parent guard reach n true body =
+      some (n', trace, childOk)) :
+    runTrace ranks s l trace = none := by
+  cases hq : quietItems body with
+  | false => exact noisy_guard_local_child_is_refused hq ready lowered
+  | true =>
+    simp only [lowerSectionChild] at lowered
+    cases hl : lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+    | none => simp [hl] at lowered
+    | some out =>
+      simp [hl] at lowered
+      rcases lowered with ⟨rfl, rfl, rfl⟩
+      simp only [runTrace, stepTrace, stepProgram_spawn]
+      cases hsp : step s (.spawn parent n.task) with
+      | none => rfl
+      | some s1 =>
+        simp only [Option.map_some, Option.bind_some, runTrace_append]
+        have hs1_eq : s1 = spawnEffect s parent n.task := by
+          simp only [step] at hsp
+          split at hsp
+          · exact (Option.some.inj hsp).symm
+          · contradiction
+        have hs1_act : s1.act n.task = true := by
+          rw [hs1_eq]
+          exact act_of_mem_not_terminal (List.mem_cons_self ..) (ready.freshTerminal n.task (Nat.le_refl _))
+        have hs1_ng : ∀ g ∈ s1.guards, g.holder ≠ n.task := fun g hg => by
+          rw [hs1_eq] at hg; have := ready.guardsLt g hg; tomega
+        let l1 := observeTrace l s (.program (.spawn parent n.task))
+        have hqs1 : QuietState s1 s1 l1 l1 n.task (n.task + 1) (n.task + 1) :=
+          { active := rfl, mutexes := rfl, guards := rfl, minted := rfl, holdings := rfl, custody := rfl
+            keyed := rfl, spawnSub := fun _ h => h, parentsSub := fun _ h => h
+            termNew := fun _ ht => Or.inl ht
+            freshActive := fun t ht hm => by
+              rw [hs1_eq] at hm
+              rcases List.mem_cons.mp hm with rfl | hm'
+              · tomega
+              · exact ready.freshActive t (by tomega) hm'
+            freshTerminal := fun t ht => by rw [hs1_eq]; exact ready.freshTerminal t (by tomega)
+            freshParents := fun p hp => by
+              rw [hs1_eq] at hp
+              rcases List.mem_cons.mp hp with rfl | hp'
+              · exact ⟨Nat.lt_succ_self _, by have := ready.parentLt; tomega⟩
+              · have := ready.freshParents p hp'; exact ⟨by tomega, by tomega⟩
+            guardsLt := fun g hg => by rw [hs1_eq] at hg; have := ready.guardsLt g hg; tomega
+            parentLower := fun p hp hge => by
+              rw [hs1_eq] at hp
+              rcases List.mem_cons.mp hp with rfl | hp'
+              · exact Nat.le_refl _
+              · have := ready.freshParents p hp'; tomega
+            boundLe := Nat.le_succ _ }
+        have hrun := quiet_items_run body hq hl hs1_act hs1_ng (Nat.le_refl _)
+          (Nat.lt_succ_self _) (Nat.le_refl _) hqs1
+        rcases hrun with ⟨_, _, s2, l2, hrun2, _, hqs2⟩
+        rw [hrun2]
+        simp only [Option.bind_some, runTrace, stepTrace]
+        have hgl_q : glSectionQuiet s2 guard = false := by
+          simp only [glSectionQuiet, State.guardSat, State.guardOf, hqs2.guards, hs1_eq, spawnEffect]
+          have := ready.guardQuiet
+          rw [unsettled] at this
+          simpa [State.guardSat, State.guardOf] using this
+        simp [stepGuardLocalJoin, canGuardLocalJoin, hgl_q]
+
+/-- Complete decision theorem for a child created inside a critical section:
+the extended checker model (`runTrace`, using `stepGuardLocalJoin` and `GuardLedger`)
+runs the lowered child trace if and only if the child is guard-local (`under g`),
+inside an outermost section (`outerGuards = []`), with the section quiet (`σ.settled`),
+and with a quiet worker subtree (`quietItems body`). -/
+theorem guard_local_child_runs_exactly_when_accepted {sizes : List Nat} {ranks : RankMap}
+    {s : State} {l : GuardLedger} {parent : TaskId} {guard : GuardId}
+    {outerGuards : List GuardId} {σ : Section} {reach : Option ResourceId}
+    {n n' : Scope} {isGuardLocal : Bool} {body : List Item}
+    {trace : List TraceEvent} {childOk : Bool}
+    (ready : SectionChildReady s l parent guard outerGuards σ n.task)
+    (lowered : lowerSectionChild sizes ranks parent guard reach n isGuardLocal body =
+      some (n', trace, childOk)) :
+    (runTrace ranks s l trace).isSome =
+      (isGuardLocal && outerGuards.isEmpty && σ.settled && childOk) := by
+  cases isGuardLocal with
+  | false =>
+    have href := plain_child_in_section_is_always_refused ready lowered
+    simp [href]
+  | true =>
+    cases outerGuards with
+    | cons og rest =>
+      have href := nested_guard_local_child_is_always_refused (by simp) ready lowered
+      simp [href]
+    | nil =>
+      cases hset : σ.settled with
+      | false =>
+        have href := open_or_borrowed_guard_local_child_is_refused hset ready lowered
+        simp [href]
+      | true =>
+        cases hq : quietItems body with
+        | false =>
+          have href := noisy_guard_local_child_is_refused hq ready lowered
+          have hco : childOk = false := by
+            simp only [lowerSectionChild] at lowered
+            cases hl : lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
+            | none => simp [hl] at lowered
+            | some out => simp [hl, hq] at lowered; exact lowered.2.2
+          simp [href, hco]
+        | true =>
+          have hok := quiet_guard_local_child_runs_and_preserves_section hq hset ready lowered
+          rcases hok with ⟨rfl, _, s', l', hrun, _⟩
+          simp [hrun]
+
+/-- Concrete guard-local and plain-in-section child checks decided by the kernel,
+replaying through `runsTrace` (`stepGuardLocalJoin` + `GuardLedger`). -/
+theorem guard_local_children_accepted_and_not :
+    let sizes := [4, 4]
+    let ranks : RankMap := [(1, 1), (2, 2)]
+    let init := start sizes
+    let setup : List TraceEvent :=
+      [.program (.createMutex 0 1 [cell sizes 1] 1),
+       .program (.createMutex 0 2 [cell sizes 2] 2),
+       .program (.lock 0 1 1)]
+    let teardown : List TraceEvent :=
+      [.program (.unlock 0 1), .program (.destroyMutex 0 2), .program (.destroyMutex 0 1),
+       .program (.destroy 0 2), .program (.destroy 0 1)]
+    let n0 : Scope := { payloads := 2, shape := ({} : Shape).declare 1 |>.declare 2,
+                        factNames := 1, facts := [⟨1, 1, 1⟩], fact := 2, guard := 2, task := 1 }
+    let runChild := fun (isGL : Bool) (body : List Item) =>
+      match lowerSectionChild sizes ranks 0 1 none n0 isGL body with
+      | none => false
+      | some (_, evs, _) => (runsTrace ranks init (setup ++ evs ++ teardown)).isSome
+    -- accepted: quiet empty guard-local child, and quiet guard-local child with nested grandchild
+    runChild true [] = true ∧
+    runChild true [.worker .plain []] = true ∧
+    runChild true [.worker .plain [.worker .plain []]] = true ∧
+    -- refused: plain child inside a critical section, even when empty
+    runChild false [] = false ∧
+    -- refused: guard-local child that locks a mutex, or whose grandchild locks a mutex
+    runChild true [.locked 2 [] false] = false ∧
+    runChild true [.worker .plain [.locked 2 [] false]] = false ∧
+    -- refused: guard-local child that announces a wait, uses a fact, or does a bare access
+    runChild true [.wait 2] = false ∧
+    runChild true [.useFact 1] = false ∧
+    runChild true [.bare 1 .read] = false ∧
+    -- refused: guard-local child inside an open region or nested section
+    (match lowerSectionChild sizes ranks 0 1 none n0 true [] with
+     | none => false
+     | some (_, evs, _) =>
+         (runsTrace ranks init
+           (setup ++ [.program (.openInvariant 0 1)] ++ evs ++
+             [.program (.closeInvariant 0 1 1)] ++ teardown)).isSome) = false ∧
+    (match lowerSectionChild sizes ranks 0 2 none n0 true [] with
+     | none => false
+     | some (_, evs, _) =>
+         (runsTrace ranks init
+           (setup ++ [.program (.lock 0 2 2)] ++ evs ++
+             [.program (.unlock 0 2)] ++ teardown)).isSome) = false := by
+  decide +kernel
+
 end QCore.SourceMutexTrace
