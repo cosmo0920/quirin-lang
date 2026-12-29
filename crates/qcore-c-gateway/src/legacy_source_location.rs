@@ -72,7 +72,7 @@
 //! `tests/vectors/source_location_builtins.vectors.json`.
 
 use super::enumeration::{line_marker, preprocess_with_line_markers_counted};
-use super::frontend_copy::{self, Transport};
+use super::frontend_copy::{self, PresumedOccurrence, Transport};
 use super::{C11TranslationUnit, CSourceInput, LegacyCError};
 
 const FILE: &str = "__builtin_FILE";
@@ -246,6 +246,10 @@ pub(crate) struct Facts {
     /// The copy transport can present the text as that file
     /// ([`frontend_copy::transportable`]).
     pub(crate) copy_transportable: bool,
+    /// Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: every marked occurrence
+    /// is attributed to a presentable presumed file and can be placed in a
+    /// `#line`-marked copy.
+    pub(crate) all_presumed_transportable: bool,
 }
 
 /// The outcome (`QCore.SourceLocationBuiltins.Decision`).
@@ -257,6 +261,10 @@ pub(crate) enum Decision {
     /// Every occurrence is presumed in one file, and the frontend phases read
     /// a copy of the text as that file.
     AnsweredByCopy,
+    /// Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: occurrences are
+    /// presumed in several presentable files, and the frontend phases read a
+    /// `#line`-marked copy of the text.
+    AnsweredByMarkedCopy,
     RefusedAnonymousText,
     RefusedForgedMarker,
     RefusedUnpairedStreams,
@@ -270,7 +278,11 @@ impl Decision {
     pub(crate) const fn admits(self) -> bool {
         matches!(
             self,
-            Self::NoOccurrence | Self::HistoricalExemption | Self::Answered | Self::AnsweredByCopy
+            Self::NoOccurrence
+                | Self::HistoricalExemption
+                | Self::Answered
+                | Self::AnsweredByCopy
+                | Self::AnsweredByMarkedCopy
         )
     }
 
@@ -279,7 +291,8 @@ impl Decision {
             Self::NoOccurrence
             | Self::HistoricalExemption
             | Self::Answered
-            | Self::AnsweredByCopy => "admitted",
+            | Self::AnsweredByCopy
+            | Self::AnsweredByMarkedCopy => "admitted",
             Self::RefusedAnonymousText => {
                 "this unit declares no input file, so the frontend can only answer `<stdin>`"
             }
@@ -294,8 +307,7 @@ impl Decision {
             Self::RefusedPresumedElsewhere => {
                 "an occurrence is presumed in a file other than the declared input (a header \
                  or a `#line` rename), which the frontend reading standard input cannot name, \
-                 and the occurrences are presumed in more than one file or in one the copy \
-                 transport cannot present"
+                 and at least one presumed file cannot be presented by the copy transport"
             }
             Self::RefusedFileNameWithDirectory => {
                 "`__builtin_FILE_NAME` names the last path component, and the declared input \
@@ -335,6 +347,8 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
             } else if !facts.all_presumed_main {
                 if facts.one_presumed_file && facts.copy_transportable {
                     Decision::AnsweredByCopy
+                } else if facts.all_presumed_transportable {
+                    Decision::AnsweredByMarkedCopy
                 } else {
                     Decision::RefusedPresumedElsewhere
                 }
@@ -346,6 +360,8 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
                 // answered with the portable last component instead.
                 if facts.one_presumed_file && facts.copy_transportable {
                     Decision::AnsweredByCopy
+                } else if facts.all_presumed_transportable {
+                    Decision::AnsweredByMarkedCopy
                 } else {
                     Decision::RefusedFileNameWithDirectory
                 }
@@ -356,12 +372,15 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
     }
 }
 
-/// One occurrence: which builtin, the `-E -P` (or marked) line it is on, and,
-/// in the marked stream, the escaped body of the latest marker before it.
+/// One occurrence: which builtin, the `-E -P` (or marked) line and byte offset
+/// it is at, whether it lies on a `#pragma` line, and, in the marked stream,
+/// the escaped body of the latest marker before it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Occurrence {
     pub(crate) builtin: Builtin,
     pub(crate) line: usize,
+    pub(crate) byte_offset: usize,
+    pub(crate) on_pragma_line: bool,
     pub(crate) presumed: Option<String>,
 }
 
@@ -388,7 +407,10 @@ pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
         ..Scan::default()
     };
     let mut presumed: Option<String> = None;
+    let mut line_offset = 0usize;
     for (index, line) in text.split('\n').enumerate() {
+        let current_line_offset = line_offset;
+        line_offset += line.len() + 1;
         if read_markers
             && line.starts_with('#')
             && let Some(marker) = line_marker(line)
@@ -397,14 +419,17 @@ pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
             continue;
         }
         let (names, hash) = identifiers(line)?;
-        if !read_markers && hash && !line.trim_start().starts_with("#pragma") {
+        let on_pragma_line = line.trim_start().starts_with("#pragma");
+        if !read_markers && hash && !on_pragma_line {
             result.stray_hash_lines += 1;
         }
-        for name in names {
+        for (offset_in_line, name) in names {
             if let Some(builtin) = Builtin::named(name) {
                 result.occurrences.push(Occurrence {
                     builtin,
                     line: index + 1,
+                    byte_offset: current_line_offset + offset_in_line,
+                    on_pragma_line,
                     presumed: presumed.clone(),
                 });
             }
@@ -413,10 +438,11 @@ pub(crate) fn scan(text: &str, read_markers: bool) -> Option<Scan> {
     Some(result)
 }
 
-/// The identifiers of one line, skipping literals, pp-numbers and comments,
-/// and whether a `#` occurs outside them. `None` for a line this lexer cannot
-/// finish (an unterminated literal or block comment), which the caller refuses.
-fn identifiers(line: &str) -> Option<(Vec<&str>, bool)> {
+/// The identifiers of one line (with their byte offsets in `line`), skipping
+/// literals, pp-numbers and comments, and whether a `#` occurs outside them.
+/// `None` for a line this lexer cannot finish (an unterminated literal or block
+/// comment), which the caller refuses.
+fn identifiers(line: &str) -> Option<(Vec<(usize, &str)>, bool)> {
     let bytes = line.as_bytes();
     let mut names = Vec::new();
     let mut hash = false;
@@ -467,7 +493,7 @@ fn identifiers(line: &str) -> Option<(Vec<&str>, bool)> {
             {
                 cursor += 1;
             }
-            names.push(&line[start..cursor]);
+            names.push((start, &line[start..cursor]));
         } else {
             hash |= byte == b'#';
             cursor += 1;
@@ -517,6 +543,32 @@ fn one_presumed_file(marked: &Scan) -> Option<String> {
         .then(|| presumed_name(presumed))?
 }
 
+/// Build the per-occurrence presumed-file plan for a `#line`-marked copy, or
+/// `None` when streams do not pair, any occurrence is unattributed or lies on
+/// a `#pragma` line, or any presumed file spelling is untransportable.
+fn marked_presumed_occurrences(plain: &Scan, marked: &Scan) -> Option<Vec<PresumedOccurrence>> {
+    if plain.occurrences.is_empty() || marked.occurrences.len() != plain.occurrences.len() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(plain.occurrences.len());
+    for (p, m) in plain.occurrences.iter().zip(&marked.occurrences) {
+        if p.builtin != m.builtin || p.on_pragma_line {
+            return None;
+        }
+        let raw = m.presumed.as_deref()?;
+        let presumed = presumed_name(raw)?;
+        if !frontend_copy::transportable(&presumed) {
+            return None;
+        }
+        out.push(PresumedOccurrence {
+            byte_offset: p.byte_offset,
+            line: p.line,
+            presumed,
+        });
+    }
+    Some(out)
+}
+
 /// Whether the spelled input has a part `__builtin_FILE_NAME` would strip.
 /// Both separators and a drive colon count on every host, so the decision
 /// does not depend on where the audit runs.
@@ -537,6 +589,9 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
     });
     let main = marker_spelling(spelled);
     let one_file = marked.and_then(one_presumed_file);
+    let all_transportable = marked
+        .and_then(|m| marked_presumed_occurrences(plain, m))
+        .is_some();
     Facts {
         input: InputClass::DeclaredFile,
         occurs: !plain.occurrences.is_empty(),
@@ -559,6 +614,7 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
         copy_transportable: one_file
             .as_deref()
             .is_some_and(frontend_copy::transportable),
+        all_presumed_transportable: all_transportable,
     }
 }
 
@@ -605,6 +661,7 @@ pub(crate) fn admit_source_location_builtins(
     };
     let mut spawned = false;
     let mut presumed = None;
+    let mut marked_plan = None;
     let coordinate = line_column_occurs(&plain);
     let facts = match &unit.input {
         // Card CONF-11: a coordinate builtin refuses whatever the marked
@@ -619,6 +676,9 @@ pub(crate) fn admit_source_location_builtins(
             spawned = invoked;
             let marked = marked.ok().and_then(|text| scan(&text, true));
             presumed = marked.as_ref().and_then(one_presumed_file);
+            marked_plan = marked
+                .as_ref()
+                .and_then(|m| marked_presumed_occurrences(&plain, m));
             declared_file_facts(spelled, &plain, marked.as_ref())
         }
         input => Facts {
@@ -637,6 +697,7 @@ pub(crate) fn admit_source_location_builtins(
             last_component_portable: false,
             one_presumed_file: false,
             copy_transportable: false,
+            all_presumed_transportable: false,
         },
     };
     let decision = decide(facts);
@@ -644,6 +705,9 @@ pub(crate) fn admit_source_location_builtins(
     let transport = match decision {
         Decision::Answered => Some(Transport::MappedStdin),
         Decision::AnsweredByCopy => presumed.map(|presumed| Transport::Copy { presumed }),
+        Decision::AnsweredByMarkedCopy => {
+            marked_plan.map(|occurrences| Transport::MarkedCopy { occurrences })
+        }
         _ => None,
     };
     if let Some(transport) = transport

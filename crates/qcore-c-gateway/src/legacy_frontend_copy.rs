@@ -66,13 +66,42 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 const FILE: &str = "__builtin_FILE";
 
+/// One occurrence's location in the admitted `-E -P` text and the file Clang
+/// presumes it in, used by [`Transport::MarkedCopy`] when occurrences are
+/// presumed in several distinct files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PresumedOccurrence {
+    pub(crate) byte_offset: usize,
+    pub(crate) line: usize,
+    pub(crate) presumed: String,
+}
+
 /// How an admitted unit's frontend phases read its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Transport {
     /// Standard input under the prefix map (cards CONF-08 and CONF-17).
     MappedStdin,
-    /// A copy Clang opens as this presumed file.
+    /// A copy Clang opens as this one presumed file.
     Copy { presumed: String },
+    /// A `#line`-marked copy Clang opens when occurrences are presumed in
+    /// several distinct files.
+    MarkedCopy {
+        occurrences: Vec<PresumedOccurrence>,
+    },
+}
+
+/// The copy plan returned by [`admitted`] for a frontend launch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum CopyPlan {
+    /// Every occurrence is presumed in one file; Clang opens the exact bytes as
+    /// `presumed`.
+    SingleFile { presumed: String },
+    /// Occurrences are presumed in several files; Clang opens a `#line`-marked
+    /// copy whose first `admitted_len` bytes are annotated with `occurrences`.
+    Marked {
+        admitted_len: usize,
+        occurrences: Vec<PresumedOccurrence>,
+    },
 }
 
 struct Admission {
@@ -144,8 +173,8 @@ pub(crate) fn record(
     Ok(())
 }
 
-/// The presumed file a launch over `text` must read its copy as; `None` when
-/// the launch reads standard input exactly as before.
+/// The copy plan a launch over `text` must read; `None` when the launch reads
+/// standard input exactly as before.
 ///
 /// A declared input consults its own admissions. An anonymous input can only
 /// reach here with a FILE builtin when a reader rebuilt an admitted unit
@@ -155,7 +184,7 @@ pub(crate) fn record(
 /// # Errors
 /// The text names a FILE builtin but is not the admitted text of a unit that
 /// needs a copy, or a probe appended to it names one.
-pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<String>, String> {
+pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<CopyPlan>, String> {
     if *input == CSourceInput::HistoricalStdin || !text.contains(FILE) {
         return Ok(None);
     }
@@ -175,7 +204,10 @@ pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<String
             if admission.spelled != *spelled || admission.directory != *directory {
                 continue;
             }
-            copied_input |= matches!(admission.transport, Transport::Copy { .. });
+            copied_input |= matches!(
+                admission.transport,
+                Transport::Copy { .. } | Transport::MarkedCopy { .. }
+            );
         }
         if admission.bytes < longest || !begins_with(admission, text, &mut digests) {
             continue;
@@ -197,7 +229,21 @@ pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<String
                      would answer as `{presumed}` (rule 11ab)"
                 ));
             }
-            Ok(Some(presumed.clone()))
+            Ok(Some(CopyPlan::SingleFile {
+                presumed: presumed.clone(),
+            }))
+        }
+        [Transport::MarkedCopy { occurrences }] => {
+            if text[longest..].contains(FILE) {
+                return Err(format!(
+                    "text appended to the admitted unit names `{FILE}`, which its marked \
+                     copy would answer under the last presumed file (rule 11ab)"
+                ));
+            }
+            Ok(Some(CopyPlan::Marked {
+                admitted_len: longest,
+                occurrences: occurrences.clone(),
+            }))
         }
         [] if copied_input => Err(format!(
             "the frontend text names `{FILE}` but is not the admitted text of this unit: \
@@ -214,12 +260,29 @@ pub(crate) fn admitted(input: &CSourceInput, text: &str) -> Result<Option<String
 }
 
 /// The identity bytes a unit read through a copy adds to its recorded
-/// request: the presumed file its frontend answered with. Empty for every
+/// request: the presumed file(s) its frontend answered with. Empty for every
 /// other unit, whose identity bytes are unchanged.
 pub(crate) fn identity_bytes(input: &CSourceInput, text: &str) -> Vec<u8> {
     match admitted(input, text) {
         Ok(None) => Vec::new(),
-        Ok(Some(presumed)) => format!("\nqcore.presumed-copy.v1:{presumed}").into_bytes(),
+        Ok(Some(CopyPlan::SingleFile { presumed })) => {
+            format!("\nqcore.presumed-copy.v1:{presumed}").into_bytes()
+        }
+        Ok(Some(CopyPlan::Marked { occurrences, .. })) => {
+            let mut out = String::from("\nqcore.presumed-marked-copy.v1:");
+            for occ in occurrences {
+                use std::fmt::Write;
+                let _ = write!(
+                    out,
+                    "\n{}:{}:{}:{}",
+                    occ.byte_offset,
+                    occ.line,
+                    occ.presumed.len(),
+                    occ.presumed
+                );
+            }
+            out.into_bytes()
+        }
         // Never equal to an admitted unit's identity.
         Err(reason) => format!("\nqcore.presumed-copy.refused:{reason}").into_bytes(),
     }
@@ -381,6 +444,94 @@ pub(crate) struct FrontendCopy {
     absolute: bool,
 }
 
+/// Escape a presumed file spelling for a C `#line <num> "<file>"` directive.
+fn escape_line_string(presumed: &str) -> String {
+    let mut escaped = String::with_capacity(presumed.len());
+    for character in presumed.chars() {
+        if matches!(character, '\\' | '"') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
+
+/// Render `text` with `#line` directives so Clang presumes each admitted
+/// occurrence in its recorded file. Any non-builtin suffix after `admitted_len`
+/// is preserved verbatim.
+///
+/// # Errors
+/// Any presumed file is untransportable, an occurrence offset/line is invalid
+/// or out of order, or an occurrence lies on a `#pragma` line.
+pub(crate) fn render_marked_text(
+    text: &str,
+    admitted_len: usize,
+    occurrences: &[PresumedOccurrence],
+) -> Result<String, String> {
+    if occurrences.is_empty() {
+        return Err("marked copy requires at least one presumed occurrence".to_owned());
+    }
+    if admitted_len > text.len() || !text.is_char_boundary(admitted_len) {
+        return Err("marked copy admitted length is out of bounds".to_owned());
+    }
+    let admitted = &text[..admitted_len];
+    let mut out = String::with_capacity(text.len() + occurrences.len() * 32);
+    let mut cursor = 0usize;
+    let mut last_occ_offset = 0usize;
+    let mut last_occ_line = 0usize;
+    let mut current_presumed: Option<&str> = None;
+
+    for occ in occurrences {
+        if !transportable(&occ.presumed) {
+            return Err(format!(
+                "`{}` is not a path the copy transport presents",
+                occ.presumed
+            ));
+        }
+        if occ.line == 0
+            || occ.byte_offset > admitted.len()
+            || !admitted.is_char_boundary(occ.byte_offset)
+            || occ.byte_offset < last_occ_offset
+            || occ.line < last_occ_line
+        {
+            return Err("marked copy occurrence coordinates are invalid".to_owned());
+        }
+        let line_start = admitted[..occ.byte_offset]
+            .rfind('\n')
+            .map_or(0, |pos| pos + 1);
+        let line_end = admitted[line_start..]
+            .find('\n')
+            .map_or(admitted.len(), |pos| line_start + pos);
+        if admitted[line_start..line_end]
+            .trim_start()
+            .starts_with("#pragma")
+        {
+            return Err(
+                "marked copy refuses a source-location builtin on a `#pragma` line".to_owned(),
+            );
+        }
+        if current_presumed != Some(occ.presumed.as_str()) {
+            let escaped = escape_line_string(&occ.presumed);
+            if occ.line > last_occ_line {
+                out.push_str(&admitted[cursor..line_start]);
+                out.push_str(&format!("#line {} \"{escaped}\"\n", occ.line));
+                cursor = line_start;
+            } else {
+                out.push_str(&admitted[cursor..occ.byte_offset]);
+                out.push_str(&format!("\n#line {} \"{escaped}\"\n", occ.line));
+                cursor = occ.byte_offset;
+            }
+            current_presumed = Some(&occ.presumed);
+        }
+        last_occ_offset = occ.byte_offset;
+        last_occ_line = occ.line;
+    }
+
+    out.push_str(&admitted[cursor..]);
+    out.push_str(&text[admitted_len..]);
+    Ok(out)
+}
+
 impl FrontendCopy {
     /// Write `text` where Clang opens it as `presumed`.
     ///
@@ -389,6 +540,49 @@ impl FrontendCopy {
     /// do not have the text's digest.
     pub(crate) fn create(presumed: &str, text: &str) -> Result<Self, String> {
         Self::create_in(&std::env::temp_dir(), presumed, text)
+    }
+
+    /// Write a `#line`-marked copy of `text` for occurrences presumed in
+    /// several distinct files.
+    ///
+    /// # Errors
+    /// Any presumed file cannot be presented, rendering fails, a write fails,
+    /// or the bytes read back do not match the rendered digest.
+    pub(crate) fn create_marked(
+        text: &str,
+        admitted_len: usize,
+        occurrences: &[PresumedOccurrence],
+    ) -> Result<Self, String> {
+        Self::create_marked_in(&std::env::temp_dir(), text, admitted_len, occurrences)
+    }
+
+    pub(crate) fn create_marked_in(
+        parent: &Path,
+        text: &str,
+        admitted_len: usize,
+        occurrences: &[PresumedOccurrence],
+    ) -> Result<Self, String> {
+        let failed = |error: std::io::Error| format!("the marked copy was not written: {error}");
+        let marked_text = render_marked_text(text, admitted_len, occurrences)?;
+        let parent = std::path::absolute(parent).map_err(failed)?;
+        let root = PrivateRoot::create(&parent).map_err(failed)?;
+        let file = root.0.join("copy.c");
+        let copy = Self {
+            working: root.0.clone(),
+            file,
+            _root: root,
+            presumed: "copy.c".to_owned(),
+            absolute: false,
+        };
+        let mut handle = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&copy.file)
+            .map_err(failed)?;
+        std::io::Write::write_all(&mut handle, marked_text.as_bytes()).map_err(failed)?;
+        drop(handle);
+        copy.verify(&qcore_schemas::sha256_hex(marked_text.as_bytes()))?;
+        Ok(copy)
     }
 
     pub(crate) fn create_in(parent: &Path, presumed: &str, text: &str) -> Result<Self, String> {
@@ -523,7 +717,13 @@ impl<'t> FrontendText<'t> {
     /// [`admitted`] refuses the text or the copy cannot be written.
     pub(crate) fn new(input: &CSourceInput, text: &'t str) -> Result<Self, String> {
         let copy = admitted(input, text)?
-            .map(|presumed| FrontendCopy::create(&presumed, text))
+            .map(|plan| match plan {
+                CopyPlan::SingleFile { presumed } => FrontendCopy::create(&presumed, text),
+                CopyPlan::Marked {
+                    admitted_len,
+                    occurrences,
+                } => FrontendCopy::create_marked(text, admitted_len, &occurrences),
+            })
             .transpose()?;
         Ok(Self { text, copy })
     }

@@ -6,7 +6,7 @@
   "tables": [
     {
       "call_style": "struct",
-      "expected_count": 47,
+      "expected_count": 55,
       "fields": [
         {
           "lean_kind": "enum",
@@ -67,6 +67,11 @@
           "lean_kind": "bool",
           "lean_type": "Bool",
           "name": "copy_transportable"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_presumed_transportable"
         }
       ],
       "lean_fn": "admission",
@@ -80,6 +85,7 @@
           "id": "declared_no_occurrence",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -98,6 +104,7 @@
           "id": "anonymous_no_occurrence",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -116,6 +123,7 @@
           "id": "historical_no_occurrence",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -134,6 +142,7 @@
           "id": "historical_exemption",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -152,6 +161,7 @@
           "id": "historical_exemption_file_name",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -170,6 +180,7 @@
           "id": "anonymous_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -188,6 +199,7 @@
           "id": "anonymous_refused_even_if_paired",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -206,6 +218,7 @@
           "id": "declared_file_answered",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -224,6 +237,7 @@
           "id": "declared_file_answered_with_directory",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -242,6 +256,7 @@
           "id": "declared_file_name_answered_bare_spelling",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -260,6 +275,7 @@
           "id": "declared_file_name_with_directory_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -278,6 +294,7 @@
           "id": "declared_presumed_in_header_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -296,6 +313,7 @@
           "id": "declared_line_rename_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -314,6 +332,7 @@
           "id": "declared_unpaired_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -332,6 +351,7 @@
           "id": "declared_marked_unavailable_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -350,6 +370,7 @@
           "id": "declared_forged_marker_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -368,6 +389,7 @@
           "id": "declared_forged_marker_wins_over_pairing",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -386,6 +408,7 @@
           "id": "declared_line_column_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -404,6 +427,7 @@
           "id": "declared_line_column_refused_without_marked_stream",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -422,6 +446,7 @@
           "id": "declared_line_column_wins_over_forged_marker",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -440,6 +465,7 @@
           "id": "declared_line_column_wins_over_file_name_directory",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -458,6 +484,7 @@
           "id": "anonymous_line_column_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -476,6 +503,7 @@
           "id": "historical_line_column_exemption",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -494,6 +522,7 @@
           "id": "declared_line_column_flag_without_occurrence",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -512,6 +541,7 @@
           "id": "declared_file_name_only_with_directory_answered",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -530,6 +560,7 @@
           "id": "declared_file_name_only_unportable_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -548,6 +579,7 @@
           "id": "declared_file_name_mixed_with_directory_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -566,6 +598,7 @@
           "id": "declared_file_name_only_presumed_elsewhere_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -584,6 +617,7 @@
           "id": "declared_file_name_only_unpaired_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -602,6 +636,7 @@
           "id": "declared_file_name_only_forged_marker_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -620,6 +655,7 @@
           "id": "declared_file_name_only_line_column_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -638,6 +674,7 @@
           "id": "anonymous_file_name_only_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -656,6 +693,7 @@
           "id": "copy_header_occurrence_answered",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -674,6 +712,7 @@
           "id": "copy_header_file_name_answered",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -692,6 +731,7 @@
           "id": "copy_both_builtins_with_directory_answered",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -710,6 +750,7 @@
           "id": "copy_unportable_last_component_answered",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -728,6 +769,7 @@
           "id": "copy_two_presumed_files_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -746,6 +788,7 @@
           "id": "copy_header_untransportable_refused",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -764,6 +807,7 @@
           "id": "copy_both_builtins_untransportable_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": false,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -782,6 +826,7 @@
           "id": "copy_both_builtins_not_one_file_refused",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": true,
             "file_name_only": false,
@@ -800,6 +845,7 @@
           "id": "copy_available_map_still_answers",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -818,6 +864,7 @@
           "id": "copy_available_file_name_only_map_still_answers",
           "input": {
             "all_presumed_main": true,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": true,
             "file_name_only": true,
@@ -836,6 +883,7 @@
           "id": "copy_never_wins_over_forged_marker",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -854,6 +902,7 @@
           "id": "copy_never_wins_over_unpaired_streams",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -872,6 +921,7 @@
           "id": "copy_never_wins_over_coordinate",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -890,6 +940,7 @@
           "id": "copy_never_answers_anonymous",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -908,6 +959,7 @@
           "id": "copy_historical_exemption_unchanged",
           "input": {
             "all_presumed_main": false,
+            "all_presumed_transportable": false,
             "copy_transportable": true,
             "file_name_occurs": false,
             "file_name_only": false,
@@ -917,6 +969,158 @@
             "line_column_occurs": false,
             "occurs": true,
             "one_presumed_file": true,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answeredByMarkedCopy",
+          "id": "marked_copy_several_presumed_files_admitted",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": true,
+            "copy_transportable": false,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": false,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answeredByMarkedCopy",
+          "id": "marked_copy_several_presumed_files_with_file_name_admitted",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": true,
+            "copy_transportable": false,
+            "file_name_occurs": true,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": false,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedPresumedElsewhere",
+          "id": "marked_copy_several_presumed_files_one_untransportable_refused",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": false,
+            "copy_transportable": false,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": false,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answered",
+          "id": "marked_copy_available_map_still_answers",
+          "input": {
+            "all_presumed_main": true,
+            "all_presumed_transportable": true,
+            "copy_transportable": false,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": false,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "answeredByCopy",
+          "id": "marked_copy_single_file_prefers_single_copy",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": true,
+            "copy_transportable": true,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": true,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedForgedMarker",
+          "id": "marked_copy_never_wins_over_forged_marker",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": true,
+            "copy_transportable": false,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": true,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": false,
+            "spelled_has_directory": true,
+            "streams_pair": true
+          }
+        },
+        {
+          "expected": "refusedUnpairedStreams",
+          "id": "marked_copy_never_wins_over_unpaired_streams",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": true,
+            "copy_transportable": false,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": false,
+            "occurs": true,
+            "one_presumed_file": false,
+            "spelled_has_directory": true,
+            "streams_pair": false
+          }
+        },
+        {
+          "expected": "refusedLineColumnCoordinates",
+          "id": "marked_copy_never_wins_over_coordinate",
+          "input": {
+            "all_presumed_main": false,
+            "all_presumed_transportable": true,
+            "copy_transportable": false,
+            "file_name_occurs": false,
+            "file_name_only": false,
+            "forged_marker": false,
+            "input": "declaredFile",
+            "last_component_portable": true,
+            "line_column_occurs": true,
+            "occurs": true,
+            "one_presumed_file": false,
             "spelled_has_directory": true,
             "streams_pair": true
           }

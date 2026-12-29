@@ -129,6 +129,7 @@ inductive Decision where
   | historicalExemption
   | answered
   | answeredByCopy
+  | answeredByMarkedCopy
   | refusedAnonymousText
   | refusedForgedMarker
   | refusedUnpairedStreams
@@ -155,6 +156,10 @@ structure Facts where
   onePresumedFile : Bool
   /-- The copy transport can present the text as that file. -/
   copyTransportable : Bool
+  /-- Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: every occurrence is
+  attributed to a presentable presumed file and can be placed in a
+  `#line`-marked copy. -/
+  allPresumedTransportable : Bool
   deriving DecidableEq, Repr
 
 /-- `source_location::decide`. -/
@@ -171,16 +176,19 @@ def admission (f : Facts) : Decision :=
       else if !f.streamsPair then .refusedUnpairedStreams
       else if !f.allPresumedMain then
         if f.onePresumedFile && f.copyTransportable then .answeredByCopy
+        else if f.allPresumedTransportable then .answeredByMarkedCopy
         else .refusedPresumedElsewhere
       else if f.fileNameOccurs && f.spelledHasDirectory
           && !(f.fileNameOnly && f.lastComponentPortable) then
         if f.onePresumedFile && f.copyTransportable then .answeredByCopy
+        else if f.allPresumedTransportable then .answeredByMarkedCopy
         else .refusedFileNameWithDirectory
       else .answered
 
 /-- `Decision::admits`. -/
 def admits : Decision → Bool
-  | .noOccurrence | .historicalExemption | .answered | .answeredByCopy => true
+  | .noOccurrence | .historicalExemption | .answered | .answeredByCopy
+  | .answeredByMarkedCopy => true
   | _ => false
 
 /-- Card `CONF-17`: the map's target, `source_location::answer_spelling`: the
@@ -203,7 +211,7 @@ from the line-marked stream. The modelled occurrences are the FILE builtins
 are the substring test and the portability check, and `transportable` whether
 the copy transport can present the one presumed file; all measured by Rust. -/
 def declaredFacts (spelled : Path) (occurrences : List Occurrence)
-    (fileNameOnly portable transportable : Bool) : Facts where
+    (fileNameOnly portable transportable allTransportable : Bool) : Facts where
   input := .declaredFile
   occurs := !occurrences.isEmpty
   lineColumnOccurs := false
@@ -216,6 +224,7 @@ def declaredFacts (spelled : Path) (occurrences : List Occurrence)
   lastComponentPortable := portable
   onePresumedFile := (onePresumed occurrences).isSome
   copyTransportable := (onePresumed occurrences).isSome && transportable
+  allPresumedTransportable := !occurrences.isEmpty && allTransportable
 
 /-! ### Why the map is needed -/
 
@@ -253,8 +262,8 @@ direct compile agree on every occurrence. `hfo` is the substring test's
 guarantee: a text it reads as naming only `__builtin_FILE_NAME` holds no
 `__builtin_FILE` occurrence. -/
 theorem answered_agrees_with_direct (spelled : Path) (occurrences : List Occurrence)
-    (fo portable tr : Bool) (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
-    (h : admission (declaredFacts spelled occurrences fo portable tr) = .answered) :
+    (fo portable tr allTr : Bool) (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
+    (h : admission (declaredFacts spelled occurrences fo portable tr allTr) = .answered) :
     ∀ o ∈ occurrences,
       mappedAnswer (answerSpelling spelled fo portable) o.builtin = directAnswer o := by
   intro o mem
@@ -299,8 +308,8 @@ answered** when the text names only it, the component is portable, and every
 occurrence is presumed in the spelled input. -/
 theorem file_name_only_with_directory_is_answered (spelled : Path)
     (occurrences : List Occurrence) (hne : occurrences ≠ [])
-    (hMain : ∀ o ∈ occurrences, o.presumed = spelled) (tr : Bool) :
-    admission (declaredFacts spelled occurrences true true tr) = .answered := by
+    (hMain : ∀ o ∈ occurrences, o.presumed = spelled) (tr allTr : Bool) :
+    admission (declaredFacts spelled occurrences true true tr allTr) = .answered := by
   have hAll : occurrences.all (fun o => o.presumed == spelled) = true :=
     List.all_eq_true.mpr (fun o mem => by simp [hMain o mem])
   have hOcc : (!occurrences.isEmpty) = true := by
@@ -315,11 +324,11 @@ spelled input that has a directory part, is never `answered` (only
 `answeredByCopy` admits it), whatever the
 measured `fileNameOnly` the substring test may give (it cannot be `true`). -/
 theorem both_builtins_with_directory_are_refused (spelled : Path)
-    (occurrences : List Occurrence) (fo portable tr : Bool)
+    (occurrences : List Occurrence) (fo portable tr allTr : Bool)
     (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
     (f n : Occurrence) (hf : f ∈ occurrences) (hfb : f.builtin = .file)
     (hn : n ∈ occurrences) (hnb : n.builtin = .fileName) (hd : 1 < spelled.length) :
-    admission (declaredFacts spelled occurrences fo portable tr) ≠ .answered := by
+    admission (declaredFacts spelled occurrences fo portable tr allTr) ≠ .answered := by
   intro h
   have hfo' : fo = false := by
     cases hc : fo
@@ -340,9 +349,9 @@ theorem both_builtins_with_directory_are_refused (spelled : Path)
 /-- An occurrence presumed in any other file (a header, a `#line` rename) is
 never answered through the map. -/
 theorem presumed_elsewhere_is_refused (spelled : Path) (occurrences : List Occurrence)
-    (fo portable tr : Bool)
+    (fo portable tr allTr : Bool)
     (o : Occurrence) (mem : o ∈ occurrences) (h : o.presumed ≠ spelled) :
-    admission (declaredFacts spelled occurrences fo portable tr) ≠ .answered := by
+    admission (declaredFacts spelled occurrences fo portable tr allTr) ≠ .answered := by
   intro hd
   have hAll : occurrences.all (fun o => o.presumed == spelled) = true := by
     cases hm : occurrences.all (fun o => o.presumed == spelled) with
@@ -373,11 +382,12 @@ theorem answered_requires_every_check (f : Facts) (h : admission f = .answered) 
   all_goals simp_all
 
 /-- Every declared-file refusal is a refusal: none admits. A declared unit is
-admitted only by the map or by the copy. -/
+admitted only by the map, by the single-file copy, or by the marked copy. -/
 theorem declared_file_admits_only_when_answered (f : Facts)
     (hi : f.input = .declaredFile) (ho : f.occurs = true) :
     admits (admission f) = true ↔
-      admission f = .answered ∨ admission f = .answeredByCopy := by
+      admission f = .answered ∨ admission f = .answeredByCopy
+        ∨ admission f = .answeredByMarkedCopy := by
   unfold admission
   simp only [hi, ho]
   repeat' split
@@ -435,8 +445,8 @@ theorem answered_by_copy_requires_every_check (f : Facts)
 answers it.** The unit has one presumed file, and the frontend reading the
 copy as that file agrees with the direct compile on both builtins. -/
 theorem copied_answered_agrees_with_direct (spelled : Path)
-    (occurrences : List Occurrence) (fo portable tr : Bool)
-    (h : admission (declaredFacts spelled occurrences fo portable tr) = .answeredByCopy) :
+    (occurrences : List Occurrence) (fo portable tr allTr : Bool)
+    (h : admission (declaredFacts spelled occurrences fo portable tr allTr) = .answeredByCopy) :
     ∃ p, onePresumed occurrences = some p ∧
       ∀ o ∈ occurrences, copyAnswer p o.builtin = directAnswer o := by
   have hone := (answered_by_copy_requires_every_check _ h).2.2.2.2.2.1
@@ -447,42 +457,72 @@ theorem copied_answered_agrees_with_direct (spelled : Path)
     have := one_presumed_covers occurrences p hp o mem
     cases hb : o.builtin <;> simp [copyAnswer, directAnswer, hb, this]
 
-/-- **Fail-closed: occurrences presumed in two files are refused**, whatever
-the transport can present. -/
-theorem several_presumed_files_are_refused (spelled : Path)
+/-- Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: `answeredByMarkedCopy` is
+reached only on a declared file with every stream check passed and every
+presumed file transportable. -/
+theorem answered_by_marked_copy_requires_every_check (f : Facts)
+    (h : admission f = .answeredByMarkedCopy) :
+    f.input = .declaredFile ∧ f.occurs = true ∧ f.lineColumnOccurs = false
+      ∧ f.forgedMarker = false ∧ f.streamsPair = true
+      ∧ f.allPresumedTransportable = true := by
+  unfold admission at h
+  repeat' split at h
+  all_goals simp_all
+
+/-- **Every occurrence of a `#line`-marked copied unit is answered as the direct
+compile answers it.** Each occurrence is preceded by a `#line` naming its own
+presumed file, so Clang answers `copyAnswer o.presumed o.builtin`. -/
+theorem marked_copy_answered_agrees_with_direct (spelled : Path)
+    (occurrences : List Occurrence) (fo portable tr allTr : Bool)
+    (_h : admission (declaredFacts spelled occurrences fo portable tr allTr)
+      = .answeredByMarkedCopy) :
+    ∀ o ∈ occurrences, copyAnswer o.presumed o.builtin = directAnswer o := by
+  intro o _
+  cases hb : o.builtin <;> simp [copyAnswer, directAnswer, hb]
+
+/-- **Fail-closed: occurrences presumed in two files where not every presumed
+file is transportable are refused.** -/
+theorem several_presumed_files_with_untransportable_are_refused (spelled : Path)
     (occurrences : List Occurrence) (fo portable tr : Bool) (a b : Occurrence)
     (ha : a ∈ occurrences) (hb : b ∈ occurrences) (hne : a.presumed ≠ b.presumed) :
-    admits (admission (declaredFacts spelled occurrences fo portable tr)) = false := by
-  have hOcc : (declaredFacts spelled occurrences fo portable tr).occurs = true := by
+    admits (admission (declaredFacts spelled occurrences fo portable tr false)) = false := by
+  have hOcc : (declaredFacts spelled occurrences fo portable tr false).occurs = true := by
     cases occurrences with
     | nil => cases ha
     | cons _ _ => rfl
-  cases hadm : admits (admission (declaredFacts spelled occurrences fo portable tr)) with
+  cases hadm : admits (admission (declaredFacts spelled occurrences fo portable tr false)) with
   | false => rfl
   | true =>
     exfalso
-    rcases (declared_file_admits_only_when_answered _ rfl hOcc).mp hadm with hans | hcopy
+    rcases (declared_file_admits_only_when_answered _ rfl hOcc).mp hadm with
+      hans | hcopy | hmarked
     · have hAll := (answered_requires_every_check _ hans).2.2.2.2.2.1
       have eqs : ∀ o ∈ occurrences, o.presumed = spelled := fun o mem => by
         have := List.all_eq_true.mp hAll o mem
         simpa using this
       exact hne ((eqs a ha).trans (eqs b hb).symm)
     · obtain ⟨p, hp, _⟩ :=
-        copied_answered_agrees_with_direct spelled occurrences fo portable tr hcopy
+        copied_answered_agrees_with_direct spelled occurrences fo portable tr false hcopy
       have eqs := one_presumed_covers occurrences p hp
       exact hne ((eqs a ha).trans (eqs b hb).symm)
+    · have hAllTr := (answered_by_marked_copy_requires_every_check _ hmarked).2.2.2.2.2
+      simp [declaredFacts] at hAllTr
 
 /-- **Fail-closed: an untransportable presumed file keeps its refusal**: with
-no copy, a unit is admitted exactly when the map answers it. -/
+no copy transport available, a unit is admitted exactly when the map answers it. -/
 theorem without_a_copy_only_the_map_answers (f : Facts) (hi : f.input = .declaredFile)
-    (ho : f.occurs = true) (ht : f.copyTransportable = false) :
+    (ho : f.occurs = true) (ht : f.copyTransportable = false)
+    (hat : f.allPresumedTransportable = false) :
     admits (admission f) = true ↔ admission f = .answered := by
   constructor
   · intro h
-    rcases (declared_file_admits_only_when_answered f hi ho).mp h with h | h
+    rcases (declared_file_admits_only_when_answered f hi ho).mp h with h | h | h
     · exact h
     · have := (answered_by_copy_requires_every_check f h).2.2.2.2.2.2
       rw [ht] at this
+      cases this
+    · have := (answered_by_marked_copy_requires_every_check f h).2.2.2.2.2
+      rw [hat] at this
       cases this
   · intro h
     simp [h, admits]
@@ -490,9 +530,12 @@ theorem without_a_copy_only_the_map_answers (f : Facts) (hi : f.input = .declare
 /-- **The copy changes no unit the map answers**: whatever the copy facts say,
 the decision is `answered` for exactly the same units, so they keep standard
 input and their launch identity. -/
-theorem mapped_units_keep_standard_input (f : Facts) (one transportable : Bool) :
+theorem mapped_units_keep_standard_input (f : Facts) (one transportable allTransportable : Bool) :
     admission f = .answered ↔
-      admission { f with onePresumedFile := one, copyTransportable := transportable }
+      admission { f with
+        onePresumedFile := one,
+        copyTransportable := transportable,
+        allPresumedTransportable := allTransportable }
         = .answered := by
   unfold admission
   repeat' split
@@ -672,9 +715,9 @@ theorem no_file_reproducible_wins (a b c : Bool) :
 after Clang's path processing**, for every target-style rewrite: the gateway's
 frontend and the direct compile both leave the name unprocessed. -/
 theorem processed_answered_agrees_with_direct (norm : Path → Path) (spelled : Path)
-    (occurrences : List Occurrence) (fo portable tr : Bool)
+    (occurrences : List Occurrence) (fo portable tr allTr : Bool)
     (hfo : fo = true → ∀ o ∈ occurrences, o.builtin = .fileName)
-    (h : admission (declaredFacts spelled occurrences fo portable tr) = .answered) :
+    (h : admission (declaredFacts spelled occurrences fo portable tr allTr) = .answered) :
     ∀ o ∈ occurrences,
       processPath gatewayUsesTargetSeparator norm
           (mappedAnswer (answerSpelling spelled fo portable) o.builtin)
@@ -682,19 +725,32 @@ theorem processed_answered_agrees_with_direct (norm : Path → Path) (spelled : 
   intro o mem
   simp only [processPath, the_gateway_keeps_the_rewrite_off,
     direct_keeps_the_presumed_name]
-  exact answered_agrees_with_direct spelled occurrences fo portable tr hfo h o mem
+  exact answered_agrees_with_direct spelled occurrences fo portable tr allTr hfo h o mem
 
 /-- **The same for a copied unit**: it carries none of the four flags, so its
 frontend and the direct compile process a name alike. -/
 theorem processed_copied_agrees_with_direct (norm : Path → Path) (spelled : Path)
-    (occurrences : List Occurrence) (fo portable tr : Bool)
-    (h : admission (declaredFacts spelled occurrences fo portable tr) = .answeredByCopy) :
+    (occurrences : List Occurrence) (fo portable tr allTr : Bool)
+    (h : admission (declaredFacts spelled occurrences fo portable tr allTr) = .answeredByCopy) :
     ∃ p, onePresumed occurrences = some p ∧ ∀ o ∈ occurrences,
       processPath (useTargetPathSeparator false false false false) norm (copyAnswer p o.builtin)
         = processPath directUsesTargetSeparator norm (directAnswer o) := by
   obtain ⟨p, hp, hagree⟩ :=
-    copied_answered_agrees_with_direct spelled occurrences fo portable tr h
+    copied_answered_agrees_with_direct spelled occurrences fo portable tr allTr h
   exact ⟨p, hp, fun o mem => by rw [hagree o mem]; rfl⟩
+
+/-- **The same for a `#line`-marked copied unit**: it carries none of the four
+flags, so its frontend and the direct compile process each presumed name alike. -/
+theorem processed_marked_copy_agrees_with_direct (norm : Path → Path) (spelled : Path)
+    (occurrences : List Occurrence) (fo portable tr allTr : Bool)
+    (h : admission (declaredFacts spelled occurrences fo portable tr allTr)
+      = .answeredByMarkedCopy) :
+    ∀ o ∈ occurrences,
+      processPath (useTargetPathSeparator false false false false) norm
+          (copyAnswer o.presumed o.builtin)
+        = processPath directUsesTargetSeparator norm (directAnswer o) := by
+  have hagree := marked_copy_answered_agrees_with_direct spelled occurrences fo portable tr allTr h
+  exact fun o mem => by rw [hagree o mem]; rfl
 
 /-- POSIX `remove_dots` on components: `.` components are dropped. -/
 def posixRemoveDots (p : Path) : Path := p.filter (· ≠ ".")

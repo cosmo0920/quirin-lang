@@ -43,6 +43,7 @@ fn decision_name(decision: Decision) -> &'static str {
         Decision::HistoricalExemption => "historicalExemption",
         Decision::Answered => "answered",
         Decision::AnsweredByCopy => "answeredByCopy",
+        Decision::AnsweredByMarkedCopy => "answeredByMarkedCopy",
         Decision::RefusedAnonymousText => "refusedAnonymousText",
         Decision::RefusedForgedMarker => "refusedForgedMarker",
         Decision::RefusedUnpairedStreams => "refusedUnpairedStreams",
@@ -75,6 +76,7 @@ fn decide_vectors_hold() {
                 last_component_portable: row.bool("last_component_portable"),
                 one_presumed_file: row.bool("one_presumed_file"),
                 copy_transportable: row.bool("copy_transportable"),
+                all_presumed_transportable: row.bool("all_presumed_transportable"),
             });
             // `Decision::admits` is `QCore.SourceLocationBuiltins.admits`.
             assert_eq!(
@@ -85,6 +87,7 @@ fn decide_vectors_hold() {
                         | Decision::HistoricalExemption
                         | Decision::Answered
                         | Decision::AnsweredByCopy
+                        | Decision::AnsweredByMarkedCopy
                 )
             );
             decision_name(decision).to_owned()
@@ -211,11 +214,18 @@ fn declared_file_facts_follow_both_streams() {
         decide(declared_file_facts("./src/unit.c", &plain, Some(&marked))),
         Decision::AnsweredByCopy
     );
-    // Occurrences presumed in more than one file refuse.
+    // Occurrences presumed in more than one presentable file are answered via
+    // `#line`-marked copy; if any presumed file is unpresentable, they refuse.
     let plain = scan(&plain_of(MARKED), false).unwrap();
     let marked = scan(MARKED, true).unwrap();
     assert_eq!(
         decide(declared_file_facts("src/unit.c", &plain, Some(&marked))),
+        Decision::AnsweredByMarkedCopy
+    );
+    let marked_unpresentable = MARKED.replace("\"other.c\"", "\"a b.c\"");
+    let marked_bad = scan(&marked_unpresentable, true).unwrap();
+    assert_eq!(
+        decide(declared_file_facts("src/unit.c", &plain, Some(&marked_bad))),
         Decision::RefusedPresumedElsewhere
     );
     // No marked stream, or a different occurrence sequence, does not pair.
@@ -980,31 +990,129 @@ fn the_copy_changes_only_the_file_spelling() {
     assert!(!copied.to_string().contains("<stdin>"));
 }
 
-/// Occurrences presumed in two files stay refused: a header's and the
-/// unit's, or two headers'.
+/// Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: occurrences presumed in
+/// several presentable files (two headers, header and unit, unit and `#line`
+/// rename, or same-line occurrences) are answered from a `#line`-marked copy
+/// exactly as the direct compile answers them.
 #[test]
-fn occurrences_presumed_in_two_files_are_refused() {
+fn occurrences_presumed_in_several_files_are_answered_from_the_marked_copy() {
     if !clang_available() {
         return;
     }
     let fixture = Fixture::new("two-files");
-    for name in ["src/a.h", "src/b.h"] {
-        let function = &name[4..5];
-        fixture.write(
-            name,
-            &format!("static inline const char *{function}(void) {{ return __builtin_FILE(); }}\n"),
-        );
+    let a_presumed = included("src", "a.h");
+    let b_presumed = included("src", "b.h");
+    fixture.write(
+        "src/a.h",
+        &format!(
+            "{}{}char probe_a[__builtin_strlen(__builtin_FILE()) + 1];\n\
+             static inline const char *a(void) {{ return __builtin_FILE(); }}\n",
+            asserts_answer("__builtin_FILE()", &a_presumed),
+            asserts_answer("__builtin_FILE_NAME()", "a.h"),
+        ),
+    );
+    fixture.write(
+        "src/b.h",
+        &format!(
+            "{}{}char probe_b[__builtin_strlen(__builtin_FILE()) + 1];\n\
+             static inline const char *b(void) {{ return __builtin_FILE_NAME(); }}\n",
+            asserts_answer("__builtin_FILE()", &b_presumed),
+            asserts_answer("__builtin_FILE_NAME()", "b.h"),
+        ),
+    );
+
+    // 1. Two headers.
+    let two_headers = "#include \"a.h\"\n#include \"b.h\"\nint unit;\n";
+    let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", two_headers);
+    let unit = fixture.declared("src/unit.c", two_headers);
+    assert_eq!(
+        spelled_type(&preprocessed, &unit, "probe_a"),
+        format!("char[{}]", a_presumed.len() + 1)
+    );
+    assert_eq!(
+        spelled_type(&preprocessed, &unit, "probe_b"),
+        format!("char[{}]", b_presumed.len() + 1)
+    );
+
+    // 2. A header and the main unit, mixing `__builtin_FILE` and `__builtin_FILE_NAME`.
+    let header_and_unit = format!(
+        "#include \"a.h\"\n{}{}char probe_unit[__builtin_strlen(__builtin_FILE()) + 1];\n\
+         const char *own(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE()", "src/unit.c"),
+        asserts_answer("__builtin_FILE_NAME()", "unit.c"),
+    );
+    let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", &header_and_unit);
+    let unit = fixture.declared("src/unit.c", &header_and_unit);
+    assert_eq!(
+        spelled_type(&preprocessed, &unit, "probe_a"),
+        format!("char[{}]", a_presumed.len() + 1)
+    );
+    assert_eq!(
+        spelled_type(&preprocessed, &unit, "probe_unit"),
+        format!("char[{}]", "src/unit.c".len() + 1)
+    );
+
+    // 3. Main unit and a `#line` rename.
+    let unit_and_line = format!(
+        "{}const char *own(void) {{ return __builtin_FILE_NAME(); }}\n\
+         #line 9 \"gen/other.c\"\n{}{}const char *other(void) {{ return __builtin_FILE(); }}\n",
+        asserts_answer("__builtin_FILE_NAME()", "unit.c"),
+        asserts_answer("__builtin_FILE()", "gen/other.c"),
+        asserts_answer("__builtin_FILE_NAME()", "other.c"),
+    );
+    answers_as_the_direct_compile(&fixture, "src/unit.c", &unit_and_line);
+
+    // 4. Twin asserting the wrong presumed file in the second header is
+    // rejected by Clang, just as in direct compile.
+    fixture.write(
+        "src/wrong_b.h",
+        &asserts_answer("__builtin_FILE()", &a_presumed),
+    );
+    let wrong_unit = fixture.declared(
+        "src/unit.c",
+        "#include \"a.h\"\n#include \"wrong_b.h\"\nint u;\n",
+    );
+    assert!(!direct_compile_accepts(&fixture.directory, "src/unit.c"));
+    assert!(matches!(
+        validate_unrestricted_c11(&wrong_unit),
+        Err(LegacyCError::ProductionParserRejected(_))
+    ));
+}
+
+/// Card `CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES`: when occurrences are
+/// presumed in several files and ANY presumed file has an unpresentable
+/// spelling (or absent absolute path), the unit is refused fail-closed.
+#[test]
+fn several_presumed_files_with_any_unpresentable_spelling_are_refused() {
+    if !clang_available() {
+        return;
     }
-    for source in [
-        "#include \"a.h\"\n#include \"b.h\"\nint unit;\n",
-        "#include \"a.h\"\nconst char *own(void) { return __builtin_FILE(); }\n",
-        "const char *own(void) { return __builtin_FILE_NAME(); }\n\
-         #line 9 \"other.c\"\nconst char *other(void) { return __builtin_FILE_NAME(); }\n",
+    let fixture = Fixture::new("two-files-unpresentable");
+    fixture.write(
+        "src/a.h",
+        "static inline const char *a(void) { return __builtin_FILE(); }\n",
+    );
+    for bad in [
+        "/no/such/dir/x.c",
+        "<stdin>",
+        "-x.c",
+        "@x.c",
+        "a b.c",
+        "",
+        "caf\\351.c",
     ] {
-        let reason = refusal(&fixture.declared("src/unit.c", source));
-        assert!(reason.contains("__builtin_FILE"), "{reason}");
-        assert!(reason.contains("other than the declared input"), "{reason}");
-        assert!(reason.contains("more than one file"), "{reason}");
+        let source = format!(
+            "#include \"a.h\"\n\
+             #line 9 \"{bad}\"\n\
+             const char *other(void) {{ return __builtin_FILE(); }}\n"
+        );
+        let reason = refusal(&fixture.declared("src/unit.c", &source));
+        assert!(reason.contains("__builtin_FILE"), "{bad}: {reason}");
+        assert!(
+            reason.contains("other than the declared input"),
+            "{bad}: {reason}"
+        );
+        assert!(reason.contains("cannot be presented"), "{bad}: {reason}");
     }
 }
 

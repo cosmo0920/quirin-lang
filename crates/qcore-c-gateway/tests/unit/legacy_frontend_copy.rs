@@ -295,10 +295,20 @@ fn a_launch_reads_only_the_admitted_text_of_its_unit() {
     // Nothing admitted: the launch is the one it always was.
     assert_eq!(admitted(&input, TEXT), Ok(None));
     record(&input, TEXT, copy_of("inc/g.h")).unwrap();
-    assert_eq!(admitted(&input, TEXT), Ok(Some("inc/g.h".to_owned())));
+    assert_eq!(
+        admitted(&input, TEXT),
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/g.h".to_owned()
+        }))
+    );
     // A probe after the admitted bytes, naming no FILE builtin.
     let probed = format!("{TEXT}\nenum probe {{ one = 1 }};\n");
-    assert_eq!(admitted(&input, &probed), Ok(Some("inc/g.h".to_owned())));
+    assert_eq!(
+        admitted(&input, &probed),
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/g.h".to_owned()
+        }))
+    );
     let naming = format!("{TEXT}\nint probe[sizeof __builtin_FILE()];\n");
     assert!(admitted(&input, &naming).unwrap_err().contains("appended"));
     // Any other text of the unit that names the builtin: a digest mismatch.
@@ -333,7 +343,9 @@ fn a_reader_without_the_input_is_matched_by_the_text() {
     record(&input, text, copy_of("inc/a.h")).unwrap();
     assert_eq!(
         admitted(&CSourceInput::AnonymousText, text),
-        Ok(Some("inc/a.h".to_owned()))
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/a.h".to_owned()
+        }))
     );
     // Two units, one text, two presumed files: not guessed.
     record(
@@ -347,7 +359,12 @@ fn a_reader_without_the_input_is_matched_by_the_text() {
             .unwrap_err()
             .contains("more than one transport")
     );
-    assert_eq!(admitted(&input, text), Ok(Some("inc/a.h".to_owned())));
+    assert_eq!(
+        admitted(&input, text),
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/a.h".to_owned()
+        }))
+    );
 }
 
 #[test]
@@ -358,12 +375,196 @@ fn one_input_and_text_keep_one_transport() {
     record(&input, text, copy_of("inc/a.h")).unwrap();
     assert!(record(&input, text, copy_of("inc/b.h")).is_err());
     assert!(record(&input, text, Transport::MappedStdin).is_err());
-    assert_eq!(admitted(&input, text), Ok(Some("inc/a.h".to_owned())));
+    assert_eq!(
+        admitted(&input, text),
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/a.h".to_owned()
+        }))
+    );
     // The longest admitted prefix is the text the launch reads.
     let longer = format!("{text}const char *second(void) {{ return __builtin_FILE(); }}\n");
     record(&input, &longer, copy_of("inc/c.h")).unwrap();
-    assert_eq!(admitted(&input, &longer), Ok(Some("inc/c.h".to_owned())));
-    assert_eq!(admitted(&input, text), Ok(Some("inc/a.h".to_owned())));
+    assert_eq!(
+        admitted(&input, &longer),
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/c.h".to_owned()
+        }))
+    );
+    assert_eq!(
+        admitted(&input, text),
+        Ok(Some(CopyPlan::SingleFile {
+            presumed: "inc/a.h".to_owned()
+        }))
+    );
+}
+
+#[test]
+fn marked_copy_renders_multi_file_and_same_line_occurrences() {
+    let parent = Parent::new("marked-copy");
+    let before = parent.entries();
+    let multi_line = "const char *a(void) { return __builtin_FILE(); }\n\
+                      const char *b(void) { return __builtin_FILE_NAME(); }\n";
+    let occ_a = multi_line.find("__builtin_FILE()").unwrap();
+    let occ_b = multi_line.find("__builtin_FILE_NAME()").unwrap();
+    let occurrences = vec![
+        PresumedOccurrence {
+            byte_offset: occ_a,
+            line: 1,
+            presumed: "src/a.h".to_owned(),
+        },
+        PresumedOccurrence {
+            byte_offset: occ_b,
+            line: 2,
+            presumed: "src/b.h".to_owned(),
+        },
+    ];
+    let probed = format!("{multi_line}int added;\n");
+    let copy =
+        FrontendCopy::create_marked_in(&parent.private(), &probed, multi_line.len(), &occurrences)
+            .unwrap();
+    let rendered = std::fs::read_to_string(copy.file()).unwrap();
+    assert_eq!(
+        rendered,
+        "#line 1 \"src/a.h\"\n\
+         const char *a(void) { return __builtin_FILE(); }\n\
+         #line 2 \"src/b.h\"\n\
+         const char *b(void) { return __builtin_FILE_NAME(); }\n\
+         int added;\n"
+    );
+    drop(copy);
+    assert_eq!(parent.entries(), before);
+
+    // Two occurrences on the same line presumed in different files.
+    let same_line = "const char *x(void) { return __builtin_FILE(); } \
+                     const char *y(void) { return __builtin_FILE(); }\n";
+    let first = same_line.find("__builtin_FILE()").unwrap();
+    let second = same_line.rfind("__builtin_FILE()").unwrap();
+    let same_line_rendered = render_marked_text(
+        same_line,
+        same_line.len(),
+        &[
+            PresumedOccurrence {
+                byte_offset: first,
+                line: 1,
+                presumed: "inc/one.h".to_owned(),
+            },
+            PresumedOccurrence {
+                byte_offset: second,
+                line: 1,
+                presumed: "inc/two.h".to_owned(),
+            },
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        same_line_rendered,
+        "#line 1 \"inc/one.h\"\n\
+         const char *x(void) { return __builtin_FILE(); } const char *y(void) { return \n\
+         #line 1 \"inc/two.h\"\n\
+         __builtin_FILE(); }\n"
+    );
+}
+
+#[test]
+fn marked_copy_refuses_unpresentable_spellings_and_probes_naming_builtin() {
+    let text = "const char *a(void) { return __builtin_FILE(); }\n\
+                const char *b(void) { return __builtin_FILE(); }\n";
+    let occ_a = text.find("__builtin_FILE()").unwrap();
+    let occ_b = text.rfind("__builtin_FILE()").unwrap();
+    for bad in [
+        "<stdin>",
+        "-x.c",
+        "@x.c",
+        "a b.c",
+        "",
+        "src/",
+        if cfg!(windows) {
+            "C:/no/such/quirin.h"
+        } else {
+            "/no/such/quirin.h"
+        },
+    ] {
+        let error = render_marked_text(
+            text,
+            text.len(),
+            &[
+                PresumedOccurrence {
+                    byte_offset: occ_a,
+                    line: 1,
+                    presumed: "src/a.h".to_owned(),
+                },
+                PresumedOccurrence {
+                    byte_offset: occ_b,
+                    line: 2,
+                    presumed: bad.to_owned(),
+                },
+            ],
+        )
+        .unwrap_err();
+        assert!(error.contains("not a path"), "{bad}: {error}");
+    }
+
+    // `#pragma` line holding a builtin is refused fail-closed.
+    let pragma = "#pragma message(__builtin_FILE())\n";
+    let pragma_occ = pragma.find("__builtin_FILE()").unwrap();
+    assert!(
+        render_marked_text(
+            pragma,
+            pragma.len(),
+            &[PresumedOccurrence {
+                byte_offset: pragma_occ,
+                line: 1,
+                presumed: "src/a.h".to_owned(),
+            }],
+        )
+        .unwrap_err()
+        .contains("#pragma")
+    );
+
+    // Admission record binds marked copy and refuses appended probe naming the builtin.
+    let input = declared("/qcore-copy-test/marked-bound");
+    let occurrences = vec![
+        PresumedOccurrence {
+            byte_offset: occ_a,
+            line: 1,
+            presumed: "src/a.h".to_owned(),
+        },
+        PresumedOccurrence {
+            byte_offset: occ_b,
+            line: 2,
+            presumed: "src/b.h".to_owned(),
+        },
+    ];
+    record(
+        &input,
+        text,
+        Transport::MarkedCopy {
+            occurrences: occurrences.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        admitted(&input, text),
+        Ok(Some(CopyPlan::Marked {
+            admitted_len: text.len(),
+            occurrences: occurrences.clone(),
+        }))
+    );
+    let probe_naming = format!("{text}const char *c(void) {{ return __builtin_FILE(); }}\n");
+    assert!(
+        admitted(&input, &probe_naming)
+            .unwrap_err()
+            .contains("appended")
+    );
+    let identity = String::from_utf8(identity_bytes(&input, text)).unwrap();
+    assert!(
+        identity.contains("qcore.presumed-marked-copy.v1:"),
+        "{identity}"
+    );
+    assert!(
+        identity.contains("src/a.h") && identity.contains("src/b.h"),
+        "{identity}"
+    );
 }
 
 #[test]
