@@ -122,9 +122,11 @@
 //!   kind refines the peer relation, it never widens it;
 //! * **consuming** an argument, as opposed to releasing it
 //!   (`C02-P-ALIAS-CONSUME`);
-//! * scalar pointers: two `int *` have no record class, so a read of `*p`
-//!   after a release of another `int *` is not related (follow-up
-//!   `MAY-ALIAS-SCALAR-POINTEE`);
+//! * scalar pointers (card **MAY-ALIAS-SCALAR-POINTEE**): two pointers to the
+//!   same scalar class (with signed/unsigned corresponding integer types
+//!   sharing one class per C11 6.5p7) are peers; a character pointer (`char *`,
+//!   `signed char *`, `unsigned char *`) is a peer of every classed pointer
+//!   under C11 6.5p7; `void *` and multi-star pointers stay outside;
 //! * uses that are not modeled reads of the pointer — a scalar-field no-op, a
 //!   branch condition, an `Out` slot address (`C02-P-ALIAS-USES`).
 //!
@@ -460,6 +462,8 @@ mod tests {
         );
         let class = |text: &str| match text {
             "unread" => PointedRecord::Unread,
+            "char" => PointedRecord::Char,
+            key if key.starts_with("scalar") => PointedRecord::Scalar(key.to_owned()),
             key => PointedRecord::Record(key.to_owned()),
         };
         harness.assert_table(
@@ -571,7 +575,7 @@ mod tests {
     }
 
     /// Card MAY-ALIAS-TYPEDEF-RECORD: a typedef is a synonym, and a name no
-    /// typedef of the unit declares may be any record pointer.
+    /// typedef of the unit declares may be any record or scalar pointer.
     #[test]
     fn a_typedef_has_the_class_of_its_record() {
         let of = |parameters: &str| classes(parameters, "").peers("a");
@@ -581,6 +585,34 @@ mod tests {
         assert!(of("rec_t * a , rec_p * b").is_empty());
         assert_eq!(of("struct rec * a , missing_t * b"), vec!["b".to_owned()]);
         assert!(of("struct rec * a , int * b").is_empty());
+    }
+
+    /// Card MAY-ALIAS-SCALAR-POINTEE: same-typed scalar pointers (including
+    /// signed/unsigned corresponding integer types per C11 6.5p7) are peers;
+    /// distinct non-character scalars and non-character scalar vs record are
+    /// not; character pointers (`char`, `signed char`, `unsigned char`) are
+    /// peers of every classed pointee (C11 6.5p7); `void *` stays unrelated.
+    #[test]
+    fn scalar_pointees_and_char_exception_follow_c11_6_5p7() {
+        let of = |parameters: &str| classes(parameters, "").peers("a");
+        assert_eq!(of("int * a , int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("int * a , unsigned int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("const int * a , int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("double * a , double * b"), vec!["b".to_owned()]);
+        assert!(of("int * a , double * b").is_empty());
+        assert!(of("int * a , short * b").is_empty());
+        assert!(of("struct rec * a , int * b").is_empty());
+        assert!(of("int * a , struct rec * b").is_empty());
+        // C11 6.5p7 character-type exception.
+        assert_eq!(of("char * a , int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("int * a , char * b"), vec!["b".to_owned()]);
+        assert_eq!(of("unsigned char * a , struct rec * b"), vec!["b".to_owned()]);
+        assert_eq!(of("struct rec * a , signed char * b"), vec!["b".to_owned()]);
+        assert_eq!(of("char * a , unsigned char * b"), vec!["b".to_owned()]);
+        // void * and multi-star stay unrelated.
+        assert!(of("void * a , int * b").is_empty());
+        assert!(of("void * a , char * b").is_empty());
+        assert!(of("int * a , int * * b").is_empty());
     }
 
     #[test]

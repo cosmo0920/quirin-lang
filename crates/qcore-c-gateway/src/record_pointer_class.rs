@@ -45,33 +45,145 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The record a name's declared type points to.
+/// The object type a name's declared type points to.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum PointedRecord {
     /// Exactly one pointer to the record of this key.
     Record(String),
-    /// Possibly a pointer to a record, and not read which.
+    /// Exactly one pointer to a non-character scalar of this class
+    /// (card MAY-ALIAS-SCALAR-POINTEE). Signed and unsigned versions of the
+    /// same integer type share one class per C11 6.5p7.
+    Scalar(String),
+    /// Exactly one pointer to a character type (`char`, `signed char`,
+    /// `unsigned char`), which C11 6.5p7 allows to alias any object type.
+    Char,
+    /// Possibly a pointer to a record or scalar, and not read which.
     Unread,
 }
 
 /// `QCore.MayAlias.related`: whether two names of these classes may point to
-/// one record as far as their declared types say.
+/// one object as far as their declared types say (C11 6.5p7).
 pub(crate) fn related(one: &PointedRecord, other: &PointedRecord) -> bool {
     match (one, other) {
         (PointedRecord::Record(left), PointedRecord::Record(right)) => left == right,
-        _ => true,
+        (PointedRecord::Scalar(left), PointedRecord::Scalar(right)) => left == right,
+        (PointedRecord::Record(_), PointedRecord::Scalar(_))
+        | (PointedRecord::Scalar(_), PointedRecord::Record(_)) => false,
+        (PointedRecord::Char, _)
+        | (_, PointedRecord::Char)
+        | (PointedRecord::Unread, _)
+        | (_, PointedRecord::Unread) => true,
     }
 }
 
-/// The records each declared name may point to.
+/// Canonical scalar classification of builtin C type-specifier keywords under
+/// C11 6.5p7 (signed/unsigned corresponding integer types share one class;
+/// character types are `Char`; `void` / `__builtin_va_list` have no pointee
+/// class).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlainKind {
+    Scalar(&'static str),
+    Char,
+    Void,
+    Unread,
+}
+
+pub(crate) fn classify_plain_words(words: &[&str]) -> Option<PlainKind> {
+    if words.is_empty() {
+        return None;
+    }
+    if words
+        .iter()
+        .any(|w| matches!(*w, "void" | "__builtin_va_list"))
+    {
+        return Some(PlainKind::Void);
+    }
+    if words.contains(&"char") {
+        return Some(PlainKind::Char);
+    }
+    if words.iter().any(|w| matches!(*w, "_Complex" | "_Imaginary")) {
+        return Some(if words.contains(&"float") {
+            PlainKind::Scalar("_Complex float")
+        } else if words.contains(&"double") {
+            if words.contains(&"long") {
+                PlainKind::Scalar("_Complex long double")
+            } else {
+                PlainKind::Scalar("_Complex double")
+            }
+        } else {
+            PlainKind::Unread
+        });
+    }
+    if words.contains(&"double") {
+        return Some(if words.contains(&"long") {
+            PlainKind::Scalar("long double")
+        } else {
+            PlainKind::Scalar("double")
+        });
+    }
+    if words.contains(&"float") {
+        return Some(PlainKind::Scalar("float"));
+    }
+    for ext in [
+        "_Float16",
+        "_Float32",
+        "_Float64",
+        "_Float128",
+        "_Float32x",
+        "_Float64x",
+        "__float128",
+    ] {
+        if words.contains(&ext) {
+            return Some(PlainKind::Scalar(ext));
+        }
+    }
+    if words.iter().any(|w| matches!(*w, "_Bool" | "bool")) {
+        return Some(PlainKind::Scalar("_Bool"));
+    }
+    if words
+        .iter()
+        .any(|w| matches!(*w, "__int128" | "__int128_t" | "__uint128_t"))
+    {
+        return Some(PlainKind::Scalar("__int128"));
+    }
+    if words.contains(&"__int64") {
+        return Some(PlainKind::Scalar("long long"));
+    }
+    if words.contains(&"__int32") {
+        return Some(PlainKind::Scalar("int"));
+    }
+    if words.contains(&"short") {
+        return Some(PlainKind::Scalar("short"));
+    }
+    let longs = words.iter().filter(|w| **w == "long").count();
+    if longs >= 2 {
+        return Some(PlainKind::Scalar("long long"));
+    }
+    if longs == 1 {
+        return Some(PlainKind::Scalar("long"));
+    }
+    if words
+        .iter()
+        .all(|w| matches!(*w, "int" | "signed" | "unsigned" | "__signed" | "__signed__"))
+    {
+        return Some(PlainKind::Scalar("int"));
+    }
+    None
+}
+
+/// The pointee classes each declared name may point to.
 pub(crate) type PointedNames = BTreeMap<String, BTreeSet<PointedRecord>>;
 
 /// What a declaration's specifiers name, below every pointer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Base {
     Record(String),
-    /// A type that is read and is no record.
-    Plain,
+    /// A non-character scalar type (builtin or enum).
+    Scalar(String),
+    /// A character type (`char`, `signed char`, `unsigned char`).
+    Char,
+    /// A type that is read and has no pointee class (`void`, `__builtin_va_list`).
+    Void,
     Unread,
 }
 
@@ -99,7 +211,9 @@ impl Shape {
     fn pointed(&self) -> Option<PointedRecord> {
         match (&self.base, self.levels.as_slice()) {
             (Base::Record(key), [Level::Pointer]) => Some(PointedRecord::Record(key.clone())),
-            // The unread name may itself be the pointer, or the record.
+            (Base::Scalar(key), [Level::Pointer]) => Some(PointedRecord::Scalar(key.clone())),
+            (Base::Char, [Level::Pointer]) => Some(PointedRecord::Char),
+            // The unread name may itself be the pointer, or the pointee.
             (Base::Unread, [] | [Level::Pointer]) => Some(PointedRecord::Unread),
             _ => None,
         }
@@ -353,6 +467,7 @@ impl RecordTypes {
     /// The shape a declaration's specifiers name and the index past them.
     fn specifiers(&self, texts: &[&str], origin: usize) -> Option<(Shape, usize)> {
         let mut shape: Option<Shape> = None;
+        let mut plain_words: Vec<&str> = Vec::new();
         let mut at = 0usize;
         loop {
             at = past_neutral(texts, at)?;
@@ -381,28 +496,36 @@ impl RecordTypes {
                     tag?;
                 }
                 shape = base(if text == "enum" {
-                    Base::Plain
+                    Base::Scalar(key)
                 } else {
                     Base::Record(key)
                 });
                 at = next;
             } else if PLAIN.contains(&text) {
-                shape = base(Base::Plain);
+                plain_words.push(text);
                 at += 1;
             } else if TYPEOF.contains(&text) || matches!(text, "_Atomic" | "_BitInt") {
-                shape = base(if text == "_BitInt" {
-                    Base::Plain
-                } else {
-                    Base::Unread
-                });
+                shape = base(Base::Unread);
                 at = past_group(texts, at + 1)?;
-            } else if is_word(text) && shape.is_none() {
+            } else if is_word(text) && shape.is_none() && plain_words.is_empty() {
                 // A name no typedef of the unit declares is not read either.
                 shape = Some(self.typedefs.get(text).cloned().unwrap_or(Shape::UNREAD));
                 at += 1;
             } else {
                 break;
             }
+        }
+        if !plain_words.is_empty() {
+            let plain_base = match classify_plain_words(&plain_words) {
+                Some(PlainKind::Scalar(key)) => Base::Scalar(key.to_owned()),
+                Some(PlainKind::Char) => Base::Char,
+                Some(PlainKind::Void) => Base::Void,
+                Some(PlainKind::Unread) | None => Base::Unread,
+            };
+            shape = Some(Shape {
+                levels: Vec::new(),
+                base: plain_base,
+            });
         }
         shape.map(|shape| (shape, at))
     }
@@ -522,12 +645,16 @@ pub(crate) fn vector_class(outer: &str, base: &str) -> String {
     };
     let base = match base {
         "one" => Base::Record("one".to_owned()),
-        "plain" => Base::Plain,
+        "scalar" => Base::Scalar("int".to_owned()),
+        "char" => Base::Char,
+        "void" => Base::Void,
         "unread" => Base::Unread,
         other => panic!("unknown base `{other}`"),
     };
     match (Shape { levels, base }).pointed() {
         Some(PointedRecord::Record(_)) => "record",
+        Some(PointedRecord::Scalar(_)) => "scalar",
+        Some(PointedRecord::Char) => "char",
         Some(PointedRecord::Unread) => "unread",
         None => "none",
     }
@@ -598,8 +725,25 @@ mod tests {
             ("S x ( int )", Parameter, vec![]),
             ("F x", Local, vec![]),
             ("G * x", Local, vec![]),
-            ("I * x", Local, vec![]),
-            ("enum e * x", Local, vec![]),
+            ("I * x", Local, vec![PointedRecord::Scalar("int".to_owned())]),
+            (
+                "enum e * x",
+                Local,
+                vec![PointedRecord::Scalar("enum e".to_owned())],
+            ),
+            ("char * x", Local, vec![PointedRecord::Char]),
+            ("unsigned char * x", Local, vec![PointedRecord::Char]),
+            ("signed char * x", Local, vec![PointedRecord::Char]),
+            (
+                "unsigned int * x",
+                Local,
+                vec![PointedRecord::Scalar("int".to_owned())],
+            ),
+            (
+                "const double * x",
+                Local,
+                vec![PointedRecord::Scalar("double".to_owned())],
+            ),
             ("void * x", Local, vec![]),
             ("unsigned long x", Local, vec![]),
             // Not read: related to every record pointer.

@@ -2740,7 +2740,7 @@ fn typed_operand_expression(
             if let Some(access) = typed_access(texts, index, model, types) {
                 accesses += 1;
                 if let Some(base) = access.base {
-                    plan.add_base(base, access.record);
+                    plan.add_base(base, true);
                 }
                 index = access.end;
                 expect_operand = false;
@@ -2829,7 +2829,7 @@ fn single_typed_access(
         return None;
     }
     if let Some(base) = access.base {
-        plan.add_base(base, access.record);
+        plan.add_base(base, true);
     }
     plan.writes_through_pointer = access.through_pointer();
     Some(())

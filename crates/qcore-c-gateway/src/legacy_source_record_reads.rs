@@ -214,8 +214,8 @@ fn is_left_by_return(block: &Value) -> bool {
 }
 
 /// Whether no expression of `definition` has a type that may point to a
-/// record: each pointer or array is one of `void` or a builtin type. For a
-/// definition read without the declarations of its unit.
+/// classed object (a record or scalar): each pointer is `void *` or a function
+/// pointer. For a definition read without the declarations of its unit.
 fn points_to_no_record(definition: &Value) -> bool {
     let plain = |text: &str| {
         !text.contains(['*', '[', '('])
@@ -226,24 +226,7 @@ fn points_to_no_record(definition: &Value) -> bool {
                     .filter(|word| {
                         !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit())
                     })
-                    .all(|word| {
-                        matches!(
-                            word,
-                            "void"
-                                | "char"
-                                | "short"
-                                | "int"
-                                | "long"
-                                | "signed"
-                                | "unsigned"
-                                | "float"
-                                | "double"
-                                | "_Bool"
-                                | "const"
-                                | "volatile"
-                                | "restrict"
-                        )
-                    }))
+                    .all(|word| matches!(word, "void" | "const" | "volatile" | "restrict")))
     };
     let named_function = kind(definition) == "DeclRefExpr"
         && definition["referencedDecl"]["kind"].as_str() == Some("FunctionDecl");
@@ -913,9 +896,9 @@ fn mentioned(node: &Value, names: &mut BTreeSet<String>) {
     }
 }
 
-/// Whether two types may point to one record (`QCore.MayAlias.related`).
+/// Whether two types may point to one object (`QCore.MayAlias.related`).
 fn may_be_one(one: &ClangPointee, other: &ClangPointee) -> bool {
-    one == other || *one == ClangPointee::Unread || *other == ClangPointee::Unread
+    one.related(other)
 }
 
 fn is_released(mode: Option<&ResourceParameterMode>) -> bool {
