@@ -365,12 +365,16 @@ impl BaseRefinementType {
 /// Canonical alias for the fundamental refinement base type [`BaseRefinementType`].
 pub type RefinementBase = BaseRefinementType;
 
-/// Kind tag identifying a derived Quirin refinement type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// Kind tag identifying a derived Quirin refinement type across both
+/// numeric/concurrency analyses and custody/type-system properties.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QuirinRefinementKind {
     ArrayIndex,
     ValueOverflow,
     EventConcurrency,
+    Custody,
+    Nullability,
+    ViewQualifier,
 }
 
 /// Trait implemented by derived refinement types built over [`RefinementBase`]

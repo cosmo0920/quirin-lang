@@ -856,6 +856,7 @@ import QCore.UsageDemand
 import QCore.UserContractBodyReplay
 import QCore.UserContractWitnessReplay
 import QCore.ValueConnectives
+import QCore.RefinementSystem
 import QCore.ValueRefinement
 import QCore.VariadicConditions
 import QCore.VariadicNested

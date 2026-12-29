@@ -89,6 +89,7 @@ pub mod parallel_race;
 pub mod prelude;
 // Card CG29-EXECUTION-COVERAGE-AND-RECLAMATION (gateway rule 11z).
 pub mod reclamation;
+pub mod refinement_system;
 // Card CELL-GUARD-RESULT-RANGE-CHECKED (C09.4, G05j, gateway rule 38e).
 pub mod research_closure;
 pub mod resource_calls;
