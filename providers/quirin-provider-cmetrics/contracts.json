@@ -32,7 +32,7 @@
     "contracts/cmetrics/cmt_untyped.qv": "f911cabc863dc87f5247ac79549f0a7326efbf4c06e7e9254c764fca2875564e",
     "contracts/cmetrics/context_lifetime.qv": "b12da4f4484f395c5a83909cab23b8ec44b81ebad45c698d2b91509c02f3b201",
     "contracts/cmetrics/counter_reset.qv": "20896b29b8902e821f78a450630eee2303f601e74b5745a05b0499bc9403f8ee",
-    "contracts/cmetrics/logging.qv": "726db038a1527d4abbe0bf6e050b32206431a87aa7d962f08081bfc2652a0864",
+    "contracts/cmetrics/logging.qv": "5297eb812bfcab4138b7471f899e2080a75c8249b973d0c5e06cb846549472ac",
     "contracts/cmetrics/map_lifetime.qv": "15ebd943190b19cf144c52929756af16d60fc2652feab1e1342a991e0cff29ba",
     "contracts/cmetrics/metric_setters.qv": "6957f78598b3db2bc78b42f5867c850d9aff7b8979900b4cd2e757f0f3d6e57e",
     "contracts/cmetrics/metric_values.qv": "fcdabbff6844f640c09d1a4cbb823e8de8edae976ac83afa25335bcae38f3822",

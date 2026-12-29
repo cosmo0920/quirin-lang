@@ -2208,6 +2208,39 @@
       ]
     },
     {
+      "function": "cmt_errno_print",
+      "module": "cmetrics/logging.qv",
+      "contract_sha256": "98e137906beefc1364d22bc9dc5ec06439f927cf6f04b1d3ab138d9a0bf75d51",
+      "pinned_at": "2026-12-29T18:58:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_log.h",
+              "kind": "declaration",
+              "declaration_sha256": "7a7489e62775d06cb0d39e4d1a17f58a88042ab20a5b012a7d29ee3dad38229c"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_log.c",
+              "kind": "definition",
+              "declaration_sha256": "7a7489e62775d06cb0d39e4d1a17f58a88042ab20a5b012a7d29ee3dad38229c",
+              "body_sha256": "4c8b0375f4aea5981b5dd9c1b0347f26ce51867c583d793ecd5a223ec094b46c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_exp_histogram_create",
       "module": "cmetrics/cmt_exp_histogram.qv",
       "contract_sha256": "97d376dccf89399d3586f50e3a1ae1933c21375818746ef25fb7d1151fff3689",

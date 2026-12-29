@@ -382,6 +382,7 @@
     },
     {
       "functions": [
+        "cmt_errno_print",
         "cmt_log_print"
       ],
       "module": "cmetrics/logging.qv",
@@ -1453,6 +1454,18 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_errno_print",
+      "module": "cmetrics/logging.qv",
+      "parameters": [
+        "i32",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

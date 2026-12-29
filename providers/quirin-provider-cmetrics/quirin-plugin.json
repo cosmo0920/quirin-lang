@@ -383,6 +383,7 @@
     },
     {
       "functions": [
+        "cmt_errno_print",
         "cmt_log_print"
       ],
       "module": "cmetrics/logging.qv",
