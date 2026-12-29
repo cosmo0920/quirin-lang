@@ -17,7 +17,10 @@ use LivenessFact as F;
 
 fn lent_and_joined() -> Vec<F> {
     vec![
-        F::Create { generation: 1 },
+        F::Create {
+            task: 0,
+            generation: 1,
+        },
         F::Spawn { child: 1 },
         F::Lend {
             borrower: 1,
@@ -65,7 +68,10 @@ fn an_identity_the_checker_cannot_name_is_refused_not_truncated() {
     let wide = (1u64 << 32) + 1;
     assert_eq!(
         check_facts(&[
-            F::Create { generation: wide },
+            F::Create {
+                task: 0,
+                generation: wide
+            },
             F::Destroy {
                 task: 0,
                 generation: wide
@@ -74,7 +80,10 @@ fn an_identity_the_checker_cannot_name_is_refused_not_truncated() {
         Err(LivenessRefusal::IdentityOutOfRange)
     );
     // More holders than read shares: no share is left to be positive.
-    let mut crowded = vec![F::Create { generation: 1 }];
+    let mut crowded = vec![F::Create {
+        task: 0,
+        generation: 1,
+    }];
     for child in 1..=u64::from(FULL_ACCESS) {
         crowded.push(F::Spawn { child });
         crowded.push(F::Lend {
@@ -97,11 +106,6 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
     };
     for outside in [
         ObservedEvent::JoinFailed { child: 1 },
-        ObservedEvent::Allocated {
-            task: 1,
-            buffer: 2,
-            payload: 7,
-        },
         ObservedEvent::Completed {
             task: 0,
             outcome: ObservedOutcome::Buffer(1),
@@ -136,7 +140,10 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
             },
         ]),
         Ok(vec![
-            F::Create { generation: 1 },
+            F::Create {
+                task: 0,
+                generation: 1
+            },
             F::Write {
                 task: 0,
                 generation: 1
@@ -227,7 +234,10 @@ fn a_phase_has_an_identity_of_its_own() {
         },
     );
     facts.extend([
-        F::Create { generation: 2 },
+        F::Create {
+            task: 0,
+            generation: 2,
+        },
         F::Destroy {
             task: 0,
             generation: 2,
@@ -241,7 +251,10 @@ fn a_phase_has_an_identity_of_its_own() {
 
     let last = u64::from(u32::MAX);
     facts.extend([
-        F::Create { generation: last },
+        F::Create {
+            task: 0,
+            generation: last,
+        },
         F::Destroy {
             task: 0,
             generation: last,
@@ -279,7 +292,10 @@ fn a_borrower_created_before_the_write_is_refused() {
 
 fn moved_and_returned() -> Vec<F> {
     vec![
-        F::Create { generation: 1 },
+        F::Create {
+            task: 0,
+            generation: 1,
+        },
         F::Spawn { child: 1 },
         F::Move {
             child: 1,
@@ -353,7 +369,13 @@ fn a_transfer_without_its_edge_is_refused() {
     for (at, resource, event) in [(2, 3, 3), (5, 3, 4)] {
         let mut facts = moved_and_returned();
         facts.insert(at, read);
-        facts.insert(0, F::Create { generation: 2 });
+        facts.insert(
+            0,
+            F::Create {
+                task: 0,
+                generation: 2,
+            },
+        );
         facts.push(F::Destroy {
             task: 0,
             generation: 2,
@@ -401,6 +423,19 @@ fn an_observed_move_is_derived_from_what_only_an_owner_does() {
         (vec![spawned.clone(), dropped.clone(), returned], true),
         (vec![spawned.clone(), written], false),
         (vec![spawned.clone(), loaned, dropped.clone()], false),
+        // What the child created itself was not moved into it.
+        (
+            vec![
+                spawned.clone(),
+                ObservedEvent::Allocated {
+                    task: 1,
+                    buffer: 1,
+                    payload: 7,
+                },
+                dropped,
+            ],
+            false,
+        ),
         (vec![spawned], false),
     ] {
         let facts = facts_of_trace(&events).unwrap();
@@ -411,4 +446,111 @@ fn an_observed_move_is_derived_from_what_only_an_owner_does() {
             usize::from(expected)
         );
     }
+}
+
+/// The identity a run gives the first Buffer of task 1.
+const FIRST_OF_1: u64 = (1 << 32) + 1;
+
+fn created_by_a_worker() -> Vec<F> {
+    let generation = FIRST_OF_1;
+    vec![
+        F::Create {
+            task: 0,
+            generation: 1,
+        },
+        F::Spawn { child: 1 },
+        F::Create {
+            task: 1,
+            generation,
+        },
+        F::MoveBack {
+            child: 1,
+            generation,
+        },
+        F::Join { child: 1 },
+        F::Destroy {
+            task: 0,
+            generation,
+        },
+        F::Destroy {
+            task: 0,
+            generation: 1,
+        },
+    ]
+}
+
+/// A worker's generation starts in the worker's custody, in a phase only the
+/// worker holds. Its identity is too wide for the checker, so the phase has a
+/// number no other generation has, and the creation is the worker's write.
+#[test]
+fn a_workers_own_generation_starts_in_a_phase_of_the_worker() {
+    let facts = created_by_a_worker();
+    let program = lower_facts(&facts).unwrap();
+    assert_eq!(program.initial_custody, BTreeMap::from([(1, 0), (2, 1)]));
+    assert_eq!(
+        program
+            .permissions
+            .iter()
+            .map(|held| (held.footprint.resource, held.task, held.share))
+            .collect::<Vec<_>>(),
+        [(1, 0, FULL_ACCESS), (2, 1, FULL_ACCESS)]
+    );
+    assert!(matches!(
+        program.events[1],
+        ConcurrentEvent::Access {
+            task: 1,
+            footprint: AccessFootprint { resource: 2, .. },
+            kind: AccessKind::Write,
+            ..
+        }
+    ));
+    assert_eq!(
+        authority_phases(&facts).unwrap(),
+        BTreeMap::from([(1, 1), (2, FIRST_OF_1)])
+    );
+    assert_eq!(check_facts(&facts).unwrap().destroyed_resources, [1, 2]);
+    // Left alive, it is named by its own identity.
+    let mut kept = facts;
+    kept.remove(5);
+    assert_eq!(
+        check_facts(&kept),
+        Err(LivenessRefusal::UndestroyedGeneration(FIRST_OF_1))
+    );
+}
+
+/// The root knows the worker's identity and uses it anyway: before the return
+/// it has no share, and after a join without a return it has none either.
+#[test]
+fn the_root_has_no_authority_over_a_workers_generation_before_its_return() {
+    let read = F::Access {
+        task: 0,
+        generation: FIRST_OF_1,
+    };
+    for (at, returned, event) in [(3, true, 2), (5, false, 3)] {
+        let mut facts = created_by_a_worker();
+        facts.insert(at, read);
+        if !returned {
+            facts.remove(3);
+        }
+        let Err(LivenessRefusal::Concurrency(found)) = check_facts(&facts) else {
+            panic!("{at}");
+        };
+        assert!(
+            found.contains(&ConcurrencyDiagnostic::UnauthorizedAccess { event, task: 0 }),
+            "{found:?}"
+        );
+    }
+    let mut early = created_by_a_worker();
+    early.insert(2, read);
+    assert_eq!(
+        check_facts(&early),
+        Err(LivenessRefusal::UncreatedGeneration(FIRST_OF_1))
+    );
+}
+
+#[test]
+fn a_task_counts_its_own_buffers() {
+    assert_eq!(buffer_identity(1, 1), Some(FIRST_OF_1));
+    assert_eq!(buffer_identity(2, 1), Some((2 << 32) + 1));
+    assert_eq!(buffer_identity(1 << 32, 1), None);
 }

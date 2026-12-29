@@ -40,8 +40,8 @@
 //!   refused ([`LivenessRefusal::ReusedGeneration`]). An address is never an
 //!   identity here; one address may carry many generations.
 //! * **Initial authority** is derived from the lends: every generation is the
-//!   creator's, and each task it is lent to holds one equal positive share,
-//!   which authorizes reads. How much authority may be outstanding at once is
+//!   creator's, that is the task that created it, and each task it is lent to
+//!   holds one equal positive share, which authorizes reads. How much authority may be outstanding at once is
 //!   still [`crate::scoped_tasks::ScopedTaskLedger`]'s decision, not this
 //!   one's.
 //! * **Write authority** is reconstructed (card `CONF-LIFETIME-SOURCE-SHAPES`).
@@ -63,6 +63,12 @@
 //!   is then refused by the checker itself. The `synchronized` flag is derived
 //!   and never assumed: a move is an edge only as part of the creation of its
 //!   worker, and the way back only as the worker's last act before its join.
+//! * **A worker's own generation** starts in a phase that is the worker's alone,
+//!   and only its return brings it to the root. Its identity is the worker's
+//!   number and the worker's own count, so the root cannot name it before the
+//!   join; if a run shows it doing so, the use has no creation or no authority.
+//!   A worker with an allocation has a path for each outcome, and the creator's
+//!   path continues on the edge that outcome takes.
 //! * That the facts are what the source and the emitted C mean stays a
 //!   correspondence maintained by tests, not a refinement theorem.
 //!
@@ -85,8 +91,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// other than `Create` is a use of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LivenessFact {
-    /// The creator (always the root task) starts a new generation.
-    Create { generation: ResourceId },
+    /// `task`, the root or a worker, starts a new generation and sets its
+    /// payload. It is the generation's first custodian.
+    Create {
+        task: TaskId,
+        generation: ResourceId,
+    },
     /// `task`, the custodian, replaces the payload.
     Write {
         task: TaskId,
@@ -134,12 +144,12 @@ impl LivenessFact {
     /// The task whose program order this fact belongs to.
     pub fn actor(self) -> TaskId {
         match self {
-            Self::Access { task, .. } | Self::Write { task, .. } | Self::Destroy { task, .. } => {
-                task
-            }
+            Self::Create { task, .. }
+            | Self::Access { task, .. }
+            | Self::Write { task, .. }
+            | Self::Destroy { task, .. } => task,
             Self::MoveBack { child, .. } => child,
-            Self::Create { .. }
-            | Self::Spawn { .. }
+            Self::Spawn { .. }
             | Self::Move { .. }
             | Self::Lend { .. }
             | Self::Join { .. }
@@ -217,11 +227,14 @@ fn check_windows(facts: &[LivenessFact]) -> Result<(), LivenessRefusal> {
             return Err(LivenessRefusal::UncreatedGeneration(generation));
         }
         let in_window = match *fact {
-            LivenessFact::Create { generation } => {
+            LivenessFact::Create { task, generation } => {
                 if !created.insert(generation) {
                     return Err(LivenessRefusal::ReusedGeneration(generation));
                 }
                 unordered.extend(spawned.iter().map(|&task| (generation, task)));
+                if task != ROOT_TASK {
+                    acted.insert(task);
+                }
                 true
             }
             LivenessFact::Write { task, generation } => {
@@ -286,11 +299,15 @@ fn check_windows(facts: &[LivenessFact]) -> Result<(), LivenessRefusal> {
 struct Phases {
     /// Phase to the generation it belongs to.
     generation_of: BTreeMap<u32, ResourceId>,
+    /// The task that has custody of a phase from its beginning: the root, or
+    /// the worker that created the generation.
+    opened_by: BTreeMap<u32, u32>,
     holders: BTreeMap<u32, BTreeSet<u32>>,
     current: BTreeMap<ResourceId, Phase>,
     /// The phase each borrower was lent. Its reads stay in that phase.
     lent: BTreeMap<(TaskId, ResourceId), u32>,
-    /// The last identity given to a phase after a generation's first.
+    /// The last identity given to a phase. A generation the root created lends
+    /// its own number to its first phase, and no other phase takes it.
     last: u32,
 }
 
@@ -304,7 +321,15 @@ struct Phase {
 }
 
 impl Phases {
-    fn open(&mut self, id: u32, generation: ResourceId) -> Phase {
+    fn fresh(&mut self) -> Result<u32, LivenessRefusal> {
+        self.last = self
+            .last
+            .checked_add(1)
+            .ok_or(LivenessRefusal::IdentityOutOfRange)?;
+        Ok(self.last)
+    }
+
+    fn open(&mut self, id: u32, generation: ResourceId, task: u32) -> Phase {
         let phase = Phase {
             id,
             written: false,
@@ -312,8 +337,8 @@ impl Phases {
             returned: false,
         };
         self.generation_of.insert(id, generation);
-        // The root task is 0 in both vocabularies.
-        self.holders.insert(id, BTreeSet::from([0]));
+        self.opened_by.insert(id, task);
+        self.holders.insert(id, BTreeSet::from([task]));
         self.current.insert(generation, phase);
         phase
     }
@@ -335,11 +360,9 @@ impl Phases {
             task: 0,
             resource: self.current(generation)?.id,
         });
-        self.last = self
-            .last
-            .checked_add(1)
-            .ok_or(LivenessRefusal::IdentityOutOfRange)?;
-        Ok(self.open(self.last, generation))
+        let id = self.fresh()?;
+        // The root task is 0 in both vocabularies.
+        Ok(self.open(id, generation, 0))
     }
 
     /// The phase the root uses `generation` in. A worker's phase does not
@@ -373,7 +396,11 @@ fn lower(facts: &[LivenessFact]) -> Result<(ConcurrentProgram, Phases), Liveness
     check_windows(facts)?;
     let mut phases = Phases::default();
     for fact in facts {
-        if let LivenessFact::Create { generation } = *fact {
+        if let LivenessFact::Create {
+            task: ROOT_TASK,
+            generation,
+        } = *fact
+        {
             phases.last = phases.last.max(narrow(generation)?);
         }
     }
@@ -396,8 +423,20 @@ fn lower(facts: &[LivenessFact]) -> Result<(ConcurrentProgram, Phases), Liveness
             _ => None,
         };
         match *fact {
-            LivenessFact::Create { generation } => {
-                phases.open(narrow(generation)?, generation);
+            LivenessFact::Create {
+                task: ROOT_TASK,
+                generation,
+            } => {
+                phases.open(narrow(generation)?, generation, 0);
+            }
+            // The first phase is the worker's alone, so the root is refused
+            // until it is handed back. The payload it sets is a write, and the
+            // checker takes one from a running task only.
+            LivenessFact::Create { task, generation } => {
+                let task = narrow(task)?;
+                let id = phases.fresh()?;
+                phases.open(id, generation, task);
+                events.push(access(task, id, AccessKind::Write));
             }
             LivenessFact::Write { task, generation } if task != ROOT_TASK => {
                 let phase = phases.for_worker(task, generation)?;
@@ -484,7 +523,9 @@ fn lower(facts: &[LivenessFact]) -> Result<(ConcurrentProgram, Phases), Liveness
         if share == 0 {
             return Err(LivenessRefusal::IdentityOutOfRange);
         }
-        program.initial_custody.insert(resource, 0);
+        program
+            .initial_custody
+            .insert(resource, phases.opened_by[&resource]);
         program
             .permissions
             .extend(tasks.iter().map(|&task| AccessPermission {
@@ -502,9 +543,11 @@ pub fn lower_facts(facts: &[LivenessFact]) -> Result<ConcurrentProgram, Liveness
 }
 
 /// The generation each checker resource of the lowered program is a phase of.
-/// A generation's first phase carries the generation's own number, and one
-/// that is never written or moved has no other. A certificate's `destroyed_resources`
-/// are these phases: all but a generation's last ended without ending it.
+/// The first phase of a generation the root created carries the generation's
+/// own number, and one that is never written or moved has no other. One a
+/// worker created is numbered past those, its own number being too wide. A
+/// certificate's `destroyed_resources` are these phases: all but a generation's
+/// last ended without ending it.
 pub fn authority_phases(
     facts: &[LivenessFact],
 ) -> Result<BTreeMap<u32, ResourceId>, LivenessRefusal> {
@@ -534,8 +577,8 @@ pub enum ShapeBoundary {
     NoGeneration,
     /// The entry function uses a form outside the shape.
     Entry(&'static str),
-    /// A spawned worker is not a single block of reads, and of writes and
-    /// drops of what was moved into it.
+    /// A spawned worker does more than allocate Buffers, read, and write and
+    /// drop what it owns.
     Worker(FunctionId),
     /// More paths or steps than the enumeration bound.
     Budget,
@@ -552,6 +595,11 @@ pub const MAX_PATH_FACTS: usize = 1024;
 pub enum PathChoice {
     Allocation(bool),
     Creation(bool),
+    /// One of a worker's own allocations, in the worker's program order.
+    WorkerAllocation {
+        task: TaskId,
+        succeeded: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -628,25 +676,55 @@ pub fn check_module(module: &TaskModule) -> Result<GenerationLiveness, Box<Refus
     }))
 }
 
-/// What a worker inside the shape does with its Buffer parameters, each named
-/// by its position.
-struct WorkerShape {
-    uses: Vec<(WorkerUse, usize)>,
-    /// The parameter it returns, if its result is a Buffer.
-    returns: Option<usize>,
+/// A Buffer a worker holds, as the worker's own code can name it.
+#[derive(Clone, Copy)]
+enum WorkerBuffer {
+    /// A parameter, by its position.
+    Given(usize),
+    /// What its n-th successful allocation created, from 1.
+    Made(u64),
 }
 
 #[derive(Clone, Copy)]
 enum WorkerUse {
+    Create,
     Read,
     Write,
     Drop,
 }
 
-/// A worker inside the shape: scalar parameters, `i32` read loans and owned
-/// `i32` Buffers, no errors, one block that reads, writes and drops its
-/// parameters and returns a scalar or an owned one.
-fn worker_shape(function: &TaskFunction) -> Option<WorkerShape> {
+/// How a worker ends, with the Buffer it returns.
+#[derive(Clone, Copy)]
+enum WorkerEnd<T> {
+    Value(Option<T>),
+    Error,
+}
+
+/// One path of a worker inside the shape.
+#[derive(Clone)]
+struct WorkerPath {
+    block: BlockId,
+    visited: BTreeSet<BlockId>,
+    /// Whether each allocation succeeded.
+    allocations: Vec<bool>,
+    made: u64,
+    buffers: BTreeMap<SlotId, WorkerBuffer>,
+    /// The slots known to hold an `i32`, which is what makes an allocated
+    /// Buffer an `i32` one.
+    integers: BTreeSet<SlotId>,
+    uses: Vec<(WorkerUse, WorkerBuffer)>,
+}
+
+/// Every path of a worker inside the shape: scalar parameters, `i32` read loans
+/// and owned `i32` Buffers; blocks without a cycle that allocate `i32` Buffers,
+/// read, write and drop them and the parameters, and return a scalar or an
+/// owned one, or raise an error that carries nothing. The first path is the one
+/// on which every allocation succeeds.
+fn worker_paths(
+    id: FunctionId,
+    function: &TaskFunction,
+) -> Result<Vec<(WorkerPath, WorkerEnd<WorkerBuffer>)>, ShapeBoundary> {
+    let outside = ShapeBoundary::Worker(id);
     let scalar = |ty: &ScalarType| {
         matches!(
             ty,
@@ -655,52 +733,129 @@ fn worker_shape(function: &TaskFunction) -> Option<WorkerShape> {
     };
     let owned = |ty: &ScalarType| *ty == ScalarType::OWNED_BUFFER;
     let held = |ty: &ScalarType| owned(ty) || *ty == ScalarType::READ_LOAN;
-    if !function.errors.is_empty()
-        || function.blocks.len() != 1
-        || !(scalar(&function.result) || owned(&function.result))
+    if !(scalar(&function.result) || owned(&function.result))
         || !function
             .parameters
             .iter()
             .all(|(_, ty)| scalar(ty) || held(ty))
     {
-        return None;
+        return Err(outside);
     }
-    let buffer = |slot: SlotId| {
-        function
-            .parameters
-            .iter()
-            .position(|(name, ty)| *name == slot && held(ty))
-    };
-    let block = function.blocks.get(&function.entry)?;
-    let mut uses = Vec::new();
-    for instruction in &block.instructions {
-        uses.push(match &instruction.kind {
-            TaskInstructionKind::ReadBuffer { buffer: slot, .. } => {
-                (WorkerUse::Read, buffer(*slot)?)
+    let parameters = function.parameters.iter().enumerate();
+    let mut finished = Vec::new();
+    let mut pending = vec![WorkerPath {
+        block: function.entry,
+        visited: BTreeSet::new(),
+        allocations: Vec::new(),
+        made: 0,
+        buffers: parameters
+            .clone()
+            .filter(|(_, (_, ty))| held(ty))
+            .map(|(position, (slot, _))| (*slot, WorkerBuffer::Given(position)))
+            .collect(),
+        integers: parameters
+            .filter(|(_, (_, ty))| *ty == ScalarType::I32)
+            .map(|(_, (slot, _))| *slot)
+            .collect(),
+        uses: Vec::new(),
+    }];
+    while let Some(mut path) = pending.pop() {
+        if finished.len() + pending.len() >= MAX_PATHS || path.uses.len() > MAX_PATH_FACTS {
+            return Err(ShapeBoundary::Budget);
+        }
+        let block = function.blocks.get(&path.block).ok_or(outside.clone())?;
+        if !path.visited.insert(path.block) {
+            return Err(outside);
+        }
+        for instruction in &block.instructions {
+            path.step(&instruction.kind).ok_or(outside.clone())?;
+        }
+        let buffers = |slot: SlotId| path.buffers.get(&slot).copied();
+        match &block.terminator.kind {
+            TaskTerminatorKind::Goto { target } => {
+                path.block = *target;
+                pending.push(path);
             }
-            TaskInstructionKind::WriteBuffer {
-                buffer: slot,
-                value,
-            } if copies_scalar(value, &buffer) => (WorkerUse::Write, buffer(*slot)?),
-            TaskInstructionKind::DropBuffer { buffer: slot } => (WorkerUse::Drop, buffer(*slot)?),
-            TaskInstructionKind::BindScalar { value, .. } if copies_scalar(value, &buffer) => {
-                continue;
+            TaskTerminatorKind::TryAllocateBuffer {
+                initial,
+                value_slot,
+                success,
+                allocation_error,
+            } if path.is_integer(initial) => {
+                let mut failed = path.clone();
+                failed.block = *allocation_error;
+                failed.allocations.push(false);
+                path.block = *success;
+                path.allocations.push(true);
+                path.made += 1;
+                let made = WorkerBuffer::Made(path.made);
+                path.uses.push((WorkerUse::Create, made));
+                if path.buffers.insert(*value_slot, made).is_some() {
+                    return Err(outside);
+                }
+                pending.extend([failed, path]);
+            }
+            TaskTerminatorKind::Return {
+                value: ScalarOperand::Move(slot),
+            } if owned(&function.result) => {
+                let returned = buffers(*slot).ok_or(outside.clone())?;
+                finished.push((path, WorkerEnd::Value(Some(returned))));
+            }
+            TaskTerminatorKind::Return { value }
+                if scalar(&function.result) && copies_scalar(value, &buffers) =>
+            {
+                finished.push((path, WorkerEnd::Value(None)));
+            }
+            TaskTerminatorKind::Raise { payload: None, .. } => {
+                finished.push((path, WorkerEnd::Error));
+            }
+            _ => return Err(outside),
+        }
+    }
+    Ok(finished)
+}
+
+impl WorkerPath {
+    fn is_integer(&self, value: &ScalarOperand) -> bool {
+        match value {
+            ScalarOperand::I32(_) => true,
+            ScalarOperand::Slot(slot) => self.integers.contains(slot),
+            _ => false,
+        }
+    }
+
+    /// One instruction, or `None` if it is outside the shape.
+    fn step(&mut self, instruction: &TaskInstructionKind) -> Option<()> {
+        let buffers = |slot: SlotId| self.buffers.get(&slot).copied();
+        self.uses.push(match instruction {
+            TaskInstructionKind::ReadBuffer { buffer, value_slot } => {
+                self.integers.insert(*value_slot);
+                (WorkerUse::Read, buffers(*buffer)?)
+            }
+            TaskInstructionKind::WriteBuffer { buffer, value }
+                if copies_scalar(value, &buffers) =>
+            {
+                (WorkerUse::Write, buffers(*buffer)?)
+            }
+            TaskInstructionKind::DropBuffer { buffer } => (WorkerUse::Drop, buffers(*buffer)?),
+            TaskInstructionKind::BindScalar { slot, value } if copies_scalar(value, &buffers) => {
+                if self.is_integer(value) {
+                    self.integers.insert(*slot);
+                }
+                return Some(());
             }
             _ => return None,
         });
+        Some(())
     }
-    let returns = match &block.terminator.kind {
-        TaskTerminatorKind::Return {
-            value: ScalarOperand::Move(slot),
-        } if owned(&function.result) => Some(buffer(*slot)?),
-        TaskTerminatorKind::Return { value }
-            if scalar(&function.result) && copies_scalar(value, &buffer) =>
-        {
-            None
-        }
-        _ => return None,
-    };
-    Some(WorkerShape { uses, returns })
+}
+
+/// The identity of `task`'s n-th Buffer, as the reference run and the emitted
+/// runtime give it: `task * 2^32 + n`. A worker counts its own, so its
+/// identities are apart from every other task's whatever the schedule, and the
+/// creator learns one only from the joined result.
+fn buffer_identity(task: TaskId, ordinal: u64) -> Option<ResourceId> {
+    task.checked_mul(1 << 32)?.checked_add(ordinal)
 }
 
 /// A scalar operand that does not name a Buffer binding.
@@ -719,7 +874,7 @@ struct Child {
     lent: Vec<ResourceId>,
     /// Its own facts, in its program order.
     facts: Vec<LivenessFact>,
-    returns: Option<ResourceId>,
+    end: WorkerEnd<ResourceId>,
 }
 
 #[derive(Clone)]
@@ -730,8 +885,8 @@ struct Walk {
     /// Slot to generation. An entry outlives its generation on purpose.
     buffers: BTreeMap<SlotId, ResourceId>,
     handles: BTreeMap<SlotId, Child>,
-    /// Join outcome slot to the generation it carries.
-    outcomes: BTreeMap<SlotId, ResourceId>,
+    /// Join outcome slot to how the child ended.
+    outcomes: BTreeMap<SlotId, WorkerEnd<ResourceId>>,
     next_generation: ResourceId,
     next_child: TaskId,
 }
@@ -745,7 +900,11 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
     if !entry.parameters.is_empty() {
         return Err(outside("entry parameter"));
     }
-    if !entry.blocks.values().any(|block| {
+    let blocks = module
+        .functions
+        .values()
+        .flat_map(|function| function.blocks.values());
+    if !blocks.into_iter().any(|block| {
         matches!(
             block.terminator.kind,
             TaskTerminatorKind::TryAllocateBuffer { .. }
@@ -804,7 +963,10 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                 walk.path.choices.push(PathChoice::Allocation(true));
                 let generation = walk.next_generation;
                 walk.next_generation += 1;
-                walk.path.facts.push(LivenessFact::Create { generation });
+                walk.path.facts.push(LivenessFact::Create {
+                    task: ROOT_TASK,
+                    generation,
+                });
                 if walk.buffers.insert(*value_slot, generation).is_some() {
                     return Err(outside("rebound buffer slot"));
                 }
@@ -818,11 +980,11 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                 spawn_error,
                 ..
             } => {
-                let shape = module
+                let function = module
                     .functions
                     .get(worker)
-                    .and_then(worker_shape)
                     .ok_or(ShapeBoundary::Worker(*worker))?;
+                let shape = worker_paths(*worker, function)?;
                 let mut captured = Vec::new();
                 let mut lent = Vec::new();
                 let mut moved = Vec::new();
@@ -847,24 +1009,14 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                 // The log does not order one creation's moves, so neither does
                 // a path.
                 moved.sort_unstable();
-                let generation = |position: usize| {
-                    captured
-                        .get(position)
-                        .copied()
-                        .flatten()
-                        .ok_or(ShapeBoundary::Worker(*worker))
-                };
                 let task = walk.next_child;
-                let mut facts = Vec::new();
-                for &(usage, position) in &shape.uses {
-                    let generation = generation(position)?;
-                    facts.push(match usage {
-                        WorkerUse::Read => LivenessFact::Access { task, generation },
-                        WorkerUse::Write => LivenessFact::Write { task, generation },
-                        WorkerUse::Drop => LivenessFact::Destroy { task, generation },
-                    });
-                }
-                let returns = shape.returns.map(generation).transpose()?;
+                let generation = |buffer: WorkerBuffer| {
+                    match buffer {
+                        WorkerBuffer::Given(position) => captured.get(position).copied().flatten(),
+                        WorkerBuffer::Made(ordinal) => buffer_identity(task, ordinal),
+                    }
+                    .ok_or(ShapeBoundary::Worker(*worker))
+                };
                 // A failed creation hands nothing over: the slots stay bound,
                 // and the creator still holds every generation.
                 let mut failed = walk.clone();
@@ -886,19 +1038,77 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                         borrower: task,
                         generation,
                     }));
-                let child = Child {
-                    task,
-                    lent,
-                    facts,
-                    returns,
-                };
-                if walk.handles.insert(*handle_slot, child).is_some() {
+                if walk.handles.contains_key(handle_slot) {
                     return Err(outside("rebound handle slot"));
                 }
-                pending.extend([failed, walk]);
+                pending.push(failed);
+                // One path per path of the worker, taken last first, so that
+                // the one without a failure is walked first.
+                for (path, end) in shape.into_iter().rev() {
+                    let mut facts = Vec::new();
+                    for &(usage, buffer) in &path.uses {
+                        let generation = generation(buffer)?;
+                        facts.push(match usage {
+                            WorkerUse::Create => LivenessFact::Create { task, generation },
+                            WorkerUse::Read => LivenessFact::Access { task, generation },
+                            WorkerUse::Write => LivenessFact::Write { task, generation },
+                            WorkerUse::Drop => LivenessFact::Destroy { task, generation },
+                        });
+                    }
+                    let end = match end {
+                        WorkerEnd::Value(returned) => {
+                            WorkerEnd::Value(returned.map(generation).transpose()?)
+                        }
+                        WorkerEnd::Error => WorkerEnd::Error,
+                    };
+                    let mut taken = walk.clone();
+                    taken.path.choices.extend(
+                        path.allocations
+                            .iter()
+                            .map(|&succeeded| PathChoice::WorkerAllocation { task, succeeded }),
+                    );
+                    let child = Child {
+                        task,
+                        lent: lent.clone(),
+                        facts,
+                        end,
+                    };
+                    taken.handles.insert(*handle_slot, child);
+                    pending.push(taken);
+                }
+            }
+            // Which edge is taken follows from the child's own path.
+            TaskTerminatorKind::TryOutcome {
+                result_slot,
+                value_slot,
+                success,
+                error,
+                ..
+            } => {
+                walk.block = match walk.outcomes.get(result_slot).copied() {
+                    Some(WorkerEnd::Value(returned)) => {
+                        if let Some(generation) = returned
+                            && walk.buffers.insert(*value_slot, generation).is_some()
+                        {
+                            return Err(outside("rebound buffer slot"));
+                        }
+                        *success
+                    }
+                    Some(WorkerEnd::Error) => *error,
+                    None => return Err(outside("unbound outcome slot")),
+                };
+                pending.push(walk);
             }
             _ => return Err(outside("terminator")),
         }
+    }
+    // A function that allocates and never runs creates nothing.
+    if !finished
+        .iter()
+        .flat_map(|path| &path.facts)
+        .any(|fact| matches!(fact, LivenessFact::Create { .. }))
+    {
+        return Err(ShapeBoundary::NoGeneration);
     }
     Ok(finished)
 }
@@ -948,7 +1158,7 @@ impl Walk {
                     .ok_or(outside("unbound handle slot"))?;
                 let task = child.task;
                 self.path.facts.extend(child.facts);
-                if let Some(generation) = child.returns {
+                if let WorkerEnd::Value(Some(generation)) = child.end {
                     // It comes back under the join's name alone: the one it
                     // was moved from stands for nothing now.
                     self.buffers.retain(|_, named| *named != generation);
@@ -956,11 +1166,11 @@ impl Walk {
                         child: task,
                         generation,
                     });
-                    if let Some(slot) = outcome_slot
-                        && self.outcomes.insert(*slot, generation).is_some()
-                    {
-                        return Err(outside("rebound outcome slot"));
-                    }
+                }
+                if let Some(slot) = outcome_slot
+                    && self.outcomes.insert(*slot, child.end).is_some()
+                {
+                    return Err(outside("rebound outcome slot"));
                 }
                 self.path.facts.push(LivenessFact::Join { child: task });
                 self.path
@@ -978,13 +1188,15 @@ impl Walk {
             TaskInstructionKind::UnwrapInfallible {
                 result_slot,
                 value_slot,
-            } => {
-                if let Some(&generation) = self.outcomes.get(result_slot)
-                    && self.buffers.insert(*value_slot, generation).is_some()
-                {
-                    return Err(outside("rebound buffer slot"));
+            } => match self.outcomes.get(result_slot) {
+                Some(&WorkerEnd::Value(Some(generation))) => {
+                    if self.buffers.insert(*value_slot, generation).is_some() {
+                        return Err(outside("rebound buffer slot"));
+                    }
                 }
-            }
+                Some(WorkerEnd::Value(None)) => {}
+                Some(WorkerEnd::Error) | None => return Err(outside("unwrapped outcome")),
+            },
             TaskInstructionKind::BindScalar { value, .. }
                 if copies_scalar(value, &|slot| self.buffers.get(&slot)) => {}
             TaskInstructionKind::EnterScope { .. } | TaskInstructionKind::ExitScope { .. } => {}
@@ -996,12 +1208,12 @@ impl Walk {
 
 /// The generations moved into `child`, read from what the child did. The log
 /// has no line for a move: a child ends a Buffer's life or returns it only if
-/// it owned it, and a child of this shape owns only what it was given. One it
-/// was lent, or only read or wrote, counts as no move, so the checker refuses
-/// that use as unauthorized.
+/// it owned it, and a child of this shape owns only what it was given and what
+/// it created itself. One it was lent, or only read or wrote, counts as no move,
+/// so the checker refuses that use as unauthorized.
 fn moved_into(events: &[ObservedEvent], child: TaskId) -> BTreeSet<ResourceId> {
     let mut moved = BTreeSet::new();
-    let mut lent = BTreeSet::new();
+    let mut otherwise = BTreeSet::new();
     for event in events {
         match event {
             ObservedEvent::Dropped { task, buffer }
@@ -1011,28 +1223,35 @@ fn moved_into(events: &[ObservedEvent], child: TaskId) -> BTreeSet<ResourceId> {
             } if *task == child => {
                 moved.insert(*buffer);
             }
-            ObservedEvent::Loaned { borrower, buffer } if *borrower == child => {
-                lent.insert(*buffer);
+            ObservedEvent::Loaned {
+                borrower: task,
+                buffer,
+            }
+            | ObservedEvent::Allocated { task, buffer, .. }
+                if *task == child =>
+            {
+                otherwise.insert(*buffer);
             }
             _ => {}
         }
     }
-    moved.difference(&lent).copied().collect()
+    moved.difference(&otherwise).copied().collect()
 }
 
 /// Read an observed trace into the alphabet. An event that touches a
 /// generation in a way the alphabet cannot say, or a failed join, refuses the
 /// whole trace. A refused allocation or creation and a scalar result name no
 /// generation and contribute no fact.
+///
+/// The log does not say who created a task, so a run with nested workers is
+/// read as if the root had created them all. A module with one carries no
+/// evidence; ask [`LivenessEvidence::path_of`] as well, never these facts alone.
 pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, ShapeBoundary> {
     let mut facts = Vec::new();
     for (index, event) in events.iter().enumerate() {
         facts.push(match event {
-            ObservedEvent::Allocated {
-                task: ROOT_TASK,
-                buffer,
-                ..
-            } => LivenessFact::Create {
+            ObservedEvent::Allocated { task, buffer, .. } => LivenessFact::Create {
+                task: *task,
                 generation: *buffer,
             },
             ObservedEvent::Spawned { child, .. } => {
@@ -1084,9 +1303,9 @@ pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, Sha
                     | ObservedOutcome::Error(_),
                 ..
             } => continue,
-            ObservedEvent::Allocated { .. }
-            | ObservedEvent::JoinFailed { .. }
-            | ObservedEvent::Completed { .. } => return Err(ShapeBoundary::ObservedEvent(index)),
+            ObservedEvent::JoinFailed { .. } | ObservedEvent::Completed { .. } => {
+                return Err(ShapeBoundary::ObservedEvent(index));
+            }
         });
     }
     Ok(facts)

@@ -29,6 +29,10 @@
 //! into one that destroys it, and lends a second generation afterwards. Its
 //! negative sources are one edit away and are written in the tests.
 //!
+//! `allocate.qr` lets workers create Buffers of their own: one returns its
+//! Buffer, which the creator then reads, lends and destroys, and one destroys
+//! its own. The creator creates a generation of its own last.
+//!
 //! The five negative sources are refused twice: by the task checker, whose
 //! diagnostics are unchanged, and by the liveness obligation run on the same
 //! unchecked module, which is what shows the obligation decides by itself.
@@ -63,6 +67,7 @@ const DESTROY_WITHOUT_QUIESCENCE: &str =
 const STALE_GENERATION: &str = include_str!("fixtures/generation_liveness/stale_generation.qr");
 const WRITE: &str = include_str!("fixtures/generation_liveness/write.qr");
 const MOVE: &str = include_str!("fixtures/generation_liveness/move.qr");
+const ALLOCATE: &str = include_str!("fixtures/generation_liveness/allocate.qr");
 const WRITE_WHILE_LENT: &str = include_str!("fixtures/generation_liveness/write_while_lent.qr");
 const WRITE_AFTER_DESTROY: &str =
     include_str!("fixtures/generation_liveness/write_after_destroy.qr");
@@ -114,7 +119,11 @@ fn fact(symbol: &str) -> LivenessFact {
     // `lend1g2` trims to `lend1`: the word is everything before the first digit.
     let word = name.split(|c: char| c.is_ascii_digit()).next().unwrap();
     match (word, digits.as_slice()) {
-        ("create", &[generation]) => LivenessFact::Create { generation },
+        ("create", &[generation]) => LivenessFact::Create {
+            task: 0,
+            generation,
+        },
+        ("create", &[task, generation]) => LivenessFact::Create { task, generation },
         ("write", &[generation]) => LivenessFact::Write {
             task: 0,
             generation,
@@ -287,12 +296,10 @@ fn a_stale_generation_is_refused_by_both_checkers_while_its_successor_lives() {
     let refused = refused(STALE_GENERATION);
     // The successor exists on the refused path, and it is the old generation,
     // not the successor, that the stale read names.
-    assert!(
-        refused
-            .path
-            .facts
-            .contains(&LivenessFact::Create { generation: 2 })
-    );
+    assert!(refused.path.facts.contains(&LivenessFact::Create {
+        task: 0,
+        generation: 2
+    }));
     assert!(matches!(
         diagnostics(&refused),
         [Diagnostic::DeadResource { resource: 1, .. }]
@@ -513,6 +520,254 @@ fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn,
     }
 }";
 
+/// The identity of `task`'s n-th Buffer.
+fn own(task: u64, ordinal: u64) -> u64 {
+    (task << 32) + ordinal
+}
+
+/// The same facts with each generation renamed.
+fn renamed(facts: &[LivenessFact], name: impl Fn(u64) -> u64) -> Vec<LivenessFact> {
+    let mut facts = facts.to_vec();
+    for fact in &mut facts {
+        match fact {
+            LivenessFact::Create { generation, .. }
+            | LivenessFact::Write { generation, .. }
+            | LivenessFact::Move { generation, .. }
+            | LivenessFact::MoveBack { generation, .. }
+            | LivenessFact::Lend { generation, .. }
+            | LivenessFact::Access { generation, .. }
+            | LivenessFact::Return { generation, .. }
+            | LivenessFact::Destroy { generation, .. } => *generation = name(*generation),
+            LivenessFact::Spawn { .. } | LivenessFact::Join { .. } => {}
+        }
+    }
+    facts
+}
+
+/// Facts of the allocating program, whose generations the symbols number in the
+/// order of their creation: 2 is the first worker's, 3 the third worker's, and
+/// 1 the creator's own.
+fn allocated(symbols: &str) -> Vec<LivenessFact> {
+    renamed(&facts_of(symbols), |generation| match generation {
+        2 => own(1, 1),
+        3 => own(3, 1),
+        other => other,
+    })
+}
+
+const ALLOCATE_FLAGSHIP: &str = "spawn1 create1g2 write1g2 back1g2 join1 read0g2 spawn2 lend2g2 \
+     read2g2 join2 return2g2 destroy0g2 spawn3 create3g3 read3g3 destroy3g3 join3 create1 \
+     destroy0g1";
+
+/// The allocating program: a path for each creation and for each allocation,
+/// a worker's included, that fails. A failing worker raises, and the creator's
+/// path goes on along the join's error edge.
+#[test]
+fn every_path_of_the_allocating_program_is_checked() {
+    use PathChoice::{Allocation as A, Creation as C};
+    let own_allocation =
+        |task: u64, succeeded: bool| PathChoice::WorkerAllocation { task, succeeded };
+    let module = compile(ALLOCATE).unwrap();
+    let evidence = evidence(&module);
+    let to_the_second = "spawn1 create1g2 write1g2 back1g2 join1 read0g2";
+    let to_the_third = format!("{to_the_second} spawn2 lend2g2 read2g2 join2 return2g2 destroy0g2");
+    let first = [C(true), own_allocation(1, true)];
+    let second = [&first[..], &[C(true)]].concat();
+    let third = [&second[..], &[C(true), own_allocation(3, true)]].concat();
+    for (symbols, choices) in [
+        (String::new(), vec![C(false)]),
+        (
+            "spawn1 join1".to_owned(),
+            vec![C(true), own_allocation(1, false)],
+        ),
+        (
+            format!("{to_the_second} destroy0g2"),
+            [&first[..], &[C(false)]].concat(),
+        ),
+        (to_the_third.clone(), [&second[..], &[C(false)]].concat()),
+        (
+            format!("{to_the_third} spawn3 join3"),
+            [&second[..], &[C(true), own_allocation(3, false)]].concat(),
+        ),
+        (
+            format!("{to_the_third} spawn3 create3g3 read3g3 destroy3g3 join3"),
+            [&third[..], &[A(false)]].concat(),
+        ),
+        (
+            ALLOCATE_FLAGSHIP.to_owned(),
+            [&third[..], &[A(true)]].concat(),
+        ),
+    ] {
+        let path = evidence
+            .path_of(&allocated(&symbols))
+            .unwrap_or_else(|| panic!("{symbols}"));
+        assert_eq!(path.path.choices, choices, "{symbols}");
+    }
+    assert_eq!(evidence.paths().len(), 7);
+    let success = evidence.path_of(&allocated(ALLOCATE_FLAGSHIP)).unwrap();
+    assert_eq!(success.path.facts, allocated(ALLOCATE_FLAGSHIP));
+    assert_eq!(success.certificate.completed_tasks, [1, 2, 3]);
+    // The creator's own generation keeps its number. The first worker's has the
+    // worker's phase and then the creator's.
+    assert_eq!(
+        authority_phases(&success.path.facts).unwrap(),
+        [(1, 1), (2, own(1, 1)), (3, own(1, 1)), (4, own(3, 1))].into()
+    );
+}
+
+/// What a worker or the creator may not do with a generation the worker
+/// created. The task checker refuses each, and so does the liveness checker on
+/// the same module.
+#[test]
+fn a_misused_worker_generation_is_refused_by_both_checkers() {
+    let custody = |refused: &RefusedLivenessPath, name: &str| {
+        let found = format!("{:?}", diagnostics(refused)[0]);
+        assert!(found.starts_with(name), "{name}: {refused:?}");
+    };
+    // The worker keeps it, on the path on which its allocation succeeded.
+    let kept = edited(ALLOCATE, "    drop own_cell;\n", "");
+    assert_eq!(compile(&kept).unwrap_err()[0].0, "Q600");
+    let found = refused(&kept);
+    assert_eq!(
+        found.refusal,
+        LivenessRefusal::UndestroyedGeneration(own(3, 1))
+    );
+    // The worker uses it after destroying it.
+    let late = edited(
+        ALLOCATE,
+        "    drop own_cell;\n",
+        "    drop own_cell;\n    let late = qcore_buffer_read(own_cell);\n",
+    );
+    assert_eq!(compile(&late).unwrap_err()[0].0, "Q600");
+    custody(&refused(&late), "DeadResource");
+    // The creator uses what came back after destroying it.
+    const THIRD: &str = "                let third = spawn s scratch(copy seed)?;\n";
+    let stale = edited(
+        ALLOCATE,
+        THIRD,
+        &format!("                let late = qcore_buffer_read(made);\n{THIRD}"),
+    );
+    assert_eq!(compile(&stale).unwrap_err()[0].0, "Q600");
+    custody(&refused(&stale), "DeadResource");
+    // The creator destroys it while it is lent.
+    const SECOND_JOIN: &str = "                let c = join move second?;\n";
+    let early = edited(
+        ALLOCATE,
+        &format!("{SECOND_JOIN}                drop made;\n"),
+        &format!("                drop made;\n{SECOND_JOIN}"),
+    );
+    assert_eq!(compile(&early).unwrap_err()[0].0, "Q600");
+    custody(&refused(&early), "NonquiescentDestruction");
+    // The creator never destroys what came back.
+    let forgotten = edited(
+        ALLOCATE,
+        &format!("{SECOND_JOIN}                drop made;\n"),
+        SECOND_JOIN,
+    );
+    assert_eq!(compile(&forgotten).unwrap_err()[0].0, "Q600");
+    assert_eq!(
+        refused(&forgotten).refusal,
+        LivenessRefusal::UndestroyedGeneration(own(1, 1))
+    );
+}
+
+/// A worker with a loan, two allocations and an error of its own. Its paths are
+/// the reason the creator's edge after the join is followed and not guessed:
+/// whichever allocation fails, the creator writes the Buffer it lent, which the
+/// join must order.
+#[test]
+fn a_raising_worker_is_followed_along_the_joins_error_edge() {
+    let module = compile(include_str!("fixtures/ct/CT16/case.qr")).unwrap();
+    let evidence = evidence(&module);
+    let after = "join1 return1g1 write1 read0g1 destroy0g1";
+    let name = |generation| match generation {
+        2 => own(1, 1),
+        3 => own(1, 2),
+        other => other,
+    };
+    for worker in [
+        "read1g1 create1g2 create1g3 destroy1g3 destroy1g2",
+        "read1g1 create1g2 destroy1g2",
+        "read1g1",
+    ] {
+        let path = facts_of(&format!("create1 spawn1 lend1g1 {worker} {after}"));
+        assert!(
+            evidence.path_of(&renamed(&path, name)).is_some(),
+            "{worker}"
+        );
+    }
+    // No path takes the join's success edge: the worker never returns.
+    assert_eq!(evidence.paths().len(), 5);
+}
+
+/// Two workers that create a Buffer each while both run, joined in the other
+/// order.
+const TWO_MADE: &str = "#import std.concurrency;
+concurrency checked;
+fn maker(seed: i32) -> own<Buffer> effects { alloc, throws<AllocError> } {
+    let made = qcore_buffer_new(seed)?;
+    return move made;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let seed = 7;
+    thread scope s {
+        match spawn s maker(copy seed) {
+            Result::Ok { value: first } => {
+                match spawn s maker(copy seed) {
+                    Result::Ok { value: second } => {
+                        match join move second {
+                            Result::Ok { value: b } => {
+                                match join move first {
+                                    Result::Ok { value: a } => {
+                                        drop a;
+                                        let seen = qcore_buffer_read(b);
+                                        drop b;
+                                        return seen;
+                                    }
+                                    Result::Err { error: lost } => { drop b; raise lost; }
+                                }
+                            }
+                            Result::Err { error: lost } => {
+                                match join move first {
+                                    Result::Ok { value: a } => { drop a; raise lost; }
+                                    Result::Err { error: also } => { raise also; }
+                                }
+                            }
+                        }
+                    }
+                    Result::Err { error: refused } => {
+                        let a = join move first?;
+                        drop a;
+                        return 1;
+                    }
+                }
+            }
+            Result::Err { error: refused } => { return 0; }
+        }
+    }
+}";
+
+fn two_made_path() -> Vec<LivenessFact> {
+    renamed(
+        &facts_of(
+            "spawn1 spawn2 create2g2 back2g2 join2 create1g1 back1g1 join1 destroy0g1 read0g2 \
+             destroy0g2",
+        ),
+        |task| own(task, 1),
+    )
+}
+
+/// Each worker counts its own Buffers, so the two identities differ whichever
+/// allocates first. Both allocations may fail, apart or together.
+#[test]
+fn two_workers_create_apart() {
+    let module = compile(TWO_MADE).unwrap();
+    let evidence = evidence(&module);
+    assert_eq!(evidence.paths().len(), 7);
+    let path = evidence.path_of(&two_made_path()).unwrap();
+    assert_eq!(path.path.facts, two_made_path());
+}
+
 const TWO_MOVED_PATH: &str = "create1 create2 spawn1 move1g1 move1g2 write1g1 destroy1g2 back1g1 \
      join1 read0g1 destroy0g1";
 
@@ -534,10 +789,32 @@ fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
         liveness(&leased),
         GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
-    // A worker that creates a Buffer of its own and raises errors.
-    let allocating = compile(include_str!("fixtures/ct/CT16/case.qr")).unwrap();
+    // A worker that raises an error carrying a Buffer.
+    let carrying = compile(include_str!("fixtures/ct/CT17/case.qr")).unwrap();
     assert!(matches!(
-        liveness(&allocating),
+        liveness(&carrying),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
+    ));
+    // A worker that creates a Buffer of another payload type.
+    let typed = compile(
+        "#import std.concurrency; concurrency checked;
+fn worker(n: u64) -> u64 effects { alloc, throws<AllocError> } {
+    let cell = qcore_buffer_new(n)?;
+    drop cell;
+    return n;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let x: u64 = 1;
+    thread scope s {
+        let child = spawn s worker(copy x)?;
+        let a = join move child?;
+        return 0;
+    }
+}",
+    )
+    .unwrap();
+    assert!(matches!(
+        liveness(&typed),
         GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
     // No Buffer at all.
@@ -755,7 +1032,7 @@ mod native {
         let lifetimes = facts
             .iter()
             .filter_map(|fact| match *fact {
-                LivenessFact::Create { generation } => Some(("PLACE", generation)),
+                LivenessFact::Create { generation, .. } => Some(("PLACE", generation)),
                 LivenessFact::Destroy { generation, .. } => Some(("RELEASE", generation)),
                 _ => None,
             })
@@ -782,7 +1059,10 @@ mod native {
         let by_address = facts
             .iter()
             .map(|fact| match *fact {
-                LivenessFact::Create { .. } => LivenessFact::Create { generation: 9 },
+                LivenessFact::Create { task, .. } => LivenessFact::Create {
+                    task,
+                    generation: 9,
+                },
                 LivenessFact::Write { task, .. } => LivenessFact::Write {
                     task,
                     generation: 9,
@@ -1313,6 +1593,225 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
         }
     }
 
+    /// The first worker's creation and the creator's first join.
+    const MADE: &str =
+        "    qcore_buffer_write(s_5.value.buffer, s_5.value.generation, INT32_C(8), context);\n";
+    const FIRST_COLLECT: &str = "        s_23.result = qcore_task_collect(s_14.handle);\n";
+    /// How an emitted program can hold what the language gives it no name for.
+    const LEAK: &str = "#include <stdatomic.h>
+struct qcore_buffer;
+static _Atomic(struct qcore_buffer *) leaked;
+";
+
+    /// The first worker publishes its Buffer, and the creator uses it before
+    /// the join. The load orders nothing.
+    fn with_use_before_return(emitted: &str, usage: &str) -> String {
+        let published = replaced(
+            emitted,
+            MADE,
+            &format!(
+                "{MADE}    atomic_store_explicit(&leaked, s_5.value.buffer, memory_order_relaxed);\n"
+            ),
+        );
+        replaced(
+            &published,
+            FIRST_COLLECT,
+            &format!(
+                "        struct qcore_buffer *early;
+        while ((early = atomic_load_explicit(&leaked, memory_order_relaxed)) == NULL) {{}}
+        {usage}
+{FIRST_COLLECT}"
+            ),
+        )
+    }
+
+    const EARLY_USE: &str = "(void)qcore_buffer_read(early, UINT64_C(4294967297), context);";
+
+    /// The allocating program, sanitized: three generations by three tasks at
+    /// one address. The first worker's is read, lent and destroyed after its
+    /// return, and the identities in the log are the ones the source paths
+    /// give. The payloads agree with the F02 reference run.
+    #[test]
+    fn the_native_worker_allocations_are_a_checked_path_over_a_reused_address() {
+        let module = compile(ALLOCATE).unwrap();
+        let output = run(module.c_source.as_ref().unwrap(), "", true);
+        assert!(output.status.success(), "{output:?}");
+        let placed = placements(&output);
+        assert_eq!(
+            placed
+                .iter()
+                .filter(|(verb, _, _)| verb == "RELEASE")
+                .map(|(_, generation, _)| *generation)
+                .collect::<Vec<_>>(),
+            [own(1, 1), own(3, 1), 1]
+        );
+        assert_eq!(placed.len(), 6);
+        assert!(placed.iter().all(|(_, _, address)| *address == placed[0].2));
+
+        let facts = observed(&output);
+        let certificate = check_facts(&facts).unwrap();
+        let path = evidence(&module).path_of(&facts).expect("a checked path");
+        assert_eq!(path.path.facts, allocated(ALLOCATE_FLAGSHIP));
+        assert_eq!(path.certificate, certificate);
+
+        let reference = execute_task_module(
+            module.checked.as_scoped_tasks().unwrap(),
+            &TaskExecutionScript::default(),
+        )
+        .unwrap();
+        let order = AdmittedCausalOrder::derive(&reference).unwrap();
+        let events = parse_observed_trace(std::str::from_utf8(&output.stdout).unwrap()).unwrap();
+        relate(&order, &events).unwrap();
+    }
+
+    /// Each allocation that fails, a worker's or the creator's, takes the run
+    /// along another checked path.
+    #[test]
+    fn native_allocation_failures_take_the_other_checked_paths() {
+        let module = compile(ALLOCATE).unwrap();
+        for (failing, choice, joined) in [
+            (
+                1,
+                PathChoice::WorkerAllocation {
+                    task: 1,
+                    succeeded: false,
+                },
+                vec![1],
+            ),
+            (
+                2,
+                PathChoice::WorkerAllocation {
+                    task: 3,
+                    succeeded: false,
+                },
+                vec![1, 2, 3],
+            ),
+            (3, PathChoice::Allocation(false), vec![1, 2, 3]),
+        ] {
+            let header = format!(
+                "static int allocations = 0;
+static void *refuse_one(size_t size) {{
+    return ++allocations == {failing} ? NULL : reuse_allocate(size);
+}}
+#undef QCORE_BUFFER_MALLOC
+#define QCORE_BUFFER_MALLOC refuse_one
+"
+            );
+            let output = run(module.c_source.as_ref().unwrap(), &header, true);
+            assert!(output.status.success(), "{failing}: {output:?}");
+            let facts = observed(&output);
+            let path = evidence(&module)
+                .path_of(&facts)
+                .unwrap_or_else(|| panic!("allocation {failing} left the paths: {facts:?}"));
+            assert_eq!(path.path.choices.last(), Some(&choice));
+            assert_eq!(check_facts(&facts).unwrap().completed_tasks, joined);
+        }
+    }
+
+    /// The creator uses the worker's Buffer before the join. The runs are
+    /// silent under AddressSanitizer: the object is alive. The log shows a
+    /// worker's events at its join, so the use has no creation before it. With
+    /// the worker's events put first, as they happened, the root has no
+    /// authority.
+    #[test]
+    fn a_native_creator_use_before_the_return_is_refused() {
+        let module = compile(ALLOCATE).unwrap();
+        for usage in [
+            EARLY_USE,
+            "qcore_buffer_write(early, UINT64_C(4294967297), INT32_C(5), context);",
+        ] {
+            let mutant = with_use_before_return(module.c_source.as_ref().unwrap(), usage);
+            let output = run(&mutant, LEAK, true);
+            assert!(output.status.success(), "{output:?}");
+            let mut facts = observed(&output);
+            assert_eq!(
+                check_facts(&facts),
+                Err(LivenessRefusal::UncreatedGeneration(own(1, 1)))
+            );
+            assert!(evidence(&module).path_of(&facts).is_none());
+            assert_eq!(facts[0], fact("spawn1"));
+            let early = facts.remove(1);
+            assert_eq!((early.actor(), facts[1].actor()), (0, 1));
+            // Behind the creation and the worker's write.
+            facts.insert(3, early);
+            match check_facts(&facts) {
+                Err(LivenessRefusal::Concurrency(found)) => assert!(
+                    format!("{:?}", found[0]).starts_with("UnauthorizedAccess"),
+                    "{found:?}"
+                ),
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    /// The creator uses a worker's Buffer after the worker destroyed it.
+    #[test]
+    fn a_native_use_of_a_generation_its_worker_destroyed_is_refused() {
+        let module = compile(ALLOCATE).unwrap();
+        const DROPPED: &str = "    qcore_buffer_drop(s_10.value.buffer, s_10.value.generation, context); s_10.value.buffer = NULL;\n";
+        const TAKEN: &str =
+            "    s_20.value = s_26.result.value; s_26.result.value.buffer = NULL;\n";
+        let published = replaced(
+            module.c_source.as_ref().unwrap(),
+            DROPPED,
+            &format!("    atomic_store(&leaked, s_10.value.buffer);\n{DROPPED}"),
+        );
+        let mutant = replaced(
+            &published,
+            TAKEN,
+            &format!(
+                "{TAKEN}    (void)qcore_buffer_read(atomic_load(&leaked), UINT64_C(12884901889), context);\n"
+            ),
+        );
+        let output = run(&mutant, LEAK, false);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(matches!(
+            check_facts(&facts),
+            Err(LivenessRefusal::Concurrency(found))
+                if matches!(found[..], [Diagnostic::DeadResource { .. }])
+        ));
+        let sanitized = run(&mutant, LEAK, true);
+        assert!(!sanitized.status.success());
+        assert!(
+            String::from_utf8_lossy(&sanitized.stderr).contains("use-after-poison"),
+            "{sanitized:?}"
+        );
+    }
+
+    /// A worker that never releases its own Buffer. The checked paths do not
+    /// hold the run, and the leak is named by the worker's generation.
+    #[test]
+    fn a_native_worker_that_keeps_its_buffer_is_refused() {
+        let module = compile(TWO_MADE).unwrap();
+        let mutant = replaced(
+            module.c_source.as_ref().unwrap(),
+            "    s_3.value.generation = s_3.value.buffer->generation;\n",
+            "    s_3.value.generation = s_3.value.buffer->generation;
+    if (context->identity == 1) { s_3.value.buffer = qcore_buffer_new(INT32_C(9), context); s_3.value.generation = s_3.value.buffer->generation; }
+",
+        );
+        let output = run_over("", &mutant, "", false);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert_eq!(
+            check_facts(&facts),
+            Err(LivenessRefusal::UndestroyedGeneration(own(1, 1)))
+        );
+        assert!(evidence(&module).path_of(&facts).is_none());
+    }
+
+    /// Two workers allocate while both run. Their identities do not depend on
+    /// which came first.
+    #[test]
+    fn a_native_run_with_two_allocating_workers_is_a_checked_path() {
+        let module = compile(TWO_MADE).unwrap();
+        let output = run_apart(module.c_source.as_ref().unwrap());
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(observed(&output), two_made_path());
+        assert!(evidence(&module).path_of(&observed(&output)).is_some());
+    }
+
     /// ThreadSanitizer over the unmodified emission, unforced and under both
     /// forced schedules, and over the early destruction as its control. These
     /// rows use the ordinary allocator, so they are about the threads and not
@@ -1414,6 +1913,32 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
             assert!(
                 run.stderr.contains("qcore_buffer_read")
                     && run.stderr.contains("qcore_buffer_write"),
+                "{}",
+                run.stderr
+            );
+        }
+
+        #[test]
+        fn the_worker_allocations_do_not_race() {
+            for (tag, source) in [("liveness-allocate", ALLOCATE), ("liveness-two", TWO_MADE)] {
+                let module = compile(source).unwrap();
+                let emitted = module.c_source.as_ref().unwrap();
+                for schedule in Schedule::ALL {
+                    let run = row(tag, emitted, schedule);
+                    assert_eq!((run.races, run.clean), (0, true), "{}", run.stderr);
+                    let facts =
+                        facts_of_trace(&parse_observed_trace(&run.stdout).unwrap()).unwrap();
+                    assert!(check_facts(&facts).is_ok());
+                    assert!(evidence(&module).path_of(&facts).is_some());
+                }
+            }
+            // The creator's read and the worker's creation have no order.
+            let module = compile(ALLOCATE).unwrap();
+            let early = with_use_before_return(module.c_source.as_ref().unwrap(), EARLY_USE);
+            let run = control("liveness-use-before-return", &format!("{LEAK}{early}"));
+            assert!(!run.clean, "{}", run.stderr);
+            assert!(
+                run.stderr.contains("qcore_buffer_read") && run.stderr.contains("qcore_buffer_new"),
                 "{}",
                 run.stderr
             );

@@ -18,8 +18,9 @@ import QCore.GenerationLiveness
 `QCore.GenerationLiveness.decideFacts`, and the authority-phase program that
 `qcore_core::generation_liveness::lower_facts` hands to the event checker.
 
-Neither covers a generation moved into a worker: `Mon` refuses `move`,
-`workerWrite` and `moveBack`, and the equivalences ask for a `Plain` list.
+Neither covers a generation moved into a worker or created by one: `Mon` refuses
+`move`, `workerWrite`, `moveBack` and `workerCreate`, and the equivalences ask
+for a `Plain` list.
 
 `decideFacts` decides a whole fact list: the checker's starting authority is
 read from every lend in it, later ones included. `Mon` decides the same lists
@@ -61,13 +62,17 @@ def Mon.guard (d : Mon) : Fact → Bool
   | .write g => decide (g ∉ d.dead) && d.back g
   | .join c => decide (c ∈ d.scan.spawned ∧ c ∉ d.scan.joined)
   | .destroy t g => decide (t = 0 ∧ g ∉ d.dead) && d.back g
-  | .move _ _ | .workerWrite _ _ | .moveBack _ _ => false
+  | .move _ _ | .workerWrite _ _ | .moveBack _ _ | .workerCreate _ _ => false
 
-/-- No generation is moved into a worker. The monitor takes no other list. -/
+/-- No generation is moved into a worker or created by one. The monitor takes
+no other list. -/
 def Plain (facts : List Fact) : Prop :=
   ∀ f ∈ facts, match f with
-    | .move _ _ | .workerWrite _ _ | .moveBack _ _ => False
+    | .move _ _ | .workerWrite _ _ | .moveBack _ _ | .workerCreate _ _ => False
     | _ => True
+
+theorem Plain.rooted {facts : List Fact} (plain : Plain facts) (t g : Nat) :
+    .workerCreate t g ∉ facts := fun member => plain _ member
 
 def bury (dead : List Nat) : Fact → List Nat
   | .destroy _ g => g :: dead
@@ -133,15 +138,18 @@ structure Rel (facts : List Fact) (d : Mon) (m : Machine) : Prop where
   created : ∀ g ∈ d.scan.created, .create g ∈ facts
   lends : ∀ g b, (g, b) ∈ d.scan.lent → .lend b g ∈ facts
   spawned : ∀ g b, (g, b) ∈ d.scan.lent → b ∈ d.scan.spawned
+  rooted : ∀ t g, .workerCreate t g ∉ facts
 
-theorem mem_custody {facts : List Fact} {g t : Nat} :
+theorem mem_custody {facts : List Fact} {g t : Nat}
+    (rooted : ∀ t g, .workerCreate t g ∉ facts) :
     (g, t) ∈ custody facts ↔ t = 0 ∧ .create g ∈ facts := by
   simp only [custody, List.mem_filterMap]
   constructor
   · rintro ⟨f, member, holds⟩
     cases f <;> simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at holds
-    obtain ⟨rfl, rfl⟩ := holds
-    exact ⟨rfl, member⟩
+    · obtain ⟨rfl, rfl⟩ := holds
+      exact ⟨rfl, member⟩
+    · exact absurd member (rooted _ _)
   · rintro ⟨rfl, member⟩
     exact ⟨_, member, rfl⟩
 
@@ -226,7 +234,7 @@ private theorem checker_follows {facts : List Fact} {d d' : Mon} {m : Machine} {
     all_goals first | contradiction | (rename_i h; exact Decidable.not_not.mp h)
   -- The root has custody of every generation that exists.
   have keeps {g : Nat} (used : f.uses = some g) (alive : g ∉ d.dead) : (g, 0) ∈ m.life.custody :=
-    (rel.custody g 0).mpr ⟨mem_custody.mpr ⟨rfl, rel.created g (made used)⟩, alive⟩
+    (rel.custody g 0).mpr ⟨(mem_custody rel.rooted).mpr ⟨rfl, rel.created g (made used)⟩, alive⟩
   cases f <;> simp only [Mon.guard, Bool.false_eq_true, decide_eq_true_eq, Bool.and_eq_true]
     at guarded
   case create g => simp [step, Machine.event, Machine.permits, rel.idle]
@@ -365,7 +373,7 @@ private theorem monitor_follows {facts : List Fact} {d : Mon} {m m' : Machine} {
     split at taken
     · rename_i h
       obtain ⟨_, live, owner, quiet, _⟩ := h
-      have zero := (mem_custody.mp ((rel.custody g t).mp owner).1).1
+      have zero := ((mem_custody rel.rooted).mp ((rel.custody g t).mp owner).1).1
       subst zero
       exact ⟨⟨rfl, by simpa only [Lifetime.State.Live, rel.dead] using live⟩, backed quiet⟩
     · cases taken
@@ -423,7 +431,7 @@ theorem dead_is_lent_no_more {d last : Mon} {facts : List Fact} {g b : Nat} (gon
 
 /-- What a scan records, beside what it started with. -/
 theorem scanned_created {s last : Scan} {facts : List Fact} {g : Nat}
-    (ok : scan s facts = .ok last) :
+    (rooted : ∀ t g, .workerCreate t g ∉ facts) (ok : scan s facts = .ok last) :
     g ∈ last.created ↔ g ∈ s.created ∨ .create g ∈ facts := by
   induction facts generalizing s with
   | nil => cases ok; simp
@@ -432,11 +440,13 @@ theorem scanned_created {s last : Scan} {facts : List Fact} {g : Nat}
     split at ok
     · cases ok
     · rename_i next stepped
-      rw [ih ok]
+      rw [ih (fun t g member => rooted t g (List.mem_cons_of_mem _ member)) ok]
       cases f <;> simp only [scanStep] at stepped
       all_goals repeat' split at stepped
       all_goals cases stepped
-      all_goals simp [or_assoc]
+      all_goals first
+        | exact absurd (List.mem_cons_self ..) (rooted _ _)
+        | simp [or_assoc]
       exact or_left_comm
 
 theorem scanned_lent {s last : Scan} {facts : List Fact} {g b : Nat}
@@ -560,11 +570,14 @@ private theorem backward {facts : List Fact} (post : List Fact) :
               · exact .inr (.inr h))
         exact ⟨d', by simp [Mon.run, stepped, ran], rel''⟩
 
-private theorem rel_start (facts : List Fact) : Rel facts {} { life := initial facts } := by
-  constructor <;> simp [initial]
+private theorem rel_start {facts : List Fact} (plain : Plain facts) :
+    Rel facts {} { life := initial facts } := by
+  constructor
+  case rooted => exact plain.rooted
+  all_goals simp [initial]
 
 /-- **The prefix monitor decides what `decideFacts` decides**, for every fact
-list that moves no generation into a worker: it needs no look at the facts still
+list that moves no generation into a worker and creates none in one: it needs no look at the facts still
 to come. -/
 theorem monitored_iff_admitted {facts : List Fact} (plain : Plain facts) :
     monitored facts = true ↔ decideFacts facts = .admitted := by
@@ -575,7 +588,7 @@ theorem monitored_iff_admitted {facts : List Fact} (plain : Plain facts) :
     · cases ok
     · rename_i d ran
       simp only [Mon.closed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at ok
-      obtain ⟨m, checked, rel, shares⟩ := forward facts (rel_start facts) ran
+      obtain ⟨m, checked, rel, shares⟩ := forward facts (rel_start plain) ran
         (fun _ h => h) (fun _ _ h => .inr h)
       have scanned := run_scans ran
       have allowed : authorized facts = true := by
@@ -593,19 +606,19 @@ theorem monitored_iff_admitted {facts : List Fact} (plain : Plain facts) :
       have gone : allDestroyed facts m = true := by
         simp only [allDestroyed, List.all_eq_true, rel.dead, decide_eq_true_eq]
         rintro ⟨g, t⟩ member
-        exact ok.2 g ((scanned_created scanned).mpr (.inr (mem_custody.mp member).2))
+        exact ok.2 g ((scanned_created plain.rooted scanned).mpr (.inr ((mem_custody rel.rooted).mp member).2))
       have scanned' : scan {} facts = .ok d.scan := scanned
       simp [decideFacts, scanned', checked, allowed, joined, gone]
   · intro ok
     obtain ⟨⟨s, scanned⟩, allowed, m, checked, joined, gone⟩ := admitted_facts ok
-    obtain ⟨d, ran, rel⟩ := backward facts (rel_start facts) checked scanned (fun _ h => h) plain (by
+    obtain ⟨d, ran, rel⟩ := backward facts (rel_start plain) checked scanned (fun _ h => h) plain (by
       intro t g member
       have held := List.all_eq_true.mp allowed _ member
       simp only [decide_eq_true_eq] at held
       rcases held with h | h | h
       · exact .inl h
       · exact .inr (.inr (mem_holders.mp h))
-      · exact (plain _ h).elim)
+      · rcases h with h | h <;> exact (plain _ h).elim)
     simp only [monitored, ran, Mon.closed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
     constructor
     · intro c member
@@ -614,7 +627,7 @@ theorem monitored_iff_admitted {facts : List Fact} (plain : Plain facts) :
       simpa [rel.terminal] using this
     · intro g member
       have := List.all_eq_true.mp gone (g, 0)
-        (mem_custody.mpr ⟨rfl, rel.created g member⟩)
+        ((mem_custody rel.rooted).mpr ⟨rfl, rel.created g member⟩)
       simpa [rel.dead] using this
 
 theorem admitted_generation_has_its_destroy {facts : List Fact} {g : Nat} (plain : Plain facts)
@@ -626,7 +639,7 @@ theorem admitted_generation_has_its_destroy {facts : List Fact} {g : Nat} (plain
   · cases closed
   rename_i d ran
   simp only [Mon.closed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at closed
-  have gone := closed.2 g ((scanned_created (run_scans ran)).mpr (.inr made))
+  have gone := closed.2 g ((scanned_created plain.rooted (run_scans ran)).mpr (.inr made))
   exact (run_dead_was_destroyed ran gone).resolve_left (by simp)
 
 end QCore.LivenessMonitor
