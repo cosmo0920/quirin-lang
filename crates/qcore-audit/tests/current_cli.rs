@@ -2318,22 +2318,15 @@ void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
     ]));
     succeeded(&fixture.run(&args));
 
-    let report_absent = fixture.read("linked-absent/report.json");
-    let subject_absent = report_absent["units"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|u| u["file"] == "src/unit.c")
-        .unwrap();
-    assert_eq!(
-        subject_absent["functions"][0]["status"], "Unknown",
-        "{subject_absent}"
-    );
     let cb_absent = &fixture.read("linked-absent/report.contracts.json")["callback_members"];
     assert_eq!(cb_absent["units_without_facts"], 1, "{cb_absent}");
     assert_eq!(
         cb_absent["units_without_facts_named"],
         json!(["sample/src/absent.c"]),
+        "{cb_absent}"
+    );
+    assert_eq!(
+        cb_absent["constructed_states"]["members"]["op.op_cb"]["kept"], false,
         "{cb_absent}"
     );
     assert_eq!(
