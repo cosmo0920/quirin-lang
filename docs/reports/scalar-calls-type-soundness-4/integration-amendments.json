@@ -1,0 +1,22 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
+  "base": "7745d77e0",
+  "measured_tip": "86fc44968",
+  "increment_paragraph": "**Type soundness with floats (SCALAR-CALLS-TYPE-SOUNDNESS, fourth slice).** [The report](../../reports/scalar-calls-type-soundness-4/README.md) covers row R04. The Lean checker, evaluator and soundness theorem for `source.scalar-calls.v1` now also cover `f32` and `f64`: literals, arithmetic, comparisons with the `partial_eq` and `partial_ord` rows, conversions and the `hex` text. An accepted program with floats is never stuck, and no function reaches a float comparison whose effect its row omits. A literal is the nearest value of its type, with exact overflow and underflow refusals. The Rust checker, evaluator and compiler are compared with these definitions on 1068 more rows, a NaN as a NaN. That correspondence is tested, not proved. Only a `dec` line of a float stays outside the fragment. One Lean audit file is new. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF",
+      "operation": "append",
+      "source": "docs/reports/scalar-calls-type-soundness-4/README.md",
+      "text": "ADDED by card SCALAR-CALLS-TYPE-SOUNDNESS, fourth slice: this text is also the one form of source.scalar-calls.v1 outside the type soundness theorem. QCore.ScalarCallsTyping.check leaves out a `dec` line of a float (the decision names it `outside`; Rust accepts it), and checkWith true states the checker with those lines let in. DISCHARGE also needs: QCore.ScalarCallsFloats.render gives a float its `dec` text, check becomes checkWith true, checked_program_is_sound is proved again, and the `outside` rows of scalar_calls_floats.vectors.json are decided, with a caught mutation."
+    },
+    {
+      "id": "SCALAR-CALLS-TYPE-SOUNDNESS",
+      "operation": "retire",
+      "source": "docs/reports/scalar-calls-type-soundness-4/README.md",
+      "why": "DISCHARGED by card SCALAR-CALLS-TYPE-SOUNDNESS, fourth slice. f32 and f64 join the checker, the typing relation and the evaluator, with literals, the partial_eq/partial_ord rows and the hex text; checked_program_is_sound is proved again; 1060 programs and 8 admission questions compare Rust with Lean, a NaN as a NaN, with 42 mutations caught, the NaN one included. Rust-Lean correspondence stays a premise. The dec text of a float is the only form of the profile outside the fragment and is tracked by W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF."
+    }
+  ]
+}

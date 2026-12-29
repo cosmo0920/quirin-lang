@@ -35,8 +35,9 @@ recursive function that has no measured depth.
 `scalar_calls_admission.vectors.json` tests it on finitely many programs. -/
 namespace QCore.ScalarCallsAdmission
 
-open QCore.ScalarTypes (Width checked fits)
-open QCore.ScalarTypedErrors (ArithError checkedE convertE)
+open QCore.ScalarTypes (Width)
+open QCore.ScalarTypedErrors (ArithError)
+open QCore.ScalarCallsFloats (arith negate convert fits)
 open QCore.ScalarCallsTyping
 open QCore.ScalarCallRecursion (Guard Arg Body Calls Nested Decision bodyFrames maxDepth
   recursionDecision measuredDecision)
@@ -47,13 +48,14 @@ open QCore.ScalarCallRecursion (Guard Arg Body Calls Nested Decision bodyFrames 
 def constantOf (t : Option Width) : TExpr → Option Int
   | .int _ n => some n
   | .bool b => some (if b then 1 else 0)
-  | .neg s e => (constantOf t e).bind fun v => checked t .sub s 0 v
+  | .neg s e => (constantOf t e).bind fun v => (negate t s v).toOption
   | .binary op s a b =>
-    (constantOf t a).bind fun v => (constantOf t b).bind fun w => checked t op s v w
+    (constantOf t a).bind fun v => (constantOf t b).bind fun w =>
+      (arith t op s v w).toOption
   | .compare c s a b =>
     (constantOf t a).bind fun v => (constantOf t b).bind fun w =>
-      (ScalarTypes.compare c s v w).map fun r => if r then 1 else 0
-  | .convert src dst e => (constantOf t e).bind fun v => ScalarTypes.convert t src dst v
+      (ScalarCallsFloats.compare c s v w).map fun r => if r then 1 else 0
+  | .convert src dst e => (constantOf t e).bind fun v => (convert t src dst v).toOption
   | _ => none
 
 /-- The guard a function is: its result is one checked operation of its first
@@ -147,7 +149,7 @@ def slotFrames (t : Option Width) (tp : List TFunction) (f : Nat) (tf : TFunctio
   | some (.scalar s) =>
     if s = .bool then 0
     else
-      match s.range none with
+      match s.ownRange with
       | some (lo, hi) => (bodyFrames lo hi (bodyOf t tp f slot tf.body)).toNat
       | none => 0
   | _ => 0
@@ -242,6 +244,10 @@ theorem number_ok {s : Scalar} {v : Value} {fuel rest : Fuel} {n : Int}
     · contradiction
   · contradiction
 
+theorem toOption_ok {α ε : Type} {r : Except ε α} {a : α} (h : r.toOption = some a) :
+    r = .ok a := by
+  cases r <;> cases h; rfl
+
 theorem settle_ok {throws : Bool} {s : Scalar} {r : Except ArithError Int} {fuel rest : Fuel}
     {v : Value} (h : settle throws s r fuel = .ok (v, rest)) : ∃ n, r = .ok n ∧ v = .scalar s n := by
   unfold settle at h
@@ -267,7 +273,7 @@ theorem binary_ok {H : Host} {frame : List Value} {op : ScalarTypes.Op} {s : Sca
     {fuel rest : Fuel} {v : Value} (h : eval H frame (.binary op s a b) fuel = .ok (v, rest)) :
     ∃ x y r, (∃ f₁ f₂, eval H frame a f₁ = .ok (.scalar s x, f₂)) ∧
       (∃ f₁ f₂, eval H frame b f₁ = .ok (.scalar s y, f₂)) ∧
-      checked H.world.target op s x y = some r ∧ v = .scalar s r := by
+      arith H.world.target op s x y = .ok r ∧ v = .scalar s r := by
   obtain ⟨_, _, _, h⟩ := andThen_ok h
   obtain ⟨_, _, ha, h⟩ := andThen_ok h
   obtain ⟨x, _, hx, h⟩ := andThen_ok h
@@ -276,7 +282,7 @@ theorem binary_ok {H : Host} {frame : List Value} {op : ScalarTypes.Op} {s : Sca
   split at h
   · obtain ⟨r, hr, hv⟩ := settle_ok h
     exact ⟨x, y, r, ⟨_, _, number_ok hx ▸ ha⟩, ⟨_, _, number_ok hy ▸ hb⟩,
-      ScalarTypedErrors.checkedE_ok_iff.mp hr, hv⟩
+      hr, hv⟩
   · contradiction
 
 /-- A constant expression has no other value. -/
@@ -299,16 +305,15 @@ theorem constant_value {H : Host} {frame : List Value} :
     obtain ⟨x, _, hx, h⟩ := andThen_ok h
     split at h
     · obtain ⟨r, hr, hw⟩ := settle_ok h
-      have hr := ScalarTypedErrors.checkedE_ok_iff.mp hr
       have hn := constant_value e hv (number_ok hx ▸ he)
-      rw [hn, hc] at hr
+      rw [hn, toOption_ok hc] at hr
       cases hr; cases hw; rfl
     · contradiction
   | .binary _ _ a b, _, _, _, _, _, hc, h => by
     simp only [constantOf, Option.bind_eq_some_iff] at hc
     obtain ⟨v, hv, w, hw, hc⟩ := hc
     obtain ⟨x, y, r, ⟨_, _, ha⟩, ⟨_, _, hb⟩, hr, he⟩ := binary_ok h
-    rw [constant_value a hv ha, constant_value b hw hb, hc] at hr
+    rw [constant_value a hv ha, constant_value b hw hb, toOption_ok hc] at hr
     cases hr; cases he; rfl
   | .compare _ _ a b, _, _, _, _, _, hc, h => by
     simp only [constantOf, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
@@ -321,7 +326,9 @@ theorem constant_value {H : Host} {frame : List Value} :
     have hn := constant_value a hv (number_ok hx ▸ ha)
     have hm := constant_value b hw (number_ok hy ▸ hb)
     rw [hn, hm, hr] at h
-    cases h; exact hc
+    split at h
+    · cases h; exact hc
+    · contradiction
   | .convert _ _ e, _, _, _, _, _, hc, h => by
     simp only [constantOf, Option.bind_eq_some_iff] at hc
     obtain ⟨v, hv, hc⟩ := hc
@@ -331,8 +338,7 @@ theorem constant_value {H : Host} {frame : List Value} :
     split at h
     · obtain ⟨r, hr, hw⟩ := settle_ok h
       have hn := constant_value e hv (number_ok hx ▸ he)
-      rw [hn] at hr
-      simp only [convertE, hc] at hr
+      rw [hn, toOption_ok hc] at hr
       cases hr; cases hw; rfl
     · contradiction
   | .slot _, _, _, _, _, _, hc, _ => by simp [constantOf] at hc
@@ -415,29 +421,50 @@ theorem runStmts_slot {H : Host} {i : Nat} {s : Scalar} {n : Int} :
 
 /-! ## A completed guard -/
 
-/-- A type with a width of its own means the same under every recorded width. -/
-theorem fixed_range {t : Option Width} {s : Scalar} {r : Int × Int} (h : s.range none = some r) :
-    s.range t = some r := by
-  cases s <;> first | exact h | simp [ScalarTypes.Ty.range] at h
+/-- An integer type with a width of its own means the same under every recorded width. -/
+theorem fixed_range {t : Option Width} {s : Scalar} {r : Int × Int} (h : s.ownRange = some r) :
+    ∃ ty, s.kind = .exact ty ∧ ty.range t = some r := by
+  obtain ⟨ty, hk, h⟩ := ScalarCallsFloats.ownRange_some h
+  refine ⟨ty, hk, ?_⟩
+  cases ty <;> first | exact h | simp [ScalarTypes.Ty.range] at h
+
+/-- A value of such a type is in its range. -/
+theorem fits_range {t : Option Width} {s : Scalar} {lo hi n : Int} (hs : s.ownRange = some (lo, hi))
+    (h : fits t s n = true) : lo ≤ n ∧ n ≤ hi := by
+  obtain ⟨ty, hk, hr⟩ := fixed_range hs
+  rw [ScalarCallsFloats.fits_exact hk] at h
+  obtain ⟨_, _, hr', h1, h2⟩ := ScalarTypes.fits_bounds h
+  rw [hr] at hr'
+  cases hr'
+  exact ⟨h1, h2⟩
+
+/-- An operation at such a type is the checked operation of the integers. -/
+theorem arith_checked {t : Option Width} {s : Scalar} {lo hi a b r : Int} {op : ScalarTypes.Op}
+    (hs : s.ownRange = some (lo, hi)) (h : arith t op s a b = .ok r) :
+    ∃ ty, ScalarTypes.checked t op ty a b = some r := by
+  obtain ⟨ty, hk, _⟩ := fixed_range (t := t) hs
+  simp only [arith, hk] at h
+  exact ⟨ty, ScalarTypedErrors.checkedE_ok_iff.mp h⟩
 
 theorem checked_completes {t : Option Width} {s : Scalar} {lo hi a b r : Int}
-    {op : ScalarTypes.Op} (hs : s.range none = some (lo, hi)) (h : checked t op s a b = some r) :
+    {op : ScalarTypes.Op} (hs : s.ownRange = some (lo, hi)) (h : arith t op s a b = .ok r) :
     lo ≤ r ∧ r ≤ hi ∧ r = ScalarTypes.exact op a b := by
-  obtain ⟨_, _, hr, h1, h2⟩ := ScalarTypes.fits_bounds (ScalarTypes.checked_in_range h)
-  rw [fixed_range hs] at hr
-  cases hr
-  exact ⟨h1, h2, ScalarTypes.checked_exact h⟩
+  obtain ⟨_, hc⟩ := arith_checked hs h
+  have hb := fits_range hs (ScalarCallsFloats.arith_fits h)
+  exact ⟨hb.1, hb.2, ScalarTypes.checked_exact hc⟩
 
-theorem divisor_nonzero {t : Option Width} {s : Scalar} {a b r : Int} {op : ScalarTypes.Op}
-    (hop : op = .div ∨ op = .rem) (h : checked t op s a b = some r) : b ≠ 0 := by
+theorem divisor_nonzero {t : Option Width} {s : Scalar} {lo hi a b r : Int} {op : ScalarTypes.Op}
+    (hop : op = .div ∨ op = .rem) (hs : s.ownRange = some (lo, hi))
+    (h : arith t op s a b = .ok r) : b ≠ 0 := by
   rintro rfl
-  rw [ScalarTypes.division_by_zero_faults t op s a hop] at h
+  obtain ⟨ty, hc⟩ := arith_checked hs h
+  rw [ScalarTypes.division_by_zero_faults t op ty a hop] at hc
   contradiction
 
 /-- **A guard that returned held.** When a guard function returns for the argument
 `n`, its checked operation completed on `n`. -/
 theorem invoke_guard {w : World} {tp : List TFunction} {g : Nat} {tg : TFunction} {gd : Guard}
-    {s : Scalar} {lo hi n : Int} (hs : s.range none = some (lo, hi)) (hg : tp[g]? = some tg)
+    {s : Scalar} {lo hi n : Int} (hs : s.ownRange = some (lo, hi)) (hg : tp[g]? = some tg)
     (hgd : guardOf w.target tg = some gd) {d : Nat} {may : Permit} {fuel rest : Fuel} {v : Value}
     (h : invoke w tp d may g [.scalar s n] fuel = .ok (v, rest)) : gd.completes lo hi n := by
   cases d with
@@ -483,11 +510,11 @@ theorem invoke_guard {w : World} {tp : List TFunction} {g : Nat} {tg : TFunction
       · have hx := slot_ok hb
         rw [hslot] at hx
         cases hx
-        exact divisor_nonzero (.inl rfl) hr
+        exact divisor_nonzero (.inl rfl) hs hr
       · have hx := slot_ok hb
         rw [hslot] at hx
         cases hx
-        exact divisor_nonzero (.inr rfl) hr
+        exact divisor_nonzero (.inr rfl) hs hr
     · contradiction
 
 /-! ## The self-calls a frame makes -/
@@ -516,9 +543,13 @@ def Admits (f slot : Nat) (s : Scalar) (adm : Int → Prop) (A : Nat → Prop) (
     (vs : List Value) : Prop :=
   (g = f ∧ ∃ m, vs[slot]? = some (.scalar s m) ∧ adm m) ∨ (g ≠ f ∧ A g)
 
+/-- The measure is an integer of a width of its own, and not every number is admitted. -/
+def Bounds (s : Scalar) (adm : Int → Prop) : Prop :=
+  (∃ r, s.ownRange = some r) ∧ ¬ ∀ m, adm m
+
 /-- A self-call passes the lowered measure exactly. -/
 theorem argOf_admits {H : Host} {frame : List Value} {slot : Nat} {s : Scalar} {n : Int}
-    {adm : Int → Prop} (hn : frame[slot]? = some (.scalar s n)) (hadm : ¬ ∀ m, adm m)
+    {adm : Int → Prop} (hn : frame[slot]? = some (.scalar s n)) (hadm : Bounds s adm)
     {args : TArgs} (hc : Covers n adm (argOf H.world.target slot args)) {fuel rest : Fuel}
     {vs : List Value} (h : evalArgs H frame args fuel = .ok (vs, rest)) :
     ∃ m, vs[slot]? = some (.scalar s m) ∧ adm m := by
@@ -535,18 +566,19 @@ theorem argOf_admits {H : Host} {frame : List Value} {slot : Nat} {s : Scalar} {
         have hx := slot_ok hx
         rw [hn] at hx
         cases hx
-        have := ScalarTypes.checked_exact hr
+        obtain ⟨⟨_, hs⟩, _⟩ := hadm
+        have := (checked_completes hs hr).2.2
         rw [constant_value _ hk hy] at this
         simp only [ScalarTypes.exact] at this
         exact ⟨_, hv, this ▸ hc⟩
-      · exact absurd hc hadm
-    · exact absurd hc hadm
-  · exact absurd hc hadm
+      · exact absurd hc hadm.2
+    · exact absurd hc hadm.2
+  · exact absurd hc hadm.2
 
 mutual
   theorem safe_measured {H : Host} {frame : List Value} {f slot : Nat} {s : Scalar} {n : Int}
       {adm : Int → Prop} {A : Nat → Prop} (hn : frame[slot]? = some (.scalar s n))
-      (hadm : ¬ ∀ m, adm m) :
+      (hadm : Bounds s adm) :
       ∀ (e : TExpr), (∀ g ∈ e.calls, g ≠ f → A g) →
         (∀ a ∈ selfCalls H.world.target f slot e, Covers n adm a) →
         e.Safe H frame (Admits f slot s adm A)
@@ -581,7 +613,7 @@ mutual
     | .field _ _ e, hA, hc => safe_measured hn hadm e hA hc
   theorem safe_measured_args {H : Host} {frame : List Value} {f slot : Nat} {s : Scalar} {n : Int}
       {adm : Int → Prop} {A : Nat → Prop} (hn : frame[slot]? = some (.scalar s n))
-      (hadm : ¬ ∀ m, adm m) :
+      (hadm : Bounds s adm) :
       ∀ (args : TArgs), (∀ g ∈ args.calls, g ≠ f → A g) →
         (∀ a ∈ selfCallsArgs H.world.target f slot args, Covers n adm a) →
         args.Safe H frame (Admits f slot s adm A)
@@ -665,7 +697,7 @@ theorem guardStmt_completes {H : Host} {tp : List TFunction} {ok : Nat → List 
 measure is unchanged and what follows may make the self-calls that remain. -/
 theorem runStmts_measured {H : Host} {tp : List TFunction} {f slot : Nat} {s : Scalar}
     {lo hi n : Int} {adm : Int → Prop} {A : Nat → Prop}
-    (hh : Measuring H tp (Admits f slot s adm A) s lo hi n) (hadm : ¬ ∀ m, adm m) {next : Body} :
+    (hh : Measuring H tp (Admits f slot s adm A) s lo hi n) (hadm : Bounds s adm) {next : Body} :
     ∀ (body : List TStmt) (frame : List Value) (fuel : Fuel),
       frame[slot]? = some (.scalar s n) → (∀ g ∈ stmtCalls body, g ≠ f → A g) →
       (∀ m, Calls lo hi n (stmtsBody H.world.target tp f slot body next) m → adm m) →
@@ -686,7 +718,7 @@ theorem runStmts_measured {H : Host} {tp : List TFunction} {f slot : Nat} {s : S
 
 theorem runBlock_measured {H : Host} {tp : List TFunction} {f slot : Nat} {s : Scalar}
     {lo hi n : Int} {adm : Int → Prop} {A : Nat → Prop}
-    (hh : Measuring H tp (Admits f slot s adm A) s lo hi n) (hadm : ¬ ∀ m, adm m) :
+    (hh : Measuring H tp (Admits f slot s adm A) s lo hi n) (hadm : Bounds s adm) :
     ∀ (b : TBlock) (frame : List Value) (errors : List ArithError) (fuel : Fuel),
       frame[slot]? = some (.scalar s n) → (∀ g ∈ b.calls, g ≠ f → A g) →
       (∀ m, Calls lo hi n (bodyOf H.world.target tp f slot b) m → adm m) →
@@ -745,7 +777,7 @@ theorem invoke_enter {w : World} {tp : List TFunction} {f : Nat} {tf : TFunction
 need at most `below`, fits in `k + below` frames. -/
 theorem self_noDepth {w : World} {tp : List TFunction} {f slot : Nat} {tf : TFunction}
     {s : Scalar} {lo hi : Int} (htf : tp[f]? = some tf)
-    (hp : tf.sig.params[slot]? = some (.scalar s)) (hr : s.range none = some (lo, hi))
+    (hp : tf.sig.params[slot]? = some (.scalar s)) (hr : s.ownRange = some (lo, hi))
     (hb : bodyFrames lo hi (bodyOf w.target tp f slot tf.body) ≠ 0) {below : Nat}
     (hbelow : ∀ g ∈ tf.body.calls, g ≠ f → ∀ d may args fuel, below ≤ d →
       NoDepth (invoke w tp d may g args fuel)) :
@@ -765,15 +797,12 @@ theorem self_noDepth {w : World} {tp : List TFunction} {f slot : Nat} {tf : TFun
     cases hv
     have hrange : lo ≤ n ∧ n ≤ hi := by
       simp only [Value.is, decide_true, Bool.true_and] at hty
-      obtain ⟨_, _, h, h1, h2⟩ := ScalarTypes.fits_bounds hty
-      rw [fixed_range hr] at h
-      cases h
-      exact ⟨h1, h2⟩
+      exact fits_range hr hty
     obtain ⟨step, _, _, hstep, _, _, hcalls⟩ := ScalarCallRecursion.measured_call lo hi _ hb
     refine runBlock_measured (tp := tp) (lo := lo) (hi := hi)
       (adm := fun m => m < n ∧ ∀ r, Nested lo hi (bodyOf w.target tp f slot tf.body) m r →
         r + 1 ≤ k)
-      (A := fun g => g ∈ tf.body.calls ∧ g ≠ f) ⟨?_, ?_⟩ (fun h => by have := (h n).1; omega)
+      (A := fun g => g ∈ tf.body.calls ∧ g ≠ f) ⟨?_, ?_⟩ ⟨⟨_, hr⟩, fun h => by have := (h n).1; omega⟩
       tf.body args [] fuel hn (fun g hg hne => ⟨hg, hne⟩) (fun m hm => ⟨?_, fun r hr => ?_⟩)
     · intro g vs fuel hg
       rcases hg with ⟨rfl, m, hm, _, hadm⟩ | ⟨_, hg, hne⟩
@@ -811,7 +840,7 @@ theorem most_bounds : ∀ {l : List (Option Nat)} {n : Nat}, most l = some n →
 /-- What a measured frame count says. -/
 theorem ownFrames_some {t : Option Width} {tp : List TFunction} {f : Nat} {tf : TFunction}
     {own : Nat} (h : ownFrames t tp f tf = some own) :
-    ∃ slot s lo hi, tf.sig.params[slot]? = some (.scalar s) ∧ s.range none = some (lo, hi) ∧
+    ∃ slot s lo hi, tf.sig.params[slot]? = some (.scalar s) ∧ s.ownRange = some (lo, hi) ∧
       bodyFrames lo hi (bodyOf t tp f slot tf.body) = own ∧ 0 < own := by
   have hm := least_mem h
   simp only [List.mem_filter, List.mem_map, decide_eq_true_eq] at hm
@@ -863,9 +892,7 @@ theorem depthOf_noDepth {w : World} {tp : List TFunction} :
         by_cases ha : valuesAre w args tf.sig.params = true
         · obtain ⟨v, hv, hty⟩ := slot_typed ha hp
           obtain ⟨x, rfl, hx⟩ := scalar_is hty
-          obtain ⟨_, _, h, h1, h2⟩ := ScalarTypes.fits_bounds hx
-          rw [fixed_range hr] at h
-          cases h
+          obtain ⟨h1, h2⟩ := fits_range hr hx
           refine self_noDepth htf hp hr (by omega) callee own (d + 1) may args fuel x hd hv
             fun r hn => ?_
           have := ScalarCallRecursion.measured_depth lo hi _ (by omega) x r h1 h2 hn

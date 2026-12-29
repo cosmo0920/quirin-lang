@@ -294,6 +294,7 @@ import QCore.FilesystemChunkClose
 import QCore.FixedScalarQuery
 import QCore.FlexibleNonnullResult
 import QCore.FloatPayloads
+import QCore.FloatText
 import QCore.FloatTypes
 import QCore.Flow
 import QCore.ForgetMarkedUse
@@ -683,6 +684,8 @@ import QCore.ScalarCalls
 import QCore.ScalarCallsAdmission
 import QCore.ScalarCallsConstructs
 import QCore.ScalarCallsFieldWrite
+import QCore.ScalarCallsFloatPrograms
+import QCore.ScalarCallsFloats
 import QCore.ScalarCallsOutput
 import QCore.ScalarCallsPrinting
 import QCore.ScalarCallsTyping
@@ -938,6 +941,7 @@ import QCore.Vectors.ScalarCallRecursionVectors
 import QCore.Vectors.ScalarCallsAdmissionVectors
 import QCore.Vectors.ScalarCallsConstructsVectors
 import QCore.Vectors.ScalarCallsFieldWriteVectors
+import QCore.Vectors.ScalarCallsFloatProgramsVectors
 import QCore.Vectors.ScalarCallsPrintingVectors
 import QCore.Vectors.ScalarCallsTypingVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
