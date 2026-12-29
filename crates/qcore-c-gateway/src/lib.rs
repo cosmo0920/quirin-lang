@@ -56,6 +56,7 @@ pub mod function_linker_target;
 pub mod intrusive_list_init;
 pub mod member_slot_out;
 pub mod parallel_race;
+pub mod value_overflow;
 // Card CG19-ATOMIC-SOURCE-ROUTE (gateway rule 11i): C atomics routed to the
 // core weak-memory model.
 pub mod atomic_source_route;

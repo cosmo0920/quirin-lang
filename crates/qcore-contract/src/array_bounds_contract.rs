@@ -180,6 +180,28 @@ impl ArrayBoundsContractTable {
         })
     }
 
+    /// Return a `(lo, hi)` mathematical value interval for `function`'s return
+    /// value derived from any `quant #bounds` clause (`ret_range`, `ret_le`,
+    /// `ret_lt`, `ret_signed_le`), allowing `ValueRefinementType` and
+    /// `ArrayRefinement` to compose over the same bounds providers.
+    #[must_use]
+    pub fn ret_value_interval_of(&self, function: &str) -> Option<(Option<i128>, Option<i128>)> {
+        if let Some((lo, hi)) = self.ret_range_of(function) {
+            return Some((Some(lo), Some(hi)));
+        }
+        self.functions
+            .get(function)?
+            .clauses
+            .iter()
+            .find_map(|c| match c {
+                ArrayBoundsClause::RetLtParam { .. } | ArrayBoundsClause::RetLeParam { .. } => {
+                    Some((Some(0), None))
+                }
+                ArrayBoundsClause::RetSignedLeParam { .. } => Some((Some(-1), None)),
+                _ => None,
+            })
+    }
+
     /// Return `(len_param_index, strict_lt, may_be_neg_one)` when `function`
     /// declares `ret_lt #LEN`, `ret_le #LEN`, or `ret_signed_le #LEN`.
     #[must_use]

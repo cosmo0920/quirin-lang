@@ -1867,6 +1867,7 @@ fn build_prepared_pipeline_manifest(
                 show_unknown: true,
                 use_default_providers: true,
             }),
+            value_overflow: None,
         },
     }
 }

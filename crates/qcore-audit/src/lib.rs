@@ -51,6 +51,7 @@ pub mod parallel;
 pub mod pinned_cli;
 pub mod pinned_route;
 mod retained_products;
+pub mod value_overflow_pass;
 pub mod views;
 // Card W45-CONTRACT-DEFERRED-REVIEW: the pending-review report section.
 pub mod pending_review;

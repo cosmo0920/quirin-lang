@@ -41,8 +41,8 @@ use crate::array_bounds_pass::{audited_project, format_ignored, format_providers
 use crate::compile_db::{CompileEntry, compile_entries};
 
 /// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
-pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]
-       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]";
+pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow]... [--show-unknown] [--output REPORT.json] [--verbose]
+       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow]... [--show-unknown] [--output REPORT.json] [--verbose]";
 
 /// Supported pipeline manifest schema identifier.
 pub const SCHEMA_V1: &str = "quirin-audit-pipeline-v1";
@@ -133,6 +133,8 @@ pub struct PipelineStages {
     pub parallel_races: Option<ParallelRacesStageConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub array_bounds: Option<ArrayBoundsStageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value_overflow: Option<ValueOverflowStageConfig>,
 }
 
 /// Configuration for the fail-closed contract-union composition stage (`contract-union`).
@@ -197,12 +199,39 @@ pub struct ArrayBoundsStageConfig {
     pub use_default_providers: bool,
 }
 
+/// Configuration for Stage 4: value-overflow refinement audit
+/// (`ValueRefinementType`), sharing `quirin-bounds-provider-*` with
+/// `array-bounds`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValueOverflowStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_database: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_dirs: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contracts: Vec<PathBuf>,
+    #[serde(default = "default_true")]
+    pub show_unknown: bool,
+    #[serde(default = "default_true")]
+    pub use_default_providers: bool,
+}
+
+fn default_safe_verdict() -> PipelineVerdict {
+    PipelineVerdict::Safe
+}
+
 /// Named verdict element contributed by a pipeline stage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum VerdictElementKind {
     Contracts,
     ArrayRefinement,
     IndexRefinement,
+    ValueRefinement,
     LibeventConcurrency,
 }
 
@@ -212,17 +241,20 @@ pub struct VerdictElements {
     pub contracts: PipelineVerdict,
     pub array_refinement: PipelineVerdict,
     pub index_refinement: PipelineVerdict,
+    #[serde(default = "default_safe_verdict")]
+    pub value_refinement: PipelineVerdict,
     pub libevent_concurrency: PipelineVerdict,
 }
 
 impl VerdictElements {
-    /// Fail-closed lattice composition across all four verdict elements
+    /// Fail-closed lattice composition across all verdict elements
     /// (`Safe < Pending < Unknown < Unsafe`, §L21.2).
     #[must_use]
     pub const fn composed(&self) -> PipelineVerdict {
         self.contracts
             .join(self.array_refinement)
             .join(self.index_refinement)
+            .join(self.value_refinement)
             .join(self.libevent_concurrency)
     }
 }
@@ -726,6 +758,103 @@ fn run_parallel_races_stage(
     })
 }
 
+fn run_value_overflow_stage(
+    base_dir: &Path,
+    manifest: &PipelineManifest,
+    cfg: &ValueOverflowStageConfig,
+    verbose: bool,
+) -> Result<StageOutcome, String> {
+    let started = Instant::now();
+    let entries = resolve_c_entries(
+        base_dir,
+        cfg.compile_database.as_deref(),
+        manifest.compile_database.as_deref(),
+        &cfg.source_dirs,
+        &manifest.source_dirs,
+        "value-overflow",
+        verbose,
+    )?;
+
+    let search = bounds_provider_search(audited_project(&entries, &[]));
+    let mut ignored = Vec::new();
+    let (mut table, used) = if !cfg.providers.is_empty() {
+        let anchored = cfg
+            .providers
+            .iter()
+            .map(|spec| {
+                anchor_provider_spec(base_dir, spec, |name, directory| {
+                    search.refuse_two_meanings(BOUNDS_PROVIDER_PREFIX, name.as_ref(), directory)
+                })
+                .map(PathBuf::from)
+            })
+            .collect::<Result<Vec<PathBuf>, String>>()?;
+        load_bounds_providers(&anchored, &search)?
+    } else if cfg.use_default_providers {
+        ignored = search.ignored_defaults(BOUNDS_PROVIDER_PREFIX, &[]);
+        load_bounds_providers(&[], &search)?
+    } else {
+        Default::default()
+    };
+    print!("{}", format_providers("value-overflow", &used));
+    print!("{}", format_ignored(&ignored));
+
+    if !cfg.contracts.is_empty() {
+        let mut extra_sources = BTreeMap::new();
+        for path in &cfg.contracts {
+            let anchored = anchor_path(base_dir, path);
+            let text = fs::read_to_string(&anchored).map_err(|err| {
+                format!(
+                    "pipeline stage `value-overflow`: failed to read contract `{}`: {err}",
+                    anchored.display()
+                )
+            })?;
+            extra_sources.insert(anchored.display().to_string(), text);
+        }
+        let extra = load_array_bounds_contracts(&extra_sources)?;
+        table.extend(extra)?;
+    }
+
+    let selected_entries = partition_selected_entries(base_dir, manifest, &entries)?
+        .map(|(required, _supplemental)| required);
+    let report = crate::value_overflow_pass::run_for_entries(
+        selected_entries.as_deref().unwrap_or(&entries),
+        &table,
+        cfg.show_unknown,
+        verbose,
+    )?;
+    let elapsed_ms = started.elapsed().as_millis();
+    let value_refinement = crate::value_overflow_pass::value_refinement_verdict(&report);
+    let mut metrics = json!({
+        "checked_functions": report.checked_functions,
+        "checked_ops": report.checked_ops,
+        "safe": report.safe_ops,
+        "unknown": report.unknown_ops,
+        "unsafe": report.unsafe_ops,
+        "providers": provider_rows(&used),
+    });
+    if !ignored.is_empty() {
+        metrics["ignored_providers"] = ignored.iter().map(IgnoredLocation::to_json).collect();
+    }
+
+    Ok(StageOutcome {
+        stage: "value-overflow".to_owned(),
+        verdict: value_refinement,
+        blocking: report.unsafe_ops > 0,
+        elapsed_ms,
+        summary: format!(
+            "value-overflow: verdict={} functions={} ops={} Safe={} Unknown={} Unsafe={} ({elapsed_ms} ms)",
+            value_refinement.as_str(),
+            report.checked_functions,
+            report.checked_ops,
+            report.safe_ops,
+            report.unknown_ops,
+            report.unsafe_ops,
+        ),
+        metrics,
+        verdict_elements: BTreeMap::from([(VerdictElementKind::ValueRefinement, value_refinement)]),
+    })
+}
+
 fn run_array_bounds_stage(
     base_dir: &Path,
     manifest: &PipelineManifest,
@@ -869,6 +998,12 @@ pub fn run_pipeline(
             .array_bounds
             .as_ref()
             .is_some_and(|cfg| cfg.enabled);
+    let value_overflow_requested = want("value-overflow")
+        && manifest
+            .stages
+            .value_overflow
+            .as_ref()
+            .is_some_and(|cfg| cfg.enabled);
 
     // Fail-closed initialization: every requested stage starts as `Unknown`
     // until it executes and discharges its obligations; unrequested stages stay
@@ -885,6 +1020,11 @@ pub fn run_pipeline(
             PipelineVerdict::Safe
         },
         index_refinement: if array_bounds_requested {
+            PipelineVerdict::Unknown
+        } else {
+            PipelineVerdict::Safe
+        },
+        value_refinement: if value_overflow_requested {
             PipelineVerdict::Unknown
         } else {
             PipelineVerdict::Safe
@@ -976,6 +1116,18 @@ pub fn run_pipeline(
         verdict_elements.index_refinement = outcome
             .verdict_elements
             .get(&VerdictElementKind::IndexRefinement)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown);
+        any_blocking |= outcome.blocking;
+        outcomes.push(outcome);
+    }
+
+    // Stage 4: Value-overflow refinement audit (`value-overflow`).
+    if value_overflow_requested && let Some(cfg) = &manifest.stages.value_overflow {
+        let outcome = run_value_overflow_stage(base_dir, manifest, cfg, verbose)?;
+        verdict_elements.value_refinement = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::ValueRefinement)
             .copied()
             .unwrap_or(PipelineVerdict::Unknown);
         any_blocking |= outcome.blocking;
@@ -1082,10 +1234,14 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                 };
                 if !matches!(
                     name.as_str(),
-                    "contracts" | "contract-union" | "parallel-races" | "array-bounds"
+                    "contracts"
+                        | "contract-union"
+                        | "parallel-races"
+                        | "array-bounds"
+                        | "value-overflow"
                 ) {
                     eprintln!(
-                        "pipeline: unknown stage `{name}` (expected `contracts`, `contract-union`, `parallel-races`, or `array-bounds`)"
+                        "pipeline: unknown stage `{name}` (expected `contracts`, `contract-union`, `parallel-races`, `array-bounds`, or `value-overflow`)"
                     );
                     return ExitCode::FAILURE;
                 }
@@ -1145,6 +1301,9 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
     };
     if show_unknown_override && let Some(ref mut bounds) = manifest.stages.array_bounds {
         bounds.show_unknown = true;
+    }
+    if show_unknown_override && let Some(ref mut overflow) = manifest.stages.value_overflow {
+        overflow.show_unknown = true;
     }
 
     let report = match run_pipeline(&manifest_path, &manifest, &stage_filter, verbose) {
@@ -1380,6 +1539,7 @@ void oob(void) {
                             contracts: c,
                             array_refinement: a,
                             index_refinement: i,
+                            value_refinement: PipelineVerdict::Safe,
                             libevent_concurrency: l,
                         };
                         let expected = c.max(a).max(i).max(l);
@@ -1436,24 +1596,35 @@ void oob(void) {
                     contracts: v,
                     array_refinement: PipelineVerdict::Safe,
                     index_refinement: PipelineVerdict::Safe,
+                    value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
                     array_refinement: v,
                     index_refinement: PipelineVerdict::Safe,
+                    value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
                     array_refinement: PipelineVerdict::Safe,
                     index_refinement: v,
+                    value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
                     array_refinement: PipelineVerdict::Safe,
                     index_refinement: PipelineVerdict::Safe,
+                    value_refinement: v,
+                    libevent_concurrency: PipelineVerdict::Safe,
+                },
+                VerdictElements {
+                    contracts: PipelineVerdict::Safe,
+                    array_refinement: PipelineVerdict::Safe,
+                    index_refinement: PipelineVerdict::Safe,
+                    value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: v,
                 },
             ];
