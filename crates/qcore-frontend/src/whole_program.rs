@@ -716,7 +716,8 @@ fn collect_ownership_identities(operations: &[OwnershipOp], result: &mut BTreeSe
             }
             OwnershipOp::BorrowShared { body, .. }
             | OwnershipOp::BorrowMutable { body, .. }
-            | OwnershipOp::LendRange { body, .. } => {
+            | OwnershipOp::LendRange { body, .. }
+            | OwnershipOp::Scope(body) => {
                 collect_ownership_identities(body, result);
             }
             OwnershipOp::Branch { then_ops, else_ops } => {

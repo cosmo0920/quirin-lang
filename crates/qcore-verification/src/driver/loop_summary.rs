@@ -52,6 +52,20 @@
 //! argument-passing call reaches the function (`super::loop_call`, card
 //! `LOOP-SUMMARY-EMISSION`), and then as a C loop over the parameter's value.
 //!
+//! # A loop inside a branch arm
+//!
+//! Card `LOOP-SUMMARY-IN-ARM`. An arm is a sequence, and so is a continuation
+//! hoisted into the arm that reaches it, so the loop is lowered there as at the
+//! top level: the branch joins the arm's flow, whose loop part is the summary,
+//! and the arm's identity models. Two things differ:
+//!
+//! * The body's names end with the loop (`OwnershipOp::Scope`), because the
+//!   other arm never bound them. One that still holds a resource is refused, and
+//!   a release of an outer resource stays, so an arm that leaks or releases alone
+//!   still disagrees at the join (`Q046`).
+//! * An arm that a `&&` or `||` writes more than once may not acquire
+//!   ([`refuse_repeated_acquisitions`]).
+//!
 //! # What the body admits
 //!
 //! An acquisition that succeeds (`qcore_acquire(ID, true, E)`) and a `drop`.
@@ -135,6 +149,42 @@ pub(super) fn is_summary_loop_attribute(
     is_summary_attribute(&window)
 }
 
+/// Whether the operations acquire a resource, inside a branch included.
+fn acquires(operations: &[SourceOp]) -> bool {
+    operations.iter().any(|operation| match operation {
+        SourceOp::Acquire { .. } => true,
+        SourceOp::Branch {
+            then_arm, else_arm, ..
+        } => acquires(then_arm) || acquires(else_arm),
+        _ => false,
+    })
+}
+
+/// Refuse an acquiring arm that the branch's condition writes more than once.
+///
+/// `&&` and `||` are eliminated by writing an arm in several places
+/// (`build_connective_branch`), and an identity has one acquisition in a
+/// function. The cleanup lowering refuses the copy too, without saying why.
+pub(super) fn refuse_repeated_acquisitions(
+    span: Span,
+    condition: &ConditionTree,
+    then_arm: &[SourceOp],
+    else_arm: &[SourceOp],
+) -> Result<(), SourceDiagnostic> {
+    let (then_copies, else_copies) = condition.arm_copies();
+    if then_copies > 1 && acquires(then_arm) || else_copies > 1 && acquires(else_arm) {
+        return Err(loop_refusal(
+            "Q097",
+            span,
+            "a summarized loop that acquires stands in an arm, or after a branch that returns, \
+             where this branch's `&&` or `||` writes the statements more than once; each resource \
+             identity has one acquisition in a function, so write the condition as nested `if` \
+             statements over loops with identities of their own",
+        ));
+    }
+    Ok(())
+}
+
 impl FunctionLowering<'_> {
     /// Lower `[| #summarize |] for NAME in 0..BOUND { … }`. `next` is the
     /// statement after the attribute, which must be the `for` it licenses.
@@ -163,15 +213,6 @@ impl FunctionLowering<'_> {
                  statement is not a `for`",
             ));
         };
-        if position.conditional() {
-            return Err(loop_refusal(
-                "Q097",
-                statement.span,
-                "`source.loop-summary.v1` admits a summarized loop at the top level of a function \
-                 body only; inside a branch arm it would run on one path and not on the other \
-                 (follow-on `LOOP-SUMMARY-IN-ARM`)",
-            ));
-        }
         let span = statement.span;
         let mut header_tokens = statement_tokens(self.parsed, span)?;
         if let Some(brace) = header_tokens
@@ -232,6 +273,7 @@ impl FunctionLowering<'_> {
             }
         })?;
 
+        let own_operations = output.ownership.len();
         let before = output.flow.clone();
         let expected = before
             .then(&certificate.summary)
@@ -252,7 +294,12 @@ impl FunctionLowering<'_> {
             LoopBoundEvidence::AtMost(_) => {
                 let start = output.lowering.len();
                 self.lower_representative_iteration(&header.variable, span, &operations, output)?;
-                if let SummaryHeaderBound::Name(parameter) = &header.bound {
+                // A step's operations are positions in the function's own
+                // sequence, which an arm's are not. A call of a function with a
+                // branch has no emitted form (`loop_call::bounded_function`).
+                if let SummaryHeaderBound::Name(parameter) = &header.bound
+                    && !position.conditional()
+                {
                     self.run_time_steps.push(RunTimeStep {
                         operations: start..output.lowering.len(),
                         kind: RunTimeKind::Loop {
@@ -276,6 +323,12 @@ impl FunctionLowering<'_> {
                     "`source.loop-summary.v1` derives only exact and maximum-count evidence",
                 ));
             }
+        }
+        // The other arm never binds this body's names, and the ownership join
+        // compares released bindings too, so in an arm they end with the loop.
+        if position.conditional() {
+            let body = output.ownership.split_off(own_operations);
+            output.ownership.push(OwnershipOp::Scope(body));
         }
         self.summary_loops += 1;
         Ok(())
@@ -568,7 +621,8 @@ impl FunctionLowering<'_> {
             && operations
                 .iter()
                 .any(|operation| matches!(operation, BodyOp::Acquire { .. }))
-            && let Err(detail) = one_iteration_is_identity(self.summary_loops, operations, output)
+            && let Err(detail) = self
+                .one_iteration_is_identity(operations, output)
                 .unwrap_or_else(|error| Err(error.to_string()))
         {
             return Err(loop_refusal(
@@ -598,7 +652,8 @@ impl FunctionLowering<'_> {
     ) -> Result<(), SourceDiagnostic> {
         // An ownership refusal is the inherited checker's, at its own code;
         // this gate neither silences nor re-labels it.
-        let identity = one_iteration_is_identity(self.summary_loops, operations, output)
+        let identity = self
+            .one_iteration_is_identity(operations, output)
             .map_err(|error| diagnostic(SemanticPass::Ownership, span, error.to_string()))?;
         if let Err(detail) = identity {
             return Err(loop_refusal(
@@ -613,48 +668,57 @@ impl FunctionLowering<'_> {
         }
         self.record_iteration(0, false, operations, output)
     }
-}
 
-/// Whether one iteration, run from the state `output` reaches, is the identity
-/// on custody and releases only what it acquired. The outer error is the
-/// ownership model's own refusal of the operations.
-fn one_iteration_is_identity(
-    loop_index: u64,
-    operations: &[BodyOp],
-    output: &SequenceLowering,
-) -> Result<Result<(), String>, OwnershipError> {
-    let body_ownership = operations
-        .iter()
-        .map(|operation| match operation {
-            BodyOp::Acquire {
-                binding, resource, ..
-            } => OwnershipOp::Acquire {
-                id: *resource,
-                owner: scoped(binding, loop_index, 0),
-                resource_type: "Resource".into(),
-                footprint: Footprint::single("resources", 1),
+    /// Whether one iteration, run from the state this path has reached, is the
+    /// identity on custody and releases only what it acquired. The path is the
+    /// enclosing sequences' operations and then `output`'s. The outer error is
+    /// the ownership model's own refusal of the operations.
+    fn one_iteration_is_identity(
+        &self,
+        operations: &[BodyOp],
+        output: &SequenceLowering,
+    ) -> Result<Result<(), String>, OwnershipError> {
+        let loop_index = self.summary_loops;
+        let path = self
+            .enclosing_ownership
+            .iter()
+            .flatten()
+            .chain(&output.ownership)
+            .cloned()
+            .collect::<Vec<_>>();
+        let body_ownership = operations
+            .iter()
+            .map(|operation| match operation {
+                BodyOp::Acquire {
+                    binding, resource, ..
+                } => OwnershipOp::Acquire {
+                    id: *resource,
+                    owner: scoped(binding, loop_index, 0),
+                    resource_type: "Resource".into(),
+                    footprint: Footprint::single("resources", 1),
+                },
+                BodyOp::Drop { place, local, .. } => OwnershipOp::Drop(if *local {
+                    scoped(place, loop_index, 0)
+                } else {
+                    place.clone()
+                }),
+            })
+            .collect::<Vec<_>>();
+        let outer_drop = operations.iter().find_map(|operation| match operation {
+            BodyOp::Drop {
+                place,
+                local: false,
+                ..
+            } => Some(place.clone()),
+            _ => None,
+        });
+        Ok(
+            match iteration_is_custody_identity(&path, &body_ownership)? {
+                Ok(()) => outer_drop.map_or(Ok(()), |place| {
+                    Err(format!("it releases `{place}`, which it did not acquire"))
+                }),
+                detail => detail,
             },
-            BodyOp::Drop { place, local, .. } => OwnershipOp::Drop(if *local {
-                scoped(place, loop_index, 0)
-            } else {
-                place.clone()
-            }),
-        })
-        .collect::<Vec<_>>();
-    let outer_drop = operations.iter().find_map(|operation| match operation {
-        BodyOp::Drop {
-            place,
-            local: false,
-            ..
-        } => Some(place.clone()),
-        _ => None,
-    });
-    Ok(
-        match iteration_is_custody_identity(&output.ownership, &body_ownership)? {
-            Ok(()) => outer_drop.map_or(Ok(()), |place| {
-                Err(format!("it releases `{place}`, which it did not acquire"))
-            }),
-            detail => detail,
-        },
-    )
+        )
+    }
 }

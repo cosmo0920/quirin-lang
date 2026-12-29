@@ -732,6 +732,7 @@ import QCore.SourceExtensions
 import QCore.SourceLivenessTrace
 import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
+import QCore.SourceLoopArm
 import QCore.SourceLoopEmission
 import QCore.SourceLoopIteration
 import QCore.SourceLoopSummary
@@ -945,6 +946,7 @@ import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors
 import QCore.Vectors.SourceLivenessTraceVectors
 import QCore.Vectors.SourceLocationBuiltinsVectors
+import QCore.Vectors.SourceLoopArmVectors
 import QCore.Vectors.SourceLoopEmissionVectors
 import QCore.Vectors.SourceLoopIterationVectors
 import QCore.Vectors.SourceLoopSummaryVectors

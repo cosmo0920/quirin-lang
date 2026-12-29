@@ -2423,6 +2423,7 @@ fn synthesize_function_with_loops(
         call_events: 0,
         call_epoch: 0,
         summary_loops: 0,
+        enclosing_ownership: Vec::new(),
     };
     let mut sequence = SequenceLowering::default();
     builder.lower_sequence(&body.statements, &mut sequence, ArmPosition::TopLevel)?;
@@ -2639,6 +2640,10 @@ struct FunctionLowering<'a> {
     call_epoch: u64,
     /// The summarized loops lowered so far; each scopes its body's bindings.
     summary_loops: u64,
+    /// The ownership operations of the sequences that enclose the arm being
+    /// lowered, outermost first: with the arm's own, the path to a statement
+    /// (card `LOOP-SUMMARY-IN-ARM`).
+    enclosing_ownership: Vec<Vec<OwnershipOp>>,
 }
 
 impl FunctionLowering<'_> {
@@ -2959,6 +2964,10 @@ impl FunctionLowering<'_> {
                         });
                     } else if let Some(call) = self.read_loop_call(&tokens, position) {
                         self.lower_loop_call(statement.span, &call, output)?;
+                    } else if let Some(refusal) =
+                        self.refuse_loop_call(statement.span, &tokens, position)
+                    {
+                        return Err(refusal);
                     } else {
                         return Err(diagnostic(
                             SemanticPass::CEmission,
@@ -3541,6 +3550,10 @@ impl FunctionLowering<'_> {
         let owners = self.owners.clone();
         let local_usage_names = self.local_usage_names.clone();
 
+        // Lent to the arms, and taken back before the join below.
+        self.enclosing_ownership
+            .push(std::mem::take(&mut output.ownership));
+
         let mut then_output = SequenceLowering::default();
         let mut then_terminates = self.lower_sequence(
             &branches[index].statements,
@@ -3661,7 +3674,17 @@ impl FunctionLowering<'_> {
         // the same two arms. The arms are lowered exactly once above and their
         // operation vectors are duplicated structurally here, so a connective
         // adds no statement to the program and no rule to any checker.
+        loop_summary::refuse_repeated_acquisitions(
+            span,
+            &condition,
+            &then_output.lowering,
+            &else_output.lowering,
+        )?;
         let node = build_connective_branch(span, &condition, &then_output, &else_output)?;
+        output.ownership = self
+            .enclosing_ownership
+            .pop()
+            .expect("this level lent its own operations");
         output.flow = output
             .flow
             .then(&node.flow)
@@ -3693,6 +3716,38 @@ enum ConditionTree {
     And(Box<ConditionTree>, Box<ConditionTree>),
     /// `LEFT || RIGHT`.
     Or(Box<ConditionTree>, Box<ConditionTree>),
+}
+
+impl ConditionTree {
+    /// How many times [`build_connective_branch`] writes the `then` and the
+    /// `else` arm (`QCore.SourceLoopArm.copies`), saturating.
+    fn arm_copies(&self) -> (usize, usize) {
+        match self {
+            Self::Leaf(_) => (1, 1),
+            Self::Not(inner) => {
+                let (then_copies, else_copies) = inner.arm_copies();
+                (else_copies, then_copies)
+            }
+            Self::And(left, right) => {
+                let (left_then, left_else) = left.arm_copies();
+                let (right_then, right_else) = right.arm_copies();
+                (
+                    left_then.saturating_mul(right_then),
+                    left_then
+                        .saturating_mul(right_else)
+                        .saturating_add(left_else),
+                )
+            }
+            Self::Or(left, right) => {
+                let (left_then, left_else) = left.arm_copies();
+                let (right_then, right_else) = right.arm_copies();
+                (
+                    left_then.saturating_add(left_else.saturating_mul(right_then)),
+                    left_else.saturating_mul(right_else),
+                )
+            }
+        }
+    }
 }
 
 /// Turn one condition tree into the nested branch a reader would have written

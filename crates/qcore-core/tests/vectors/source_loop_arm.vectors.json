@@ -1,0 +1,4797 @@
+{
+  "lean_audit": "AuditSourceLoopArm.lean",
+  "lean_module": "QCore.SourceLoopArm",
+  "module": "source_loop_arm",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 198,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "then_site"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List QCore.SourceLoopIteration.BodyStatement",
+          "name": "then_body"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "then_count"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "else_site"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List QCore.SourceLoopIteration.BodyStatement",
+          "name": "else_body"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "else_count"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "drop_after"
+        }
+      ],
+      "lean_decide": "kernel",
+      "lean_fn": "armsAdmitted",
+      "lean_output_type": "Bool",
+      "name": "arms_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "none__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "none__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "none__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "none__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "none__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "none__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 0,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_loop__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_loop__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_loop__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_loop__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_loop__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_loop__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_1__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_1__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_1__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_1__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_1__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_1__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_3__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_3__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_3__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_3__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_3__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "churn_3__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 3,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_sites_2__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_sites_2__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_sites_2__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_sites_2__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_sites_2__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_sites_2__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__none__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__empty_loop__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__churn_3__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__two_sites_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__leak_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__leak_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "release_1__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "release_1__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_1__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__none__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__empty_loop__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__churn_3__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__two_sites_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__leak_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__leak_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_2__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__none__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__empty_loop__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__churn_3__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__two_sites_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__leak_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__leak_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "release_churn_1__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "release_churn_1__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_churn_1__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__none__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__none__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 0,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__empty_loop__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__empty_loop__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__churn_3__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__churn_3__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__two_sites_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__two_sites_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__leak_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__leak_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__leak_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__leak_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "acquireFirst"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__release_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__release_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__release_2__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__release_2__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter"
+            ],
+            "else_count": 2,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__release_churn_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__release_churn_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__swap_1__after",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap_1__swap_1__not_after",
+          "input": {
+            "drop_after": false,
+            "else_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_site",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 2,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_site_more",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 3,
+            "else_site": 2,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_site",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 1,
+            "then_site": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "second_iteration_site",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 4294967298,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "free_iteration_site",
+          "input": {
+            "drop_after": true,
+            "else_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "else_count": 1,
+            "else_site": 8589934594,
+            "then_body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "then_count": 2,
+            "then_site": 2
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List QCore.SourceLoopIteration.BodyStatement",
+          "name": "body"
+        }
+      ],
+      "lean_fn": "maximumArmAdmitted",
+      "lean_output_type": "Bool",
+      "name": "maximum_arm_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "empty",
+          "input": {
+            "body": []
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "two_sites",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond",
+              "dropFirst"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "crossed",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak",
+          "input": {
+            "body": [
+              "acquireFirst"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "release",
+          "input": {
+            "body": [
+              "dropOuter"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "swap",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "partial_leak",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "double_release",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "dropFirst"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_and_release",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropOuter"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 56,
+      "fields": [
+        {
+          "lean_kind": "ctor",
+          "lean_type": "Condition",
+          "name": "condition"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "then_acquires"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "else_acquires"
+        }
+      ],
+      "lean_fn": "copiesAdmitted",
+      "lean_output_type": "Bool",
+      "name": "copies_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "leaf__none__none",
+          "input": {
+            "condition": "leaf",
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "leaf__none__loop",
+          "input": {
+            "condition": "leaf",
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "leaf__loop__none",
+          "input": {
+            "condition": "leaf",
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "leaf__loop__loop",
+          "input": {
+            "condition": "leaf",
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "not__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf"
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "not__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf"
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "not__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf"
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "not__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf"
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "and__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "and__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "and__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "and__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "or__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "or__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "or__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "not_and__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "not_and__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_and__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_and__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "not_or__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_or__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "not_or__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_or__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "not"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_not__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                },
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_not__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                },
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_not__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                },
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_not__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                },
+                "leaf"
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "or_not__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "or_not__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_not__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_not__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf"
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_and__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_and__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_and__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_and__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "or_or__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "or_or__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_or__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_or__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_or__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_or__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_or__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_or__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "or"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "or_and__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_and__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_and__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_and__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                }
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "or_left_and__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_left_and__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_left_and__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "or_left_and__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                {
+                  "args": [
+                    "leaf",
+                    "leaf"
+                  ],
+                  "ctor": "and"
+                },
+                "leaf"
+              ],
+              "ctor": "or"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_not_or__none__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "leaf",
+                        "leaf"
+                      ],
+                      "ctor": "or"
+                    }
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_not_or__none__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "leaf",
+                        "leaf"
+                      ],
+                      "ctor": "or"
+                    }
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "and_not_or__loop__none",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "leaf",
+                        "leaf"
+                      ],
+                      "ctor": "or"
+                    }
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": false,
+            "then_acquires": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "and_not_or__loop__loop",
+          "input": {
+            "condition": {
+              "args": [
+                "leaf",
+                {
+                  "args": [
+                    {
+                      "args": [
+                        "leaf",
+                        "leaf"
+                      ],
+                      "ctor": "or"
+                    }
+                  ],
+                  "ctor": "not"
+                }
+              ],
+              "ctor": "and"
+            },
+            "else_acquires": true,
+            "then_acquires": true
+          }
+        }
+      ]
+    }
+  ]
+}
