@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and
-//! MUTEX-SOURCE-TRACE-NESTED-FORMS:
+//! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT,
+//! MUTEX-SOURCE-TRACE-NESTED-FORMS and MUTEX-SOURCE-TRACE-REMAINING-FORMS:
 //! `source.mutex.guard.v1` bound to the Lean lowering
 //! `QCore.SourceMutexTrace.lower`.
 //!
@@ -88,6 +88,9 @@ fn render_section(section: CtorValue<'_>, id: &str) -> String {
             "drop" => write!(text, "drop b{}; ", name(0)).unwrap(),
             "assertFact" => write!(text, "assert f{} with g; ", name(0)).unwrap(),
             "useFact" => write!(text, "use f{}; ", name(0)).unwrap(),
+            "grow" => write!(text, "grow g guards p{}; ", name(0)).unwrap(),
+            "wait" => write!(text, "wait m{}; ", name(0)).unwrap(),
+            "waitWith" => write!(text, "wait m{} with g; ", name(0)).unwrap(),
             other => panic!("{id}: unknown section statement {other}"),
         }
     }
@@ -98,11 +101,32 @@ fn render_section(section: CtorValue<'_>, id: &str) -> String {
 }
 
 /// One task statement. Payloads, mutexes and facts are named by declaration number.
-fn render_item(item: CtorValue<'_>, id: &str) -> String {
+/// `scopes` numbers the worker blocks, so that no two share a name.
+fn render_item(item: CtorValue<'_>, scopes: &mut u32, id: &str) -> String {
     match item.ctor {
         "bare" => format!("{} p{};", item.arg_str(1, id), item.arg_int(0, id)),
         "useFact" => format!("use f{};", item.arg_int(0, id)),
+        "wait" => format!("wait m{};", item.arg_int(0, id)),
         "locked" => render_section(item, id),
+        "worker" => {
+            let crossing = item.arg_ctor(0, id);
+            let share = match crossing.ctor {
+                "plain" => String::new(),
+                "share" => format!(
+                    " share p{} under m{}",
+                    crossing.arg_int(0, id),
+                    crossing.arg_int(1, id)
+                ),
+                other => panic!("{id}: unknown crossing {other}"),
+            };
+            *scopes += 1;
+            let mut text = format!("thread scope c{scopes}{share} {{\n");
+            for inner in elements(item.arg_ctor(1, id), id) {
+                text.push_str(&render_item(inner, scopes, id));
+                text.push('\n');
+            }
+            text + "}"
+        }
         other => panic!("{id}: unknown item {other}"),
     }
 }
@@ -143,8 +167,8 @@ fn render(row: &VectorRow) -> String {
         "#import std.concurrency;\nerror Fault { Broken; }\n\
          fn main() -> unit {\nthread scope s {\n",
     );
-    let (mut payloads, mut mutexes, mut facts) = (0, 0, 0);
-    for (index, stmt) in elements(row.ctor("body"), id).into_iter().enumerate() {
+    let (mut payloads, mut mutexes, mut facts, mut scopes) = (0, 0, 0, 0);
+    for stmt in elements(row.ctor("body"), id) {
         match stmt.ctor {
             "payload" => {
                 payloads += 1;
@@ -168,29 +192,60 @@ fn render(row: &VectorRow) -> String {
                 facts += 1;
                 writeln!(text, "let f{facts} = fact p{};", stmt.arg_int(0, id)).unwrap();
             }
-            "own" => writeln!(text, "{}", render_item(stmt.arg_ctor(0, id), id)).unwrap(),
+            "own" => {
+                let item = render_item(stmt.arg_ctor(0, id), &mut scopes, id);
+                writeln!(text, "{item}").unwrap();
+            }
             "worker" => {
-                let crossing = stmt.arg_ctor(0, id);
-                let share = match crossing.ctor {
-                    "plain" => String::new(),
-                    "share" => format!(
-                        " share p{} under m{}",
-                        crossing.arg_int(0, id),
-                        crossing.arg_int(1, id)
-                    ),
-                    other => panic!("{id}: unknown crossing {other}"),
-                };
-                writeln!(text, "thread scope c{index}{share} {{").unwrap();
-                for item in elements(stmt.arg_ctor(1, id), id) {
-                    writeln!(text, "{}", render_item(item, id)).unwrap();
-                }
-                text.push_str("}\n");
+                writeln!(text, "{}", render_item(stmt, &mut scopes, id)).unwrap();
             }
             other => panic!("{id}: unknown statement {other}"),
         }
     }
     text.push_str("}\n}\n");
     text
+}
+
+/// The refused construct of each `unsupportedConstruct` event, in trace order.
+/// The model's event does not name it, so it is read off the source: a nested
+/// section of a program without ranks, which is not entered, or a wait under a
+/// guard.
+fn refused_constructs(row: &VectorRow) -> Vec<SourceRefusalForm> {
+    let id = row.id.as_str();
+    let ranked = !ranks(row).is_empty();
+    let mut out = Vec::new();
+    for stmt in elements(row.ctor("body"), id) {
+        match stmt.ctor {
+            "own" => refused_by(stmt.arg_ctor(0, id), ranked, id, &mut out),
+            "worker" => refused_by(stmt, ranked, id, &mut out),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn refused_by(item: CtorValue<'_>, ranked: bool, id: &str, out: &mut Vec<SourceRefusalForm>) {
+    match item.ctor {
+        "locked" => refused_in(item, ranked, id, out),
+        "worker" => {
+            for inner in elements(item.arg_ctor(1, id), id) {
+                refused_by(inner, ranked, id, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn refused_in(section: CtorValue<'_>, ranked: bool, id: &str, out: &mut Vec<SourceRefusalForm>) {
+    for line in elements(section.arg_ctor(1, id), id) {
+        if line.ctor == "nested" && ranked {
+            refused_in(line, ranked, id, out);
+        } else if line.ctor == "nested" {
+            out.push(SourceRefusalForm::UnrankedNestedSection);
+        } else if line.arg_ctor(0, id).ctor == "waitWith" {
+            out.push(SourceRefusalForm::WaitWithGuard);
+        }
+    }
 }
 
 /// Lean's acceptance and trace for the row. `errorExit` carries no exit
@@ -204,9 +259,10 @@ fn expected(row: &VectorRow) -> Option<(bool, Vec<Event>)> {
     assert_eq!(decision.ctor, "some", "{id}");
     let lowered = decision.arg_ctor(0, id);
     let mut exits = 0;
+    let mut refused = refused_constructs(row).into_iter();
     let trace = elements(lowered.arg_ctor(1, id), id)
         .into_iter()
-        .map(|event| expected_event(event, &mut exits, id))
+        .map(|event| expected_event(event, &mut exits, &mut refused, id))
         .collect();
     Some((lowered.arg_bool(0, id), trace))
 }
@@ -216,7 +272,12 @@ fn expected_footprint(value: CtorValue<'_>, id: &str) -> AccessFootprint {
     AccessFootprint::new(nat(0), nat(1), nat(2))
 }
 
-fn expected_event(event: CtorValue<'_>, exits: &mut u32, id: &str) -> Event {
+fn expected_event(
+    event: CtorValue<'_>,
+    exits: &mut u32,
+    refused: &mut impl Iterator<Item = SourceRefusalForm>,
+    id: &str,
+) -> Event {
     let nat = |index| u32::try_from(event.arg_int(index, id)).expect("a natural identity");
     match event.ctor {
         "spawn" => Event::Spawn {
@@ -305,10 +366,19 @@ fn expected_event(event: CtorValue<'_>, exits: &mut u32, id: &str) -> Event {
             footprint: expected_footprint(event.arg_ctor(2, id), id),
             fact: nat(3),
         },
-        // The one construct the lowering states as unsupported here.
+        "growProtection" => Event::GrowProtection {
+            task: nat(0),
+            guard: nat(1),
+            footprint: expected_footprint(event.arg_ctor(2, id), id),
+            invariant: nat(3),
+        },
+        "registerWaiter" => Event::RegisterWaiter {
+            task: nat(0),
+            mutex: nat(1),
+        },
         "unsupportedConstruct" => Event::UnsupportedConstruct {
             task: nat(0),
-            construct: SourceRefusalForm::UnrankedNestedSection.kind(),
+            construct: refused.next().expect("a refused construct").kind(),
         },
         "useFact" => Event::UseFact {
             task: nat(0),
@@ -422,7 +492,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         accepted + refused + unlowered + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((accepted, refused, unlowered), (433, 631, 504));
+    assert_eq!((accepted, refused, unlowered), (729, 954, 630));
     assert_eq!(unrouted, 2);
     assert_eq!(codes, LOWERING_REFUSALS.map(str::to_owned).into());
 }

@@ -1065,11 +1065,20 @@ theorem order_act {body : TaskId → List CEvent} {w w' : World} {e : CEvent} {o
 
 /-! #### The mutex model -/
 
-/-- The mutex model's record of a task's section. -/
-def record (t : TaskId) (s : Sect) : GuardRecord :=
+/-- The mutex model's record of a task's section, with the writes it lists. -/
+def record (t : TaskId) (s : Sect) (written : List Footprint) : GuardRecord :=
   { id := s.guard, mutex := s.mutex, holder := t
     phase := if s.opened then .opened else .closed
-    borrows := [], facts := [], wroteWhileOpen := s.wrote }
+    borrows := [], facts := [], written := written }
+
+/-- `g` records the section: it lists a write exactly when the section wrote. -/
+def Records (t : TaskId) (s : Sect) (g : GuardRecord) : Prop :=
+  ∃ written, g = record t s written ∧ written.isEmpty = !s.wrote
+
+/-- The guards are one record of each task's section, and nothing else. -/
+structure Sections (sec : TaskId → Option Sect) (guards : List GuardRecord) : Prop where
+  sound : ∀ g ∈ guards, ∃ t y, sec t = some y ∧ Records t y g
+  complete : ∀ t y, sec t = some y → ∃ g ∈ guards, Records t y g
 
 /-- Who holds the authority over a Buffer: its generation, or the creator. -/
 def keeper (gens : List Gen) (b : ResourceId) : Custodian :=
@@ -1089,7 +1098,7 @@ structure MutexOf (buffers : List ResourceId) (w : World) (s : State) : Prop whe
   covers : ∀ n ∈ w.r.gens, ∃ x ∈ s.mutexes, x.id = n.mutex
   minted : ∀ m ∈ s.mintedMutexes, m ∈ w.r.minted
   destroyed : ∀ m ∈ s.destroyedMutexes, m ∈ w.r.minted ∧ ∀ n ∈ w.r.gens, n.mutex ≠ m
-  guards : ∀ g, g ∈ s.guards ↔ ∃ t y, w.sec t = some y ∧ g = record t y
+  guards : Sections w.sec s.guards
   mintedGuards : ∀ g ∈ s.mintedGuards, g ∈ w.minted
   holdings : s.holdings = buffers.map (fun b => ⟨keeper w.r.gens b, payload b, fullAccess⟩)
   covered : ∀ b, b ∈ w.r.acquired ∨ .acquire b ∈ w.rem 0 → b ∈ buffers
@@ -1133,19 +1142,22 @@ theorem mutex_of (inv : Inv body w) (rel : MutexOf buffers w s) {n : Gen}
 
 /-- The record of the section a task is inside. -/
 theorem guard_of (inv : Inv body w) (rel : MutexOf buffers w s) {t : TaskId} {y : Sect}
-    (at' : w.sec t = some y) : s.guardOf y.guard = some (record t y) := by
+    (at' : w.sec t = some y) :
+    ∃ written, s.guardOf y.guard = some (record t y written) ∧ written.isEmpty = !y.wrote := by
   cases found : s.guardOf y.guard with
   | none =>
-    have := List.find?_eq_none.mp found _ ((rel.guards _).mpr ⟨t, y, at', rfl⟩)
+    obtain ⟨_, there, _, rfl, _⟩ := rel.guards.complete t y at'
+    have := List.find?_eq_none.mp found _ there
     simp [record] at this
   | some g =>
-    obtain ⟨t', y', at'', rfl⟩ := (rel.guards g).mp (List.mem_of_find?_eq_some found)
+    obtain ⟨t', y', at'', written, rfl, wrote⟩ :=
+      rel.guards.sound g (List.mem_of_find?_eq_some found)
     have id : y'.guard = y.guard := by simpa [record] using List.find?_some found
     have := inv.secUnique t' y' t y at'' at' (Or.inr id)
     subst this
     rw [at'] at at''
     cases at''
-    rfl
+    exact ⟨written, rfl, wrote⟩
 
 theorem protector_of (inv : Inv body w) (rel : MutexOf buffers w s) {n : Gen}
     (mem : n ∈ w.r.gens) : s.protectorOf (payload n.buffer) = some n.mutex := by
@@ -1234,32 +1246,37 @@ end Lookup
 
 /-- Replacing one section's record replaces one guard. -/
 theorem guards_replace {w : World} {guards : List GuardRecord} {t : TaskId} {y y' : Sect}
-    {change : GuardRecord → GuardRecord}
-    (iff : ∀ g, g ∈ guards ↔ ∃ t y, w.sec t = some y ∧ g = record t y)
+    {change : GuardRecord → GuardRecord} (old : Sections w.sec guards)
     (at' : w.sec t = some y)
     (unique : ∀ t' x, w.sec t' = some x → x.guard = y.guard → t' = t)
-    (changed : change (record t y) = record t y') (g : GuardRecord) :
-    g ∈ guards.map (fun g => if g.id == y.guard then change g else g) ↔
-      ∃ t' x, assign w.sec t (some y') t' = some x ∧ g = record t' x := by
-  simp only [List.mem_map, iff, assign]
+    (changed : ∀ g, Records t y g → Records t y' (change g)) :
+    Sections (assign w.sec t (some y'))
+      (guards.map (fun g => if g.id == y.guard then change g else g)) := by
   constructor
-  · rintro ⟨_, ⟨t', x, hx, rfl⟩, rfl⟩
+  · intro _ mem
+    obtain ⟨g, there, rfl⟩ := List.mem_map.mp mem
+    obtain ⟨t', x, hx, records⟩ := old.sound g there
+    have id : g.id = x.guard := by obtain ⟨_, rfl, _⟩ := records; rfl
     by_cases same : t' = t
     · subst same
       rw [at'] at hx
       cases hx
-      exact ⟨t', y', by simp, by simpa [record] using changed⟩
+      exact ⟨t', y', by simp [assign], by simpa [id] using changed g records⟩
     · have : x.guard ≠ y.guard := fun h => same (unique t' x hx h)
-      exact ⟨t', x, by simp [same, hx], by simp [record, this]⟩
-  · rintro ⟨t', x, hx, rfl⟩
+      exact ⟨t', x, by simp [assign, same, hx], by simpa [id, this] using records⟩
+  · intro t' x hx
     by_cases same : t' = t
     · subst same
-      simp only [ite_true, Option.some.injEq] at hx
+      simp only [assign, ite_true, Option.some.injEq] at hx
       subst hx
-      exact ⟨_, ⟨t', y, at', rfl⟩, by simpa [record] using changed⟩
-    · simp only [same, ite_false] at hx
+      obtain ⟨g, there, records⟩ := old.complete t' y at'
+      have id : g.id = y.guard := by obtain ⟨_, rfl, _⟩ := records; rfl
+      exact ⟨_, List.mem_map.mpr ⟨g, there, rfl⟩, by simpa [id] using changed g records⟩
+    · simp only [assign, same, ite_false] at hx
       have : x.guard ≠ y.guard := fun h => same (unique t' x hx h)
-      exact ⟨_, ⟨t', x, hx, rfl⟩, by simp [record, this]⟩
+      obtain ⟨g, there, records⟩ := old.complete t' x hx
+      have id : g.id = x.guard := by obtain ⟨_, rfl, _⟩ := records; rfl
+      exact ⟨_, List.mem_map.mpr ⟨g, there, rfl⟩, by simpa [id, this] using records⟩
 
 theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w)
     {buffers : List ResourceId} {e : CEvent} {s' : Option Sect} {env : List Gen} {s : State}
@@ -1285,7 +1302,7 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
   -- An event that keeps the section's identity changes one guard record.
   have stays : ∀ {y y2 : Sect} {change : GuardRecord → GuardRecord},
       w.sec (actor e) = some y → s' = some y2 → y2.guard = y.guard → y2.mutex = y.mutex →
-      change (record (actor e) y) = record (actor e) y2 →
+      (∀ g, Records (actor e) y g → Records (actor e) y2 (change g)) →
       MutexOf buffers { w with
         sec := assign w.sec (actor e) s'
         y := w.y.advance e
@@ -1360,21 +1377,22 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
       obtain ⟨z, hz, hid⟩ := r6 n' mem'
       refine ⟨_, List.mem_map.mpr ⟨z, hz, rfl⟩, ?_⟩
       split <;> exact hid
-    · intro z
-      simp only [lockEffect, List.mem_cons, r9, assign]
-      constructor
-      · rintro (rfl | ⟨t', y, hy, rfl⟩)
-        · exact ⟨t, ⟨g, m, false, false⟩, by simp, rfl⟩
-        · have : t' ≠ t := by rintro rfl; rw [was] at hy; cases hy
-          exact ⟨t', y, by simp [this, hy], rfl⟩
-      · rintro ⟨t', y, hy, rfl⟩
+    · constructor
+      · intro z hz
+        rcases List.mem_cons.mp hz with rfl | hz
+        · exact ⟨t, ⟨g, m, false, false⟩, by simp [assign], [], rfl, rfl⟩
+        · obtain ⟨t', y, hy, records⟩ := r9.sound z hz
+          have : t' ≠ t := by rintro rfl; rw [was] at hy; cases hy
+          exact ⟨t', y, by simp [assign, this, hy], records⟩
+      · intro t' y hy
         by_cases same : t' = t
         · subst same
-          simp only [ite_true, Option.some.injEq] at hy
+          simp only [assign, ite_true, Option.some.injEq] at hy
           subst hy
-          exact Or.inl rfl
-        · simp only [same, ite_false] at hy
-          exact Or.inr ⟨t', y, hy, rfl⟩
+          exact ⟨_, List.mem_cons_self, [], rfl, rfl⟩
+        · simp only [assign, same, ite_false] at hy
+          obtain ⟨z, hz, records⟩ := r9.complete t' y hy
+          exact ⟨z, List.mem_cons_of_mem _ hz, records⟩
     · intro g' mem'
       simp only [lockEffect, List.mem_cons] at mem'
       simp only [lockGuard, Option.toList, List.cons_append, List.nil_append, List.mem_cons]
@@ -1390,8 +1408,9 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
         simp [Sync.advance] at this
       · cases h; exact ⟨y, h1, rfl, h3, h2⟩
     subst now
+    obtain ⟨written, at', _⟩ := guard_of inv rel was
     have ok : canRelease s t y.guard = true := by
-      simp [canRelease, acts, State.guardSat, guard_of inv rel was, record, closed]
+      simp [canRelease, acts, State.guardSat, at', record, closed]
     refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
     have unique := inv.secUnique
     obtain ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14⟩ := rel
@@ -1413,18 +1432,21 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
       obtain ⟨z, hz, hid⟩ := r6 n' mem'
       refine ⟨_, List.mem_map.mpr ⟨z, hz, rfl⟩, ?_⟩
       split <;> exact hid
-    · intro z
-      simp only [releaseEffect, List.mem_filter, r9, assign, bne_iff_ne]
-      constructor
-      · rintro ⟨⟨t', y', hy, rfl⟩, other⟩
+    · constructor
+      · intro z hz
+        obtain ⟨hz, other⟩ := List.mem_filter.mp hz
+        obtain ⟨t', y', hy, written, rfl, wrote⟩ := r9.sound z hz
         have : t' ≠ t := by
-          rintro rfl; rw [was] at hy; cases hy; exact other rfl
-        exact ⟨t', y', by simp [this, hy], rfl⟩
-      · rintro ⟨t', y', hy, rfl⟩
+          rintro rfl; rw [was] at hy; cases hy; simp [record] at other
+        exact ⟨t', y', by simp [assign, this, hy], written, rfl, wrote⟩
+      · intro t' y' hy
         by_cases same : t' = t
-        · simp [same] at hy
-        · simp only [same, ite_false] at hy
-          exact ⟨⟨t', y', hy, rfl⟩, fun h => same (unique t' y' t y hy was (Or.inr h))⟩
+        · simp [assign, same] at hy
+        · simp only [assign, same, ite_false] at hy
+          obtain ⟨_, hz, written, rfl, wrote⟩ := r9.complete t' y' hy
+          exact ⟨_, List.mem_filter.mpr ⟨hz, by
+            simpa [record] using fun h => same (unique t' y' t y hy was (Or.inr h))⟩,
+            written, rfl, wrote⟩
     · intro g' mem'
       exact r10 g' mem'
   | access t b a g =>
@@ -1434,23 +1456,31 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
     have alive : n.buffer ∉ s.destroyedResources :=
       fun dead => (rel.dead _ dead).2 (inv.gen n gen).1
     obtain ⟨x, found, _, _, protects, _⟩ := mutex_of inv rel gen
+    obtain ⟨written, at', wrote⟩ := guard_of inv rel was
     have ok : canAccessGuarded s t (payload n.buffer) a.kind y.guard = true := by
       rw [hm] at found
       have valid : (payload n.buffer).valid = true := by
         simp [payload, payloadExtent, Footprint.valid]
       have res : (payload n.buffer).resource = n.buffer := rfl
-      have kind : (a.kind == .read || (record t y).phase == .opened) = true := by
+      have kind : (a.kind == .read || (record t y written).phase == .opened) = true := by
         rcases may with rfl | h
         · rfl
         · simp [record, h]
-      simp only [canAccessGuarded, acts, res, valid, State.guardSat, guard_of inv rel was,
+      simp only [canAccessGuarded, acts, res, valid, State.guardSat, at',
         protector_of inv rel gen, Option.elim, kind, State.mutexSat]
       simp [record, hm, found, protects, payload_contains, alive]
     refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
-    refine stays (change := fun g =>
-      { g with wroteWhileOpen := g.wroteWhileOpen || a.kind == .write
-               facts := if a.kind == .write then [] else g.facts }) was now rfl rfl ?_
-    cases a <;> rfl
+    cases a with
+    | read =>
+      refine stays (change := id) was now rfl rfl ?_
+      rintro _ ⟨written, rfl, wrote⟩
+      exact ⟨written, rfl, by rw [wrote]; cases y.wrote <;> rfl⟩
+    | write =>
+      refine stays (change := fun g =>
+        { g with written := payload n.buffer :: g.written
+                 facts := untouched [payload n.buffer] g.facts }) was now rfl rfl ?_
+      rintro _ ⟨written, rfl, _⟩
+      exact ⟨payload n.buffer :: written, rfl, by simp⟩
   | openInvariant t g =>
     simp only [actor] at *
     cases was : w.sec t with
@@ -1463,10 +1493,13 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
         simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at cond
         obtain ⟨rfl, closed⟩ := cond
         simp only [Option.some.injEq] at step
+        obtain ⟨written, at', _⟩ := guard_of inv rel was
         have ok : canOpen s t y.guard = true := by
-          simp [canOpen, acts, State.guardSat, guard_of inv rel was, record, closed]
+          simp [canOpen, acts, State.guardSat, at', record, closed]
         refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
-        exact stays (change := fun g => { g with phase := .opened }) was step.symm rfl rfl rfl
+        refine stays (change := fun g => { g with phase := .opened }) was step.symm rfl rfl ?_
+        rintro _ ⟨written, rfl, wrote⟩
+        exact ⟨written, rfl, wrote⟩
       · cases step
   | closeUnwritten t g =>
     simp only [actor] at *
@@ -1480,14 +1513,16 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
         simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at cond
         obtain ⟨⟨rfl, opened⟩, unwritten⟩ := cond
         simp only [Option.some.injEq] at step
+        obtain ⟨written, at', wrote⟩ := guard_of inv rel was
         have ok : canCloseUnwritten s t y.guard = true := by
-          simp [canCloseUnwritten, acts, State.guardSat, guard_of inv rel was, record, opened,
-            unwritten]
+          simp [canCloseUnwritten, acts, State.guardSat, at', record, opened,
+            GuardRecord.wroteWhileOpen, wrote, unwritten]
         refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
-        exact stays (change := fun g =>
-          { g with phase := .closed, wroteWhileOpen := false
-                   facts := if g.wroteWhileOpen then [] else g.facts })
-          was step.symm rfl rfl (by cases hw : y.wrote <;> simp [record, hw])
+        refine stays (change := fun g =>
+          { g with phase := .closed, written := [], facts := untouched g.written g.facts })
+          was step.symm rfl rfl ?_
+        rintro _ ⟨written, rfl, _⟩
+        exact ⟨[], rfl, rfl⟩
       · cases step
   | closeInvariant t g i =>
     simp only [actor] at *
@@ -1503,14 +1538,16 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
         simp only [Option.some.injEq] at step
         obtain ⟨x, found, _, _, _, invariant, _⟩ := mutex_of inv rel (known n mem).1
         rw [hm] at found
+        obtain ⟨written, at', _⟩ := guard_of inv rel was
         have ok : canClose s t y.guard i = true := by
-          simp [canClose, acts, State.guardSat, guard_of inv rel was, record, opened,
+          simp [canClose, acts, State.guardSat, at', record, opened,
             State.mutexSat, found, invariant, hi]
         refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
-        exact stays (change := fun g =>
-          { g with phase := .closed, wroteWhileOpen := false
-                   facts := if g.wroteWhileOpen then [] else g.facts })
-          was step.symm rfl rfl (by cases hw : y.wrote <;> simp [record, hw])
+        refine stays (change := fun g =>
+          { g with phase := .closed, written := [], facts := untouched g.written g.facts })
+          was step.symm rfl rfl ?_
+        rintro _ ⟨written, rfl, _⟩
+        exact ⟨[], rfl, rfl⟩
       · cases step
   | _ => simp [sectionStep] at step
 
@@ -1718,7 +1755,7 @@ theorem mutex_act {body : TaskId → List CEvent} {w w' : World} {e : CEvent}
         have idle : s.guards.all (fun g => g.holder != 0 && g.holder != c) = true := by
           simp only [List.all_eq_true]
           intro g mem
-          obtain ⟨t, y, hy, rfl⟩ := (rel.guards g).mp mem
+          obtain ⟨t, y, hy, _, rfl, _⟩ := rel.guards.sound g mem
           have : t ≠ 0 ∧ t ≠ c := by
             constructor <;> rintro rfl
             · rw [quiet] at hy; cases hy
@@ -1771,7 +1808,7 @@ theorem mutex_act {body : TaskId → List CEvent} {w w' : World} {e : CEvent}
         have : s.guards.all (fun g => g.mutex != n0.mutex) = true := by
           simp only [List.all_eq_true]
           intro g mem
-          obtain ⟨t, y, hy, rfl⟩ := (rel.guards g).mp mem
+          obtain ⟨t, y, hy, _, rfl, _⟩ := rel.guards.sound g mem
           simp [record, unheld t y hy]
         simp [canDestroyMutex, acts, alive, State.mutexSat, found, idle, waiters, creator, this]
       refine ⟨_, run_single (by simp only [step, ok, ite_true]; rfl), ?_⟩
@@ -1939,6 +1976,7 @@ theorem everyOrderOfADisciplinedPathIsAdmitted {path tr : List CEvent}
     refine ⟨?_, ?_, ?_⟩
     · constructor <;> simp [World.start, World.isLive]
     · constructor <;> simp [World.start, World.isLive, authority, State.act, keeper]
+      case guards => exact ⟨fun _ h => (nomatch h), fun _ _ h => (nomatch h)⟩
       intro b mem; exact ⟨_, mem, rfl⟩
     · constructor <;> simp [World.start, World.isLive, mayReach]
   obtain ⟨w, l, s, o, inv', none', ⟨rl, rs, _⟩, h1, h2, h3, h4, h5⟩ :=
@@ -1960,7 +1998,7 @@ theorem everyOrderOfADisciplinedPathIsAdmitted {path tr : List CEvent}
   have guards : s.guards = [] := by
     rw [List.eq_nil_iff_forall_not_mem]
     intro g mem
-    obtain ⟨t, y, hy, _⟩ := (rs.guards g).mp mem
+    obtain ⟨t, y, hy, _⟩ := rs.guards.sound g mem
     obtain ⟨n, hn, _⟩ := inv'.secGen t y hy
     rw [gens] at hn; cases hn
   have parents : s.parents.all (fun p => s.terminalTasks.contains p.1) = true := by

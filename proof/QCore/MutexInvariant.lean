@@ -106,9 +106,23 @@ structure GuardRecord where
   holder : TaskId
   phase : Phase
   borrows : List BorrowId
-  facts : List FactId
-  wroteWhileOpen : Bool
+  /-- The live facts, each with the interval it is about. -/
+  facts : List (FactId × Footprint)
+  /-- What was written, or grown over, since the invariant was opened. -/
+  written : List Footprint
   deriving DecidableEq, Repr
+
+/-- Something was written while the invariant was open. -/
+def GuardRecord.wroteWhileOpen (g : GuardRecord) : Bool := !g.written.isEmpty
+
+/-- A guard keeps this fact. -/
+def GuardRecord.keeps (g : GuardRecord) (fact : FactId) : Bool :=
+  g.facts.any (fun entry => entry.1 == fact)
+
+/-- The facts that none of these writes overlaps. -/
+def untouched (writes : List Footprint) (facts : List (FactId × Footprint)) :
+    List (FactId × Footprint) :=
+  facts.filter (fun entry => !writes.any (fun w => w.overlaps entry.2))
 
 structure State where
   activeTasks : List TaskId := [0]
@@ -287,12 +301,13 @@ def lockEffect (s : State) (task : TaskId) (mutex : MutexId) (guard : GuardId) :
     mutexes := s.mutexes.map (fun r =>
       if r.id == mutex then
         { r with holder := some guard
-                 waiters := r.waiters.erase task
+                 -- The task has now acquired, however often it announced that.
+                 waiters := r.waiters.filter (· != task)
                  observed := (r.releasedBy.map (fun x => (task, x))) ++ r.observed }
       else r)
     mintedGuards := guard :: s.mintedGuards
     guards := { id := guard, mutex := mutex, holder := task, phase := .closed
-                borrows := [], facts := [], wroteWhileOpen := false } :: s.guards }
+                borrows := [], facts := [], written := [] } :: s.guards }
 
 /-- `Unlock` and `ErrorExit` share their preconditions; only the diagnostic
 differs, and diagnostics are not modeled here. -/
@@ -328,17 +343,12 @@ def canCloseUnwritten (s : State) (task : TaskId) (guard : GuardId) : Bool :=
   s.act task &&
     s.guardSat guard (fun g => g.holder == task && g.phase == .opened && !g.wroteWhileOpen)
 
-/-- A close drops the guard's facts exactly when something was written while the
-invariant was open: after `accessEffect` these are the ones asserted since the
-last write. The Rust checker drops the facts whose footprint overlaps such a
-write, here and at the write itself. A guard record carries no fact footprint, so
-where a write reaches only part of what the mutex protects this is stricter than
-the checker, never weaker. -/
+/-- A close drops the guard's facts that a write of the region overlaps: after
+`accessEffect` these are the ones asserted since that write. -/
 def closeEffect (s : State) (guard : GuardId) : State :=
   { s with guards := s.guards.map (fun g =>
       if g.id == guard then
-        { g with phase := .closed, wroteWhileOpen := false
-                 facts := if g.wroteWhileOpen then [] else g.facts } else g) }
+        { g with phase := .closed, written := [], facts := untouched g.written g.facts } else g) }
 
 def canAccessUnguarded (s : State) (task : TaskId) (f : Footprint) (kind : AccessKind) : Bool :=
   s.act task && !s.destroyedResources.contains f.resource && f.valid &&
@@ -358,14 +368,15 @@ def canAccessGuarded (s : State) (task : TaskId) (f : Footprint) (kind : AccessK
         s.mutexSat g.mutex (fun m => m.protects.any (fun p => p.contains f)) &&
         (kind == .read || g.phase == .opened))
 
-/-- A write ends the guard's facts at once: none is usable after the data was
-overwritten, while the region is still open. Every fact of the guard ends, also
-one the write does not overlap (see `closeEffect`). -/
-def accessEffect (s : State) (kind : AccessKind) (guard : GuardId) : State :=
+/-- A write ends the guard's facts it overlaps at once: none of them is usable
+after its data was overwritten, while the region is still open. -/
+def accessEffect (s : State) (f : Footprint) (kind : AccessKind) (guard : GuardId) : State :=
   { s with guards := s.guards.map (fun g =>
       if g.id == guard then
-        { g with wroteWhileOpen := g.wroteWhileOpen || kind == .write
-                 facts := if kind == .write then [] else g.facts } else g) }
+        match kind with
+        | .read => g
+        | .write => { g with written := f :: g.written, facts := untouched [f] g.facts }
+      else g) }
 
 def canBorrow (s : State) (task : TaskId) (guard : GuardId) (f : Footprint) : Bool :=
   s.act task &&
@@ -379,13 +390,13 @@ def borrowEffect (s : State) (guard : GuardId) (borrow : BorrowId) : State :=
 def endBorrowEffect (s : State) (borrow : BorrowId) : State :=
   { s with guards := s.guards.map (fun g => { g with borrows := g.borrows.erase borrow }) }
 
-def assertFactEffect (s : State) (guard : GuardId) (fact : FactId) : State :=
+def assertFactEffect (s : State) (guard : GuardId) (f : Footprint) (fact : FactId) : State :=
   { s with guards := s.guards.map (fun g =>
-      if g.id == guard then { g with facts := fact :: g.facts } else g) }
+      if g.id == guard then { g with facts := (fact, f) :: g.facts } else g) }
 
 /-- A fact is usable only through a live guard the acting task holds. -/
 def canUseFact (s : State) (task : TaskId) (fact : FactId) : Bool :=
-  s.act task && s.guards.any (fun g => g.holder == task && g.facts.contains fact)
+  s.act task && s.guards.any (fun g => g.holder == task && g.keeps fact)
 
 def canTransfer (s : State) (sender receiver : TaskId) (resource : ResourceId)
     (via : Witness) : Bool :=
@@ -450,13 +461,13 @@ def step (s : State) : Event → Option State
       if canAccessUnguarded s task footprint kind then some s else none
   | .access task footprint kind (some guard) =>
       if canAccessGuarded s task footprint kind guard then
-        some (accessEffect s kind guard) else none
+        some (accessEffect s footprint kind guard) else none
   | .borrowUnderGuard task guard footprint borrow =>
       if canBorrow s task guard footprint then some (borrowEffect s guard borrow) else none
   | .endBorrow task borrow =>
       if s.act task then some (endBorrowEffect s borrow) else none
   | .assertFact task guard footprint fact =>
-      if canBorrow s task guard footprint then some (assertFactEffect s guard fact) else none
+      if canBorrow s task guard footprint then some (assertFactEffect s guard footprint fact) else none
   | .useFact task fact =>
       if canUseFact s task fact then some s else none
   | .transferCustody sender receiver resource via =>
@@ -609,16 +620,16 @@ theorem release_removes_the_guard (s : State) (task : TaskId) (guard : GuardId) 
 
 /-- A fact is usable only while some live guard of the acting task carries it. -/
 theorem use_fact_requires_a_live_guard {s : State} {task : TaskId} {fact : FactId}
-    (none_carries : ∀ g ∈ s.guards, fact ∉ g.facts) :
+    (none_carries : ∀ g ∈ s.guards, g.keeps fact = false) :
     step s (.useFact task fact) = none := by
-  have inner : ¬ ((s.guards.any fun g => g.holder == task && g.facts.contains fact) = true) := by
+  have inner : ¬ ((s.guards.any fun g => g.holder == task && g.keeps fact) = true) := by
     rw [List.any_eq_true]
     rintro ⟨g, mem, h⟩
     rw [Bool.and_eq_true] at h
-    exact none_carries g mem (by simpa using h.2)
+    exact Bool.false_ne_true ((none_carries g mem).symm.trans h.2)
   have refused : canUseFact s task fact = false := by
     unfold canUseFact
-    cases hb : (s.guards.any fun g => g.holder == task && g.facts.contains fact)
+    cases hb : (s.guards.any fun g => g.holder == task && g.keeps fact)
     · simp
     · exact absurd hb inner
   simp [step, refused]
@@ -627,64 +638,78 @@ theorem use_fact_requires_a_live_guard {s : State} {task : TaskId} {fact : FactI
 guard's release, so it must be re-established after reacquisition. -/
 theorem facts_do_not_survive_unlock {s next : State} {task user : TaskId} {guard : GuardId}
     {fact : FactId}
-    (only_this_guard : ∀ g ∈ s.guards, fact ∈ g.facts → g.id = guard)
+    (only_this_guard : ∀ g ∈ s.guards, g.keeps fact = true → g.id = guard)
     (accepted : step s (.unlock task guard) = some next) :
     step next (.useFact user fact) = none := by
   simp only [step] at accepted
   split at accepted
   · cases Option.some.inj accepted
     refine use_fact_requires_a_live_guard ?_
-    intro g mem carries
+    intro g mem
     have parts : g ∈ s.guards ∧ ¬ g.id = guard := by
       simpa [releaseEffect, List.mem_filter] using mem
-    exact parts.2 (only_this_guard g parts.1 carries)
+    exact Bool.eq_false_iff.mpr fun carries => parts.2 (only_this_guard g parts.1 carries)
   · contradiction
 
-/-- No fact of the guard is usable after a write through it, by any task and with
-the region still open. -/
+theorem mem_untouched {writes : List Footprint} {facts : List (FactId × Footprint)}
+    {entry : FactId × Footprint} :
+    entry ∈ untouched writes facts ↔
+      entry ∈ facts ∧ ∀ w ∈ writes, w.overlaps entry.2 = false := by
+  simp [untouched, List.mem_filter]
+
+/-- No fact about an interval the write overlaps is usable after it, by any task
+and with the region still open. -/
 theorem no_fact_is_used_after_a_write {s next : State} {task user : TaskId} {guard : GuardId}
     {f : Footprint} {fact : FactId}
-    (only_this_guard : ∀ g ∈ s.guards, fact ∈ g.facts → g.id = guard)
+    (only_this_guard : ∀ g ∈ s.guards, g.keeps fact = true → g.id = guard)
+    (about : ∀ g ∈ s.guards, ∀ entry ∈ g.facts, entry.1 = fact → f.overlaps entry.2 = true)
     (accepted : step s (.access task f .write (some guard)) = some next) :
     step next (.useFact user fact) = none := by
   simp only [step] at accepted
   split at accepted
   · cases Option.some.inj accepted
     refine use_fact_requires_a_live_guard ?_
-    intro g mem carries
+    intro g mem
     obtain ⟨r, there, rfl⟩ := List.mem_map.mp mem
+    rw [Bool.eq_false_iff]
+    intro carries
     by_cases same : r.id = guard
-    · simp [same] at carries
+    · simp only [same, beq_self_eq_true, ite_true, GuardRecord.keeps, List.any_eq_true] at carries
+      obtain ⟨entry, kept, named⟩ := carries
+      obtain ⟨was, clear⟩ := mem_untouched.mp kept
+      have hit := about r there entry was (by simpa using named)
+      rw [clear f List.mem_cons_self] at hit
+      cases hit
     · simp only [beq_iff_eq, same, ite_false] at carries
       exact same (only_this_guard r there carries)
   · contradiction
 
 /-- A read ends no fact. -/
-theorem a_read_keeps_the_facts (s : State) (guard : GuardId) :
-    (accessEffect s .read guard).guards = s.guards := by
-  have same : ∀ g : GuardRecord, (if g.id == guard then
-      { g with wroteWhileOpen := g.wroteWhileOpen || AccessKind.read == .write
-               facts := if AccessKind.read == .write then [] else g.facts } else g) = g := by
-    intro g
-    have : (AccessKind.read == AccessKind.write) = false := rfl
-    simp [this]
-  simp only [accessEffect, same, List.map_id']
+theorem a_read_keeps_the_facts (s : State) (f : Footprint) (guard : GuardId) :
+    (accessEffect s f .read guard).guards = s.guards := by
+  simp only [accessEffect, ite_self, List.map_id']
 
-/-- A write inside an open invariant ends the section's facts at the close, the
-ones asserted after the write included. -/
-theorem a_written_close_ends_every_fact {s : State} {guard : GuardId} {g : GuardRecord}
+/-- What a guard keeps after a close is what it kept before and no write of the
+region overlaps: a fact asserted after an overlapping write goes too. -/
+theorem a_close_ends_every_overwritten_fact {s : State} {guard : GuardId} {g : GuardRecord}
     (here : g ∈ (closeEffect s guard).guards) (closed : g.id = guard)
-    (wrote : ∀ r ∈ s.guards, r.id = guard → r.wroteWhileOpen = true) : g.facts = [] := by
+    {entry : FactId × Footprint} (kept : entry ∈ g.facts) :
+    ∃ r ∈ s.guards, r.id = guard ∧ entry ∈ r.facts ∧
+      ∀ w ∈ r.written, w.overlaps entry.2 = false := by
   obtain ⟨r, mem, rfl⟩ := List.mem_map.mp here
   by_cases same : r.id = guard
-  · simp [same, wrote r mem same]
+  · simp only [same, beq_self_eq_true, ite_true] at kept
+    exact ⟨r, mem, same, mem_untouched.mp kept⟩
   · simp [same] at closed
 
 /-- A close after no write keeps them, as the Rust checker does. -/
 theorem an_unwritten_close_keeps_the_facts {s : State} {guard : GuardId} {r : GuardRecord}
     (mem : r ∈ s.guards) (same : r.id = guard) (unwritten : r.wroteWhileOpen = false) :
-    { r with phase := .closed, wroteWhileOpen := false } ∈ (closeEffect s guard).guards :=
-  List.mem_map.mpr ⟨r, mem, by simp [same, unwritten]⟩
+    { r with phase := .closed } ∈ (closeEffect s guard).guards := by
+  have none : r.written = [] := by simpa [GuardRecord.wroteWhileOpen] using unwritten
+  refine List.mem_map.mpr ⟨r, mem, ?_⟩
+  cases r
+  simp_all [untouched]
 
 /-! ## 6. Fixed shape and a single protector -/
 
@@ -2050,7 +2075,7 @@ private def sectionHeld : State :=
   { activeTasks := [0, 1]
     parents := [(1, 0)]
     guards := [{ id := 1, mutex := 1, holder := 0, phase := Phase.closed,
-                 borrows := [], facts := [], wroteWhileOpen := false }]
+                 borrows := [], facts := [], written := [] }]
     mutexes := [{ id := 1, protects := [cell], invariant := 1, invariants := [1],
                   creator := 0,
                   holder := some 1, waiters := [], releasedBy := [], observed := [] }]
@@ -2077,19 +2102,19 @@ example : stepGuardLocalJoin sectionHeld { quietLedger with spawnGuards := [(1, 
 -- The invariant is open where the join lands: refused.
 example : stepGuardLocalJoin
     { sectionHeld with guards := [{ id := 1, mutex := 1, holder := 0, phase := Phase.opened,
-                                    borrows := [], facts := [], wroteWhileOpen := false }] }
+                                    borrows := [], facts := [], written := [] }] }
     quietLedger 0 1 1 = none := by decide
 
 -- A guard-derived borrow is still live: refused.
 example : stepGuardLocalJoin
     { sectionHeld with guards := [{ id := 1, mutex := 1, holder := 0, phase := Phase.closed,
-                                    borrows := [3], facts := [], wroteWhileOpen := false }] }
+                                    borrows := [3], facts := [], written := [] }] }
     quietLedger 0 1 1 = none := by decide
 
 -- The section belongs to another task: refused.
 example : stepGuardLocalJoin
     { sectionHeld with guards := [{ id := 1, mutex := 1, holder := 2, phase := Phase.closed,
-                                    borrows := [], facts := [], wroteWhileOpen := false }] }
+                                    borrows := [], facts := [], written := [] }] }
     quietLedger 0 1 1 = none := by decide
 
 -- The child is a recorded waiter on the held generation: the deadlock shape.
@@ -2638,8 +2663,9 @@ generation's declared predicate identity moves, the grower's holding is
 re-custodied to the mutex, and the section is marked as having changed the
 protected region — so the *checked* `NoWriteOccurred` witness, which asserts the
 invariant is unchanged, becomes unavailable to it. A growth counts as a write for
-the guard's facts too; the Rust checker keeps the facts about the declared
-intervals, which a growth never overlaps, so this is the stricter side. -/
+the guard's facts too: it ends the ones it overlaps, now and at the close. An
+admitted growth overlaps none that is live (`an_admitted_growth_ends_no_fact`),
+so only a fact asserted about the grown interval afterwards ends at the close. -/
 def growProtectionEffect (s : State) (task : TaskId) (guard : GuardId) (f : Footprint)
     (invariant : InvariantId) (mutex : MutexId) : State :=
   { s with
@@ -2649,7 +2675,8 @@ def growProtectionEffect (s : State) (task : TaskId) (guard : GuardId) (f : Foot
                  invariants := invariant :: r.invariants }
       else r)
     guards := s.guards.map (fun r =>
-      if r.id == guard then { r with wroteWhileOpen := true, facts := [] } else r)
+      if r.id == guard then
+        { r with written := f :: r.written, facts := untouched [f] r.facts } else r)
     holdings := s.holdings.map (fun h =>
       if h.custodian == .task task && h.footprint == f then
         { h with custodian := .mutex mutex } else h) }
@@ -2846,22 +2873,44 @@ private theorem found_guard_matches (l : List GuardRecord) (guard : GuardId) (r 
       exact ih found
 
 /-- The section a growth ran under keeps its identity, its holder and its phase,
-is marked as having changed the protected region, and has no fact left. -/
+is marked as having changed the protected region, and has no fact left about the
+grown interval. -/
 theorem grow_marks_the_section_it_ran_under {s : State} {task : TaskId} {guard : GuardId}
     {f : Footprint} {invariant : InvariantId} {mutex : MutexId} {g : GuardRecord}
     (live : s.guardOf guard = some g) :
     (growProtectionEffect s task guard f invariant mutex).guardOf guard =
-      some { g with wroteWhileOpen := true, facts := [] } := by
+      some { g with written := f :: g.written, facts := untouched [f] g.facts } := by
   have matched : (g.id == guard) = true := found_guard_matches s.guards guard g live
   have mapped := guardOf_after_id_preserving_map s.guards
-    (fun r => if r.id == guard then { r with wroteWhileOpen := true, facts := [] } else r)
+    (fun r => if r.id == guard then { r with written := f :: r.written, facts := untouched [f] r.facts } else r)
     (by intro r; split <;> rfl) guard g live
   have unfolded : (growProtectionEffect s task guard f invariant mutex).guardOf guard =
       (s.guards.map fun r =>
-        if r.id == guard then { r with wroteWhileOpen := true, facts := [] } else r).find?
+        if r.id == guard then { r with written := f :: r.written, facts := untouched [f] r.facts } else r).find?
           (fun x => x.id == guard) := rfl
   rw [unfolded, mapped]
   simp [matched]
+
+/-- An admitted growth ends no fact: each is about an interval some generation
+already protects (a guard asserts about nothing else), and W4 keeps the grown
+interval off all of those. -/
+theorem an_admitted_growth_ends_no_fact {s : State} {task : TaskId} {guard : GuardId}
+    {f : Footprint} {invariant : InvariantId}
+    (admitted : canGrowProtection s task guard f invariant = true)
+    {facts : List (FactId × Footprint)}
+    (guarded : ∀ entry ∈ facts, ∃ r ∈ s.mutexes, ∃ p ∈ r.protects, p.contains entry.2 = true) :
+    untouched [f] facts = facts := by
+  have free := (admitted_growth_had_no_protector admitted).1
+  simp only [State.protectorOf, Option.isNone_map, Option.isNone_iff_eq_none,
+    List.find?_eq_none, List.any_eq_true, not_exists, not_and] at free
+  refine List.filter_eq_self.mpr fun entry there => ?_
+  obtain ⟨r, live, p, declared, covers⟩ := guarded entry there
+  have apart := free r live p declared
+  simp only [Footprint.overlaps, Footprint.contains, Bool.and_eq_true, beq_iff_eq,
+    decide_eq_true_eq, not_and] at apart covers
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.not_eq_true', Footprint.overlaps,
+    Bool.and_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not]
+  grind
 
 /-- W3, from the witness side. Growth changes what the protected region *is*, so
 the checked `NoWriteOccurred` witness — "the invariant is unchanged" — is
@@ -2870,7 +2919,8 @@ theorem a_grown_section_cannot_close_with_the_checked_witness (s : State) (task 
     (guard : GuardId) (f : Footprint) (invariant : InvariantId) (mutex : MutexId)
     (g : GuardRecord) (live : s.guardOf guard = some g) :
     canCloseUnwritten (growProtectionEffect s task guard f invariant mutex) task guard = false := by
-  simp [canCloseUnwritten, State.guardSat, grow_marks_the_section_it_ran_under live]
+  simp [canCloseUnwritten, State.guardSat, grow_marks_the_section_it_ran_under live,
+    GuardRecord.wroteWhileOpen]
 
 /-- The section stays open after a growth, so it cannot be released until an
 explicit close has restored the new declared invariant. Growth cannot escape a
@@ -2934,5 +2984,102 @@ example : (stepGrowProtection afterOpen 0 10 ⟨2, 0, 8⟩ 2).bind
 
 -- The unconditional fixed-shape proposal still refuses in the same state.
 example : step afterOpen (.extendProtection 0 1 ⟨2, 0, 8⟩) = none := by decide
+
+/-! ## 17. One trace over both layers
+
+A lowered `source.mutex.guard.v1` program holds events of `Event` and growths.
+`runProgram` replays both, under the rank discipline where ranks are declared. -/
+
+/-- One event of a lowered `source.mutex.guard.v1` program: an event of `Event`, or
+the opt-in protection growth of §16. -/
+inductive ProgramEvent where
+  | base (e : Event)
+  | growProtection (task : TaskId) (guard : GuardId) (footprint : Footprint)
+      (invariant : InvariantId)
+  deriving DecidableEq, BEq, Repr
+
+namespace ProgramEvent
+
+@[match_pattern] abbrev spawn (parent child : TaskId) : ProgramEvent := .base (.spawn parent child)
+@[match_pattern] abbrev join (parent child : TaskId) : ProgramEvent := .base (.join parent child)
+@[match_pattern] abbrev createMutex (task : TaskId) (mutex : MutexId) (protects : List Footprint)
+    (invariant : InvariantId) : ProgramEvent := .base (.createMutex task mutex protects invariant)
+@[match_pattern] abbrev destroyMutex (task : TaskId) (mutex : MutexId) : ProgramEvent :=
+  .base (.destroyMutex task mutex)
+@[match_pattern] abbrev registerWaiter (task : TaskId) (mutex : MutexId) : ProgramEvent :=
+  .base (.registerWaiter task mutex)
+@[match_pattern] abbrev lock (task : TaskId) (mutex : MutexId) (guard : GuardId) : ProgramEvent :=
+  .base (.lock task mutex guard)
+@[match_pattern] abbrev unlock (task : TaskId) (guard : GuardId) : ProgramEvent :=
+  .base (.unlock task guard)
+@[match_pattern] abbrev errorExit (task : TaskId) (guard : GuardId) : ProgramEvent :=
+  .base (.errorExit task guard)
+@[match_pattern] abbrev openInvariant (task : TaskId) (guard : GuardId) : ProgramEvent :=
+  .base (.openInvariant task guard)
+@[match_pattern] abbrev closeInvariant (task : TaskId) (guard : GuardId)
+    (invariant : InvariantId) : ProgramEvent := .base (.closeInvariant task guard invariant)
+@[match_pattern] abbrev closeUnwritten (task : TaskId) (guard : GuardId) : ProgramEvent :=
+  .base (.closeUnwritten task guard)
+@[match_pattern] abbrev access (task : TaskId) (footprint : Footprint) (kind : AccessKind)
+    (guard : Option GuardId) : ProgramEvent := .base (.access task footprint kind guard)
+@[match_pattern] abbrev borrowUnderGuard (task : TaskId) (guard : GuardId) (footprint : Footprint)
+    (borrow : BorrowId) : ProgramEvent := .base (.borrowUnderGuard task guard footprint borrow)
+@[match_pattern] abbrev endBorrow (task : TaskId) (borrow : BorrowId) : ProgramEvent :=
+  .base (.endBorrow task borrow)
+@[match_pattern] abbrev assertFact (task : TaskId) (guard : GuardId) (footprint : Footprint)
+    (fact : FactId) : ProgramEvent := .base (.assertFact task guard footprint fact)
+@[match_pattern] abbrev useFact (task : TaskId) (fact : FactId) : ProgramEvent :=
+  .base (.useFact task fact)
+@[match_pattern] abbrev destroy (task : TaskId) (resource : ResourceId) : ProgramEvent :=
+  .base (.destroy task resource)
+@[match_pattern] abbrev unsupportedConstruct (task : TaskId) : ProgramEvent :=
+  .base (.unsupportedConstruct task)
+
+end ProgramEvent
+
+/-- One step, dispatching to `step`, `stepRanked` or `stepGrowProtection` exactly as
+the Rust checker does. -/
+def stepProgram (rs : RankMap) (s : State) : ProgramEvent → Option State
+  | .base e =>
+      if rs.isEmpty then step s e else (stepRanked rs s e).map Prod.fst
+  | .growProtection task guard footprint invariant =>
+      stepGrowProtection s task guard footprint invariant
+
+/-- Total-or-reject replay of a program's events. -/
+def runProgram (rs : RankMap) (s : State) : List ProgramEvent → Option State
+  | [] => some s
+  | e :: rest => (stepProgram rs s e).bind (fun next => runProgram rs next rest)
+
+/-- A trace without a growth is replayed by `run`, or by `runRanked`. -/
+theorem runProgram_base (rs : RankMap) (events : List Event) :
+    ∀ s, runProgram rs s (events.map .base) =
+      if rs.isEmpty then run s events else (runRanked rs s events).map Prod.fst := by
+  induction events with
+  | nil => intro s; cases rs.isEmpty <;> rfl
+  | cons e rest ih =>
+    intro s
+    cases h : rs.isEmpty with
+    | true => simp only [List.map_cons, runProgram, stepProgram, h, ih, run, ite_true]
+    | false =>
+      simp only [List.map_cons, runProgram, stepProgram, h, ih, runRanked, Bool.false_eq_true,
+        ite_false]
+      cases stepRanked rs s e with
+      | none => rfl
+      | some out => simp [Function.comp_def]
+
+/-- `check` for a trace that may grow a protected shape. -/
+def checkProgram (initial : State) (events : List ProgramEvent)
+    (declaredShape declaredPredicate : Bool) : Option Certificate :=
+  (runProgram [] initial events).map (fun final =>
+    { profile := .checkedMutexInvariantV1
+      premises := premises declaredShape declaredPredicate
+      destroyedMutexes := final.destroyedMutexes
+      destroyedResources := final.destroyedResources })
+
+theorem checkProgram_base (initial : State) (events : List Event)
+    (declaredShape declaredPredicate : Bool) :
+    checkProgram initial (events.map .base) declaredShape declaredPredicate =
+      check initial events declaredShape declaredPredicate := by
+  simp [checkProgram, check, runProgram_base]
 
 end QCore.Concurrency.MutexInvariant

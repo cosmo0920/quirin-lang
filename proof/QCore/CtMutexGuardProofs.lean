@@ -54,16 +54,10 @@ set_option maxRecDepth 4096
 open QCore.Concurrency.MutexInvariant
 open QCore.MutexShareCross
 
-/-! ## Program wrapper and execution bridge -/
+/-! ## Program wrapper and execution bridge
 
-/-- One event of a lowered `source.mutex.guard.v1` program: either an event of
-the base `QCore.Concurrency.MutexInvariant.Event` alphabet, or the opt-in
-protection growth `stepGrowProtection` (card `CT34-GROWTH`). -/
-inductive ProgramEvent where
-  | base (e : Event)
-  | growProtection (task : TaskId) (guard : GuardId) (footprint : Footprint)
-      (invariant : InvariantId)
-  deriving DecidableEq, Repr
+The events and their replay are `QCore.Concurrency.MutexInvariant`'s `ProgramEvent`
+and `runProgram` (§17). -/
 
 /-- The lowered program object transcribed from `MutexInvariantProgram`. -/
 structure MutexProgram where
@@ -79,19 +73,6 @@ def initialState (resources : List Footprint) : State :=
     holdings := resources.map (fun f =>
       { custodian := .task 0, footprint := f, share := fullAccess })
     custody := resources.map (fun f => (f.resource, 0)) }
-
-/-- One step of a `MutexProgram`, dispatching to `step`, `stepRanked`, or
-`stepGrowProtection` exactly as the Rust checker does. -/
-def stepProgram (rs : RankMap) (s : State) : ProgramEvent → Option State
-  | .base e =>
-      if rs.isEmpty then step s e else (stepRanked rs s e).map Prod.fst
-  | .growProtection task guard footprint invariant =>
-      stepGrowProtection s task guard footprint invariant
-
-/-- Total-or-reject replay of a `MutexProgram`'s event list. -/
-def runProgram (rs : RankMap) (s : State) : List ProgramEvent → Option State
-  | [] => some s
-  | e :: rest => (stepProgram rs s e).bind (fun next => runProgram rs next rest)
 
 theorem runProgram_append (rs : RankMap) (s : State) (l r : List ProgramEvent) :
     runProgram rs s (l ++ r) = (runProgram rs s l).bind (fun mid => runProgram rs mid r) := by
@@ -364,7 +345,7 @@ theorem ct28_child_access_refused :
     step ct28PreRefusal (.access 1 fp1 .read (some 1)) = none := by
   have hlive : ct28PreRefusal.guardOf 1 =
       some { id := 1, mutex := 1, holder := 0, phase := .closed
-             borrows := [], facts := [], wroteWhileOpen := false } := by decide
+             borrows := [], facts := [], written := [] } := by decide
   have hother : (0 : TaskId) ≠ 1 := by decide
   exact (guard_is_not_transferable (f := fp1) (kind := .read) (borrow := 0) (fact := 0)
     (invariant := 0) hlive hother).2.2.2.2.2.1
@@ -379,7 +360,7 @@ theorem ct28_child_unlock_refused :
     step ct28PreRefusal (.unlock 1 1) = none := by
   have hlive : ct28PreRefusal.guardOf 1 =
       some { id := 1, mutex := 1, holder := 0, phase := .closed
-             borrows := [], facts := [], wroteWhileOpen := false } := by decide
+             borrows := [], facts := [], written := [] } := by decide
   have hother : (0 : TaskId) ≠ 1 := by decide
   exact only_holder_can_unlock hlive hother
 
@@ -430,7 +411,7 @@ theorem ct29_error_exit_refused :
     step ct29PreRefusal (.errorExit 0 1) = none := by
   have hlive : ct29PreRefusal.guardOf 1 =
       some { id := 1, mutex := 1, holder := 0, phase := .opened
-             borrows := [], facts := [], wroteWhileOpen := true } := by decide
+             borrows := [], facts := [], written := [fp1] } := by decide
   exact error_exit_requires_closed_invariant hlive rfl
 
 theorem ct29_run_refused :
@@ -478,7 +459,7 @@ theorem ct30_unlock_with_live_borrow_refused :
     step ct30PreRefusal (.unlock 0 1) = none := by
   have hlive : ct30PreRefusal.guardOf 1 =
       some { id := 1, mutex := 1, holder := 0, phase := .closed
-             borrows := [1], facts := [], wroteWhileOpen := false } := by decide
+             borrows := [1], facts := [], written := [] } := by decide
   have hmem : (1 : BorrowId) ∈ ([1] : List BorrowId) := List.mem_cons_self
   exact guard_borrows_die_at_unlock hlive hmem
 
@@ -580,7 +561,7 @@ theorem ct32_join_while_guard_held_refused :
     step ct32PreRefusal (.join 0 1) = none := by
   let g : GuardRecord :=
     { id := 1, mutex := 1, holder := 0, phase := .closed
-      borrows := [], facts := [], wroteWhileOpen := false }
+      borrows := [], facts := [], written := [] }
   have hmem : g ∈ ct32PreRefusal.guards := by decide
   exact join_while_holding_a_guard_is_refused hmem rfl
 
@@ -849,7 +830,7 @@ theorem ct48_prefix_admitted :
 
 theorem ct48_stale_fact_refused :
     step ct48PreRefusal (.useFact 0 2) = none := by
-  have hno : ∀ g ∈ ct48PreRefusal.guards, ¬ (2 : FactId) ∈ g.facts := by decide
+  have hno : ∀ g ∈ ct48PreRefusal.guards, g.keeps 2 = false := by decide
   exact use_fact_requires_a_live_guard hno
 
 theorem ct48_run_refused :

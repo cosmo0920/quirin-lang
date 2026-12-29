@@ -1,0 +1,56 @@
+# Run 1: the Rust mutants.
+caught   route_admits_a_condition_wait: 60 of 2313 rows differ from the Lean lowering; first: waits_8
+caught   checker_records_no_waiter: 102 of 2313 rows differ from the Lean lowering; first: waits_1
+caught   checker_waits_after_the_acquisition: 102 of 2313 rows differ from the Lean lowering; first: waits_0
+caught   checker_lets_one_acquisition_end_every_wait: 31 of 2313 rows differ from the Lean lowering; first: waits_4
+caught   checker_destroys_a_waited_mutex: 102 of 2313 rows differ from the Lean lowering; first: waits_1
+caught   route_lifts_the_declared_crossing_in_a_child: 7 of 2313 rows differ from the Lean lowering; first: workers_117
+caught   route_nests_a_declared_crossing: 7 of 2313 rows differ from the Lean lowering; first: workers_32
+caught   route_grows_over_a_payload_not_shared: 1 of 2313 rows differ from the Lean lowering; first: growth_by_a_worker_with_a_crossing
+caught   route_closes_a_grown_mutex_with_its_old_invariant: 270 of 2313 rows differ from the Lean lowering; first: grows_2
+caught   checker_grows_a_closed_region: 5 of 2313 rows differ from the Lean lowering; first: grows_78
+caught   checker_growth_is_no_write: 1 of 2313 rows differ from the Lean lowering; first: growth_fact_ends_at_the_close
+caught   checker_ends_every_fact_at_a_write: 60 of 2313 rows differ from the Lean lowering; first: grows_3
+caught   checker_keeps_a_fact_over_the_close: 2 of 2313 rows differ from the Lean lowering; first: fact_asserted_after_a_write_ends_at_the_close
+baseline rust: green;
+# Run 2: the Lean and model mutants. Eleven Lean mutants are INVALID: they ran after a
+# model mutant, whose build of the model was still in place. The script now runs the
+# model side last, and run 3 repeats the eleven.
+caught   lean_wait_may_stay_open: proof exit 1; 13 of 82 vector tables false, first waits_0
+caught   lean_acquisition_ends_every_tasks_wait: proof exit 1; 11 of 82 vector tables false, first waits_0
+caught   lean_acquisition_ends_every_wait_of_the_task: proof exit 1; 11 of 82 vector tables false, first waits_0
+caught   lean_wait_keeps_the_region_read_only: proof exit 1; 1 of 82 vector tables false, first named
+caught   lean_wait_names_an_undeclared_mutex: proof exit 1; 7 of 82 vector tables false, first waits_0
+caught   lean_nested_section_forgets_a_wait: proof exit 1; 10 of 82 vector tables false, first waits_0
+caught   lean_condition_wait_is_accepted: proof exit 1; 12 of 82 vector tables false, first waits_0
+caught   model_ends_one_of_two_equal_waits: fragment module exit 1
+caught   model_destroys_a_waited_mutex: the model's own theorems fail
+INVALID  lean_growth_by_a_worker: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_growth_in_a_closed_region: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_growth_over_a_guarded_payload: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_growth_is_no_write: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_growth_ends_every_fact: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_growth_reads_as_read_only: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_growth_keeps_the_invariant: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_worker_lifts_the_declared_crossing: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_declared_crossing_nests: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_crossing_names_a_grown_payload: proof exit 1; 0 of 82 vector tables false
+INVALID  lean_entry_creates_every_worker: proof exit 1; 0 of 82 vector tables false
+caught   model_growth_ends_every_fact: the model's own theorems fail
+caught   model_grows_a_closed_region: the model's own theorems fail
+caught   model_write_ends_every_fact: the model's own theorems fail
+baseline model: green; fragment module exit 0
+baseline lean: green; proof exit 0; 0 of 82 vector tables false
+# Run 3
+caught   lean_growth_by_a_worker: proof exit 1; 1 of 82 vector tables false, first named
+caught   lean_growth_in_a_closed_region: proof exit 1; 4 of 82 vector tables false, first grows_3
+caught   lean_growth_over_a_guarded_payload: proof exit 1; 2 of 82 vector tables false, first grows_8
+caught   lean_growth_is_no_write: proof exit 1; 1 of 82 vector tables false, first named
+caught   lean_growth_ends_every_fact: proof exit 1; 13 of 82 vector tables false, first grows_0
+caught   lean_growth_reads_as_read_only: proof exit 1; 1 of 82 vector tables false, first named
+caught   lean_growth_keeps_the_invariant: proof exit 1; 18 of 82 vector tables false, first grows_0
+caught   lean_worker_lifts_the_declared_crossing: proof exit 1; 3 of 82 vector tables false, first workers_4
+caught   lean_declared_crossing_nests: proof exit 1; 4 of 82 vector tables false, first workers_1
+caught   lean_crossing_names_a_grown_payload: proof exit 0; 3 of 82 vector tables false, first workers_0
+caught   lean_entry_creates_every_worker: proof exit 1; 9 of 82 vector tables false, first workers_0
+baseline lean: green; proof exit 0; 0 of 82 vector tables false

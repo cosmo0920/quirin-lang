@@ -160,8 +160,26 @@ struct GuardRecord {
     holder: u64,
     phase: Phase,
     borrows: Vec<u64>,
-    facts: Vec<u64>,
-    wrote_while_open: bool,
+    /// Every live fact with the interval it is about.
+    facts: Vec<(u64, Footprint)>,
+    /// The intervals written or grown over since `open`.
+    written: Vec<Footprint>,
+}
+
+impl GuardRecord {
+    /// `closeEffect`: the facts about an overwritten interval end with the region.
+    fn close(&mut self) {
+        self.phase = Phase::Closed;
+        let written = std::mem::take(&mut self.written);
+        self.facts
+            .retain(|(_, about)| !written.iter().any(|w| w.overlaps(*about)));
+    }
+
+    /// A write, or a growth: the facts about that interval end now.
+    fn overwrite(&mut self, footprint: Footprint) {
+        self.written.insert(0, footprint);
+        self.facts.retain(|(_, about)| !footprint.overlaps(*about));
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -527,7 +545,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
                 for r in &mut next.mutexes {
                     if r.id == *mutex {
                         r.holder = Some(*guard);
-                        erase_first(&mut r.waiters, task);
+                        r.waiters.retain(|waiter| waiter != task);
                         let mut obs: Vec<(u64, u64)> =
                             r.released_by.iter().map(|x| (*task, *x)).collect();
                         obs.extend_from_slice(&r.observed);
@@ -544,7 +562,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
                         phase: Phase::Closed,
                         borrows: Vec::new(),
                         facts: Vec::new(),
-                        wrote_while_open: false,
+                        written: Vec::new(),
                     },
                 );
                 Some(next)
@@ -603,11 +621,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
                 let mut next = s.clone();
                 for g in &mut next.guards {
                     if g.id == *guard {
-                        g.phase = Phase::Closed;
-                        if g.wrote_while_open {
-                            g.facts.clear();
-                        }
-                        g.wrote_while_open = false;
+                        g.close();
                     }
                 }
                 Some(next)
@@ -618,17 +632,13 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
         ProgramEvent::CloseUnwritten { task, guard } => {
             if s.act(*task)
                 && s.guard_of(*guard).is_some_and(|g| {
-                    g.holder == *task && g.phase == Phase::Opened && !g.wrote_while_open
+                    g.holder == *task && g.phase == Phase::Opened && g.written.is_empty()
                 })
             {
                 let mut next = s.clone();
                 for g in &mut next.guards {
                     if g.id == *guard {
-                        g.phase = Phase::Closed;
-                        if g.wrote_while_open {
-                            g.facts.clear();
-                        }
-                        g.wrote_while_open = false;
+                        g.close();
                     }
                 }
                 Some(next)
@@ -677,8 +687,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
                 let mut next = s.clone();
                 for g in &mut next.guards {
                     if g.id == *guard && *kind == AccessKind::Write {
-                        g.wrote_while_open = true;
-                        g.facts.clear();
+                        g.overwrite(*footprint);
                     }
                 }
                 Some(next)
@@ -737,7 +746,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
                 let mut next = s.clone();
                 for g in &mut next.guards {
                     if g.id == *guard {
-                        g.facts.insert(0, *fact);
+                        g.facts.insert(0, (*fact, *footprint));
                     }
                 }
                 Some(next)
@@ -749,7 +758,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
             if s.act(*task)
                 && s.guards
                     .iter()
-                    .any(|g| g.holder == *task && g.facts.contains(fact))
+                    .any(|g| g.holder == *task && g.facts.iter().any(|(f, _)| f == fact))
             {
                 Some(s.clone())
             } else {
@@ -834,7 +843,7 @@ fn step_base(s: &State, event: &ProgramEvent) -> Option<State> {
             }
             for g in &mut next.guards {
                 if g.id == *guard {
-                    g.wrote_while_open = true;
+                    g.overwrite(*footprint);
                 }
             }
             for h in &mut next.holdings {
