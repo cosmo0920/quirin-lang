@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1187
+  "named_followups": 1186
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -16095,12 +16095,6 @@
    "id": "DEPENDS-ON-UNFOUNDED-CLEARANCES",
    "title": "Three clearances from quant #depends_on facts have no foundation, two pinned by a unit test",
    "why": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION when merged with main e1f022803; kept until decided. (1) quant_depends_on_discharges_verified_static_callers_and_refuses_violations expects copy_prefix_in_bounds clear: `int len = (int)(zone - base); if (len < 46) addr_buf[len] = 0;`. A difference above INT_MAX is negative as an int (Lean nonneg_difference_narrows_to_negative). Only a known difference converted directly to int is kept. (2) The same test expects parse_subseconds_ok clear: its clause gives nonneg(#len) when flb_strptime returned non-null, but caller_ok passes its own unchecked s_len, and -100 writes buf[-98]; the clause relates nothing to len. The shipped contract of parse_subseconds has the same form. (3) An initialized(#out) clause of a function whose body is in the unit is not checked against that body (control open_redefined_initialized). DISCHARGE: decide the two expectations, for instance a ptrdiff_t length and a clause that names the checked value; check a clause against a body in the unit; turn the open_ controls of array_index_facts into bad_ ones.",
-   "source": "docs/reports/array-bounds-index-invalidation/README.md"
-  },
-  {
-   "id": "ARRAY-BOUNDS-AUDIT-TIME",
-   "title": "array-bounds takes about 15 times as long after rule 11rd",
-   "why": "Performance, no verdict. Measured when ARRAY-BOUNDS-INDEX-INVALIDATION landed, debug builds, Fluent Bit e7117a6d3 with --source-dir: src 1.6 s to 23.0 s, src and plugins 4.1 s to 60.0 s; flb_utils.c alone 47 ms to 915 ms. CAUSE, found by the sixth step: events::walk_loop passes over a loop body several times, and each pass walks every inner loop again, so the time grows by a factor for each level of nesting (seven, now about five; five nested loops take 6.6 s in a release build). Two redundant passes were removed: src and plugins, 657 files, 9.2 s to 4.9 s in release builds, 1.0 s before the card, same reports. DISCHARGE: keep the state an inner loop settles in between the passes of the outer one, or bound the passes of a nest, and show the same rows on Fluent Bit and on the controls of array_index_invalidation before and after.",
    "source": "docs/reports/array-bounds-index-invalidation/README.md"
   },
   {
