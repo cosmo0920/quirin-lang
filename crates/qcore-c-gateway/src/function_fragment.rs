@@ -1015,6 +1015,7 @@ fn extract_prepared_unit_as(
                     source,
                     preprocessor_options: prepared.preprocessor_options().to_vec(),
                     dialect: prepared.dialect(),
+                    input: prepared.frontend_input(),
                     ..Default::default()
                 },
                 Some(prepared.locations()),
@@ -2154,5 +2155,147 @@ int public_api(void) { return helper(); }
             unit_after_mutate,
             unit_contracts_digest(&manifest_entries, &contracts)
         );
+    }
+
+    #[test]
+    fn symbol_reader_uses_frontend_input_for_prefix_map_builtin_file() {
+        use crate::fragment_symbols::{OpenCause, Symbol, SymbolKind};
+        use crate::legacy_c::{LegacyFunctionScope, prepare_translation_unit};
+
+        if crate::clang_command().is_err() {
+            return;
+        }
+
+        let (dir, store) = temp_store("symbol-reader-frontend-input");
+        let src_dir = dir.join("src");
+        fs::create_dir_all(&src_dir).expect("create src dir");
+
+        let spelled = "src/mapped_unit.c";
+        let positive_source = format!(
+            "_Static_assert(__builtin_strlen(__builtin_FILE()) == {} \
+             && __builtin_FILE()[0] == 's' \
+             && __builtin_FILE()[4] == 'm' \
+             && __builtin_FILE()[16] == 'c', \"mapped file\");\n\
+             extern int mapped_callee(void);\n\
+             int probe(void) {{ return mapped_callee(); }}\n",
+            spelled.len()
+        );
+        fs::write(dir.join(spelled), &positive_source).expect("write mapped unit");
+
+        let unit = C11TranslationUnit {
+            source: &positive_source,
+            dialect: CCompilerDialect::C11,
+            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+            input: CSourceInput::DeclaredFile {
+                spelled: spelled.to_owned(),
+                directory: dir.clone(),
+            },
+            ..Default::default()
+        };
+        let prepared = prepare_translation_unit(&unit);
+        assert!(
+            prepared.preprocessed_source().is_ok(),
+            "prefix-map unit must be admitted: {:?}",
+            prepared.preprocessed_source()
+        );
+
+        let contracts = ResourceContracts::default();
+        let receipt = extract_prepared_unit(&store, prepared, spelled, "cfg-map", &contracts)
+            .expect("extract prepared unit");
+        let manifest = store
+            .read_manifest(&receipt.manifest_id)
+            .expect("read manifest");
+
+        assert!(manifest.preprocessing_error.is_none());
+        assert!(
+            manifest.unit_symbols.open.is_empty(),
+            "symbol reader must fold __builtin_FILE to {spelled}, not <stdin>: {:?}",
+            manifest.unit_symbols.open
+        );
+        assert!(manifest.unit_symbols.complete_for(SymbolKind::Function));
+        assert!(
+            manifest
+                .unit_symbols
+                .defined
+                .iter()
+                .any(|d| d.symbol == Symbol::Function("probe".to_owned()))
+        );
+        let probe = manifest
+            .functions
+            .iter()
+            .find(|entry| entry.function == "probe")
+            .expect("probe manifest entry");
+        assert!(
+            probe.symbols.open.is_empty(),
+            "probe fragment symbols must be complete: {:?}",
+            probe.symbols.open
+        );
+        assert!(
+            probe
+                .symbols
+                .undefined
+                .iter()
+                .any(|u| u.symbol == Symbol::Function("mapped_callee".to_owned()))
+        );
+
+        // Fail-closed negative control 1: a declared-file unit asserting
+        // `__builtin_FILE()` is `<stdin>` must be rejected by `read_unit` and
+        // by preparation rather than folding to `<stdin>`.
+        let stdin_assert_source = "_Static_assert(__builtin_strlen(__builtin_FILE()) == 7 \
+             && __builtin_FILE()[0] == '<', \"stdin\");\n\
+             int probe(void) { return 0; }\n";
+        let stdin_read = read_unit(
+            &C11TranslationUnit {
+                source: stdin_assert_source,
+                dialect: CCompilerDialect::C11,
+                input: CSourceInput::DeclaredFile {
+                    spelled: spelled.to_owned(),
+                    directory: dir.clone(),
+                },
+                ..Default::default()
+            },
+            None,
+        );
+        assert!(
+            stdin_read.is_err(),
+            "read_unit with DeclaredFile must not fold __builtin_FILE to <stdin>"
+        );
+
+        // Fail-closed negative control 2: an anonymous unit naming
+        // `__builtin_FILE()` must be refused fail-closed and leave
+        // `unit_symbols` unread.
+        let anon_unit = C11TranslationUnit {
+            source: stdin_assert_source,
+            dialect: CCompilerDialect::C11,
+            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+            input: CSourceInput::AnonymousText,
+            ..Default::default()
+        };
+        let anon_prepared = prepare_translation_unit(&anon_unit);
+        assert!(
+            anon_prepared.preprocessed_source().is_err(),
+            "anonymous unit with __builtin_FILE must be refused fail-closed"
+        );
+        let anon_receipt =
+            extract_prepared_unit(&store, anon_prepared, "<anonymous>", "cfg-anon", &contracts)
+                .expect("extract refused anonymous unit");
+        let anon_manifest = store
+            .read_manifest(&anon_receipt.manifest_id)
+            .expect("read anonymous manifest");
+        assert!(anon_manifest.preprocessing_error.is_some());
+        assert!(
+            !anon_manifest
+                .unit_symbols
+                .complete_for(SymbolKind::Function)
+        );
+        assert!(
+            anon_manifest
+                .unit_symbols
+                .open
+                .iter()
+                .any(|mark| mark.cause == OpenCause::UnitUnread)
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }
