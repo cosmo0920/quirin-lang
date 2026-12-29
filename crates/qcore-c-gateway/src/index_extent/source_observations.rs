@@ -3903,7 +3903,7 @@ impl Review<'_> {
 
     /// Flag passing an unchecked nullable owned struct pointer directly to a
     /// contracted callee expecting a borrowed parameter (e.g.
-    /// `c = flb_http_client(...); flb_http_buffer_size(c, 0);`).
+    /// `p = alloc_obj(...); use_obj(p, 0);`).
     fn check_call_unchecked_nullable_arg(
         &mut self,
         callee: Option<&str>,
@@ -3971,7 +3971,7 @@ impl Review<'_> {
         };
         let rhs_ref = decl_ref(operand(right)).map(|(id, _, _)| id);
         // If `holder->field` is overwritten with a different value (e.g.
-        // restoring `map->opts->fqname = original_metric_name`), any handle
+        // restoring `holder->field = saved_ptr`), any handle
         // previously escaped into `->field` is no longer referenced there.
         state
             .escaped_owned

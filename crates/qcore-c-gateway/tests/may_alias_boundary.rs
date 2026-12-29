@@ -907,3 +907,74 @@ fn a_certificate_resting_on_the_guard_is_refused_when_the_guard_changes() {
     );
     check_legacy_safety_certificate(&certificate).expect("the baseline still rechecks");
 }
+
+// --------------------------------------------------------------------------
+// Copy propagation of pointer-inequality guards (`BranchOnDistinct` + `Alias`)
+// --------------------------------------------------------------------------
+
+/// A plain-name copy of a guarded pointer (`c = b` under `a != b`) inherits
+/// `c != a`, discharging `b_probe(c)` after `b_release(a)`.
+#[test]
+fn a_pointer_inequality_guard_propagates_across_plain_name_copy() {
+    if !clang_available() {
+        return;
+    }
+    admitted(
+        "c = b inside a != b",
+        "void w(struct b_handle *a, struct b_handle *b) \
+         { struct b_handle *c; \
+           if (a != b) { c = b; b_release(a); b_probe(c); } \
+           else { b_release(a); } }",
+    );
+}
+
+/// Reassigning `b = a` after `c = b` drops `(a, b)` while preserving `(a, c)`
+/// because `c` still holds the original value distinct from `a`; probing `b`
+/// after `b = a` remains refused.
+#[test]
+fn reassigning_source_after_copy_preserves_copy_distinctness_and_refuses_source() {
+    if !clang_available() {
+        return;
+    }
+    admitted(
+        "c = b; b = a; release(a); probe(c);",
+        "void w(struct b_handle *a, struct b_handle *b) \
+         { struct b_handle *c; \
+           if (a != b) { c = b; b = a; b_release(a); b_probe(c); } \
+           else { b_release(a); } }",
+    );
+    refused(
+        "c = b; b = a; release(a); probe(b);",
+        "void w(struct b_handle *a, struct b_handle *b) \
+         { struct b_handle *c; \
+           if (a != b) { c = b; b = a; b_release(a); b_probe(b); } \
+           else { b_release(a); } }",
+        &["b/a"],
+    );
+}
+
+/// Fail-closed negative controls: copying the released pointer (`c = a`) must
+/// NOT claim `c != a`, and copying a definite alias inside `one != two` must
+/// still be defeated by `definitely_aliased`.
+#[test]
+fn copy_propagation_never_discharges_copy_of_released_or_definite_alias() {
+    if !clang_available() {
+        return;
+    }
+    refused(
+        "c = a inside a != b",
+        "void w(struct b_handle *a, struct b_handle *b) \
+         { struct b_handle *c; \
+           if (a != b) { c = a; b_release(a); b_probe(c); } \
+           else { b_release(a); } }",
+        &["c/a"],
+    );
+    refused(
+        "three = two inside one != two where two = one",
+        "void w(int n) { struct b_handle *one; struct b_handle *two; struct b_handle *three; \
+         one = b_open(0, 0, n); if (!one) { return; } two = one; \
+         if (one != two) { three = two; b_release(one); b_probe(three); } \
+         else { b_release(one); } }",
+        &["three/one"],
+    );
+}

@@ -310,6 +310,49 @@ pub(crate) fn place_root(place: &str) -> Option<&str> {
     (!root.is_empty()).then_some(root)
 }
 
+/// Propagate pointer-inequality facts across a plain-name copy
+/// `destination = source` (`LegacyInstruction::Alias`).
+///
+/// Any inequality fact mentioning `destination` is dropped first because
+/// `destination`'s previous value is overwritten. Then, for every `other`
+/// proved distinct from `source`, the copied value in `destination` is also
+/// distinct from `other` (`destination != other` holds because all pairs
+/// mentioning `destination` were just removed). A self-copy
+/// (`destination == source`) leaves existing facts intact. Non-plain places
+/// (`p->f`, `*out`) are ignored here and handled by standard rebinding.
+pub(crate) fn propagate_distinct_copy(
+    distinct: &mut BTreeSet<(String, String)>,
+    destination: &str,
+    source: &str,
+) {
+    if place_root(destination) != Some(destination)
+        || place_root(source) != Some(source)
+        || destination == source
+    {
+        return;
+    }
+    distinct.retain(|(left, right)| left != destination && right != destination);
+    let propagated = distinct
+        .iter()
+        .filter_map(|(left, right)| {
+            let other = if left == source {
+                right.as_str()
+            } else if right == source {
+                left.as_str()
+            } else {
+                return None;
+            };
+            let pair = if destination <= other {
+                (destination.to_owned(), other.to_owned())
+            } else {
+                (other.to_owned(), destination.to_owned())
+            };
+            Some(pair)
+        })
+        .collect::<Vec<_>>();
+    distinct.extend(propagated);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -580,5 +623,50 @@ mod tests {
             );
             assert!(!definitely_aliased(denote(other), denote(&settled_site)));
         }
+    }
+
+    // ----------------------------------------------------------------------
+    // Pointer-inequality propagation across plain-name copies
+    // ----------------------------------------------------------------------
+
+    #[test]
+    fn copy_propagates_distinct_inequalities_to_destination() {
+        let mut distinct = BTreeSet::from([("a".to_owned(), "b".to_owned())]);
+        propagate_distinct_copy(&mut distinct, "c", "b");
+        assert!(distinct.contains(&("a".to_owned(), "b".to_owned())));
+        assert!(distinct.contains(&("a".to_owned(), "c".to_owned())));
+        assert!(!distinct.contains(&("b".to_owned(), "c".to_owned())));
+
+        // Reassigning `b = a` drops `(a, b)`, preserves `(a, c)`, and adds `(b, c)`.
+        propagate_distinct_copy(&mut distinct, "b", "a");
+        assert!(!distinct.contains(&("a".to_owned(), "b".to_owned())));
+        assert!(distinct.contains(&("a".to_owned(), "c".to_owned())));
+        assert!(distinct.contains(&("b".to_owned(), "c".to_owned())));
+    }
+
+    #[test]
+    fn copy_drops_stale_destination_facts_and_never_marks_source_distinct_from_copy() {
+        let mut distinct = BTreeSet::from([
+            ("a".to_owned(), "b".to_owned()),
+            ("c".to_owned(), "d".to_owned()),
+        ]);
+        // Copying `a` into `c` drops `c`'s stale inequality with `d`, adds `(b, c)`,
+        // and never claims `c != a`.
+        propagate_distinct_copy(&mut distinct, "c", "a");
+        assert!(!distinct.contains(&("c".to_owned(), "d".to_owned())));
+        assert!(distinct.contains(&("b".to_owned(), "c".to_owned())));
+        assert!(!distinct.contains(&("a".to_owned(), "c".to_owned())));
+    }
+
+    #[test]
+    fn self_copy_preserves_facts_and_non_plain_places_are_ignored() {
+        let mut distinct = BTreeSet::from([("a".to_owned(), "b".to_owned())]);
+        propagate_distinct_copy(&mut distinct, "a", "a");
+        assert_eq!(distinct, BTreeSet::from([("a".to_owned(), "b".to_owned())]));
+
+        propagate_distinct_copy(&mut distinct, "p->f", "b");
+        propagate_distinct_copy(&mut distinct, "c", "p->f");
+        propagate_distinct_copy(&mut distinct, "*out", "b");
+        assert_eq!(distinct, BTreeSet::from([("a".to_owned(), "b".to_owned())]));
     }
 }

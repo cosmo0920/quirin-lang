@@ -1212,9 +1212,19 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
         for name in released_names(&node.instruction) {
             out.released.insert(name.to_owned());
         }
-        for name in rebound_names(&node.instruction) {
-            out.distinct
-                .retain(|(left, right)| left != name && right != name);
+        if let LegacyInstruction::Alias {
+            destination,
+            source,
+        } = &node.instruction
+            && crate::may_alias::place_root(destination) == Some(destination.as_str())
+            && crate::may_alias::place_root(source) == Some(source.as_str())
+        {
+            crate::may_alias::propagate_distinct_copy(&mut out.distinct, destination, source);
+        } else {
+            for name in rebound_names(&node.instruction) {
+                out.distinct
+                    .retain(|(left, right)| left != name && right != name);
+            }
         }
         for (edge, &successor) in node.successors.iter().enumerate() {
             let mut edge_out = out.clone();
