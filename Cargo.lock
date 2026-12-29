@@ -260,6 +260,7 @@ dependencies = [
  "qcore-frontend",
  "qcore-schemas",
  "qcore-verification",
+ "qcore-verification-fixtures",
  "qcore-verifier-host",
  "quirin-source-analysis",
  "serde",
@@ -321,9 +322,22 @@ dependencies = [
  "qcore-core",
  "qcore-frontend",
  "qcore-schemas",
+ "qcore-verification-fixtures",
  "qcore-verifier-host",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qcore-verification-fixtures"
+version = "0.1.0"
+dependencies = [
+ "qcore-c-gateway",
+ "qcore-contract",
+ "qcore-core",
+ "qcore-schemas",
+ "qcore-verification",
+ "qcore-verifier-host",
 ]
 
 [[package]]

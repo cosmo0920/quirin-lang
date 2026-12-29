@@ -16,12 +16,12 @@
 //! for the call-result def/use capability.
 #![cfg(not(target_os = "windows"))]
 
-use qcore_verification_fixtures::call_use_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::call_use_summary::{
     CALL_USE_SOURCE_INPUT_KEY, CallUseFamilyInput, CallUseProposalRecord, CallUseSourceInput,
 };
 use qcore_schemas::{PluginId, ProposedVerdict};
+use qcore_verification_fixtures::call_use_source::*;
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
 use std::sync::Arc;
 

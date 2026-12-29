@@ -21,7 +21,6 @@
 //! prerequisite and re-running its own unedited replay.
 #![cfg(not(target_os = "windows"))]
 
-use qcore_verification_fixtures::cleanup_replay_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::cleanup_replay_summary::{
     CLEANUP_REPLAY_SOURCE_INPUT_KEY, CleanupReplayCaseRecord, CleanupReplayFamilyInput,
@@ -29,6 +28,7 @@ use qcore_schemas::cleanup_replay_summary::{
 };
 use qcore_schemas::{PluginId, ProposedVerdict};
 use qcore_verification::cleanup_replay_source::CleanupReplaySourceTask;
+use qcore_verification_fixtures::cleanup_replay_source::*;
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
 use std::sync::Arc;
 

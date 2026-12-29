@@ -13,10 +13,10 @@
 // limitations under the License.
 
 //! Real child-process record exchange. This does not admit a protocol witness.
-use qcore_verification_fixtures::reactor_program::*;
 use qcore_core::event_reactor::{self as model, EventOperation};
 use qcore_schemas::reactor::ReactorCallbackProposal;
 use qcore_verification::reactor_callback::*;
+use qcore_verification_fixtures::reactor_program::*;
 use std::process::Command;
 
 fn proposal(mode: &str) -> ReactorCallbackProposal {

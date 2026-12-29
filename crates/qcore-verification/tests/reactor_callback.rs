@@ -12,10 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use qcore_verification_fixtures::reactor_program::*;
 use qcore_core::event_reactor::{self as model, EventOperation};
 use qcore_schemas::reactor as wire;
 use qcore_verification::reactor_callback::*;
+use qcore_verification_fixtures::reactor_program::*;
 
 #[test]
 fn exact_declared_records_reproduce_model_certificate_and_diagnostics() {

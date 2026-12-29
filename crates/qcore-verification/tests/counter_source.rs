@@ -16,12 +16,12 @@
 //!
 //! Every accepted case still terminates in the core evaluating the pinned
 //! contract over its own import; the proposal only has to agree with it.
-use qcore_verification_fixtures::counter_source::*;
 use qcore_c_gateway::counter_source::{CounterSourceResult, import_counter_sources};
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::counter_summary::{CounterContractWitness, CounterUpdateRecord};
 use qcore_verification::counter_source::{COUNTER_SEMANTIC_PROFILE, CounterSourceTask};
+use qcore_verification_fixtures::counter_source::*;
 use qcore_verifier_host::WitnessChecker;
 
 type RecordMutation = Box<dyn Fn(&mut CounterUpdateRecord)>;

@@ -57,9 +57,8 @@ pub const COMPOSITION_CONTRACT: &str =
     include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/memory_close.qv");
 pub const FRAME_CONTRACT: &str =
     include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/error_state.qv");
-pub const BACKEND_CONTRACT: &str = include_str!(
-    "../../../providers/qcore-provider-chunkio/contracts/chunkio/memory_backend.qv"
-);
+pub const BACKEND_CONTRACT: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/memory_backend.qv");
 pub const UNLINK_CONTRACT: &str =
     include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/list_unlink.qv");
 pub const COUNTER_CONTRACT: &str =

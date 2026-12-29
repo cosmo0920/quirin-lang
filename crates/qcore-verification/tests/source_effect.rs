@@ -12,10 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use qcore_verification_fixtures::boolean_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::chunk_summary::BooleanFieldContractWitness;
 use qcore_verification::source_effect::BooleanFieldSourceTask;
+use qcore_verification_fixtures::boolean_source::*;
 use qcore_verifier_host::WitnessChecker;
 
 fn clang_available() -> bool {

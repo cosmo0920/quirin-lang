@@ -41,9 +41,8 @@ void cio_memfs_close(struct cio_chunk *ch) {
     free(mf->meta_data);
     free(mf);
 }";
-pub const DESTRUCTOR_CONTRACT: &str = include_str!(
-    "../../../providers/qcore-provider-chunkio/contracts/chunkio/memory_backend.qv"
-);
+pub const DESTRUCTOR_CONTRACT: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/memory_backend.qv");
 /// The inventory `memory_backend.qcore` declares, in the order the importer
 /// is handed it. `derive` refuses a projection that names any other set.
 pub const OWNED_FIELDS: [&str; 4] = [
