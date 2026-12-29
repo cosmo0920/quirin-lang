@@ -47,11 +47,15 @@ use crate::fragment_link_facts::{FragmentCalls, LinkUnitFacts, LinkUnitText};
 use crate::fragment_link_standing::{CalleeExportStanding, CallerLinkExpectation};
 use crate::fragment_link_target::TargetContracts;
 use crate::fragment_symbol_reader::{UnitReading, read_unit};
-use crate::fragment_symbols::{AuditFacts, Binding, Symbol, SymbolTable, UnitSymbols, attribute};
+use crate::fragment_symbols::{
+    AuditFacts, Binding, Symbol, SymbolTable, UnitSymbols, WaitingObligationFamily,
+    WaitingObligationRecord, attribute, number,
+};
 use crate::index_extent::source_observations::{self, ObservationKind, SourceObservation};
 use crate::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyCertificateRequest,
-    LegacyCfg, PreparedTranslationUnit, ResourceContracts, Token, UnrestrictedLegacyResult,
+    LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, OriginFile, PreparedTranslationUnit,
+    ResourceContracts, SourceLineMap, Token, UnrestrictedLegacyResult,
     analyze_prepared_translation_unit, build_function_cfg, function_names, matching,
     tokenize_with_conditionals,
 };
@@ -161,6 +165,10 @@ pub struct TypedFunctionAudit {
     /// may have no stored presentation. The raw rows remain stable for existing readers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub presentations: Vec<DiagnosticPresentation>,
+    /// Card FRAGMENT-SITE-OBLIGATION-ATTRIBUTION: structured waiting-obligation
+    /// metadata for each symbol-bearing refusal of the typed audit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting_obligations: Vec<WaitingObligationRecord>,
     pub inferred_summary: Option<ResourceFunctionContract>,
     pub refutations: Vec<ContractRefutation>,
     /// SHA-256 of the contract set in force when this typed audit ran.
@@ -1101,6 +1109,7 @@ fn apply_gate(
                 verdict: Verdict::Unknown,
                 diagnostics: Vec::new(),
                 presentations: Vec::new(),
+                waiting_obligations: Vec::new(),
                 inferred_summary: None,
                 refutations: Vec::new(),
                 contracts_digest: String::new(),
@@ -1323,9 +1332,13 @@ pub fn typed_results_from(
         }
         _ => unit_label,
     };
-    let sources = prepared
-        .preprocessed_source()
-        .ok()
+    let preprocessed_text = prepared.preprocessed_source().ok();
+    let preprocessed_lines: Vec<&str> = preprocessed_text
+        .as_deref()
+        .map(|text| text.lines().collect())
+        .unwrap_or_default();
+    let sources = preprocessed_text
+        .as_deref()
         .filter(|_| {
             summary
                 .functions
@@ -1346,6 +1359,11 @@ pub fn typed_results_from(
             .iter()
             .map(|d| (d.line, format!("{:?}", d.kind)))
             .collect();
+        let waiting_obligations = extract_waiting_obligations(
+            &fn_summary.diagnostics,
+            prepared.locations(),
+            &preprocessed_lines,
+        );
         let refutations = fn_summary
             .refutations
             .iter()
@@ -1370,6 +1388,7 @@ pub fn typed_results_from(
                         .map(|d| sources.describe(d, primary))
                         .collect()
                 }),
+                waiting_obligations,
                 inferred_summary,
                 refutations,
                 contracts_digest: digest.clone(),
@@ -1377,6 +1396,238 @@ pub fn typed_results_from(
         );
     }
     out
+}
+
+/// Card **FRAGMENT-SITE-OBLIGATION-ATTRIBUTION**: record structured
+/// `(symbol, line, source_line)` waiting-obligation metadata for every
+/// symbol-bearing refusal in a Stage 1 typed audit. Refusals without a clear
+/// symbol emit no record and remain unattributed (fail-closed).
+fn extract_waiting_obligations(
+    diagnostics: &[LegacyDiagnostic],
+    locations: &SourceLineMap,
+    preprocessed_lines: &[&str],
+) -> Vec<WaitingObligationRecord> {
+    let mut records = Vec::new();
+    for (diag_idx, diagnostic) in diagnostics.iter().enumerate() {
+        let diagnostic_index = number(diag_idx);
+        let line = number(diagnostic.line);
+        let source_line = locations
+            .original(diagnostic.line)
+            .filter(|origin| origin.file == OriginFile::Primary)
+            .map_or(0, |origin| number(origin.line));
+        let mut push = |family: WaitingObligationFamily, is_place: bool, symbol: String| {
+            if symbol.is_empty() {
+                return;
+            }
+            records.push(WaitingObligationRecord {
+                diagnostic_index,
+                family,
+                symbol,
+                is_place,
+                line,
+                source_line,
+            });
+        };
+        match &diagnostic.kind {
+            // Violation candidates are not waiting obligations.
+            LegacyDiagnosticKind::Leak { .. }
+            | LegacyDiagnosticKind::DoubleRelease { .. }
+            | LegacyDiagnosticKind::ReleaseAfterEscape { .. }
+            | LegacyDiagnosticKind::CustodyConflict { .. }
+            | LegacyDiagnosticKind::InvalidRelease { .. }
+            | LegacyDiagnosticKind::UseAfterRelease { .. }
+            | LegacyDiagnosticKind::KindMismatchedRelease { .. }
+            | LegacyDiagnosticKind::UseAfterClose { .. }
+            | LegacyDiagnosticKind::CountedUser { .. } => {}
+            LegacyDiagnosticKind::UnknownAlias { variable } => {
+                if let Some((is_place, sym)) = parse_waiting_symbol_ref(variable) {
+                    push(WaitingObligationFamily::UnknownAlias, is_place, sym);
+                }
+            }
+            LegacyDiagnosticKind::SummaryConflict { .. } => {
+                if is_identifier(&diagnostic.function) {
+                    push(
+                        WaitingObligationFamily::SummaryConflict,
+                        false,
+                        diagnostic.function.clone(),
+                    );
+                }
+            }
+            LegacyDiagnosticKind::Unsupported { description } => {
+                if let Some(callee) = crate::legacy_c::review_hold::held_call(description)
+                    .or_else(|| crate::legacy_c::pin_hold::held_call(description))
+                    .or_else(|| crate::legacy_c::caller_frame_hold::held_call(description))
+                    .or_else(|| crate::legacy_c::conflict_hold::held_call(description))
+                    .or_else(|| crate::legacy_c::refuted_contract::held_call(description))
+                    .or_else(|| crate::legacy_c::cell_frames_route::frame_held_call(description))
+                    .or_else(|| {
+                        crate::retained_by::named_undecided_retention(description)
+                            .map(|(callee, _, _)| callee)
+                    })
+                {
+                    if is_identifier(callee) {
+                        push(WaitingObligationFamily::HeldCall, false, callee.to_owned());
+                    }
+                    continue;
+                }
+                if description.starts_with("C operator `") {
+                    continue;
+                }
+                if description.starts_with("call to uncontracted function `")
+                    || description.starts_with("call to `")
+                    || description.starts_with("discarded owned result of resource API `")
+                    || description.starts_with("arguments beyond the declared parameters of `")
+                    || description.starts_with("arguments do not match resource contract for `")
+                    || description.starts_with("nested call `")
+                {
+                    if let Some((false, sym)) = first_quoted_symbol_ref(description)
+                        && !is_c_type_operator(&sym)
+                    {
+                        push(WaitingObligationFamily::CallRefusal, false, sym);
+                    }
+                    continue;
+                }
+                if description == "call has an unmodeled formal address or borrowed expression"
+                    || description
+                        == "resource call with a formal embedded in an unmodeled expression"
+                {
+                    if let Some(line_text) = diagnostic
+                        .line
+                        .checked_sub(1)
+                        .and_then(|idx| preprocessed_lines.get(idx))
+                    {
+                        for callee in direct_callees_on_line(line_text) {
+                            push(WaitingObligationFamily::CallRefusal, false, callee);
+                        }
+                    }
+                    continue;
+                }
+                if description.starts_with("store through `") {
+                    if let Some((is_place, sym)) = first_quoted_symbol_ref(description) {
+                        push(WaitingObligationFamily::IndirectAccess, is_place, sym);
+                    }
+                    continue;
+                }
+                if description == "indirect memory access is outside the resource projection"
+                    || description == "unrecognized assignment destination"
+                    || description == "unsupported assignment expression"
+                {
+                    if let Some(line_text) = diagnostic
+                        .line
+                        .checked_sub(1)
+                        .and_then(|idx| preprocessed_lines.get(idx))
+                    {
+                        for field in member_fields_on_line(line_text) {
+                            push(WaitingObligationFamily::IndirectAccess, true, field);
+                        }
+                    }
+                    continue;
+                }
+                // Other symbol-bearing `Unsupported` refusals (e.g., nullable
+                // resource or callback/retention checks naming a symbol).
+                for (is_place, sym) in quoted_symbol_refs(description) {
+                    if !is_place && is_c_type_operator(&sym) {
+                        continue;
+                    }
+                    push(WaitingObligationFamily::OtherRefusal, is_place, sym);
+                }
+            }
+        }
+    }
+    records.sort();
+    records.dedup();
+    records
+}
+
+fn is_c_type_operator(text: &str) -> bool {
+    matches!(
+        text,
+        "sizeof" | "_Alignof" | "alignof" | "typeof" | "__typeof" | "__typeof__"
+    )
+}
+
+/// Parse a C identifier or member-access place (`p->field`, `s.field`) into
+/// `(is_place, symbol_name)`. Rejects anything with non-identifier syntax.
+fn parse_waiting_symbol_ref(span: &str) -> Option<(bool, String)> {
+    let span = span.trim();
+    let member = span.rfind("->").map(|at| at + 2);
+    let member = member.max(span.rfind('.').map(|at| at + 1));
+    match member {
+        Some(at) => {
+            let (base, field) = (&span[..at], span[at..].trim());
+            let plain = base
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_->.* ".contains(c));
+            (plain && is_identifier(field)).then(|| (true, field.to_owned()))
+        }
+        None => is_identifier(span).then(|| (false, span.to_owned())),
+    }
+}
+
+fn quoted_symbol_refs(description: &str) -> Vec<(bool, String)> {
+    description
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter_map(parse_waiting_symbol_ref)
+        .collect()
+}
+
+fn first_quoted_symbol_ref(description: &str) -> Option<(bool, String)> {
+    description
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .find_map(parse_waiting_symbol_ref)
+}
+
+/// Extract member-field names (`-> field` or `. field`) from one analysed C
+/// source line. Plain pointer dereferences (`*p`) yield nothing.
+fn member_fields_on_line(line_text: &str) -> Vec<String> {
+    let (tokens, _) = tokenize_with_conditionals(line_text);
+    let mut fields = BTreeSet::new();
+    for (idx, token) in tokens.iter().enumerate() {
+        let text = token.text.as_str();
+        if text == "->"
+            && let Some(next) = tokens.get(idx + 1)
+            && is_identifier(&next.text)
+        {
+            fields.insert(next.text.clone());
+        } else if text == "-"
+            && tokens.get(idx + 1).is_some_and(|next| next.text == ">")
+            && let Some(field) = tokens.get(idx + 2)
+            && is_identifier(&field.text)
+        {
+            fields.insert(field.text.clone());
+        } else if text == "."
+            && idx > 0
+            && let Some(prev) = tokens.get(idx - 1)
+            && (is_identifier(&prev.text) || prev.text == ")" || prev.text == "]")
+            && let Some(field) = tokens.get(idx + 1)
+            && is_identifier(&field.text)
+        {
+            fields.insert(field.text.clone());
+        }
+    }
+    fields.into_iter().collect()
+}
+
+/// Extract direct call target identifiers (`callee(`) from one analysed C
+/// source line, excluding C keywords, type operators, and member slot calls.
+fn direct_callees_on_line(line_text: &str) -> Vec<String> {
+    let (tokens, _) = tokenize_with_conditionals(line_text);
+    let mut callees = BTreeSet::new();
+    for (idx, token) in tokens.iter().enumerate() {
+        if is_identifier(&token.text)
+            && !is_c_keyword(&token.text)
+            && !is_c_type_operator(&token.text)
+            && tokens.get(idx + 1).is_some_and(|next| next.text == "(")
+            && (idx == 0 || !matches!(tokens[idx - 1].text.as_str(), "." | ">" | "->"))
+        {
+            callees.insert(token.text.clone());
+        }
+    }
+    callees.into_iter().collect()
 }
 
 /// What a unit's fragments need beyond its text to be linked.
@@ -1464,6 +1715,7 @@ fn extract_source_with_identity(
                 let audit = typed_audit.as_ref().map(|audit| AuditFacts {
                     verdict: audit.verdict,
                     diagnostics: &audit.diagnostics,
+                    waiting_obligations: &audit.waiting_obligations,
                     has_observations: !source_observations.is_empty(),
                 });
                 let mut table = read.table.clone();
@@ -1732,6 +1984,7 @@ mod gate_tests {
             verdict,
             diagnostics: Vec::new(),
             presentations: Vec::new(),
+            waiting_obligations: Vec::new(),
             inferred_summary: Some(ResourceFunctionContract::default()),
             refutations: Vec::new(),
             contracts_digest: String::new(),
@@ -2542,5 +2795,172 @@ int array_param(int n, int v[static 4]) { return n + v[0]; }
         assert!(indexed.static_declared.contains("multi_static"));
         assert!(!indexed.static_declared.contains("param_fn"));
         assert!(!indexed.static_declared.contains("array_param"));
+    }
+
+    #[test]
+    fn extract_waiting_obligations_records_every_refusal_family_and_skips_symbol_free_refusals() {
+        use crate::legacy_c::map_marked_preprocessing;
+
+        let preprocessed = "\
+void *p = make();
+held_api(p);
+b->ptr = q;
+*raw = 1;
+__asm__ volatile(\"\" ::: \"memory\");
+formal_call(&p);
+";
+        let marked = format!("# 10 \"unit.c\"\n{preprocessed}");
+        let locations = map_marked_preprocessing(&marked, preprocessed);
+        let lines: Vec<&str> = preprocessed.lines().collect();
+
+        let diagnostics = vec![
+            // 0: CallRefusal (uncontracted)
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 1,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "call to uncontracted function `make`".to_owned(),
+                },
+            },
+            // 1: HeldCall (review hold)
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 2,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: crate::legacy_c::review_hold::hold_description("held_api"),
+                },
+            },
+            // 2: IndirectAccess (member write with no symbol in prose)
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 3,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "indirect memory access is outside the resource projection"
+                        .to_owned(),
+                },
+            },
+            // 3: Negative control — plain local dereference has no symbol
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 4,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "indirect memory access is outside the resource projection"
+                        .to_owned(),
+                },
+            },
+            // 4: Negative control — inline assembly has no symbol
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 5,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "inline assembly is outside the resource projection".to_owned(),
+                },
+            },
+            // 5: CallRefusal with no callee in prose
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 6,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "call has an unmodeled formal address or borrowed expression"
+                        .to_owned(),
+                },
+            },
+            // 6: UnknownAlias (global)
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 1,
+                kind: LegacyDiagnosticKind::UnknownAlias {
+                    variable: "g_box".to_owned(),
+                },
+            },
+            // 7: UnknownAlias (member place)
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 3,
+                kind: LegacyDiagnosticKind::UnknownAlias {
+                    variable: "b->ptr".to_owned(),
+                },
+            },
+            // 8: SummaryConflict
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 1,
+                kind: LegacyDiagnosticKind::SummaryConflict {
+                    inferred: Box::new(ResourceFunctionContract::default()),
+                    declared: Box::new(ResourceFunctionContract::default()),
+                },
+            },
+            // 9: Negative control — violation candidate is not a waiting obligation
+            LegacyDiagnostic {
+                function: "f".to_owned(),
+                line: 1,
+                kind: LegacyDiagnosticKind::Leak {
+                    acquisition_line: 1,
+                },
+            },
+        ];
+
+        let records = extract_waiting_obligations(&diagnostics, &locations, &lines);
+        assert_eq!(
+            records,
+            vec![
+                WaitingObligationRecord {
+                    diagnostic_index: 0,
+                    family: WaitingObligationFamily::CallRefusal,
+                    symbol: "make".to_owned(),
+                    is_place: false,
+                    line: 1,
+                    source_line: 10,
+                },
+                WaitingObligationRecord {
+                    diagnostic_index: 1,
+                    family: WaitingObligationFamily::HeldCall,
+                    symbol: "held_api".to_owned(),
+                    is_place: false,
+                    line: 2,
+                    source_line: 11,
+                },
+                WaitingObligationRecord {
+                    diagnostic_index: 2,
+                    family: WaitingObligationFamily::IndirectAccess,
+                    symbol: "ptr".to_owned(),
+                    is_place: true,
+                    line: 3,
+                    source_line: 12,
+                },
+                WaitingObligationRecord {
+                    diagnostic_index: 5,
+                    family: WaitingObligationFamily::CallRefusal,
+                    symbol: "formal_call".to_owned(),
+                    is_place: false,
+                    line: 6,
+                    source_line: 15,
+                },
+                WaitingObligationRecord {
+                    diagnostic_index: 6,
+                    family: WaitingObligationFamily::UnknownAlias,
+                    symbol: "g_box".to_owned(),
+                    is_place: false,
+                    line: 1,
+                    source_line: 10,
+                },
+                WaitingObligationRecord {
+                    diagnostic_index: 7,
+                    family: WaitingObligationFamily::UnknownAlias,
+                    symbol: "ptr".to_owned(),
+                    is_place: true,
+                    line: 3,
+                    source_line: 12,
+                },
+                WaitingObligationRecord {
+                    diagnostic_index: 8,
+                    family: WaitingObligationFamily::SummaryConflict,
+                    symbol: "f".to_owned(),
+                    is_place: false,
+                    line: 1,
+                    source_line: 10,
+                },
+            ]
+        );
     }
 }

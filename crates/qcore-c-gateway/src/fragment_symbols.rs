@@ -29,9 +29,10 @@
 //!   of a [`SymbolKind`] is complete only when no mark affects that kind
 //!   ([`SymbolTable::complete_for`]). A table that was never read is marked
 //!   [`OpenCause::UnitUnread`] and is complete for nothing.
-//! * **Waiting obligations.** A use site names an obligation only when a
-//!   Stage 1 diagnostic names the symbol and the site is the only one it can
-//!   mean ([`attribute`]). Every other site is [`Waits::Unattributed`].
+//! * **Waiting obligations.** A use site names an obligation only when the
+//!   Stage 1 typed audit records a structured [`WaitingObligationRecord`]
+//!   naming the symbol and position, and the site is the only one it can mean
+//!   ([`attribute`]). Every other site is [`Waits::Unattributed`].
 //!
 //! The reader is [`crate::fragment_symbol_reader`]; the link-stage summary is
 //! [`crate::fragment_symbol_link`].
@@ -223,6 +224,54 @@ pub enum Waits {
     Nothing,
     /// Indices into [`SymbolTable::obligations`].
     Obligations(Vec<u32>),
+}
+
+/// Refusal family of a Stage 1 typed-audit waiting obligation.
+///
+/// Card **FRAGMENT-SITE-OBLIGATION-ATTRIBUTION**: classifies each symbol-bearing
+/// refusal without scraping prose from diagnostic strings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitingObligationFamily {
+    /// Call whose declared contract is withheld for review, pin mismatch,
+    /// refutation, caller-frame/conflict hold, or undecided retention.
+    HeldCall,
+    /// Uncontracted, withdrawn, mismatched, variadic, discarded-result, nested,
+    /// or formal-expression call refusal.
+    CallRefusal,
+    /// Unresolved resource identity / alias (`LegacyDiagnosticKind::UnknownAlias`).
+    UnknownAlias,
+    /// Refused field / member / indirect memory access or store.
+    IndirectAccess,
+    /// Inferred summary contradicts a declared contract
+    /// (`LegacyDiagnosticKind::SummaryConflict`).
+    SummaryConflict,
+    /// Other symbol-bearing `Unsupported` refusal.
+    OtherRefusal,
+}
+
+/// Structured waiting-obligation metadata recorded by the Stage 1 typed audit
+/// for one symbol-bearing refusal.
+///
+/// Card **FRAGMENT-SITE-OBLIGATION-ATTRIBUTION**: [`attribute`] reads these
+/// records directly instead of scraping backquoted spans from diagnostic text.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct WaitingObligationRecord {
+    /// Index into `TypedFunctionAudit::diagnostics` for the refusal diagnostic.
+    pub diagnostic_index: u32,
+    /// Refusal family that produced this waiting obligation.
+    pub family: WaitingObligationFamily,
+    /// C symbol identifier this refusal waits on (function/object name, or
+    /// field name when [`Self::is_place`] is `true`).
+    pub symbol: String,
+    /// `true` when [`Self::symbol`] names a record-field place (`p->f`, `s.f`);
+    /// `false` when it names a function or object identifier.
+    pub is_place: bool,
+    /// Line in the analysed (preprocessed) text (`0` when unavailable).
+    pub line: u32,
+    /// Line in the unit's primary source file (`0` when unavailable).
+    #[serde(default)]
+    pub source_line: u32,
 }
 
 /// One use of one symbol.
@@ -483,16 +532,19 @@ pub(crate) fn number(value: usize) -> u32 {
 pub(crate) struct AuditFacts<'a> {
     pub verdict: Verdict,
     pub diagnostics: &'a [(usize, String)],
+    pub waiting_obligations: &'a [WaitingObligationRecord],
     pub has_observations: bool,
 }
 
-/// Name the obligation behind each use site, or leave it unattributed.
+/// Name the obligation behind each use site from structured typed-audit
+/// metadata, or leave it unattributed.
 ///
-/// A diagnostic names a site when it spells the symbol between backquotes and
-/// exactly one candidate remains: the sites of one symbol on the diagnostic's
-/// own line, or, when that line has none, the symbol's only site in the
-/// fragment. A spelling two symbols share, or one that is also an automatic
-/// object's name (`locals`), names nothing.
+/// A [`WaitingObligationRecord`] names a site only when exactly one candidate
+/// remains: the sites of one symbol matching the record's analysed line (or
+/// primary source line when the analysed line is `0`), or, when that line has
+/// none, the symbol's only site in the fragment. A spelling two symbols share
+/// at the same position, a symbol that is also an automatic object's name
+/// (`locals`), or a refusal without a structured record names nothing.
 pub(crate) fn attribute(
     table: &mut SymbolTable,
     audit: Option<AuditFacts<'_>>,
@@ -508,40 +560,58 @@ pub(crate) fn attribute(
         return;
     }
     let mut obligations = Vec::new();
-    for (line, message) in audit.diagnostics {
-        let line = number(*line);
-        let mut named: BTreeSet<(Symbol, bool)> = BTreeSet::new();
-        for span in backquoted(message) {
-            let Some((place, name)) = spelled_name(span) else {
-                continue;
-            };
-            let candidates: BTreeSet<&Symbol> = table
-                .sites()
-                .map(|(symbol, _)| symbol)
-                .filter(|symbol| symbol.is_place() == place && symbol.spelled() == name)
-                .collect();
-            if candidates.len() != 1 || (!place && locals.contains(name)) {
-                continue;
+    for record in audit.waiting_obligations {
+        let Some((_, message)) = audit.diagnostics.get(record.diagnostic_index as usize) else {
+            continue;
+        };
+        if record.symbol.is_empty() || (!record.is_place && locals.contains(&record.symbol)) {
+            continue;
+        }
+        let matches_pos = |site: &UseSite| {
+            if record.line > 0 {
+                site.line == record.line
+            } else {
+                record.source_line > 0 && site.source_line == record.source_line
             }
-            let symbol = candidates
+        };
+        let matching_symbols: BTreeSet<&Symbol> = table
+            .sites()
+            .map(|(symbol, _)| symbol)
+            .filter(|symbol| {
+                symbol.is_place() == record.is_place && symbol.spelled() == record.symbol
+            })
+            .collect();
+        if matching_symbols.is_empty() {
+            continue;
+        }
+        let at_pos: BTreeSet<&Symbol> = table
+            .sites()
+            .filter(|(symbol, site)| matching_symbols.contains(symbol) && matches_pos(site))
+            .map(|(symbol, _)| symbol)
+            .collect();
+        let target = if at_pos.len() == 1 {
+            Some((
+                at_pos.into_iter().next().expect("one candidate").clone(),
+                true,
+            ))
+        } else if !at_pos.is_empty() {
+            // Multiple distinct symbols match at this position (e.g., two
+            // records sharing a field name on the same line): fail closed.
+            None
+        } else if matching_symbols.len() == 1 {
+            let symbol = matching_symbols
                 .into_iter()
                 .next()
                 .expect("one candidate")
                 .clone();
-            let (mut here, mut all) = (0usize, 0usize);
-            for (_, site) in table.sites().filter(|(s, _)| **s == symbol) {
-                all += 1;
-                here += usize::from(site.line == line);
-            }
-            if here > 0 {
-                named.insert((symbol, true));
-            } else if all == 1 {
-                named.insert((symbol, false));
-            }
-        }
-        if named.is_empty() {
+            let all = table.sites().filter(|(s, _)| **s == symbol).count();
+            (all == 1).then_some((symbol, false))
+        } else {
+            None
+        };
+        let Some((symbol, on_line)) = target else {
             continue;
-        }
+        };
         let index = obligations
             .iter()
             .position(|known| known == message)
@@ -550,47 +620,18 @@ pub(crate) fn attribute(
                 obligations.len() - 1
             });
         let index = number(index);
-        for (symbol, on_line) in &named {
-            for (_, site) in table
-                .sites_mut()
-                .filter(|(s, site)| *s == symbol && (!on_line || site.line == line))
-            {
-                match &mut site.waits {
-                    Waits::Obligations(known) if !known.contains(&index) => known.push(index),
-                    Waits::Obligations(_) => {}
-                    other => *other = Waits::Obligations(vec![index]),
-                }
+        for (_, site) in table
+            .sites_mut()
+            .filter(|(s, site)| **s == symbol && (!on_line || matches_pos(site)))
+        {
+            match &mut site.waits {
+                Waits::Obligations(known) if !known.contains(&index) => known.push(index),
+                Waits::Obligations(_) => {}
+                other => *other = Waits::Obligations(vec![index]),
             }
         }
     }
     table.obligations = obligations;
-}
-
-fn backquoted(message: &str) -> impl Iterator<Item = &str> {
-    message.split('`').skip(1).step_by(2)
-}
-
-/// The identifier a backquoted span names, and whether it is a member access.
-/// A span with anything but identifiers, `->`, `.` and `*` names nothing.
-fn spelled_name(span: &str) -> Option<(bool, &str)> {
-    let identifier = |text: &str| {
-        !text.is_empty()
-            && !text.starts_with(|c: char| c.is_ascii_digit())
-            && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-    };
-    let span = span.trim();
-    let member = span.rfind("->").map(|at| at + 2);
-    let member = member.max(span.rfind('.').map(|at| at + 1));
-    match member {
-        Some(at) => {
-            let (base, field) = (&span[..at], span[at..].trim());
-            let plain = base
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "_->.* ".contains(c));
-            (plain && identifier(field)).then_some((true, field))
-        }
-        None => identifier(span).then_some((false, span)),
-    }
 }
 
 #[cfg(test)]
@@ -635,10 +676,27 @@ mod tests {
         }
     }
 
+    fn waiting(
+        family: WaitingObligationFamily,
+        symbol: &str,
+        is_place: bool,
+        line: u32,
+    ) -> WaitingObligationRecord {
+        WaitingObligationRecord {
+            diagnostic_index: 0,
+            family,
+            symbol: symbol.to_owned(),
+            is_place,
+            line,
+            source_line: line,
+        }
+    }
+
     fn attributed(
         mut table: SymbolTable,
         verdict: Verdict,
         diagnostics: &[(usize, String)],
+        waiting_obligations: &[WaitingObligationRecord],
         has_observations: bool,
         locals: &[&str],
     ) -> (SymbolTable, Vec<Waits>) {
@@ -647,6 +705,7 @@ mod tests {
             Some(AuditFacts {
                 verdict,
                 diagnostics,
+                waiting_obligations,
                 has_observations,
             }),
             &locals.iter().map(|&s| s.to_owned()).collect(),
@@ -660,11 +719,13 @@ mod tests {
         let f = || Symbol::Function("f".to_owned());
         let on = |line, text: &str| vec![(line, format!("Unsupported {{ \"{text}\" }}"))];
         let named = Waits::Obligations(vec![0]);
+        let call_f = waiting(WaitingObligationFamily::CallRefusal, "f", false, 9);
         // Its own line, among several sites.
         let (read, waits) = attributed(
             table(vec![(f(), vec![site(3), site(9)])]),
             Verdict::Unknown,
             &on(9, "call to `f`"),
+            std::slice::from_ref(&call_f),
             false,
             &[],
         );
@@ -680,48 +741,58 @@ mod tests {
                 table(vec![(f(), uses)]),
                 Verdict::Unknown,
                 &on(9, "call to `f`"),
+                std::slice::from_ref(&call_f),
                 false,
                 &[],
             );
             assert_eq!(waits, expected);
         }
-        // A name an automatic object shares, an unnamed symbol, prose.
-        for (text, locals) in [
-            ("call to `f`", &["f"][..]),
-            ("`g`", &[]),
-            ("f is not read", &[]),
-            ("`f ( x )`", &[]),
+        // A name an automatic object shares, an unnamed symbol, or a diagnostic
+        // whose text quotes `f` without a structured waiting-obligation record.
+        let call_g = waiting(WaitingObligationFamily::CallRefusal, "g", false, 9);
+        for (records, locals, label) in [
+            (vec![call_f.clone()], &["f"][..], "shadowed by local"),
+            (vec![call_g], &[][..], "other symbol"),
+            (Vec::new(), &[][..], "no structured record despite backquotes"),
         ] {
             let (read, waits) = attributed(
                 table(vec![(f(), vec![site(9)])]),
                 Verdict::Unknown,
-                &on(9, text),
+                &on(9, "call to `f`"),
+                &records,
                 false,
                 locals,
             );
-            assert_eq!(waits, [Waits::Unattributed], "{text}");
-            assert!(read.obligations.is_empty());
+            assert_eq!(waits, [Waits::Unattributed], "{label}");
+            assert!(read.obligations.is_empty(), "{label}");
         }
-        // A field spelling two records share names neither.
-        let shared = |records: &[&str]| {
+        // A field spelling two records share on the same line names neither;
+        // on distinct lines the structured line disambiguates cleanly.
+        let field_x = waiting(WaitingObligationFamily::IndirectAccess, "x", true, 9);
+        let shared = |records: &[(&str, u32)]| {
             attributed(
                 table(
                     records
                         .iter()
-                        .map(|r| (field(r, "x"), vec![site(9)]))
+                        .map(|(r, line)| (field(r, "x"), vec![site(*line)]))
                         .collect(),
                 ),
                 Verdict::Unknown,
-                &on(9, "write to `p -> x`"),
+                &on(9, "indirect memory access is outside the resource projection"),
+                std::slice::from_ref(&field_x),
                 false,
                 &[],
             )
             .1
         };
-        assert_eq!(shared(&["struct A"]), [named]);
+        assert_eq!(shared(&[("struct A", 9)]), [named.clone()]);
         assert_eq!(
-            shared(&["struct A", "struct B"]),
+            shared(&[("struct A", 9), ("struct B", 9)]),
             vec![Waits::Unattributed; 2]
+        );
+        assert_eq!(
+            shared(&[("struct A", 5), ("struct B", 9)]),
+            vec![Waits::Unattributed, named]
         );
     }
 
@@ -735,7 +806,7 @@ mod tests {
             (Verdict::Unknown, false, Waits::Unattributed),
             (Verdict::Unsafe, false, Waits::Unattributed),
         ] {
-            let (_, waits) = attributed(one(), verdict, &[], observations, &[]);
+            let (_, waits) = attributed(one(), verdict, &[], &[], observations, &[]);
             assert_eq!(waits, [expected], "{verdict:?}");
         }
         let mut unaudited = one();

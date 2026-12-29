@@ -708,6 +708,7 @@ fn rule_110_gates_floor_linked_verdicts() {
         verdict: Verdict::Unknown,
         diagnostics: vec![(0, "standard per-unit row: Unknown".into())],
         presentations: Vec::new(),
+        waiting_obligations: Vec::new(),
         inferred_summary: None,
         refutations: Vec::new(),
         contracts_digest: "does-not-match".into(),

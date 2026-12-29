@@ -27,7 +27,7 @@ use qcore_c_gateway::fragment_symbol_link::{
 };
 use qcore_c_gateway::fragment_symbols::{
     Access, Binding, DefinitionForm, OpenCause, Operand, Symbol, SymbolKind, SymbolTable,
-    UnitSymbols, Waits,
+    UnitSymbols, WaitingObligationFamily, Waits,
 };
 use qcore_c_gateway::function_fragment::{
     BinaryFragmentStore, UnitFragmentManifest, extract_prepared_unit, extract_source_unit,
@@ -38,7 +38,10 @@ use qcore_c_gateway::function_linker::{
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, CCompilerDialect, LegacyFunctionScope, prepare_translation_unit,
 };
-use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::contract::{
+    ContractTrust, PendingHumanReview, ResourceContracts, ResourceFunctionContract,
+    ResourceParameterMode,
+};
 use qcore_schemas::verdict::Verdict;
 
 struct Scratch(std::path::PathBuf);
@@ -72,16 +75,25 @@ fn extract(store: &BinaryFragmentStore, label: &str, source: &str) -> UnitFragme
     store.read_manifest(&receipt.manifest_id).unwrap()
 }
 
-/// Extract through preprocessing and the Clang-typed audit.
-fn extract_typed(store: &BinaryFragmentStore, label: &str, source: &str) -> UnitFragmentManifest {
+/// Extract through preprocessing and the Clang-typed audit with explicit contracts.
+fn extract_typed_with_contracts(
+    store: &BinaryFragmentStore,
+    label: &str,
+    source: &str,
+    contracts: &ResourceContracts,
+) -> UnitFragmentManifest {
     let prepared = prepare_translation_unit(&C11TranslationUnit {
         source,
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
         ..Default::default()
     });
-    let contracts = ResourceContracts::default();
-    let receipt = extract_prepared_unit(store, prepared, label, "task", &contracts).unwrap();
+    let receipt = extract_prepared_unit(store, prepared, label, "task", contracts).unwrap();
     store.read_manifest(&receipt.manifest_id).unwrap()
+}
+
+/// Extract through preprocessing and the Clang-typed audit.
+fn extract_typed(store: &BinaryFragmentStore, label: &str, source: &str) -> UnitFragmentManifest {
+    extract_typed_with_contracts(store, label, source, &ResourceContracts::default())
 }
 
 fn manifest(source: &str) -> UnitFragmentManifest {
@@ -676,6 +688,215 @@ fn a_use_site_names_the_obligation_the_typed_audit_names() {
     assert!(waits.obligations[waiting[0] as usize].contains("`make`"));
     // No diagnostic names `g`: it is not claimed that nothing waits for it.
     assert_eq!(of("g"), Waits::Unattributed);
+}
+
+#[test]
+fn structured_waiting_obligations_cover_refusal_families_and_leave_symbol_free_unattributed() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+
+    // 1. CallRefusal + HeldCall (review-held contract).
+    let mut contracts = ResourceContracts::default();
+    contracts.set_pending_review(BTreeMap::from([(
+        "held_api".to_owned(),
+        PendingHumanReview {
+            trust: ContractTrust::PendingHumanReview,
+            module: "test".to_owned(),
+            contract: ResourceFunctionContract::default(),
+            deferrals: Vec::new(),
+        },
+    )]));
+    let call_unit = extract_typed_with_contracts(
+        &store,
+        "calls.c",
+        "void *ext_alloc(__SIZE_TYPE__ n);\n\
+         void held_api(void *p);\n\
+         void run_calls(__SIZE_TYPE__ n) {\n\
+             void *p = ext_alloc(n);\n\
+             held_api(p);\n\
+         }\n",
+        &contracts,
+    );
+    let run_calls_entry = call_unit
+        .functions
+        .iter()
+        .find(|f| f.function == "run_calls")
+        .unwrap();
+    let run_calls_frag = store.read_function(&run_calls_entry.fragment_id).unwrap();
+    let audit = run_calls_frag.typed_audit.as_ref().unwrap();
+    assert!(audit.waiting_obligations.iter().any(|r| {
+        r.family == WaitingObligationFamily::CallRefusal
+            && r.symbol == "ext_alloc"
+            && !r.is_place
+            && r.line > 0
+            && r.source_line == 4
+    }));
+    assert!(audit.waiting_obligations.iter().any(|r| {
+        r.family == WaitingObligationFamily::HeldCall
+            && r.symbol == "held_api"
+            && !r.is_place
+            && r.line > 0
+            && r.source_line == 5
+    }));
+    for callee in ["ext_alloc", "held_api"] {
+        let used = run_calls_entry
+            .symbols
+            .undefined
+            .iter()
+            .find(|u| u.symbol.to_string() == callee)
+            .unwrap();
+        assert!(
+            matches!(used.uses[0].waits, Waits::Obligations(ref ids) if !ids.is_empty()),
+            "expected attributed obligation for {callee}: {:?}",
+            used.uses[0].waits
+        );
+    }
+
+    // 2. UnknownAlias (unresolved global handle passed to a non-null release).
+    let mut alias_contracts = ResourceContracts::default();
+    alias_contracts.insert_contract(
+        "release_ptr",
+        ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Released { nullable: false }],
+            ..ResourceFunctionContract::default()
+        },
+    );
+    let alias_unit = extract_typed_with_contracts(
+        &store,
+        "alias.c",
+        "extern void *g_handle;\n\
+         void release_ptr(void *p);\n\
+         void drop_global(void) {\n\
+             release_ptr(g_handle);\n\
+         }\n",
+        &alias_contracts,
+    );
+    let drop_entry = alias_unit
+        .functions
+        .iter()
+        .find(|f| f.function == "drop_global")
+        .unwrap();
+    let drop_frag = store.read_function(&drop_entry.fragment_id).unwrap();
+    let drop_audit = drop_frag.typed_audit.as_ref().unwrap();
+    assert!(
+        drop_audit.waiting_obligations.iter().any(|r| {
+            r.family == WaitingObligationFamily::UnknownAlias
+                && r.symbol == "g_handle"
+                && !r.is_place
+                && r.source_line == 4
+        }),
+        "expected UnknownAlias record for g_handle: {:?}",
+        drop_audit.waiting_obligations
+    );
+    let g_handle = drop_entry
+        .symbols
+        .undefined
+        .iter()
+        .find(|u| u.symbol.to_string() == "g_handle")
+        .unwrap();
+    assert!(matches!(
+        g_handle.uses[0].waits,
+        Waits::Obligations(ref ids) if !ids.is_empty()
+    ));
+
+    // 3. IndirectAccess (dereference through a struct field + callback slot
+    //    call; neither names its field in the refusal prose).
+    let indirect_unit = extract_typed(
+        &store,
+        "indirect.c",
+        "struct Box { int *ptr; };\n\
+         struct Runner { void (*run)(int); };\n\
+         void write_field(struct Box *b) {\n\
+             *b->ptr = 1;\n\
+         }\n\
+         void invoke_slot(struct Runner *r) {\n\
+             r->run(1);\n\
+         }\n",
+    );
+    let wf_entry = indirect_unit
+        .functions
+        .iter()
+        .find(|f| f.function == "write_field")
+        .unwrap();
+    let wf_frag = store.read_function(&wf_entry.fragment_id).unwrap();
+    let wf_audit = wf_frag.typed_audit.as_ref().unwrap();
+    assert!(
+        wf_audit.waiting_obligations.iter().any(|r| {
+            r.family == WaitingObligationFamily::IndirectAccess
+                && r.symbol == "ptr"
+                && r.is_place
+                && r.source_line == 4
+        }),
+        "expected IndirectAccess record for ptr: {:?}",
+        wf_audit.waiting_obligations
+    );
+    assert!(wf_entry.symbols.sites().any(|(sym, site)| {
+        sym.to_string() == "struct Box.ptr"
+            && matches!(site.waits, Waits::Obligations(ref ids) if !ids.is_empty())
+    }));
+
+    let inv_entry = indirect_unit
+        .functions
+        .iter()
+        .find(|f| f.function == "invoke_slot")
+        .unwrap();
+    let inv_frag = store.read_function(&inv_entry.fragment_id).unwrap();
+    let inv_audit = inv_frag.typed_audit.as_ref().unwrap();
+    assert!(
+        inv_audit.waiting_obligations.iter().any(|r| {
+            r.family == WaitingObligationFamily::IndirectAccess
+                && r.symbol == "run"
+                && r.is_place
+                && r.source_line == 7
+        }),
+        "expected IndirectAccess record for run: {:?}",
+        inv_audit.waiting_obligations
+    );
+    assert!(inv_entry.symbols.sites().any(|(sym, site)| {
+        sym.to_string() == "struct Runner.run"
+            && matches!(site.waits, Waits::Obligations(ref ids) if !ids.is_empty())
+    }));
+
+    // 4. Negative control: refusals without a symbol stay unattributed.
+    let neg_unit = extract_typed(
+        &store,
+        "negative.c",
+        "extern int g_val;\n\
+         int deref_only(int *p) {\n\
+             *p = 1;\n\
+             return g_val;\n\
+         }\n\
+         int asm_only(void) {\n\
+             __asm__ volatile(\"\" ::: \"memory\");\n\
+             return g_val;\n\
+         }\n",
+    );
+    for fn_name in ["deref_only", "asm_only"] {
+        let fn_entry = neg_unit
+            .functions
+            .iter()
+            .find(|f| f.function == fn_name)
+            .unwrap();
+        let fn_frag = store.read_function(&fn_entry.fragment_id).unwrap();
+        let fn_audit = fn_frag.typed_audit.as_ref().unwrap();
+        assert_eq!(fn_audit.verdict, Verdict::Unknown, "{fn_name}");
+        assert!(
+            fn_audit.waiting_obligations.is_empty(),
+            "{fn_name} should record no waiting obligations: {:?}",
+            fn_audit.waiting_obligations
+        );
+        assert!(
+            fn_entry.symbols.obligations.is_empty(),
+            "{fn_name} should attribute no obligations"
+        );
+        let g_val = fn_entry
+            .symbols
+            .undefined
+            .iter()
+            .find(|u| u.symbol.to_string() == "g_val")
+            .unwrap();
+        assert_eq!(g_val.uses[0].waits, Waits::Unattributed, "{fn_name}");
+    }
 }
 
 const HELPER: &str = "int helper_ok(int x) { return x + 1; }\nint shared = 1;\n";
