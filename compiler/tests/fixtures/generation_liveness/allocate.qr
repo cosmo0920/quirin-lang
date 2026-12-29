@@ -1,0 +1,40 @@
+#import std.concurrency;
+concurrency checked;
+fn maker(seed: i32) -> own<Buffer> effects { alloc, throws<AllocError> } {
+    let made = qcore_buffer_new(seed)?;
+    let revised = qcore_buffer_write(made, 8);
+    return move made;
+}
+fn reader(payload: borrow<Buffer>) -> i32 {
+    let seen = qcore_buffer_read(payload);
+    return seen;
+}
+fn scratch(seed: i32) -> i32 effects { alloc, throws<AllocError> } {
+    let own_cell = qcore_buffer_new(seed)?;
+    let seen = qcore_buffer_read(own_cell);
+    drop own_cell;
+    return seen;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let seed = 7;
+    thread scope s {
+        let first = spawn s maker(copy seed)?;
+        let made = join move first?;
+        let between = qcore_buffer_read(made);
+        match spawn s reader(read made share 512) {
+            Result::Ok { value: second } => {
+                let c = join move second?;
+                drop made;
+                let third = spawn s scratch(copy seed)?;
+                let d = join move third?;
+                let fresh = qcore_buffer_new(42)?;
+                drop fresh;
+                return d;
+            }
+            Result::Err { error: refused } => {
+                drop made;
+                return 1;
+            }
+        }
+    }
+}

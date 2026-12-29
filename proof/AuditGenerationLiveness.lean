@@ -54,6 +54,19 @@ import QCore.Vectors.GenerationLivenessVectors
 #print axioms QCore.GenerationLiveness.creator_use_after_move_waits_for_the_return
 #print axioms QCore.GenerationLiveness.every_access_is_ordered_with_every_write
 
+-- A generation a worker creates (the same card's third slice): one creator for
+-- one identity, whoever creates it, and nothing for the root before the join.
+#print axioms QCore.GenerationLiveness.scanStep_creates
+#print axioms QCore.GenerationLiveness.scan_started_stays
+#print axioms QCore.GenerationLiveness.scan_created_origin
+#print axioms QCore.GenerationLiveness.scan_records_creation
+#print axioms QCore.GenerationLiveness.scan_custody_is_single
+#print axioms QCore.GenerationLiveness.an_identity_has_one_creator
+#print axioms QCore.GenerationLiveness.used_was_started
+#print axioms QCore.GenerationLiveness.made_before
+#print axioms QCore.GenerationLiveness.creator_use_of_a_workers_generation_waits_for_the_return
+#print axioms QCore.GenerationLiveness.admitted_worker_generations_are_destroyed
+
 -- The single-source decision vectors shared with Rust.
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_hold
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_count

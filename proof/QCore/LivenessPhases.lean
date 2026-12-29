@@ -29,10 +29,10 @@ vectors tied the two.
 `QCore.Concurrency.check` is given for it: the lifetime events, whether each
 access is authorized by the fixed shares, and whether two accesses conflict.
 `admitted_program_is_certified` proves, for every fact list that moves no
-generation into a worker (`Plain`), that a list `decideFacts` admits passes that
+generation into a worker and creates none in one (`Plain`), that a list `decideFacts` admits passes that
 check, and `admitted_iff_certified` that, inside the structural windows, no
-other list does. The phases of a moved generation are tied to the model by the
-decision vectors only. -/
+other list does. The phases of a moved generation, and of one a worker created,
+are tied to the model by the decision vectors only. -/
 
 namespace QCore.LivenessPhases
 
@@ -73,7 +73,7 @@ inductive Move where
   deriving DecidableEq, Repr
 
 /-- The next phases, the events of one fact, and the shares it adds. The phases
-of a generation moved into a worker are not lowered here: every theorem below
+of a generation moved into a worker or created by one are not lowered here: every theorem below
 that speaks of `program` asks for a `Plain` list, or for a monitored one. -/
 def Phases.step (p : Phases) : Fact → Phases × List Move × List (Nat × Nat)
   | .create g => (p.put g ⟨g, false, false⟩, [], [(g, 0)])
@@ -96,7 +96,7 @@ def Phases.step (p : Phases) : Fact → Phases × List Move × List (Nat × Nat)
   | .giveBack _ g => (p, [.access 0 (p.current g).id false], [])
   | .access t g => (p, [.access t ((p.reader t g).getD (p.current g).id) false], [])
   | .destroy t g => (p, [.destroy t (p.current g).id], [])
-  | .move _ _ | .workerWrite _ _ | .moveBack _ _ => (p, [], [])
+  | .move _ _ | .workerWrite _ _ | .moveBack _ _ | .workerCreate _ _ => (p, [], [])
 
 def Phases.lower (p : Phases) : List Fact → List Move × List (Nat × Nat)
   | [] => ([], [])
@@ -251,6 +251,7 @@ private theorem inv_step {top : Nat} {past : List (Nat × Nat)} {p : Phases} {d 
   case move => cases guarded
   case workerWrite => cases guarded
   case moveBack => cases guarded
+  case workerCreate => cases guarded
   case spawn c =>
     simp only [scanStep, Except.ok.injEq] at scanned
     simp only [bury] at buried
@@ -478,6 +479,7 @@ private theorem shut_step {top : Nat} {p : Phases} {d d' : Mon} {f : Fact} {i : 
   case move => cases guarded
   case workerWrite => cases guarded
   case moveBack => cases guarded
+  case workerCreate => cases guarded
   case create g =>
     split at scanned
     · cases scanned
@@ -680,6 +682,7 @@ private theorem life_step {top : Nat} {past S : List (Nat × Nat)} {p : Phases} 
   case move => cases guarded
   case workerWrite => cases guarded
   case moveBack => cases guarded
+  case workerCreate => cases guarded
   case create g =>
     split at scanned
     · cases scanned
@@ -1208,6 +1211,7 @@ private theorem sim_follows {S : List (Nat × Nat)} {d d' : Mon} {f : Fact} {p :
   case move => cases guarded
   case workerWrite => cases guarded
   case moveBack => cases guarded
+  case workerCreate => cases guarded
   all_goals simp only [Phases.step] at ran ⊢
   all_goals repeat' split at scanned
   all_goals cases scanned
@@ -1319,7 +1323,7 @@ theorem admitted_iff_certified {facts : List Fact} (plain : Plain facts) :
         rcases held with h | h | h
         · exact .inl h
         · exact .inr (.inr (mem_holders.mp h))
-        · exact (plain _ h).elim) fun g h => below_ceiling h
+        · rcases h with h | h <;> exact (plain _ h).elim) fun g h => below_ceiling h
     refine (monitored_iff_admitted plain).mp ?_
     simp only [monitored, done, Mon.closed, Bool.and_eq_true, List.all_eq_true,
       decide_eq_true_eq]

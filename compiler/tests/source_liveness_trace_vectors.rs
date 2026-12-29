@@ -245,7 +245,10 @@ fn render(row: &VectorRow) -> String {
 fn fact(value: CtorValue<'_>, id: &str) -> LivenessFact {
     let nat = |index| nat(value, index, id);
     match value.ctor {
-        "create" => LivenessFact::Create { generation: nat(0) },
+        "create" => LivenessFact::Create {
+            task: 0,
+            generation: nat(0),
+        },
         "write" => LivenessFact::Write {
             task: 0,
             generation: nat(0),

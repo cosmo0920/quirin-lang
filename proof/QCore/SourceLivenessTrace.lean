@@ -549,7 +549,7 @@ private theorem good_step {w w' : World} {fs : List Fact} {ok : Bool} (good : Go
 
 private theorem created_of {facts : List Fact} {d : Mon} {g : Nat}
     (ran : Mon.run {} facts = some d) (h : .create g ∈ facts) : g ∈ d.scan.created :=
-  (scanned_created (run_scans ran)).mpr (.inr h)
+  scan_records_creation (run_scans ran) h
 
 private theorem spawned_of {facts : List Fact} {d : Mon} {c : Nat}
     (ran : Mon.run {} facts = some d) (h : .spawn c ∈ facts) : c ∈ d.scan.spawned :=
