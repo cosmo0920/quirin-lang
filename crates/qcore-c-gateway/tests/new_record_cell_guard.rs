@@ -22,6 +22,9 @@
 //! untyped local return, embedded protocol records, typed constructors, and
 //! guard tests on uninitialized new records.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -29,6 +32,9 @@ use qcore_c_gateway::legacy_c::{
     UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
+
+const EVENT_LOOP: &str =
+    include_str!("../../../providers/qcore-provider-libevent/contracts/monkey/event_loop.qv");
 
 const CONTRACTS: &str = "\
 module contract;\n\
@@ -87,13 +93,7 @@ int mk_event_channel_destroy(struct mk_event_loop *loop, int r_fd, int w_fd, voi
 fn environment() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
         ("protocols.qv".to_owned(), CONTRACTS.to_owned()),
-        (
-            "monkey/event_loop.qv".to_owned(),
-            include_str!(
-                "../../../providers/qcore-provider-libevent/contracts/monkey/event_loop.qv"
-            )
-            .to_owned(),
-        ),
+        ("monkey/event_loop.qv".to_owned(), EVENT_LOOP.to_owned()),
     ]))
     .expect("the contracts load")
 }
@@ -154,7 +154,9 @@ fn outcome(body: &str) -> (String, Vec<String>) {
         .collect::<Vec<_>>();
     diagnostics.sort();
     diagnostics.dedup();
-    (format!("{:?}", row.status), diagnostics)
+    let status = format!("{:?}", row.status);
+    verdict_lock::record_running_case(&text, &status, diagnostics.clone());
+    (status, diagnostics)
 }
 
 fn assert_safe(label: &str, body: &str) {
@@ -337,4 +339,69 @@ fn new_record_freed_without_leaving_or_from_typed_constructor_is_safe() {
         "typed constructor returning struct chan *",
         "struct chan *mk(void) { struct chan *t = make_chan(); if (!t) return 0; return t; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/new_record_cell_guard.verdicts.lock` (verdict, diagnostics, source
+/// and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("protocols.qv", CONTRACTS),
+        ("monkey/event_loop.qv", EVENT_LOOP),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "new_record_cell_guard",
+        "new_record",
+        "protocols+monkey/event_loop",
+        &contracts_sha,
+        &[
+            (
+                "malloc_returned_without_setting_guard_refuses",
+                malloc_returned_without_setting_guard_refuses as fn(),
+            ),
+            (
+                "calloc_returned_for_not_minus_one_sentinel_refuses",
+                calloc_returned_for_not_minus_one_sentinel_refuses as fn(),
+            ),
+            (
+                "memset_nonzero_over_new_record_refuses_when_leaving",
+                memset_nonzero_over_new_record_refuses_when_leaving as fn(),
+            ),
+            (
+                "partial_path_guard_initialization_refuses",
+                partial_path_guard_initialization_refuses as fn(),
+            ),
+            (
+                "uninitialized_new_record_handed_to_typed_callee_refuses",
+                uninitialized_new_record_handed_to_typed_callee_refuses as fn(),
+            ),
+            (
+                "untyped_local_and_embedded_new_records_refuse_without_dead_guard",
+                untyped_local_and_embedded_new_records_refuse_without_dead_guard as fn(),
+            ),
+            (
+                "guard_test_on_uninitialized_new_record_does_not_introduce_phantom_descriptors",
+                guard_test_on_uninitialized_new_record_does_not_introduce_phantom_descriptors
+                    as fn(),
+            ),
+            (
+                "new_record_with_dead_guard_store_is_safe",
+                new_record_with_dead_guard_store_is_safe as fn(),
+            ),
+            (
+                "calloc_is_safe_when_zero_is_a_dead_guard",
+                calloc_is_safe_when_zero_is_a_dead_guard as fn(),
+            ),
+            (
+                "new_record_freed_without_leaving_or_from_typed_constructor_is_safe",
+                new_record_freed_without_leaving_or_from_typed_constructor_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/new_record_cell_guard.verdicts.lock"));
 }

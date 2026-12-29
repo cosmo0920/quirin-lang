@@ -1,0 +1,261 @@
+{
+  "cases": {
+    "calloc_is_safe_when_zero_is_a_dead_guard#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "1433a404099ce7bf76583189b4d6dc6c0fa0c392db301a0fa8ae0fea664caf15",
+      "verdict": "Safe"
+    },
+    "calloc_is_safe_when_zero_is_a_dead_guard#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "4f7180eac9b6694000734a1d17e8c3667216d3034710bb10233d83812ce47780",
+      "verdict": "Safe"
+    },
+    "calloc_is_safe_when_zero_is_a_dead_guard#03": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "241d3290a432ca15d79e8e86456e96599f6b346e29dfb8b72b2053482a51af17",
+      "verdict": "Safe"
+    },
+    "calloc_returned_for_not_minus_one_sentinel_refuses#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "88e559f1db3b34f8580296435273576c955a491ab79d8120146705ab25c9ae15",
+      "verdict": "Unknown"
+    },
+    "guard_test_on_uninitialized_new_record_does_not_introduce_phantom_descriptors#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
+        "unknown_alias:t"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "d929efdf5ac4fa0f587e618ca3ed36bd639465799009da62ce065c25a314d728",
+      "verdict": "Unknown"
+    },
+    "malloc_returned_without_setting_guard_refuses#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "95b4243e4accae92a15e4cfa6e033b0bddb37753f29b49e74948c8218840dfce",
+      "verdict": "Unknown"
+    },
+    "malloc_returned_without_setting_guard_refuses#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct flag_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "9e6b2cca2ed43fff875dfe1aeb43c7223a32855e6116b9c0eef08adf4e6a628e",
+      "verdict": "Unknown"
+    },
+    "malloc_returned_without_setting_guard_refuses#03": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct pos_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "2d4682b04dfcf3b2632c8d4a454020f203efc1019426581d4fe5ef9cb8420f73",
+      "verdict": "Unknown"
+    },
+    "malloc_returned_without_setting_guard_refuses#04": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
+        "possibly-null resource `__qcore_returned_value` returned under a non-null result mode"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "8f6f2f676d6903cf14e983220f8157e11750be6e056f34edf6840442d7ab390f",
+      "verdict": "Unknown"
+    },
+    "memset_nonzero_over_new_record_refuses_when_leaving#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct flag_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "31edda0fd1abc9560eaa4b58c78120055da6f4559faf6156b75c04330124f540",
+      "verdict": "Unknown"
+    },
+    "memset_nonzero_over_new_record_refuses_when_leaving#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct flag_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "59c18ba0d07d7945eee179b923e67449f4e0c4b7355bcb9ddd415d1563796cfd",
+      "verdict": "Unknown"
+    },
+    "memset_nonzero_over_new_record_refuses_when_leaving#03": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "3a9169909ac26a7426fb450d0692ab94ed89a6c6d2e83668068b70fdc47680d8",
+      "verdict": "Unknown"
+    },
+    "new_record_freed_without_leaving_or_from_typed_constructor_is_safe#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "37d3e1a544a8ccfa534696144edf15f13cc2bdc09cf16e93dc26559d9ec6292f",
+      "verdict": "Safe"
+    },
+    "new_record_freed_without_leaving_or_from_typed_constructor_is_safe#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "ef6daf95caf3d139a20faa5d7de1ad30ebb240a3c9e46dd5753456857e8d3cc5",
+      "verdict": "Safe"
+    },
+    "new_record_freed_without_leaving_or_from_typed_constructor_is_safe#03": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "a51e9fed4946a937b86da0db3d637e1d4c4458e6ec55a139c9de1564221986c5",
+      "verdict": "Safe"
+    },
+    "new_record_with_dead_guard_store_is_safe#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "48c34ed97148acc2091faa431a467ead0b7a18336202528b43e02445b374f3dd",
+      "verdict": "Safe"
+    },
+    "new_record_with_dead_guard_store_is_safe#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "c7952962410a85d98764cd939a44bd38b576400db38dd89d177a617f74a06e58",
+      "verdict": "Safe"
+    },
+    "new_record_with_dead_guard_store_is_safe#03": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "58c5726f49a3953748029f7fd7dfb9fe71ecae230fa8bf4c37efd036bcf6e078",
+      "verdict": "Safe"
+    },
+    "new_record_with_dead_guard_store_is_safe#04": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "6adc6975dd40ae8127588128cb14cfabe74b3392d2743e4741851d3949d65e1c",
+      "verdict": "Safe"
+    },
+    "new_record_with_dead_guard_store_is_safe#05": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "37d591f6a7f65a75876b34cfe13ed7e58c55f9eab125115ab8712a85e2ee6428",
+      "verdict": "Safe"
+    },
+    "partial_path_guard_initialization_refuses#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "211b98a636006a7d39c161869076906b53abf10592e818d490097d5ff70fc1b5",
+      "verdict": "Unknown"
+    },
+    "uninitialized_new_record_handed_to_typed_callee_refuses#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "880af690c088d754fce59da9b8cc7587c076ee4dccd5a199d7d0bee224ae5292",
+      "verdict": "Unknown"
+    },
+    "uninitialized_new_record_handed_to_typed_callee_refuses#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct flag_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "ab95029c15495ab45a41218d75ebeb2989e17275511d651ce5a4b829203be3e0",
+      "verdict": "Unknown"
+    },
+    "untyped_local_and_embedded_new_records_refuse_without_dead_guard#01": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "62fc94afccbb00c47f53163c39557d7d3a2e4ef50f15394eb81875d2e0ee5c29",
+      "verdict": "Unknown"
+    },
+    "untyped_local_and_embedded_new_records_refuse_without_dead_guard#02": {
+      "contracts": "protocols+monkey/event_loop",
+      "contracts_sha256": "affd75c834374567a66c520b207a196b694ff04567c4ed70cc1557e35ce718b7",
+      "diagnostics": [
+        "`an object this body tracks` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+      ],
+      "entry": "new_record",
+      "rule_citation": null,
+      "source_sha256": "20e6d819ed4a99ce6b0c75bbc2fb29366c47ede30630f8ac0163ce2e6041f684",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "new_record_cell_guard"
+}
