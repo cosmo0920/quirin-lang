@@ -1,0 +1,125 @@
+# MAY-ALIAS-POINTER-MEMBER-TEST and MAY-ALIAS-RELEASED-PLACE
+
+This card discharges two soundness follow-ups registered by
+[MAY-ALIAS-LOADED-POINTER](../may-alias-file-scope-and-loaded/README.md). Base
+`243566b80`. Gateway rule **5f** is amended; `QCore.MayAlias` gains the relation.
+Each fix has its own commits and its own Fluent Bit audit. Fix **T** can be kept
+without fix **R**; R is stacked on T.
+
+## 1. The defects
+
+With every name a pointer to the same record, `h->m` too:
+
+| C | At the base | Now | Fix |
+|---|---|---|---|
+| `k_free(q); if (p->next) { return 1; }` | `Safe` | `Unknown` | T |
+| `k_free(q); return p->next == 0;` | `Safe` | `Unknown` | T |
+| `k_free(h->m); return q->n;` | `Safe` | `Unknown` | R |
+| `k_free(*pp)`, `k_free(get())`, `k_free((struct s *) v)`, then `q->n` | `Safe` | `Unknown` | R |
+
+## 2. What decides now
+
+**T.** `may_alias::source_read_obliges` answers true for two names of the body, so
+the reader of Clang's tree (`legacy_source_record_reads.rs`) relates them at every
+read, a test of a pointer member included. The two discharges of the typed rules
+hold: the name was given a fresh object in this body (provenance), or a test
+showed the two names unequal. A released file-scope name withholds no inequality
+of another pair.
+
+The nodes of the graph know their lines only, so a body on one line needs more
+than lines to stay `Safe`. An operand of a call is placed at that call. Any other
+read leaves out the nodes that follow a call which only comes after it, and those
+the entry reaches without a call, or the arm of a test, that comes before it. When
+the source and the graph do not match, every node of the lines is used.
+
+**R.** At a call whose contract in force releases an argument, an argument with no
+plain name is a released *place*. It has the records of its expression, through
+its casts, and every later read of one of them is refused. Provenance discharges
+it. An inequality does not, because the place can change between the test and the
+read. A pointer handed to a call is a use of it, as in the typed rules. The
+reads of a node are now asked before any transfer route, because a sub-object
+store answers for its node itself.
+
+R fails closed: a release the graph makes and no call of the tree shows is of an
+unread record, which is related to every record, and so is every release of a body
+whose tree is not read.
+
+## 3. Fluent Bit
+
+Full opt-in audit of Fluent Bit `1a9b0d532`, 187 units, one binary for each step.
+R was measured on top of T, as the commits are stacked.
+
+| | Functions | Safe | Unknown | Pending | Unsafe (provisional) |
+|---|---:|---:|---:|---:|---:|
+| base `243566b80` | 4,967 | 1,222 | 3,672 | 51 | 22 |
+| T | 4,967 | 1,222 | 3,672 | 51 | 22 |
+
+The base is a new run. The totals recorded at `6db2669db` were 3,671 `Unknown` and
+23 `Unsafe`; the difference is not of this card.
+
+**T moves no verdict**, so there is no lost row to sort and nothing for a discharge
+to win back. 84 rows gain `unknown_alias` diagnostics and none loses one
+([list](artifacts/fluent-bit-moved.txt)): 83 `Unknown` rows of librdkafka, and
+Monkey's `mk_vhost_read`, which was a provisional `Unsafe` before. Many pairs join a
+handle with an op (`rk/rko`): their typedefs are read as an unread record, which is
+`MAY-ALIAS-REPEATED-TYPEDEF-UNREAD`.
+
+The audit of R was queued when this revision was written.
+
+## 4. Movements in the tests
+
+- `tests/pointer_member_test_alias.rs` (new): 313 locked cases.
+- `tests/released_place_alias.rs` (new): 180 locked cases.
+- Six cases join the never-Safe corpus.
+- T: `untracked_null_test`, `linked-child-released`, stays `Unknown` and names one
+  more pair.
+- R: `borrow_residuals_boundary`, `a_bound_read_of_a_released_child`, stays
+  `Unknown` and names one more pair.
+- R: in `sr5_soundness`, a destructor that releases `n->next` and then `n` has no
+  summary any more, because `n` may be its own `next`. Its caller moves from `Safe`
+  to `Unknown`, and the caller that released `n->next` first moves from `Unsafe` to
+  `Unknown`. Both expectations are kept on a member of another record, and a new
+  test states the answer for `n->next`.
+- Every mutation of the new checks is caught by a named test
+  ([results](artifacts/mutations.txt)).
+
+## 5. Lean
+
+`QCore.MayAlias.sourceReadObliges` is total over the scopes now, and `Scope.place`
+is the scope of a released place. New statements:
+`a_read_through_a_name_of_a_released_object_is_refused`,
+`a_source_read_of_a_name_is_refused_as_the_rule_over_names`,
+`a_test_of_a_pointer_member_is_refused`,
+`a_node_after_a_call_has_a_run_through_it` and
+`a_node_reached_around_the_cut_has_a_run_around_it` for T;
+`a_released_place_obliges`, `a_read_after_a_release_of_a_place_is_refused`,
+`provenance_discharges_a_released_place` and
+`the_rule_over_names_missed_a_released_place` for R. The table `source_read` of the
+shared vectors has 12 rows, one for each pair of scopes. Lean 4.35.0 and 4.37.1
+both check it, with no axiom beyond `propext`, `Classical.choice` and `Quot.sound`.
+That the reader finds every read and release, and places them at the right nodes,
+is tested and not proved.
+
+## 6. What stays open
+
+- `MAY-ALIAS-VOID-RELEASE` (soundness, pre-existing, new entry):
+  `void *v; k_free(v); return q->n;` is `Safe`. A `void *` has no record.
+- `MAY-ALIAS-RELEASED-IN-CALLEE` (soundness, pre-existing, new entry): a callee of
+  the unit that releases `p->m` is summarised without that release, so
+  `drop(h); return q->n;` is `Safe`.
+- `MAY-ALIAS-ONE-LINE-PLACEMENT` (precision, new entry): two calls spelled alike on
+  one line, one of them in a returning block, are not told apart, so a read
+  between them is refused although provenance covers it.
+- `MAY-ALIAS-SCALAR-POINTEE`, `MAY-ALIAS-ELEMENT-INEQUALITY`,
+  `MAY-ALIAS-RELEASED-HERE` and `MAY-ALIAS-REPEATED-TYPEDEF-UNREAD` are untouched.
+
+`full_conformance` stays false. Proposed text for the last sentence of row W01's
+`remaining_boundary`, for the integrator:
+
+> Two names whose types point to one record are related however the type is
+> spelled (MAY-ALIAS-TYPEDEF-RECORD), and so are a file-scope name, a pointer with
+> no name, a test of a pointer member and a release of a pointer with no name
+> (MAY-ALIAS-FILE-SCOPE-NAME, MAY-ALIAS-LOADED-POINTER,
+> MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE); a release of a
+> `void *` and one inside a callee of the unit are not (MAY-ALIAS-VOID-RELEASE,
+> MAY-ALIAS-RELEASED-IN-CALLEE).

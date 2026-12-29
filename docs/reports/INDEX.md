@@ -1341,6 +1341,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [may-alias-file-scope-and-loaded](may-alias-file-scope-and-loaded/README.md) | MAY-ALIAS-FILE-SCOPE-NAME and MAY-ALIAS-LOADED-POINTER |
 
+| [may-alias-pointer-member-and-released-place](may-alias-pointer-member-and-released-place/README.md) | MAY-ALIAS-POINTER-MEMBER-TEST and MAY-ALIAS-RELEASED-PLACE |
+
 | [may-alias-typedef-record](may-alias-typedef-record/README.md) | MAY-ALIAS-TYPEDEF-RECORD |
 
 | [measure-contract-only-side-wiring](archive/language-and-tooling/measure-contract-only-side-wiring/README.md) | MEASURE-CONTRACT-ONLY-SIDE-WIRING |

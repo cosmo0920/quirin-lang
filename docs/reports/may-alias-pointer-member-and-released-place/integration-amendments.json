@@ -1,0 +1,46 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MAY-ALIAS-RELEASED-PLACE",
+ "base": "243566b80",
+ "measured_tip": "a5fca6c20",
+ "increment_paragraph": "**MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE** (2026-12-29; base `243566b80`, discharges two soundness follow-ups of row W01; gateway rule 5f amended; [report](../../reports/may-alias-pointer-member-and-released-place/README.md)). After a release of `q`, a test of a pointer member of its record (`if (p->next)`) was `Safe`, and so was every read of a record after a release of a pointer with no name (`k_free(h->m)`); both are `Unknown`. The reader of Clang's tree relates two names of the body too, and finds released places with the records of their expressions. `QCore.MayAlias` gains both relations. On Fluent Bit `1a9b0d532`: no verdict of the 4,967 functions moves with this fix; 84 rows gain a diagnostic. the audit is recorded in the report. Two soundness gaps and one precision cost are registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MAY-ALIAS-POINTER-MEMBER-TEST",
+   "operation": "retire",
+   "why": "DISCHARGED. Two names of the body are related at every record read of Clang's tree, a test of a pointer member included, with the two discharges of the typed rules (rule 5f, may_alias::source_read_obliges, QCore.MayAlias.a_source_read_of_a_name_is_refused_as_the_rule_over_names). Fluent Bit 1a9b0d532: no verdict of the 4,967 functions moves with this fix; 84 rows gain a diagnostic.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-RELEASED-PLACE",
+   "operation": "retire",
+   "why": "DISCHARGED. An argument with no plain name at a released position is a released place with the records of its expression, and every later read of one of them is refused unless provenance discharges it (rule 5f, legacy_source_record_reads.rs, may_alias::source_release_obliges, QCore.MayAlias.a_read_after_a_release_of_a_place_is_refused). Fluent Bit 1a9b0d532: the audit is recorded in the report.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-VOID-RELEASE",
+   "operation": "register",
+   "title": "A read after a release of a void pointer is Safe",
+   "text": "SOUNDNESS, measured, pre-existing. `int w(void *v, struct s *q) { k_free(v); return q->n; }` is Safe: a `void *` names no record, so its release is related to no read. DISCHARGE: a released `void *` with no provenance is of an unread record and is related to every record, measured on Fluent Bit first, because wrappers of free take one.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
+   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
+  },
+  {
+   "id": "MAY-ALIAS-RELEASED-IN-CALLEE",
+   "operation": "register",
+   "title": "A read after a call that releases a member of its formal is Safe",
+   "text": "SOUNDNESS, measured, pre-existing. With `static void d(struct h *p) { k_free(p->m); }` in the unit, `int w(struct h *h, struct s *q) { d(h); return q->n; }` is Safe: the summary of `d` states nothing of the member it releases, so the caller relates that release to no read. DISCHARGE: a summary carries the records its body releases through its formals, and a call of it is a release of a place of each; measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
+   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
+  },
+  {
+   "id": "MAY-ALIAS-ONE-LINE-PLACEMENT",
+   "operation": "register",
+   "title": "A read between two equal calls on one line is placed at both",
+   "text": "PRECISION. The nodes of a CFG know their lines only. In `struct s *p = k_new(); if (!p) { k_free(q); return 0; } k_free(q); k = p->n;` on one line the two calls are not told apart, so the read of `p` is asked at the node of `return 0`, where `p` is null, and is refused although provenance covers it. The same body on several lines is Safe. DISCHARGE: a node keeps the source offset of its statement.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
+   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
+  }
+ ]
+}
