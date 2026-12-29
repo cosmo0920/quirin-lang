@@ -352,7 +352,7 @@
     },
     {
       "call_style": "args",
-      "expected_count": 8,
+      "expected_count": 12,
       "fields": [
         {
           "lean_kind": "enum",
@@ -431,6 +431,38 @@
           "id": "loaded_file",
           "input": {
             "peer": "file",
+            "through": "loaded"
+          }
+        },
+        {
+          "expected": true,
+          "id": "own_place",
+          "input": {
+            "peer": "place",
+            "through": "own"
+          }
+        },
+        {
+          "expected": true,
+          "id": "file_place",
+          "input": {
+            "peer": "place",
+            "through": "file"
+          }
+        },
+        {
+          "expected": true,
+          "id": "toLoad_place",
+          "input": {
+            "peer": "place",
+            "through": "toLoad"
+          }
+        },
+        {
+          "expected": true,
+          "id": "loaded_place",
+          "input": {
+            "peer": "place",
             "through": "loaded"
           }
         }

@@ -899,10 +899,12 @@ Cards **MAY-ALIAS-FILE-SCOPE-NAME**, **MAY-ALIAS-LOADED-POINTER** and
 each read, its record and its place among the releases is a review premise
 (trust boundary 28). -/
 
-/-- Where a name is declared. -/
+/-- What a release goes through: a name, by where it is declared, or a place
+    with no name (`h->m`), which the model gives a name of its own. -/
 inductive Scope where
   | own
   | file
+  | place
   deriving DecidableEq, Repr
 
 /-- What a record is read through: a name of the body, a file-scope name, a
@@ -918,6 +920,9 @@ inductive Through where
 /-- Whether a release through a name of `peer` can leave the read unresolved
     here. -/
 def sourceReadObliges : Through → Scope → Bool
+  -- MAY-ALIAS-RELEASED-PLACE
+  | _, .place => true
+
   -- MAY-ALIAS-FILE-SCOPE-NAME
   | .file, _ => true
   | .own, .file => true
@@ -1003,7 +1008,7 @@ theorem no_release_refuses_no_source_read (c : Classes) (scope : Name → Scope)
 theorem a_file_scope_name_obliges (peer : Scope) :
     sourceReadObliges .file peer = true ∧ sourceReadObliges .own .file = true
       ∧ sourceReadObliges .toLoad .file = true :=
-  ⟨rfl, rfl, rfl⟩
+  ⟨by cases peer <;> rfl, rfl, rfl⟩
 
 /-- `k_free(q); return g->n;`: `g` is at file scope and has no class of its own,
     so the rule over names related it to nothing. -/
@@ -1018,7 +1023,7 @@ theorem the_rule_over_names_missed_a_file_scope_read :
     the name it is loaded through. -/
 theorem a_loaded_read_obliges (peer : Scope) :
     sourceReadObliges .loaded peer = true ∧ sourceReadObliges .toLoad .own = true :=
-  ⟨rfl, rfl⟩
+  ⟨by cases peer <;> rfl, rfl⟩
 
 /-- `k_free(q); return h->m->n;`: `h` (0) points to record 1, `q` (1) and `h->m`
     to record 2. The rule over names answered by silence. -/
@@ -1076,6 +1081,53 @@ theorem a_test_of_a_pointer_member_is_refused :
     let r : SourceRead := ⟨.own, .record 2, some 0, true⟩
     refusesSource c (fun _ => .own) s r = true
       ∧ refusesSource c (fun _ => .own) (assumeDistinct s 0 1) r = false := by
+  decide
+
+/-! ### A release through a pointer with no name
+
+Card **MAY-ALIAS-RELEASED-PLACE**. `k_free(h->m)` releases an object no declared
+name need denote. The place is a member of `released` with the record of its
+expression, so everything above holds of it. Rust
+`legacy_source_record_reads::Walk::releases`. -/
+
+/-- A released place is related to every read of its record. -/
+theorem a_released_place_obliges (through : Through) :
+    sourceReadObliges through .place = true := by
+  cases through <;> rfl
+
+/-- **Fail-closed**: `k_free(h->m); return q->n;`. The place `x` and the read may
+    be one object, and `q` has no provenance. No inequality counts: the place
+    can change after a test, so no such read is `comparable`. -/
+theorem a_read_after_a_release_of_a_place_is_refused {c : Classes} {scope : Name → Scope}
+    {s : State} {r : SourceRead} {x y : Name} {p : Pointed} {t : Tag}
+    (hname : r.name = some y) (hne : x ≠ y) (hscope : scope x = .place)
+    (hreleased : x ∈ s.released) (hx : p ∈ c.pointed x)
+    (hp : p.mayBe t) (hr : r.pointee.mayBe t)
+    (hcomparable : r.comparable = false) (hprov : dischargedByProvenance s y = false) :
+    refusesSource c scope s r = true := by
+  have hany : (c.pointed x).any (related r.pointee) = true :=
+    List.any_eq_true.mpr ⟨p, hx, classes_of_one_object_are_related hr hp⟩
+  have hyx : (y == x) = false := by simpa using fun e : y = x => hne e.symm
+  have hall : s.released.any (fun x => sourcePeer c scope r x) = true :=
+    List.any_eq_true.mpr ⟨x, hreleased, by
+      simp [sourcePeer, hname, hyx, hscope, a_released_place_obliges, hany]⟩
+  simpa [refusesSource, hname, hcomparable, hprov] using hall
+
+/-- The object this body acquired is another one, whatever place was released. -/
+theorem provenance_discharges_a_released_place {c : Classes} {scope : Name → Scope}
+    {s : State} {r : SourceRead} {y : Name} (hname : r.name = some y)
+    (hprov : dischargedByProvenance s y = true) : refusesSource c scope s r = false := by
+  simp [refusesSource, hname, hprov]
+
+/-- `h->m` (7) and `q` (1) point to record 2. The rule over names knows no class
+    of a place, so it answered by silence. -/
+theorem the_rule_over_names_missed_a_released_place :
+    let names : Classes := { pointed := fun n => if n = 7 then [] else [.record 2] }
+    let all : Classes := { pointed := fun _ => [.record 2] }
+    let scope : Name → Scope := fun n => if n = 7 then .place else .own
+    let s : State := recordRelease State.initial 7
+    refuses names s 1 = false
+      ∧ refusesSource all scope s ⟨.own, .record 2, some 1, false⟩ = true := by
   decide
 
 /-! ### A block that ends in `return`

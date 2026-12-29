@@ -27,6 +27,10 @@
 //! MAY-ALIAS-POINTER-MEMBER-TEST): the typed rules ask nothing about a branch
 //! on a pointer member.
 //!
+//! Card **MAY-ALIAS-RELEASED-PLACE**: a release through a pointer with no plain
+//! name (`k_free(h->m)`) is read in the same tree. The place has the record of
+//! its expression, and every read of that record after it is refused.
+//!
 //! It only ever adds an `UnknownAlias`. A name whose record is not read is
 //! related to every record, and a function whose tree is not read is taken to
 //! read one everywhere.
@@ -35,11 +39,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use super::{LegacyCfg, LegacyInstruction, LegacyNodeId};
+use super::{LegacyCfg, LegacyCfgNode, LegacyInstruction, LegacyNodeId, Token};
 use crate::aggregate_value::{AggregateFacts, ClangPointee};
-use crate::may_alias::{NameScope, ReadThrough, source_read_obliges};
+use crate::may_alias::{NameScope, ReadThrough, ReleasedThrough, source_release_obliges};
 use crate::typed_access_path::{StatementIndex, a_certificate_is_analysed, definition_ast, offset};
 use crate::typed_c_ast::{children, kind};
+use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract, ResourceParameterMode};
+
+/// The released place of a call whose argument this reader does not find.
+const UNREAD_PLACE: &str = "an unread argument";
 
 /// A record read of the source and the released names that may be its object.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -103,6 +111,19 @@ struct Call {
     plain: BTreeMap<usize, String>,
     /// The innermost block around the call that is only left by `return`.
     returns: Option<(usize, usize)>,
+    arguments: Vec<Argument>,
+    /// The lines of its statement.
+    lines: (usize, usize),
+    /// The places it releases.
+    places: BTreeSet<String>,
+}
+
+/// An argument of a call: the records it may point to, through its casts too.
+struct Argument {
+    text: String,
+    records: Vec<ClangPointee>,
+    /// A plain name whose release the name's own class answers.
+    named: bool,
 }
 
 struct Walk<'a> {
@@ -114,6 +135,8 @@ struct Walk<'a> {
     classes: BTreeMap<String, Vec<ClangPointee>>,
     reads: Vec<Read>,
     calls: Vec<Call>,
+    /// The places this body releases, with the records each may be.
+    places: BTreeMap<String, Vec<ClangPointee>>,
     statement: Statement,
     /// Inside a statement expression, whose statements the enclosing full
     /// expression does not order.
@@ -317,6 +340,12 @@ impl Walk<'_> {
 
     /// Whether a release through `name` leaves `read` unresolved.
     fn obliges(&self, read: &Read, name: &str) -> bool {
+        // A place is no name of the read, even spelled the same: `h->m->n`
+        // after a release of `h->m` reads the released object.
+        if let Some(records) = self.places.get(name) {
+            return source_release_obliges(read.through, ReleasedThrough::Place)
+                && records.iter().any(|one| may_be_one(one, &read.pointee));
+        }
         let scope = if self.file_scope.contains(name) {
             NameScope::File
         } else {
@@ -327,7 +356,7 @@ impl Walk<'_> {
             && read.place == name
             && !(self.own.contains(name) && self.file_scope.contains(name));
         !itself
-            && source_read_obliges(read.through, scope)
+            && source_release_obliges(read.through, ReleasedThrough::Name(scope))
             && self
                 .classes
                 .get(name)
@@ -574,6 +603,13 @@ impl Walk<'_> {
                         })
                         .collect(),
                     returns: self.returns,
+                    arguments: inner
+                        .iter()
+                        .skip(1)
+                        .map(|argument| self.released_argument(argument))
+                        .collect(),
+                    lines: self.statement.lines,
+                    places: BTreeSet::new(),
                 });
             }
             "StmtExpr" => {
@@ -589,6 +625,113 @@ impl Walk<'_> {
         }
         for child in inner {
             self.expression(child);
+        }
+    }
+
+    /// What a release of `argument` releases.
+    fn released_argument(&self, argument: &Value) -> Argument {
+        let mut records = Vec::new();
+        let mut node = argument;
+        loop {
+            if let Some(record) = self.aggregates.pointed_record(&node["type"])
+                && !records.contains(&record)
+            {
+                records.push(record);
+            }
+            node = match kind(node) {
+                "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
+                    match children(node).last() {
+                        Some(inner) => inner,
+                        None => break,
+                    }
+                }
+                _ => break,
+            };
+        }
+        // `(struct s *) v` views `v` as a record that `v` does not declare.
+        let named = kind(node) == "DeclRefExpr"
+            && records.iter().all(|record| {
+                self.aggregates
+                    .pointed_record(&node["referencedDecl"]["type"])
+                    .as_ref()
+                    == Some(record)
+            });
+        Argument {
+            text: self.text(if kind(node) == "DeclRefExpr" {
+                argument
+            } else {
+                node
+            }),
+            records,
+            named,
+        }
+    }
+
+    /// The places this body releases, at the nodes that release them: every
+    /// argument at a released position of its callee that is no plain name.
+    fn releases(&mut self, cfg: &mut LegacyCfg, contracts: &ResourceContracts) {
+        let mut at: BTreeMap<LegacyNodeId, BTreeSet<String>> = BTreeMap::new();
+        for call in &mut self.calls {
+            let positions = releases_at(contracts, &call.callee);
+            let (first, last) = call.lines;
+            let nodes = cfg
+                .nodes
+                .iter()
+                .enumerate()
+                .filter(|(_, node)| node.line != 0 && first <= node.line && node.line <= last)
+                .map(|(id, _)| id)
+                .collect::<Vec<_>>();
+            let own = nodes
+                .iter()
+                .copied()
+                .filter(|&id| {
+                    matches!(&cfg.nodes[id].instruction,
+                        LegacyInstruction::ContractCall { function, .. } if *function == call.callee)
+                })
+                .collect::<Vec<_>>();
+            for position in positions {
+                let (text, records) = match call.arguments.get(position) {
+                    Some(argument) if argument.named => continue,
+                    Some(argument) => (argument.text.clone(), argument.records.clone()),
+                    None => continue,
+                };
+                if records.is_empty() {
+                    continue;
+                }
+                let known = self.places.entry(text.clone()).or_default();
+                for record in records {
+                    if !known.contains(&record) {
+                        known.push(record);
+                    }
+                }
+                call.places.insert(text.clone());
+                let released_at = match (own.is_empty(), nodes.is_empty()) {
+                    (false, _) => own.clone(),
+                    (true, false) => nodes.clone(),
+                    (true, true) => (0..cfg.nodes.len()).collect(),
+                };
+                for id in released_at {
+                    at.entry(id).or_default().insert(text.clone());
+                }
+            }
+        }
+        // A release the graph makes and no call of the tree shows.
+        for (id, node) in cfg.nodes.iter().enumerate() {
+            if releases_a_place(&node.instruction)
+                && !self.calls.iter().any(|call| {
+                    matches!(&node.instruction,
+                        LegacyInstruction::ContractCall { function, .. } if *function == call.callee)
+                        && call.lines.0 <= node.line
+                        && node.line <= call.lines.1
+                })
+            {
+                self.places
+                    .insert(UNREAD_PLACE.to_owned(), vec![ClangPointee::Unread]);
+                at.entry(id).or_default().insert(UNREAD_PLACE.to_owned());
+            }
+        }
+        for (id, places) in at {
+            cfg.nodes[id].source_releases = places.into_iter().collect();
         }
     }
 
@@ -775,22 +918,85 @@ fn may_be_one(one: &ClangPointee, other: &ClangPointee) -> bool {
     one == other || *one == ClangPointee::Unread || *other == ClangPointee::Unread
 }
 
+fn is_released(mode: Option<&ResourceParameterMode>) -> bool {
+    matches!(
+        mode,
+        Some(ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. })
+    )
+}
+
+/// The positions some declaration of `callee` in force releases.
+fn releases_at(contracts: &ResourceContracts, callee: &str) -> BTreeSet<usize> {
+    let stated: Vec<&ResourceFunctionContract> =
+        super::declared_member_fill::stated(contracts, callee);
+    stated
+        .iter()
+        .flat_map(|contract| {
+            (0..contract.parameters.len()).filter(|&at| is_released(contract.parameters.get(at)))
+        })
+        .collect()
+}
+
+/// Whether the call at a node releases a pointer that is no plain name.
+fn releases_a_place(instruction: &LegacyInstruction) -> bool {
+    let LegacyInstruction::ContractCall {
+        arguments,
+        contract,
+        member_release_actuals,
+        ..
+    } = instruction
+    else {
+        return false;
+    };
+    !member_release_actuals.is_empty()
+        || arguments.iter().enumerate().any(|(at, argument)| {
+            is_released(contract.parameters.get(at))
+                && argument
+                    .as_deref()
+                    .is_none_or(|place| crate::may_alias::place_root(place) != Some(place))
+        })
+}
+
+/// Whether `body` calls a function that releases an argument.
+fn calls_a_release(contracts: &ResourceContracts, body: Option<&[Token]>) -> bool {
+    body.is_none_or(|body| {
+        let callees = body
+            .windows(2)
+            .filter(|pair| pair[1].text == "(")
+            .map(|pair| pair[0].text.as_str())
+            .collect::<BTreeSet<_>>();
+        callees
+            .into_iter()
+            .any(|callee| !releases_at(contracts, callee).is_empty())
+    })
+}
+
 /// After the CFG is built: each record read of the body goes to the nodes of
-/// its statement, with the released names that may be its object.
-pub(super) fn settle(cfg: &mut LegacyCfg) {
-    let released = cfg
+/// its statement, with the released names and places that may be its object.
+pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: Option<&[Token]>) {
+    let mut released = cfg
         .nodes
         .iter()
         .flat_map(|node| super::released_names(&node.instruction))
         .map(str::to_owned)
         .collect::<BTreeSet<_>>();
-    if released.is_empty() {
+    let placed_too = cfg
+        .nodes
+        .iter()
+        .any(|node| releases_a_place(&node.instruction));
+    if released.is_empty() && !placed_too && !calls_a_release(contracts, body) {
         return;
     }
     let Some(index) = StatementIndex::read(&cfg.function) else {
         if a_certificate_is_analysed()
             && !definition_ast(&cfg.function).is_some_and(|one| points_to_no_record(&one))
         {
+            if released.is_empty() || placed_too {
+                released.insert(UNREAD_PLACE.to_owned());
+                for node in &mut cfg.nodes {
+                    node.source_releases = vec![UNREAD_PLACE.to_owned()];
+                }
+            }
             unread(cfg, released);
         }
         return;
@@ -804,6 +1010,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         classes: BTreeMap::new(),
         reads: Vec::new(),
         calls: Vec::new(),
+        places: BTreeMap::new(),
         statement: Statement {
             lines: (0, 0),
             end: 0,
@@ -824,6 +1031,8 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
             walk.statement(child);
         }
     }
+    walk.releases(cfg, contracts);
+    released.extend(walk.places.keys().cloned());
     let mut found: BTreeMap<LegacyNodeId, Vec<SourceRead>> = BTreeMap::new();
     for read in &walk.reads {
         let peers = released
@@ -837,12 +1046,13 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         let bound_name = read.through != ReadThrough::Loaded
             && !walk.file_scope.contains(&read.place)
             && read.through != ReadThrough::Name(NameScope::File);
-        // An inequality is kept of two names of the body only, so the peers it
+        // An inequality is kept of two names of the body only (a place can
+        // change between the test and the read), so the peers it
         // cannot tell apart from the read must not withhold it from the others.
         let (named, others) = if bound_name && read.exact {
-            peers
-                .into_iter()
-                .partition::<Vec<_>, _>(|peer| !walk.file_scope.contains(peer))
+            peers.into_iter().partition::<Vec<_>, _>(|peer| {
+                !walk.file_scope.contains(peer) && !walk.places.contains_key(peer)
+            })
         } else {
             (Vec::new(), peers)
         };
@@ -852,7 +1062,8 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
             }
             // Only the typed rules placed a read through a name of the body
             // before; they ask at the instruction, so its place is read finer.
-            let finer = comparable && read.through == ReadThrough::Name(NameScope::Own);
+            let finer = read.through == ReadThrough::Name(NameScope::Own)
+                && peers.iter().all(|peer| !walk.file_scope.contains(peer));
             let (nodes, after_own_release) = finer
                 .then(|| at_its_call(cfg, read, &walk.calls).map(|nodes| (nodes, false)))
                 .flatten()
@@ -1068,9 +1279,7 @@ fn placed(
     let releases = nodes
         .iter()
         .filter(|&&id| {
-            super::released_names(&cfg.nodes[id].instruction)
-                .iter()
-                .any(|name| peers.iter().any(|peer| peer == name))
+            super::released_by(&cfg.nodes[id]).any(|name| peers.iter().any(|peer| peer == name))
         })
         .copied()
         .collect::<Vec<_>>();
@@ -1132,17 +1341,28 @@ fn read_first(
     peers: &[String],
     calls: &[Call],
 ) -> bool {
-    let LegacyInstruction::ContractCall { function, .. } = &cfg.nodes[id].instruction else {
-        return false;
+    let node: &LegacyCfgNode = &cfg.nodes[id];
+    let function = match &node.instruction {
+        LegacyInstruction::ContractCall { function, .. } => Some(function),
+        // A place is released by the calls that name it, whatever the node.
+        other => {
+            let names = super::released_names(other);
+            if peers.iter().any(|peer| names.contains(&peer.as_str())) {
+                return false;
+            }
+            None
+        }
     };
     let (first, last) = read.statement.lines;
     let mut seen = calls
         .iter()
         .filter(|call| {
-            call.callee == *function
-                && first <= call.line
+            first <= call.line
                 && call.line <= last
-                && peers.iter().any(|peer| call.names.contains(peer))
+                && peers.iter().any(|peer| {
+                    (function == Some(&call.callee) && call.names.contains(peer))
+                        || (call.places.contains(peer) && node.source_releases.contains(peer))
+                })
         })
         .peekable();
     seen.peek().is_some()
@@ -1166,7 +1386,7 @@ pub(super) fn require(
     if node.source_reads.is_empty() {
         return;
     }
-    let own = super::released_names(&node.instruction);
+    let own = super::released_by(node).collect::<Vec<_>>();
     for read in &node.source_reads {
         if read.bound_name && super::distinct_by_provenance(state, caller_sites, &read.place) {
             continue;
@@ -1178,7 +1398,7 @@ pub(super) fn require(
                 continue;
             }
             if alias.released.contains(peer)
-                || (read.after_own_release && own.iter().any(|name| name == peer))
+                || (read.after_own_release && own.iter().any(|name| *name == peer))
             {
                 diagnostics.insert(super::LegacyDiagnostic {
                     function: function.to_owned(),
@@ -1220,7 +1440,7 @@ mod tests {
     #[test]
     fn a_function_whose_tree_is_not_read_is_refused_everywhere() {
         let mut cfg = releases_q();
-        settle(&mut cfg);
+        settle(&mut cfg, &ResourceContracts::default(), None);
         assert!(cfg.nodes.iter().all(|node| node.source_reads.is_empty()));
         if crate::clang_command().is_err() {
             return;
@@ -1235,7 +1455,7 @@ mod tests {
                 input: Default::default(),
             }),
         );
-        settle(&mut cfg);
+        settle(&mut cfg, &ResourceContracts::default(), None);
         for node in &cfg.nodes {
             assert_eq!(node.source_reads[0].peers, ["q"]);
             assert!(node.source_reads[0].after_own_release);
@@ -1254,13 +1474,23 @@ mod tests {
     }
 
     fn call_node(callee: &str, argument: &str, next: LegacyNodeId) -> LegacyCfgNode {
+        let mode = ResourceParameterMode::Borrowed;
+        call_of(callee, argument, mode, next)
+    }
+
+    fn call_of(
+        callee: &str,
+        argument: &str,
+        mode: ResourceParameterMode,
+        next: LegacyNodeId,
+    ) -> LegacyCfgNode {
         LegacyCfgNode::fixture(
             LegacyInstruction::ContractCall {
                 function: callee.to_owned(),
                 destination: None,
                 arguments: vec![Some(argument.to_owned())],
                 contract: crate::legacy_c::ResourceFunctionContract::new(
-                    [crate::legacy_c::ResourceParameterMode::Borrowed],
+                    [mode],
                     crate::legacy_c::ResourceReturnMode::None,
                 ),
                 produced_sites: Vec::new(),
@@ -1294,6 +1524,9 @@ mod tests {
             line: 1,
             names: BTreeSet::from(["p".to_owned()]),
             returns: None,
+            arguments: Vec::new(),
+            lines: (1, 1),
+            places: BTreeSet::new(),
         };
         let read = Read {
             through: ReadThrough::Name(NameScope::Own),
@@ -1327,5 +1560,62 @@ mod tests {
             at_its_call(&graph(2), &read, &calls),
             Some(BTreeSet::from([0, 1]))
         );
+    }
+
+    fn releases_a_member() -> LegacyCfg {
+        let mode = ResourceParameterMode::Released { nullable: false };
+        let exit = LegacyCfgNode::fixture(LegacyInstruction::NoOp, vec![], 1, true);
+        LegacyCfg::fixture("w", 0, vec![call_of("k_free", "h->m", mode, 1), exit])
+    }
+
+    /// A body that is not read may release a place before every read.
+    #[test]
+    fn a_place_released_in_a_body_that_is_not_read_is_refused_everywhere() {
+        let mut cfg = releases_a_member();
+        if crate::clang_command().is_err() {
+            return;
+        }
+        let _scope = crate::typed_access_path::enter_source(
+            "int other(void) { return 0; }",
+            crate::legacy_c::CCompilerDialect::C11,
+            Some(&crate::legacy_c::LegacyCertificateRequest {
+                include_paths: Vec::new(),
+                definitions: Vec::new(),
+                preprocessor_options: Vec::new(),
+                input: Default::default(),
+            }),
+        );
+        settle(&mut cfg, &ResourceContracts::default(), None);
+        for node in &cfg.nodes {
+            assert_eq!(node.source_releases, [UNREAD_PLACE]);
+            assert_eq!(node.source_reads[0].peers, [UNREAD_PLACE]);
+        }
+    }
+
+    /// The graph releases a place that no call of the source shows: its record
+    /// is not known, and every read behind it is refused.
+    #[test]
+    fn a_release_no_call_of_the_source_shows_is_of_an_unread_place() {
+        let mut cfg = releases_a_member();
+        if crate::clang_command().is_err() {
+            return;
+        }
+        let _scope = crate::typed_access_path::enter_source(
+            "struct s { int n; }; int w(struct s *q) { return q->n; }",
+            crate::legacy_c::CCompilerDialect::C11,
+            Some(&crate::legacy_c::LegacyCertificateRequest {
+                include_paths: Vec::new(),
+                definitions: Vec::new(),
+                preprocessor_options: Vec::new(),
+                input: Default::default(),
+            }),
+        );
+        settle(&mut cfg, &ResourceContracts::default(), None);
+        assert_eq!(cfg.nodes[0].source_releases, [UNREAD_PLACE]);
+        assert!(cfg.nodes.iter().any(|node| {
+            node.source_reads
+                .iter()
+                .any(|read| read.place == "q" && read.peers == [UNREAD_PLACE])
+        }));
     }
 }

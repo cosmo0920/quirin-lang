@@ -757,6 +757,16 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     **Do not** withhold an inequality because another released name of the
     record is declared at file scope: each peer has its own answer.
     [report](../reports/may-alias-pointer-member-and-released-place/README.md).
+    **Amended by card MAY-ALIAS-RELEASED-PLACE:** a release through a pointer
+    with no plain name (`k_free(h->m)`, `k_free(*pp)`, `k_free((struct s *) v)`)
+    is read of Clang's tree and the contract in force. It has the records of its
+    expression, through its casts, and every read of one of them after it is
+    refused; only provenance discharges it
+    (`QCore.MayAlias.provenance_discharges_a_released_place`), because the place
+    can change between a test and the read. A use of the pointer counts as a
+    read, so `k_free(n->next); k_free(n);` is refused: `n` may be its own
+    `next`. A release that no call of the tree shows is of an unread record.
+    [report](../reports/may-alias-pointer-member-and-released-place/README.md).
 
 <a id="constraint-5g"></a>
 

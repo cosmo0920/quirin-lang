@@ -727,6 +727,7 @@ impl CfgBuilder {
             lookup: None,
             lookup_read: None,
             source_reads: Vec::new(),
+            source_releases: Vec::new(),
             instruction,
             successors,
             line,

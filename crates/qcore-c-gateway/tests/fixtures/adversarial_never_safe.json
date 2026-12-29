@@ -2166,6 +2166,66 @@
       "rule_refs": [
         "5f"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_h *h, struct ta_s *q) { q_free(h->m); return q->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-member-then-a-read-of-its-record",
+      "origin": "card MAY-ALIAS-RELEASED-PLACE",
+      "reason": "A record is read after a release of a pointer loaded from memory that has the record's type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_h *h, struct ta_s *q) { q_free(h->m); if (q->next) { return 1; } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-member-then-a-test-of-its-record",
+      "origin": "card MAY-ALIAS-RELEASED-PLACE",
+      "reason": "A record is read after a release of a pointer loaded from memory that has the record's type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_h *h) { q_free(h->m); return h->m->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-member-then-a-read-through-it",
+      "origin": "card MAY-ALIAS-RELEASED-PLACE",
+      "reason": "A record is read after a release of a pointer loaded from memory that has the record's type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; struct ta_h { struct ta_s *m; int k; }; int subject(struct ta_s **pp, struct ta_s *q, int i) { q_free(pp[i]); return q->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-element-then-a-read-of-its-record",
+      "origin": "card MAY-ALIAS-RELEASED-PLACE",
+      "reason": "A record is read after a release of a pointer loaded from memory that has the record's type.",
+      "rule_refs": [
+        "5f"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

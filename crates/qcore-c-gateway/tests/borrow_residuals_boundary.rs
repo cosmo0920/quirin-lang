@@ -308,7 +308,8 @@ fn a_bound_read_in_the_mirror_order_is_refused() {
 /// costs nothing: a bound read whose child this body already released is
 /// refused by O04-READ-BOUND's own `LIVE` requirement, naming the owner.
 ///
-/// BASE and now: `Unknown`, `[unknown_alias:b]`.
+/// BASE: `Unknown`, `[unknown_alias:b]`. Card MAY-ALIAS-RELEASED-PLACE also names
+/// the released place that is read again.
 #[test]
 fn a_bound_read_of_a_released_child_keeps_o04_s_refusal() {
     preserved(
@@ -317,7 +318,7 @@ fn a_bound_read_of_a_released_child_keeps_o04_s_refusal() {
          c = y_take(n); if (!c) { y_drop(b); return; } b->item = c; y_release(b->item); \
          y_probe(b->item); y_drop(b); }",
         AnalysisStatus::Unknown,
-        &["unknown_alias:b"],
+        &["unknown_alias:b", "unknown_alias:b->item/b->item"],
     );
 }
 

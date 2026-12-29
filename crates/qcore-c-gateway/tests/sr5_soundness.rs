@@ -120,7 +120,7 @@ fn unit_functions(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 const DECLS: &str = "void *q_alloc(void); void q_free(void *); void q_nullable_free(void *);\n";
 
 const RECORD: &str = "struct inner { int n; };\n\
-     struct node { void *buf; struct node *next; struct inner in; int n; };\n";
+     struct node { void *buf; struct node *next; struct inner in; int n; struct inner *side; };\n";
 
 const DESTROY: &str = "static void node_destroy(struct node *n) {\n\
      if (n->buf) q_nullable_free(n->buf);\n\
@@ -128,6 +128,10 @@ const DESTROY: &str = "static void node_destroy(struct node *n) {\n\
 
 const DESTROY_NEXT: &str = "static void node_destroy_next(struct node *n) {\n\
      if (n->next) q_nullable_free(n->next);\n\
+     q_nullable_free(n);\n}\n";
+
+const DESTROY_SIDE: &str = "static void node_destroy_side(struct node *n) {\n\
+     if (n->side) q_nullable_free(n->side);\n\
      q_nullable_free(n);\n}\n";
 
 const DROP: &str = "static void node_drop(struct node *n) {\n    node_destroy(n);\n}\n";
@@ -179,10 +183,10 @@ fn a_member_released_again_by_a_unit_callee_is_a_double_release() {
         ),
         (
             "another member the destructor releases",
-            DESTROY_NEXT.to_owned(),
-            "q_nullable_free(n->next); node_destroy_next(n);",
-            "node_destroy_next",
-            "n->next",
+            DESTROY_SIDE.to_owned(),
+            "q_nullable_free(n->side); node_destroy_side(n);",
+            "node_destroy_side",
+            "n->side",
         ),
     ] {
         let summary = member(&helpers, body, &plain);
@@ -233,8 +237,8 @@ fn the_neighbours_of_the_hole_stay_safe() {
         ),
         (
             "a member the destructor does not touch",
-            DESTROY_NEXT,
-            "q_nullable_free(n->buf); node_destroy_next(n);",
+            DESTROY_SIDE,
+            "q_nullable_free(n->buf); node_destroy_side(n);",
         ),
     ] {
         let summary = member(helpers, body, &plain);
@@ -243,6 +247,30 @@ fn the_neighbours_of_the_hole_stay_safe() {
             AnalysisStatus::Safe,
             "{reason}: {:?}",
             descriptions(&summary, "subject")
+        );
+    }
+}
+
+/// Card MAY-ALIAS-RELEASED-PLACE: a node may be its own `next`, so a destructor
+/// that releases `n->next` and then `n` may release one object twice. It has no
+/// summary, and its callers no verdict from one.
+#[test]
+fn a_destructor_of_a_member_of_its_own_record_has_no_summary() {
+    let plain = load(&[]);
+    for body in [
+        "node_destroy_next(n);",
+        "q_nullable_free(n->buf); node_destroy_next(n);",
+        "q_nullable_free(n->next); node_destroy_next(n);",
+    ] {
+        let summary = member(DESTROY_NEXT, body, &plain);
+        assert_eq!(
+            status(&summary, "subject"),
+            AnalysisStatus::Unknown,
+            "{body}"
+        );
+        assert_eq!(
+            status(&summary, "node_destroy_next"),
+            AnalysisStatus::Unknown
         );
     }
 }

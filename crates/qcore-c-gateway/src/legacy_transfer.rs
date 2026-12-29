@@ -1083,8 +1083,8 @@ pub(super) fn intersect_bounds(
 /// not repaired here.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct NodeAliasFacts {
-    /// Names released on some path reaching this node. A *may* fact, joined by
-    /// union. Deliberately never cleared by a rebinding: reassigning the name
+    /// Names, and places with no name, released on some path reaching this
+    /// node. A *may* fact, joined by union. Deliberately never cleared by a rebinding: reassigning the name
     /// that released an object does not resurrect the object.
     pub(super) released: BTreeSet<String>,
     /// Name pairs a pointer-inequality guard proved distinct on *every* path
@@ -1149,6 +1149,13 @@ pub(super) fn released_names(instruction: &LegacyInstruction) -> Vec<&str> {
     }
 }
 
+/// The names and the places one node releases (card MAY-ALIAS-RELEASED-PLACE).
+pub(super) fn released_by(node: &LegacyCfgNode) -> impl Iterator<Item = &str> {
+    released_names(&node.instruction)
+        .into_iter()
+        .chain(node.source_releases.iter().map(String::as_str))
+}
+
 /// The names one instruction binds, whose guard facts it therefore invalidates.
 ///
 /// Exactly the destinations [`transfer`] and [`create_resource`] write.
@@ -1209,7 +1216,7 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
         };
         let node = &cfg.nodes[node_id];
         let mut out = facts;
-        for name in released_names(&node.instruction) {
+        for name in released_by(node) {
             out.released.insert(name.to_owned());
         }
         if let LegacyInstruction::Alias {
@@ -3793,6 +3800,18 @@ pub(super) fn transfer(
     // exactly one of the two instructions it stands for.
     let decided = decide_offset_return(node, &state);
     let node = decided.as_ref().unwrap_or(node);
+    // Card MAY-ALIAS-RELEASED-PLACE: asked before any route, because one that
+    // answers for the node itself (a sub-object store, a move out) never
+    // reaches `transfer_base`. A released name poisons the state and sends
+    // those routes there; a released place does not.
+    super::source_record_reads::require(
+        function,
+        node,
+        &state,
+        &context.caller_sites,
+        alias,
+        diagnostics,
+    );
     // Card SLOT-MOVE-AND-INTERIOR-BORROW (rules 12x, 12y): reads of
     // invalidated names refuse, and mutations end the borrows they may reach.
     let lookup_result = context

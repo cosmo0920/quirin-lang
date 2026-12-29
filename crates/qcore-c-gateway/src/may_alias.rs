@@ -140,6 +140,8 @@
 //!   of `q`, and `p->n` after a release of `g`;
 //! * a loaded pointer (card MAY-ALIAS-LOADED-POINTER): `h->m->n`, the read of `h`
 //!   that loads it, and a view of a name as another record.
+//! * a released place (card MAY-ALIAS-RELEASED-PLACE): `q->n` after a release
+//!   of `h->m` ([`source_release_obliges`]).
 
 use std::collections::BTreeSet;
 
@@ -198,6 +200,23 @@ pub(crate) fn source_read_obliges(read: ReadThrough, peer: NameScope) -> bool {
         // MAY-ALIAS-LOADED-POINTER: the pointer has no name, or the typed
         // rules do not ask about the name.
         (NameToLoad, Own) | (Loaded, _) => true,
+    }
+}
+
+/// What a release goes through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReleasedThrough {
+    Name(NameScope),
+    /// A pointer read from memory, returned by a call or computed.
+    Place,
+}
+
+/// Card **MAY-ALIAS-RELEASED-PLACE**, `QCore.MayAlias.sourceReadObliges`: a
+/// release of `h->m` is related to every read of its record.
+pub(crate) fn source_release_obliges(read: ReadThrough, released: ReleasedThrough) -> bool {
+    match released {
+        ReleasedThrough::Name(scope) => source_read_obliges(read, scope),
+        ReleasedThrough::Place => true,
     }
 }
 
@@ -461,7 +480,11 @@ mod tests {
                     "loaded" => ReadThrough::Loaded,
                     name => ReadThrough::Name(scope(name)),
                 };
-                source_read_obliges(read, scope(row.str("peer")))
+                let released = match row.str("peer") {
+                    "place" => ReleasedThrough::Place,
+                    name => ReleasedThrough::Name(scope(name)),
+                };
+                source_release_obliges(read, released)
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );

@@ -1614,6 +1614,10 @@ pub struct LegacyCfgNode {
     /// body relates to a release (rule 5f).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub source_reads: Vec<source_record_reads::SourceRead>,
+    /// The places whose pointer this node's statement releases, when the
+    /// pointer has no plain name (`h->m`; rule 5f).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_releases: Vec<String>,
     pub instruction: LegacyInstruction,
     pub successors: Vec<LegacyNodeId>,
     pub line: usize,
@@ -5382,7 +5386,11 @@ fn build_function_cfg_unscoped(
     lookup_route::settle(&mut cfg, tokens, function);
     lookup_route::settle_calls(&mut cfg, tokens, contracts);
     self_link_init::restore_unreachable(&mut cfg);
-    source_record_reads::settle(&mut cfg);
+    source_record_reads::settle(
+        &mut cfg,
+        contracts,
+        matching(tokens, body_start, "{", "}").map(|end| &tokens[body_start + 1..end]),
+    );
     // Card CG25-VOID-CAST-GUARD-ESCAPE (rule 11v (6)), asked last, over the
     // finished CFG: every mention of a tracked object, whichever route
     // lowered it, is its declarator, a `sizeof` operand or a custody actual
