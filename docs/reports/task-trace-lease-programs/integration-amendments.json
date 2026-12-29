@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "TASK-TRACE-LOANS-WRITES",
   "base": "7745d77e0",
-  "measured_tip": "a43737b19",
+  "measured_tip": "7a9fecacd",
   "increment_paragraph": "**The source-to-trace theorem covers range write leases (TASK-TRACE-LOANS-WRITES).** [The report](../../reports/task-trace-lease-programs/README.md) finishes step 2 of the task route of row R02. A program that lends byte ranges has no F02 trace, so Lean lowers it to the reference run's own events. For every accepted program and every script of refused allocations and creations it proves that leases out together are disjoint, that only the holder touches a leased byte, and that each lease is returned after its borrower's join. The trace boundary refuses each such run by name at its first lease, or at a byte the creator read before it. The compiled route is compared with the Lean lowering on 512 programs with scripts, events and refusal position included. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [

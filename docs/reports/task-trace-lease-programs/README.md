@@ -204,4 +204,26 @@ Likely to conflict: `proof/QCore.lean` with any card adding a Lean module
 
 ## Gate
 
-The scoped gate has not run yet.
+Scoped gate at `7a9fecacd` against base `7745d77e0`. The commit after it changes only
+this report, the amendments' `measured_tip` and the generated index. Logs are
+private, under `private/gate/` and `private/logs/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits, 4.35.0 | 0 | 776 audits; this card extends one and adds none |
+| Python suite | 0 | 939 tests |
+| Rust suite | 0 | 13178 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| Clippy 1.100.0 on `qcore-compiler`, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| Lean 4.37.1: the changed modules and their two audits | 0, 0, 0 | |
+| LLP64 fixture scan of the changed test | 0 | 0 counted |
+
+A first separate run of the Lean audits was killed at its 12 GB cap (exit 137):
+the worktree had few compiled Lean modules and Lake built the rest on every core.
+On four cores the same build and audits passed under the same cap.
+
+Not run: the native C of any vector program, the whole project on Lean 4.37.1, and
+the full or landing gate.
