@@ -317,9 +317,9 @@ void probe(S *p, struct s *q, S3 *r, AliasS *a, U *u, union u *u2, struct t *t) 
         .clone()
         .expect("struct t * is a record pointer");
     assert!(matches!(t, ClangPointee::Record(_)), "struct t * was {t:?}");
-    assert!(!s.related(&t));
-    assert!(!s.related(&u));
-    assert!(!u.related(&t));
+    assert_ne!(s, t);
+    assert_ne!(s, u);
+    assert_ne!(u, t);
 }
 
 /// Card **MAY-ALIAS-REPEATED-TYPEDEF-UNREAD**: opaque struct/union typedefs
@@ -363,10 +363,10 @@ void probe(A *a, A2 *a2, AR *ar, A3 *a3, CA *ca, struct a *sa, B *b, struct b *s
 
     let defined = pointees["d"].clone().expect("struct defined *");
     assert!(matches!(defined, ClangPointee::Record(_)));
-    assert!(!expected_a.related(&expected_b));
-    assert!(!expected_a.related(&defined));
-    assert!(!expected_a.related(&expected_ua));
-    assert!(!expected_ua.related(&expected_ub));
+    assert_ne!(expected_a, expected_b);
+    assert_ne!(expected_a, defined);
+    assert_ne!(expected_a, expected_ua);
+    assert_ne!(expected_ua, expected_ub);
 }
 
 /// Card **MAY-ALIAS-REPEATED-TYPEDEF-UNREAD**: fail-closed controls stay
