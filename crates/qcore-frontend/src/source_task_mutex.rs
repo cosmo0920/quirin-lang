@@ -833,6 +833,12 @@ fn lower_parent_statement(
         }
         StatementKind::ThreadScope { name: scope, body } => {
             outside("a thread scope")?;
+            if let Some(clause) = source.scope_clause(span) {
+                return Err(failure(
+                    clause,
+                    "a thread scope on this route is exactly `thread scope NAME { … }`",
+                ));
+            }
             state.next_scope += 1;
             let id = state.next_scope;
             state.scopes.push((scope.clone(), id));
@@ -1179,6 +1185,9 @@ fn lower_spawn(
             "a spawn on this route discriminates its failure with `?`",
         ));
     }
+    source
+        .read_task_local(span, expression.span)
+        .map_err(|(span, message)| failure(span, message))?;
     if !state.effects.spawn || !state.effects.spawn_error {
         return Err(failure(
             span,

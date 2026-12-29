@@ -263,6 +263,20 @@ selector        = "normal"
   ```
 
   In a parameter list a comma follows a parameter; one after the last parameter is allowed. The `(` of a condition directly follows its `if`. An `fn`'s own `effects { … }` row is read by the route that checks it.
+- **Nothing unread in a statement head (`SOURCE-STATEMENT-HEAD-TOKENS-UNREAD`):** the same reader reads these heads to their end, one block ends its statement, and any other token refuses at its own span (`Q000`). Which clause, bound or path a route admits is that route's own rule.
+
+  ```ebnf
+  loop      = "for", IDENT, "in", bound, ".", ".", bound, block ;
+  bound     = IDENT | [ "-" ], INTEGER ;
+  scope     = "thread", "scope", IDENT, [ clause ], block ;
+  clause    = "epoch" | ( "under" | "share" ), { IDENT | INTEGER } ;
+  critical  = "with", "lock", IDENT, "as", IDENT, block ;
+  region    = "error", "region", IDENT, block, { catch_clause } ;
+  unsafe    = "unsafe", block ;
+  release   = "drop", place, ";" | "move", [ place ], ";" ;
+  place     = IDENT, { ".", IDENT } ;
+  discharge = "discharge", IDENT, ";" ;
+  ```
 - **Structured task records (`frontend_tasks.rs`):** Structural parsing records `spawn S worker(...)` with ordered `copy`, `move`, `read ... share ...`, `lend ... LOW..HIGH`, and `write` place captures, `join move H`, and trailing `?` propagation, resolving live scopes, matching-arity source workers, capture roots, and handle binders. Typed statements preserve fresh binder IDs after resolving initializers. Structural task records do not widen `G02`'s sequential profile; actual task execution is checked on [G02a](#g02a-scoped-copy-task-execution)–[G02bc-errors](#g02bc-errors).
 - **Per-file bundled import rules:**
   - Imports may appear after the optional `module_header` and between top-level declarations; they apply to the entire file in which they are written and are idempotent when repeated.

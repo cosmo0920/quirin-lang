@@ -732,6 +732,9 @@ fn read_region_statement(
                 });
             }
             StatementKind::Drop { place: Some(place) } => {
+                if let Some(path) = source.released_path(body_statement.span) {
+                    return Err(region_shape(path, "a release is exactly `drop NAME;`"));
+                }
                 let Some((_, resource, _)) = owners.iter().find(|(name, _, _)| name == place)
                 else {
                     return Err(region_shape(
@@ -1802,6 +1805,12 @@ fn lower_row(
     body: &SourceBlock,
     plan: &mut Plan,
 ) -> Result<(), SourceDiagnostic> {
+    if let Some(clause) = source.scope_clause(span) {
+        return Err(failure(
+            clause,
+            "an epoch plan's row is exactly `thread scope WORKER { … }`",
+        ));
+    }
     let mut row = PlanRow {
         captures: Vec::new(),
         peak: None,

@@ -123,7 +123,7 @@ pub(super) fn parse_inventory(
                     .iter()
                     .position(|token| token.span.start >= statement.span.end)
                     .unwrap_or(parser.tokens.len());
-                let open = parser.last_top_level_block(start, limit)?;
+                let open = parser.head_block(start + 1, limit)?;
                 let close = parser.close(open)?;
                 if open <= start + 1 {
                     return Err(parser.error(start, "match requires a scrutinee expression"));

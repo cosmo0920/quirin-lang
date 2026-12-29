@@ -707,6 +707,61 @@ impl SourceProgram {
     /// Pipelines this file's parse refused to desugar (card `PIPE-OPERATOR`).
     /// Raised as diagnostics by `crate::pipe::check_source_operators`, which
     /// the driver runs per input file before name/type checking.
+    /// The first token of the clause between a `thread scope`'s name and its body
+    /// (`epoch`, `under …` or `share …`), if one is written. The parser reads the
+    /// clause's form; a route that gives it no meaning refuses it here.
+    pub(crate) fn scope_clause(&self, scope: Span) -> Option<Span> {
+        self.head_token(scope, 3)
+            .filter(|token| token.kind != TokenKind::Symbol(Symbol::LeftBrace))
+            .map(|token| token.span)
+    }
+
+    /// The first `.` of the field path a `drop` or `move` statement releases, if
+    /// it names more than a binding. The statement keeps the binding only, so a
+    /// route that releases whole bindings refuses the path here.
+    pub fn released_path(&self, statement: Span) -> Option<Span> {
+        self.head_token(statement, 2)
+            .filter(|token| token.kind == TokenKind::Symbol(Symbol::Dot))
+            .map(|token| token.span)
+    }
+
+    /// Reads the statement of a route whose locals are task results to its end:
+    /// `let NAME = TASK;`, where the task reader read `TASK`. Any other token is
+    /// refused at its own span.
+    pub(crate) fn read_task_local(
+        &self,
+        statement: Span,
+        task: Span,
+    ) -> Result<(), (Span, String)> {
+        let tokens: Vec<&Token> = self
+            .tokens_near(statement)
+            .iter()
+            .filter(|token| statement.start <= token.span.start && token.span.end <= statement.end)
+            .collect();
+        let item = |index: usize, _| {
+            Ok(tokens.get(index).map(|token| {
+                if token.span.start == task.start {
+                    let after = tokens.partition_point(|token| token.span.end <= task.end);
+                    (Item::Task, after)
+                } else {
+                    (Item::of(&token.kind), index + 1)
+                }
+            }))
+        };
+        declaration_body::read(declaration_body::TASK_LOCAL, 1, item, |index, message| {
+            let place = tokens.get(index).map_or(statement, |token| token.span);
+            (place, message)
+        })
+        .map(|_| ())
+    }
+
+    fn head_token(&self, statement: Span, index: usize) -> Option<&Token> {
+        self.tokens_near(statement)
+            .iter()
+            .filter(|token| statement.start <= token.span.start)
+            .nth(index)
+    }
+
     pub fn pipe_refusals(&self) -> &[crate::pipe::PipeRefusal] {
         &self.pipe_refusals
     }
@@ -2668,8 +2723,10 @@ impl<'a> SourceParser<'a> {
         let Some(token) = self.tokens.get(index) else {
             return Ok(None);
         };
-        if want == Want::One(Item::Block) && self.symbol(index, Symbol::LeftBrace) {
-            return Ok(Some((Item::Block, self.close(index)? + 1)));
+        if let Want::One(group @ (Item::Block | Item::Body)) = want
+            && self.symbol(index, Symbol::LeftBrace)
+        {
+            return Ok(Some((group, self.close(index)? + 1)));
         }
         if let Some(end) = crate::quant_index::quant_type_end(&self.tokens, index)? {
             return Ok(Some((Item::Quant, end)));
@@ -3094,7 +3151,8 @@ impl<'a> SourceParser<'a> {
             return self.match_statement(start, limit);
         }
         if self.word(start, "while") {
-            return self.single_body_statement(start, limit, |body| StatementKind::While { body });
+            let open = self.head_block(start + 1, limit)?;
+            return self.single_body_statement(start, open, |body| StatementKind::While { body });
         }
         // Card `LOOP-UNROLL-BUDGET`. `[| #` at a statement head is the
         // unrolling attribute's clause list. The recognition takes **both**
@@ -3122,38 +3180,44 @@ impl<'a> SourceParser<'a> {
         // head claims a statement shape that previously did not parse at all.
         if self.word(start, "for") {
             let binding = self.identifier(start + 1)?.to_owned();
+            let open = self.head(declaration_body::LOOP, start + 1)?;
             return self
-                .single_body_statement(start, limit, |body| StatementKind::For { binding, body });
+                .single_body_statement(start, open, |body| StatementKind::For { binding, body });
         }
         if self.words(start, &["error", "region"]) {
             return self.error_region_statement(start, limit);
         }
         if self.word(start, "unsafe") {
-            return self.single_body_statement(start, limit, |body| StatementKind::Unsafe { body });
+            let open = self.head(declaration_body::BODY, start + 1)?;
+            return self.single_body_statement(start, open, |body| StatementKind::Unsafe { body });
         }
         if self.words(start, &["thread", "scope"]) {
             let name = self.identifier(start + 2)?.to_owned();
-            return self.single_body_statement(start, limit, |body| StatementKind::ThreadScope {
+            let open = self.head(declaration_body::SCOPE, start + 2)?;
+            return self.single_body_statement(start, open, |body| StatementKind::ThreadScope {
                 name,
                 body,
             });
         }
         if self.words(start, &["with", "lock"]) {
-            let body_open = self.last_top_level_block(start, limit)?;
-            let guard = self
-                .find_word_between(start + 2, body_open, "as")
-                .and_then(|index| self.word_value(index + 1))
-                .ok_or_else(|| self.error(start, "with lock requires `as` guard binding"))?
-                .to_owned();
-            let body = self.block(body_open)?;
-            let next = self.close(body_open)? + 1;
-            return Ok(self.located_statement(
-                start,
-                next,
-                StatementKind::WithLock { guard, body },
-            ));
+            let open = self.head(declaration_body::LOCK, start + 2)?;
+            let guard = self.identifier(open - 1)?.to_owned();
+            return self.single_body_statement(start, open, |body| StatementKind::WithLock {
+                guard,
+                body,
+            });
         }
 
+        self.simple_form(declaration_body::STATEMENT, start, limit)?;
+        for (head, form) in [
+            ("drop", declaration_body::DROP),
+            ("move", declaration_body::MOVE),
+            ("discharge", declaration_body::DISCHARGE),
+        ] {
+            if self.word(start, head) {
+                self.simple_form(form, start + 1, limit)?;
+            }
+        }
         let semicolon = self.semicolon_before(start, limit)?;
         let next = semicolon + 1;
         let kind = if self.words(start, &["let", "idx"]) {
@@ -3284,7 +3348,7 @@ impl<'a> SourceParser<'a> {
         start: usize,
         limit: usize,
     ) -> Result<(Located<StatementKind>, usize), SourceParseError> {
-        let open = self.last_top_level_block(start, limit)?;
+        let open = self.head_block(start + 1, limit)?;
         let close = self.close(open)?;
         let mut arms = Vec::new();
         let mut cursor = open + 1;
@@ -3305,13 +3369,12 @@ impl<'a> SourceParser<'a> {
     fn single_body_statement<F>(
         &self,
         start: usize,
-        limit: usize,
+        open: usize,
         constructor: F,
     ) -> Result<(Located<StatementKind>, usize), SourceParseError>
     where
         F: FnOnce(SourceBlock) -> StatementKind,
     {
-        let open = self.last_top_level_block(start, limit)?;
         let body = self.block(open)?;
         let next = self.close(open)? + 1;
         Ok(self.located_statement(start, next, constructor(body)))
@@ -3323,7 +3386,7 @@ impl<'a> SourceParser<'a> {
         limit: usize,
     ) -> Result<(Located<StatementKind>, usize), SourceParseError> {
         let name = self.identifier(start + 2)?.to_owned();
-        let body_open = self.find_symbol(start + 3, Symbol::LeftBrace)?;
+        let body_open = self.head(declaration_body::REGION, start + 2)?;
         let mut blocks = vec![self.block(body_open)?];
         let mut catch_bindings = Vec::new();
         let mut next = self.close(body_open)? + 1;
@@ -3385,21 +3448,64 @@ impl<'a> SourceParser<'a> {
         )
     }
 
-    fn last_top_level_block(&self, start: usize, limit: usize) -> Result<usize, SourceParseError> {
+    /// Reads a statement without a body as [`Self::form`] does. A statement that
+    /// holds an operator [`crate::pipe::check_source_operators`] refuses at its own
+    /// span is left to that pass, which names the operator.
+    fn simple_form(
+        &self,
+        form: &[Want],
+        start: usize,
+        limit: usize,
+    ) -> Result<(), SourceParseError> {
         let mut cursor = start;
-        let mut candidate = None;
-        while cursor < limit {
-            if self.symbol(cursor, Symbol::LeftBrace) {
-                candidate = Some(cursor);
-                cursor = self.close(cursor)? + 1;
-                if cursor == limit || self.is_statement_start(cursor) {
-                    break;
-                }
-            } else {
-                cursor = self.skip_group(cursor);
+        while cursor < limit && !self.symbol(cursor, Symbol::Semicolon) {
+            if matches!(
+                self.tokens[cursor].kind,
+                TokenKind::Symbol(
+                    Symbol::PipeInto
+                        | Symbol::Pipe
+                        | Symbol::PipePipe
+                        | Symbol::AndAnd
+                        | Symbol::Ampersand
+                        | Symbol::Caret
+                )
+            ) {
+                return Ok(());
             }
+            cursor = if tasks::is_closure_head(self, cursor) {
+                tasks::parse_closure(self, cursor)?.body_close + 1
+            } else {
+                self.skip_group(cursor)
+            };
         }
-        candidate.ok_or_else(|| self.error(start, "structured statement requires a block"))
+        self.form(form, start).map(|_| ())
+    }
+
+    /// The body of a statement whose head from `cursor` is one of
+    /// [`declaration_body`]'s forms, which end at the one body.
+    fn head(&self, form: &[Want], cursor: usize) -> Result<usize, SourceParseError> {
+        self.close(self.form(form, cursor)? - 1)
+    }
+
+    /// The body of a statement whose head is an expression: the first block that
+    /// is no closure's.
+    ///
+    /// It used to be the *last* block before a listed statement word, so an
+    /// earlier body and every token between the two were read as head and dropped
+    /// (follow-up `SOURCE-STATEMENT-HEAD-TOKENS-UNREAD`).
+    fn head_block(&self, start: usize, limit: usize) -> Result<usize, SourceParseError> {
+        let mut cursor = start;
+        while cursor < limit && !self.symbol(cursor, Symbol::Semicolon) {
+            if self.symbol(cursor, Symbol::LeftBrace) {
+                return Ok(cursor);
+            }
+            cursor = if tasks::is_closure_head(self, cursor) {
+                tasks::parse_closure(self, cursor)?.body_close + 1
+            } else {
+                self.skip_group(cursor)
+            };
+        }
+        Err(self.error(cursor, "structured statement requires a block"))
     }
 
     fn semicolon(&self, start: usize) -> Result<usize, SourceParseError> {
@@ -3432,10 +3538,6 @@ impl<'a> SourceParser<'a> {
         (start..self.tokens.len())
             .find(|&index| self.symbol(index, expected))
             .ok_or_else(|| self.error(start, format!("expected {expected:?}")))
-    }
-
-    fn find_word_between(&self, start: usize, end: usize, expected: &str) -> Option<usize> {
-        (start..end).find(|&index| self.word(index, expected))
     }
 
     fn close(&self, open: usize) -> Result<usize, SourceParseError> {
@@ -3551,63 +3653,6 @@ impl<'a> SourceParser<'a> {
             // top-level brace group before the card.
             || (self.word(index, "struct") && self.symbol(index + 1, Symbol::Bang))
             || (self.symbol(index, Symbol::QuantOpen) && self.word(index + 1, "quant"))
-    }
-
-    fn is_statement_start(&self, index: usize) -> bool {
-        // Card `LOOP-UNROLL-BUDGET`: an unrolling attribute begins a statement,
-        // so a structured statement's body ends where one starts. Measured
-        // load-bearing for the same reason `for` itself was: without this row
-        // `last_top_level_block` runs past an attributed loop that follows a
-        // block and claims that loop's body as the earlier statement's.
-        // **Both** tokens are required, so the quant-index type's `[|` opener
-        // is untouched.
-        if self.symbol(index, Symbol::QuantOpen) && self.symbol(index + 1, Symbol::Hash) {
-            return true;
-        }
-        matches!(
-            self.word_value(index),
-            Some(
-                "let"
-                    | "drop"
-                    | "move"
-                    | "discharge"
-                    | "guard"
-                    | "if"
-                    | "match"
-                    | "while"
-                    // Card `LOOP-V1`. Measured load-bearing: without this row
-                    // `last_top_level_block` ran past the first `for`'s body
-                    // and claimed a *later* loop's block as it, so a module
-                    // with two loops bound the first loop's index over the
-                    // second loop's body and refused at `Q013`.
-                    | "for"
-                    | "return"
-                    | "raise"
-                    | "break"
-                    | "continue"
-                    | "defer"
-                    | "error"
-                    | "unsafe"
-                    | "thread"
-                    | "footprint"
-                    | "with"
-                    // Statement leaders of the checked mutex-guard profile.
-                    // A structured statement's body ends where the next
-                    // statement begins, so every leader must be listed here or
-                    // `last_top_level_block` would run past an intervening
-                    // statement and claim a later block as the body.
-                    | "open"
-                    | "close"
-                    | "read"
-                    | "write"
-                    // Card T03-F's additional leaders, listed for the same
-                    // reason: a fact assertion, a fact use or an announced
-                    // acquisition between two blocks must end the first block.
-                    | "assert"
-                    | "use"
-                    | "wait"
-            )
-        )
     }
 
     fn error(&self, index: usize, message: impl Into<String>) -> SourceParseError {

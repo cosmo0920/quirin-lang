@@ -2977,6 +2977,7 @@ impl FunctionLowering<'_> {
                     }
                 }
                 StatementKind::Drop { place: Some(place) } => {
+                    self.whole_binding(statement.span)?;
                     let resource = *self.owners.get(place).ok_or_else(|| {
                         diagnostic(
                             SemanticPass::Ownership,
@@ -2987,6 +2988,7 @@ impl FunctionLowering<'_> {
                     self.record_release(statement.span, place, resource, false, output)?;
                 }
                 StatementKind::Move { place: Some(place) } => {
+                    self.whole_binding(statement.span)?;
                     let resource = *self.owners.get(place).ok_or_else(|| {
                         diagnostic(
                             SemanticPass::Ownership,
@@ -3119,6 +3121,19 @@ impl FunctionLowering<'_> {
         self.counters.peak_live = self.counters.peak_live.max(self.counters.live);
         self.counters.total = self.counters.total.saturating_add(1);
         Ok(())
+    }
+
+    /// This route releases whole bindings: a field path after `drop` or `move` is
+    /// refused at its own span.
+    fn whole_binding(&self, statement: Span) -> Result<(), SourceDiagnostic> {
+        match self.parsed.released_path(statement) {
+            Some(path) => Err(diagnostic(
+                SemanticPass::Ownership,
+                path,
+                "a release on this route names one binding, not a field of it",
+            )),
+            None => Ok(()),
+        }
     }
 
     /// Record one release in every model the sequential route checks —
@@ -3345,6 +3360,7 @@ impl FunctionLowering<'_> {
                     frame.push((binding.clone(), resource));
                 }
                 StatementKind::Drop { place: Some(place) } => {
+                    self.whole_binding(body_statement.span)?;
                     let Some(index) = frame.iter().position(|(owner, _)| owner == place) else {
                         return Err(region_refusal(
                             body_statement.span,

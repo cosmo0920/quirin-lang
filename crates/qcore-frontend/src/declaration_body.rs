@@ -16,7 +16,9 @@
 //! (follow-up `SOURCE-DECLARATION-BODY-TOKENS-UNREAD`, row R07): a constant, a
 //! type alias, the bodies of an error type and a resource type, an extern
 //! function's clauses, the separators of a parameter list, and what stands
-//! between `if` and its condition.
+//! between `if` and its condition. Follow-up `SOURCE-STATEMENT-HEAD-TOKENS-UNREAD`
+//! adds the statement heads, from the first token after the keywords; one
+//! `Body` is a statement's whole body, so what follows it is no part of it.
 //!
 //! The parser used to look for one symbol or word it needed and to skip the
 //! rest, so `const C: i32 7 7 = 0;` compiled. Here an item is either asked for
@@ -44,6 +46,17 @@ pub(crate) enum Item {
     Quant,
     /// A whole `{ … }` contract block, read by the contract reader.
     Block,
+    /// A whole `{ … }` body of a statement, read by `SourceParser::block`.
+    Body,
+    /// A whole `spawn` or `join` expression with its `?`, read by
+    /// `frontend_tasks`.
+    Task,
+    As,
+    Epoch,
+    In,
+    Share,
+    Under,
+    Dot,
     Colon,
     Equals,
     Semicolon,
@@ -68,7 +81,8 @@ pub(crate) enum Item {
 }
 
 impl Item {
-    /// The item of one token. `Quant` and `Block` are groups the caller finds.
+    /// The item of one token. `Quant`, `Block`, `Body` and `Task` are groups
+    /// the caller finds.
     pub(crate) fn of(token: &TokenKind) -> Self {
         let symbol = match token {
             TokenKind::Word(word) => {
@@ -84,6 +98,11 @@ impl Item {
                     "effects" => Self::Effects,
                     "contract" => Self::Contract,
                     "fn" => Self::Fn,
+                    "as" => Self::As,
+                    "epoch" => Self::Epoch,
+                    "in" => Self::In,
+                    "share" => Self::Share,
+                    "under" => Self::Under,
                     _ => Self::Word,
                 };
             }
@@ -99,6 +118,7 @@ impl Item {
             Symbol::Equal => Self::Equals,
             Symbol::Semicolon => Self::Semicolon,
             Symbol::Comma => Self::Comma,
+            Symbol::Dot => Self::Dot,
             Symbol::Less => Self::Less,
             Symbol::Greater => Self::Greater,
             Symbol::LeftParen => Self::LeftParen,
@@ -220,6 +240,19 @@ pub(crate) enum Want {
     /// Parameters, up to `)`; one `Word` stands for a whole parameter.
     Parameters,
     ParametersEnd,
+    /// The word a statement begins with.
+    Statement,
+    /// `.NAME`, any number of times.
+    Path,
+    /// `NAME` and its `Path`, if written.
+    Place,
+    /// `epoch`, or `under` or `share` and the `ScopeWords` after it, if written.
+    ScopeClause,
+    /// Names and integers; `crate::source_mutex`, the one route that gives them
+    /// a meaning, counts them.
+    ScopeWords,
+    /// A loop's bound: a name, or an integer with or without a `-`.
+    Bound,
 }
 
 /// The forms, each from its first item after what the parser read before.
@@ -245,6 +278,44 @@ pub(crate) const EXTERN_TAIL: &[Want] = &[Want::Clauses {
 pub(crate) const PARAMETERS: &[Want] = &[Want::One(Item::LeftParen), Want::Parameters];
 /// After the word `if`.
 pub(crate) const CONDITION: &[Want] = &[Want::One(Item::LeftParen)];
+/// The first token of a statement that no keyword or bracket opens.
+pub(crate) const STATEMENT: &[Want] = &[Want::Statement];
+/// After `drop`.
+pub(crate) const DROP: &[Want] = &[Want::Name, Want::Path, Want::One(Item::Semicolon)];
+/// After `move`; an epoch plan's capture clause is `move;`.
+pub(crate) const MOVE: &[Want] = &[Want::Place, Want::One(Item::Semicolon)];
+/// After `discharge`.
+pub(crate) const DISCHARGE: &[Want] = &[Want::Name, Want::One(Item::Semicolon)];
+/// After `unsafe`.
+pub(crate) const BODY: &[Want] = &[Want::One(Item::Body)];
+/// After `error region`; the `catch` clauses are statements' parts of their own.
+pub(crate) const REGION: &[Want] = &[Want::Name, Want::One(Item::Body)];
+/// After `thread scope`. Which clause a scope may have is each route's to decide.
+pub(crate) const SCOPE: &[Want] = &[Want::Name, Want::ScopeClause, Want::One(Item::Body)];
+/// After `with lock`.
+pub(crate) const LOCK: &[Want] = &[
+    Want::Name,
+    Want::One(Item::As),
+    Want::Name,
+    Want::One(Item::Body),
+];
+/// After `for`. Which bounds a loop may have is `crate::source_loop`'s to decide.
+pub(crate) const LOOP: &[Want] = &[
+    Want::Name,
+    Want::One(Item::In),
+    Want::Bound,
+    Want::One(Item::Dot),
+    Want::One(Item::Dot),
+    Want::Bound,
+    Want::One(Item::Body),
+];
+/// After `let`, on a route whose locals are all task results.
+pub(crate) const TASK_LOCAL: &[Want] = &[
+    Want::Name,
+    Want::One(Item::Equals),
+    Want::One(Item::Task),
+    Want::One(Item::Semicolon),
+];
 
 /// What one item does to the innermost want.
 enum Step {
@@ -258,7 +329,17 @@ enum Step {
 fn is_name(item: Item) -> bool {
     matches!(
         item,
-        Item::Word | Item::Member(_) | Item::Noexcept | Item::Use | Item::Effects | Item::Contract
+        Item::Word
+            | Item::Member(_)
+            | Item::Noexcept
+            | Item::Use
+            | Item::Effects
+            | Item::Contract
+            | Item::As
+            | Item::Epoch
+            | Item::In
+            | Item::Share
+            | Item::Under
     )
 }
 
@@ -401,6 +482,21 @@ fn step(want: Want, item: Item) -> Step {
         (W::Parameters, I::Word) => Take(vec![W::ParametersEnd]),
         (W::ParametersEnd, I::Comma) => Take(vec![W::Parameters]),
         (W::ParametersEnd, I::RightParen) => Take(vec![]),
+
+        (W::Statement, _) if is_name(item) => Take(vec![]),
+        (W::Place, _) if is_name(item) => Take(vec![W::Path]),
+        (W::Place, _) => Skip,
+        (W::Path, I::Dot) => Take(vec![W::Name, W::Path]),
+        (W::Path, _) => Skip,
+        (W::ScopeClause, I::Epoch) => Take(vec![]),
+        (W::ScopeClause, I::Under | I::Share) => Take(vec![W::ScopeWords]),
+        (W::ScopeClause, _) => Skip,
+        (W::ScopeWords, I::Integer) => Take(vec![W::ScopeWords]),
+        (W::ScopeWords, _) if is_name(item) => Take(vec![W::ScopeWords]),
+        (W::ScopeWords, _) => Skip,
+        (W::Bound, I::Integer) => Take(vec![]),
+        (W::Bound, I::Minus) => Take(vec![W::One(I::Integer)]),
+        (W::Bound, _) if is_name(item) => Take(vec![]),
         _ => Refuse,
     }
 }
@@ -451,13 +547,25 @@ fn refusal(want: Want, found: Item) -> String {
         Want::Clauses { .. } => "one `effects { … }`, one `contract { … }` or `;`",
         Want::Effects => "an effect or `}`",
         Want::Parameters => "a parameter",
+        Want::One(Item::Body) => "the block `{ … }` of this statement",
+        Want::One(Item::Task) => "a `spawn` or `join` expression",
+        Want::One(Item::As) => "`as`",
+        Want::One(Item::In) => "`in`",
+        Want::One(Item::Integer) => "an integer",
+        Want::One(Item::Dot) => "`..`",
+        Want::Statement => "a statement",
+        Want::Bound => "a loop bound",
         // Optional parts never refuse; the other items are never wanted alone.
         Want::One(_)
         | Want::Arguments
         | Want::ValueEnd
         | Want::Payload
         | Want::Usage
-        | Want::Noexcept => "another token",
+        | Want::Noexcept
+        | Want::Place
+        | Want::Path
+        | Want::ScopeClause
+        | Want::ScopeWords => "another token",
     };
     format!("expected {expected}")
 }

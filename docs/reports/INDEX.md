@@ -2215,6 +2215,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [source-scalar-calls-v1](source-scalar-calls-v1/README.md) | SOURCE-SCALAR-CALLS-V1 |
 
+| [source-statement-head-tokens](source-statement-head-tokens/README.md) | SOURCE-STATEMENT-HEAD-TOKENS-UNREAD: a statement head is read to its end |
+
 | [source-wrong-acceptances](source-wrong-acceptances/README.md) | SOURCE-WRONG-ACCEPTANCES: three programs the compiler should refuse |
 
 | [sp1-symbolic-openssl-premises](archive/contracts-and-premises/sp1-symbolic-openssl-premises/README.md) | SP1-SYMBOLIC-OPENSSL-PREMISES |
