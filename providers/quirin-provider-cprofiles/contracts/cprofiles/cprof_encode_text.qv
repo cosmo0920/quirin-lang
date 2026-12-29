@@ -432,3 +432,58 @@ contract {
     ensures normal resource_borrowed(instance);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c`, static helpers):
+// - `encode_uint64_t_array` (`:793-853`): formats `data_list[0..data_length)`
+//   into `context->output_buffer` via `cfl_sds_printf`. Borrows all parameters.
+// - `encode_int64_t_array` (`:1055-1115`): formats `data_list[0..data_length)`
+//   into `context->output_buffer` via `cfl_sds_printf`. Borrows all parameters.
+// - `encode_cprof_profile` (`:1995-2790`): formats `instance` fields into
+//   `context->output_buffer`. Borrows `context` and `instance`.
+extern fn encode_uint64_t_array(context: ptr<mut, u8>,
+                                indent: i32,
+                                prefix: ptr<mut, u8>,
+                                separator: ptr<mut, u8>,
+                                suffix: ptr<mut, u8>,
+                                data_list: ptr<mut, u8>,
+                                data_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(data_list);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_int64_t_array(context: ptr<mut, u8>,
+                               indent: i32,
+                               prefix: ptr<mut, u8>,
+                               separator: ptr<mut, u8>,
+                               suffix: ptr<mut, u8>,
+                               data_list: ptr<mut, u8>,
+                               data_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(data_list);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cprof_profile(context: ptr<mut, u8>,
+                               instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};

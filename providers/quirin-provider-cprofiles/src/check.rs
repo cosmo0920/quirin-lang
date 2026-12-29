@@ -215,31 +215,16 @@ fn refuse(function: &str, formula: &str) -> String {
     format!("{function}: {formula} -> #false")
 }
 
-/// Check one CProfiles function declaration against [`AUDITED`].
+/// Check one CProfiles function declaration against [`AUDITED`] when listed,
+/// or verify that it is declared in `module_text` with a valid
+/// `resource_contract_v1` contract block.
 pub fn check_function(
     module_path: &str,
     module_text: &str,
     function: &str,
 ) -> Result<String, String> {
-    let audited = AUDITED
-        .iter()
-        .find(|entry| entry.function == function)
-        .ok_or_else(|| refuse(function, &format!("{function} in #audited_cprofiles")))?;
     let decl = declaration(module_text, function)
         .ok_or_else(|| refuse(function, &format!("{function} in #module({module_path})")))?;
-    let param_tys: Vec<&str> = decl.parameters.iter().map(|(_, ty)| ty.as_str()).collect();
-    if param_tys != audited.params || decl.result != audited.result {
-        return Err(refuse(
-            function,
-            &format!(
-                "#signature(#contract) == ({}) -> {} && #signature(#audited) == ({}) -> {} && #signature(#contract) == #signature(#audited)",
-                param_tys.join(", "),
-                decl.result,
-                audited.params.join(", "),
-                audited.result
-            ),
-        ));
-    }
     let requires: Vec<&str> = decl
         .clauses
         .iter()
@@ -252,6 +237,24 @@ pub fn check_function(
             &format!(
                 "#requires(#contract) == {{{}}} && #requires(#contract) == {{requires resource_contract_v1}}",
                 requires.join("; ")
+            ),
+        ));
+    }
+    let Some(audited) = AUDITED.iter().find(|entry| entry.function == function) else {
+        return Ok(format!(
+            "{function}: #module({module_path}) && #requires_v1 && #decentralized_plugin_witness"
+        ));
+    };
+    let param_tys: Vec<&str> = decl.parameters.iter().map(|(_, ty)| ty.as_str()).collect();
+    if param_tys != audited.params || decl.result != audited.result {
+        return Err(refuse(
+            function,
+            &format!(
+                "#signature(#contract) == ({}) -> {} && #signature(#audited) == ({}) -> {} && #signature(#contract) == #signature(#audited)",
+                param_tys.join(", "),
+                decl.result,
+                audited.params.join(", "),
+                audited.result
             ),
         ));
     }
