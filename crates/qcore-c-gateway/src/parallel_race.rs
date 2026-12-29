@@ -49,21 +49,8 @@ pub use qcore_core::parallel_race::{
 
 use crate::legacy_c::{Token, matching, tokenize_with_conditionals};
 
-const C_KEYWORDS: &[&str] = &[
-    "if", "else", "for", "while", "do", "switch", "case", "default", "return", "break", "continue",
-    "goto", "sizeof", "struct", "union", "enum", "typedef", "static", "extern", "inline", "const",
-    "volatile", "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned",
-    "_Bool", "bool",
-];
-
 fn is_ident(s: &str) -> bool {
-    let mut chars = s.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    (first.is_ascii_alphabetic() || first == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-        && !C_KEYWORDS.contains(&s)
+    crate::composable_syntax::is_c_non_keyword_ident(s)
 }
 
 /// Extract per-function [`ParallelFunctionSummary`] records from one C
@@ -2191,9 +2178,9 @@ fn preceding(tokens: &[Token], at: usize) -> Preceding {
             }
             let held = &tokens[open + 1..last];
             if held.last().is_some_and(|t| t.text == "*")
-                || held
-                    .iter()
-                    .any(|t| C_KEYWORDS.contains(&t.text.as_str()) && t.text != "sizeof")
+                || held.iter().any(|t| {
+                    crate::composable_syntax::is_c_keyword(t.text.as_str()) && t.text != "sizeof"
+                })
             {
                 Preceding::Operator
             } else if matches!(held, [name] if is_ident(&name.text)) {
@@ -2916,9 +2903,9 @@ fn is_local_decl_prefix(slice: &[&str]) -> bool {
     // (e.g. `flb_sds_t name = NULL;`, `msgpack_object o;`), excluding control
     // keywords (`return`, `goto`, `case`, `else`, `sizeof`) and call/member
     // expressions via `composable_syntax::parse_c_declarator_ident`.
-    !C_KEYWORDS.contains(&slice[0])
+    !crate::composable_syntax::is_c_keyword(slice[0])
         && crate::composable_syntax::parse_c_declarator_ident(slice)
-            .is_some_and(|ident| !C_KEYWORDS.contains(&ident.as_str()))
+            .is_some_and(|ident| !crate::composable_syntax::is_c_keyword(&ident))
 }
 
 /// Scan top-level (file-scope) variable declarations in a C translation unit,

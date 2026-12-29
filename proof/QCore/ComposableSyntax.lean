@@ -160,4 +160,31 @@ theorem contracted_cycle_preserves_local_unsafe (localV : Verdict) (h : localV =
     localV.join (evalCycleEdge true) = .«unsafe» := by
   subst h; rfl
 
+/-- Delimiter & nesting-depth pre-check (`check_balanced_delimiters_in`). -/
+inductive DelimiterOutcome where
+  | balanced
+  | unbalanced
+  | depthExceeded
+  deriving DecidableEq, Repr
+
+def checkDelimiters : DelimiterOutcome → Verdict
+  | .balanced => .safe
+  | .unbalanced => .unknown
+  | .depthExceeded => .unknown
+
+theorem unbalanced_delimiters_never_safe : checkDelimiters .unbalanced ≠ .safe := by
+  decide
+
+theorem depth_exceeded_delimiters_never_safe : checkDelimiters .depthExceeded ≠ .safe := by
+  decide
+
+theorem pipeline_preserves_delimiter_refusal (d : DelimiterOutcome) (rest : List Verdict)
+    (h : d ≠ .balanced) :
+    composeAll (checkDelimiters d :: rest) ≠ .safe := by
+  rw [composeAll_cons]
+  cases d with
+  | balanced => exact absurd rfl h
+  | unbalanced => exact join_unknown_never_safe (composeAll rest)
+  | depthExceeded => exact join_unknown_never_safe (composeAll rest)
+
 end QCore.ComposableSyntax

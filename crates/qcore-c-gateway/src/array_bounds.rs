@@ -40,21 +40,8 @@ use crate::legacy_c::{Token, matching, tokenize_with_conditionals};
 mod events;
 use events::validated_prefix;
 
-const C_KEYWORDS: &[&str] = &[
-    "if", "else", "for", "while", "do", "switch", "case", "default", "return", "break", "continue",
-    "goto", "sizeof", "struct", "union", "enum", "typedef", "static", "extern", "inline", "const",
-    "volatile", "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned",
-    "_Bool", "bool", "register", "restrict",
-];
-
 fn is_ident(s: &str) -> bool {
-    let mut chars = s.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    (first.is_ascii_alphabetic() || first == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-        && !C_KEYWORDS.contains(&s)
+    crate::composable_syntax::is_c_non_keyword_ident(s)
 }
 
 /// One fixed-size array declaration visible in scope.
@@ -1248,13 +1235,12 @@ fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
 /// Extract a canonical key for a variable, member-access chain (`x`, `a.b.c`,
 /// `a->b.c`), simple dereference (`*src`), or simple subscript (`src[i]`, `src[0]`).
 fn extract_path_key(tokens: &[Token]) -> Option<String> {
-    let mut slice = tokens;
-    while slice.len() >= 2
-        && slice[0].text == "("
-        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
-    {
-        slice = &slice[1..slice.len() - 1];
-    }
+    let slice = crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |t| t.text.as_str(),
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .ok()?;
     if slice.is_empty() {
         return None;
     }
@@ -1760,19 +1746,13 @@ fn eval_index_expr(
 
 /// Strip outer parentheses and leading casts to a pointer type. A cast to an
 /// integer type may change the value, and stays.
-fn strip_parens_and_pointer_casts(mut slice: &[Token]) -> &[Token] {
-    while slice.first().is_some_and(|t| t.text == "(")
-        && let Some(close) = matching(slice, 0, "(", ")")
-    {
-        if close + 1 == slice.len() {
-            slice = &slice[1..close];
-        } else if close >= 2 && slice[close - 1].text == "*" {
-            slice = &slice[close + 1..];
-        } else {
-            break;
-        }
-    }
-    slice
+fn strip_parens_and_pointer_casts(slice: &[Token]) -> &[Token] {
+    crate::composable_syntax::strip_parens_and_pointer_casts_in(
+        slice,
+        |t| t.text.as_str(),
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(slice)
 }
 
 /// Unwrap either a direct call expression or every association arm of a C11

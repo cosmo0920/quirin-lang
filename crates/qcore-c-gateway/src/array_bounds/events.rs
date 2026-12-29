@@ -820,7 +820,7 @@ impl FlowState {
                 }
                 // None: an enumeration constant or a macro of the unit's own.
                 self.facts.int_type(text)?.promoted()
-            } else if C_KEYWORDS.contains(&text) {
+            } else if crate::composable_syntax::is_c_keyword(text) {
                 return None;
             } else {
                 at += 1;

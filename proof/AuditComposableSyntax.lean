@@ -29,3 +29,6 @@ import QCore.ComposableSyntax
 #print axioms QCore.ComposableSyntax.non_type_single_paren_is_always_value_group
 #print axioms QCore.ComposableSyntax.uncontracted_cycle_never_safe
 #print axioms QCore.ComposableSyntax.contracted_cycle_preserves_local_unsafe
+#print axioms QCore.ComposableSyntax.unbalanced_delimiters_never_safe
+#print axioms QCore.ComposableSyntax.depth_exceeded_delimiters_never_safe
+#print axioms QCore.ComposableSyntax.pipeline_preserves_delimiter_refusal

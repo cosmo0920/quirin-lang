@@ -300,6 +300,167 @@ pub fn classify_paren_group(
     }
 }
 
+/// Whether `tok` is a C control, storage-class, qualifier, or builtin type keyword
+/// that cannot name a user variable or struct field.
+#[must_use]
+pub fn is_c_keyword(tok: &str) -> bool {
+    matches!(
+        tok,
+        "if" | "else"
+            | "for"
+            | "while"
+            | "do"
+            | "switch"
+            | "case"
+            | "default"
+            | "return"
+            | "break"
+            | "continue"
+            | "goto"
+            | "sizeof"
+            | "struct"
+            | "union"
+            | "enum"
+            | "typedef"
+            | "static"
+            | "extern"
+            | "inline"
+            | "const"
+            | "volatile"
+            | "void"
+            | "char"
+            | "short"
+            | "int"
+            | "long"
+            | "float"
+            | "double"
+            | "signed"
+            | "unsigned"
+            | "_Bool"
+            | "bool"
+            | "register"
+            | "restrict"
+    )
+}
+
+/// Whether `tok` is a C identifier that is NOT a C keyword (`parallel_race` /
+/// `array_bounds` shared identifier predicate).
+#[must_use]
+pub fn is_c_non_keyword_ident(tok: &str) -> bool {
+    is_c_ident(tok) && !is_c_keyword(tok)
+}
+
+/// Generic matching-delimiter finder over any token slice `T`.
+pub fn matching_close_in<T>(
+    tokens: &[T],
+    open_idx: usize,
+    open: &str,
+    close: &str,
+    text_of: impl Fn(&T) -> &str,
+) -> Option<usize> {
+    let mut depth = 0usize;
+    for (idx, tok) in tokens.iter().enumerate().skip(open_idx) {
+        let text = text_of(tok);
+        if text == open {
+            depth += 1;
+        } else if text == close {
+            depth = depth.checked_sub(1)?;
+            if depth == 0 {
+                return Some(idx);
+            }
+        }
+    }
+    None
+}
+
+/// Generic depth-bounded outer-parenthesis peeling `((expr))` over any token
+/// slice `T`.
+pub fn strip_outer_parens_in<T>(
+    tokens: &[T],
+    text_of: impl Fn(&T) -> &str,
+    budget: SyntaxBudget,
+) -> Result<&[T], SyntaxRefusal> {
+    let mut slice = tokens;
+    let mut depth = 0usize;
+    while slice.len() >= 2
+        && text_of(&slice[0]) == "("
+        && text_of(&slice[slice.len() - 1]) == ")"
+        && matching_close_in(slice, 0, "(", ")", &text_of) == Some(slice.len() - 1)
+    {
+        depth = budget.descend(depth)?;
+        slice = &slice[1..slice.len() - 1];
+    }
+    Ok(slice)
+}
+
+/// Depth-bounded peeling of outer parentheses and leading pointer casts
+/// (`(T *)expr`). Integer casts are preserved because they may change value.
+pub fn strip_parens_and_pointer_casts_in<T>(
+    tokens: &[T],
+    text_of: impl Fn(&T) -> &str,
+    budget: SyntaxBudget,
+) -> Result<&[T], SyntaxRefusal> {
+    let mut slice = tokens;
+    let mut depth = 0usize;
+    while slice.first().is_some_and(|t| text_of(t) == "(")
+        && let Some(close) = matching_close_in(slice, 0, "(", ")", &text_of)
+    {
+        if close + 1 == slice.len() {
+            depth = budget.descend(depth)?;
+            slice = &slice[1..close];
+        } else if close >= 2 && text_of(&slice[close - 1]) == "*" {
+            depth = budget.descend(depth)?;
+            slice = &slice[close + 1..];
+        } else {
+            break;
+        }
+    }
+    Ok(slice)
+}
+
+/// Composable syntactic pre-check verifying balanced `()` / `[]` / `{}`
+/// delimiters and maximum nesting depth on any C token slice
+/// (`QCore.ComposableSyntax.checkDelimiters`).
+#[must_use]
+pub fn check_balanced_delimiters_in<T>(
+    tokens: &[T],
+    text_of: impl Fn(&T) -> &str,
+    budget: SyntaxBudget,
+) -> SyntaxVerdict {
+    let mut stack: Vec<&'static str> = Vec::new();
+    for tok in tokens {
+        match text_of(tok) {
+            "(" => {
+                if let Err(refusal) = budget.descend(stack.len()) {
+                    return SyntaxVerdict::Unknown(refusal);
+                }
+                stack.push(")");
+            }
+            "[" => {
+                if let Err(refusal) = budget.descend(stack.len()) {
+                    return SyntaxVerdict::Unknown(refusal);
+                }
+                stack.push("]");
+            }
+            "{" => {
+                if let Err(refusal) = budget.descend(stack.len()) {
+                    return SyntaxVerdict::Unknown(refusal);
+                }
+                stack.push("}");
+            }
+            close @ (")" | "]" | "}") if stack.pop() != Some(close) => {
+                return SyntaxVerdict::Unknown(SyntaxRefusal::UnbalancedDelimiters);
+            }
+            _ => {}
+        }
+    }
+    if stack.is_empty() {
+        SyntaxVerdict::Safe
+    } else {
+        SyntaxVerdict::Unknown(SyntaxRefusal::UnbalancedDelimiters)
+    }
+}
+
 /// Depth-bounded recursive peeling of balanced outer parentheses `((expr))`.
 pub fn strip_outer_parens<'a>(
     texts: &'a [&'a str],
@@ -765,6 +926,40 @@ mod tests {
         assert_eq!(
             tight.evaluate("a"),
             SyntaxVerdict::Unknown(SyntaxRefusal::DepthLimitExceeded { limit: 0 })
+        );
+    }
+
+    #[test]
+    fn shared_delimiter_and_pointer_cast_components_fail_closed() {
+        assert!(is_c_non_keyword_ident("ctx"));
+        assert!(!is_c_non_keyword_ident("return"));
+        assert!(!is_c_non_keyword_ident("void"));
+        assert!(!is_c_non_keyword_ident("restrict"));
+
+        let balanced = ["(", "a", "[", "0", "]", ",", "{", "1", "}", ")"];
+        assert_eq!(
+            check_balanced_delimiters_in(&balanced, |t| *t, SyntaxBudget::default()),
+            SyntaxVerdict::Safe
+        );
+        let mismatched = ["(", "a", "]"];
+        assert_eq!(
+            check_balanced_delimiters_in(&mismatched, |t| *t, SyntaxBudget::default()),
+            SyntaxVerdict::Unknown(SyntaxRefusal::UnbalancedDelimiters)
+        );
+        assert_eq!(
+            check_balanced_delimiters_in(&balanced, |t| *t, SyntaxBudget::new(1)),
+            SyntaxVerdict::Unknown(SyntaxRefusal::DepthLimitExceeded { limit: 1 })
+        );
+
+        let cast_expr = ["(", "(", "char", "*", ")", "p", ")"];
+        assert_eq!(
+            strip_parens_and_pointer_casts_in(&cast_expr, |t| *t, SyntaxBudget::default()).unwrap(),
+            &["p"]
+        );
+        let int_cast = ["(", "int", ")", "p"];
+        assert_eq!(
+            strip_parens_and_pointer_casts_in(&int_cast, |t| *t, SyntaxBudget::default()).unwrap(),
+            &["(", "int", ")", "p"]
         );
     }
 }
