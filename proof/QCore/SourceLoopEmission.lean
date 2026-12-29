@@ -415,21 +415,25 @@ def Step.run (arguments : List Int) : Step → List CustodyEvent × Nat
   | .loop bound body => (body, iterations (bound.eval arguments))
 
 /-- A step of a function that may forward through an acyclic chain of any
-length (card LOOP-SUMMARY-LONGER-CALL-CHAIN). -/
+length (card LOOP-SUMMARY-LONGER-CALL-CHAIN) and branch on a check-time
+condition (card LOOP-SUMMARY-ARM-EMISSION). -/
 inductive CallerStep where
   | own (step : Step)
   | call (callee : List CallerStep) (passed : List Bound)
+  | branch (condition : Bool) (thenArm elseArm : List CallerStep)
   deriving Repr
 
 mutual
   /-- `bounded_call::BoundedFunction::runs` for one step, through any acyclic
-  chain of forwarding calls. -/
+  chain of forwarding calls and branches. -/
   def callerStepRuns (arguments : List Int) : CallerStep → List (List CustodyEvent × Nat)
     | .own step => [step.run arguments]
     | .call callee passed => callerRuns (passed.map (Bound.eval arguments)) callee
+    | .branch true thenArm _ => callerRuns arguments thenArm
+    | .branch false _ elseArm => callerRuns arguments elseArm
 
   /-- `bounded_call::BoundedFunction::runs`: each callee runs at the values of
-  the arguments it is passed, through any acyclic chain of calls. -/
+  the arguments it is passed, and each branch runs only its taken arm. -/
   def callerRuns (arguments : List Int) : List CallerStep → List (List CustodyEvent × Nat)
     | [] => []
     | step :: rest => callerStepRuns arguments step ++ callerRuns arguments rest
@@ -445,13 +449,16 @@ def Step.substitute (passed : List Bound) : Step → Step
   | .loop bound body => .loop (bound.substitute passed) body
 
 mutual
-  /-- One step with every callee's steps recursively written in place. -/
+  /-- One step with every callee's steps recursively written in place and every
+  branch reduced to its taken arm. -/
   def inlineStep : CallerStep → List Step
     | .own step => [step]
     | .call callee passed => (inline callee).map (Step.substitute passed)
+    | .branch true thenArm _ => inline thenArm
+    | .branch false _ elseArm => inline elseArm
 
   /-- The caller with every callee's steps recursively written in place of its
-  call. -/
+  call and every branch reduced to its taken arm. -/
   def inline : List CallerStep → List Step
     | [] => []
     | step :: rest => inlineStep step ++ inline rest
@@ -480,6 +487,8 @@ mutual
       | event event => rfl
       | loop bound body =>
         simp only [Step.run, Step.substitute, Function.comp, substitute_eval]
+    | .branch true thenArm _ => forwarded_call_is_inlined arguments thenArm
+    | .branch false _ elseArm => forwarded_call_is_inlined arguments elseArm
 
   /-- An acyclic forwarding chain of any length runs what one function with all
   callees' steps in place runs, at every argument: the events, their order and
@@ -585,5 +594,113 @@ theorem forwardedCount_eq {source destination : Ty} {argument : Int}
     forwardedCount source destination argument = iterations argument := by
   simp [forwardedCount, held, admitted, forwardingCaller, callerRuns, callerStepRuns,
     Step.run, Bound.eval]
+
+/-! # A parameter-bounded loop in a branch arm
+(card LOOP-SUMMARY-ARM-EMISSION)
+
+A `BoundedFunction` may contain a `Branch` step whose condition is decided at
+check time and emitted in C. The reference trace, event count and identity
+epochs count only the arm that runs; custody is preserved whenever both arms
+leave the same live ledger; and a parameter-bounded loop in either arm is
+covered by the joined summary of the branch. -/
+
+/-- `bounded_call::BoundedCall::event_count`: total custody events run. -/
+def runsEventCount : List (List CustodyEvent × Nat) → Nat
+  | [] => 0
+  | (body, count) :: rest => count * body.length + runsEventCount rest
+
+private theorem repeatTrace_length (body : List CustodyEvent) :
+    ∀ count, (repeatTrace body count).length = count * body.length
+  | 0 => by simp [repeatTrace]
+  | count + 1 => by
+    simp [repeatTrace, repeatTrace_length body count, Nat.succ_mul, Nat.add_comm]
+
+theorem runsEventCount_append (left right : List (List CustodyEvent × Nat)) :
+    runsEventCount (left ++ right) = runsEventCount left + runsEventCount right := by
+  induction left with
+  | nil => simp [runsEventCount]
+  | cons entry rest ih =>
+    cases entry
+    simp [runsEventCount, ih, Nat.add_assoc]
+
+/-- The event count equals the exact reference trace length. -/
+theorem runsEventCount_eq_trace_length :
+    ∀ runs : List (List CustodyEvent × Nat),
+      runsEventCount runs = (runsTrace runs).length
+  | [] => rfl
+  | (body, count) :: rest => by
+    simp [runsEventCount, runsTrace, repeatTrace_length, runsEventCount_eq_trace_length rest]
+
+/-- A branch step runs exactly the arm selected by its condition. -/
+theorem branch_runs_taken_arm (arguments : List Int) (condition : Bool)
+    (thenArm elseArm : List CallerStep) :
+    callerRuns arguments [.branch condition thenArm elseArm] =
+      callerRuns arguments (if condition then thenArm else elseArm) := by
+  cases condition <;> simp [callerRuns, callerStepRuns]
+
+/-- Only the arm that runs contributes to the call's event count. -/
+theorem branch_event_count_is_taken_arm (arguments : List Int) (condition : Bool)
+    (thenArm elseArm : List CallerStep) :
+    runsEventCount (callerRuns arguments [.branch condition thenArm elseArm]) =
+      runsEventCount (callerRuns arguments (if condition then thenArm else elseArm)) := by
+  rw [branch_runs_taken_arm]
+
+/-- Only the arm that runs contributes to the call's reference trace. -/
+theorem branch_trace_is_taken_arm (arguments : List Int) (condition : Bool)
+    (thenArm elseArm : List CallerStep) :
+    runsTrace (callerRuns arguments [.branch condition thenArm elseArm]) =
+      runsTrace (callerRuns arguments (if condition then thenArm else elseArm)) := by
+  rw [branch_runs_taken_arm]
+
+/-- When an untaken arm holds a loop and the taken arm is empty, the branch
+runs zero events whatever the argument. -/
+theorem branch_untaken_arm_runs_nothing (arguments : List Int)
+    (arm : List CallerStep) :
+    runsTrace (callerRuns arguments [.branch false arm []]) = [] ∧
+      runsEventCount (callerRuns arguments [.branch false arm []]) = 0 ∧
+      runsTrace (callerRuns arguments [.branch true [] arm]) = [] ∧
+      runsEventCount (callerRuns arguments [.branch true [] arm]) = 0 := by
+  simp [callerRuns, callerStepRuns, runsTrace, runsEventCount]
+
+/-- When both arms leave the same live ledger from `live`, the branch leaves
+that ledger for every condition value. -/
+theorem branch_preserves_custody {arguments : List Int} {thenArm elseArm : List CallerStep}
+    {live after : List Nat} (condition : Bool)
+    (thenOk : replay live (runsTrace (callerRuns arguments thenArm)) = some after)
+    (elseOk : replay live (runsTrace (callerRuns arguments elseArm)) = some after) :
+    replay live (runsTrace (callerRuns arguments [.branch condition thenArm elseArm])) =
+      some after := by
+  rw [branch_trace_is_taken_arm]
+  cases condition with
+  | true => exact thenOk
+  | false => exact elseOk
+
+/-- A parameter-bounded loop in either arm runs without overflow at an admitted
+argument and stays within the branch's joined summary (`max`). -/
+theorem branch_loop_count_is_covered
+    {signedThen signedElse : Bool} {bitsThen bitsElse : Nat}
+    {argThen argElse : Int} {bodyThen bodyElse : LoopBody}
+    {summaryThen summaryElse : LoopSummary} (condition : Bool)
+    (admittedThen : argumentAdmitted signedThen bitsThen argThen = true)
+    (admittedElse : argumentAdmitted signedElse bitsElse argElse = true)
+    (acceptedThen : summarizeSource bodyThen
+      (.parameter (.integer (typeMaximum signedThen bitsThen))) = some summaryThen)
+    (acceptedElse : summarizeSource bodyElse
+      (.parameter (.integer (typeMaximum signedElse bitsElse))) = some summaryElse) :
+    (if condition then
+        runStrict (typeMaximum signedThen bitsThen) argThen (iterations argThen + 1) 0 =
+          .done (iterations argThen) ∧
+        iterations argThen * bodyThen.total ≤ max summaryThen.total summaryElse.total
+      else
+        runStrict (typeMaximum signedElse bitsElse) argElse (iterations argElse + 1) 0 =
+          .done (iterations argElse) ∧
+        iterations argElse * bodyElse.total ≤ max summaryThen.total summaryElse.total) := by
+  cases condition with
+  | true =>
+    obtain ⟨run, covered⟩ := emitted_count_is_covered admittedThen acceptedThen
+    exact ⟨run, Nat.le_trans covered (Nat.le_max_left _ _)⟩
+  | false =>
+    obtain ⟨run, covered⟩ := emitted_count_is_covered admittedElse acceptedElse
+    exact ⟨run, Nat.le_trans covered (Nat.le_max_right _ _)⟩
 
 end QCore.SourceLoopEmission

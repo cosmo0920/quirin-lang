@@ -2292,6 +2292,9 @@ struct SequenceLowering {
     error_operations: Vec<ErrorOp>,
     demands: Vec<(UsageExpr, bool)>,
     flow: Flow,
+    /// Parameter-bounded loops, forwarding calls, and branches lowered into
+    /// `lowering`, with ranges indexing into `lowering`.
+    run_time_steps: Vec<loop_call::RunTimeStep>,
 }
 
 /// Where a statement sequence sits relative to the branch construct.
@@ -2427,7 +2430,6 @@ fn synthesize_function_with_loops(
             active.insert(declaration.value.name.clone());
             active
         },
-        run_time_steps: Vec::new(),
         call_events: 0,
         call_epoch: 0,
         summary_loops: 0,
@@ -2444,9 +2446,9 @@ fn synthesize_function_with_loops(
         counters,
         region_operations,
         region_span,
-        run_time_steps,
         ..
     } = builder;
+    let run_time_steps = sequence.run_time_steps;
     resource_segments.push(sequence.flow);
     // Card `QUANT-REGION-SOURCE`. The effect row the sequential route declares
     // is `[Alloc]`, and the error-region model requires a raised error to be in
@@ -2643,9 +2645,6 @@ struct FunctionLowering<'a> {
     /// is refused by name before any callee is lowered (card
     /// `LOOP-SUMMARY-LONGER-CALL-CHAIN`).
     active_callees: BTreeSet<String>,
-    /// The parameter-bounded loops and forwarding calls lowered so far, in
-    /// order.
-    run_time_steps: Vec<loop_call::RunTimeStep>,
     /// The custody events this body's argument-passing calls publish.
     call_events: u64,
     /// The first identity epoch no loop call so far used.
@@ -3717,7 +3716,15 @@ impl FunctionLowering<'_> {
             .flow
             .then(&node.flow)
             .map_err(|error| diagnostic(SemanticPass::ResourceFlow, span, error.to_string()))?;
+        let lowering_offset = output.lowering.len();
         output.lowering.extend(node.lowering);
+        output
+            .run_time_steps
+            .extend(node.run_time_steps.into_iter().map(|mut step| {
+                step.operations.start += lowering_offset;
+                step.operations.end += lowering_offset;
+                step
+            }));
         output.ownership.extend(node.ownership);
         output.error_operations.extend(node.error_operations);
         output.demands.extend(node.demands);
@@ -3846,6 +3853,13 @@ fn join_branch_arms(
         condition,
         then_arm: then_output.lowering.clone(),
         else_arm: else_output.lowering.clone(),
+    });
+    node.run_time_steps.push(loop_call::RunTimeStep {
+        operations: 0..1,
+        kind: loop_call::RunTimeKind::Branch {
+            then_steps: then_output.run_time_steps.clone(),
+            else_steps: else_output.run_time_steps.clone(),
+        },
     });
     node.ownership.push(OwnershipOp::Branch {
         then_ops: then_output.ownership.clone(),

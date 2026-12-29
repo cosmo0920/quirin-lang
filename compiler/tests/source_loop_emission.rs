@@ -2342,10 +2342,11 @@ fn a_loop_that_leaks_or_releases_in_one_arm_is_refused() {
     }
 }
 
-/// A parameter-bounded loop in an arm is checked: the function's flow is the
-/// maximum's summary, joined with the other arm's.
+/// A parameter-bounded loop in an arm is checked and emitted (card
+/// `LOOP-SUMMARY-ARM-EMISSION`): the function's flow is the maximum's summary,
+/// joined with the other arm's, and a call runs the taken arm natively.
 #[test]
-fn a_maximum_in_an_arm_is_joined_and_never_run() {
+fn a_maximum_in_an_arm_is_joined_and_emitted() {
     let library = |body: &str| {
         format!(
             "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8, m: u16) -> unit {{\n{body}    return;\n}}\n"
@@ -2365,29 +2366,198 @@ fn a_maximum_in_an_arm_is_joined_and_never_run() {
     }
     let leak = CHURN.replace("        drop y;\n", "");
     assert_eq!(refusal(&library(&branch("1 < 2", &leak, ""))).0, "Q200");
-    // Such a function has no emitted form, whatever count a call would pass.
-    for (body, why) in [
-        (branch("1 < 2", CHURN, ""), "inside a branch arm"),
-        (
-            format!("{second}{}", branch("1 < 2", CHURN, "")),
-            "a statement other than",
-        ),
-        (
-            format!("{}{second}", branch("1 < 2", CHURN, "")),
-            "a statement other than",
-        ),
+    // Each of these shapes is now emitted and runs natively.
+    for (body, expected_acquisitions) in [
+        (branch("1 < 2", CHURN, ""), 3_u64),
+        (format!("{second}{}", branch("1 < 2", CHURN, "")), 6),
+        (format!("{}{second}", branch("1 < 2", CHURN, "")), 6),
     ] {
-        compile(&library(&body)).unwrap();
-        for count in [0, 3] {
-            let (code, message) = refusal(&program(
-                "n: u8, m: u16",
-                &body,
-                &format!("    helper({count}, {count});\n"),
-            ));
-            assert_eq!(code, "Q500");
-            assert!(message.contains(why), "{message}");
+        let source = program("n: u8, m: u16", &body, "    helper(3, 3);\n");
+        let module = compile(&source).unwrap_or_else(|error| panic!("{error:?}\n{source}"));
+        let reference = module.reference_observation.as_ref().unwrap();
+        assert_eq!(acquisitions(&reference.trace), expected_acquisitions);
+        assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+    }
+}
+
+/// Card `LOOP-SUMMARY-ARM-EMISSION`: a function with a parameter-bounded loop
+/// in either arm runs natively at 0, 1, a middle count and the type's maximum,
+/// with either arm taken, matching the reference observation and covered by the
+/// joined summary.
+#[test]
+fn a_parameter_bounded_loop_in_either_arm_runs_natively() {
+    let second = CHURN
+        .replace("0..n", "0..n")
+        .replace("qcore_acquire(2,", "qcore_acquire(3,");
+    for (ty, counts, maximum) in [
+        ("u8", [0_i128, 1, 5, 255], 255_u64),
+        ("i8", [-3, 0, 1, 127], 127),
+        ("u16", [0, 1, 17, 65_535], 65_535),
+    ] {
+        // Loop in `then` arm only, and loop in `else` arm only, with each
+        // condition polarity (taken and untaken).
+        for (in_then, condition, taken) in [
+            (true, "1 < 2", true),
+            (true, "2 < 1", false),
+            (false, "2 < 1", true),
+            (false, "1 < 2", false),
+        ] {
+            let body = if in_then {
+                branch(condition, CHURN, "")
+            } else {
+                branch(condition, "", &second)
+            };
+            for count in counts {
+                let source = program(
+                    &format!("n: {ty}"),
+                    &body,
+                    &format!("    helper({count});\n"),
+                );
+                let module =
+                    compile(&source).unwrap_or_else(|error| panic!("{ty} {count}: {error:?}"));
+                let reference = module.reference_observation.as_ref().unwrap();
+                let expected = if taken {
+                    u64::try_from(count.max(0)).unwrap()
+                } else {
+                    0
+                };
+                assert_eq!(
+                    acquisitions(&reference.trace),
+                    expected,
+                    "{ty} in_then={in_then} taken={taken} count={count}"
+                );
+                assert_eq!(
+                    &native(module.c_source.as_deref().unwrap()),
+                    reference,
+                    "{ty} in_then={in_then} taken={taken} count={count}"
+                );
+                assert_eq!(summary_total(&module, "helper"), maximum);
+                assert!(expected <= summary_total(&module, "main"));
+            }
         }
     }
+}
+
+/// Different parameter-bounded loops in both arms, nested branches, `else if`
+/// chains, hoisted continuations, forwarding, untaken-arm isolation and
+/// allocator failure inside an arm's parameter-bounded loop.
+#[test]
+fn a_parameter_bounded_loop_in_an_arm_covers_shapes_and_cleanup() {
+    let second = CHURN
+        .replace("0..n", "0..m")
+        .replace("qcore_acquire(2,", "qcore_acquire(3,");
+    // Both arms have distinct parameter-bounded loops; only the taken arm runs.
+    for (condition, expected) in [("1 < 2", 4_u64), ("2 < 1", 7)] {
+        let source = program(
+            "n: u8, m: u16",
+            &branch(condition, CHURN, &second),
+            "    helper(4, 7);\n",
+        );
+        let module = compile(&source).unwrap();
+        let reference = module.reference_observation.as_ref().unwrap();
+        assert_eq!(acquisitions(&reference.trace), expected, "{condition}");
+        assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+        assert_eq!(summary_total(&module, "helper"), 65_535);
+    }
+
+    // Nested branch and `else if` chain inside the callee.
+    let nested = format!(
+        "    if (2 < 1) {{\n{}    }} else if (1 < 2) {{\n{}    }} else {{\n{}    }}\n",
+        CHURN.replace("qcore_acquire(2,", "qcore_acquire(4,"),
+        branch("1 < 2", CHURN, &second),
+        CHURN.replace("qcore_acquire(2,", "qcore_acquire(5,"),
+    );
+    let module = compile(&program("n: u8, m: u16", &nested, "    helper(3, 9);\n")).unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    assert_eq!(acquisitions(&reference.trace), 3);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+
+    // Hoisted continuation inside the callee: an early `return;` in one arm
+    // leaves the parameter-bounded loop in the other.
+    for (condition, expected) in [("1 < 2", 1_u64), ("2 < 1", 4)] {
+        let hoisted = format!(
+            "{}    if ({condition}) {{\n        drop x;\n        return;\n    }}\n{}    drop x;\n",
+            take("x", 1),
+            CHURN,
+        );
+        let module = compile(&program("n: u8", &hoisted, "    helper(3);\n")).unwrap();
+        let reference = module.reference_observation.as_ref().unwrap();
+        assert_eq!(acquisitions(&reference.trace), expected, "{condition}");
+        assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+    }
+
+    // Forwarding to a callee whose parameter-bounded loop stands in an arm.
+    let forwarded = two_functions(
+        ("n: u16", &branch("1 < 2", CHURN, "")),
+        ("m: u8", "    helper(m);\n"),
+        "    forward(5);\n",
+    );
+    let module = compile(&forwarded).unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    assert_eq!(acquisitions(&reference.trace), 5);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+
+    // Untaken arm does not count toward MAX_CALL_EVENTS or consume epochs.
+    let over = MAX_CALL_EVENTS / 2 + 1;
+    let untaken = program(
+        "n: u32",
+        &branch("2 < 1", CHURN, ""),
+        &format!("    helper({over});\n"),
+    );
+    let module = compile(&untaken).unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    assert_eq!(acquisitions(&reference.trace), 0);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+
+    // Allocator refusal during iteration 1 of a parameter-bounded loop in an
+    // arm releases that iteration's resource and the outer resources.
+    let two_in_loop = "    [| #summarize |]\n    for i in 0..n {\n        let y = qcore_acquire(2, true, Failure);\n        let z = qcore_acquire(3, true, Failure);\n        drop z;\n        drop y;\n    }\n";
+    let body = format!(
+        "{}{}    drop a;\n",
+        take("a", 5),
+        branch("1 < 2", two_in_loop, "")
+    );
+    let source = program(
+        "n: u8",
+        &body,
+        "    let x = qcore_acquire(1, true, Failure);\n    helper(3);\n    drop x;\n",
+    );
+    let module = compile(&source).unwrap();
+    let c = module.c_source.as_deref().unwrap();
+    let marker = "static bool q_acquire(";
+    assert_eq!(c.matches("malloc(1)").count(), 1);
+    assert_eq!(c.matches(marker).count(), 1);
+    let refused = c
+        .replace("malloc(1)", "(q_attempts++ < 5 ? malloc(1) : NULL)")
+        .replace(marker, &format!("static int q_attempts;\n\n{marker}"));
+    let run = run(&sequential_observation::instrument(&refused));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let stdout = String::from_utf8(run.stdout).unwrap();
+    let events = stdout
+        .lines()
+        .filter(|line| line.starts_with("A ") || line.starts_with("R "))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        events,
+        [
+            "A 1".to_owned(),
+            "A 5".to_owned(),
+            "A 2".to_owned(),
+            "A 3".to_owned(),
+            "R 3".to_owned(),
+            "R 2".to_owned(),
+            format!("A {}", identity(2, 1)),
+            format!("R {}", identity(2, 1)),
+            "R 5".to_owned(),
+            "R 1".to_owned(),
+        ],
+        "{stdout}"
+    );
+    assert_eq!(stdout.lines().last(), Some("ERR 1"), "{stdout}");
 }
 
 /// A call that passes a count, a forwarded one included, is refused by name in
@@ -2416,11 +2586,14 @@ fn a_count_is_not_passed_inside_an_arm() {
         ("m: u8", "    helper(m);\n"),
         &branch("1 < 2", "    forward(3);\n", ""),
     ));
-    // A forwarding function with a loop in an arm has no emitted form.
-    let (code, message) = refusal(&forward(&format!(
+    // A forwarding function with a branch before its top-level forwarding call
+    // is now admitted and runs natively (card `LOOP-SUMMARY-ARM-EMISSION`).
+    let module = compile(&forward(&format!(
         "{}    helper(m);\n",
         branch("1 < 2", &churning(2, 5), "")
-    )));
-    assert_eq!(code, "Q500");
-    assert!(message.contains("a statement other than"), "{message}");
+    )))
+    .unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    assert_eq!(acquisitions(&reference.trace), 5);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
 }

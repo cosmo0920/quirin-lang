@@ -75,7 +75,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::ResourceId;
+use crate::c_emit::c_condition;
 use crate::cfg::{TraceEvent, is_c_identifier};
+use crate::cleanup_lowering::BranchCondition;
 use crate::iteration_identity::{
     ITERATION_IDENTITY_STRIDE, IdentityRefusal, call_identity, identity_epochs,
 };
@@ -128,6 +130,14 @@ pub enum BoundedStep {
         function: Arc<BoundedFunction>,
         arguments: Vec<ForwardedArgument>,
     },
+    /// `if (condition) { then_arm } else { else_arm }` (card
+    /// `LOOP-SUMMARY-ARM-EMISSION`). Both arms are validated and emitted; the
+    /// call's events, epochs and trace are those of the arm `condition` takes.
+    Branch {
+        condition: BranchCondition,
+        then_arm: Vec<BoundedStep>,
+        else_arm: Vec<BoundedStep>,
+    },
 }
 
 /// What a function passes to one it calls.
@@ -156,6 +166,8 @@ pub enum BoundedCallRefusal {
     BodyReleasesOuter(ResourceId),
     /// A loop body, or the function, ends with resources live.
     LiveAtEnd(Vec<ResourceId>),
+    /// The two arms of a branch leave different live resource sets.
+    BranchArmsDisagree,
     /// The function acquires and names no error, or the reverse.
     ErrorMismatch,
     ArgumentCount {
@@ -324,53 +336,16 @@ impl BoundedFunction {
         let mut sites = Vec::new();
         let mut live = BTreeSet::new();
         let mut bounded = false;
-        for step in &steps {
-            match step {
-                BoundedStep::Event(event) => {
-                    apply(*event, &mut live, &mut sites)?;
-                    resources.extend(event.acquired());
-                }
-                BoundedStep::Loop { parameter, body } => {
-                    bounded = true;
-                    if *parameter >= parameters.len() {
-                        return Err(BoundedCallRefusal::UnknownParameter(*parameter));
-                    }
-                    // The body starts from nothing of its own: what is live
-                    // outside is not its to release.
-                    let mut own = BTreeSet::new();
-                    for event in body {
-                        if let BoundedEvent::Release(resource) = event
-                            && !own.contains(resource)
-                            && live.contains(resource)
-                        {
-                            return Err(BoundedCallRefusal::BodyReleasesOuter(*resource));
-                        }
-                        apply(*event, &mut own, &mut sites)?;
-                        resources.extend(event.acquired());
-                    }
-                    if !own.is_empty() {
-                        return Err(BoundedCallRefusal::LiveAtEnd(own.into_iter().collect()));
-                    }
-                }
-                // The callee was built, so it leaves the ledger it found.
-                BoundedStep::Call {
-                    function,
-                    arguments,
-                } => {
-                    bounded = true;
-                    check_forward(&parameters, function, arguments, target)?;
-                    if function.error.is_some() && function.error != error {
-                        return Err(BoundedCallRefusal::ErrorMismatch);
-                    }
-                    for site in &function.sites {
-                        if sites.contains(site) {
-                            return Err(BoundedCallRefusal::DuplicateIdentity(*site));
-                        }
-                        sites.push(*site);
-                    }
-                }
-            }
-        }
+        validate_steps(
+            &steps,
+            &parameters,
+            error.as_deref(),
+            target,
+            &mut live,
+            &mut resources,
+            &mut sites,
+            &mut bounded,
+        )?;
         if !bounded {
             return Err(BoundedCallRefusal::NoBoundedLoop);
         }
@@ -417,37 +392,16 @@ impl BoundedFunction {
 
     /// The functions this one calls.
     pub fn forwarded(&self) -> impl Iterator<Item = &BoundedFunction> {
-        self.steps.iter().filter_map(|step| match step {
-            BoundedStep::Call { function, .. } => Some(function.as_ref()),
-            _ => None,
-        })
+        let mut callees = Vec::new();
+        collect_forwarded(&self.steps, &mut callees);
+        callees.into_iter()
     }
 
     /// What the function performs at `arguments`, callees in place: each run of
     /// events with how many times it repeats.
     fn runs(&self, arguments: &[i128]) -> Vec<(&[BoundedEvent], u64)> {
         let mut runs = Vec::new();
-        for step in &self.steps {
-            match step {
-                BoundedStep::Event(event) => runs.push((std::slice::from_ref(event), 1)),
-                BoundedStep::Loop { parameter, body } => {
-                    runs.push((body.as_slice(), iterations(arguments[*parameter])));
-                }
-                BoundedStep::Call {
-                    function,
-                    arguments: passed,
-                } => {
-                    let values = passed
-                        .iter()
-                        .map(|argument| match argument {
-                            ForwardedArgument::Parameter(index) => arguments[*index],
-                            ForwardedArgument::Value(value) => *value,
-                        })
-                        .collect::<Vec<_>>();
-                    runs.extend(function.runs(&values));
-                }
-            }
-        }
+        runs_steps(&self.steps, arguments, &mut runs);
         runs
     }
 
@@ -460,11 +414,7 @@ impl BoundedFunction {
     /// Whether a parameter-bounded loop acquires, a callee's included, so that
     /// the function's identities depend on its counter.
     pub(crate) fn acquires_in_loop(&self) -> bool {
-        self.steps.iter().any(|step| match step {
-            BoundedStep::Event(_) => false,
-            BoundedStep::Loop { body, .. } => !body.is_empty(),
-            BoundedStep::Call { function, .. } => function.acquires_in_loop(),
-        })
+        steps_acquire_in_loop(&self.steps)
     }
 
     /// The function's C11 definition. It returns `QERR_NONE`, or the tag of
@@ -507,25 +457,70 @@ impl BoundedFunction {
         for index in 0..self.parameters.len() {
             writeln!(output, "    (void)q_arg_{index};").unwrap();
         }
-        for (index, step) in self.steps.iter().enumerate() {
+        let mut step_index = 0;
+        self.emit_steps(
+            &self.steps,
+            computed,
+            epochs,
+            "    ",
+            &mut step_index,
+            output,
+        );
+        writeln!(output, "    return QERR_NONE;").unwrap();
+        if let Some(tag) = error_tag {
+            writeln!(output, "q_failed:").unwrap();
+            // A slot is null exactly when its identity is not live.
+            for resource in self.resources.iter().rev() {
+                writeln!(output, "    if (q_res_{resource} != NULL) {{").unwrap();
+                emit_event(
+                    BoundedEvent::Release(*resource),
+                    epochs.then_some("q_epoch"),
+                    "        ",
+                    output,
+                );
+                writeln!(output, "    }}").unwrap();
+            }
+            writeln!(output, "    return {tag};").unwrap();
+        }
+        writeln!(output, "}}\n").unwrap();
+    }
+
+    fn emit_steps(
+        &self,
+        steps: &[BoundedStep],
+        computed: &BTreeSet<&str>,
+        epochs: bool,
+        indent: &str,
+        step_index: &mut usize,
+        output: &mut String,
+    ) {
+        for step in steps {
+            let index = *step_index;
+            *step_index += 1;
             match step {
                 BoundedStep::Event(event) => {
-                    emit_event(*event, epochs.then_some("q_epoch"), "    ", output);
+                    emit_event(*event, epochs.then_some("q_epoch"), indent, output);
                 }
                 BoundedStep::Loop { parameter, body } => {
                     let ty = c_type(self.parameters[*parameter]);
                     writeln!(
                         output,
-                        "    for ({ty} q_i_{index} = 0; q_i_{index} < q_arg_{parameter}; \
+                        "{indent}for ({ty} q_i_{index} = 0; q_i_{index} < q_arg_{parameter}; \
                          q_i_{index}++) {{"
                     )
                     .unwrap();
                     // The counter is not negative inside the loop.
                     let epoch = format!("(q_epoch + (uint64_t)q_i_{index})");
+                    let body_indent = format!("{indent}    ");
                     for event in body {
-                        emit_event(*event, epochs.then_some(epoch.as_str()), "        ", output);
+                        emit_event(
+                            *event,
+                            epochs.then_some(epoch.as_str()),
+                            &body_indent,
+                            output,
+                        );
                     }
-                    writeln!(output, "    }}").unwrap();
+                    writeln!(output, "{indent}}}").unwrap();
                 }
                 BoundedStep::Call {
                     function,
@@ -550,33 +545,198 @@ impl BoundedFunction {
                             .join(", ");
                     let call = format!("qcore_fn_{}({passed})", function.name);
                     if function.error.is_some() {
-                        writeln!(output, "    if ({call} != QERR_NONE) {{").unwrap();
-                        writeln!(output, "        goto q_failed;").unwrap();
-                        writeln!(output, "    }}").unwrap();
+                        writeln!(output, "{indent}if ({call} != QERR_NONE) {{").unwrap();
+                        writeln!(output, "{indent}    goto q_failed;").unwrap();
+                        writeln!(output, "{indent}}}").unwrap();
                     } else {
-                        writeln!(output, "    (void){call};").unwrap();
+                        writeln!(output, "{indent}(void){call};").unwrap();
+                    }
+                }
+                BoundedStep::Branch {
+                    condition,
+                    then_arm,
+                    else_arm,
+                } => {
+                    writeln!(output, "{indent}if ({}) {{", c_condition(condition)).unwrap();
+                    let arm_indent = format!("{indent}    ");
+                    self.emit_steps(then_arm, computed, epochs, &arm_indent, step_index, output);
+                    if else_arm.is_empty() {
+                        writeln!(output, "{indent}}}").unwrap();
+                    } else {
+                        writeln!(output, "{indent}}} else {{").unwrap();
+                        self.emit_steps(
+                            else_arm,
+                            computed,
+                            epochs,
+                            &arm_indent,
+                            step_index,
+                            output,
+                        );
+                        writeln!(output, "{indent}}}").unwrap();
                     }
                 }
             }
         }
-        writeln!(output, "    return QERR_NONE;").unwrap();
-        if let Some(tag) = error_tag {
-            writeln!(output, "q_failed:").unwrap();
-            // A slot is null exactly when its identity is not live.
-            for resource in self.resources.iter().rev() {
-                writeln!(output, "    if (q_res_{resource} != NULL) {{").unwrap();
-                emit_event(
-                    BoundedEvent::Release(*resource),
-                    epochs.then_some("q_epoch"),
-                    "        ",
-                    output,
-                );
-                writeln!(output, "    }}").unwrap();
-            }
-            writeln!(output, "    return {tag};").unwrap();
-        }
-        writeln!(output, "}}\n").unwrap();
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_steps(
+    steps: &[BoundedStep],
+    parameters: &[ScalarType],
+    error: Option<&str>,
+    target: Option<&RecordedTarget>,
+    live: &mut BTreeSet<ResourceId>,
+    resources: &mut Vec<ResourceId>,
+    sites: &mut Vec<ResourceId>,
+    bounded: &mut bool,
+) -> Result<(), BoundedCallRefusal> {
+    for step in steps {
+        match step {
+            BoundedStep::Event(event) => {
+                apply(*event, live, sites)?;
+                resources.extend(event.acquired());
+            }
+            BoundedStep::Loop { parameter, body } => {
+                *bounded = true;
+                if *parameter >= parameters.len() {
+                    return Err(BoundedCallRefusal::UnknownParameter(*parameter));
+                }
+                // The body starts from nothing of its own: what is live
+                // outside is not its to release.
+                let mut own = BTreeSet::new();
+                for event in body {
+                    if let BoundedEvent::Release(resource) = event
+                        && !own.contains(resource)
+                        && live.contains(resource)
+                    {
+                        return Err(BoundedCallRefusal::BodyReleasesOuter(*resource));
+                    }
+                    apply(*event, &mut own, sites)?;
+                    resources.extend(event.acquired());
+                }
+                if !own.is_empty() {
+                    return Err(BoundedCallRefusal::LiveAtEnd(own.into_iter().collect()));
+                }
+            }
+            // The callee was built, so it leaves the ledger it found.
+            BoundedStep::Call {
+                function,
+                arguments,
+            } => {
+                *bounded = true;
+                check_forward(parameters, function, arguments, target)?;
+                if function.error.is_some() && function.error.as_deref() != error {
+                    return Err(BoundedCallRefusal::ErrorMismatch);
+                }
+                for site in &function.sites {
+                    if sites.contains(site) {
+                        return Err(BoundedCallRefusal::DuplicateIdentity(*site));
+                    }
+                    sites.push(*site);
+                }
+            }
+            BoundedStep::Branch {
+                condition: _,
+                then_arm,
+                else_arm,
+            } => {
+                let mut then_live = live.clone();
+                validate_steps(
+                    then_arm,
+                    parameters,
+                    error,
+                    target,
+                    &mut then_live,
+                    resources,
+                    sites,
+                    bounded,
+                )?;
+                let mut else_live = live.clone();
+                validate_steps(
+                    else_arm,
+                    parameters,
+                    error,
+                    target,
+                    &mut else_live,
+                    resources,
+                    sites,
+                    bounded,
+                )?;
+                if then_live != else_live {
+                    return Err(BoundedCallRefusal::BranchArmsDisagree);
+                }
+                *live = then_live;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn collect_forwarded<'a>(steps: &'a [BoundedStep], callees: &mut Vec<&'a BoundedFunction>) {
+    for step in steps {
+        match step {
+            BoundedStep::Call { function, .. } => callees.push(function.as_ref()),
+            BoundedStep::Branch {
+                then_arm, else_arm, ..
+            } => {
+                collect_forwarded(then_arm, callees);
+                collect_forwarded(else_arm, callees);
+            }
+            BoundedStep::Event(_) | BoundedStep::Loop { .. } => {}
+        }
+    }
+}
+
+fn runs_steps<'a>(
+    steps: &'a [BoundedStep],
+    arguments: &[i128],
+    runs: &mut Vec<(&'a [BoundedEvent], u64)>,
+) {
+    for step in steps {
+        match step {
+            BoundedStep::Event(event) => runs.push((std::slice::from_ref(event), 1)),
+            BoundedStep::Loop { parameter, body } => {
+                runs.push((body.as_slice(), iterations(arguments[*parameter])));
+            }
+            BoundedStep::Call {
+                function,
+                arguments: passed,
+            } => {
+                let values = passed
+                    .iter()
+                    .map(|argument| match argument {
+                        ForwardedArgument::Parameter(index) => arguments[*index],
+                        ForwardedArgument::Value(value) => *value,
+                    })
+                    .collect::<Vec<_>>();
+                runs.extend(function.runs(&values));
+            }
+            BoundedStep::Branch {
+                condition,
+                then_arm,
+                else_arm,
+            } => {
+                let arm = if condition.evaluate() {
+                    then_arm
+                } else {
+                    else_arm
+                };
+                runs_steps(arm, arguments, runs);
+            }
+        }
+    }
+}
+
+fn steps_acquire_in_loop(steps: &[BoundedStep]) -> bool {
+    steps.iter().any(|step| match step {
+        BoundedStep::Event(_) => false,
+        BoundedStep::Loop { body, .. } => !body.is_empty(),
+        BoundedStep::Call { function, .. } => function.acquires_in_loop(),
+        BoundedStep::Branch {
+            then_arm, else_arm, ..
+        } => steps_acquire_in_loop(then_arm) || steps_acquire_in_loop(else_arm),
+    })
 }
 
 fn apply(

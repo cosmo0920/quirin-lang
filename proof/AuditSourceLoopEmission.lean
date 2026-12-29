@@ -59,6 +59,18 @@ import QCore.Vectors.SourceLoopEmissionVectors
 #print axioms QCore.SourceLoopEmission.forwarded_call_preserves_custody
 #print axioms QCore.SourceLoopEmission.forwardedCount_eq
 
+-- A parameter-bounded loop in a branch arm (card LOOP-SUMMARY-ARM-EMISSION):
+-- taken-arm runs/events/trace, untaken-arm silence, custody join, and joined
+-- summary coverage.
+#print axioms QCore.SourceLoopEmission.runsEventCount_append
+#print axioms QCore.SourceLoopEmission.runsEventCount_eq_trace_length
+#print axioms QCore.SourceLoopEmission.branch_runs_taken_arm
+#print axioms QCore.SourceLoopEmission.branch_event_count_is_taken_arm
+#print axioms QCore.SourceLoopEmission.branch_trace_is_taken_arm
+#print axioms QCore.SourceLoopEmission.branch_untaken_arm_runs_nothing
+#print axioms QCore.SourceLoopEmission.branch_preserves_custody
+#print axioms QCore.SourceLoopEmission.branch_loop_count_is_covered
+
 -- The Rust binding (`source_loop_emission.vectors.json`).
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_hold
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_count

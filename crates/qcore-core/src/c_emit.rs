@@ -460,7 +460,7 @@ const fn c_bool(value: bool) -> &'static str {
 }
 
 /// The C11 spelling of a `source.branch.v1` condition (card `IF-STATEMENT`).
-fn c_condition(condition: &BranchCondition) -> String {
+pub(crate) fn c_condition(condition: &BranchCondition) -> String {
     match condition {
         BranchCondition::Literal(value) => c_bool(*value).to_owned(),
         BranchCondition::Compare {

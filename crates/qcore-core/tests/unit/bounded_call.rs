@@ -15,8 +15,9 @@
 use super::*;
 use crate::iteration_identity::IDENTITY_EPOCHS;
 
+use crate::cleanup_lowering::{BranchCondition, CompareOp};
 use BoundedEvent::{Acquire, Release};
-use BoundedStep::{Call, Event, Loop};
+use BoundedStep::{Branch, Call, Event, Loop};
 use ForwardedArgument::{Parameter, Value};
 
 fn function(
@@ -856,4 +857,173 @@ fn a_callee_without_an_acquiring_loop_is_emitted_with_its_literals() {
     ]);
     assert!(twice.contains("qcore_fn_helper(uint64_t q_epoch, uint32_t q_arg_0)"));
     assert!(twice.contains("qcore_fn_helper(UINT64_C(1), "), "{twice}");
+}
+
+/// Card `LOOP-SUMMARY-ARM-EMISSION`: a `BoundedStep::Branch` validates both
+/// arms, emits both arms in C, and counts only the taken arm's events, epochs
+/// and trace.
+#[test]
+fn a_branch_step_counts_only_the_arm_that_runs() {
+    let cond = |taken: bool| {
+        if taken {
+            BranchCondition::compare(1, CompareOp::Less, 2)
+        } else {
+            BranchCondition::compare(2, CompareOp::Less, 1)
+        }
+    };
+    // Untaken arm has a loop that would exceed MAX_CALL_EVENTS at u32::MAX,
+    // while the taken arm is empty: admitted, 0 events, 0 epochs consumed.
+    let untaken_heavy = Arc::new(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::U32],
+            Some("Failure".to_owned()),
+            vec![Branch {
+                condition: cond(false),
+                then_arm: vec![bounded(2)],
+                else_arm: Vec::new(),
+            }],
+            None,
+        )
+        .unwrap(),
+    );
+    let call = BoundedCall::new(untaken_heavy.clone(), vec![i128::from(u32::MAX)], 0).unwrap();
+    assert_eq!(call.event_count(), 0);
+    assert_eq!(call.epochs(), 0..0);
+    assert!(call.trace().is_empty());
+
+    // Taken arm counts its own events, epochs and trace.
+    let both_arms = Arc::new(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::U8, ScalarType::U16],
+            Some("Failure".to_owned()),
+            vec![Branch {
+                condition: cond(true),
+                then_arm: vec![Loop {
+                    parameter: 0,
+                    body: vec![Acquire(2), Release(2)],
+                }],
+                else_arm: vec![Loop {
+                    parameter: 1,
+                    body: vec![Acquire(3), Release(3)],
+                }],
+            }],
+            None,
+        )
+        .unwrap(),
+    );
+    let call = BoundedCall::new(both_arms.clone(), vec![3, 100], 5).unwrap();
+    assert_eq!(call.event_count(), 6);
+    assert_eq!(call.epochs(), 5..8);
+    assert_eq!(
+        call.trace(),
+        vec![
+            TraceEvent::Acquire(2 + 5 * ITERATION_IDENTITY_STRIDE),
+            TraceEvent::Release(2 + 5 * ITERATION_IDENTITY_STRIDE),
+            TraceEvent::Acquire(2 + 6 * ITERATION_IDENTITY_STRIDE),
+            TraceEvent::Release(2 + 6 * ITERATION_IDENTITY_STRIDE),
+            TraceEvent::Acquire(2 + 7 * ITERATION_IDENTITY_STRIDE),
+            TraceEvent::Release(2 + 7 * ITERATION_IDENTITY_STRIDE),
+        ]
+    );
+
+    // Emitted C contains the branch condition and both arms' loops.
+    let program = SourceProgram::new(
+        "main",
+        Vec::new(),
+        ["Failure".to_owned()],
+        vec![SourceOp::BoundedCall(call), SourceOp::Return(0)],
+    )
+    .unwrap();
+    let c = crate::emit_c11(&lower_cleanup_cfg(&program).unwrap()).unwrap();
+    assert!(c.contains("if (INT32_C(1) < INT32_C(2)) {"), "{c}");
+    assert!(c.contains("} else {"), "{c}");
+    assert!(c.contains("q_res_2") && c.contains("q_res_3"), "{c}");
+
+    // Both arms releasing an outer resource is admitted.
+    let releases_outer = BoundedFunction::new(
+        "helper",
+        vec![ScalarType::U8],
+        Some("Failure".to_owned()),
+        vec![
+            Event(Acquire(1)),
+            Branch {
+                condition: cond(true),
+                then_arm: vec![bounded(2), Event(Release(1))],
+                else_arm: vec![Event(Release(1))],
+            },
+        ],
+        None,
+    );
+    assert!(releases_outer.is_ok());
+
+    // Refusals: disagreeing live sets, duplicate identity across arms,
+    // releasing an outer resource inside a loop in an arm, and no bounded loop.
+    assert_eq!(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::U8],
+            Some("Failure".to_owned()),
+            vec![
+                Event(Acquire(1)),
+                Branch {
+                    condition: cond(true),
+                    then_arm: vec![bounded(2), Event(Release(1))],
+                    else_arm: Vec::new(),
+                },
+            ],
+            None,
+        ),
+        Err(BoundedCallRefusal::BranchArmsDisagree)
+    );
+    assert_eq!(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::U8],
+            Some("Failure".to_owned()),
+            vec![Branch {
+                condition: cond(true),
+                then_arm: vec![bounded(2)],
+                else_arm: vec![bounded(2)],
+            }],
+            None,
+        ),
+        Err(BoundedCallRefusal::DuplicateIdentity(2))
+    );
+    assert_eq!(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::U8],
+            Some("Failure".to_owned()),
+            vec![
+                Event(Acquire(1)),
+                Branch {
+                    condition: cond(true),
+                    then_arm: vec![Loop {
+                        parameter: 0,
+                        body: vec![Release(1)],
+                    }],
+                    else_arm: Vec::new(),
+                },
+                Event(Release(1)),
+            ],
+            None,
+        ),
+        Err(BoundedCallRefusal::BodyReleasesOuter(1))
+    );
+    assert_eq!(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::U8],
+            None,
+            vec![Branch {
+                condition: cond(true),
+                then_arm: Vec::new(),
+                else_arm: Vec::new(),
+            }],
+            None,
+        ),
+        Err(BoundedCallRefusal::NoBoundedLoop)
+    );
 }

@@ -294,13 +294,8 @@ impl FunctionLowering<'_> {
             LoopBoundEvidence::AtMost(_) => {
                 let start = output.lowering.len();
                 self.lower_representative_iteration(&header.variable, span, &operations, output)?;
-                // A step's operations are positions in the function's own
-                // sequence, which an arm's are not. A call of a function with a
-                // branch has no emitted form (`loop_call::bounded_function`).
-                if let SummaryHeaderBound::Name(parameter) = &header.bound
-                    && !position.conditional()
-                {
-                    self.run_time_steps.push(RunTimeStep {
+                if let SummaryHeaderBound::Name(parameter) = &header.bound {
+                    output.run_time_steps.push(RunTimeStep {
                         operations: start..output.lowering.len(),
                         kind: RunTimeKind::Loop {
                             parameter: parameter.clone(),

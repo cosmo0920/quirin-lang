@@ -74,11 +74,13 @@ pub(super) enum Role {
 
 /// A step whose emitted form depends on a parameter, as the lowering recorded
 /// it, and the operations that represent it.
+#[derive(Clone)]
 pub(super) struct RunTimeStep {
     pub(super) operations: Range<usize>,
     pub(super) kind: RunTimeKind,
 }
 
+#[derive(Clone)]
 pub(super) enum RunTimeKind {
     /// A parameter-bounded loop; the operations are one iteration's.
     Loop { parameter: String },
@@ -87,6 +89,12 @@ pub(super) enum RunTimeKind {
         function: Arc<BoundedFunction>,
         arguments: Vec<ForwardedArgument>,
         flow: Flow,
+    },
+    /// A branch (`SourceOp::Branch`) with the run-time steps recorded in each
+    /// arm (card `LOOP-SUMMARY-ARM-EMISSION`).
+    Branch {
+        then_steps: Vec<RunTimeStep>,
+        else_steps: Vec<RunTimeStep>,
     },
 }
 
@@ -188,25 +196,22 @@ fn function_with_parameters<'a>(
         })
 }
 
-fn has_summary_loop(parsed: &SourceProgram, function: &SourceDeclaration) -> bool {
-    function.body.as_ref().is_some_and(|body| {
-        body.statements
-            .iter()
-            .any(|statement| loop_summary::is_summary_loop_attribute(parsed, statement))
+fn has_summary_loop_in(parsed: &SourceProgram, statements: &[Located<StatementKind>]) -> bool {
+    statements.iter().any(|statement| {
+        loop_summary::is_summary_loop_attribute(parsed, statement)
+            || statement
+                .value
+                .nested_blocks()
+                .iter()
+                .any(|block| has_summary_loop_in(parsed, &block.statements))
     })
 }
 
-/// Whether a summarized loop stands inside a branch of `statements`.
-fn has_summary_loop_in_arm(parsed: &SourceProgram, statements: &[Located<StatementKind>]) -> bool {
-    statements.iter().any(|statement| {
-        statement.value.nested_blocks().iter().any(|block| {
-            block
-                .statements
-                .iter()
-                .any(|inner| loop_summary::is_summary_loop_attribute(parsed, inner))
-                || has_summary_loop_in_arm(parsed, &block.statements)
-        })
-    })
+fn has_summary_loop(parsed: &SourceProgram, function: &SourceDeclaration) -> bool {
+    function
+        .body
+        .as_ref()
+        .is_some_and(|body| has_summary_loop_in(parsed, &body.statements))
 }
 
 /// Whether `function` writes a call that passes its own parameter to a function
@@ -317,12 +322,6 @@ impl FunctionLowering<'_> {
         {
             "a call that passes a loop's count stands at the top level of a body, and this one \
              is in a branch arm or after a branch one arm of which returns"
-        } else if function
-            .body
-            .as_ref()
-            .is_some_and(|body| has_summary_loop_in_arm(self.parsed, &body.statements))
-        {
-            "it has a summarized loop inside a branch arm, which is checked and has no emitted form"
         } else {
             return None;
         };
@@ -478,7 +477,7 @@ impl FunctionLowering<'_> {
         });
         if call.forwards {
             let at = output.lowering.len();
-            self.run_time_steps.push(RunTimeStep {
+            output.run_time_steps.push(RunTimeStep {
                 operations: at..at + 1,
                 kind: RunTimeKind::Call {
                     function,
@@ -510,7 +509,7 @@ fn composed_flow(
         .iter()
         .filter_map(|step| match &step.kind {
             RunTimeKind::Call { flow, .. } => Some(flow),
-            RunTimeKind::Loop { .. } => None,
+            RunTimeKind::Loop { .. } | RunTimeKind::Branch { .. } => None,
         })
         .collect::<Vec<_>>();
     let [first, rest @ ..] = segments else {
@@ -611,7 +610,8 @@ fn call_refusal(span: Span, callee: &str, refusal: &BoundedCallRefusal) -> Sourc
 
 /// The callee's emitted form, read from the operations its own check recorded:
 /// a representative iteration becomes the loop it represents, a representative
-/// call the forwarding call, and everything else stays straight-line.
+/// call the forwarding call, a branch a [`BoundedStep::Branch`] (card
+/// `LOOP-SUMMARY-ARM-EMISSION`), and everything else stays straight-line.
 fn bounded_function(
     span: Span,
     declaration: &Located<SourceDeclaration>,
@@ -631,64 +631,14 @@ fn bounded_function(
         return Err(refuse("its result is not `unit`"));
     }
     let parameters = scalar_parameters(span, &declaration.value)?;
-    let [operations @ .., SourceOp::Return(_)] = operations else {
-        return Err(refuse("its body does not end in one `return;`"));
-    };
     let mut errors = BTreeSet::new();
-    errors.extend(run_time_steps.iter().filter_map(|step| match &step.kind {
-        RunTimeKind::Call { function, .. } => function.error().map(str::to_owned),
-        RunTimeKind::Loop { .. } => None,
-    }));
-    let mut read = |operations: &[SourceOp]| {
-        operations
-            .iter()
-            .map(|operation| match operation {
-                SourceOp::Acquire {
-                    resource,
-                    succeeds: true,
-                    error,
-                } => {
-                    errors.insert(error.clone());
-                    Ok(BoundedEvent::Acquire(*resource))
-                }
-                SourceOp::Drop(resource) => Ok(BoundedEvent::Release(*resource)),
-                _ => Err(refuse(
-                    "its body holds a statement other than a succeeding acquisition, a `drop`, a \
-                     summarized loop and a call that forwards its parameter",
-                )),
-            })
-            .collect::<Result<Vec<_>, _>>()
-    };
-    let mut steps = Vec::new();
-    let mut at = 0;
-    for step in run_time_steps {
-        steps.extend(
-            read(&operations[at..step.operations.start])?
-                .into_iter()
-                .map(BoundedStep::Event),
-        );
-        steps.push(match &step.kind {
-            RunTimeKind::Loop { parameter } => BoundedStep::Loop {
-                parameter: declaration
-                    .value
-                    .parameters
-                    .iter()
-                    .position(|own| own.name.value == *parameter)
-                    .ok_or_else(|| refuse("a loop's bound is not one of its parameters"))?,
-                body: read(&operations[step.operations.clone()])?,
-            },
-            RunTimeKind::Call {
-                function,
-                arguments,
-                ..
-            } => BoundedStep::Call {
-                function: Arc::clone(function),
-                arguments: arguments.clone(),
-            },
-        });
-        at = step.operations.end;
-    }
-    steps.extend(read(&operations[at..])?.into_iter().map(BoundedStep::Event));
+    let steps = read_terminating_steps(
+        operations,
+        run_time_steps,
+        &declaration.value,
+        &mut errors,
+        &refuse,
+    )?;
     if errors.len() > 1 {
         return Err(refuse(
             "its acquisitions name more than one error, and one call has one cleanup edge",
@@ -696,4 +646,145 @@ fn bounded_function(
     }
     BoundedFunction::new(name.clone(), parameters, errors.pop_first(), steps, target)
         .map_err(|refusal| refuse(&refusal.to_string()))
+}
+
+/// Read a sequence whose paths all end in `return;`: either one trailing
+/// `SourceOp::Return(_)` or a final `SourceOp::Branch` whose arms both
+/// terminate (as hoisted continuations lower).
+fn read_terminating_steps(
+    operations: &[SourceOp],
+    run_time_steps: &[RunTimeStep],
+    declaration: &SourceDeclaration,
+    errors: &mut BTreeSet<String>,
+    refuse: &impl Fn(&str) -> SourceDiagnostic,
+) -> Result<Vec<BoundedStep>, SourceDiagnostic> {
+    if let [leading @ .., SourceOp::Return(_)] = operations {
+        return read_steps(leading, run_time_steps, declaration, errors, refuse);
+    }
+    if let (
+        [
+            leading @ ..,
+            SourceOp::Branch {
+                condition,
+                then_arm,
+                else_arm,
+            },
+        ],
+        [
+            leading_steps @ ..,
+            RunTimeStep {
+                operations: branch_range,
+                kind:
+                    RunTimeKind::Branch {
+                        then_steps,
+                        else_steps,
+                    },
+            },
+        ],
+    ) = (operations, run_time_steps)
+        && *branch_range == (leading.len()..operations.len())
+    {
+        let mut steps = read_steps(leading, leading_steps, declaration, errors, refuse)?;
+        let then_arm = read_terminating_steps(then_arm, then_steps, declaration, errors, refuse)?;
+        let else_arm = read_terminating_steps(else_arm, else_steps, declaration, errors, refuse)?;
+        steps.push(BoundedStep::Branch {
+            condition: condition.clone(),
+            then_arm,
+            else_arm,
+        });
+        return Ok(steps);
+    }
+    Err(refuse("its body does not end in one `return;`"))
+}
+
+fn read_events(
+    ops: &[SourceOp],
+    errors: &mut BTreeSet<String>,
+    refuse: &impl Fn(&str) -> SourceDiagnostic,
+) -> Result<Vec<BoundedEvent>, SourceDiagnostic> {
+    ops.iter()
+        .map(|operation| match operation {
+            SourceOp::Acquire {
+                resource,
+                succeeds: true,
+                error,
+            } => {
+                errors.insert(error.clone());
+                Ok(BoundedEvent::Acquire(*resource))
+            }
+            SourceOp::Drop(resource) => Ok(BoundedEvent::Release(*resource)),
+            _ => Err(refuse(
+                "its body holds a statement other than a succeeding acquisition, a `drop`, a \
+                 summarized loop, a branch and a call that forwards its parameter",
+            )),
+        })
+        .collect()
+}
+
+fn read_steps(
+    operations: &[SourceOp],
+    run_time_steps: &[RunTimeStep],
+    declaration: &SourceDeclaration,
+    errors: &mut BTreeSet<String>,
+    refuse: &impl Fn(&str) -> SourceDiagnostic,
+) -> Result<Vec<BoundedStep>, SourceDiagnostic> {
+    let mut steps = Vec::new();
+    let mut at = 0;
+    for step in run_time_steps {
+        steps.extend(
+            read_events(&operations[at..step.operations.start], errors, refuse)?
+                .into_iter()
+                .map(BoundedStep::Event),
+        );
+        steps.push(match &step.kind {
+            RunTimeKind::Loop { parameter } => BoundedStep::Loop {
+                parameter: declaration
+                    .parameters
+                    .iter()
+                    .position(|own| own.name.value == *parameter)
+                    .ok_or_else(|| refuse("a loop's bound is not one of its parameters"))?,
+                body: read_events(&operations[step.operations.clone()], errors, refuse)?,
+            },
+            RunTimeKind::Call {
+                function,
+                arguments,
+                ..
+            } => {
+                if let Some(error) = function.error() {
+                    errors.insert(error.to_owned());
+                }
+                BoundedStep::Call {
+                    function: Arc::clone(function),
+                    arguments: arguments.clone(),
+                }
+            }
+            RunTimeKind::Branch {
+                then_steps,
+                else_steps,
+            } => {
+                let [
+                    SourceOp::Branch {
+                        condition,
+                        then_arm,
+                        else_arm,
+                    },
+                ] = &operations[step.operations.clone()]
+                else {
+                    return Err(refuse("a branch step does not match a lowered branch"));
+                };
+                BoundedStep::Branch {
+                    condition: condition.clone(),
+                    then_arm: read_steps(then_arm, then_steps, declaration, errors, refuse)?,
+                    else_arm: read_steps(else_arm, else_steps, declaration, errors, refuse)?,
+                }
+            }
+        });
+        at = step.operations.end;
+    }
+    steps.extend(
+        read_events(&operations[at..], errors, refuse)?
+            .into_iter()
+            .map(BoundedStep::Event),
+    );
+    Ok(steps)
 }
