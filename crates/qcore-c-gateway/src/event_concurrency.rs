@@ -73,6 +73,11 @@ struct FnEventState {
     loops: BTreeMap<String, EventConcurrencyRefinementType>,
     /// Owner/event root ident -> (loop_name, refinement)
     events: BTreeMap<String, (String, EventConcurrencyRefinementType)>,
+    /// Return variable of a fallible event registration (`ret = mk_event_add(...)`
+    /// or `fd = mk_event_timeout_create(...)`) -> `(ev_name, loop_name, pre_reg_state)`.
+    /// Used to roll back registration inside failure branches (`if (ret == -1)`,
+    /// `if (ret < 0)`, `if (ret != 0)`, `if (ret)`).
+    reg_ret_vars: BTreeMap<String, (String, String, EventConcurrencyRefinementType)>,
     coros: BTreeMap<String, EventConcurrencyRefinementType>,
     borrows: BTreeMap<String, YieldBorrowState>,
 }
@@ -83,6 +88,7 @@ impl FnEventState {
             evthread_locked: self.evthread_locked && other.evthread_locked,
             loops: BTreeMap::new(),
             events: BTreeMap::new(),
+            reg_ret_vars: BTreeMap::new(),
             coros: BTreeMap::new(),
             borrows: BTreeMap::new(),
         };
@@ -318,6 +324,27 @@ fn extract_const_int(tokens: &[Token]) -> Option<i128> {
     }
 }
 
+fn reg_failure_branch_rollback(
+    cond: &[Token],
+    reg_ret_vars: &BTreeMap<String, (String, String, EventConcurrencyRefinementType)>,
+) -> Option<(String, String, EventConcurrencyRefinementType)> {
+    let stripped =
+        strip_outer_parens_in(cond, |t| t.text.as_str(), SyntaxBudget::default()).unwrap_or(cond);
+    let texts: Vec<&str> = stripped.iter().map(|t| t.text.as_str()).collect();
+    let var = match texts.as_slice() {
+        [v] => Some(*v),
+        [v, "!=", "0"] | ["0", "!=", v] | [v, "!", "=", "0"] | ["0", "!", "=", v] => Some(*v),
+        [v, "<", "0"] | ["0", ">", v] => Some(*v),
+        [v, "==", "-", "1"]
+        | ["-", "1", "==", v]
+        | [v, "=", "=", "-", "1"]
+        | ["-", "1", "=", "=", v] => Some(*v),
+        [v, "<=", "-", "1"] | [v, "<", "=", "-", "1"] => Some(*v),
+        _ => None,
+    }?;
+    reg_ret_vars.get(var).cloned()
+}
+
 fn block_ends_with_early_exit(tokens: &[Token]) -> bool {
     let mut i = 0usize;
     while i < tokens.len() {
@@ -372,6 +399,14 @@ fn analyze_block(
                 .collect();
 
             let mut then_state = state.clone();
+            // If `cond` is a registration-failure check on a tracked return var
+            // (`ret`, `ret != 0`, `ret < 0`, `ret == -1`, `fd < 0`, `fd == -1`),
+            // roll back that event's registration on `then_state`.
+            if let Some((ev_name, loop_name, pre_st)) =
+                reg_failure_branch_rollback(cond, &state.reg_ret_vars)
+            {
+                then_state.events.insert(ev_name, (loop_name, pre_st));
+            }
             analyze_block(
                 unit_path,
                 func_name,
@@ -611,6 +646,12 @@ fn apply_contracted_call(
             let (decision, next_loop) = loop_st.check_register();
             if !loop_name.is_empty() {
                 state.loops.insert(loop_name.clone(), next_loop);
+            }
+            if let Some(lhs) = lhs_var {
+                state.reg_ret_vars.insert(
+                    lhs.to_owned(),
+                    (ev_name.clone(), loop_name.clone(), loop_st),
+                );
             }
             state.events.insert(ev_name.clone(), (loop_name, next_loop));
             record_decision(
@@ -924,5 +965,63 @@ void safe_libevent_cycle(struct event *ev) {
                 .iter()
                 .any(|d| d.function == "safe_libevent_cycle")
         );
+    }
+
+    #[test]
+    fn registration_failure_branch_rolls_back_registration_before_free() {
+        let src = r#"
+void safe_on_reg_failure(struct owner *o) {
+    void *evl = mk_event_loop_create(256);
+    int fd = mk_event_timeout_create(evl, 1, 0, &o->ev);
+    if (fd == -1) {
+        free(o);
+        return;
+    }
+    mk_event_timeout_destroy(evl, &o->ev);
+    free(o);
+    mk_event_loop_destroy(evl);
+}
+
+void safe_on_nonzero_ret(struct owner *o) {
+    void *evl = mk_event_loop_create(256);
+    int ret = mk_event_add(evl, 3, 1, 1, &o->ev);
+    if (ret) {
+        free(o);
+        return;
+    }
+    mk_event_del(evl, &o->ev);
+    free(o);
+    mk_event_loop_destroy(evl);
+}
+
+void still_unsafe_after_success(struct owner *o) {
+    void *evl = mk_event_loop_create(256);
+    int ret = mk_event_add(evl, 3, 1, 1, &o->ev);
+    if (ret == -1) {
+        free(o);
+        return;
+    }
+    free(o);
+}
+"#;
+        let report = analyze_c_units_event_concurrency(&[("regfail.c".to_owned(), src.to_owned())]);
+        assert_eq!(report.verdict, RefinementVerdict::Unsafe);
+        assert!(
+            !report
+                .diagnostics
+                .iter()
+                .any(|d| d.function == "safe_on_reg_failure")
+        );
+        assert!(
+            !report
+                .diagnostics
+                .iter()
+                .any(|d| d.function == "safe_on_nonzero_ret")
+        );
+        assert!(report.diagnostics.iter().any(|d| {
+            d.function == "still_unsafe_after_success"
+                && d.verdict == RefinementVerdict::Unsafe
+                && d.violation == "use-after-release"
+        }));
     }
 }
