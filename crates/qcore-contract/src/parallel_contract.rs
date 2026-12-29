@@ -113,6 +113,9 @@ pub const BUILTIN_ZSTD_PARALLEL_QV: &str = include_str!(
 pub const BUILTIN_WAMR_PARALLEL_QV: &str = include_str!(
     "../../../providers/quirin-parallel-provider-wamr/contracts/wamr/wamr_parallel.qv"
 );
+pub const BUILTIN_SQLITE_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-sqlite/contracts/sqlite/sqlite_parallel.qv"
+);
 
 /// One parsed, parameter-validated `quant #parallel` clause.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -201,6 +204,9 @@ pub enum ParallelClause {
     Lock { param: String, param_index: usize },
     /// `quant #parallel unlock #LOCK;`
     Unlock { param: String, param_index: usize },
+    /// `quant #parallel static_mutex #ID;` — returns a canonical static mutex
+    /// handle uniquely identified by compile-time constant `#ID`.
+    StaticMutex { param: String, param_index: usize },
     /// `quant #parallel guarded_by #ARG.FIELD, #LOCK_ARG.LOCK_FIELD;`
     GuardedBy {
         param: String,
@@ -508,6 +514,18 @@ impl ParallelContractTable {
     pub fn unlock_of(&self, function: &str) -> Option<usize> {
         self.functions.get(function)?.clauses.iter().find_map(|c| {
             if let ParallelClause::Unlock { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the static-mutex ID parameter index for a declared `static_mutex` allocator.
+    #[must_use]
+    pub fn static_mutex_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::StaticMutex { param_index, .. } = c {
                 Some(*param_index)
             } else {
                 None
@@ -826,6 +844,18 @@ fn parse_parallel_clause(
         let param = strip_hash_ident(arg)?;
         let idx = param_index(param)?;
         return Ok(ParallelClause::Unlock {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("static_mutex")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::StaticMutex {
             param: param.to_owned(),
             param_index: idx,
         });
@@ -1274,6 +1304,12 @@ const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
         crate_name: "quirin-parallel-provider-wamr",
         logical_path: "providers/quirin-parallel-provider-wamr/contracts/wamr/wamr_parallel.qv",
         source: BUILTIN_WAMR_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "sqlite",
+        crate_name: "quirin-parallel-provider-sqlite",
+        logical_path: "providers/quirin-parallel-provider-sqlite/contracts/sqlite/sqlite_parallel.qv",
+        source: BUILTIN_SQLITE_PARALLEL_QV,
     },
 ];
 

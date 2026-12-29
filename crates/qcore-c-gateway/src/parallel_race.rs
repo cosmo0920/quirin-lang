@@ -442,6 +442,9 @@ struct FlowState {
     file_globals: BTreeSet<String>,
     /// File-scope `pthread_mutex_t` variables in this translation unit.
     file_global_mutexes: BTreeSet<String>,
+    /// Local variables bound to a canonical static mutex handle returned by a
+    /// `quant #parallel static_mutex #ID;` allocator (joined by exact-match intersection).
+    static_mutex_aliases: BTreeMap<String, String>,
 }
 
 impl FlowState {
@@ -497,6 +500,8 @@ impl FlowState {
         self.detached_attrs
             .extend(other.detached_attrs.iter().cloned());
         self.local_vars.extend(other.local_vars.iter().cloned());
+        self.static_mutex_aliases
+            .retain(|var, canonical| other.static_mutex_aliases.get(var) == Some(canonical));
     }
 
     fn record_joined_tid(&mut self, tid: String) {
@@ -943,6 +948,14 @@ fn scan_expr_tokens(
     {
         let lhs = &tokens[eq_pos - 1].text;
         let rhs = &tokens[eq_pos + 1..];
+        // Any reassignment to `lhs` invalidates its prior static-mutex binding;
+        // if `rhs` is itself a bound local handle, propagate the canonical name.
+        state.static_mutex_aliases.remove(lhs);
+        if let Some(rhs_ident) = extract_simple_ident(rhs)
+            && let Some(canonical) = state.static_mutex_aliases.get(&rhs_ident).cloned()
+        {
+            state.static_mutex_aliases.insert(lhs.clone(), canonical);
+        }
         if let Some(rhs_ident) = extract_simple_ident(rhs)
             && rhs_ident
                 .split('.')
@@ -1008,6 +1021,7 @@ fn scan_expr_tokens(
                 || contracts.join_of(callee).is_some()
                 || contracts.lock_of(callee).is_some()
                 || contracts.unlock_of(callee).is_some()
+                || contracts.static_mutex_of(callee).is_some()
                 || contracts.channel_send_of(callee).is_some()
                 || contracts.channel_recv_of(callee).is_some()
                 || contracts.channel_create_of(callee).is_some()
@@ -1356,8 +1370,27 @@ fn scan_expr_tokens(
                 continue;
             }
 
+            if let Some(id_idx) = contracts.static_mutex_of(callee) {
+                if i >= 2
+                    && tokens[i - 1].text == "="
+                    && is_ident(&tokens[i - 2].text)
+                    && (i < 3 || !matches!(tokens[i - 3].text.as_str(), "." | ">"))
+                    && let Some(tag) = args
+                        .get(id_idx)
+                        .and_then(|a| extract_static_mutex_tag(a, &state.local_vars))
+                {
+                    state
+                        .static_mutex_aliases
+                        .insert(tokens[i - 2].text.clone(), format!("static_mutex::{tag}"));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
             if let Some(lock_idx) = contracts.lock_of(callee) {
-                if let Some(lock_field) = args.get(lock_idx).and_then(|a| extract_lock_field(a)) {
+                if let Some(lock_field) = args.get(lock_idx).and_then(|a| {
+                    resolve_lock_field(a, contracts, &state.static_mutex_aliases, &state.local_vars)
+                }) {
                     state.must_held_locks.insert(lock_field);
                 } else {
                     summary.unmodeled_reasons.insert(format!(
@@ -1369,7 +1402,9 @@ fn scan_expr_tokens(
             }
 
             if let Some(lock_idx) = contracts.unlock_of(callee) {
-                if let Some(lock_field) = args.get(lock_idx).and_then(|a| extract_lock_field(a)) {
+                if let Some(lock_field) = args.get(lock_idx).and_then(|a| {
+                    resolve_lock_field(a, contracts, &state.static_mutex_aliases, &state.local_vars)
+                }) {
                     state.must_held_locks.remove(&lock_field);
                 } else {
                     state.must_held_locks.clear();
@@ -1489,6 +1524,7 @@ fn modelled_arguments(contracts: &ParallelContractTable, callee: &str) -> Option
         .or_else(|| contracts.channel_recv_of(callee))
         .or_else(|| contracts.lock_of(callee))
         .or_else(|| contracts.unlock_of(callee))
+        .or_else(|| contracts.static_mutex_of(callee))
         .map(|handle| vec![handle])
 }
 
@@ -2688,6 +2724,67 @@ fn foreach_matched_channel_in_condition(
         return None;
     }
     Some(ch_key)
+}
+
+/// Extract a compile-time constant tag (integer literal or non-local macro/enum
+/// identifier) from a `static_mutex` allocator argument. Fail-closed: dynamic
+/// expressions or local variables return `None`.
+fn extract_static_mutex_tag(arg: &[Token], local_vars: &BTreeSet<String>) -> Option<String> {
+    let mut slice = arg;
+    while slice.len() >= 2
+        && slice.first().is_some_and(|t| t.text == "(")
+        && slice.last().is_some_and(|t| t.text == ")")
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    if slice.len() != 1 {
+        return None;
+    }
+    let tok = slice[0].text.as_str();
+    let is_int_lit = tok.chars().all(|c| c.is_ascii_digit())
+        || (tok.len() > 2
+            && (tok.starts_with("0x") || tok.starts_with("0X"))
+            && tok[2..].chars().all(|c| c.is_ascii_hexdigit()));
+    if is_int_lit {
+        return Some(tok.to_owned());
+    }
+    if is_ident(tok) && !local_vars.contains(tok) {
+        return Some(tok.to_owned());
+    }
+    None
+}
+
+/// Resolve a lock argument to its canonical lock key, normalizing local handles
+/// bound by `static_mutex` allocators as well as inline `alloc(TAG)` calls.
+fn resolve_lock_field(
+    arg: &[Token],
+    contracts: &ParallelContractTable,
+    static_mutex_aliases: &BTreeMap<String, String>,
+    local_vars: &BTreeSet<String>,
+) -> Option<String> {
+    if arg.len() >= 3
+        && is_ident(&arg[0].text)
+        && arg[1].text == "("
+        && matching(arg, 1, "(", ")") == Some(arg.len() - 1)
+        && let Some(id_idx) = contracts.static_mutex_of(&arg[0].text)
+    {
+        let call_args = split_call_args(&arg[2..arg.len() - 1]);
+        if let Some(tag) = call_args
+            .get(id_idx)
+            .and_then(|a| extract_static_mutex_tag(a, local_vars))
+        {
+            return Some(format!("static_mutex::{tag}"));
+        }
+    }
+    let field = extract_lock_field(arg)?;
+    if arg.len() == 1
+        && is_ident(&arg[0].text)
+        && let Some(canonical) = static_mutex_aliases.get(&field)
+    {
+        return Some(canonical.clone());
+    }
+    Some(field)
 }
 
 /// Extract the lock field name from `&ctx->lock`, `&ctx.lock`, `ctx->lock`,
@@ -5056,6 +5153,91 @@ void spawn_two(void *arg) {
             ParallelVerdict::Safe,
             "TLS globals and C11 mtx_lock-protected global must be Safe: {:?}",
             report.diagnostics
+        );
+    }
+
+    #[test]
+    fn static_mutex_handle_aliases_resolve_across_functions_and_stay_fail_closed() {
+        let contracts = qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let same_static_mutex_src = r#"
+static int g_shared_list = 0;
+
+static void *worker_a(void *arg) {
+    void *mtx_a;
+    mtx_a = sqlite3MutexAlloc(SQLITE_MUTEX_STATIC_MAIN);
+    sqlite3_mutex_enter(mtx_a);
+    g_shared_list = g_shared_list + 1;
+    sqlite3_mutex_leave(mtx_a);
+    return arg;
+}
+
+static void *worker_b(void *arg) {
+    void *mtx_b;
+    mtx_b = sqlite3MutexAlloc(SQLITE_MUTEX_STATIC_MAIN);
+    sqlite3_mutex_enter(mtx_b);
+    g_shared_list = g_shared_list - 1;
+    sqlite3_mutex_leave(mtx_b);
+    return arg;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker_a, arg);
+    pthread_create(&t2, 0, worker_b, arg);
+}
+"#;
+        let safe_report = analyze_c_units_parallel(
+            &[("same_static_mtx.c".into(), same_static_mutex_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "same static_mutex constant via distinct locals must be Safe: {:?}",
+            safe_report.diagnostics
+        );
+
+        let different_static_mutex_src = r#"
+static int g_shared_list = 0;
+
+static void *worker_a(void *arg) {
+    void *mtx_a;
+    mtx_a = sqlite3MutexAlloc(SQLITE_MUTEX_STATIC_MAIN);
+    sqlite3_mutex_enter(mtx_a);
+    g_shared_list = g_shared_list + 1;
+    sqlite3_mutex_leave(mtx_a);
+    return arg;
+}
+
+static void *worker_b(void *arg) {
+    void *mtx_b;
+    mtx_b = sqlite3MutexAlloc(SQLITE_MUTEX_STATIC_MEM);
+    sqlite3_mutex_enter(mtx_b);
+    g_shared_list = g_shared_list - 1;
+    sqlite3_mutex_leave(mtx_b);
+    return arg;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker_a, arg);
+    pthread_create(&t2, 0, worker_b, arg);
+}
+"#;
+        let unsafe_report = analyze_c_units_parallel(
+            &[(
+                "diff_static_mtx.c".into(),
+                different_static_mutex_src.into(),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            unsafe_report.verdict,
+            ParallelVerdict::Unsafe,
+            "distinct static_mutex constants must remain Unsafe: {:?}",
+            unsafe_report.diagnostics
         );
     }
 }

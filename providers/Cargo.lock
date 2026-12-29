@@ -457,6 +457,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-parallel-provider-sqlite"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-libc",
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
 name = "quirin-parallel-provider-wamr"
 version = "0.1.0"
 dependencies = [
