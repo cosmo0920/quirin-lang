@@ -47,7 +47,7 @@ use crate::fragment_link_facts::{FragmentCalls, LinkUnitFacts, LinkUnitText};
 use crate::fragment_link_standing::{CalleeExportStanding, CallerLinkExpectation};
 use crate::fragment_link_target::TargetContracts;
 use crate::fragment_symbol_reader::{UnitReading, read_unit};
-use crate::fragment_symbols::{AuditFacts, SymbolTable, UnitSymbols, attribute};
+use crate::fragment_symbols::{AuditFacts, Binding, Symbol, SymbolTable, UnitSymbols, attribute};
 use crate::index_extent::source_observations::{self, ObservationKind, SourceObservation};
 use crate::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyCertificateRequest,
@@ -1412,18 +1412,18 @@ fn extract_source_with_identity(
     // Single linear O(T) pass to index every defined function's token span,
     // avoiding O(F * T) rescans of large preprocessed translation units.
     let needed: BTreeSet<&str> = definitions.iter().map(String::as_str).collect();
-    let spans = index_function_spans(&tokens, &needed);
+    let indexed = index_function_spans(&tokens, &needed);
 
     let mut entries = Vec::with_capacity(definitions.len());
     let mut total_fragment_bytes = 0u64;
 
     for function in definitions {
         let Some(&(decl_start, body_start, body_end, definition_line)) =
-            spans.get(function.as_str())
+            indexed.spans.get(function.as_str())
         else {
             continue;
         };
-        let linkage = detect_linkage(&tokens[decl_start..body_start]);
+        let declared_static_in_tokens = indexed.static_declared.contains(function.as_str());
         let direct_callees = extract_all_direct_callees(&tokens[body_start..=body_end]);
         let fn_tokens = tokens[decl_start..=body_end]
             .iter()
@@ -1479,6 +1479,8 @@ fn extract_source_with_identity(
             };
             SymbolTable::from_callee_names(&function, definition_line, &direct_callees, why)
         });
+        let linkage =
+            resolve_function_linkage(&function, declared_static_in_tokens, &symbol_table);
         let fragment = FunctionFragment {
             unit_identity: unit_identity.clone(),
             function: function.clone(),
@@ -1549,26 +1551,47 @@ fn extract_source_with_identity(
     })
 }
 
+struct IndexedFunctionSpans<'a> {
+    spans: std::collections::HashMap<&'a str, (usize, usize, usize, usize)>,
+    /// Functions in `needed` that have at least one file-scope declaration or
+    /// definition with the `static` storage-class specifier (C11 6.2.2p4).
+    static_declared: BTreeSet<&'a str>,
+}
+
 /// Single-pass O(T) index of `(decl_start, body_start, body_end, definition_line)`
-/// for every function name in `needed` at file scope (brace depth 0).
+/// and file-scope `static` declarations for every function name in `needed`
+/// at file scope (brace depth 0).
 fn index_function_spans<'a>(
     tokens: &'a [Token],
     needed: &BTreeSet<&str>,
-) -> std::collections::HashMap<&'a str, (usize, usize, usize, usize)> {
+) -> IndexedFunctionSpans<'a> {
     let mut spans = std::collections::HashMap::with_capacity(needed.len());
+    let mut static_declared = BTreeSet::new();
     if needed.is_empty() {
-        return spans;
+        return IndexedFunctionSpans {
+            spans,
+            static_declared,
+        };
     }
     let mut item_start = 0usize;
+    let mut paren_depth = 0usize;
     let mut index = 0usize;
     let len = tokens.len();
     while index < len {
         match tokens[index].text.as_str() {
-            ";" => {
+            ";" if paren_depth == 0 => {
                 item_start = index + 1;
                 index += 1;
             }
-            "{" => {
+            "(" => {
+                paren_depth += 1;
+                index += 1;
+            }
+            ")" => {
+                paren_depth = paren_depth.saturating_sub(1);
+                index += 1;
+            }
+            "{" if paren_depth == 0 => {
                 if let Some(close) = matching(tokens, index, "{", "}") {
                     item_start = close + 1;
                     index = close + 1;
@@ -1576,21 +1599,28 @@ fn index_function_spans<'a>(
                     break;
                 }
             }
-            name if needed.contains(name)
+            name if paren_depth == 0
+                && needed.contains(name)
                 && tokens.get(index + 1).map(|t| t.text.as_str()) == Some("(") =>
             {
-                if let Some(paren_close) = matching(tokens, index + 1, "(", ")")
-                    && tokens.get(paren_close + 1).map(|t| t.text.as_str()) == Some("{")
-                    && let Some(body_end) = matching(tokens, paren_close + 1, "{", "}")
-                {
-                    spans.entry(name).or_insert((
-                        item_start,
-                        paren_close + 1,
-                        body_end,
-                        tokens[index].line,
-                    ));
-                    item_start = body_end + 1;
-                    index = body_end + 1;
+                if let Some(paren_close) = matching(tokens, index + 1, "(", ")") {
+                    if has_static_storage_class(&tokens[item_start..index]) {
+                        static_declared.insert(name);
+                    }
+                    if tokens.get(paren_close + 1).map(|t| t.text.as_str()) == Some("{")
+                        && let Some(body_end) = matching(tokens, paren_close + 1, "{", "}")
+                    {
+                        spans.entry(name).or_insert((
+                            item_start,
+                            paren_close + 1,
+                            body_end,
+                            tokens[index].line,
+                        ));
+                        item_start = body_end + 1;
+                        index = body_end + 1;
+                        continue;
+                    }
+                    index = paren_close + 1;
                     continue;
                 }
                 index += 1;
@@ -1600,11 +1630,46 @@ fn index_function_spans<'a>(
             }
         }
     }
-    spans
+    IndexedFunctionSpans {
+        spans,
+        static_declared,
+    }
 }
 
-fn detect_linkage(header_tokens: &[Token]) -> FunctionLinkage {
-    if header_tokens.iter().any(|t| t.text == "static") {
+/// Returns whether a file-scope declaration prefix (before the declarator name)
+/// carries the `static` storage-class specifier at parenthesis/bracket depth 0
+/// and is not inside an initializer expression.
+fn has_static_storage_class(decl_prefix: &[Token]) -> bool {
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
+    let mut saw_static = false;
+    for token in decl_prefix {
+        match token.text.as_str() {
+            "(" => paren_depth += 1,
+            ")" => paren_depth = paren_depth.saturating_sub(1),
+            "[" => bracket_depth += 1,
+            "]" => bracket_depth = bracket_depth.saturating_sub(1),
+            "=" if paren_depth == 0 && bracket_depth == 0 => return false,
+            "static" if paren_depth == 0 && bracket_depth == 0 => saw_static = true,
+            _ => {}
+        }
+    }
+    saw_static
+}
+
+/// Resolve a function's export linkage from all declarations of the unit:
+/// both the file-scope token scan and Clang's symbol table. Fail-closed: if
+/// either reading reports internal linkage, the export is `Internal`.
+fn resolve_function_linkage(
+    function: &str,
+    declared_static_in_tokens: bool,
+    symbol_table: &SymbolTable,
+) -> FunctionLinkage {
+    let internal_in_symbols = symbol_table.defined.iter().any(|defined| {
+        defined.binding == Binding::Internal
+            && matches!(&defined.symbol, Symbol::Function(name) if name == function)
+    });
+    if declared_static_in_tokens || internal_in_symbols {
         FunctionLinkage::Internal
     } else {
         FunctionLinkage::External
@@ -2297,5 +2362,195 @@ int public_api(void) { return helper(); }
         );
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prior_static_declaration_makes_export_linkage_internal() {
+        // Card LINKER-EXPORT-LINKAGE-FROM-ALL-DECLARATIONS: C11 6.2.2p4 gives
+        // internal linkage when a prior file-scope declaration says `static`,
+        // even when the definition omits `static`. Negative controls verify
+        // genuine external linkage (including C99 `[static 4]` array params).
+        let (dir, store) = temp_store("linkage-all-decls");
+        let source = r#"
+static int prior_static(void);
+int prior_static(void) { return 1; }
+
+static int prior_static_then_extern(void);
+extern int prior_static_then_extern(void);
+int prior_static_then_extern(void) { return 2; }
+
+static int direct_static(void) { return 3; }
+
+int genuine_ext(void);
+int genuine_ext(void) { return 4; }
+
+extern int explicit_ext(void);
+int explicit_ext(void) { return 5; }
+
+int bare_ext(void) { return 6; }
+
+int array_param_ext(int n, int v[static 4]) { return n + v[0]; }
+"#;
+        let contracts = ResourceContracts::default();
+        let receipt = extract_source_unit(
+            &store,
+            "src/linkage.c",
+            "src/linkage.c",
+            source,
+            CCompilerDialect::C11,
+            &contracts,
+        )
+        .expect("extract source unit");
+
+        let manifest = store
+            .read_manifest(&receipt.manifest_id)
+            .expect("read manifest");
+
+        let has_clang = crate::clang_command().is_ok();
+        let expected_internal = [
+            "prior_static",
+            "prior_static_then_extern",
+            "direct_static",
+        ];
+        let expected_external = [
+            "genuine_ext",
+            "explicit_ext",
+            "bare_ext",
+            "array_param_ext",
+        ];
+
+        for name in expected_internal {
+            let entry = manifest
+                .functions
+                .iter()
+                .find(|entry| entry.function == name)
+                .unwrap_or_else(|| panic!("missing manifest entry for {name}"));
+            assert_eq!(
+                entry.linkage,
+                FunctionLinkage::Internal,
+                "{name} must have Internal linkage in manifest"
+            );
+            let fragment = store
+                .read_function(&entry.fragment_id)
+                .expect("read fragment");
+            assert_eq!(
+                fragment.linkage,
+                FunctionLinkage::Internal,
+                "{name} must have Internal linkage in fragment"
+            );
+            let export = manifest
+                .link_exports
+                .get(name)
+                .unwrap_or_else(|| panic!("missing link_export for {name}"));
+            assert!(
+                !export.external_linkage,
+                "{name} must not have external_linkage in link_exports"
+            );
+            if has_clang {
+                let defined = manifest
+                    .unit_symbols
+                    .defined
+                    .iter()
+                    .find(|d| d.symbol == Symbol::Function(name.to_owned()))
+                    .unwrap_or_else(|| panic!("missing unit_symbols entry for {name}"));
+                assert_eq!(defined.binding, Binding::Internal);
+            }
+        }
+
+        for name in expected_external {
+            let entry = manifest
+                .functions
+                .iter()
+                .find(|entry| entry.function == name)
+                .unwrap_or_else(|| panic!("missing manifest entry for {name}"));
+            assert_eq!(
+                entry.linkage,
+                FunctionLinkage::External,
+                "{name} must have External linkage in manifest"
+            );
+            let fragment = store
+                .read_function(&entry.fragment_id)
+                .expect("read fragment");
+            assert_eq!(
+                fragment.linkage,
+                FunctionLinkage::External,
+                "{name} must have External linkage in fragment"
+            );
+            let export = manifest
+                .link_exports
+                .get(name)
+                .unwrap_or_else(|| panic!("missing link_export for {name}"));
+            assert!(
+                export.external_linkage,
+                "{name} must have external_linkage in link_exports"
+            );
+            if has_clang {
+                let defined = manifest
+                    .unit_symbols
+                    .defined
+                    .iter()
+                    .find(|d| d.symbol == Symbol::Function(name.to_owned()))
+                    .unwrap_or_else(|| panic!("missing unit_symbols entry for {name}"));
+                assert_eq!(defined.binding, Binding::External);
+            }
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_function_linkage_is_fail_closed_across_token_and_symbol_readings() {
+        use crate::fragment_symbols::{DefinedSymbol, DefinitionForm};
+
+        let table_with_binding = |name: &str, binding: Binding| SymbolTable {
+            defined: vec![DefinedSymbol {
+                symbol: Symbol::Function(name.to_owned()),
+                binding,
+                form: DefinitionForm::FunctionBody,
+                line: 1,
+                link_name: None,
+                uses: Vec::new(),
+            }],
+            undefined: Vec::new(),
+            obligations: Vec::new(),
+            open: Vec::new(),
+        };
+
+        // Either reading reporting internal linkage yields Internal (fail-closed).
+        assert_eq!(
+            resolve_function_linkage("f", false, &table_with_binding("f", Binding::Internal)),
+            FunctionLinkage::Internal
+        );
+        assert_eq!(
+            resolve_function_linkage("f", true, &table_with_binding("f", Binding::NotShown)),
+            FunctionLinkage::Internal
+        );
+        assert_eq!(
+            resolve_function_linkage("f", true, &table_with_binding("f", Binding::External)),
+            FunctionLinkage::Internal
+        );
+        // Genuine external linkage when neither reading reports internal.
+        assert_eq!(
+            resolve_function_linkage("f", false, &table_with_binding("f", Binding::External)),
+            FunctionLinkage::External
+        );
+
+        // Token-level all-declaration scan handles multi-declarator prototypes
+        // and ignores parameter names inside another function's prototype.
+        let source = r#"
+static int a(void), multi_static(void);
+int multi_static(void) { return 1; }
+static int holder(int param_fn(void));
+int param_fn(void) { return 2; }
+int array_param(int n, int v[static 4]) { return n + v[0]; }
+"#;
+        let (tokens, _) = tokenize_with_conditionals(source);
+        let needed: BTreeSet<&str> = ["multi_static", "param_fn", "array_param"]
+            .into_iter()
+            .collect();
+        let indexed = index_function_spans(&tokens, &needed);
+        assert!(indexed.static_declared.contains("multi_static"));
+        assert!(!indexed.static_declared.contains("param_fn"));
+        assert!(!indexed.static_declared.contains("array_param"));
     }
 }
