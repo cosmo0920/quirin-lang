@@ -162,7 +162,7 @@ fn null_c11_windows_only_bounds_nonnull_result_discharges_windows_not_linux() {
     }
     let qv = "module contract;
 [[quant #platform Windows]]
-extern fn win_get() -> ptr<mut, i32>
+extern fn win_get() -> ptr<mut, u8>
 contract {
     requires bounds_contract_v1;
     ensures normal nonnull_result();
@@ -172,10 +172,10 @@ contract {
         load_bounds_contract_sources(&BTreeMap::from([("win_null.qv".to_owned(), qv.to_owned())]))
             .expect("loads");
 
-    let c_src = "int *win_get(void);
+    let c_src = "unsigned char *win_get(void);
 int subject(void) {
-    int *p = win_get();
-    return *p;
+    unsigned char *p = win_get();
+    return (int) *p;
 }
 ";
     let resource = ResourceContracts::default();
