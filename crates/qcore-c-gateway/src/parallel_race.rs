@@ -465,26 +465,7 @@ fn parse_param_var_type(slice: &[&str]) -> Option<(String, String)> {
 /// Parse a simple C declaration prefix (e.g. `struct reload_ctx *reload`,
 /// `const struct flb_config *config`, `flb_ctx_t *ctx`) into `(var_name, type_key)`.
 fn parse_decl_var_type(slice: &[&str]) -> Option<(String, String)> {
-    if slice.first().is_some_and(|&s| s == "return") || slice.contains(&"(") {
-        return None;
-    }
-    let name = last_ident(slice)?;
-    let name_pos = slice.iter().rposition(|&s| s == name)?;
-    let prefix = &slice[..name_pos];
-    if let Some(struct_pos) = prefix.iter().position(|&s| matches!(s, "struct" | "union"))
-        && let Some(&tag) = prefix.get(struct_pos + 1)
-        && is_ident(tag)
-    {
-        return Some((name.to_owned(), format!("{} {tag}", prefix[struct_pos])));
-    }
-    // Typedef pointer declaration: e.g. `flb_ctx_t *ctx` (must carry `*` so we
-    // don't confuse plain `int x` or assignments with typedef structs).
-    if prefix.contains(&"*")
-        && let Some(&ty) = prefix.iter().find(|&&s| is_ident(s))
-    {
-        return Some((name.to_owned(), ty.to_owned()));
-    }
-    None
+    crate::composable_syntax::parse_c_declarator_type_and_ident(slice)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -2649,24 +2630,18 @@ fn is_write_context(tokens: &[Token], start: usize, after: usize) -> bool {
 }
 
 fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
-    let mut args = Vec::new();
-    let mut start = 0usize;
-    let mut depth = 0usize;
-    for (i, tok) in tokens.iter().enumerate() {
-        match tok.text.as_str() {
-            "(" => depth += 1,
-            ")" => depth = depth.saturating_sub(1),
-            "," if depth == 0 => {
-                args.push(&tokens[start..i]);
-                start = i + 1;
-            }
-            _ => {}
-        }
+    match crate::composable_syntax::split_balanced_ranges(
+        tokens,
+        |tok| tok.text.as_str(),
+        crate::composable_syntax::SyntaxBudget::default(),
+    ) {
+        Ok(ranges) => ranges
+            .into_iter()
+            .filter(|(start, end)| start < end)
+            .map(|(start, end)| &tokens[start..end])
+            .collect(),
+        Err(_) => Vec::new(),
     }
-    if start < tokens.len() {
-        args.push(&tokens[start..]);
-    }
-    args
 }
 
 /// Extract the primary identifier from an argument expression, stripping
@@ -2929,54 +2904,21 @@ fn is_local_decl_prefix(slice: &[&str]) -> bool {
     if slice.len() < 2 {
         return false;
     }
-    if matches!(
-        slice[0],
-        "int"
-            | "long"
-            | "short"
-            | "char"
-            | "unsigned"
-            | "signed"
-            | "float"
-            | "double"
-            | "bool"
-            | "_Bool"
-            | "const"
-            | "static"
-            | "volatile"
-            | "struct"
-            | "union"
-            | "enum"
-            | "void"
-            | "size_t"
-            | "ssize_t"
-            | "uint8_t"
-            | "uint16_t"
-            | "uint32_t"
-            | "uint64_t"
-            | "int8_t"
-            | "int16_t"
-            | "int32_t"
-            | "int64_t"
-            | "pthread_t"
-            | "pthread_mutex_t"
-            | "pthread_attr_t"
-    ) {
+    if crate::composable_syntax::is_c_builtin_type_keyword(slice[0])
+        || matches!(
+            slice[0],
+            "static" | "pthread_t" | "pthread_mutex_t" | "pthread_attr_t"
+        )
+    {
         return true;
     }
     // Typedef-named automatic local declaration: `<typedef_name> [*...] <var_name>`
     // (e.g. `flb_sds_t name = NULL;`, `msgpack_object o;`), excluding control
     // keywords (`return`, `goto`, `case`, `else`, `sizeof`) and call/member
-    // expressions.
-    is_ident(slice[0])
-        && !C_KEYWORDS.contains(&slice[0])
-        && !slice.contains(&"(")
-        && slice[1..]
-            .iter()
-            .all(|&t| t == "*" || (is_ident(t) && !C_KEYWORDS.contains(&t)))
-        && slice
-            .last()
-            .is_some_and(|&t| is_ident(t) && !C_KEYWORDS.contains(&t))
+    // expressions via `composable_syntax::parse_c_declarator_ident`.
+    !C_KEYWORDS.contains(&slice[0])
+        && crate::composable_syntax::parse_c_declarator_ident(slice)
+            .is_some_and(|ident| !C_KEYWORDS.contains(&ident.as_str()))
 }
 
 /// Scan top-level (file-scope) variable declarations in a C translation unit,

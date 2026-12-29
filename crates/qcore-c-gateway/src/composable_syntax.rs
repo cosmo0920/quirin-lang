@@ -324,20 +324,22 @@ fn strip_outer_parens_at<'a>(
     Ok(texts)
 }
 
-/// Split a token slice on top-level commas `,`, respecting nested `()`, `[]`,
-/// `{}` up to `budget.max_depth`.
-pub fn split_balanced_args<'a>(
-    texts: &'a [&'a str],
+/// Generic depth-bounded splitter over any token slice, returning `(start, end)`
+/// index ranges for each top-level comma-separated argument while respecting
+/// nested `()`, `[]`, `{}` delimiters up to `budget.max_depth`.
+pub fn split_balanced_ranges<T>(
+    tokens: &[T],
+    text_of: impl Fn(&T) -> &str,
     budget: SyntaxBudget,
-) -> Result<Vec<&'a [&'a str]>, SyntaxRefusal> {
-    if texts.is_empty() {
+) -> Result<Vec<(usize, usize)>, SyntaxRefusal> {
+    if tokens.is_empty() {
         return Ok(Vec::new());
     }
-    let mut args = Vec::new();
+    let mut ranges = Vec::new();
     let mut depth = 0usize;
     let mut start = 0usize;
-    for (idx, tok) in texts.iter().enumerate() {
-        match *tok {
+    for (idx, tok) in tokens.iter().enumerate() {
+        match text_of(tok) {
             "(" | "[" | "{" => {
                 depth = budget.descend(depth)?;
             }
@@ -347,7 +349,7 @@ pub fn split_balanced_args<'a>(
                     .ok_or(SyntaxRefusal::UnbalancedDelimiters)?;
             }
             "," if depth == 0 => {
-                args.push(&texts[start..idx]);
+                ranges.push((start, idx));
                 start = idx + 1;
             }
             _ => {}
@@ -356,8 +358,21 @@ pub fn split_balanced_args<'a>(
     if depth != 0 {
         return Err(SyntaxRefusal::UnbalancedDelimiters);
     }
-    args.push(&texts[start..]);
-    Ok(args)
+    ranges.push((start, tokens.len()));
+    Ok(ranges)
+}
+
+/// Split a token slice on top-level commas `,`, respecting nested `()`, `[]`,
+/// `{}` up to `budget.max_depth`.
+pub fn split_balanced_args<'a>(
+    texts: &'a [&'a str],
+    budget: SyntaxBudget,
+) -> Result<Vec<&'a [&'a str]>, SyntaxRefusal> {
+    let ranges = split_balanced_ranges(texts, |tok| *tok, budget)?;
+    Ok(ranges
+        .into_iter()
+        .map(|(start, end)| &texts[start..end])
+        .collect())
 }
 
 /// Normalized member-access chain extracted from a C expression (e.g.
@@ -439,13 +454,38 @@ fn parse_member_chain_at(
     Ok(Some(chain))
 }
 
+/// Extract `(var_name, struct_or_typedef_type)` from a C declaration prefix
+/// (e.g. `struct flb_ctx *ctx` → `Some(("ctx", "struct flb_ctx"))`,
+/// `flb_ctx_t *ctx` → `Some(("ctx", "flb_ctx_t"))`), rejecting control keywords
+/// and call expressions via [`parse_c_declarator_ident`].
+#[must_use]
+pub fn parse_c_declarator_type_and_ident(prefix: &[&str]) -> Option<(String, String)> {
+    let name = parse_c_declarator_ident(prefix)?;
+    let name_pos = prefix.iter().rposition(|&s| s == name)?;
+    let lead = &prefix[..name_pos];
+    if let Some(struct_pos) = lead.iter().position(|&s| matches!(s, "struct" | "union"))
+        && let Some(&tag) = lead.get(struct_pos + 1)
+        && is_c_ident(tag)
+    {
+        return Some((name, format!("{} {tag}", lead[struct_pos])));
+    }
+    if lead.contains(&"*")
+        && let Some(&ty) = lead
+            .iter()
+            .find(|&&s| is_c_ident(s) && !is_c_builtin_type_keyword(s) && s != "static")
+    {
+        return Some((name, ty.to_owned()));
+    }
+    None
+}
+
 /// Extract the declared variable identifier from a C declaration prefix before
 /// `=` or `;` (e.g. `static const struct s *p` → `Some("p")`,
 /// `flb_sds_t name` → `Some("name")`), rejecting control-flow statements
 /// (`return x`, `goto label`) and call expressions (`foo(x)`).
 #[must_use]
 pub fn parse_c_declarator_ident(prefix: &[&str]) -> Option<String> {
-    if prefix.len() < 2 {
+    if prefix.len() < 2 || !is_c_ident(prefix[0]) {
         return None;
     }
     if matches!(

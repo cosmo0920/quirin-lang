@@ -339,6 +339,9 @@ contract {
 //   and `flb_input_chunk_append_raw` hands threaded-input data through a ring
 //   buffer to the single main engine thread before calling `flb_filter_do`
 //   (`src/flb_input_chunk.c:3351`, `:3735`).
+// - Note: `ins.callback` is intentionally NOT marked `immutable_member`:
+//   `flb_http_client_debug_setup` mutates it via `flb_callback_set` from
+//   flush workers (CR-1).
 extern fn __flb_plugin_descriptors() -> unit
 contract {
     requires parallel_contract_v1;
@@ -351,6 +354,12 @@ contract {
         immutable_member ins.log_suppress_interval;
         immutable_member ins.p;
         immutable_member p.name;
+        immutable_member ins.tag;
+        immutable_member ins.http_server_config;
+        immutable_member http_server_config.buffer_max_size;
+        immutable_member u.tcp_host;
+        immutable_member u.tcp_port;
+        immutable_member th.id;
         parallel_initialized stream.user_data by flb_http_server_client_connection_initialize;
     };
 };
@@ -366,6 +375,29 @@ extern fn flb_stream_get_flag_status(stream: ptr<const, u8>, flag: i32) -> i32
 contract {
     requires parallel_contract_v1;
     quant #parallel read_only #stream;
+};
+
+extern fn flb_stream_is_thread_safe(stream: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #stream;
+};
+
+extern fn flb_sds_create(str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #str;
+};
+
+extern fn flb_time_from_msgpack_object(
+    tm: ptr<mut, u8>,
+    obj: ptr<mut, u8>,
+    tf: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #obj;
+    quant #parallel read_only #tf;
 };
 
 // Monkey TLS server lifecycle (`lib/monkey/tls/tls_openssl.c`):

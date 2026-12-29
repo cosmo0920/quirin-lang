@@ -1231,24 +1231,18 @@ fn eval_sizeof_const(
 
 /// Split a parenthesized argument list into top-level comma-separated slices.
 fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
-    let mut args = Vec::new();
-    let mut start = 0usize;
-    let mut depth = 0usize;
-    for (i, tok) in tokens.iter().enumerate() {
-        match tok.text.as_str() {
-            "(" | "[" | "{" => depth += 1,
-            ")" | "]" | "}" => depth = depth.saturating_sub(1),
-            "," if depth == 0 => {
-                args.push(&tokens[start..i]);
-                start = i + 1;
-            }
-            _ => {}
-        }
+    match crate::composable_syntax::split_balanced_ranges(
+        tokens,
+        |tok| tok.text.as_str(),
+        crate::composable_syntax::SyntaxBudget::default(),
+    ) {
+        Ok(ranges) => ranges
+            .into_iter()
+            .filter(|(start, end)| start < end)
+            .map(|(start, end)| &tokens[start..end])
+            .collect(),
+        Err(_) => Vec::new(),
     }
-    if start < tokens.len() {
-        args.push(&tokens[start..]);
-    }
-    args
 }
 
 /// Extract a canonical key for a variable, member-access chain (`x`, `a.b.c`,
