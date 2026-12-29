@@ -215,4 +215,17 @@ theorem top_of_loop_reset_clears_loop_carried_uaf (assignedOnAllPaths : Bool) :
     loopCarriedDerefVerdict true assignedOnAllPaths = .safe := by
   cases assignedOnAllPaths <;> decide
 
+/-! ## Unchecked `snprintf` / `vsnprintf` truncation (C11 §7.21.6.5) -/
+
+/-- Checking only `ret == -1` leaves `ret >= buf_size` live; storing `ret`
+into a buffer length field without proving `ret < buf_size` is `Unsafe`. -/
+def snprintfLengthStoreVerdict (checkedLtCap : Bool) : Verdict :=
+  if checkedLtCap then .safe else .«unsafe»
+
+theorem error_only_snprintf_check_is_unsafe :
+    snprintfLengthStoreVerdict false = .«unsafe» := by decide
+
+theorem truncation_guarded_snprintf_store_is_safe :
+    snprintfLengthStoreVerdict true = .safe := by decide
+
 end QCore.SourceReviewObservations

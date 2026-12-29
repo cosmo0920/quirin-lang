@@ -27,6 +27,7 @@ pub enum ObservationKind {
     ReleaseAfterEscape,
     UncheckedZeroIndexDeref,
     LoopCarriedDanglingPointer,
+    UncheckedSnprintfTruncation,
     SourceReviewUnavailable,
 }
 
@@ -1124,6 +1125,13 @@ struct UncheckedZeroIndex {
     container_expr: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SnprintfResult {
+    var_name: String,
+    cap_const: Option<i128>,
+    cap_var: Option<String>,
+}
+
 #[derive(Default, Clone)]
 struct State {
     missing: BTreeMap<String, String>,
@@ -1185,6 +1193,9 @@ struct State {
     /// Pointer locals holding a stale pointer derived from a loop-refilled
     /// local object (`var_id -> (var_name, source_name)`).
     stale_loop_ptrs: BTreeMap<String, (String, String)>,
+    /// Automatic locals holding an `snprintf`/`vsnprintf` return value whose
+    /// truncation bound (`ret < cap`) has not been verified on the current path.
+    snprintf_unbounded_ret: BTreeMap<String, SnprintfResult>,
     /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
     /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
     pending_in_bounds: BTreeMap<String, String>,
@@ -1483,6 +1494,9 @@ impl State {
                 .retain(|path| other.nonzero_member_paths.contains(path));
             for (id, info) in other.stale_loop_ptrs {
                 self.stale_loop_ptrs.entry(id).or_insert(info);
+            }
+            for (id, info) in other.snprintf_unbounded_ret {
+                self.snprintf_unbounded_ret.entry(id).or_insert(info);
             }
         }
     }
@@ -2597,6 +2611,7 @@ impl Review<'_> {
                     self.record_fresh_owned_ptr(id, status_operand(child), state);
                     if let Some(var_name) = node["name"].as_str() {
                         self.record_owned_handle(id, var_name, operand(child), state);
+                        self.record_snprintf_result(id, var_name, operand(child), state);
                     }
                     let key = GuardKey {
                         base_id: id.to_owned(),
@@ -2633,7 +2648,9 @@ impl Review<'_> {
                     state.escaped_owned.remove(id);
                     state.unchecked_zero_index_ptrs.remove(id);
                     state.stale_loop_ptrs.remove(id);
+                    state.snprintf_unbounded_ret.remove(id);
                     self.record_unchecked_zero_index(id, var_name, right, state);
+                    self.record_snprintf_result(id, var_name, operand(right), state);
                     if !self.witnesses.contains(id) {
                         if self.local_types.contains_key(id) {
                             state.invalidate_pointer_guards_except_formals(&self.formal_params);
@@ -2682,6 +2699,7 @@ impl Review<'_> {
                     }
                     self.record_pending_const_outs(left, right, state);
                     self.record_member_escape(lhs_stripped, right, state);
+                    self.check_snprintf_truncation_store(lhs_stripped, right, state);
                 }
                 self.store_event(left, state);
                 if let Some((offset, name)) = self.fixed_array_write(lhs_stripped) {
@@ -3482,6 +3500,7 @@ impl Review<'_> {
                         state.invalidate_guard_base(id);
                         state.owned_handles.remove(id);
                         state.escaped_owned.remove(id);
+                        state.snprintf_unbounded_ret.remove(id);
                         if self.unsigned_locals.contains(id) {
                             state
                                 .refinements
@@ -3900,6 +3919,94 @@ impl Review<'_> {
                 active_strict_lt: state.strict_lt.clone(),
             },
         );
+    }
+
+    /// Record when a local receives the return value of `snprintf`/`vsnprintf`
+    /// so subsequent stores into length/offset fields without verifying
+    /// `ret < cap` (C11 §7.21.6.5 truncation semantics) are flagged.
+    fn record_snprintf_result(&self, var_id: &str, var_name: &str, rhs: &Value, state: &mut State) {
+        if kind(rhs) != "CallExpr" {
+            return;
+        }
+        let Some(name) = callee_name(rhs) else {
+            return;
+        };
+        if !matches!(name.as_str(), "snprintf" | "vsnprintf") {
+            return;
+        }
+        let args = crate::typed_c_ast::children(rhs).get(1..).unwrap_or(&[]);
+        let Some(cap_arg) = args.get(1) else {
+            return;
+        };
+        let cap_const = self
+            .eval_refinement_bound(cap_arg)
+            .or_else(|| signed_int_literal(cap_arg).map(i128::from));
+        let cap_var = decl_ref(operand(cap_arg)).map(|(id, _, _)| id.to_owned());
+        if cap_const.is_some() || cap_var.is_some() {
+            state.snprintf_unbounded_ret.insert(
+                var_id.to_owned(),
+                SnprintfResult {
+                    var_name: var_name.to_owned(),
+                    cap_const,
+                    cap_var,
+                },
+            );
+        }
+    }
+
+    /// Flag storing an unchecked `snprintf`/`vsnprintf` return value into a
+    /// struct length/offset member (`c->header_len = ret`) when `ret < cap`
+    /// has not been proved on the current path.
+    fn check_snprintf_truncation_store(&mut self, lhs: &Value, right: &Value, state: &State) {
+        if kind(lhs) != "MemberExpr" {
+            return;
+        }
+        let Some(field) = lhs["name"].as_str() else {
+            return;
+        };
+        let is_len_field = field.contains("len")
+            || field.contains("offset")
+            || field.contains("pos")
+            || field.contains("used")
+            || field.contains("written");
+        if !is_len_field {
+            return;
+        }
+        let Some((var_id, _, _)) = decl_ref(operand(right)) else {
+            return;
+        };
+        let Some(info) = state.snprintf_unbounded_ret.get(var_id) else {
+            return;
+        };
+        let bounded_by_const = info.cap_const.is_some_and(|cap| {
+            state
+                .refinements
+                .get(var_id)
+                .and_then(|r| r.hi)
+                .is_some_and(|hi| hi < cap)
+        });
+        let bounded_by_var = info.cap_var.as_ref().is_some_and(|cap_v| {
+            state
+                .strict_lt
+                .contains(&(var_id.to_owned(), cap_v.clone()))
+        });
+        if bounded_by_const || bounded_by_var {
+            return;
+        }
+        if let Some(offset) = offset_of(lhs) {
+            let cap_desc = info
+                .cap_const
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "buffer capacity".to_owned());
+            self.unsafe_observations.insert((
+                offset,
+                ObservationKind::UncheckedSnprintfTruncation,
+                format!(
+                    "store of unchecked snprintf/vsnprintf return `{}` into `->{field}` without verifying `< {cap_desc}`",
+                    info.var_name
+                ),
+            ));
+        }
     }
 
     /// Record when a pointer local is assigned `&(base->...ptr[0].member)`
@@ -6435,6 +6542,24 @@ impl Review<'_> {
                     if let Some(lhs_ref) = self.index_refinement(left, state) {
                         let op = flip_relation(op);
                         self.narrow_refinement_range(right, op, &lhs_ref, truth, state);
+                    }
+                    // Discharge `snprintf_unbounded_ret` once `ret < cap` holds
+                    // on this edge (via narrowed upper bound or `strict_lt`).
+                    if !state.snprintf_unbounded_ret.is_empty() {
+                        let refs = &state.refinements;
+                        let lt = &state.strict_lt;
+                        state.snprintf_unbounded_ret.retain(|var_id, info| {
+                            let bounded_const = info.cap_const.is_some_and(|cap| {
+                                refs.get(var_id)
+                                    .and_then(|r| r.hi)
+                                    .is_some_and(|hi| hi < cap)
+                            });
+                            let bounded_var = info
+                                .cap_var
+                                .as_ref()
+                                .is_some_and(|cap_v| lt.contains(&(var_id.clone(), cap_v.clone())));
+                            !(bounded_const || bounded_var)
+                        });
                     }
                 }
                 if let Some(constant) =
@@ -12852,5 +12977,68 @@ void patched_both(struct dec *d, int use_key) {
             "patched_both must clear both defects, got {:?}",
             obs.get("patched_both")
         );
+    }
+
+    #[test]
+    fn unchecked_snprintf_truncation_flags_only_missing_capacity_guard() {
+        let source = r#"
+struct client { char *buf; __SIZE_TYPE__ size; __SIZE_TYPE__ header_len; };
+int snprintf(char *s, __SIZE_TYPE__ n, const char *fmt, ...);
+
+int unpatched(struct client *c, const char *uri, int mode) {
+    int ret;
+    if (mode) {
+        ret = snprintf(c->buf, 2048, "GET %s HTTP/1.1\r\n", uri);
+    } else {
+        ret = snprintf(c->buf, 2048, "POST %s HTTP/1.1\r\n", uri);
+    }
+    if (ret == -1) {
+        return -1;
+    }
+    c->header_len = ret;
+    return 0;
+}
+
+int patched_reject(struct client *c, const char *uri) {
+    int ret = snprintf(c->buf, 2048, "GET %s HTTP/1.1\r\n", uri);
+    if (ret < 0 || ret >= 2048) {
+        return -1;
+    }
+    c->header_len = ret;
+    return 0;
+}
+
+int patched_clamp(struct client *c, const char *uri) {
+    int ret = snprintf(c->buf, 2048, "GET %s HTTP/1.1\r\n", uri);
+    if (ret < 0) {
+        return -1;
+    }
+    if (ret >= 2048) {
+        ret = 2047;
+    }
+    c->header_len = ret;
+    return 0;
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        let unpatched_rows = obs.get("unpatched").expect("unpatched must report Unsafe");
+        assert!(
+            unpatched_rows.iter().any(|r| {
+                r.status == qcore_schemas::verdict::Verdict::Unsafe
+                    && r.kind == ObservationKind::UncheckedSnprintfTruncation
+            }),
+            "expected Unsafe UncheckedSnprintfTruncation, got {unpatched_rows:?}"
+        );
+        for ok_fn in ["patched_reject", "patched_clamp"] {
+            let has_trunc = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UncheckedSnprintfTruncation)
+            });
+            assert!(
+                !has_trunc,
+                "{ok_fn} must clear UncheckedSnprintfTruncation, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
     }
 }
