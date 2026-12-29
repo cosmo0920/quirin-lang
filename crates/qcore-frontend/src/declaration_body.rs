@@ -275,6 +275,8 @@ pub(crate) const EXTERN_TAIL: &[Want] = &[Want::Clauses {
     effects: true,
     contract: true,
 }];
+/// One type expression, read to its end (follow-up `SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD`).
+pub(crate) const TYPE: &[Want] = &[Want::Type];
 pub(crate) const PARAMETERS: &[Want] = &[Want::One(Item::LeftParen), Want::Parameters];
 /// After the word `if`.
 pub(crate) const CONDITION: &[Want] = &[Want::One(Item::LeftParen)];
@@ -570,11 +572,29 @@ fn refusal(want: Want, found: Item) -> String {
     format!("expected {expected}")
 }
 
+impl Want {
+    /// Whether this part may be absent at the end of a bounded slice.
+    fn is_optional(self) -> bool {
+        matches!(
+            self,
+            Self::Arguments
+                | Self::ValueEnd
+                | Self::Payload
+                | Self::Usage
+                | Self::Noexcept
+                | Self::Place
+                | Self::Path
+                | Self::ScopeClause
+                | Self::ScopeWords
+        )
+    }
+}
+
 /// Reads one form whose items start at `cursor`; the index after its last item,
 /// or the index where it stops and what was expected there.
 ///
 /// `item` classifies the item at an index, given what is wanted, and says where
-/// the next one starts; it is `None` at the end of the file.
+/// the next one starts; it is `None` at the end of the file or bounded slice.
 pub(crate) fn read<E>(
     form: &[Want],
     mut cursor: usize,
@@ -584,6 +604,9 @@ pub(crate) fn read<E>(
     let mut wanted = form.iter().rev().copied().collect::<Vec<_>>();
     while let Some(want) = wanted.pop() {
         let Some((found, next)) = item(cursor, want)? else {
+            if want.is_optional() {
+                continue;
+            }
             return Err(refuse(cursor, "the declaration is not finished".to_owned()));
         };
         match step(want, found) {

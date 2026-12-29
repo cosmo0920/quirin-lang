@@ -1659,15 +1659,16 @@ impl<'a> SourceParser<'a> {
         if !self.symbol(arrow, Symbol::Arrow) {
             return Err(self.error(arrow, "function requires `->` return type"));
         }
-        let after = match self.semicolon(start) {
-            Ok(semicolon) => self.result_type_extent(start, semicolon)?.1,
+        let (type_start, after) = match self.semicolon(start) {
+            Ok(semicolon) => self.result_type_extent(start, semicolon)?,
             // With no `;` left in the file only a clause says where the result
             // type ends; without one the declaration itself is unfinished.
             Err(unfinished) => match self.result_type_extent(start, self.tokens.len()) {
-                Ok((_, after)) if after < self.tokens.len() => after,
+                Ok((type_start, after)) if after < self.tokens.len() => (type_start, after),
                 _ => return Err(unfinished),
             },
         };
+        self.validate_type_range(type_start, after)?;
         self.form(declaration_body::EXTERN_TAIL, after)
     }
 
@@ -2734,6 +2735,32 @@ impl<'a> SourceParser<'a> {
         Ok(Some((Item::of(&token.kind), index + 1)))
     }
 
+    /// Validates that `tokens[start..end]` is one well-formed type expression
+    /// with no trailing tokens, refusing any malformed or trailing token at
+    /// its own span (`SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD`).
+    fn validate_type_range(&self, start: usize, end: usize) -> Result<(), SourceParseError> {
+        let after = declaration_body::read(
+            declaration_body::TYPE,
+            start,
+            |index, _| {
+                if index >= end {
+                    return Ok(None);
+                }
+                if let Some(quant_end) = crate::quant_index::quant_type_end(&self.tokens, index)?
+                    && quant_end <= end
+                {
+                    return Ok(Some((Item::Quant, quant_end)));
+                }
+                Ok(Some((Item::of(&self.tokens[index].kind), index + 1)))
+            },
+            |index, message| self.error(index, message),
+        )?;
+        if after < end {
+            return Err(self.error(after, "unexpected token in type"));
+        }
+        Ok(())
+    }
+
     /// The `(` of the parameter list of the function declared at `start`.
     fn parameter_list(&self, start: usize) -> Result<usize, SourceParseError> {
         let words = if self.word(start, "unsafe") {
@@ -2955,6 +2982,7 @@ impl<'a> SourceParser<'a> {
         if type_start >= type_end {
             return Err(self.error(type_start, "parameter type cannot be empty"));
         }
+        self.validate_type_range(type_start, type_end)?;
         let type_span = self.range_span(type_start, type_end);
         let mut suffix = type_end;
         if self.word(suffix, "as") {

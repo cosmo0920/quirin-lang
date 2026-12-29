@@ -312,3 +312,73 @@ fn an_unfinished_form_and_a_missing_member_are_named() {
         assert_eq!((error.span.start, error.message.as_str()), (at, message));
     }
 }
+
+/// Follow-up `SOURCE-CONTRACT-SIGNATURE-TYPES-UNREAD` (row R07): malformed,
+/// trailing, or unknown tokens inside a contract signature's parameter or
+/// result types are refused at their exact span by both the parser and the
+/// compiler driver.
+#[test]
+fn contract_signature_malformed_and_trailing_types_are_refused_at_exact_span() {
+    for marked in [
+        "module contract; extern fn f(p: §7 7) -> unit;",
+        "module contract; extern fn f(p: ptr<7 §const, u8>) -> unit;",
+        "module contract; extern fn f() -> §7 unit;",
+        "module contract; extern fn f() -> unit §7;",
+        "module contract; extern fn f(p: i32 §7) -> unit;",
+        "module contract; extern fn f(p: ptr<mut, u8> §7) -> unit;",
+        "module contract; extern fn f(p: ptr<mut, u8> §7 use one) -> unit;",
+        "module contract; extern fn f(p: ptr<mut, u8> §7 as idx n) -> unit;",
+        "module contract; extern fn f(p: own<§,>) -> unit;",
+        "module contract; extern fn f(p: own<i32§) -> unit;",
+        "module contract; extern fn f(p: own<i32>§>) -> unit;",
+        "module contract; extern fn f() -> own<7 §7>;",
+        "module contract; extern fn f() -> unit §7 contract { requires true; };",
+        "module contract; extern fn f() -> unit §7 effects { io };",
+        "module contract; extern fn f(cb: fn(i32 §i32) -> i32) -> unit;",
+        "module contract; extern fn f(p: (i32, §)) -> unit;",
+        "module contract; extern fn f(p: ptr<const, u8>§::x) -> unit;",
+    ] {
+        let at = marked.find(MARK).unwrap();
+        let source = marked.replace(MARK, "");
+        let error = parse_source_program(&source).expect_err(&source);
+        assert_eq!(error.span.start, at, "{source}: {}", error.message);
+        let driver_err = compile_files(
+            &[SourceFile::new("contract.qv", &source)],
+            &CompileOptions::default(),
+        )
+        .expect_err(&source);
+        assert_eq!(
+            (
+                driver_err[0].code.to_string(),
+                driver_err[0].location.column - 1
+            ),
+            ("Q000".to_owned(), at),
+            "{source}"
+        );
+    }
+}
+
+/// Valid contract signature types remain admitted by both `parse_source_program`
+/// and `compile_files`.
+#[test]
+fn contract_signature_valid_types_are_admitted() {
+    for source in [
+        "module contract; extern fn f(p: i32, q: u8, n: usize, x: f64, b: bool) -> unit;",
+        "module contract; extern fn f(p: ptr<mut, u8>, q: ptr<const, u8>) -> ptr<mut, ptr<mut, u8>>;",
+        "module contract; extern fn f(p: own<Buffer>, b: borrow<'scope, const, File>) -> result<i32, { E }>;",
+        "module contract; extern fn f(a: array<u8, 16>, s: &[u8], r: *u8, t: (i32, u64)) -> [u8];",
+        "module contract; extern fn f(cb: fn(i32, ptr<mut, u8>) -> i32) -> fn() -> unit;",
+        "module contract; extern fn f() -> !;",
+        "module contract; extern fn f(n: usize as idx k use one) -> unit;",
+        "module contract; extern fn f(credit: quant<n where n := 5> use one) -> quant<credit, { slots = 1 }>;",
+        "module contract; extern fn f(p: ptr<mut, u8>) -> ptr<mut, u8> effects { io } contract { requires true; };",
+        "module contract; unsafe extern fn f(p: ptr<mut, u8>) -> unit;",
+    ] {
+        parse_source_program(source).unwrap_or_else(|err| panic!("{source}: {err}"));
+        compile_files(
+            &[SourceFile::new("contract.qv", source)],
+            &CompileOptions::default(),
+        )
+        .unwrap_or_else(|errs| panic!("{source}: {errs:?}"));
+    }
+}
