@@ -103,7 +103,7 @@ type Place = (String, String);
 
 /// What a returned value may be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Value {
+pub(super) enum Value {
     Is(i64),
     NotZero,
     Any,
@@ -446,7 +446,7 @@ struct Reader<'a> {
 }
 
 /// The integer a constant expression is, where it is a plain one.
-fn constant(words: &[&str]) -> Option<i64> {
+pub(super) fn constant(words: &[&str]) -> Option<i64> {
     match words {
         ["NULL"] => Some(0),
         ["-", number] => number.parse::<i64>().ok().map(|value| -value),
@@ -456,7 +456,7 @@ fn constant(words: &[&str]) -> Option<i64> {
 }
 
 /// Whether `value op bound` may have the truth `taken`.
-fn admits(value: Value, (op, bound): (&str, i64), taken: bool) -> bool {
+pub(super) fn admits(value: Value, (op, bound): (&str, i64), taken: bool) -> bool {
     let test = |value: i64| match op {
         "==" => value == bound,
         "!=" => value != bound,
@@ -478,7 +478,7 @@ fn admits(value: Value, (op, bound): (&str, i64), taken: bool) -> bool {
 }
 
 /// The operators of an expression outside every parenthesis.
-fn top_level(tokens: &[Token], (start, end): (usize, usize)) -> Vec<(usize, &str)> {
+pub(super) fn top_level(tokens: &[Token], (start, end): (usize, usize)) -> Vec<(usize, &str)> {
     let mut depth = 0usize;
     let mut found = Vec::new();
     for index in start..end {
@@ -537,7 +537,7 @@ fn layout(scans: &[FileScan], tag: &str) -> Option<Vec<String>> {
 
 /// The fields of the object declared at `name` that a static initialiser
 /// makes condvars of.
-fn initialised(
+pub(super) fn initialised(
     scans: &[FileScan],
     scan: &FileScan,
     name: usize,
@@ -775,7 +775,7 @@ fn returned_pointer(tokens: &[Token], definition: &Definition) -> Option<String>
         .then(|| tag_of(&words).unwrap_or_default())
 }
 
-fn tag_of(words: &[&str]) -> Option<String> {
+pub(super) fn tag_of(words: &[&str]) -> Option<String> {
     words
         .windows(2)
         .find(|pair| pair[0] == "struct")
@@ -1227,7 +1227,7 @@ fn file_variables(scan: &FileScan) -> Vec<String> {
 /// The objects of a `struct` type a file declares outside every function, by
 /// the token of the name, with the tag. A declaration that starts no storage
 /// (`extern`) is left out.
-fn file_objects(scan: &FileScan) -> Vec<(usize, String)> {
+pub(super) fn file_objects(scan: &FileScan) -> Vec<(usize, String)> {
     let tokens = scan.tokens.as_slice();
     let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
     let mut found = Vec::new();

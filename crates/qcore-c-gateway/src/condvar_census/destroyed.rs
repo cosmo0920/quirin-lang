@@ -72,7 +72,7 @@ use crate::thread_entry_census::{CensusReading, ReadHop};
 
 /// The condvars a destroy may be of.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Object {
+pub(super) enum Object {
     /// `TAG.FIELD`.
     Key(String),
     /// A field of that name of a struct that is not read.
@@ -85,7 +85,7 @@ enum Object {
 }
 
 impl Object {
-    fn may_be(&self, other: &Self) -> bool {
+    pub(super) fn may_be(&self, other: &Self) -> bool {
         let split = |object: &Self| match object {
             Self::Key(key) => {
                 let (tag, field) = key.split_once('.').unwrap_or((key, ""));
@@ -256,7 +256,11 @@ impl Frame {
 
     /// The object an expression points at: `P`, or `& O`, behind casts and
     /// parentheses; with whether it is `& O`.
-    fn pointed(&self, tokens: &[Token], range: (usize, usize)) -> Option<(String, bool)> {
+    pub(super) fn pointed(
+        &self,
+        tokens: &[Token],
+        range: (usize, usize),
+    ) -> Option<(String, bool)> {
         match texts(tokens, uncast(tokens, range)).as_slice() {
             [name] if self.pointers.contains(*name) => Some(((*name).to_owned(), false)),
             ["&", name] if self.objects.contains_key(*name) => Some(((*name).to_owned(), true)),
@@ -267,7 +271,7 @@ impl Frame {
     /// The condvar an argument points at, the name of the object it lies in,
     /// and whether that is the only one of its key there; `None` for a condvar
     /// that is no field.
-    fn condvar(
+    pub(super) fn condvar(
         &self,
         tokens: &[Token],
         range: (usize, usize),

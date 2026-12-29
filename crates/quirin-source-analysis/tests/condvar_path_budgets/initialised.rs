@@ -722,10 +722,10 @@ fn an_object_unread_code_stores_is_not_seen_yet() {
     ));
 }
 
-/// Confirmed, and not this card's: an `init` of a condvar that is initialised
-/// already keeps its own verdict (`CONDVAR-REPEATED-INIT`).
+/// Card CONDVAR-REPEATED-INIT: a second `init` of a condvar that is already
+/// initialised is refused (`unresolved`), while the first stays `discharged`.
 #[test]
-fn a_second_init_is_not_refused_yet() {
+fn a_second_init_is_refused() {
     let found = census("", "struct box b; INIT INIT FINISH");
     let inits: Vec<_> = found
         .sites
@@ -733,5 +733,5 @@ fn a_second_init_is_not_refused_yet() {
         .filter(|site| site.kind == "init")
         .map(|site| verdict_name(&site.verdict))
         .collect();
-    assert_eq!(inits, ["discharged", "discharged"]);
+    assert_eq!(inits, ["discharged", "unresolved"]);
 }

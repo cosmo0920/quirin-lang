@@ -559,3 +559,23 @@ fn a_null_arm_is_excluded_only_with_its_whole_derivation() {
         assert!(reason.contains(words), "{reason}");
     }
 }
+
+#[test]
+fn reinitialisation_verdict_refuses_an_earlier_init_and_never_weakens() {
+    assert_eq!(reinitialisation_verdict(None), SyncVerdict::Discharged);
+    match reinitialisation_verdict(Some("a.c:10")) {
+        SyncVerdict::Unresolved { reasons } => {
+            assert!(
+                reasons
+                    .iter()
+                    .any(|reason| reason.contains("a.c:10") && reason.contains("initialised")),
+                "{reasons:?}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let refused = SyncVerdict::Refused(KeptRefusal::StaticInitializer);
+    assert_eq!(refused.join(reinitialisation_verdict(None)), refused);
+    let unresolved = SyncVerdict::unresolved("other");
+    assert_eq!(unresolved.join(reinitialisation_verdict(None)), unresolved);
+}

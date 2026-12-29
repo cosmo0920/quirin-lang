@@ -95,6 +95,7 @@ mod evaluated;
 mod initialised;
 mod last_use;
 mod lifecycle;
+mod reinitialised;
 mod stop_paths;
 mod unseen;
 mod values;
@@ -360,6 +361,9 @@ pub struct SyncSite {
     /// Card CONDVAR-NEVER-INITIALISED: an object that no `init` or static
     /// initialiser made a condvar in, and that may be the one used here.
     pub uninitialised: Option<String>,
+    /// Card CONDVAR-REPEATED-INIT: an earlier `init` or static initialiser that
+    /// may reach this `init` of the condvar with no `destroy` between.
+    pub initialised_before: Option<String>,
 }
 
 /// The C4 reading of one function.
@@ -1224,6 +1228,7 @@ impl C4<'_> {
             token: index,
             destroyed_before: None,
             uninitialised: None,
+            initialised_before: None,
         });
     }
 
@@ -3698,10 +3703,13 @@ pub fn read_program_budgeted(
     let destroyed = destroyed::read(program, &trees, &graph);
     // Card CONDVAR-NEVER-INITIALISED: uses of one that may never have been.
     let uninitialised = initialised::read(program, &trees, &graph);
+    // Card CONDVAR-REPEATED-INIT: inits of one that may be initialised already.
+    let reinitialised = reinitialised::read(program, &trees, &graph);
     for site in &mut sites {
         let place = (site.file.clone(), site.token);
         site.destroyed_before = destroyed.get(&place).cloned();
         site.uninitialised = uninitialised.get(&place).cloned();
+        site.initialised_before = reinitialised.get(&place).cloned();
     }
     note(|| {
         format!(
@@ -3713,6 +3721,12 @@ pub fn read_program_budgeted(
         format!(
             "10q census: {} use(s) of a condvar that may never have been initialised",
             uninitialised.len()
+        )
+    });
+    note(|| {
+        format!(
+            "10q census: {} init(s) of a condvar that may be initialised already",
+            reinitialised.len()
         )
     });
     // Card W47-CONDVAR-JOIN-STOP-PATHS: null tests, decided; thread sites.
@@ -4003,6 +4017,7 @@ pub fn read_program_budgeted(
                     token: index,
                     destroyed_before: None,
                     uninitialised: None,
+                    initialised_before: None,
                 });
             }
         }

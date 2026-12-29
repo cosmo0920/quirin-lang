@@ -3711,4 +3711,382 @@ def initialisationControl (origin : Origin) (placed : Placed) : Verdict :=
 
 end Initialisation
 
+/-! ## Repeated initialisation (card CONDVAR-REPEATED-INIT)
+
+POSIX leaves initialising an already-initialised condition variable undefined.
+The reader follows every path, loop and call with the condvars that may already
+be initialised (`live`), those another thread may initialise concurrently
+(`elsewhere`), and the names known clean (`clean`: freshly declared without a
+static initialiser, freshly allocated, destroyed since the last `init`, or whose
+tested `init` failed).
+
+* A program that is read to its end never initialises an already-initialised
+  condvar, on any path, over any number of iterations, whenever other threads
+  run (`a_read_program_never_reinitialises_a_condvar`).
+* Two `init`s in a row on the same condvar are refused, while re-init after a
+  `destroy` or after a failed `init` (`tryInit`) stays admitted
+  (`two_inits_in_a_row_are_refused`).
+* Reading a loop body once admits the second iteration's `init`; the fixed-point
+  reading refuses it (`reading_a_loop_once_admits_the_second_init`).
+* A `destroy` of another name does not clean the condvar
+  (`a_destroy_of_another_name_cleans_nothing`).
+
+A static initialiser (`PTHREAD_COND_INITIALIZER`) is modelled as an `init` at
+declaration, a call as its body in place, and a tested `init` that fails as
+`tryInit` (which checks the condvar is not already initialised and leaves it
+uninitialised). -/
+
+section Reinitialisation
+
+inductive ROp where
+  | init (n : Name)
+  | tryInit (n : Name)
+  | destroy (n : Name)
+  | start (n : Name)
+  deriving DecidableEq, Repr
+
+inductive RBody where
+  | skip
+  | op (o : ROp)
+  | seq (a b : RBody)
+  | arms (a b : RBody)
+  | loop (a : RBody)
+  deriving DecidableEq, Repr
+
+/-- Whether each object is currently initialised (`live`), and whether another
+thread may initialise it at any time (`threat`). -/
+structure RStore where
+  live : Obj → Bool
+  threat : Obj → Bool
+
+/-- Other threads may only initialise objects under `threat`. -/
+def RElapsed (σ τ : RStore) : Prop :=
+  τ.threat = σ.threat ∧ ∀ o, τ.live o = true → σ.live o = true ∨ σ.threat o = true
+
+def ROp.apply (ρ : Name → Obj) (σ : RStore) : ROp → RStore
+  | .init n => { σ with live := fun o => if o = ρ n then true else σ.live o }
+  | .tryInit _ => σ
+  | .destroy n => { σ with live := fun o => if o = ρ n then false else σ.live o }
+  | .start n => { σ with threat := fun o => if o = ρ n then true else σ.threat o }
+
+/-- Whether each `init` attempt in the step saw an already-initialised condvar
+(`true` = repeated init, `false` = clean). -/
+def ROp.repeated (ρ : Name → Obj) (σ : RStore) : ROp → List Bool
+  | .init n | .tryInit n => [σ.live (ρ n)]
+  | .destroy _ | .start _ => []
+
+inductive RBody.Runs (ρ : Name → Obj) : RBody → RStore → List Bool → RStore → Prop where
+  | skip {s} : Runs ρ .skip s [] s
+  | op {o s t} : RElapsed s t → Runs ρ (.op o) s (o.repeated ρ t) (o.apply ρ t)
+  | seq {a b s t u us vs} :
+      Runs ρ a s us t → Runs ρ b t vs u → Runs ρ (.seq a b) s (us ++ vs) u
+  | left {a b s t us} : Runs ρ a s us t → Runs ρ (.arms a b) s us t
+  | right {a b s t us} : Runs ρ b s us t → Runs ρ (.arms a b) s us t
+  | stop {a s} : Runs ρ (.loop a) s [] s
+  | again {a s t u us vs} :
+      Runs ρ a s us t → Runs ρ (.loop a) t vs u → Runs ρ (.loop a) s (us ++ vs) u
+
+/-- `reinitialised::State`: names that may be initialised, whether another
+thread may initialise any condvar, and names known clean. -/
+structure RSeen where
+  live : List Name
+  elsewhere : Bool
+  clean : List Name
+  deriving DecidableEq, Repr
+
+/-- Whether `s` allows an `init` of `n`. -/
+def RSeen.allows (apart : Name → Name → Bool) (s : RSeen) (n : Name) : Bool :=
+  s.clean.contains n || (!s.elsewhere && s.live.all (apart · n))
+
+def RSeen.join (apart : Name → Name → Bool) (s t : RSeen) : RSeen :=
+  { live := s.live ++ t.live
+    elsewhere := s.elsewhere || t.elsewhere
+    clean := (s.clean ++ t.clean).filter fun n => s.allows apart n && t.allows apart n }
+
+/-- Everything `t` says holds where `s` does. -/
+def RSeen.covers (apart : Name → Name → Bool) (s t : RSeen) : Bool :=
+  t.live.all (s.live.contains ·) && (!t.elsewhere || s.elsewhere) &&
+    s.clean.all (t.allows apart ·)
+
+def ROp.read (apart : Name → Name → Bool) (s : RSeen) : ROp → Option RSeen
+  | .init n =>
+    if s.allows apart n then
+      some { s with live := n :: s.live, clean := s.clean.filter (apart n ·) }
+    else none
+  | .tryInit n => if s.allows apart n then some s else none
+  | .destroy n =>
+    some (if s.elsewhere then s
+      else { s with live := s.live.filter (· ≠ n), clean := n :: s.clean })
+  | .start _ => some { s with elsewhere := true, clean := [] }
+
+/-- A loop's head is joined with the end of its body until nothing changes. -/
+def settleReinit (apart : Name → Name → Bool) (body : RSeen → Option RSeen) :
+    Nat → RSeen → Option RSeen
+  | 0, _ => none
+  | fuel + 1, s =>
+    match body s with
+    | none => none
+    | some t => if s.covers apart t then some s else settleReinit apart body fuel (s.join apart t)
+
+/-- The reading of a body, if every `init` in it is allowed. -/
+def RBody.read (apart : Name → Name → Bool) (fuel : Nat) : RBody → RSeen → Option RSeen
+  | .skip, s => some s
+  | .op o, s => o.read apart s
+  | .seq a b, s => (a.read apart fuel s).bind (b.read apart fuel)
+  | .arms a b, s =>
+    match a.read apart fuel s, b.read apart fuel s with
+    | some t, some u => some (t.join apart u)
+    | _, _ => none
+  | .loop a, s => settleReinit apart (a.read apart fuel) fuel s
+
+/-- What a reading says of the store. -/
+structure RHolds (ρ : Name → Obj) (s : RSeen) (σ : RStore) : Prop where
+  clean : ∀ n ∈ s.clean, σ.live (ρ n) = false ∧ σ.threat (ρ n) = false
+  live : ∀ o, σ.live o = true → s.elsewhere = true ∨ ∃ n ∈ s.live, ρ n = o
+  quiet : s.elsewhere = false → ∀ o, σ.threat o = false
+
+variable {apart : Name → Name → Bool} {ρ : Name → Obj}
+
+theorem an_allowed_init_is_not_initialised (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n)
+    {s : RSeen} {σ : RStore} (h : RHolds ρ s σ) {n : Name} (ha : s.allows apart n = true) :
+    σ.live (ρ n) = false ∧ σ.threat (ρ n) = false := by
+  simp only [RSeen.allows, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true',
+    List.contains_iff_mem, List.all_eq_true] at ha
+  rcases ha with hc | ⟨he, hall⟩
+  · exact h.clean n hc
+  · refine ⟨?_, h.quiet he _⟩
+    cases hl : σ.live (ρ n) with
+    | false => rfl
+    | true =>
+      rcases h.live _ hl with hx | ⟨m, hm, heq⟩
+      · rw [he] at hx; cases hx
+      · exact absurd heq (hapart m n (hall m hm))
+
+theorem a_covered_reinit_reading_holds (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n)
+    {s t : RSeen} {σ : RStore} (hc : s.covers apart t = true) (h : RHolds ρ t σ) :
+    RHolds ρ s σ := by
+  simp only [RSeen.covers, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.all_eq_true, List.contains_iff_mem] at hc
+  obtain ⟨⟨hlive, helse⟩, hclean⟩ := hc
+  refine ⟨fun n hn => an_allowed_init_is_not_initialised hapart h (hclean n hn), ?_, ?_⟩
+  · intro o ho
+    rcases h.live o ho with hx | ⟨n, hn, heq⟩
+    · rcases helse with hf | ht
+      · rw [hx] at hf; cases hf
+      · exact .inl ht
+    · exact .inr ⟨n, hlive n hn, heq⟩
+  · intro hs
+    rcases helse with hf | ht
+    · exact h.quiet hf
+    · rw [hs] at ht; cases ht
+
+theorem a_reinit_join_covers_both (s t : RSeen) :
+    (s.join apart t).covers apart s = true ∧ (s.join apart t).covers apart t = true := by
+  constructor <;>
+    simp only [RSeen.covers, RSeen.join, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+      List.all_eq_true, List.contains_iff_mem, List.mem_append, List.mem_filter] <;>
+    refine ⟨⟨fun n hn => by simp [hn], ?_⟩, fun n hn => by simp [hn.2]⟩
+  · cases s.elsewhere <;> simp
+  · cases t.elsewhere <;> simp
+
+theorem a_joined_reinit_reading_holds_after_either_path
+    (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n) {s t : RSeen} {σ : RStore}
+    (h : RHolds ρ s σ ∨ RHolds ρ t σ) : RHolds ρ (s.join apart t) σ := by
+  rcases h with h | h
+  · exact a_covered_reinit_reading_holds hapart (a_reinit_join_covers_both s t).1 h
+  · exact a_covered_reinit_reading_holds hapart (a_reinit_join_covers_both s t).2 h
+
+theorem a_reinit_reading_holds_as_time_passes {s : RSeen} {σ τ : RStore} (h : RHolds ρ s σ)
+    (he : RElapsed σ τ) : RHolds ρ s τ := by
+  obtain ⟨ht, hl⟩ := he
+  refine ⟨fun n hn => ?_, fun o ho => ?_, fun hs o => by rw [ht]; exact h.quiet hs o⟩
+  · obtain ⟨h1, h2⟩ := h.clean n hn
+    refine ⟨?_, by rw [ht]; exact h2⟩
+    cases hx : τ.live (ρ n) with
+    | false => rfl
+    | true => rcases hl _ hx with h3 | h3 <;> simp_all
+  · rcases hl o ho with h1 | h1
+    · exact h.live o h1
+    · cases hs : s.elsewhere with
+      | true => exact .inl rfl
+      | false => rw [h.quiet hs o] at h1; cases h1
+
+theorem a_reinit_read_step_is_sound (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n)
+    {o : ROp} {s t : RSeen} {σ : RStore} (hr : o.read apart s = some t) (h : RHolds ρ s σ) :
+    (∀ u ∈ o.repeated ρ σ, u = false) ∧ RHolds ρ t (o.apply ρ σ) := by
+  cases o with
+  | init n =>
+    simp only [ROp.read] at hr
+    split at hr
+    · rename_i ha
+      cases hr
+      refine ⟨by simp [ROp.repeated, (an_allowed_init_is_not_initialised hapart h ha).1],
+        ?_, ?_, ?_⟩
+      · intro m hm
+        rw [List.mem_filter] at hm
+        have hne : ρ m ≠ ρ n := fun heq => hapart n m hm.2 heq.symm
+        simpa [ROp.apply, hne] using h.clean m hm.1
+      · intro o ho
+        by_cases heq : o = ρ n
+        · exact .inr ⟨n, List.mem_cons_self, heq.symm⟩
+        · simp only [ROp.apply, heq, ite_false] at ho
+          rcases h.live o ho with hx | ⟨m, hm, hmo⟩
+          · exact .inl hx
+          · exact .inr ⟨m, List.mem_cons_of_mem _ hm, hmo⟩
+      · exact h.quiet
+    · cases hr
+  | tryInit n =>
+    simp only [ROp.read] at hr
+    split at hr
+    · rename_i ha
+      cases hr
+      exact ⟨by simp [ROp.repeated, (an_allowed_init_is_not_initialised hapart h ha).1], h⟩
+    · cases hr
+  | destroy n =>
+    simp only [ROp.read, Option.some.injEq] at hr
+    refine ⟨by simp [ROp.repeated], ?_⟩
+    have hlive : ∀ o, (ROp.apply ρ σ (.destroy n)).live o = true → σ.live o = true := by
+      intro o ho
+      by_cases heq : o = ρ n <;> simp_all [ROp.apply]
+    cases hs : s.elsewhere with
+    | true =>
+      rw [hs] at hr
+      cases hr
+      refine ⟨fun m hm => ?_, fun o ho => h.live o (hlive o ho), h.quiet⟩
+      obtain ⟨h1, h2⟩ := h.clean m hm
+      refine ⟨?_, h2⟩
+      cases hx : (ROp.apply ρ σ (.destroy n)).live (ρ m) with
+      | false => rfl
+      | true => rw [hlive _ hx] at h1; cases h1
+    | false =>
+      simp only [hs, Bool.false_eq_true, ite_false] at hr
+      subst hr
+      refine ⟨fun m hm => ⟨?_, h.quiet hs _⟩, fun o ho => ?_, fun _ => h.quiet hs⟩
+      rotate_left
+      · have hne : o ≠ ρ n := fun heq => by simp [ROp.apply, heq] at ho
+        rcases h.live o (hlive o ho) with hx | ⟨m, hm, heq⟩
+        · rw [hs] at hx; cases hx
+        · refine .inr ⟨m, List.mem_filter.mpr ⟨hm, ?_⟩, heq⟩
+          simpa using fun hmn : m = n => hne (by rw [← heq, hmn])
+      rcases List.mem_cons.mp hm with rfl | hm
+      · simp [ROp.apply]
+      · cases hx : (ROp.apply ρ σ (.destroy n)).live (ρ m) with
+        | false => rfl
+        | true => exact absurd (hlive _ hx) (by simp [(h.clean m hm).1])
+  | start n =>
+    simp only [ROp.read, Option.some.injEq] at hr
+    cases hr
+    exact ⟨by simp [ROp.repeated], by simp, fun _ _ => .inl rfl, by simp⟩
+
+theorem a_settled_reinit_loop_is_covered {body : RSeen → Option RSeen} :
+    ∀ {fuel : Nat} {s t : RSeen}, settleReinit apart body fuel s = some t →
+      (∀ {σ : RStore}, (∀ m n, apart m n = true → ρ m ≠ ρ n) → RHolds ρ s σ → RHolds ρ t σ) ∧
+        ∃ u, body t = some u ∧ t.covers apart u = true := by
+  intro fuel
+  induction fuel with
+  | zero => intro s t h; cases h
+  | succ fuel ih =>
+    intro s t h
+    simp only [settleReinit] at h
+    split at h
+    · cases h
+    · rename_i u hu
+      split at h
+      · rename_i hc
+        cases h
+        exact ⟨fun _ h => h, u, hu, hc⟩
+      · obtain ⟨h1, h2⟩ := ih h
+        exact ⟨fun hapart h =>
+          h1 hapart (a_joined_reinit_reading_holds_after_either_path hapart (.inl h)), h2⟩
+
+/-- A program the reader reads to its end never initialises an already-initialised
+condvar, on any path, over any number of iterations, whenever other threads run. -/
+theorem a_read_program_never_reinitialises_a_condvar
+    (hapart : ∀ m n, apart m n = true → ρ m ≠ ρ n) {fuel : Nat} {b : RBody}
+    {σ τ : RStore} {us : List Bool} (hrun : b.Runs ρ σ us τ) :
+    ∀ {s t : RSeen}, b.read apart fuel s = some t → RHolds ρ s σ →
+      (∀ u ∈ us, u = false) ∧ RHolds ρ t τ := by
+  induction hrun with
+  | skip =>
+    intro s t hr h
+    simp only [RBody.read, Option.some.injEq] at hr
+    exact ⟨by simp, hr ▸ h⟩
+  | op he =>
+    intro s t hr h
+    exact a_reinit_read_step_is_sound hapart hr (a_reinit_reading_holds_as_time_passes h he)
+  | seq _ _ iha ihb =>
+    intro s t hr h
+    simp only [RBody.read, Option.bind_eq_some_iff] at hr
+    obtain ⟨m, ha, hb⟩ := hr
+    obtain ⟨h1, h2⟩ := iha ha h
+    obtain ⟨h3, h4⟩ := ihb hb h2
+    exact ⟨fun u hu => (List.mem_append.mp hu).elim (h1 u) (h3 u), h4⟩
+  | left _ ih =>
+    intro s t hr h
+    simp only [RBody.read] at hr
+    split at hr
+    · rename_i ha _
+      cases hr
+      obtain ⟨h1, h2⟩ := ih ha h
+      exact ⟨h1, a_joined_reinit_reading_holds_after_either_path hapart (.inl h2)⟩
+    · cases hr
+  | right _ ih =>
+    intro s t hr h
+    simp only [RBody.read] at hr
+    split at hr
+    · rename_i hb
+      cases hr
+      obtain ⟨h1, h2⟩ := ih hb h
+      exact ⟨h1, a_joined_reinit_reading_holds_after_either_path hapart (.inr h2)⟩
+    · cases hr
+  | stop =>
+    intro s t hr h
+    exact ⟨by simp, (a_settled_reinit_loop_is_covered hr).1 hapart h⟩
+  | @again a _ _ _ _ _ _ _ iha ihb =>
+    intro s t hr h
+    have hr' : settleReinit apart (a.read apart fuel) fuel s = some t := hr
+    obtain ⟨hst, u, hu, hc⟩ := a_settled_reinit_loop_is_covered (ρ := ρ) hr'
+    obtain ⟨h1, h2⟩ := iha hu (hst hapart h)
+    have ht := a_covered_reinit_reading_holds hapart hc h2
+    have hsettled : RBody.read apart fuel (.loop a) t = some t := by
+      cases fuel with
+      | zero => cases hr'
+      | succ fuel => simp only [RBody.read, settleReinit, hu, hc, ite_true]
+    obtain ⟨h3, h4⟩ := ihb hsettled ht
+    exact ⟨fun u hu => (List.mem_append.mp hu).elim (h1 u) (h3 u), h4⟩
+
+/-- Nothing is initialised yet, and two different names may be one object. -/
+def cleanInit : RSeen := { live := [], elsewhere := false, clean := [] }
+
+def admitsInits (b : RBody) : Bool := (b.read (fun _ _ => false) 8 cleanInit).isSome
+
+/-- Two `init`s in a row on the same condvar are refused, while re-init after a
+`destroy` or after a failed `init` (`tryInit`) stays admitted. -/
+theorem two_inits_in_a_row_are_refused :
+    admitsInits (.seq (.op (.init 0)) (.op (.init 0))) = false ∧
+      admitsInits (.seq (.op (.init 0)) (.seq (.op (.destroy 0)) (.op (.init 0)))) = true ∧
+      admitsInits (.seq (.op (.tryInit 0)) (.op (.init 0))) = true ∧
+      RBody.Runs id (.seq (.op (.init 0)) (.op (.init 0)))
+        ⟨fun _ => false, fun _ => false⟩ [false, true]
+        (ROp.apply id (ROp.apply id ⟨fun _ => false, fun _ => false⟩ (.init 0)) (.init 0)) :=
+  ⟨by decide, by decide, by decide,
+    .seq (.op ⟨rfl, fun _ h => .inl h⟩) (.op ⟨rfl, fun _ h => .inl h⟩)⟩
+
+/-- `for (…) { init(&b); }`: a body read once has no second `init`, whereas the
+loop run hits a repeated `init` on its second iteration. -/
+theorem reading_a_loop_once_admits_the_second_init :
+    admitsInits (.op (.init 0)) = true ∧ admitsInits (.loop (.op (.init 0))) = false ∧
+      RBody.Runs id (.loop (.op (.init 0))) ⟨fun _ => false, fun _ => false⟩ [false, true]
+        (ROp.apply id (ROp.apply id ⟨fun _ => false, fun _ => false⟩ (.init 0)) (.init 0)) :=
+  ⟨by decide, by decide,
+    .again (.op ⟨rfl, fun _ h => .inl h⟩) (.again (.op ⟨rfl, fun _ h => .inl h⟩) .stop)⟩
+
+/-- `init(&b); destroy(&a); init(&b);` -/
+theorem a_destroy_of_another_name_cleans_nothing :
+    admitsInits (.seq (.op (.init 0)) (.seq (.op (.destroy 1)) (.op (.init 0)))) = false ∧
+      admitsInits (.seq (.op (.init 0)) (.seq (.op (.destroy 0)) (.op (.init 0)))) = true := by
+  decide
+
+end Reinitialisation
+
 end QCore.CondvarJoin

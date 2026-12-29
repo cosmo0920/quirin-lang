@@ -580,6 +580,21 @@ pub fn initialisation_verdict(raw: Option<&str>) -> SyncVerdict {
     }
 }
 
+/// Decide whether an `init` of a condvar may re-initialise one that is already
+/// initialised (card CONDVAR-REPEATED-INIT,
+/// `QCore.CondvarJoin.a_read_program_never_reinitialises_a_condvar`): `earlier`
+/// is an earlier `init` or static initialiser that may reach this `init` with
+/// no `destroy` between. It joins the site's own verdict.
+#[must_use]
+pub fn reinitialisation_verdict(earlier: Option<&str>) -> SyncVerdict {
+    match earlier {
+        None => SyncVerdict::Discharged,
+        Some(site) => SyncVerdict::unresolved(format!(
+            "the condvar may be initialised already, by {site}, with no destroy after it"
+        )),
+    }
+}
+
 /// What stands between a thread's start and a release, on one path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JoinEvidence {

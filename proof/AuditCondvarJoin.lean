@@ -247,6 +247,17 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_read_program_uses_only_initialised_condvars
 #print axioms QCore.CondvarJoin.a_new_object_read_as_ready_admits_a_raw_use
 #print axioms QCore.CondvarJoin.an_init_some_path_misses_makes_nothing
+#print axioms QCore.CondvarJoin.an_allowed_init_is_not_initialised
+#print axioms QCore.CondvarJoin.a_covered_reinit_reading_holds
+#print axioms QCore.CondvarJoin.a_reinit_join_covers_both
+#print axioms QCore.CondvarJoin.a_joined_reinit_reading_holds_after_either_path
+#print axioms QCore.CondvarJoin.a_reinit_reading_holds_as_time_passes
+#print axioms QCore.CondvarJoin.a_reinit_read_step_is_sound
+#print axioms QCore.CondvarJoin.a_settled_reinit_loop_is_covered
+#print axioms QCore.CondvarJoin.a_read_program_never_reinitialises_a_condvar
+#print axioms QCore.CondvarJoin.two_inits_in_a_row_are_refused
+#print axioms QCore.CondvarJoin.reading_a_loop_once_admits_the_second_init
+#print axioms QCore.CondvarJoin.a_destroy_of_another_name_cleans_nothing
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_hold

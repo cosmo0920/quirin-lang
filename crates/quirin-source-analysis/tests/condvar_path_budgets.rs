@@ -39,6 +39,8 @@ use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 mod decision_vectors;
 #[path = "condvar_path_budgets/initialised.rs"]
 mod initialised;
+#[path = "condvar_path_budgets/reinitialised.rs"]
+mod reinitialised;
 #[path = "condvar_path_budgets/remaining.rs"]
 mod remaining;
 #[path = "condvar_path_budgets/repeated.rs"]
