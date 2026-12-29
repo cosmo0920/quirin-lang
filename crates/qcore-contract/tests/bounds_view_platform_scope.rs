@@ -391,7 +391,7 @@ fn outer_loader_refuses_platform_scoped_declarations_fail_closed() {
 extern fn plugin_load(cfg: ptr<mut, u8>) -> i32
 contract {{
     requires outer_contract_v1;
-    quant #outer [[contract]] test_plugin, #outer_code: #reads #cfg;
+    quant #outer [[contract]] test_plugin, #outer_code |-> #stores_none(#flb_core_owned);
     quant #outer where #cfg in #loaded [[runtime]] when #result == 0;
 }};
 "
