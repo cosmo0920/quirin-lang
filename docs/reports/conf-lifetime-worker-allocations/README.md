@@ -173,4 +173,33 @@ the additions), spec §L16.2, `docs/agents/rules/15n.md`, and the generated
 
 ## Gate
 
-Recorded after the scoped gate.
+Scoped gate `scripts/gate_scope.py --base 7745d77e0` at `89e2f5575`, through
+`private/toolchain/env.sh`; logs in the card worktree's `private/gate/`. **Gate
+exit 1**, for one Python test. Only records changed after it.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (scoped) | 0 | 4 audits |
+| python | 1 | 939 tests, 1 failure |
+| rust-suite | 0 | 895 units, 13,191 passed, 0 failed, 28 ignored |
+| probes (two) | 0 | |
+
+The failure is `test_gate_slot_lane.Rule`
+`.test_a_short_job_overtakes_queued_audits_and_a_draining_suite`: a short job
+held `short/1` where the test expects `short/0`. This card changes nothing under
+`scripts/`. The same file then passed three times out of three, and the whole
+Python suite passed on a rerun (exit 0, 939 tests). The cause was not found;
+other cards' jobs were running during the gate.
+
+Not completed: the audit of the whole Lean tree (`check_lean_audits.py`). Its
+cold build was killed at the 12 GiB memory cap (exit 137) while it compiled a
+module this card neither changes nor reaches; the module was not identified. The
+gate's scoped step built every module that imports a changed one and ran their
+four audits.
+
+Also run: the changed modules and their three audits on Lean 4.37.1, exit 0; Clippy for
+`x86_64-pc-windows-msvc` on `qcore-core` and `qcore-compiler`, exit 0 (lint only;
+no Windows run); `gen_decision_vectors.py --check`, `gen_rule_docs.py --check`,
+`apply_amendments.py --check` and `check_report_hygiene.py`, all passing. The
+LLP64 fixture scan counts nothing.
