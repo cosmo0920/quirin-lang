@@ -274,8 +274,8 @@ import QCore.EpochSourceLowering
 import QCore.ErrorPayload
 import QCore.ErrorRegion
 import QCore.EventCompositionContext
-import QCore.EventDriven
 import QCore.EventConcurrencyRefinement
+import QCore.EventDriven
 import QCore.EventLoopConcurrency
 import QCore.EventObservation
 import QCore.EventPayloadBoundary
@@ -610,6 +610,7 @@ import QCore.RecordObjectPlace
 import QCore.ReferenceBodyValidation
 import QCore.ReferenceCount
 import QCore.ReferenceResult
+import QCore.RefinementSystem
 import QCore.RefusedBindingPoison
 import QCore.RefusedCallHandOn
 import QCore.RefusedHandOnCustody
@@ -856,7 +857,6 @@ import QCore.UsageDemand
 import QCore.UserContractBodyReplay
 import QCore.UserContractWitnessReplay
 import QCore.ValueConnectives
-import QCore.RefinementSystem
 import QCore.ValueRefinement
 import QCore.VariadicConditions
 import QCore.VariadicNested
