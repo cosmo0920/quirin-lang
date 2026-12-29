@@ -371,12 +371,17 @@ fn script(row: &VectorRow) -> (TaskExecutionScript, BTreeMap<u64, Vec<bool>>) {
             })
             .collect()
     };
+    let (join_outcomes, refused_index) = if value.args.len() == 4 {
+        (flags(2), 3)
+    } else {
+        (Vec::new(), 2)
+    };
     let script = TaskExecutionScript {
         allocation_outcomes: flags(0),
         spawn_outcomes: flags(1),
-        join_outcomes: Vec::new(),
+        join_outcomes,
     };
-    let refused = cells(value.arg_ctor(2, id), id)
+    let refused = cells(value.arg_ctor(refused_index, id), id)
         .into_iter()
         .map(|cell| (natural(cell.arg_int(0, id)), vec![false]))
         .collect();
@@ -425,6 +430,7 @@ fn expected_event(event: CtorValue<'_>, id: &str) -> ObservedEvent {
             buffer: nat(1),
         },
         "joined" => ObservedEvent::Joined { child: nat(0) },
+        "joinFailed" => ObservedEvent::JoinFailed { child: nat(0) },
         "completed" => {
             let outcome = event.arg_ctor(1, id);
             let number = |index| outcome.arg_int(index, id);
@@ -564,6 +570,7 @@ fn kinds(trace: &[ObservedEvent]) -> impl Iterator<Item = &'static str> {
         ObservedEvent::Written { .. } => Some("creator writes"),
         ObservedEvent::Loaned { .. } => Some("loan opens"),
         ObservedEvent::Returned { .. } => Some("loan returns"),
+        ObservedEvent::JoinFailed { .. } => Some("join failed"),
         _ => None,
     })
 }
@@ -697,6 +704,36 @@ fn compiled_writes_and_read_loans_match_the_lean_lowering() {
         .into(),
     };
     assert_eq!(measure(&file), expected);
+}
+
+#[test]
+fn compiled_aborted_joins_match_the_lean_lowering() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_task_aborted_join.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceTaskAbortedJoin");
+    let measured = measure(&file);
+    assert_eq!(measured.traced, 24);
+    assert_eq!(measured.unused, 11);
+    assert_eq!(measured.refused, 2);
+    assert_eq!(measured.propagated, 37);
+    assert!(!measured.codes.is_empty());
+    assert!(!measured.codes.contains("Q000"));
+    assert_eq!(
+        measured.seen,
+        [
+            "creation refused",
+            "creator writes",
+            "entry raises",
+            "join failed",
+            "loan opens",
+            "loan returns",
+            "worker allocation refused",
+            "worker raises",
+            "worker raises its Buffer",
+        ]
+        .into()
+    );
 }
 
 /// What one lease row says of the reference run: its events, and where

@@ -753,6 +753,7 @@ import QCore.SourceReviewForIncrementOrder
 import QCore.SourceReviewObservations
 import QCore.SourceReviewStatusWitness
 import QCore.SourceRootAdmission
+import QCore.SourceTaskAbortedJoin
 import QCore.SourceTaskFailures
 import QCore.SourceTaskLeases
 import QCore.SourceTaskSharing
@@ -799,6 +800,7 @@ import QCore.TaskTraceFailureMonitor
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
 import QCore.TaskTraceJoinFailure
+import QCore.TaskTraceJoinFailureMonitor
 import QCore.TaskTraceLeaseBoundary
 import QCore.TaskTraceMonitor
 import QCore.TaskTraceRelation
@@ -969,6 +971,7 @@ import QCore.Vectors.SourceMutexTraceVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
+import QCore.Vectors.SourceTaskAbortedJoinVectors
 import QCore.Vectors.SourceTaskFailuresVectors
 import QCore.Vectors.SourceTaskLeasesVectors
 import QCore.Vectors.SourceTaskSharingVectors

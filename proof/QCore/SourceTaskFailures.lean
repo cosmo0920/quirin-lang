@@ -14,6 +14,7 @@
 
 import QCore.SourceTaskTrace
 import QCore.TaskTraceFailureMonitor
+import QCore.TaskTraceJoinFailureMonitor
 
 /-! Card TASK-TRACE-FAILURE-SCRIPTS: the lowering of `QCore.SourceTaskTrace`
 extended from the all-success run to every scripted run.
@@ -3463,5 +3464,703 @@ theorem single_refusals_are_needed :
     ∃ t, lower retryProgram ⟨[false, false], [], []⟩ = .trace t ∧ checkOrder t = 0 ∧
       declare t = 2 :=
   ⟨_, rfl, by decide, by decide⟩
+
+/-! ## Card TASK-TRACE-ABORTED-JOIN: backend join failures (`join_outcomes`)
+
+Extends the scripted lowering to `JoinScript`, adding `join_outcomes` (CTP-7).
+A `false` join decision aborts the run immediately with a terminal
+`JEvent.joinFailed child`, leaving no root result and leaving live Buffers,
+unjoined children and open loans unsettled. Every existing definition and
+theorem above is preserved unchanged. -/
+
+/-- The decisions of one run, including backend join outcomes (`CTP-7`).
+A missing decision succeeds; a decision that the run never asks for makes the
+script inapplicable. -/
+structure JoinScript where
+  /-- The entry's allocations, in the order they are tried. -/
+  allocations : List Bool
+  /-- The creations, in the order they are tried. -/
+  creations : List Bool
+  /-- The joins, in the order they are tried. `false` aborts the run. -/
+  join_outcomes : List Bool
+  /-- The children whose own allocation is refused. -/
+  refusedIn : List Nat
+  deriving DecidableEq, Repr
+
+/-- Decisions for a worker's own allocation are consumed when the child is
+spawned (matching eager leaf execution in `reference.rs`). -/
+def JoinScript.after (script : JoinScript) (worker : Worker) (child : Nat) : JoinScript :=
+  if worker.attempts then
+    { script with refusedIn := script.refusedIn.filter (· != child) }
+  else script
+
+/-- No decision is left over. -/
+def JoinScript.used (script : JoinScript) : Bool :=
+  script.allocations.isEmpty && script.creations.isEmpty &&
+    script.join_outcomes.isEmpty && script.refusedIn.isEmpty
+
+/-- Lift a join-failure-free script into `JoinScript`. -/
+def JoinScript.ofScript (script : Script) : JoinScript :=
+  ⟨script.allocations, script.creations, [], script.refusedIn⟩
+
+def emitJoin (events : List TaskTraceJoinFailure.JEvent) :
+    Option (List TaskTraceJoinFailure.JEvent × JoinScript) →
+    Option (List TaskTraceJoinFailure.JEvent × JoinScript) :=
+  Option.map fun (more, script) => (events ++ more, script)
+
+/-- One run over `QCore.TaskTraceJoinFailure.JEvent` under a `JoinScript`.
+`origRefused` holds the initial `refusedIn` list so that a child spawned before
+an abort consumes its worker-allocation decision at spawn while a subsequent
+successful join still knows whether that child's allocation was refused. -/
+def runJoin (workers : List Worker) (origRefused : List Nat) (st : State) (script : JoinScript) :
+    Code → Option (List TaskTraceJoinFailure.JEvent × JoinScript)
+  | .ret result =>
+      if st.settled then (endValue st result).map fun o => ([.completed 0 o], script) else none
+  | .read y x rest =>
+      match st.env x with
+      | .buffer generation value =>
+          if st.fresh y then
+            emitJoin [.read 0 generation value]
+              (runJoin workers origRefused (st.note y (.int value)) script rest)
+          else none
+      | _ => none
+  | .write y x value rest =>
+      match st.env x, st.operand value with
+      | .buffer generation _, some written =>
+          if st.fresh y && st.unlent generation then
+            emitJoin [.written 0 generation written]
+              (runJoin workers origRefused (st.put y x generation written) script rest)
+          else none
+      | _, _ => none
+  | .drop x rest =>
+      match st.env x with
+      | .buffer generation _ =>
+          if st.unlent generation then
+            emitJoin [.dropped 0 generation]
+              (runJoin workers origRefused (st.spend x) script rest)
+          else none
+      | _ => none
+  | .take y e rest =>
+      match st.env e with
+      | .held _ generation value =>
+          if st.fresh y then
+            runJoin workers origRefused (st.move e y (.buffer generation value)) script rest
+          else none
+      | _ => none
+  | .alloc x value e failed rest =>
+      if (next script.allocations).1 then
+        if st.fresh x && decide (st.nextGeneration < identityLimit) then
+          emitJoin [.allocated 0 st.nextGeneration value]
+            (runJoin workers origRefused (st.allocate x value)
+              { script with allocations := (next script.allocations).2 } rest)
+        else none
+      else if st.fresh e then
+        emitJoin [.allocationFailed 0]
+          (runJoin workers origRefused (st.note e (.fault tagAllocError))
+            { script with allocations := (next script.allocations).2 } failed)
+      else none
+  | .spawn h worker x e failed rest =>
+      match workers[worker]?, st.env x with
+      | some code, .buffer generation value =>
+          if (next script.creations).1 then
+            if st.fresh h && !code.borrows && st.unlent generation then
+              let nextScript :=
+                ({ script with creations := (next script.creations).2 }).after code st.nextChild
+              emitJoin [.spawned st.nextChild worker]
+                (runJoin workers origRefused (st.create h x code generation value) nextScript rest)
+            else none
+          else if st.fresh e then
+            emitJoin [.creationFailed worker]
+              (runJoin workers origRefused (st.note e (.fault tagSpawnError))
+                { script with creations := (next script.creations).2 } failed)
+          else none
+      | _, _ => none
+  | .share h worker x share e failed rest =>
+      match workers[worker]?, st.env x with
+      | some code, .buffer generation value =>
+          if (next script.creations).1 then
+            if st.fresh h && code.borrows && st.lendable generation share then
+              let nextScript :=
+                ({ script with creations := (next script.creations).2 }).after code st.nextChild
+              emitJoin [.spawned st.nextChild worker, .loaned st.nextChild generation]
+                (runJoin workers origRefused (st.lend h code generation value share) nextScript rest)
+            else none
+          else if st.fresh e then
+            emitJoin [.creationFailed worker]
+              (runJoin workers origRefused (st.note e (.fault tagSpawnError))
+                { script with creations := (next script.creations).2 } failed)
+          else none
+      | _, _ => none
+  | .join y h rest =>
+      match st.env h with
+      | .handle child code generation value _ =>
+          if st.fresh y then
+            let decision := next script.join_outcomes
+            let script' := { script with join_outcomes := decision.2 }
+            if !decision.1 then
+              some ([.joinFailed child], script')
+            else
+              let refused := code.attempts && origRefused.contains child
+              let events :=
+                (joinEvents code refused child generation value).map TaskTraceJoinFailure.embed
+              let result := (code.finish refused).result generation value
+              if (code.finish refused).fails then
+                match result with
+                | .fault tag =>
+                    if (st.move h y result).settled then
+                      some (events ++ [.completed 0 (.error tag)], script')
+                    else none
+                | _ => none
+              else emitJoin events (runJoin workers origRefused (st.move h y result) script' rest)
+          else none
+      | _ => none
+  | .collect y h e failed rest =>
+      match st.env h with
+      | .handle child code generation value _ =>
+          let decision := next script.join_outcomes
+          let script' := { script with join_outcomes := decision.2 }
+          if !decision.1 then
+            if st.fresh y && st.fresh e then
+              some ([.joinFailed child], script')
+            else none
+          else
+            let refused := code.attempts && origRefused.contains child
+            let events :=
+              (joinEvents code refused child generation value).map TaskTraceJoinFailure.embed
+            let result := (code.finish refused).result generation value
+            if (code.finish refused).fails then
+              if st.fresh e then
+                emitJoin events (runJoin workers origRefused (st.move h e result) script' failed)
+              else none
+            else if st.fresh y then
+              emitJoin events (runJoin workers origRefused (st.move h y result) script' rest)
+            else none
+      | _ => none
+
+inductive JoinDecision where
+  | refused
+  | unused
+  | trace (events : List TaskTraceJoinFailure.JEvent)
+  deriving DecidableEq, Repr
+
+structure JoinCase where
+  workers : List Worker
+  body : Code
+  script : JoinScript
+  deriving DecidableEq, Repr
+
+/-- The acceptance decision, then the trace over `JEvent` under `script`. -/
+def lowerJoin (program : Program) (script : JoinScript) : JoinDecision :=
+  if program.accepted then
+    match runJoin program.workers script.refusedIn initial script program.body with
+    | none => .refused
+    | some (events, left) => if left.used then .trace events else .unused
+  else .refused
+
+/-- `lowerJoin` over one vector row. -/
+def lowerJoinCase (row : JoinCase) : JoinDecision :=
+  lowerJoin ⟨row.workers, row.body⟩ row.script
+
+private theorem emitJoin_some {events es : List TaskTraceJoinFailure.JEvent} {left : JoinScript}
+    {later : Option (List TaskTraceJoinFailure.JEvent × JoinScript)}
+    (h : emitJoin events later = some (es, left)) :
+    ∃ more, later = some (more, left) ∧ es = events ++ more := by
+  cases later with
+  | none => simp [emitJoin] at h
+  | some pair =>
+    obtain ⟨more, script⟩ := pair
+    simp only [emitJoin, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    exact ⟨more, by rw [h.2], h.1.symm⟩
+
+private theorem emitJoin_isSome {events : List TaskTraceJoinFailure.JEvent}
+    {later : Option (List TaskTraceJoinFailure.JEvent × JoinScript)}
+    (h : later.isSome = true) : (emitJoin events later).isSome = true := by
+  simpa [emitJoin] using h
+
+private theorem embed_inj_event {a b : FEvent}
+    (h : TaskTraceJoinFailure.embed a = TaskTraceJoinFailure.embed b) : a = b := by
+  cases a <;> cases b <;> simp [TaskTraceJoinFailure.embed] at h <;> simp [h]
+
+private theorem mem_map_embed {t : List FEvent} {e : FEvent} :
+    TaskTraceJoinFailure.embed e ∈ t.map TaskTraceJoinFailure.embed ↔ e ∈ t := by
+  constructor
+  · intro h
+    obtain ⟨e', he', eq⟩ := List.mem_map.mp h
+    exact embed_inj_event eq ▸ he'
+  · intro h
+    exact List.mem_map.mpr ⟨e, h, rfl⟩
+
+/-- A backend join failure on an outstanding handle produces a monitored,
+aborted `JEvent` trace directly from `Inv st t`. -/
+private theorem abort_step {st : State} {t : List FEvent} (inv : Inv st t)
+    {h c b v s : Nat} {code : Worker} (held : st.env h = .handle c code b v s) :
+    TaskTraceJoinFailureMonitor.Monitored
+        (t.map TaskTraceJoinFailure.embed ++ [.joinFailed c]) ∧
+      TaskTraceJoinFailureMonitor.Finished
+        (t.map TaskTraceJoinFailure.embed ++ [.joinFailed c]) := by
+  have pend := inv.childPending h c (by simp [held, Binding.child])
+  have mon0 := TaskTraceJoinFailureMonitor.monitored_embed inv.monitored
+  have guard : TaskTraceJoinFailureMonitor.Guard
+      (t.map TaskTraceJoinFailure.embed) (.joinFailed c) := by
+    refine ⟨pend.1,
+      ⟨let ⟨w, hw⟩ := pend.2.1.1; ⟨w, mem_map_embed.mpr hw⟩,
+        fun hj => pend.2.1.2 (mem_map_embed.mp hj)⟩,
+      fun o ho => pend.2.2 o (mem_map_embed.mp ho),
+      fun o ho => inv.rootOpen o (mem_map_embed.mp ho),
+      fun c' hc' => ?_⟩
+    obtain ⟨e, _, eq⟩ := List.mem_map.mp hc'
+    cases e <;> simp [TaskTraceJoinFailure.embed] at eq
+  refine ⟨TaskTraceJoinFailureMonitor.monitored_snoc mon0 guard, Or.inr ⟨?_, ⟨_, c, rfl⟩⟩⟩
+  intro c' b' hl hj
+  have hl' : FEvent.loaned c' b' ∈ t := by
+    rcases List.mem_append.mp hl with h1 | h2
+    · exact mem_map_embed.mp h1
+    · simp at h2
+  have hj' : FEvent.joined c' ∈ t := by
+    rcases List.mem_append.mp hj with h1 | h2
+    · exact mem_map_embed.mp h1
+    · simp at h2
+  rcases inv.lending.returnedOrLent c' b' hl' with hr | ⟨x, w, hx⟩
+  · exact List.mem_append_left _ (mem_map_embed.mpr hr)
+  · have hchild : (st.env x).child = some c' := by
+      cases e : st.env x <;> simp [e, Binding.lends] at hx
+      simp [Binding.child, hx.2.1]
+    exact absurd hj' (inv.childPending x c' hchild).2.1.2
+
+private theorem embed_finished {t : List FEvent}
+    (h : Monitored t ∧ Closed t) :
+    TaskTraceJoinFailureMonitor.Monitored (t.map TaskTraceJoinFailure.embed) ∧
+      TaskTraceJoinFailureMonitor.Finished (t.map TaskTraceJoinFailure.embed) :=
+  ⟨TaskTraceJoinFailureMonitor.monitored_embed h.1,
+    Or.inl (TaskTraceJoinFailureMonitor.closed_embed h.2)⟩
+
+/-- From any state the invariant holds of, a `runJoin` ends monitored and
+finished (either returning `Closed` or join-aborted `Aborted`), whatever the
+script says. -/
+theorem runJoin_is_monitored_and_finished {workers : List Worker} {origRefused : List Nat} :
+    ∀ {code : Code} {st : State} {script left : JoinScript} {t : List FEvent}
+      {events : List TaskTraceJoinFailure.JEvent}, Inv st t →
+      runJoin workers origRefused st script code = some (events, left) →
+      TaskTraceJoinFailureMonitor.Monitored (t.map TaskTraceJoinFailure.embed ++ events) ∧
+        TaskTraceJoinFailureMonitor.Finished (t.map TaskTraceJoinFailure.embed ++ events) := by
+  intro code
+  induction code with
+  | ret result =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i settled
+      cases value : endValue st result with
+      | none => simp [value] at h
+      | some o =>
+        simp only [value, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+        rw [← h.1]
+        have := embed_finished (finish_step inv settled (endValue_scalar value))
+        simpa [TaskTraceJoinFailure.embed] using this
+    · cases h
+  | read y x rest ih =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i b v held
+      split at h
+      · rename_i fresh
+        obtain ⟨more, later, rfl⟩ := emitJoin_some h
+        have owed : (st.env x).owes = some (b, v) := by simp [held, Binding.owes]
+        have step := ih (note_step (e := .read 0 b v) inv (fresh_unbound fresh) rfl rfl rfl
+          ⟨inv.owedLive x b v owed, root_acts t⟩
+          (Or.inl ⟨b, v, rfl, inv.owedBelow x b v owed⟩)) later
+        simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+      · cases h
+    · cases h
+  | write y x value rest ih =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i held _
+      split at h
+      · rename_i ok
+        rw [Bool.and_eq_true] at ok
+        obtain ⟨more, later, rfl⟩ := emitJoin_some h
+        have step := ih (write_step inv held (fresh_unbound ok.1) ok.2) later
+        simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+      · cases h
+    · cases h
+  | drop x rest ih =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i held
+      split at h
+      · rename_i free
+        obtain ⟨more, later, rfl⟩ := emitJoin_some h
+        have step := ih (drop_step inv held free) later
+        simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+      · cases h
+    · cases h
+  | take y e rest ih =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i held
+      split at h
+      · rename_i fresh
+        exact ih (take_step inv held (fresh_unbound fresh)) h
+      · cases h
+    · cases h
+  | alloc x value e failed rest ihFailed ihRest =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · split at h
+      · rename_i ok
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at ok
+        obtain ⟨more, later, rfl⟩ := emitJoin_some h
+        have step := ihRest (alloc_step inv (fresh_unbound ok.1) ok.2) later
+        simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+      · cases h
+    · split at h
+      · rename_i fresh
+        obtain ⟨more, later, rfl⟩ := emitJoin_some h
+        have step := ihFailed (note_step (e := .allocationFailed 0) inv (fresh_unbound fresh)
+          rfl rfl rfl (root_acts t) (Or.inr (Or.inl rfl))) later
+        simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+      · cases h
+  | spawn h' worker x e failed rest ihFailed ihRest =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i held
+      split at h
+      · split at h
+        · rename_i ok
+          simp only [Bool.and_eq_true, Bool.not_eq_true'] at ok
+          obtain ⟨more, later, rfl⟩ := emitJoin_some h
+          have step := ihRest (spawn_step (index := worker) inv held (fresh_unbound ok.1.1) ok.1.2 ok.2) later
+          simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+        · cases h
+      · split at h
+        · rename_i fresh
+          obtain ⟨more, later, rfl⟩ := emitJoin_some h
+          have step := ihFailed (note_step (e := .creationFailed worker) inv (fresh_unbound fresh)
+            rfl rfl rfl trivial (Or.inr (Or.inr ⟨_, rfl⟩))) later
+          simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+        · cases h
+    · cases h
+  | share h' worker x share e failed rest ihFailed ihRest =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i held
+      split at h
+      · split at h
+        · rename_i ok
+          simp only [Bool.and_eq_true] at ok
+          obtain ⟨more, later, rfl⟩ := emitJoin_some h
+          have step := ihRest (share_step (index := worker) inv held (fresh_unbound ok.1.1) ok.1.2) later
+          simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+        · cases h
+      · split at h
+        · rename_i fresh
+          obtain ⟨more, later, rfl⟩ := emitJoin_some h
+          have step := ihFailed (note_step (e := .creationFailed worker) inv (fresh_unbound fresh)
+            rfl rfl rfl trivial (Or.inr (Or.inr ⟨_, rfl⟩))) later
+          simpa [TaskTraceJoinFailure.embed, List.append_assoc] using step
+        · cases h
+    · cases h
+  | join y h' rest ih =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i c code b v _ held
+      split at h
+      · rename_i fresh
+        split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          rw [← h.1]
+          exact abort_step inv held
+        · have after := any_join_step inv (code.attempts && origRefused.contains c) held
+            (fresh_unbound fresh)
+          split at h
+          · split at h
+            · rename_i tag eq
+              split at h
+              · rename_i settled
+                simp only [Option.some.injEq, Prod.mk.injEq] at h
+                rw [← h.1]
+                have fin := embed_finished (finish_step (o := .error tag) after settled rfl)
+                simpa [TaskTraceJoinFailure.embed, List.map_append, List.append_assoc] using fin
+              · cases h
+            · cases h
+          · obtain ⟨more, later, rfl⟩ := emitJoin_some h
+            have step := ih after later
+            simpa [List.map_append, List.append_assoc] using step
+      · cases h
+    · cases h
+  | collect y h' e failed rest ihFailed ihRest =>
+    intro st script left t events inv h
+    simp only [runJoin] at h
+    split at h
+    · rename_i c code b v _ held
+      split at h
+      · split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          rw [← h.1]
+          exact abort_step inv held
+        · cases h
+      · split at h
+        · split at h
+          · rename_i fresh
+            obtain ⟨more, later, rfl⟩ := emitJoin_some h
+            have step := ihFailed
+              (any_join_step inv (code.attempts && origRefused.contains c) held
+                (fresh_unbound fresh)) later
+            simpa [List.map_append, List.append_assoc] using step
+          · cases h
+        · split at h
+          · rename_i fresh
+            obtain ⟨more, later, rfl⟩ := emitJoin_some h
+            have step := ihRest
+              (any_join_step inv (code.attempts && origRefused.contains c) held
+                (fresh_unbound fresh)) later
+            simpa [List.map_append, List.append_assoc] using step
+          · cases h
+    · cases h
+
+theorem accepted_code_runs_with_joins {workers : List Worker} {origRefused : List Nat}
+    (sound : workers.all Worker.wellFormed = true) :
+    ∀ {code : Code} {st : State} (script : JoinScript), Formed st →
+      accepts workers st code = true → (runJoin workers origRefused st script code).isSome = true := by
+  intro code
+  induction code with
+  | ret result =>
+    intro st script formed h
+    simp only [accepts, Bool.and_eq_true] at h
+    simpa [runJoin, h.1] using h.2
+  | read y x rest ih =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i held
+      simp only [Bool.and_eq_true] at h
+      simp only [runJoin, held, h.1, ite_true]
+      exact emitJoin_isSome (ih script (formed_bind formed (by intro _ _ _ _ _ h; cases h)) h.2)
+    · cases h
+  | write y x value rest ih =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i held given_
+      simp only [Bool.and_eq_true] at h
+      simp only [runJoin, held, given_, h.1.1, h.1.2, Bool.and_self, ite_true]
+      exact emitJoin_isSome (ih script (formed_bind (names := []) (g := 0) (n := 0)
+        (formed_bind formed (by intro _ _ _ _ _ h; cases h))
+        (by intro _ _ _ _ _ h; cases h)) h.2)
+    · cases h
+  | drop x rest ih =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i held
+      simp only [Bool.and_eq_true] at h
+      simp only [runJoin, held, h.1, ite_true]
+      exact emitJoin_isSome (ih script (formed_bind formed (by intro _ _ _ _ _ h; cases h)) h.2)
+    · cases h
+  | take y e rest ih =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i held
+      simp only [Bool.and_eq_true] at h
+      simp only [runJoin, held, h.1, ite_true]
+      exact ih script (formed_bind (names := []) (g := 0) (n := 0)
+        (formed_bind formed (by intro _ _ _ _ _ h; cases h)) (by intro _ _ _ _ _ h; cases h)) h.2
+    · cases h
+  | alloc x value e failed rest ihFailed ihRest =>
+    intro st script formed h
+    simp only [accepts, Bool.and_eq_true] at h
+    obtain ⟨⟨⟨⟨⟨freshX, freshE⟩, _⟩, room⟩, bad⟩, good⟩ := h
+    simp only [runJoin, freshX, freshE, room, Bool.and_self, ite_true]
+    split
+    · exact emitJoin_isSome (ihRest _ (formed_bind formed (by intro _ _ _ _ _ h; cases h)) good)
+    · exact emitJoin_isSome (ihFailed _ (formed_bind formed (by intro _ _ _ _ _ h; cases h)) bad)
+  | spawn h' worker x e failed rest ihFailed ihRest =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i code _ _ there held
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨⟨⟨⟨freshH, freshE⟩, owns⟩, free⟩, bad⟩, good⟩ := h
+      simp only [runJoin, there, held, freshH, freshE, owns, free, Bool.and_self, ite_true]
+      split
+      · refine emitJoin_isSome (ihRest _ (formed_bind (names := []) (g := 0) (n := 0)
+          (formed_bind formed (by intro _ _ _ _ _ h; cases h)) ?_) good)
+        intro _ _ _ _ _ eq
+        cases eq
+        exact List.all_eq_true.mp sound _ (List.mem_of_getElem? there)
+      · exact emitJoin_isSome (ihFailed _ (formed_bind formed (by intro _ _ _ _ _ h; cases h)) bad)
+    · cases h
+  | share h' worker x share e failed rest ihFailed ihRest =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i code _ _ there held
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨⟨⟨⟨freshH, freshE⟩, borrows⟩, free⟩, bad⟩, good⟩ := h
+      simp only [runJoin, there, held, freshH, freshE, borrows, free, Bool.and_self, ite_true]
+      split
+      · refine emitJoin_isSome (ihRest _ (formed_bind formed ?_) good)
+        intro _ _ _ _ _ eq
+        cases eq
+        exact List.all_eq_true.mp sound _ (List.mem_of_getElem? there)
+      · exact emitJoin_isSome (ihFailed _ (formed_bind formed (by intro _ _ _ _ _ h; cases h)) bad)
+    · cases h
+  | join y h' rest ih =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i child code b v _ held
+      have ok := formed _ _ _ _ _ _ held
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨⟨freshY, noPayload⟩, quiet⟩, good⟩ := h
+      simp only [runJoin, held, freshY, ite_true]
+      split
+      · rfl
+      · have here := has_finish code (code.attempts && origRefused.contains child)
+        split
+        · rename_i fails
+          have same := raised_is_the_result ok _ fails b v
+          cases f : code.finish (code.attempts && origRefused.contains child) <;>
+            rw [f] at here fails same <;> simp [Finish.fails] at fails
+          · rw [here, same] at quiet
+            simp only [Finish.result, Bool.not_true, Bool.false_or] at quiet ⊢
+            simp [quiet]
+          · simp [here] at noPayload
+        · rename_i normal
+          have same := returned_is_the_result ok _ (by simpa using normal) b v
+          rw [same] at good
+          exact emitJoin_isSome (ih _ (formed_bind (names := []) (g := 0) (n := 0)
+            (formed_bind formed (by intro _ _ _ _ _ h; cases h))
+            (fun _ _ _ _ _ h => absurd h result_is_no_handle)) good)
+    · cases h
+  | collect y h' e failed rest ihFailed ihRest =>
+    intro st script formed h
+    simp only [accepts] at h
+    split at h
+    · rename_i child code b v _ held
+      have ok := formed _ _ _ _ _ _ held
+      simp only [Bool.and_eq_true] at h
+      obtain ⟨⟨⟨⟨⟨freshY, freshE⟩, _⟩, _⟩, bad⟩, good⟩ := h
+      simp only [runJoin, held, freshY, freshE, Bool.and_self, ite_true]
+      split
+      · rfl
+      · split
+        · rename_i fails
+          rw [raised_is_the_result ok _ fails b v] at bad
+          exact emitJoin_isSome (ihFailed _ (formed_bind (names := []) (g := 0) (n := 0)
+            (formed_bind formed (by intro _ _ _ _ _ h; cases h))
+            (fun _ _ _ _ _ h => absurd h result_is_no_handle)) bad)
+        · rename_i normal
+          rw [returned_is_the_result ok _ (by simpa using normal) b v] at good
+          exact emitJoin_isSome (ihRest _ (formed_bind (names := []) (g := 0) (n := 0)
+            (formed_bind formed (by intro _ _ _ _ _ h; cases h))
+            (fun _ _ _ _ _ h => absurd h result_is_no_handle)) good)
+    · cases h
+
+/-- **For every accepted program and every join script** the run exists. -/
+theorem accepted_program_runs_with_joins {program : Program} (accepted : program.accepted = true)
+    (script : JoinScript) :
+    (runJoin program.workers script.refusedIn initial script program.body).isSome = true := by
+  simp only [Program.accepted, Bool.and_eq_true] at accepted
+  exact accepted_code_runs_with_joins accepted.1 script
+    (by intro x c w b v s h; cases h) accepted.2
+
+/-- Acceptance ignores the join script as well. -/
+theorem join_refusal_ignores_the_script (program : Program) (script : JoinScript) :
+    lowerJoin program script = .refused ↔ program.accepted = false := by
+  unfold lowerJoin
+  cases accepted : program.accepted with
+  | false => simp
+  | true =>
+    have runs := accepted_program_runs_with_joins accepted script
+    cases r : runJoin program.workers script.refusedIn initial script program.body with
+    | none => simp [r] at runs
+    | some pair => cases used : pair.2.used <;> simp [used]
+
+theorem scripted_join_run_is_monitored_and_finished {program : Program} {script : JoinScript}
+    {t : List TaskTraceJoinFailure.JEvent} (traced : lowerJoin program script = .trace t) :
+    TaskTraceJoinFailureMonitor.Monitored t ∧ TaskTraceJoinFailureMonitor.Finished t := by
+  unfold lowerJoin at traced
+  split at traced
+  · split at traced
+    · cases traced
+    · rename_i events left ran
+      split at traced
+      · cases traced
+        simpa using runJoin_is_monitored_and_finished initial_invariant ran
+      · cases traced
+  · cases traced
+
+/-- **For every accepted program and every join script**: the trace satisfies
+every order constraint of `QCore.TaskTraceJoinFailure.checkOrder` (code `0`),
+including when a backend join failure aborts the run with unsettled Buffers,
+children or loans. -/
+theorem scripted_join_trace_is_ordered {program : Program} {script : JoinScript}
+    {t : List TaskTraceJoinFailure.JEvent} (traced : lowerJoin program script = .trace t) :
+    TaskTraceJoinFailure.checkOrder t = 0 :=
+  let ⟨mon, fin⟩ := scripted_join_run_is_monitored_and_finished traced
+  TaskTraceJoinFailureMonitor.monitored_finished_trace_is_ordered mon fin
+
+/-- The whole CTP-7 reference check admits the trace, or refuses it only for
+two indistinguishable events (class 2). -/
+theorem scripted_join_trace_class {program : Program} {script : JoinScript}
+    {t : List TaskTraceJoinFailure.JEvent} (traced : lowerJoin program script = .trace t) :
+    TaskTraceJoinFailure.declare t = if TaskTraceJoinFailure.hasDuplicate t then 2 else 0 :=
+  let ⟨mon, fin⟩ := scripted_join_run_is_monitored_and_finished traced
+  TaskTraceJoinFailureMonitor.monitored_finished_trace_class mon fin
+
+/-- When no read, write or refused attempt repeats, the CTP-7 reference check
+admits the trace. -/
+theorem scripted_join_trace_is_declared {program : Program} {script : JoinScript}
+    {t : List TaskTraceJoinFailure.JEvent} (traced : lowerJoin program script = .trace t)
+    (single : TaskTraceJoinFailureMonitor.repeatsNothing t = true) :
+    TaskTraceJoinFailure.declare t = 0 :=
+  let ⟨mon, fin⟩ := scripted_join_run_is_monitored_and_finished traced
+  TaskTraceJoinFailureMonitor.monitored_finished_trace_is_declared mon fin single
+
+/-! ## Non-vacuity of aborted join runs -/
+
+theorem ct12_program_aborts_on_join_failure :
+    lowerJoin ct12Program ⟨[], [], [false], []⟩ =
+      .trace [.allocated 0 1 42, .spawned 1 0, .joinFailed 1] ∧
+    TaskTraceJoinFailure.checkOrder [.allocated 0 1 42, .spawned 1 0, .joinFailed 1] = 0 ∧
+    TaskTraceJoinFailure.declare [.allocated 0 1 42, .spawned 1 0, .joinFailed 1] = 0 ∧
+    lowerJoin ct12Program ⟨[], [], [false, true], []⟩ = .unused := by
+  decide
+
+/-- Two borrowers on one Buffer: aborting the first join leaves the Buffer,
+both loans and the second child unsettled; aborting the second join keeps the
+first child's completion, join and loan return before the terminal abort. -/
+def twoBorrowerProgram : Program :=
+  ⟨[.reader 0 .value, .reader 0 .done],
+    .alloc 0 42 9 (.ret (.raise 9))
+      (.share 1 0 0 512 8 (.drop 0 (.ret (.raise 8)))
+        (.share 2 1 0 512 7 (.join 3 1 (.drop 0 (.ret (.raise 7))))
+          (.join 4 1 (.join 5 2 (.drop 0 (.ret (.var 4)))))))⟩
+
+theorem two_borrower_program_aborts_on_either_join :
+    lowerJoin twoBorrowerProgram ⟨[], [], [false], []⟩ =
+      .trace [.allocated 0 1 42, .spawned 1 0, .loaned 1 1, .spawned 2 1, .loaned 2 1,
+        .joinFailed 1] ∧
+    lowerJoin twoBorrowerProgram ⟨[], [], [true, false], []⟩ =
+      .trace [.allocated 0 1 42, .spawned 1 0, .loaned 1 1, .spawned 2 1, .loaned 2 1,
+        .read 1 1 42, .completed 1 (.i32 42), .joined 1, .returned 1 1, .joinFailed 2] ∧
+    TaskTraceJoinFailure.declare
+      [.allocated 0 1 42, .spawned 1 0, .loaned 1 1, .spawned 2 1, .loaned 2 1,
+        .joinFailed 1] = 0 ∧
+    TaskTraceJoinFailure.declare
+      [.allocated 0 1 42, .spawned 1 0, .loaned 1 1, .spawned 2 1, .loaned 2 1,
+        .read 1 1 42, .completed 1 (.i32 42), .joined 1, .returned 1 1, .joinFailed 2] = 0 := by
+  decide
 
 end QCore.SourceTaskFailures

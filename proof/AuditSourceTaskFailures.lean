@@ -15,9 +15,11 @@
 import QCore.SourceTaskFailures
 import QCore.SourceTaskSharing
 import QCore.SourceTaskLeases
+import QCore.SourceTaskAbortedJoin
 import QCore.Vectors.SourceTaskFailuresVectors
 import QCore.Vectors.SourceTaskSharingVectors
 import QCore.Vectors.SourceTaskLeasesVectors
+import QCore.Vectors.SourceTaskAbortedJoinVectors
 
 -- Card TASK-TRACE-FAILURE-SCRIPTS: a theorem over every program of a scoped-task
 -- source fragment and every script of refused allocations and creations. It is
@@ -221,3 +223,32 @@ import QCore.Vectors.SourceTaskLeasesVectors
 #print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_3_vectors_count
 #print axioms QCore.Vectors.SourceTaskLeasesVectors.named_vectors_hold
 #print axioms QCore.Vectors.SourceTaskLeasesVectors.named_vectors_count
+
+-- Card TASK-TRACE-ABORTED-JOIN: prefix monitor over `QCore.TaskTraceJoinFailure.JEvent`
+-- admitting terminal `joinFailed` events, join-failure script decisions
+-- (`join_outcomes`), and shared decision vectors comparing aborted runs.
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_nil
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_snoc
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_embed
+#print axioms QCore.TaskTraceJoinFailureMonitor.closed_embed
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_finished_trace_is_ordered
+#print axioms QCore.TaskTraceJoinFailureMonitor.every_trace_is_attributable
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_single_occurrences_are_distinct
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_finished_trace_class
+#print axioms QCore.TaskTraceJoinFailureMonitor.monitored_finished_trace_is_declared
+
+#print axioms QCore.SourceTaskFailures.runJoin_is_monitored_and_finished
+#print axioms QCore.SourceTaskFailures.accepted_code_runs_with_joins
+#print axioms QCore.SourceTaskFailures.accepted_program_runs_with_joins
+#print axioms QCore.SourceTaskFailures.join_refusal_ignores_the_script
+#print axioms QCore.SourceTaskFailures.scripted_join_run_is_monitored_and_finished
+#print axioms QCore.SourceTaskFailures.scripted_join_trace_is_ordered
+#print axioms QCore.SourceTaskFailures.scripted_join_trace_class
+#print axioms QCore.SourceTaskFailures.scripted_join_trace_is_declared
+#print axioms QCore.SourceTaskFailures.ct12_program_aborts_on_join_failure
+#print axioms QCore.SourceTaskFailures.two_borrower_program_aborts_on_either_join
+
+#print axioms QCore.Vectors.SourceTaskAbortedJoinVectors.aborted_owned_vectors_hold
+#print axioms QCore.Vectors.SourceTaskAbortedJoinVectors.aborted_owned_vectors_count
+#print axioms QCore.Vectors.SourceTaskAbortedJoinVectors.aborted_shared_vectors_hold
+#print axioms QCore.Vectors.SourceTaskAbortedJoinVectors.aborted_shared_vectors_count
