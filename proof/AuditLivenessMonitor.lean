@@ -15,8 +15,9 @@
 import QCore.LivenessMonitor
 import QCore.LivenessPhases
 
--- Card LIVENESS-SOURCE-TRACE-FRAGMENT: the prefix monitor decides what
--- `GenerationLiveness.decideFacts` decides, for every fact list.
+-- Cards LIVENESS-SOURCE-TRACE-FRAGMENT and LIVENESS-PHASES-CUSTODY-PROOF:
+-- the prefix monitor decides what `GenerationLiveness.decideFacts` decides,
+-- for every fact list (including moved buffers and worker allocations).
 #print axioms QCore.LivenessMonitor.run_append
 #print axioms QCore.LivenessMonitor.step_parts
 #print axioms QCore.LivenessMonitor.mem_custody
@@ -30,12 +31,14 @@ import QCore.LivenessPhases
 #print axioms QCore.LivenessMonitor.run_scans
 #print axioms QCore.LivenessMonitor.monitored_iff_admitted
 #print axioms QCore.LivenessMonitor.admitted_generation_has_its_destroy
+#print axioms QCore.LivenessMonitor.admitted_worker_generation_has_its_destroy
 
--- The authority-phase program of a fact list inside the windows passes the
+-- The authority-phase program of every fact list inside the windows passes the
 -- unedited `Concurrency.check` exactly when `decideFacts` admits the list.
 #print axioms QCore.LivenessPhases.life_append
 #print axioms QCore.LivenessPhases.scanned_tasks
 #print axioms QCore.LivenessPhases.admitted_program_is_certified
+#print axioms QCore.LivenessPhases.admitted_iff_scanned_and_certified
 #print axioms QCore.LivenessPhases.admitted_iff_certified
 #print axioms QCore.LivenessPhases.admitted_program_replays
 #print axioms QCore.LivenessPhases.windows_are_not_implied

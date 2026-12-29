@@ -489,6 +489,8 @@ structure Rel (w : World) (d : Mon) : Prop where
   acted : ∀ t ∈ d.scan.acted, t = 0 ∨ t ∈ d.scan.spawned
   first : 1 ≤ w.gens ∧ 1 ≤ w.kids
   buried : ∀ g ∈ d.dead, g ∈ d.scan.created
+  custody : ∀ g ∈ w.live, (g, 0) ∈ d.custody
+  noReturning : d.returning = none
 
 /-- The ledger's `sound` flag is the monitor's answer so far. This fragment moves
 no generation into a worker, so its events are plain. -/
@@ -567,18 +569,18 @@ private theorem run_cons (d : Mon) (f : Fact) (rest : List Fact) :
 
 private theorem good_choose {w : World} (c : Choice) (good : Good w) : Good (w.choose c) :=
   ⟨fun s => by
-    obtain ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n⟩ := good.1 s
-    exact ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n⟩, good.2⟩
+    obtain ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n, o, p⟩ := good.1 s
+    exact ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n, o, p⟩, good.2⟩
 
 private theorem good_hold {w : World} (c : Nat) (good : Good w) : Good (w.hold c) :=
   ⟨fun s => by
-    obtain ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n⟩ := good.1 s
-    exact ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n⟩, good.2⟩
+    obtain ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n, o, p⟩ := good.1 s
+    exact ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n, o, p⟩, good.2⟩
 
 private theorem good_settle {w : World} (c : Nat) (good : Good w) : Good (w.settle c) :=
   ⟨fun s => by
-    obtain ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n⟩ := good.1 s
-    exact ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n⟩, good.2⟩
+    obtain ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n, o, p⟩ := good.1 s
+    exact ⟨d, ran, a, b, c, d', e, f, g, h, i, j, k, l, m, n, o, p⟩, good.2⟩
 
 private theorem good_create {w : World} (good : Good w) : Good w.create := by
   refine good_step (ok := true) good (fs := [.create w.gens]) rfl (by simp [World.create]) ?_
@@ -587,10 +589,11 @@ private theorem good_create {w : World} (good : Good w) : Good w.create := by
   have fresh : w.gens ∉ d.scan.created := fun h => by have := (rel.made _).mp h; omega
   have notLive : w.gens ∉ w.live := fun h => fresh (rel.live _ h)
   have alive : w.gens ∉ d.dead := fun h => fresh (rel.buried _ h)
+  have nr : d.returning = none := rel.noReturning
   refine ⟨_, by rw [run_one]; simp only [Mon.step, scanStep, fresh, ite_false, Mon.guard,
-    ite_true, bury]; rfl, ?_⟩
+    nr, Bool.true_and, ite_true, bury, transfer, Mon.create, Fact.returns]; rfl, ?_⟩
   obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan, loanLive, lentTask,
-    unordered, acted, first, buried⟩ := rel
+    unordered, acted, first, buried, custody, noReturning⟩ := rel
   constructor <;> simp only [World.create] <;> first | assumption | grind
 
 /-- Root operations on a generation some name stands for. -/
@@ -600,18 +603,22 @@ private theorem good_read {w : World} {g : Nat} (good : Good w) (named : .create
   intro d ran rel
   have made := created_of ran named
   have dead := rel.dead g made
+  have nr : d.returning = none := rel.noReturning
   rw [run_one]
   constructor
   · intro ok
-    have alive : g ∉ d.dead := fun h => dead.mp h (by simpa using ok)
+    have liveG : g ∈ w.live := by simpa using ok
+    have alive : g ∉ d.dead := fun h => dead.mp h liveG
+    have cust : (g, 0) ∈ d.custody := rel.custody g liveG
     refine ⟨_, by simp only [Mon.step, scanStep, made, not_true_eq_false, ite_false, Mon.guard,
-      alive, not_false_eq_true, true_or, and_self, decide_true, ite_true, bury]; rfl, ?_⟩
+      nr, alive, cust, not_false_eq_true, true_or, and_self, decide_true, Bool.true_and, ite_true,
+      bury, transfer, Mon.create, Fact.returns]; rfl, ?_⟩
     obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan, loanLive, lentTask,
-      unordered, acted, first, buried⟩ := rel
+      unordered, acted, first, buried, custody, noReturning⟩ := rel
     constructor <;> simp only [World.read] <;> first | assumption | grind
   · intro bad
     have gone : g ∈ d.dead := dead.mpr (by simpa using bad)
-    simp [Mon.step, scanStep, made, Mon.guard, gone]
+    simp [Mon.step, scanStep, made, Mon.guard, nr, gone]
 
 private theorem whole_iff {w : World} {d : Mon} {g : Nat} (rel : Rel w d)
     (made : g ∈ d.scan.created) : w.whole g = true ↔ g ∉ d.dead ∧ d.back g = true := by
@@ -636,22 +643,26 @@ private theorem good_write {w : World} {g : Nat} (good : Good w) (named : .creat
   intro d ran rel
   have made := created_of ran named
   have whole := whole_iff rel made
+  have nr : d.returning = none := rel.noReturning
   rw [run_one]
   constructor
   · intro ok
     obtain ⟨alive, back⟩ := whole.mp ok
+    have liveG : g ∈ w.live := Decidable.byContradiction fun h => alive ((rel.dead g made).mpr h)
+    have cust : (g, 0) ∈ d.custody := rel.custody g liveG
     refine ⟨_, by simp only [Mon.step, scanStep, made, not_true_eq_false, ite_false, Mon.guard,
-      alive, not_false_eq_true, decide_true, back, Bool.and_self, ite_true, bury]; rfl, ?_⟩
+      nr, alive, cust, not_false_eq_true, and_self, decide_true, back, Bool.and_self,
+      ite_true, bury, transfer, Mon.create, Fact.returns]; rfl, ?_⟩
     obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan, loanLive, lentTask,
-      unordered, acted, first, buried⟩ := rel
+      unordered, acted, first, buried, custody, noReturning⟩ := rel
     constructor <;> simp only [World.write] <;> first | assumption | grind
   · intro bad
     have refused : d.guard (.write g) = false := by
       cases h : d.guard (.write g) with
       | false => rfl
       | true =>
-        simp only [Mon.guard, Bool.and_eq_true, decide_eq_true_eq] at h
-        rw [whole.mpr h] at bad; cases bad
+        simp only [Mon.guard, nr, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at h
+        rw [whole.mpr ⟨h.1.1, h.2⟩] at bad; cases bad
     simp [Mon.step, scanStep, made, refused]
 
 private theorem good_drop {w : World} {g : Nat} (good : Good w) (named : .create g ∈ w.facts) :
@@ -660,24 +671,26 @@ private theorem good_drop {w : World} {g : Nat} (good : Good w) (named : .create
   intro d ran rel
   have made := created_of ran named
   have whole := whole_iff rel made
+  have nr : d.returning = none := rel.noReturning
   rw [run_one]
   constructor
   · intro ok
     obtain ⟨alive, back⟩ := whole.mp ok
     simp only [World.whole, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at ok
+    have cust : (g, 0) ∈ d.custody := rel.custody g ok.1
     refine ⟨_, by simp only [Mon.step, scanStep, made, not_true_eq_false, ite_false, Mon.guard,
-      alive, not_false_eq_true, and_self, decide_true, back, Bool.and_self, ite_true, bury]; rfl,
-      ?_⟩
+      nr, alive, cust, not_false_eq_true, true_or, and_self, decide_true, back, Bool.and_self,
+      ite_true, bury, transfer, Mon.create, Fact.returns]; rfl, ?_⟩
     obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan, loanLive, lentTask,
-      unordered, acted, first, buried⟩ := rel
+      unordered, acted, first, buried, custody, noReturning⟩ := rel
     constructor <;> simp only [World.drop] <;> first | assumption | grind
   · intro bad
     have refused : d.guard (.destroy 0 g) = false := by
       cases h : d.guard (.destroy 0 g) with
       | false => rfl
       | true =>
-        simp only [Mon.guard, Bool.and_eq_true, decide_eq_true_eq, true_and] at h
-        rw [whole.mpr h] at bad; cases bad
+        simp only [Mon.guard, nr, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at h
+        rw [whole.mpr ⟨h.1.2.1, h.2⟩] at bad; cases bad
     simp [Mon.step, scanStep, made, refused]
 
 private theorem good_spawn {w : World} {loan : Option (Nat × Nat)} (good : Good w)
@@ -689,11 +702,13 @@ private theorem good_spawn {w : World} {loan : Option (Nat × Nat)} (good : Good
     refine ⟨fun _ => ?_, by simp⟩
     have fresh : w.kids ∉ d.scan.spawned := fun h => by have := (rel.task _).mp h; omega
     have pos : w.kids ≠ 0 := by have := rel.first.2; omega
+    have nr : d.returning = none := rel.noReturning
     rw [run_one]
-    refine ⟨_, by simp only [Mon.step, scanStep, Mon.guard, fresh, pos, ne_eq, not_false_eq_true,
-      and_self, decide_true, ite_true, bury]; rfl, ?_⟩
+    refine ⟨_, by simp only [Mon.step, scanStep, Mon.guard, nr, fresh, pos, ne_eq,
+      not_false_eq_true, and_self, decide_true, Bool.true_and, ite_true, bury, transfer,
+      Mon.create, Fact.returns]; rfl, ?_⟩
     obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan, loanLive, lentTask,
-      unordered, acted, first, buried⟩ := rel
+      unordered, acted, first, buried, custody, noReturning⟩ := rel
     constructor <;> simp only [World.spawn] <;> first | assumption | grind
   | some entry =>
     obtain ⟨g, share⟩ := entry
@@ -708,19 +723,24 @@ private theorem good_spawn {w : World} {loan : Option (Nat × Nat)} (good : Good
     have idle : w.kids ∉ d.scan.acted := fun h =>
       (rel.acted _ h).elim pos fresh
     have ordered : (g, w.kids) ∉ d.scan.unordered := fun h => fresh (rel.unordered _ _ h)
+    have nr : d.returning = none := rel.noReturning
     have first : d.step (.spawn w.kids) =
-        some ⟨{ d.scan with spawned := w.kids :: d.scan.spawned }, d.dead⟩ := by
-      simp [Mon.step, scanStep, Mon.guard, fresh, pos, bury]
+        some { d with scan := { d.scan with spawned := w.kids :: d.scan.spawned }
+                      creating := some w.kids } := by
+      simp [Mon.step, scanStep, Mon.guard, nr, fresh, pos, bury, transfer, Mon.create, Fact.returns]
     rw [run_cons, first, Option.bind_some, run_one]
     constructor
     · intro ok
-      have alive : g ∉ d.dead := fun h => dead.mp h (by simpa using ok)
       have ok : g ∈ w.live := by simpa using ok
-      refine ⟨⟨{ d.scan with spawned := w.kids :: d.scan.spawned
-                             lent := (g, w.kids) :: d.scan.lent }, d.dead⟩, by
-        simp [Mon.step, scanStep, made, unjoined, idle, ordered, Mon.guard, alive, bury], ?_⟩
+      have alive : g ∉ d.dead := fun h => dead.mp h ok
+      have cust : (g, 0) ∈ d.custody := rel.custody g ok
+      refine ⟨{ d with scan := { d.scan with spawned := w.kids :: d.scan.spawned
+                                             lent := (g, w.kids) :: d.scan.lent }
+                       creating := none }, by
+        simp [Mon.step, scanStep, made, unjoined, idle, ordered, Mon.guard, nr, alive, cust,
+          bury, transfer, Mon.create, Fact.returns], ?_⟩
       obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan, loanLive, lentTask,
-        unordered, acted, first, buried⟩ := rel
+        unordered, acted, first, buried, custody, noReturning⟩ := rel
       constructor <;> simp only [World.spawn]
       case loan =>
         intro g' b
@@ -739,24 +759,27 @@ private theorem good_spawn {w : World} {loan : Option (Nat × Nat)} (good : Good
       simp only [Mon.step]
       split
       · rfl
-      · simp [Mon.guard, gone]
+      · simp [Mon.guard, nr, gone]
 
 /-- The reads of a child that may still act change only the record of who acted. -/
 private theorem run_reads {c g : Nat} (n : Nat) : ∀ {d : Mon}, g ∈ d.scan.created →
     g ∉ d.dead → c ∈ d.scan.spawned → c ∉ d.scan.joined → (g, c) ∈ d.scan.lent →
-    ∃ acted, d.run (List.replicate n (.access c g)) =
-        some ⟨{ d.scan with acted := acted }, d.dead⟩ ∧
+    d.returning = none →
+    ∃ acted creating', d.run (List.replicate n (.access c g)) =
+        some { d with scan := { d.scan with acted := acted }, creating := creating' } ∧
       ∀ t ∈ acted, t = c ∨ t ∈ d.scan.acted := by
   induction n with
-  | zero => intro d _ _ _ _ _; exact ⟨d.scan.acted, rfl, fun t h => .inr h⟩
+  | zero => intro d _ _ _ _ _ _; exact ⟨d.scan.acted, d.creating, rfl, fun t h => .inr h⟩
   | succ n ih =>
-    intro d made alive known unjoined lent
+    intro d made alive known unjoined lent nr
     have one : d.step (.access c g) =
-        some ⟨{ d.scan with acted := c :: d.scan.acted }, d.dead⟩ := by
-      simp [Mon.step, scanStep, made, Mon.guard, alive, known, unjoined, lent, bury]
-    obtain ⟨acted, ran, all⟩ := ih (d := ⟨{ d.scan with acted := c :: d.scan.acted }, d.dead⟩)
-      made alive known unjoined lent
-    refine ⟨acted, ?_, fun t h => ?_⟩
+        some { d with scan := { d.scan with acted := c :: d.scan.acted }, creating := none } := by
+      simp [Mon.step, scanStep, made, Mon.guard, nr, alive, known, unjoined, lent, bury,
+        transfer, Mon.create, Fact.returns]
+    obtain ⟨acted, creating', ran, all⟩ :=
+      ih (d := { d with scan := { d.scan with acted := c :: d.scan.acted }, creating := none })
+        made alive known unjoined lent nr
+    refine ⟨acted, creating', ?_, fun t h => ?_⟩
     · rw [List.replicate_succ, run_cons, one]; exact ran
     · rcases all t h with h | h
       · exact .inl h
@@ -770,15 +793,17 @@ private theorem good_join {w : World} {c : Nat} {loan : Option Nat} (reads : Nat
   intro d ran rel
   have known := spawned_of ran child
   have ended := rel.joined c known
+  have nr : d.returning = none := rel.noReturning
   constructor
   · intro ok
     have ok : c ∈ w.open_ := by simpa using ok
     have unjoined : c ∉ d.scan.joined := fun h => ended.mp h ok
     have rest : ∀ acted, (∀ t ∈ acted, t = c ∨ t ∈ d.scan.acted) → Rel (w.join c loan reads)
-        ⟨{ d.scan with acted := acted, joined := c :: d.scan.joined }, d.dead⟩ := by
+        { d with scan := { d.scan with acted := acted, joined := c :: d.scan.joined }
+                 creating := none } := by
       intro acted' all
       obtain ⟨made, dead, live, task, joined, openTask, joinedTask, loan', loanLive, lentTask,
-        unordered, acted, first, buried⟩ := rel
+        unordered, acted, first, buried, custody, noReturning⟩ := rel
       constructor <;> simp only [World.join]
       case loan =>
         intro g b
@@ -794,21 +819,24 @@ private theorem good_join {w : World} {c : Nat} {loan : Option Nat} (reads : Nat
     cases loan with
     | none =>
       refine ⟨_, ?_, rest d.scan.acted fun t h => .inr h⟩
-      simp [joinFacts, run_one, Mon.step, scanStep, Mon.guard, known, unjoined, bury]
+      simp [joinFacts, run_one, Mon.step, scanStep, Mon.guard, nr, known, unjoined, bury,
+        transfer, Mon.create, Fact.returns]
     | some g =>
       have lent := lent_of ran (named g rfl)
       obtain ⟨s, out⟩ := (rel.loan g c).mpr ⟨lent, unjoined⟩
       have live := rel.loanLive _ _ _ out
       have made := rel.live g live
       have alive : g ∉ d.dead := fun h => (rel.dead g made).mp h live
-      obtain ⟨acted, took, all⟩ := run_reads reads made alive known unjoined lent
+      have cust : (g, 0) ∈ d.custody := rel.custody g live
+      obtain ⟨acted, creating', took, all⟩ := run_reads reads made alive known unjoined lent nr
       refine ⟨_, ?_, rest acted all⟩
       rw [joinFacts, LivenessMonitor.run_append, took]
-      simp [Mon.run, Mon.step, scanStep, Mon.guard, known, unjoined, bury, made, lent, alive]
+      simp [Mon.run, Mon.step, scanStep, Mon.guard, nr, known, unjoined, bury, made, lent, alive,
+        cust, transfer, Mon.create, Fact.returns]
   · intro bad
     have done : c ∈ d.scan.joined := ended.mpr (by simpa using bad)
     have refused : d.step (.join c) = none := by
-      simp [Mon.step, scanStep, Mon.guard, done]
+      simp [Mon.step, scanStep, Mon.guard, nr, done]
     cases loan with
     | none => rw [joinFacts, run_one, refused]
     | some g =>
@@ -820,7 +848,7 @@ private theorem good_join {w : World} {c : Nat} {loan : Option Nat} (reads : Nat
           simp only [Mon.step]
           split
           · rfl
-          · simp [Mon.guard, done, zero]
+          · simp [Mon.guard, nr, done, zero]
         simp [joinFacts, List.replicate_succ, Mon.run, stop]
 
 /-! ## Every path keeps the relation -/
@@ -1100,7 +1128,7 @@ the frontend takes, accepted or not. -/
 theorem path_sound_iff_admitted {p : Program} {l : Lowered} (h : lower p = some l) {w : World}
     (path : w ∈ l.paths) : w.sound = true ↔ decideFacts w.facts = .admitted := by
   obtain ⟨w', good, rfl⟩ := lowered_paths h w path
-  rw [leave_exact good, monitored_iff_admitted (facts := w'.leave.facts) good.2.2]
+  rw [leave_exact good, monitored_iff_admitted (facts := w'.leave.facts)]
 
 /-- No path of the fragment moves a generation into a worker. -/
 theorem path_is_plain {p : Program} {l : Lowered} (h : lower p = some l) {w : World}
@@ -1125,9 +1153,8 @@ theorem accepted_program_is_certified {p : Program} {l : Lowered} (h : lower p =
         certificate.premises = [.initialAuthorityAndUniqueLifetimeIds] := by
   intro w path
   have ok := accepted_program_is_admitted h accepted w path
-  have plain := path_is_plain h path
-  obtain ⟨c, checked, _, premises⟩ := LivenessPhases.admitted_program_is_certified plain ok
-  exact ⟨LivenessPhases.admitted_program_replays plain ok, c, checked, premises⟩
+  obtain ⟨c, checked, _, premises⟩ := LivenessPhases.admitted_program_is_certified ok
+  exact ⟨LivenessPhases.admitted_program_replays ok, c, checked, premises⟩
 
 /-- No path of an accepted program names a destroyed generation again. -/
 theorem accepted_program_has_no_use_after_destroy {p : Program} {l : Lowered}
@@ -1154,7 +1181,7 @@ theorem accepted_program_destroys_quiescent {p : Program} {l : Lowered}
 theorem accepted_program_destroys_every_generation {p : Program} {l : Lowered}
     (h : lower p = some l) (accepted : l.accepted = true) {w : World} (path : w ∈ l.paths)
     {g : Nat} (created : .create g ∈ w.facts) : ∃ t, .destroy t g ∈ w.facts :=
-  admitted_generation_has_its_destroy (path_is_plain h path)
+  admitted_generation_has_its_destroy
     (accepted_program_is_admitted h accepted w path) created
 
 /-- **What a refusal by a lifetime rule means**: some path is one the event
@@ -1174,9 +1201,9 @@ theorem sound_iff_certified {p : Program} {l : Lowered} (h : lower p = some l) :
       (check (LivenessPhases.program w.facts).state).isSome = true := by
   simp only [Lowered.sound, List.all_eq_true]
   exact forall_congr' fun w => ⟨fun ok path =>
-      (LivenessPhases.admitted_iff_certified (path_is_plain h path)).mp ((path_sound_iff_admitted h path).mp (ok path)),
+      LivenessPhases.admitted_iff_certified.mp ((path_sound_iff_admitted h path).mp (ok path)),
     fun ok path =>
-      (path_sound_iff_admitted h path).mpr ((LivenessPhases.admitted_iff_certified (path_is_plain h path)).mpr
+      (path_sound_iff_admitted h path).mpr (LivenessPhases.admitted_iff_certified.mpr
         (ok path))⟩
 
 /-- What a refused program means in full: a path the event checker refuses, or
