@@ -16,7 +16,9 @@
 `crates/qcore-frontend/src/declaration_body.rs` reads of a constant, a type
 alias, the bodies of an error type and a resource type, an extern function's
 clauses, a parameter list's separators, and between `if` and its condition.
-`QCore.DeclarationHead` models what stands before them.
+`QCore.DeclarationHead` models what stands before them. The statement heads
+follow (follow-up `SOURCE-STATEMENT-HEAD-TOKENS-UNREAD`), each from the first
+item after its keywords; one `body` is a statement's whole block.
 
 The parser used to look for a symbol or word it needed and to skip the rest.
 `step` says what each item does to the innermost thing wanted; `Derives` is the
@@ -29,11 +31,15 @@ grammar those steps define.
   text can repair.
 * `constant_shape`, `alias_shape`, `condition_shape`: the exact parts of the
   three forms that are no list.
+* `body_ends_the_head`: a statement with a body has one, and it is the last item.
+* `scope_shape`, `lock_shape`, `loop_shape`, `task_local_shape`: the exact parts
+  of these statements.
 * `repeated_member_is_refused`, `incomplete_resource_is_refused`,
   `repeated_clause_is_refused`: what a list remembers.
 
 Premises, not proved here: the lexer, the delimiter matching, the readers of a
-`quant` type and of a contract block (one `quant`, one `block` item) and of one
+`quant` type, of a contract block, of a statement's block and of a `spawn` or
+`join` expression (one `quant`, `block`, `body` or `task` item) and of one
 parameter (one `word`), and that the Rust function computes `reading`. Shared
 vectors compare the two. -/
 namespace QCore.DeclarationBody
@@ -47,8 +53,9 @@ is no other item; `other` any token with no part in these forms. -/
 inductive Item where
   | word | repr | state | footprint | destructor | copy | move
   | noexcept | use | effects | contract | fn
-  | integer | literal | quant | block
-  | colon | equals | semicolon | comma | less | greater
+  | asWord | epoch | inWord | share | under
+  | integer | literal | quant | block | body | task
+  | colon | equals | semicolon | comma | dot | less | greater
   | leftParen | rightParen | leftBrace | rightBrace | leftBracket | rightBracket
   | ampersand | star | minus | bang | arrow | apostrophe | operator | other
   deriving DecidableEq, Repr
@@ -64,7 +71,8 @@ def Item.member : Item → Option Member
 
 /-- Every word but `fn` may be a name. -/
 def Item.isName : Item → Bool
-  | .word | .noexcept | .use | .effects | .contract => true
+  | .word | .noexcept | .use | .effects | .contract
+  | .asWord | .epoch | .inWord | .share | .under => true
   | item => item.member.isSome
 
 /-- What the reader asks for next. A name ending in `End` is what may follow an
@@ -81,6 +89,9 @@ inductive Want where
   | clauses (effects contract : Bool)
   | effects | effectsEnd
   | parameters | parametersEnd
+  /-- The word a statement begins with. -/
+  | statement
+  | path | place | scopeClause | scopeWords | bound
   deriving DecidableEq, Repr
 
 inductive Step where
@@ -188,11 +199,24 @@ def step : Want → Item → Step
   | .parameters, .word => .take [.parametersEnd]
   | .parametersEnd, .comma => .take [.parameters]
   | .parametersEnd, .rightParen => .take []
+  | .statement, item => nameStep item []
+  | .place, item => if item.isName then .take [.path] else .skip
+  | .path, .dot => .take [.name, .path]
+  | .path, _ => .skip
+  | .scopeClause, .epoch => .take []
+  | .scopeClause, .under | .scopeClause, .share => .take [.scopeWords]
+  | .scopeClause, _ => .skip
+  | .scopeWords, .integer => .take [.scopeWords]
+  | .scopeWords, item => if item.isName then .take [.scopeWords] else .skip
+  | .bound, .integer => .take []
+  | .bound, .minus => .take [.one .integer]
+  | .bound, item => nameStep item []
   | _, _ => .refuse
 
 /-- The parts that may be absent. -/
 def Want.optional : Want → Bool
-  | .arguments | .valueEnd | .payload | .usage | .noexcept => true
+  | .arguments | .valueEnd | .payload | .usage | .noexcept
+  | .path | .place | .scopeClause | .scopeWords => true
   | _ => false
 
 inductive Kind where
@@ -202,6 +226,14 @@ inductive Kind where
   | parameters
   /-- After the word `if`. -/
   | condition
+  /-- The first item of a statement that no keyword or bracket opens. -/
+  | statement
+  | drop | move | discharge
+  /-- After `unsafe`. -/
+  | block
+  | region | scope | lock | loop
+  /-- After `let`, on a route whose locals are all task results. -/
+  | taskLocal
   deriving DecidableEq, Repr
 
 def form : Kind → List Want
@@ -212,6 +244,16 @@ def form : Kind → List Want
   | .externTail => [.clauses true true]
   | .parameters => [.one .leftParen, .parameters]
   | .condition => [.one .leftParen]
+  | .statement => [.statement]
+  | .drop => [.name, .path, .one .semicolon]
+  | .move => [.place, .one .semicolon]
+  | .discharge => [.name, .one .semicolon]
+  | .block => [.one .body]
+  | .region => [.name, .one .body]
+  | .scope => [.name, .scopeClause, .one .body]
+  | .lock => [.name, .one .asWord, .name, .one .body]
+  | .loop => [.name, .one .inWord, .bound, .one .dot, .one .dot, .bound, .one .body]
+  | .taskLocal => [.name, .one .equals, .one .task, .one .semicolon]
 
 inductive Reading where
   /-- The item at which the reader stops; the item count at the end. -/
@@ -313,34 +355,49 @@ theorem reading_derives {kind : Kind} {items : List Item} {m : Nat}
   simp only [Nat.zero_add, List.length_append, List.take_left]
   exact ⟨Nat.le_add_right _ _, hd⟩
 
-/-- No step asks for a token that has no part in these forms. -/
-theorem step_never_wants_other {want : Want} {item : Item} {next : List Want}
-    (h : step want item = .take next) : Want.one .other ∉ next := by
+/-- The items only a form itself asks for: no step does. -/
+def Item.formOnly : Item → Bool
+  | .other | .body | .task => true
+  | _ => false
+
+def Want.ordinary : Want → Bool
+  | .one item => !item.formOnly
+  | _ => true
+
+theorem step_wants_ordinary {want : Want} {item : Item} {next : List Want}
+    (h : step want item = .take next) : next.all Want.ordinary = true := by
   cases want <;> cases item <;>
     simp only [step, nameStep, typeStep, Item.isName, Item.member] at h <;>
     (repeat' split at h) <;> cases h <;>
     first
-    | decide
-    | (rename_i member _ _; cases member <;> simp [memberValue])
-    | simp [memberValue]
+    | rfl
+    | (rename_i member _ _; cases member <;> rfl)
 
-theorem step_refuses_other {want : Want} (h : want ≠ .one .other) (next : List Want) :
-    step want .other ≠ .take next := by
-  cases want <;> simp_all [step, nameStep, typeStep, Item.isName, Item.member, eq_comm]
+theorem step_never_wants {want : Want} {item only : Item} {next : List Want}
+    (ho : only.formOnly = true) (h : step want item = .take next) : Want.one only ∉ next := by
+  intro inside
+  have := List.all_eq_true.mp (step_wants_ordinary h) _ inside
+  simp [Want.ordinary, ho] at this
 
-theorem derives_no_other {wanted : List Want} {items : List Item} (h : Derives wanted items)
-    (sane : Want.one .other ∉ wanted) : Item.other ∉ items := by
+theorem step_refuses {want : Want} {only : Item} (ho : only.formOnly = true)
+    (h : want ≠ .one only) (next : List Want) : step want only ≠ .take next := by
+  cases only <;> cases ho <;> cases want <;>
+    simp_all [step, nameStep, typeStep, Item.isName, Item.member, eq_comm]
+
+theorem derives_none {only : Item} (ho : only.formOnly = true) {wanted : List Want}
+    {items : List Item} (h : Derives wanted items) (sane : Want.one only ∉ wanted) :
+    only ∉ items := by
   induction h with
   | done => simp
   | take hs _ ih =>
     rename_i want wanted next item items _
     simp only [List.mem_cons, not_or] at sane
-    have hi : item ≠ .other := by
+    have hi : item ≠ only := by
       rintro rfl
-      exact step_refuses_other (Ne.symm sane.1) next hs
-    have hn : Want.one .other ∉ next ++ wanted := by
+      exact step_refuses ho (Ne.symm sane.1) next hs
+    have hn : Want.one only ∉ next ++ wanted := by
       simp only [List.mem_append, not_or]
-      exact ⟨step_never_wants_other hs, sane.2⟩
+      exact ⟨step_never_wants ho hs, sane.2⟩
     simp only [List.mem_cons, not_or]
     exact ⟨Ne.symm hi, ih hn⟩
   | skip _ _ ih =>
@@ -350,7 +407,7 @@ theorem derives_no_other {wanted : List Want} {items : List Item} (h : Derives w
 /-- A token with no part in these forms is in no form that is read. -/
 theorem other_is_never_read {kind : Kind} {items : List Item} {m : Nat}
     (h : reading kind items = .read m) : Item.other ∉ items.take m :=
-  derives_no_other (reading_derives h).2 (by cases kind <;> decide)
+  derives_none rfl (reading_derives h).2 (by cases kind <;> decide)
 
 theorem run_refused_le (items : List Item) : ∀ (n : Nat) (wanted : List Want) (m : Nat),
     run n wanted items = .refused m → n ≤ m := by
@@ -468,6 +525,165 @@ theorem condition_shape {items : List Item} {m : Nat} :
     · subst h
       cases rest <;> simp [settle, step, run, eq_comm]
     · simp [settle, step, h]
+
+/-- The statements that have a body. -/
+def Kind.hasBody : Kind → Bool
+  | .block | .region | .scope | .lock | .loop => true
+  | _ => false
+
+/-- **A body ends its statement**: a statement with a body has exactly one, and
+nothing of the statement stands after it. -/
+theorem body_ends_the_head {kind : Kind} (hb : kind.hasBody = true) {items : List Item}
+    {m : Nat} (h : reading kind items = .read m) :
+    ∃ head, items.take m = head ++ [.body] ∧ Item.body ∉ head := by
+  have key : ∀ first : List Want, form kind = first ++ [.one .body] →
+      Want.one .body ∉ first → ∃ head, items.take m = head ++ [.body] ∧ Item.body ∉ head := by
+    intro first hf sane
+    have d := (reading_derives h).2
+    rw [hf] at d
+    obtain ⟨head, last, he, dh, dl⟩ := derives_split d
+    obtain ⟨rest, rfl, dr⟩ := derives_one dl
+    cases dr
+    exact ⟨head, he, derives_none rfl dh sane⟩
+  cases kind <;> cases hb
+  · exact key [] rfl (by decide)
+  · exact key [.name] rfl (by decide)
+  · exact key [.name, .scopeClause] rfl (by decide)
+  · exact key [.name, .one .asWord, .name] rfl (by decide)
+  · exact key [.name, .one .inWord, .bound, .one .dot, .one .dot, .bound] rfl (by decide)
+
+theorem derives_cons {want : Want} {wanted : List Want} {items : List Item}
+    (h : Derives (want :: wanted) items) :
+    (∃ item rest next, items = item :: rest ∧ step want item = .take next ∧
+      Derives (next ++ wanted) rest) ∨ want.optional = true ∧ Derives wanted items := by
+  cases h with
+  | take hs hd => exact .inl ⟨_, _, _, rfl, hs, hd⟩
+  | skip ho hd => exact .inr ⟨ho, hd⟩
+
+theorem derives_name {wanted : List Want} {items : List Item}
+    (h : Derives (.name :: wanted) items) :
+    ∃ name rest, items = name :: rest ∧ name.isName = true ∧ Derives wanted rest := by
+  obtain ⟨item, rest, next, rfl, hs, hd⟩ | ⟨ho, _⟩ := derives_cons h
+  · simp only [step, nameStep] at hs
+    split at hs
+    · rename_i hn; cases hs; exact ⟨item, rest, rfl, hn, hd⟩
+    · cases hs
+  · cases ho
+
+/-- A loop's bound: a name, or an integer with or without a `-`. -/
+def IsBound (items : List Item) : Prop :=
+  items = [.integer] ∨ items = [.minus, .integer] ∨ ∃ name, name.isName = true ∧ items = [name]
+
+theorem derives_bound {wanted : List Want} {items : List Item}
+    (h : Derives (.bound :: wanted) items) :
+    ∃ bound rest, items = bound ++ rest ∧ IsBound bound ∧ Derives wanted rest := by
+  obtain ⟨item, rest, next, rfl, hs, hd⟩ | ⟨ho, _⟩ := derives_cons h
+  · by_cases hi : item = .integer
+    · subst hi; cases hs; exact ⟨[.integer], rest, rfl, .inl rfl, hd⟩
+    by_cases hm : item = .minus
+    · subst hm; cases hs
+      obtain ⟨rest, rfl, hr⟩ := derives_one hd
+      exact ⟨[.minus, .integer], rest, rfl, .inr (.inl rfl), hr⟩
+    have hn : item.isName = true ∧ next = [] := by
+      cases item <;> simp_all [step, nameStep, Item.isName, Item.member]
+    obtain ⟨hn, rfl⟩ := hn
+    exact ⟨[item], rest, rfl, .inr (.inr ⟨item, hn, rfl⟩), hd⟩
+  · cases ho
+
+/-- **`with lock MUTEX as GUARD { … }`**, and nothing else. -/
+theorem lock_shape {items : List Item} {m : Nat} (h : reading .lock items = .read m) :
+    ∃ mutex guard, items.take m = [mutex, .asWord, guard, .body] ∧
+      mutex.isName = true ∧ guard.isName = true := by
+  obtain ⟨mutex, r1, h1, hm, d1⟩ := derives_name (reading_derives h).2
+  obtain ⟨r2, rfl, d2⟩ := derives_one d1
+  obtain ⟨guard, r3, rfl, hg, d3⟩ := derives_name d2
+  obtain ⟨r4, rfl, d4⟩ := derives_one d3
+  cases d4
+  exact ⟨mutex, guard, h1, hm, hg⟩
+
+/-- **`for NAME in LOW..HIGH { … }`**, and nothing else. -/
+theorem loop_shape {items : List Item} {m : Nat} (h : reading .loop items = .read m) :
+    ∃ name low high, items.take m =
+        name :: .inWord :: low ++ .dot :: .dot :: high ++ [.body] ∧
+      name.isName = true ∧ IsBound low ∧ IsBound high := by
+  obtain ⟨name, r1, h1, hn, d1⟩ := derives_name (reading_derives h).2
+  obtain ⟨r2, rfl, d2⟩ := derives_one d1
+  obtain ⟨low, r3, rfl, hl, d3⟩ := derives_bound d2
+  obtain ⟨r4, rfl, d4⟩ := derives_one d3
+  obtain ⟨r5, rfl, d5⟩ := derives_one d4
+  obtain ⟨high, r6, rfl, hh, d6⟩ := derives_bound d5
+  obtain ⟨r7, rfl, d7⟩ := derives_one d6
+  cases d7
+  exact ⟨name, low, high, by simp [h1], hn, hl, hh⟩
+
+/-- **`let NAME = TASK;`**, and nothing else. -/
+theorem task_local_shape {items : List Item} {m : Nat}
+    (h : reading .taskLocal items = .read m) :
+    ∃ name, items.take m = [name, .equals, .task, .semicolon] ∧ name.isName = true := by
+  obtain ⟨name, r1, h1, hn, d1⟩ := derives_name (reading_derives h).2
+  obtain ⟨r2, rfl, d2⟩ := derives_one d1
+  obtain ⟨r3, rfl, d3⟩ := derives_one d2
+  obtain ⟨r4, rfl, d4⟩ := derives_one d3
+  cases d4
+  exact ⟨name, h1, hn⟩
+
+/-- What may stand between the name of a scope and its body. -/
+def IsScopeClause (items : List Item) : Prop :=
+  items = [] ∨ items = [.epoch] ∨
+    ∃ head words, (head = .under ∨ head = .share) ∧ items = head :: words ∧
+      ∀ item ∈ words, item = .integer ∨ item.isName = true
+
+theorem derives_body {items : List Item} (h : Derives [.one .body] items) : items = [.body] := by
+  obtain ⟨rest, rfl, hr⟩ := derives_one h
+  cases hr
+  rfl
+
+theorem derives_scope_words (items : List Item) :
+    Derives [.scopeWords, .one .body] items →
+      ∃ words, items = words ++ [.body] ∧ ∀ item ∈ words, item = .integer ∨ item.isName = true := by
+  induction items with
+  | nil =>
+    intro h
+    obtain ⟨_, _, _, he, _⟩ | ⟨_, hd⟩ := derives_cons h
+    · cases he
+    · exact absurd (derives_body hd) (by simp)
+  | cons item rest ih =>
+    intro h
+    obtain ⟨_, _, next, he, hs, hd⟩ | ⟨_, hd⟩ := derives_cons h
+    · cases he
+      have hn : (item = .integer ∨ item.isName = true) ∧ next = [.scopeWords] := by
+        cases item <;> simp_all [step, Item.isName, Item.member]
+      obtain ⟨hn, rfl⟩ := hn
+      obtain ⟨words, rfl, hw⟩ := ih hd
+      refine ⟨item :: words, rfl, ?_⟩
+      intro found hf
+      rcases List.mem_cons.mp hf with rfl | hf
+      · exact hn
+      · exact hw found hf
+    · exact ⟨[], derives_body hd, by simp⟩
+
+theorem derives_scope_clause {items : List Item}
+    (h : Derives [.scopeClause, .one .body] items) :
+    ∃ clause, items = clause ++ [.body] ∧ IsScopeClause clause := by
+  obtain ⟨item, rest, next, rfl, hs, hd⟩ | ⟨_, hd⟩ := derives_cons h
+  · by_cases he : item = .epoch
+    · subst he; cases hs
+      exact ⟨[.epoch], by rw [derives_body hd]; rfl, .inr (.inl rfl)⟩
+    have hc : (item = .under ∨ item = .share) ∧ next = [.scopeWords] := by
+      cases item <;> simp_all [step]
+    obtain ⟨hc, rfl⟩ := hc
+    obtain ⟨words, rfl, hw⟩ := derives_scope_words _ hd
+    exact ⟨item :: words, rfl, .inr (.inr ⟨item, words, hc, rfl, hw⟩)⟩
+  · exact ⟨[], derives_body hd, .inl rfl⟩
+
+/-- **`thread scope NAME { … }`** with at most one clause: `epoch`, or `under` or `share`
+and names and integers. -/
+theorem scope_shape {items : List Item} {m : Nat} (h : reading .scope items = .read m) :
+    ∃ name clause, items.take m = name :: clause ++ [.body] ∧ name.isName = true ∧
+      IsScopeClause clause := by
+  obtain ⟨name, r1, h1, hn, d1⟩ := derives_name (reading_derives h).2
+  obtain ⟨clause, rfl, hc⟩ := derives_scope_clause d1
+  exact ⟨name, clause, h1, hn, hc⟩
 
 /-- A member is written once. -/
 theorem repeated_member_is_refused {seen : List Member} {item : Item} {member : Member}

@@ -764,6 +764,12 @@ fn lower_worker(
     body: &SourceBlock,
     state: &mut Lowering,
 ) -> Result<(), SourceDiagnostic> {
+    if let Some(clause) = source.scope_clause(span) {
+        return Err(failure(
+            clause,
+            "an epoch worker is exactly `thread scope NAME { … }`",
+        ));
+    }
     state.next_task += 1;
     let task = state.next_task;
     state.task_spans.insert(task, span);

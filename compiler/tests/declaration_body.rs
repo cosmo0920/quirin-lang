@@ -14,7 +14,8 @@
 //! Follow-up `SOURCE-DECLARATION-BODY-TOKENS-UNREAD` (row R07): no token inside
 //! a constant, a type alias, an error type, a resource type or an extern
 //! function's clauses, before an `if` condition, or between parameters is
-//! dropped.
+//! dropped, and, by follow-up `SOURCE-STATEMENT-HEAD-TOKENS-UNREAD`, none in a
+//! statement's head (whole programs: `statement_heads.rs`).
 //!
 //! `SourceParser` used to look for one symbol or word it needed and to skip the
 //! rest, so `const C: i32 7 7 = 0;` compiled. The first test compares the parser
@@ -37,6 +38,15 @@ fn frame(kind: &str) -> (&'static str, &'static str) {
         "externTail" => ("extern fn n() -> unit", ""),
         "parameters" => ("extern fn n", " -> unit;"),
         "condition" => ("fn n() -> unit { if", " { } }"),
+        "statement" => ("fn n() -> unit {", " ; }"),
+        "drop" => ("fn n() -> unit { drop", " }"),
+        "move" => ("fn n() -> unit { move", " }"),
+        "discharge" => ("fn n() -> unit { discharge", " }"),
+        "block" => ("fn n() -> unit { unsafe", " }"),
+        "region" => ("fn n() -> unit { error region", " catch (E) { } }"),
+        "scope" => ("fn n() -> unit { thread scope", " }"),
+        "lock" => ("fn n() -> unit { with lock", " }"),
+        "loop" => ("fn n() -> unit { for", " }"),
         other => panic!("kind {other}"),
     }
 }
@@ -51,7 +61,14 @@ fn spellings(kind: &str, item: &str) -> &'static [&'static str] {
         "quant" => &["quant<n where n := 2>", "quant[| n where 2 > 1 |]"],
         "block" => &["{ }", "{ requires a > 0; }"],
         "operator" => &["+", "=="],
-        "other" => &["::", ".", "?"],
+        "other" => &["::", "?"],
+        "dot" => &["."],
+        "asWord" => &["as"],
+        "epoch" => &["epoch"],
+        "inWord" => &["in"],
+        "share" => &["share"],
+        "under" => &["under"],
+        "body" => &["{ }", "{ n(); { } }"],
         "colon" => &[":"],
         "equals" => &["="],
         "semicolon" => &[";"],
@@ -96,6 +113,10 @@ fn the_parser_reads_every_form_as_lean_does() {
     let (mut rows, mut read, mut mismatches) = (0, 0, Vec::new());
     for row in file.tables.iter().flat_map(|table| &table.vectors) {
         let kind = row.str("kind");
+        // The route reads this form, not the parser: `statement_heads.rs`.
+        if kind == "taskLocal" {
+            continue;
+        }
         let items = row.str_list("items");
         let expected = row.expected_ctor();
         let index = usize::try_from(expected.arg_int(0, &row.id)).unwrap();
@@ -148,7 +169,7 @@ fn the_parser_reads_every_form_as_lean_does() {
         mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((rows, read), (1676, 103));
+    assert_eq!((rows, read), (2676, 190));
 }
 
 /// `MARK` is where the refusal must point.

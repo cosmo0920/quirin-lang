@@ -405,6 +405,12 @@ fn collect_scope_writes(
             body,
         } = &statement.value
         {
+            if let Some(clause) = source.scope_clause(statement.span) {
+                return Err(diagnostic(
+                    clause,
+                    "the writing scope is exactly `thread scope NAME { … }`",
+                ));
+            }
             let mut writes = Vec::new();
             let expressions = source
                 .task_expressions()
@@ -443,6 +449,9 @@ fn collect_scope_writes(
                         "every spawn and join in this bounded route must bind its result",
                     ));
                 };
+                source
+                    .read_task_local(statement.span, expression.span)
+                    .map_err(|(span, message)| diagnostic(span, message))?;
                 if !expression.propagates_error {
                     return Err(diagnostic(
                         expression.span,

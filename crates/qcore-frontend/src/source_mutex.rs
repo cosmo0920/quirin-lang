@@ -687,6 +687,14 @@ fn lower(
         ));
     };
 
+    if let Some(clause) = source.scope_clause(scope_statement.span) {
+        return Err(failure(
+            clause,
+            "the checked mutex entry's own scope is exactly `thread scope NAME { … }`; a clause \
+             belongs to a child task",
+        ));
+    }
+
     let mut state = Lowering {
         // Card CT33-RANKS: whether this module opted into the rank discipline
         // is decided once, syntactically, over the whole source, before any
@@ -816,6 +824,12 @@ fn lower_statement(
             lower_declaration(&tokens, span, state).map(|()| None)
         }
         StatementKind::Drop { place: Some(place) } => {
+            if let Some(path) = source.released_path(span) {
+                return Err(failure(
+                    path,
+                    "a borrow is released as exactly `drop NAME;`",
+                ));
+            }
             state.invalidate_open_regions();
             lower_end_borrow(span, place, frame, state).map(|()| None)
         }
@@ -1394,7 +1408,7 @@ fn lower_declared_share<'a>(
 
     if header.len() != 7 || !word(header.get(5), "under") {
         return Err(failure(
-            span,
+            header.get(7).map_or(span, |token| token.span),
             "a declared crossing is exactly `thread scope NAME share PLACE under MUTEX { … }`",
         ));
     }
@@ -1604,8 +1618,9 @@ fn lower_child_task(
             Some(section)
         }
         _ => {
+            let extra = if word(header.get(3), "under") { 5 } else { 3 };
             return Err(failure(
-                span,
+                header.get(extra).map_or(span, |token| token.span),
                 "a child task is exactly `thread scope NAME { … }`, or \
                  `thread scope NAME under GUARD { … }` for a guard-local child",
             ));

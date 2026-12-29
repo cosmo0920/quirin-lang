@@ -449,17 +449,18 @@ fn a_moved_operand_piped_into_a_release_refuses() {
     // *call* stage before the entry existed and reaches the statement branch
     // now, and both refuse.
     //
-    // **Where it refuses is recorded rather than repaired.** Name resolution
-    // gets there first: a `drop`'s operand is read as its first word, which here
-    // is the token `move`, so the refusal is `Q013` naming `move` as an unknown
-    // binding. It refuses, and it refuses for a true reason, but the message
-    // names a token the reader wrote as a keyword. Improving it would mean the
-    // pipe inspecting a *releasing* stage's operand — a rule the rendering
-    // entries do not have and would then be asymmetric with. Follow-on
-    // `PIPE-MOVED-OPERAND-MESSAGE`.
+    // The parser refuses it: a `drop` releases one name, `move` may be a name,
+    // and `returned` is a token the statement does not ask for. Before
+    // `SOURCE-STATEMENT-HEAD-TOKENS-UNREAD` the parser dropped that token and
+    // name resolution refused `move` as an unknown binding (`Q013`). A message
+    // that names the pipe is follow-on `PIPE-MOVED-OPERAND-MESSAGE`.
     let source = tasks("                move returned |> drop;");
-    assert_eq!(codes(&source), vec!["Q013"]);
-    assert!(message(&source).contains("move"), "{}", message(&source));
+    assert_eq!(codes(&source), vec!["Q000"]);
+    assert!(
+        message(&source).contains("expected `;`"),
+        "{}",
+        message(&source)
+    );
 }
 
 #[test]
@@ -632,9 +633,9 @@ fn the_other_keyword_shaped_heads_did_not_join_the_table() {
         ("join", "Q500"),
         // `move` reaches the call-stage branch, because the pipe's own `move`
         // *prefix* needs a stage after it and there is none here. What it
-        // desugars to is `move(returned);`, which the route refuses — the
-        // prefix's meaning is untouched.
-        ("move", "Q500"),
+        // desugars to is `move(returned);`, and a `move` statement names a place,
+        // so the parser refuses its `(` — the prefix's meaning is untouched.
+        ("move", "Q000"),
         ("return", "Q500"),
         ("share", "Q500"),
     ] {

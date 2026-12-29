@@ -437,6 +437,7 @@ impl FunctionLowering<'_> {
                     });
                 }
                 StatementKind::Drop { place: Some(place) } => {
+                    self.whole_binding(span)?;
                     let local = locals.contains(place);
                     if !local && !self.owners.contains_key(place) {
                         return Err(diagnostic(

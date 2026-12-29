@@ -29,13 +29,19 @@ from pathlib import Path
 PATH = Path("crates/qcore-frontend/tests/vectors/declaration_body.vectors.json")
 PAIRS = {"leftParen": "rightParen", "leftBrace": "rightBrace", "leftBracket": "rightBracket"}
 MEMBERS = ["repr", "state", "footprint", "destructor", "copy", "move"]
-NAMES = {"word", "noexcept", "use", "effects", "contract", *MEMBERS}
+HEADWORDS = ["asWord", "epoch", "inWord", "share", "under"]
+NAMES = {"word", "noexcept", "use", "effects", "contract", *MEMBERS, *HEADWORDS}
 STRAYS = ["word", "integer", "other", "comma", "semicolon", "noexcept"]
+# The statement heads (follow-up SOURCE-STATEMENT-HEAD-TOKENS-UNREAD).
+HEADS = ["statement", "drop", "move", "discharge", "block", "region", "scope", "lock", "loop",
+         "taskLocal"]
+HEAD_STRAYS = [*STRAYS, "dot", "minus", "body", "less", "under"]
 SHORT = {"w": "word", "i": "integer", "l": "literal", "q": "quant", "b": "block", ":": "colon",
          "=": "equals", ";": "semicolon", ",": "comma", "<": "less", ">": "greater",
          "(": "leftParen", ")": "rightParen", "{": "leftBrace", "}": "rightBrace",
          "[": "leftBracket", "]": "rightBracket", "&": "ampersand", "*": "star", "-": "minus",
-         "!": "bang", "->": "arrow", "'": "apostrophe", "+": "operator", "?": "other"}
+         "!": "bang", "->": "arrow", "'": "apostrophe", "+": "operator", "?": "other",
+         ".": "dot", "as": "asWord", "in": "inWord", "B": "body", "T": "task"}
 SAMPLES = {
     "constant": [": w = i ;", ": w = - i ;", ": & w = l ;", ": w = ( w + i ) * i ;",
                  ": w = ! w ;"],
@@ -51,6 +57,17 @@ SAMPLES = {
                    "contract b effects { w } ;"],
     "parameters": ["( )", "( w )", "( w , w )", "( w , )"],
     "condition": ["( )"],
+    "statement": ["w"],
+    "drop": ["w ;", "w . w ;", "epoch . in . w ;"],
+    "move": [";", "w ;", "w . w ;"],
+    "discharge": ["w ;"],
+    "block": ["B"],
+    "region": ["w B"],
+    "scope": ["w B", "w epoch B", "w under w B", "w share w B", "w share w under w B",
+              "epoch epoch B", "under under under B"],
+    "lock": ["w as w B", "as as as B"],
+    "loop": ["w in i . . i B", "w in - i . . w B", "w in w . . - i B", "in in in . . in B"],
+    "taskLocal": ["w = T ;"],
 }
 
 
@@ -224,6 +241,66 @@ class Reader:
     def condition(self):
         self.take("leftParen")
 
+    def statement(self):
+        self.name()
+
+    def drop(self):
+        self.name()
+        while self.peek() == "dot":
+            self.at += 1
+            self.name()
+        self.take("semicolon")
+
+    def move(self):
+        if self.peek() == "semicolon":
+            self.at += 1
+        else:
+            self.drop()
+
+    def discharge(self):
+        self.name()
+        self.take("semicolon")
+
+    def block(self):
+        self.take("body")
+
+    def region(self):
+        self.name()
+        self.take("body")
+
+    def scope(self):
+        self.name()
+        if self.peek() == "epoch":
+            self.at += 1
+        elif self.peek() in ("under", "share"):
+            while self.peek() == "integer" or self.peek() in NAMES:
+                self.at += 1
+        self.take("body")
+
+    def lock(self):
+        self.name()
+        self.take("asWord")
+        self.region()
+
+    def bound(self):
+        if self.take("integer", "minus", *NAMES) == "minus":
+            self.take("integer")
+
+    def loop(self):
+        self.name()
+        self.take("inWord")
+        self.bound()
+        self.take("dot")
+        self.take("dot")
+        self.bound()
+        self.take("body")
+
+    def taskLocal(self):
+        self.name()
+        self.take("equals")
+        self.take("task")
+        self.take("semicolon")
+
 
 def reading(kind, items):
     reader = Reader(items)
@@ -266,6 +343,11 @@ def parts(kind):
     elif kind == "externTail":
         rows = [" ".join(CLAUSE[part] for part in some) + " ;"
                 for size in (1, 2, 3) for some in itertools.product(CLAUSE, repeat=size)]
+    elif kind == "statement":
+        # `&` is left to the operator pass, and brackets are read as groups.
+        # `footprint NAME` has a reader of its own.
+        rows = [item for item in SHORT if item not in "wq&(){}[]BTb"]
+        rows += sorted(NAMES - {"footprint"})
     else:
         rows = []
     return [[SHORT.get(item, item) for item in row.split()] for row in rows]
@@ -278,7 +360,8 @@ def lists(kind):
         assert reading(kind, items)["ctor"] == "read", (kind, sample)
         rows.append(items)
         rows += [items[:at] + items[at + 1:] for at in range(len(items))]
-        strays = ["comma"] if kind == "parameters" else STRAYS
+        strays = (["comma"] if kind == "parameters" else HEAD_STRAYS if kind in HEADS
+                  else STRAYS)
         rows += [[*items[:at], stray, *items[at:]] for at in range(len(items)) for stray in strays]
     rows = [json.loads(row) for row in dict.fromkeys(map(json.dumps, rows))]
     # What follows a whole form belongs to the next declaration.
@@ -287,6 +370,8 @@ def lists(kind):
                  or kind == "condition")
             # Two parameters without a comma are one parameter with a longer type.
             and not (kind == "parameters" and ["word"] * 2 in neighbours(row))
+            # A block may be a statement.
+            and not (kind == "statement" and "body" in row)
             # Before the first clause an item belongs to the result type.
             and (kind != "externTail" or row[:1] in (["effects"], ["contract"], ["semicolon"]))]
 
