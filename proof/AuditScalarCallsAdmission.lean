@@ -20,6 +20,7 @@ import QCore.Vectors.ScalarCallsAdmissionVectors
 
 #print axioms QCore.ScalarCallsAdmission.andThen_ok
 #print axioms QCore.ScalarCallsAdmission.number_ok
+#print axioms QCore.ScalarCallsAdmission.toOption_ok
 #print axioms QCore.ScalarCallsAdmission.settle_ok
 #print axioms QCore.ScalarCallsAdmission.confined_ok
 #print axioms QCore.ScalarCallsAdmission.slot_ok
@@ -29,11 +30,15 @@ import QCore.Vectors.ScalarCallsAdmissionVectors
 #print axioms QCore.ScalarCallsAdmission.runStmt_slot
 #print axioms QCore.ScalarCallsAdmission.runStmts_slot
 #print axioms QCore.ScalarCallsAdmission.fixed_range
+#print axioms QCore.ScalarCallsAdmission.fits_range
+#print axioms QCore.ScalarCallsAdmission.arith_checked
 #print axioms QCore.ScalarCallsAdmission.checked_completes
 #print axioms QCore.ScalarCallsAdmission.divisor_nonzero
 #print axioms QCore.ScalarCallsAdmission.invoke_guard
 #print axioms QCore.ScalarCallsAdmission.covers_split
 #print axioms QCore.ScalarCallsAdmission.argOf_admits
+#print axioms QCore.ScalarCallsAdmission.safe_measured
+#print axioms QCore.ScalarCallsAdmission.safe_measured_args
 #print axioms QCore.ScalarCallsAdmission.guardCall_completes
 #print axioms QCore.ScalarCallsAdmission.guarded_calls
 #print axioms QCore.ScalarCallsAdmission.propagate_ok

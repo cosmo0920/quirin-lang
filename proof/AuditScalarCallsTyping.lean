@@ -19,7 +19,7 @@ import QCore.Vectors.ScalarCallsTypingVectors
 -- `source.scalar-calls.v1`, for the Lean checker and evaluator. The Rust checker
 -- and evaluator are bound to them by the decision vectors only.
 
-#print axioms QCore.ScalarCallsTyping.isInteger_iff
+#print axioms QCore.ScalarCallsTyping.permitsMut_admitted
 #print axioms QCore.ScalarCallsTyping.Sound.andThen
 #print axioms QCore.ScalarCallsTyping.Sound.after
 #print axioms QCore.ScalarCallsTyping.sound_ok
@@ -30,9 +30,7 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.confined_sound
 #print axioms QCore.ScalarCallsTyping.confined_self
 #print axioms QCore.ScalarCallsTyping.bool_is_bool
-#print axioms QCore.ScalarCallsTyping.compare_total
 #print axioms QCore.ScalarCallsTyping.arithmetic_fault_is_genuine
-#print axioms QCore.ScalarCallsTyping.fault_is_listed
 #print axioms QCore.ScalarCallsTyping.joinAll_mono
 #print axioms QCore.ScalarCallsTyping.leavesAt_mono
 #print axioms QCore.ScalarCallsTyping.record_layout
@@ -51,11 +49,15 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.slot_typed
 #print axioms QCore.ScalarCallsTyping.frame_push
 #print axioms QCore.ScalarCallsTyping.frame_set
+#print axioms QCore.ScalarCallsTyping.eval_sound
+#print axioms QCore.ScalarCallsTyping.evalArgs_sound
 #print axioms QCore.ScalarCallsTyping.lineOf_total
+#print axioms QCore.ScalarCallsTyping.Permitted.compares
 #print axioms QCore.ScalarCallsTyping.runStmts_sound
 #print axioms QCore.ScalarCallsTyping.Permitted.split
 #print axioms QCore.ScalarCallsTyping.runBlock_sound
 #print axioms QCore.ScalarCallsTyping.rowsOk_sound
+#print axioms QCore.ScalarCallsTyping.cmpOk_sound
 #print axioms QCore.ScalarCallsTyping.RowDerived.enter
 #print axioms QCore.ScalarCallsTyping.invoke_sound
 #print axioms QCore.ScalarCallsTyping.Adds.after
@@ -68,6 +70,8 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.adds_number
 #print axioms QCore.ScalarCallsTyping.adds_settle
 #print axioms QCore.ScalarCallsTyping.adds_confined
+#print axioms QCore.ScalarCallsTyping.eval_adds
+#print axioms QCore.ScalarCallsTyping.evalArgs_adds
 #print axioms QCore.ScalarCallsTyping.runStmt_adds
 #print axioms QCore.ScalarCallsTyping.runStmts_adds
 #print axioms QCore.ScalarCallsTyping.adds_handle
@@ -84,15 +88,23 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.noDepth_number
 #print axioms QCore.ScalarCallsTyping.noDepth_settle
 #print axioms QCore.ScalarCallsTyping.noDepth_confined
+#print axioms QCore.ScalarCallsTyping.safe_of_calls
+#print axioms QCore.ScalarCallsTyping.safe_args_of_calls
+#print axioms QCore.ScalarCallsTyping.eval_noDepth
+#print axioms QCore.ScalarCallsTyping.evalArgs_noDepth
 #print axioms QCore.ScalarCallsTyping.runStmt_noDepth
 #print axioms QCore.ScalarCallsTyping.runStmts_noDepth
 #print axioms QCore.ScalarCallsTyping.noDepth_handle
 #print axioms QCore.ScalarCallsTyping.runBlock_noDepth
 #print axioms QCore.ScalarCallsTyping.invoke_noDepth
-#print axioms QCore.ScalarCallsTyping.integerAt_some
+#print axioms QCore.ScalarCallsTyping.numericAt_some
 #print axioms QCore.ScalarCallsTyping.comparedAt_some
+#print axioms QCore.ScalarCallsTyping.floatAt_some
 #print axioms QCore.ScalarCallsTyping.fieldPath_some
 #print axioms QCore.ScalarCallsTyping.inOrder_typed
+#print axioms QCore.ScalarCallsTyping.elabExpr_sound
+#print axioms QCore.ScalarCallsTyping.elabArgs_sound
+#print axioms QCore.ScalarCallsTyping.elabFields_sound
 #print axioms QCore.ScalarCallsTyping.elabStmts_sound
 #print axioms QCore.ScalarCallsTyping.elabBlock_sound
 #print axioms QCore.ScalarCallsTyping.elabFunction_sound
@@ -104,7 +116,9 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.checked_program_is_total
 #print axioms QCore.ScalarCallsTyping.undeclared_error_cannot_escape
 #print axioms QCore.ScalarCallsTyping.elabFunctions_rows
+#print axioms QCore.ScalarCallsTyping.check_rows
 #print axioms QCore.ScalarCallsTyping.undeclared_output_cannot_happen
+#print axioms QCore.ScalarCallsTyping.undeclared_comparison_cannot_happen
 #print axioms QCore.ScalarCallsTyping.decideIn_never_stuck
 #print axioms QCore.ScalarCallsTyping.decideCase_never_stuck
 #print axioms QCore.ScalarCallsTyping.inc_is_accepted_and_returns_42

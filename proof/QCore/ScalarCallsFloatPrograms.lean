@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ScalarCallsPrinting
+import QCore.ScalarCallsAdmission
 
 /-! Programs with `f32` and `f64` in `QCore.ScalarCallsTyping` (card
 SCALAR-CALLS-TYPE-SOUNDNESS): the decision that `scalar_calls_floats.vectors.json`

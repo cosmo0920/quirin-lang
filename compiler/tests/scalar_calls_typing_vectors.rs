@@ -43,6 +43,12 @@
 //! statements, `flush;` and the `io` row. Its rows, decided by
 //! `QCore.ScalarCallsPrinting.observe`, also compare every line of the run.
 //!
+//! `scalar_calls_floats.vectors.json` (fourth slice) adds `f32`, `f64` and the
+//! `partial_eq`/`partial_ord` row, decided by
+//! `QCore.ScalarCallsFloatPrograms.observeFloats`. A float is compared as a value: a
+//! NaN is a NaN, whatever its payload. A `dec` line of a float is outside the Lean
+//! fragment; there the test requires only that the compiler accepts the program.
+//!
 //! What this does **not** establish: that the Rust functions compute the Lean
 //! ones outside these rows (a sample, not a proof), or anything about the
 //! emitted C.
@@ -59,7 +65,10 @@ use qcore_core::scalar_calls::{
     self as sc, Arm, Block, End, Expr, Function, Line, Match, Op, Outcome, Pattern, Program, Raise,
     RecordDecl, Refusal, Statement, Type,
 };
-use qcore_core::scalar_types::{ArithmeticError, Cmp, PointerWidth, RecordedTarget, ScalarType};
+use qcore_core::scalar_floats;
+use qcore_core::scalar_types::{
+    ArithmeticError, Cmp, FloatEffect, PointerWidth, RecordedTarget, ScalarType,
+};
 use qcore_core::std_io::{Level, Rendering};
 use qcore_frontend::{frontend::parse_source_program, source_scalar_calls};
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,6 +93,13 @@ fn integers(mut list: CtorValue<'_>, id: &str) -> Vec<i128> {
     out
 }
 
+fn characters(codes: CtorValue<'_>, id: &str) -> String {
+    integers(codes, id)
+        .into_iter()
+        .map(|code| char::from(u8::try_from(code).expect("a character code")))
+        .collect()
+}
+
 fn option<'a>(value: CtorValue<'a>, id: &str) -> Option<CtorValue<'a>> {
     (value.ctor == "some").then(|| value.arg_ctor(0, id))
 }
@@ -93,7 +109,7 @@ fn index(value: i128) -> usize {
 }
 
 fn scalar(name: &str) -> ScalarType {
-    ScalarType::parse(name).unwrap_or_else(|| panic!("unknown scalar {name}"))
+    ScalarType::parse_admitting_floats(name).unwrap_or_else(|| panic!("unknown scalar {name}"))
 }
 
 fn ty(value: CtorValue<'_>, id: &str) -> Type {
@@ -154,6 +170,7 @@ fn expr(value: CtorValue<'_>, id: &str, names: &Names) -> Expr {
     let sub = |i| Box::new(expr(value.arg_ctor(i, id), id, names));
     match value.ctor {
         "int" => Expr::Literal(value.arg_int(0, id)),
+        "float" => Expr::Float(characters(value.arg_ctor(0, id), id)),
         "bool" => Expr::Bool(value.arg_bool(0, id)),
         "slot" => Expr::Local(names.slot(index(value.arg_int(0, id)))),
         "neg" => Expr::Neg(sub(0)),
@@ -325,11 +342,16 @@ fn function(f: CtorValue<'_>, id: &str) -> Function {
     }
     let row = f.arg_ctor(0, id);
     let listed = row.ctor == "listed";
+    // The earlier slices' rows do not state `io` or the comparison effects.
+    let lists = |i| listed && row.args.len() > i && row.arg_bool(i, id);
+    let effects = [(3, FloatEffect::PartialEq), (4, FloatEffect::PartialOrd)];
     Function {
-        // The earlier slices' rows do not state `io`.
-        declared_io: listed.then(|| row.args.len() > 2 && row.arg_bool(2, id)),
+        declared_io: listed.then(|| lists(2)),
         throws: listed && row.arg_bool(0, id),
-        float_effects: BTreeSet::new(),
+        float_effects: effects
+            .into_iter()
+            .filter_map(|(i, effect)| lists(i).then_some(effect))
+            .collect(),
         declares_mut: listed && row.arg_bool(1, id),
         parameters: types(f.arg_ctor(1, id), &mut names),
         result: ty(f.arg_ctor(2, id), id),
@@ -379,6 +401,8 @@ fn target(row: &VectorRow) -> Option<RecordedTarget> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Decision {
     Refused,
+    /// Accepted here, and outside the Lean fragment: a `dec` line of a float.
+    Outside,
     BadArguments,
     Unit,
     Value(i128),
@@ -399,6 +423,7 @@ fn expected(row: &VectorRow) -> Decision {
     };
     match value.ctor {
         "refused" => Decision::Refused,
+        "outside" => Decision::Outside,
         "badArguments" => Decision::BadArguments,
         "unit" => Decision::Unit,
         "value" => Decision::Value(value.arg_int(0, &row.id)),
@@ -428,10 +453,7 @@ fn expected_output(row: &VectorRow) -> Option<Written> {
             continue;
         }
         assert_eq!(event.ctor, "text", "{id}");
-        let codes = integers(event.arg_ctor(1, id), id).into_iter();
-        let body: String = codes
-            .map(|code| char::from(u8::try_from(code).expect("a character code")))
-            .collect();
+        let body = characters(event.arg_ctor(1, id), id);
         let level = event.arg_ctor(0, id);
         lines.push(match level.ctor {
             "none" => format!("out: {body}"),
@@ -461,6 +483,32 @@ fn refusal_names(refusal: &Refusal, want: &Decision) -> bool {
             text.starts_with("conversion of") && text.ends_with("is out of range")
         }
         _ => false,
+    }
+}
+
+/// The value as Lean's `canonical` has it: any NaN is the quiet one.
+fn canonical(ty: Type, value: i128) -> i128 {
+    match ty {
+        Type::Scalar(ty) => scalar_floats::canonical(ty, value),
+        _ => value,
+    }
+}
+
+/// The outcome of a run of a function whose result is `ty`, a NaN as a NaN.
+fn compared(program: &Program, ty: Type, outcome: Outcome) -> Outcome {
+    match outcome {
+        Outcome::Value(value) => Outcome::Value(value.map(|value| canonical(ty, value))),
+        Outcome::Record(leaves) => {
+            let types = program.leaves(ty);
+            assert_eq!(types.len(), leaves.len());
+            let leaves = types.into_iter().zip(leaves);
+            Outcome::Record(
+                leaves
+                    .map(|(ty, n)| scalar_floats::canonical(ty, n))
+                    .collect(),
+            )
+        }
+        raised => raised,
     }
 }
 
@@ -509,6 +557,7 @@ fn throwing(program: &Program) -> Program {
 fn text(e: &Expr) -> String {
     match e {
         Expr::Literal(n) => format!("({n})"),
+        Expr::Float(text) => text.clone(),
         Expr::Bool(b) => b.to_string(),
         Expr::Local(i) => format!("x{i}"),
         Expr::Neg(x) => format!("(-({}))", text(x)),
@@ -554,9 +603,14 @@ fn type_text(ty: Type) -> String {
     }
 }
 
-/// The source has a line statement's operand as a literal or a name only.
+/// The source has a line statement's operand as an integer literal or a name only, and
+/// no statement that starts with a sign or a float literal.
 fn has_a_spelling(block: &Block) -> bool {
-    let spelled = |s: &Statement| !matches!(s, Statement::Line(_, e) if !matches!(e, Expr::Literal(_) | Expr::Local(_)));
+    let spelled = |s: &Statement| match s {
+        Statement::Line(_, e) => matches!(e, Expr::Literal(_) | Expr::Local(_)),
+        Statement::Evaluate(e) => !matches!(e, Expr::Neg(_) | Expr::Float(_)),
+        _ => true,
+    };
     block.statements.iter().all(spelled)
         && match &block.end {
             End::Match(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
@@ -661,6 +715,7 @@ fn render(program: &Program, library: bool) -> String {
         if function.declared_io == Some(true) {
             effects.push("io");
         }
+        effects.extend(function.float_effects.iter().map(|effect| effect.name()));
         let row = match function.declared_io {
             None => String::new(),
             Some(_) => format!("effects {{ {} }} ", effects.join(", ")),
@@ -698,6 +753,20 @@ fn printing_vectors() -> VectorFile {
     file
 }
 
+fn float_vectors() -> VectorFile {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/scalar_calls_floats.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.ScalarCallsFloatPrograms");
+    file
+}
+
+fn float_runs() -> VectorFile {
+    let mut file = float_vectors();
+    file.tables.retain(|table| table.name != "admissions");
+    file
+}
+
 fn report(mismatches: &[String], rows: usize) {
     assert!(
         mismatches.is_empty(),
@@ -719,6 +788,7 @@ fn compare_runs(file: &VectorFile, twin: bool) -> Tally {
         let arguments = integers(row.ctor("arguments"), &row.id);
         let kind = match want {
             Decision::Refused => "refused",
+            Decision::Outside => "outside",
             Decision::BadArguments => "arguments",
             Decision::Unit | Decision::Value(_) | Decision::Record(_) => "returned",
             Decision::Fault(error) => error.variant(),
@@ -726,10 +796,14 @@ fn compare_runs(file: &VectorFile, twin: bool) -> Tally {
         };
         *tally.entry(kind).or_insert(0) += 1;
 
-        let run = sc::check_for_target(program.clone(), target.as_ref())
-            .map(|checked| checked.invoke(entry, &arguments));
+        let result = program.functions.get(entry).map(|f| f.result);
+        let run = sc::check_for_target(program.clone(), target.as_ref()).map(|checked| {
+            let run = checked.invoke(entry, &arguments);
+            run.map(|run| compared(&program, result.expect("an entry"), run))
+        });
         let same = match &run {
             Err(_) => want == Decision::Refused,
+            Ok(_) if want == Decision::Outside => true,
             Ok(run) => agrees(run, &want),
         };
         let twin = twin.then(|| {
@@ -744,7 +818,8 @@ fn compare_runs(file: &VectorFile, twin: bool) -> Tally {
             (Some(Ok(run)), want) => agrees(run, want),
         };
         // A run that refuses has no output on either side.
-        let output = expected_output(row).map(|want| {
+        let inside = want != Decision::Outside;
+        let output = expected_output(row).filter(|_| inside).map(|want| {
             let run = sc::check_for_target(program.clone(), target.as_ref())
                 .and_then(|checked| checked.observe_values(entry, &arguments));
             let found = run.map_or_else(
@@ -822,6 +897,45 @@ fn printing_matches_the_lean_decision() {
     );
 }
 
+/// A NaN is compared as a NaN: `the_nan_rows_need_the_canonical_value` says that these
+/// rows need it.
+#[test]
+fn floats_match_the_lean_decision() {
+    assert_eq!(
+        compare_runs(&float_runs(), false),
+        BTreeMap::from([
+            ("DivisionByZero", 7),
+            ("OutOfRange", 49),
+            ("Overflow", 1),
+            ("arguments", 2),
+            ("outside", 13),
+            ("raised", 36),
+            ("refused", 193),
+            ("returned", 759),
+        ])
+    );
+}
+
+/// Without `canonical` some rows would differ from Lean only in a NaN's payload.
+#[test]
+fn the_nan_rows_need_the_canonical_value() {
+    let mut needed = 0;
+    let file = float_runs();
+    for row in file.tables.iter().flat_map(|table| &table.vectors) {
+        let (program, target, want) = (program(row), target(row), expected(row));
+        if !matches!(want, Decision::Value(_) | Decision::Record(_)) {
+            continue;
+        }
+        let entry = index(i128::from(row.nat("entry")));
+        let arguments = integers(row.ctor("arguments"), &row.id);
+        let run = sc::check_for_target(program, target.as_ref()).unwrap();
+        needed += usize::from(!agrees(&run.invoke(entry, &arguments), &want));
+    }
+    // How many depends on the NaN the host's operations make; a payload passed as an
+    // argument and returned needs it everywhere.
+    assert!(needed > 0);
+}
+
 /// The rows with a function, and how many of them the reader lowers to the same
 /// program, the selector takes, and the compiler runs as a closed entry.
 type SourceCounts = (usize, usize, usize, usize);
@@ -885,6 +999,9 @@ fn compare_sources(file: &VectorFile) -> (SourceCounts, BTreeSet<String>) {
             }
             Ok(module) => {
                 // A closed entry publishes its lines, if there are any.
+                if want == Decision::Outside {
+                    continue;
+                }
                 if let Some((_, lines)) = expected_output(row) {
                     let want = (runs && !lines.is_empty()).then_some(lines);
                     if module.extern_observation != want {
@@ -938,6 +1055,13 @@ fn rendered_printing_matches_the_lean_decision() {
     let (counts, codes) = compare_sources(&printing_vectors());
     assert_eq!(codes, ["Q013", "Q020"].map(str::to_owned).into());
     assert_eq!(counts, (543, 525, 495, 206));
+}
+
+#[test]
+fn rendered_floats_match_the_lean_decision() {
+    let (counts, codes) = compare_sources(&float_runs());
+    assert_eq!(codes, ["Q013", "Q020"].map(str::to_owned).into());
+    assert_eq!(counts, (1054, 1038, 1001, 12));
 }
 
 fn call(f: usize) -> Expr {
@@ -1135,10 +1259,7 @@ fn recursive_runs_match_the_lean_decision() {
 
 /// Every module to publish: the core rule against Lean's, for the same reason, and
 /// the whole compiler on the rendered source.
-#[test]
-fn admission_matches_the_lean_decision() {
-    let mut file = admission_vectors();
-    file.tables.retain(|table| !table.name.starts_with("runs"));
+fn compare_admissions(file: &VectorFile) -> (BTreeMap<String, usize>, usize) {
     let mut mismatches = Vec::new();
     let mut tally = BTreeMap::new();
     let mut compiled = 0;
@@ -1200,6 +1321,14 @@ fn admission_matches_the_lean_decision() {
         }
     }
     report(&mismatches, tally.values().sum());
+    (tally, compiled)
+}
+
+#[test]
+fn admission_matches_the_lean_decision() {
+    let mut file = admission_vectors();
+    file.tables.retain(|table| !table.name.starts_with("runs"));
+    let (tally, compiled) = compare_admissions(&file);
     let counts = [
         ("admitted", 63),
         ("library", 119),
@@ -1209,4 +1338,15 @@ fn admission_matches_the_lean_decision() {
     ];
     assert_eq!(tally, counts.map(|(kind, n)| (kind.to_owned(), n)).into());
     assert_eq!(compiled, 237);
+}
+
+/// A float parameter is no measure, and an integer one beside it is.
+#[test]
+fn admission_with_floats_matches_the_lean_decision() {
+    let mut file = float_vectors();
+    file.tables.retain(|table| table.name == "admissions");
+    let (tally, compiled) = compare_admissions(&file);
+    let counts = [("admitted", 4), ("library", 4)];
+    assert_eq!(tally, counts.map(|(kind, n)| (kind.to_owned(), n)).into());
+    assert_eq!(compiled, 8);
 }
