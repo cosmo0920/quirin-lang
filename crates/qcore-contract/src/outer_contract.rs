@@ -739,6 +739,13 @@ pub fn load_outer_contract_sources(
         for declaration in &parsed.declarations {
             let decl = &declaration.value;
             let context = format!("{path}: {} at byte {}", decl.name, declaration.span.start);
+            let scope = crate::contract_loader::platform_scope_of(decl);
+            if !scope.is_unrestricted() {
+                return Err(format!(
+                    "{context}: outer-platform-scope-unsupported: an outer contract declaration may not carry a `[[quant #platform ...]]` scope (`{}`)",
+                    scope.label()
+                ));
+            }
             if contracts.loaders.contains_key(&decl.name) {
                 return Err(format!("{context}: duplicate outer contract loader"));
             }

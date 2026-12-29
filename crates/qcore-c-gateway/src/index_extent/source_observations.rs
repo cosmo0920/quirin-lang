@@ -78,9 +78,14 @@ pub(crate) fn collect(
                     qcore_contract::contract_loader::declared_variadic_borrowed_tails(contracts)
                         .unwrap_or_default(),
                 );
+                let unit_target = crate::legacy_c::unit_target(&unit.preprocessor_options);
+                let target_triple = unit_target
+                    .as_deref()
+                    .unwrap_or(ResourceContracts::UNKNOWN_TARGET);
                 let depends_on = qcore_contract::depends_on_contract::load_depends_on_contracts(
                     contracts.source_assumptions(),
-                )?;
+                )?
+                .specialize_for_target(target_triple);
                 let defined = defined_names(&ast);
                 let discharged_depends = verify_tu_depends_on(
                     &index.functions,
@@ -101,6 +106,7 @@ pub(crate) fn collect(
                 {
                     array_bounds = provider_bounds;
                 }
+                let array_bounds = array_bounds.specialize_for_target(target_triple);
                 let mut target = None;
                 let mut by_function = BTreeMap::new();
                 let lines = std::iter::once(0)

@@ -871,6 +871,10 @@ fn analyze_on_stack(
     // target, as the custody analysis reads them.
     let resource = crate::legacy_c::contracts_for_unit_target(&unit.preprocessor_options, resource);
     let resource = resource.as_ref();
+    // Card BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE: apply `[[quant #platform ...]]`
+    // bounds declarations only under the unit's own target.
+    let bounds = crate::legacy_c::bounds_for_unit_target(&unit.preprocessor_options, bounds);
+    let bounds = bounds.as_ref();
     // Rule 37: a custody specification is not an unchecked null-result
     // declaration. Independent null summaries are still derived bottom-up.
     let checked_results =
@@ -1136,7 +1140,9 @@ pub fn derive_result_set_c11(
                     deserializer.disable_recursion_limit();
                     TopSeed { unit: &mut read }.deserialize(&mut deserializer)
                 })?;
-                let mut declared = range::declared_ranges(bounds, &read);
+                let bounds =
+                    crate::legacy_c::bounds_for_unit_target(&unit.preprocessor_options, bounds);
+                let mut declared = range::declared_ranges(bounds.as_ref(), &read);
                 declared.retain(|_, decl| decl.flexible);
                 range::Deriver::new(&read, &declared)
                     .derive(function)
@@ -1184,9 +1190,11 @@ pub fn derive_written_sets_c11(
                     deserializer.disable_recursion_limit();
                     TopSeed { unit: &mut read }.deserialize(&mut deserializer)
                 })?;
-                let mut declared = range::declared_ranges(bounds, &read);
+                let bounds =
+                    crate::legacy_c::bounds_for_unit_target(&unit.preprocessor_options, bounds);
+                let mut declared = range::declared_ranges(bounds.as_ref(), &read);
                 declared.retain(|_, decl| decl.flexible);
-                let stated = written::declared_written(bounds, &declared);
+                let stated = written::declared_written(bounds.as_ref(), &declared);
                 Ok(slots
                     .iter()
                     .map(|(parameter, element, class)| {

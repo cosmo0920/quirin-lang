@@ -137,14 +137,14 @@ use qcore_frontend::frontend::{
     SourceModuleMode, parse_source_program,
 };
 use qcore_frontend::lexer::{Symbol, TokenKind, lex};
-use qcore_schemas::contract::ContractInclusionEvidence;
+use qcore_schemas::contract::{ContractInclusionEvidence, PlatformScope, ResourceContracts};
 use qcore_schemas::digest::sha256_hex;
 
 use crate::contract_inclusion::{
     ContractInclusionError, ContractLoadPath, Elaborated, Elaborator, InclusionCode,
     LoadPathResolver, module_key, reject_unresolved_inclusion, replay_evidence,
 };
-use crate::contract_loader::PublishedModuleRef;
+use crate::contract_loader::{PublishedModuleRef, platform_scope_of};
 
 /// The selector.
 pub const BOUNDS_CONTRACT_MARKER: &str = "bounds_contract_v1";
@@ -680,10 +680,24 @@ impl BoundsFunctionContract {
     }
 }
 
+/// A `[[quant #platform ...]]`-scoped bounds declaration held apart from the
+/// default table until [`BoundsContracts::specialize_for_target`] selects a
+/// target (card **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlatformScopedBoundsContract {
+    pub scope: PlatformScope,
+    pub contract: BoundsFunctionContract,
+}
+
 /// A loaded bounds environment.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BoundsContracts {
     pub functions: BTreeMap<String, BoundsFunctionContract>,
+    /// Platform-scoped declarations (`[[quant #platform ...]]`), never in
+    /// force until [`Self::specialize_for_target`] selects a matching target.
+    pub platform_functions: BTreeMap<String, Vec<PlatformScopedBoundsContract>>,
+    /// The target triple active on a target-specialized clone, if any.
+    pub active_target: Option<String>,
     /// SHA-256 of each selected module's elaborated text, by path.
     pub sources: BTreeMap<String, String>,
     /// Declarations an analysed body refutes: withdrawn from every dependent
@@ -698,6 +712,59 @@ pub struct BoundsContracts {
 }
 
 impl BoundsContracts {
+    /// Sentinel target triple representing an unknown target, under which no
+    /// function with a `[[quant #platform ...]]` declaration has a contract.
+    pub const UNKNOWN_TARGET: &'static str = ResourceContracts::UNKNOWN_TARGET;
+
+    /// Every platform-scoped bounds declaration, keyed by function name.
+    #[must_use]
+    pub fn platform_functions(&self) -> &BTreeMap<String, Vec<PlatformScopedBoundsContract>> {
+        &self.platform_functions
+    }
+
+    /// The target triple active on a target-specialized clone, if any.
+    #[must_use]
+    pub fn active_target(&self) -> Option<&str> {
+        self.active_target.as_deref()
+    }
+
+    /// Produce a target-specialized bounds environment for `triple`, with the
+    /// same fail-closed rule as [`ResourceContracts::specialize_for_target`]
+    /// (card **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**):
+    ///
+    /// - Exactly one matching `[[quant #platform ...]]` declaration puts that
+    ///   declaration in force (replacing any default).
+    /// - None matching leaves the default in force if present, or none if not.
+    /// - Multiple matching, [`Self::UNKNOWN_TARGET`], or re-specializing an
+    ///   already-specialized environment to a different target removes the
+    ///   function's contract fail-closed.
+    #[must_use]
+    pub fn specialize_for_target(&self, triple: &str) -> Self {
+        let mut copy = self.clone();
+        if self.active_target.as_deref() == Some(triple) {
+            return copy;
+        }
+        copy.active_target = Some(triple.to_owned());
+        let decidable = self.active_target.is_none() && triple != Self::UNKNOWN_TARGET;
+        for (name, variants) in &self.platform_functions {
+            let matching: Vec<&PlatformScopedBoundsContract> = variants
+                .iter()
+                .filter(|variant| variant.scope.matches_target_triple(triple))
+                .collect();
+            match matching.as_slice() {
+                [only] if decidable => {
+                    copy.functions.insert(name.clone(), only.contract.clone());
+                }
+                [] if decidable => {}
+                // Fail-closed: no single declaration is known to apply.
+                _ => {
+                    copy.functions.remove(name);
+                }
+            }
+        }
+        copy
+    }
+
     /// Card NULL-SAFETY-PROPERTY (rule 14o): the environment the bounds
     /// consumer reads. Every `quant null-deref` clause is removed, a
     /// declaration left with no clause is removed, and a module left with no
@@ -707,7 +774,7 @@ impl BoundsContracts {
     pub fn for_bounds(&self) -> Self {
         let mut view = self.clone();
         let mut kept_modules = std::collections::BTreeSet::new();
-        view.functions.retain(|_, contract| {
+        let filter_contract = |contract: &mut BoundsFunctionContract| -> bool {
             let before = contract.clauses.len();
             // Card NULL-DEREF-QTT-GROUNDING: nor the liveness part, which
             // custody owns; card NULL-CANDIDATE-TRIAGE: nor any clause only
@@ -716,15 +783,33 @@ impl BoundsContracts {
                 !(entry.clause.is_null_clause()
                     || matches!(entry.clause, BoundsClause::Live { .. }))
             });
-            let keep = !(before > 0 && contract.clauses.is_empty());
+            !(before > 0 && contract.clauses.is_empty())
+        };
+        view.functions.retain(|_, contract| {
+            let keep = filter_contract(contract);
             if keep {
                 kept_modules.insert(contract.module.clone());
             }
             keep
         });
+        view.platform_functions.retain(|_, variants| {
+            variants.retain_mut(|variant| {
+                let keep = filter_contract(&mut variant.contract);
+                if keep {
+                    kept_modules.insert(variant.contract.module.clone());
+                }
+                keep
+            });
+            !variants.is_empty()
+        });
         let null_only = self
             .functions
             .values()
+            .chain(
+                self.platform_functions
+                    .values()
+                    .flat_map(|variants| variants.iter().map(|v| &v.contract)),
+            )
             .map(|contract| contract.module.clone())
             .filter(|module| !kept_modules.contains(module))
             .collect::<std::collections::BTreeSet<_>>();
@@ -778,6 +863,24 @@ impl BoundsContracts {
                 text.push_str(name);
                 text.push(' ');
                 text.push_str(&hold.reason);
+            }
+        }
+        if !self.platform_functions.is_empty() {
+            if let Some(target) = &self.active_target {
+                text.push_str("\ntarget ");
+                text.push_str(target);
+            }
+            for (name, variants) in &self.platform_functions {
+                for variant in variants {
+                    if let Some(hold) = &variant.contract.pin_hold {
+                        text.push_str("\npin-held ");
+                        text.push_str(name);
+                        text.push(' ');
+                        text.push_str(&variant.scope.label());
+                        text.push(' ');
+                        text.push_str(&hold.reason);
+                    }
+                }
             }
         }
         sha256_hex(text.as_bytes())
@@ -2083,11 +2186,30 @@ pub fn load_bounds_contract_sources(
         for declaration in &parsed.declarations {
             let decl = &declaration.value;
             let context = format!("{path}: {} at byte {}", decl.name, declaration.span.start);
-            if contracts.functions.contains_key(&decl.name) {
-                return Err(format!("{context}: duplicate bounds contract"));
-            }
+            let scope = platform_scope_of(decl);
             let loaded = load_function(path, decl).map_err(|e| format!("{context}: {e}"))?;
-            contracts.functions.insert(decl.name.clone(), loaded);
+            if scope.is_unrestricted() {
+                if contracts.functions.contains_key(&decl.name) {
+                    return Err(format!("{context}: duplicate bounds contract"));
+                }
+                contracts.functions.insert(decl.name.clone(), loaded);
+            } else {
+                let variants = contracts
+                    .platform_functions
+                    .entry(decl.name.clone())
+                    .or_default();
+                if let Some(existing) = variants.iter().find(|v| v.scope.overlaps(&scope)) {
+                    return Err(format!(
+                        "{context}: overlapping `[[quant #platform ...]]` bounds contract scope `{}` with `{}`",
+                        scope.label(),
+                        existing.scope.label()
+                    ));
+                }
+                variants.push(PlatformScopedBoundsContract {
+                    scope,
+                    contract: loaded,
+                });
+            }
         }
         contracts
             .sources

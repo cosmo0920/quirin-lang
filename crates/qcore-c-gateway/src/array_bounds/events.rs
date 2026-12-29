@@ -1034,6 +1034,7 @@ pub(super) fn library_contracts(
             "{" => {
                 for name in headed.drain(..) {
                     library.functions.remove(name);
+                    library.platform_functions.remove(name);
                 }
                 matching(tokens, at, "{", "}")
             }

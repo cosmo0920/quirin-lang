@@ -4029,6 +4029,10 @@ fn analyze_on_stack(
     functions: &[String],
     contracts: &BoundsContracts,
 ) -> Result<BoundsUnitReport, String> {
+    // Card BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE: apply `[[quant #platform ...]]`
+    // bounds declarations only under the unit's own target.
+    let contracts = crate::legacy_c::bounds_for_unit_target(&unit.preprocessor_options, contracts);
+    let contracts = contracts.as_ref();
     let target = target_facts(unit)?;
     let mut wanted = functions.iter().cloned().collect::<BTreeSet<_>>();
     for (name, contract) in &contracts.functions {

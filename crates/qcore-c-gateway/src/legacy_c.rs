@@ -3313,6 +3313,28 @@ pub fn contracts_for_unit_target<'a>(
     Cow::Owned(contracts.specialize_for_target(triple.unwrap_or(ResourceContracts::UNKNOWN_TARGET)))
 }
 
+/// The bounds contract environment a unit prepared under `options` is analysed
+/// with: `contracts` specialised to the unit's target (its explicit `--target`,
+/// else the frontend's default), or `contracts` itself when no declaration
+/// states a `[[quant #platform ...]]` scope (card
+/// **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**). A target that cannot be read is
+/// [`qcore_contract::bounds_contract::BoundsContracts::UNKNOWN_TARGET`], under
+/// which no function with a platform-scoped declaration has a contract.
+pub fn bounds_for_unit_target<'a>(
+    options: &[CPreprocessorOption],
+    contracts: &'a qcore_contract::bounds_contract::BoundsContracts,
+) -> std::borrow::Cow<'a, qcore_contract::bounds_contract::BoundsContracts> {
+    use std::borrow::Cow;
+    if contracts.platform_functions().is_empty() {
+        return Cow::Borrowed(contracts);
+    }
+    let target = unit_target(options);
+    let triple = target.as_deref();
+    Cow::Owned(contracts.specialize_for_target(
+        triple.unwrap_or(qcore_contract::bounds_contract::BoundsContracts::UNKNOWN_TARGET),
+    ))
+}
+
 // This private boundary spells out the exact retained PreparedTranslationUnit
 // evidence used by certificate issuance. Keeping the fields explicit avoids a
 // second, subtly different snapshot type at the trust boundary.

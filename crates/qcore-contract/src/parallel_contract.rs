@@ -38,8 +38,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
+use qcore_schemas::contract::{PlatformScope, ResourceContracts};
 use serde::{Deserialize, Serialize};
 
+use crate::contract_loader::platform_scope_of;
 use crate::provider_location::{LocatedProvider, ProviderOrigin, ProviderSearch, two_meanings};
 
 /// Selector clause marking a parallel-race contract declaration.
@@ -277,24 +279,92 @@ pub struct ParallelFunctionContract {
     pub clauses: Vec<ParallelClause>,
 }
 
+/// A `[[quant #platform ...]]`-scoped `quant #parallel` declaration held apart
+/// from the default table until [`ParallelContractTable::specialize_for_target`]
+/// selects a target (card **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlatformScopedParallelContract {
+    pub scope: PlatformScope,
+    pub contract: ParallelFunctionContract,
+}
+
 /// Collection of validated parallel-race contracts keyed by C function name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParallelContractTable {
     pub functions: BTreeMap<String, ParallelFunctionContract>,
+    /// Platform-scoped declarations (`[[quant #platform ...]]`), never in
+    /// force until [`Self::specialize_for_target`] selects a matching target.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub platform_functions: BTreeMap<String, Vec<PlatformScopedParallelContract>>,
+    /// The target triple active on a target-specialized clone, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_target: Option<String>,
     /// True when any loaded contract file carried `#import std.contract.parallel;`.
     #[serde(default)]
     pub enabled_by_import: bool,
 }
 
 impl ParallelContractTable {
+    /// Sentinel target triple representing an unknown target, under which no
+    /// function with a `[[quant #platform ...]]` declaration has a contract.
+    pub const UNKNOWN_TARGET: &'static str = ResourceContracts::UNKNOWN_TARGET;
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.functions.is_empty()
     }
 
+    /// Every platform-scoped declaration, keyed by function name.
+    #[must_use]
+    pub fn platform_functions(&self) -> &BTreeMap<String, Vec<PlatformScopedParallelContract>> {
+        &self.platform_functions
+    }
+
+    /// The target triple active on a target-specialized clone, if any.
+    #[must_use]
+    pub fn active_target(&self) -> Option<&str> {
+        self.active_target.as_deref()
+    }
+
+    /// Produce a target-specialized table for `triple` with the same
+    /// fail-closed rule as [`ResourceContracts::specialize_for_target`]
+    /// (card **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**).
+    #[must_use]
+    pub fn specialize_for_target(&self, triple: &str) -> Self {
+        let mut copy = self.clone();
+        if self.active_target.as_deref() == Some(triple) {
+            return copy;
+        }
+        copy.active_target = Some(triple.to_owned());
+        let decidable = self.active_target.is_none() && triple != Self::UNKNOWN_TARGET;
+        for (name, variants) in &self.platform_functions {
+            let matching: Vec<&PlatformScopedParallelContract> = variants
+                .iter()
+                .filter(|variant| variant.scope.matches_target_triple(triple))
+                .collect();
+            match matching.as_slice() {
+                [only] if decidable => {
+                    copy.functions.insert(name.clone(), only.contract.clone());
+                }
+                [] if decidable => {}
+                // Fail-closed: no single declaration is known to apply.
+                _ => {
+                    copy.functions.remove(name);
+                }
+            }
+        }
+        copy
+    }
+
     /// Merge another validated table into `self`, refusing conflicting
-    /// duplicate declarations fail-closed.
+    /// duplicate declarations or overlapping platform scopes fail-closed.
     pub fn extend(&mut self, other: Self) -> Result<(), String> {
+        if self.active_target != other.active_target {
+            return Err(format!(
+                "parallel-contract-target-mismatch: cannot merge tables specialized for {:?} and {:?}",
+                self.active_target, other.active_target
+            ));
+        }
         self.enabled_by_import |= other.enabled_by_import;
         for (name, contract) in other.functions {
             if let Some(existing) = self.functions.get(&name)
@@ -306,6 +376,26 @@ impl ParallelContractTable {
                 ));
             }
             self.functions.insert(name, contract);
+        }
+        for (name, variants) in other.platform_functions {
+            let dst = self.platform_functions.entry(name.clone()).or_default();
+            for variant in variants {
+                if let Some(existing) = dst.iter().find(|e| e.scope.overlaps(&variant.scope)) {
+                    if existing.scope.canonical() == variant.scope.canonical()
+                        && existing.contract.clauses == variant.contract.clauses
+                    {
+                        continue;
+                    }
+                    return Err(format!(
+                        "parallel-contract-conflict: `{name}` has overlapping `[[quant #platform ...]]` scopes `{}` ({}) and `{}` ({})",
+                        existing.scope.label(),
+                        existing.contract.source_file,
+                        variant.scope.label(),
+                        variant.contract.source_file
+                    ));
+                }
+                dst.push(variant);
+            }
         }
         Ok(())
     }
@@ -784,8 +874,19 @@ pub fn load_parallel_contracts(
                 params,
                 clauses: parsed_clauses,
             };
+            let scope = platform_scope_of(func);
             let mut single = ParallelContractTable::default();
-            single.functions.insert(entry.function.clone(), entry);
+            if scope.is_unrestricted() {
+                single.functions.insert(entry.function.clone(), entry);
+            } else {
+                single.platform_functions.insert(
+                    entry.function.clone(),
+                    vec![PlatformScopedParallelContract {
+                        scope,
+                        contract: entry,
+                    }],
+                );
+            }
             table.extend(single)?;
         }
     }

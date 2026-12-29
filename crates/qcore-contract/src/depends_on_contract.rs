@@ -49,8 +49,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_frontend::frontend::{DeclarationKind, SourceContractClauseKind, parse_source_program};
+use qcore_schemas::contract::{PlatformScope, ResourceContracts};
 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 use serde::{Deserialize, Serialize};
+
+use crate::contract_loader::platform_scope_of;
 
 /// One positional argument binding in `callee(arg0, arg1, ...)`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,16 +141,86 @@ pub struct DependsOnFunctionContract {
     pub clauses: Vec<DependsOnClause>,
 }
 
+/// A `[[quant #platform ...]]`-scoped `quant #depends_on` declaration held
+/// apart from the default table until
+/// [`DependsOnContractTable::specialize_for_target`] selects a target
+/// (card **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlatformScopedDependsOnContract {
+    pub scope: PlatformScope,
+    pub contract: DependsOnFunctionContract,
+}
+
 /// Loaded cross-function `quant #depends_on` contract table across all `.qv` sources.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DependsOnContractTable {
     pub functions: BTreeMap<String, DependsOnFunctionContract>,
+    /// Platform-scoped declarations (`[[quant #platform ...]]`), never in
+    /// force until [`Self::specialize_for_target`] selects a matching target.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub platform_functions: BTreeMap<String, Vec<PlatformScopedDependsOnContract>>,
+    /// The target triple active on a target-specialized clone, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_target: Option<String>,
 }
 
 impl DependsOnContractTable {
-    /// Merge another table into `self`, rejecting conflicting declarations and
-    /// verifying acyclicity across the combined dependency graph.
+    /// Sentinel target triple representing an unknown target, under which no
+    /// function with a `[[quant #platform ...]]` declaration has a contract.
+    pub const UNKNOWN_TARGET: &'static str = ResourceContracts::UNKNOWN_TARGET;
+
+    /// Every platform-scoped declaration, keyed by function name.
+    #[must_use]
+    pub fn platform_functions(&self) -> &BTreeMap<String, Vec<PlatformScopedDependsOnContract>> {
+        &self.platform_functions
+    }
+
+    /// The target triple active on a target-specialized clone, if any.
+    #[must_use]
+    pub fn active_target(&self) -> Option<&str> {
+        self.active_target.as_deref()
+    }
+
+    /// Produce a target-specialized table for `triple` with the same
+    /// fail-closed rule as [`ResourceContracts::specialize_for_target`]
+    /// (card **BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE**).
+    #[must_use]
+    pub fn specialize_for_target(&self, triple: &str) -> Self {
+        let mut copy = self.clone();
+        if self.active_target.as_deref() == Some(triple) {
+            return copy;
+        }
+        copy.active_target = Some(triple.to_owned());
+        let decidable = self.active_target.is_none() && triple != Self::UNKNOWN_TARGET;
+        for (name, variants) in &self.platform_functions {
+            let matching: Vec<&PlatformScopedDependsOnContract> = variants
+                .iter()
+                .filter(|variant| variant.scope.matches_target_triple(triple))
+                .collect();
+            match matching.as_slice() {
+                [only] if decidable => {
+                    copy.functions.insert(name.clone(), only.contract.clone());
+                }
+                [] if decidable => {}
+                // Fail-closed: no single declaration is known to apply.
+                _ => {
+                    copy.functions.remove(name);
+                }
+            }
+        }
+        copy
+    }
+
+    /// Merge another table into `self`, rejecting conflicting declarations or
+    /// overlapping platform scopes and verifying acyclicity across the
+    /// combined dependency graph.
     pub fn extend(&mut self, other: Self) -> Result<(), String> {
+        if self.active_target != other.active_target {
+            return Err(format!(
+                "depends-on-contract-target-mismatch: cannot merge tables specialized for {:?} and {:?}",
+                self.active_target, other.active_target
+            ));
+        }
         for (name, contract) in other.functions {
             if let Some(existing) = self.functions.get(&name)
                 && existing.clauses != contract.clauses
@@ -159,6 +232,27 @@ impl DependsOnContractTable {
                 ));
             }
             self.functions.insert(name, contract);
+        }
+        for (name, variants) in other.platform_functions {
+            let dst = self.platform_functions.entry(name.clone()).or_default();
+            for variant in variants {
+                if let Some(existing) = dst.iter().find(|e| e.scope.overlaps(&variant.scope)) {
+                    if existing.scope.canonical() == variant.scope.canonical()
+                        && existing.contract.clauses == variant.contract.clauses
+                    {
+                        continue;
+                    }
+                    return Err(format!(
+                        "depends-on-contract-conflict: `{name}` has overlapping \
+                         `[[quant #platform ...]]` scopes `{}` ({}) and `{}` ({})",
+                        existing.scope.label(),
+                        existing.contract.source_file,
+                        variant.scope.label(),
+                        variant.contract.source_file
+                    ));
+                }
+                dst.push(variant);
+            }
         }
         self.validate_acyclic()
     }
@@ -220,6 +314,17 @@ impl DependsOnContractTable {
         for consumer in self.functions.keys() {
             if !colors.contains_key(consumer) {
                 dfs(consumer, &self.functions, &mut colors, &mut stack)?;
+            }
+        }
+        if !self.platform_functions.is_empty() && self.active_target.is_none() {
+            const PROBES: [&str; 4] = [
+                "x86_64-pc-linux-gnu",
+                "x86_64-apple-darwin",
+                "x86_64-unknown-freebsd",
+                "x86_64-pc-windows-msvc",
+            ];
+            for triple in PROBES {
+                self.specialize_for_target(triple).validate_acyclic()?;
             }
         }
         Ok(())
@@ -284,17 +389,44 @@ pub fn load_depends_on_contracts<'a>(
                 params,
                 clauses: parsed_clauses,
             };
-            if let Some(existing) = table.functions.get(&fn_contract.function)
-                && existing.clauses != fn_contract.clauses
-            {
-                return Err(format!(
-                    "depends-on-contract-conflict: `{}` declared with different clauses in `{}` and `{}`",
-                    fn_contract.function, existing.source_file, fn_contract.source_file
-                ));
+            let scope = platform_scope_of(func);
+            if scope.is_unrestricted() {
+                if let Some(existing) = table.functions.get(&fn_contract.function)
+                    && existing.clauses != fn_contract.clauses
+                {
+                    return Err(format!(
+                        "depends-on-contract-conflict: `{}` declared with different clauses in `{}` and `{}`",
+                        fn_contract.function, existing.source_file, fn_contract.source_file
+                    ));
+                }
+                table
+                    .functions
+                    .insert(fn_contract.function.clone(), fn_contract);
+            } else {
+                let dst = table
+                    .platform_functions
+                    .entry(fn_contract.function.clone())
+                    .or_default();
+                if let Some(existing) = dst.iter().find(|e| e.scope.overlaps(&scope)) {
+                    if existing.scope.canonical() == scope.canonical()
+                        && existing.contract.clauses == fn_contract.clauses
+                    {
+                        continue;
+                    }
+                    return Err(format!(
+                        "depends-on-contract-conflict: `{}` has overlapping `[[quant #platform ...]]` scopes `{}` ({}) and `{}` ({})",
+                        fn_contract.function,
+                        existing.scope.label(),
+                        existing.contract.source_file,
+                        scope.label(),
+                        fn_contract.source_file
+                    ));
+                }
+                dst.push(PlatformScopedDependsOnContract {
+                    scope,
+                    contract: fn_contract,
+                });
             }
-            table
-                .functions
-                .insert(fn_contract.function.clone(), fn_contract);
         }
     }
     table.validate_acyclic()?;
