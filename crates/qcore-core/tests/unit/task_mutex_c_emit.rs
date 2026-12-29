@@ -116,6 +116,7 @@ fn program() -> TaskMutexProgram {
         normal: certified(normal()),
         failures: vec![certified(vec![]), certified([prefix(), exit()].concat())],
         initial: BTreeMap::from([(1, 7)]),
+        writes: BTreeMap::new(),
         result: Some(0),
     }
 }
@@ -360,6 +361,7 @@ fn a_reused_identity_is_never_rendered() {
                 },
                 failures,
                 initial: BTreeMap::from([(1, 7)]),
+                writes: BTreeMap::new(),
                 result: None,
             })
         })
@@ -389,4 +391,50 @@ fn a_reused_identity_is_never_rendered() {
         println!("{what}: {outcome:?}");
         assert!(!matches!(outcome, Ok(Ok(_))), "{what}");
     }
+}
+
+/// Explicit source-spelled write values flow to both the reference execution
+/// and the emitted C11 text (including `i32::MIN` via `INT32_MIN`), and a
+/// write-value entry naming a non-write event or an out-of-bounds index is
+/// refused fail-closed by `plan`.
+#[test]
+fn explicit_write_values_flow_to_reference_and_c11_and_bad_indices_refuse() {
+    let mut explicit = program();
+    // Index 6 in `normal()` is the child's `Access { Write }` event.
+    assert!(matches!(
+        explicit.normal.events[6],
+        ComposedEvent::Access {
+            access: BufferAccess::Write,
+            ..
+        }
+    ));
+    explicit.writes.insert(6, i32::MIN);
+    let observed = interpret_task_mutex(&explicit, TaskMutexOutcome::Normal).expect("admitted");
+    assert!(
+        observed.contains(&format!("write 1 1 {}", i32::MIN)),
+        "{observed:?}"
+    );
+    assert!(
+        observed.contains(&format!("read 0 1 {}", i32::MIN)),
+        "{observed:?}"
+    );
+    let c = emit_task_mutex_c11(&explicit).expect("emits");
+    assert!(c.contains("*b1 = INT32_MIN;"), "{c}");
+
+    // Fail-closed: index 0 is `Acquire`, not `Access { Write }`.
+    let mut bad_kind = program();
+    bad_kind.writes.insert(0, 42);
+    assert_eq!(
+        plan(&bad_kind),
+        Err(TaskMutexEmissionRefusal::WriteValue { event: 0 })
+    );
+
+    // Fail-closed: out-of-bounds index.
+    let mut oob = program();
+    let past_end = oob.normal.events.len();
+    oob.writes.insert(past_end, 42);
+    assert_eq!(
+        plan(&oob),
+        Err(TaskMutexEmissionRefusal::WriteValue { event: past_end })
+    );
 }

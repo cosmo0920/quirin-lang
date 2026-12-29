@@ -552,3 +552,175 @@ fn the_concurrent_option_refuses_what_the_discipline_does_not_admit() {
         assert!(refusal[0].message.contains(part), "{}", refusal[0].message);
     }
 }
+
+/// Card `TASK-MUTEX-CONCURRENT-EMISSION-REACH` (part 3): a source `write`
+/// may spell an explicit `i32` literal (`write NAME with GUARD = INT;`),
+/// carried to both the serial and concurrent C11 programs and to the reference
+/// execution; omitted writes keep the positional fill.
+#[test]
+fn source_spelled_write_values_flow_through_serial_and_concurrent_routes() {
+    let source = "#import std.concurrency;
+concurrency checked;
+
+fn writer(cell: shared<Buffer>) -> unit {
+    with lock cell as g {
+        open g;
+        write cell with g = -2147483648;
+        close g;
+    }
+    return;
+}
+
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let buffer = qcore_buffer_new(7)?;
+    let m = mutex guards buffer;
+    thread scope s {
+        let h = spawn s writer(share buffer under m)?;
+        with lock m as g {
+            read buffer with g;
+            open g;
+            write buffer with g = 2147483647;
+            close g;
+        }
+        join move h;
+    }
+    drop buffer;
+    return 0;
+}
+";
+    assert_eq!(selected_source_route(&files(source)), Some(ROUTE));
+    // Serial route: every path matches the reference execution plainly and
+    // under ASan/UBSan.
+    assert_eq!(every_path_matches_its_reference(source), 3);
+
+    let serial = compile(source).expect("admitted");
+    let serial_c = serial.c_source.as_deref().expect("serial C");
+    assert!(serial_c.contains("*b1 = INT32_MIN;"), "{serial_c}");
+    assert!(
+        serial_c.contains("*b1 = INT32_C(2147483647);"),
+        "{serial_c}"
+    );
+
+    let checked = serial.checked.as_task_mutex_share().expect("this route");
+    let program = checked.program().expect("a normal path");
+    let reference = interpret_task_mutex(&program, TaskMutexOutcome::Normal).expect("reference");
+    assert!(
+        reference.contains(&"write 1 1 -2147483648".to_owned()),
+        "{reference:?}"
+    );
+    assert!(
+        reference.contains(&"read 0 1 -2147483648".to_owned()),
+        "{reference:?}"
+    );
+    assert!(
+        reference.contains(&"write 0 1 2147483647".to_owned()),
+        "{reference:?}"
+    );
+
+    // Concurrent route: emits the exact same source-spelled write values
+    // without the turn protocol and rechecks cleanly.
+    let concurrent =
+        compile_files_with_concurrent_tasks(&files(source), &CompileOptions::default())
+            .expect("concurrent admitted");
+    let concurrent_c = concurrent.c_source.as_deref().expect("concurrent C");
+    assert!(!concurrent_c.contains("qcore_turn"));
+    assert!(concurrent_c.contains("*b1 = INT32_MIN;"), "{concurrent_c}");
+    assert!(
+        concurrent_c.contains("*b1 = INT32_C(2147483647);"),
+        "{concurrent_c}"
+    );
+    assert_eq!(
+        concurrent.checked.as_task_mutex_share().unwrap().recheck(),
+        Ok(())
+    );
+
+    // Recheck fails closed if a path's `writes` map is tampered to point to a
+    // non-write event.
+    let mut tampered = checked.clone();
+    tampered.lowered.paths[0].writes.insert(0, 99);
+    assert_eq!(
+        tampered.recheck(),
+        Err(TaskMutexModuleRecheckError::WriteValue { path: 0, event: 0 })
+    );
+}
+
+/// Fail-closed negative controls for source-spelled write values: overflow,
+/// non-literal RHS, `= INT` on `read`, unguarded writes, closed invariants,
+/// `unchanged` after a valued write, and `source.mutex.guard.v1`.
+#[test]
+fn source_spelled_write_values_fail_closed_on_invalid_shapes_and_checker_rules() {
+    let with_worker_body = |body: &str| {
+        format!(
+            "#import std.concurrency;
+concurrency checked;
+
+fn writer(cell: shared<Buffer>) -> unit {{
+    {body}
+    return;
+}}
+
+fn main() -> i32 effects {{ alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block }} {{
+    let buffer = qcore_buffer_new(7)?;
+    let m = mutex guards buffer;
+    thread scope s {{
+        let h = spawn s writer(share buffer under m)?;
+        join move h;
+    }}
+    drop buffer;
+    return 0;
+}}
+"
+        )
+    };
+
+    // Out-of-range literals, non-literal RHS, and `= INT` on `read` stay
+    // outside the task-mutex grammar and keep the mutex route's Q600 refusal.
+    for bad in [
+        "with lock cell as g { open g; write cell with g = 2147483648; close g; }",
+        "with lock cell as g { open g; write cell with g = -2147483649; close g; }",
+        "with lock cell as g { open g; write cell with g = cell; close g; }",
+        "with lock cell as g { read cell with g = 1; }",
+    ] {
+        let source = with_worker_body(bad);
+        assert_eq!(selected_source_route(&files(&source)), Some(MUTEX_ROUTE));
+        let refusal = compile(&source).expect_err("must refuse");
+        assert_eq!(refusal[0].0, "Q600", "{bad}: {:?}", refusal[0]);
+    }
+
+    // Unguarded write with value is still refused by the mutex checker (Q611).
+    let unguarded = with_worker_body("write cell = 42;");
+    assert_eq!(selected_source_route(&files(&unguarded)), Some(ROUTE));
+    let refusal = compile(&unguarded).expect_err("unguarded write refused");
+    assert_eq!(refusal[0].0, "Q611", "{:?}", refusal[0]);
+
+    // Write with value under a closed invariant is still refused (Q613).
+    let closed = with_worker_body("with lock cell as g { write cell with g = 42; }");
+    assert_eq!(selected_source_route(&files(&closed)), Some(ROUTE));
+    let refusal = compile(&closed).expect_err("closed invariant write refused");
+    assert_eq!(refusal[0].0, "Q613", "{:?}", refusal[0]);
+
+    // `close g unchanged;` after a valued write is still refused (`Q613`
+    // InvalidInvariantWitness).
+    let unchanged = with_worker_body(
+        "with lock cell as g { open g; write cell with g = 42; close g unchanged; }",
+    );
+    assert_eq!(selected_source_route(&files(&unchanged)), Some(ROUTE));
+    let refusal = compile(&unchanged).expect_err("unchanged after write refused");
+    assert_eq!(refusal[0].0, "Q613", "{:?}", refusal[0]);
+
+    // `source.mutex.guard.v1` (no spawn) refuses `write buf with g = 42;`.
+    let mutex_only = "#import std.concurrency;
+fn main() -> unit {
+    let buf = protected 4;
+    let m = mutex guards buf;
+    with lock m as g {
+        open g;
+        write buf with g = 42;
+        close g;
+    }
+}
+";
+    assert_eq!(selected_source_route(&files(mutex_only)), Some(MUTEX_ROUTE));
+    let refusal = compile(mutex_only).expect_err("mutex route refuses valued write");
+    assert_eq!(refusal[0].0, "Q600", "{:?}", refusal[0]);
+}

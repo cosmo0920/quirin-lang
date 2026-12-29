@@ -30,3 +30,10 @@ import QCore.TaskMutexEmission
 -- CT46's composed shape on the task route.
 #print axioms QCore.TaskMutexEmission.ct46HasTheRenderedShape
 #print axioms QCore.TaskMutexEmission.ct46EveryExecutionIsKernelAdmitted
+
+-- Source-spelled write values (card TASK-MUTEX-CONCURRENT-EMISSION-REACH).
+#print axioms QCore.TaskMutexEmission.releaseEventNotWrite
+#print axioms QCore.TaskMutexEmission.failureWriteMatchesNormal
+#print axioms QCore.TaskMutexEmission.writeValueUsesExplicit
+#print axioms QCore.TaskMutexEmission.writeValueFallsBackToFill
+#print axioms QCore.TaskMutexEmission.writesOkRefusesNonWrite

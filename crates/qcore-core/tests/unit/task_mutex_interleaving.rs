@@ -146,6 +146,7 @@ fn program(children: u32, reads: bool) -> TaskMutexProgram {
         ),
         failures,
         initial: BTreeMap::from([(1, 7)]),
+        writes: BTreeMap::new(),
         result: Some(0),
     }
 }
@@ -325,6 +326,7 @@ fn nested_program(creator_first: u32) -> TaskMutexProgram {
             certified([two, release].concat()),
         ],
         initial: BTreeMap::from([(1, 7), (2, 7)]),
+        writes: BTreeMap::new(),
         result: None,
     }
 }

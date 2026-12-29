@@ -54,10 +54,12 @@
 //! # Values
 //!
 //! The checked model has no payload values. The Buffer holds the `i32` its
-//! `qcore_buffer_new(INT)` names; a source `write` names no value, so it
-//! stores a fixed fill derived from the event's position
-//! ([`fill_value`]), as the mutex route's writes do. The fill makes a reach
-//! observable; it is not a source semantics.
+//! `qcore_buffer_new(INT)` names; a source `write` may name an explicit `i32`
+//! literal (`write NAME [with GUARD] = INT;`), recorded in
+//! [`TaskMutexProgram::writes`] by its index in the normal trace, or omit it
+//! and store the fixed fill derived from the event's position
+//! ([`fill_value`]). Both the serial and concurrent C11 programs and
+//! [`interpret_task_mutex`] use [`write_value`].
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write};
 
@@ -88,6 +90,11 @@ pub struct TaskMutexProgram {
     pub failures: Vec<CertifiedTrace>,
     /// The value each Buffer is allocated with.
     pub initial: BTreeMap<BufferId, i32>,
+    /// Explicit source-spelled `i32` values for `Access { Write }` events,
+    /// keyed by event index in `normal.events` (which equals the index in any
+    /// failure trace prefix that contains that write). Writes absent from this
+    /// map fall back to [`fill_value`].
+    pub writes: BTreeMap<usize, i32>,
     /// The entry's `i32` result, or `None` for a `unit` entry.
     pub result: Option<i32>,
 }
@@ -133,6 +140,9 @@ pub enum TaskMutexEmissionRefusal {
     FailurePathShape { site: usize },
     /// An allocated Buffer with no initial value, or one allocated twice.
     InitialValue { buffer: BufferId },
+    /// An explicit write value whose index does not name a `Write` event of
+    /// the normal trace.
+    WriteValue { event: usize },
     /// The requested outcome names no fallible site.
     NoSuchSite { site: usize },
 }
@@ -153,12 +163,24 @@ pub struct TaskMutexPlan {
     pub children: Vec<ChildSegment>,
 }
 
-/// The value a write at `index` of the normal trace stores, identical in both
-/// executions. Based at 1000 so that a small allocation literal (CT46's is 7)
-/// is not also a fill, which would hide a dropped store.
+/// The value a write at `index` of the normal trace stores when no source
+/// value was spelled, identical in both executions. Based at 1000 so that a
+/// small allocation literal (CT46's is 7) is not also a fill, which would hide
+/// a dropped store.
 #[must_use]
 pub const fn fill_value(index: usize) -> i32 {
     1000 + (index % 251) as i32
+}
+
+/// The value a write at `index` of the normal trace stores: the source-spelled
+/// value in [`TaskMutexProgram::writes`] when present, or [`fill_value`].
+#[must_use]
+pub fn write_value(program: &TaskMutexProgram, index: usize) -> i32 {
+    program
+        .writes
+        .get(&index)
+        .copied()
+        .unwrap_or_else(|| fill_value(index))
 }
 
 /// A child's own event: a critical section's or a reach.
@@ -284,6 +306,17 @@ pub fn plan(program: &TaskMutexProgram) -> Result<TaskMutexPlan, TaskMutexEmissi
             _ => {}
         }
     }
+    for &event in program.writes.keys() {
+        if !matches!(
+            normal.get(event),
+            Some(ComposedEvent::Access {
+                access: BufferAccess::Write,
+                ..
+            })
+        ) {
+            return Err(TaskMutexEmissionRefusal::WriteValue { event });
+        }
+    }
     Ok(TaskMutexPlan { sites, children })
 }
 
@@ -333,8 +366,9 @@ pub(crate) fn observed_line(
             access: BufferAccess::Write,
             ..
         } => {
-            payloads.insert(*buffer, fill_value(index));
-            format!("write {task} {buffer} {}", fill_value(index))
+            let value = write_value(program, index);
+            payloads.insert(*buffer, value);
+            format!("write {task} {buffer} {value}")
         }
         ComposedEvent::Complete { child } => format!("result {child} unit"),
         ComposedEvent::Join { parent, child } => format!("join {parent} {child}"),
@@ -488,6 +522,7 @@ fn holding(trace: &[ComposedEvent], index: usize, wanted: GuardId) -> Option<Mut
 /// adjacency is what ties a logged acquisition to a real one.
 fn render(
     source: &mut String,
+    program: &TaskMutexProgram,
     trace: &[ComposedEvent],
     index: usize,
     indent: &str,
@@ -541,8 +576,8 @@ fn render(
             access: BufferAccess::Write,
             ..
         } => format!(
-            "*b{buffer} = INT32_C({});\n{indent}{}",
-            fill_value(index),
+            "*b{buffer} = {};\n{indent}{}",
+            c_i32_constant(write_value(program, index)),
             log(
                 "RESOURCE_WRITE",
                 "TRACE",
@@ -644,7 +679,7 @@ fn emit_ordered(
         };
         let mut body = String::new();
         for index in spawn + 1..*complete {
-            render(&mut body, normal, index, "    ", order)?;
+            render(&mut body, program, normal, index, "    ", order)?;
         }
         write!(
             file_scope,
@@ -675,7 +710,7 @@ fn emit_ordered(
             .ok_or(TaskMutexEmissionRefusal::OutsideShape { event: at })?;
         let failure = &program.failures[site].events;
         for index in at..failure.len() {
-            render(main, failure, index, "        ", order)?;
+            render(main, program, failure, index, "        ", order)?;
         }
         let code = if error == "AllocError" { 1 } else { 2 };
         finish(
@@ -744,7 +779,7 @@ fn emit_ordered(
                     .ok_or(TaskMutexEmissionRefusal::OutsideShape { event: index })?;
                 index = segment.complete;
             }
-            _ => render(&mut main, normal, index, "    ", order)?,
+            _ => render(&mut main, program, normal, index, "    ", order)?,
         }
         index += 1;
     }

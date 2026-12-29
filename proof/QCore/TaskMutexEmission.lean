@@ -284,4 +284,87 @@ theorem ct46EveryExecutionIsKernelAdmitted (fails : Nat → Bool) :
     (fun i e h f => (at_ i e h f).1) ct46TaskBufferKernelAdmits
     (fun i e h f => (at_ i e h f).2)
 
+/-! ### 4. Source-spelled write values (card TASK-MUTEX-CONCURRENT-EMISSION-REACH)
+
+A source `write` may name an explicit `i32` literal (`write NAME [with GUARD] = INT;`),
+carried by event index in `TaskMutexProgram::writes` to both the serial and concurrent
+C11 programs and to `interpret_task_mutex`. Because a failure edge equals `normal.take site`
+followed only by release events (none of which is a write), every write event on any
+failure edge occurs at the exact same index as in `normal`, so indexing `writes` by the
+normal trace's event index is exact for every path. -/
+
+/-- Whether an event is a Buffer write (`ComposedEvent::Access { Write }`). -/
+def isWrite : CEvent → Bool
+  | .access _ _ .write _ => true
+  | _ => false
+
+/-- `plan`'s write-value gate: every entry `(i, _)` names a write event of `normal`. -/
+def writesOk (normal : List CEvent) (writes : List (Nat × Int)) : Bool :=
+  writes.all (fun p => match normal[p.1]? with | some e => isWrite e | none => false)
+
+/-- `fill_value`: the positional fill when no explicit value was spelled. -/
+def fillValue (index : Nat) : Int :=
+  1000 + Int.ofNat (index % 251)
+
+/-- `write_value`: the explicit value when present, or `fillValue`. -/
+def writeValue (writes : List (Nat × Int)) (index : Nat) : Int :=
+  match writes.find? (fun p => p.1 == index) with
+  | some (_, v) => v
+  | none => fillValue index
+
+/-- No release event is a write. -/
+theorem releaseEventNotWrite (e : CEvent) (h : releaseEvent e = true) :
+    isWrite e = false := by
+  cases e <;> simp [releaseEvent, isWrite] at h ⊢
+
+/-- **Every write on a failure edge sits inside the normal prefix at the same index**,
+so `writeValue writes j` resolves to the exact same value on the failure trace as on
+`normal`. -/
+theorem failureWriteMatchesNormal {normal failure : List CEvent} {site j : Nat} {e : CEvent}
+    (edge : edgeOk normal site failure = true)
+    (at_ : failure[j]? = some e)
+    (hw : isWrite e = true) :
+    j < site ∧ normal[j]? = some e := by
+  simp only [edgeOk, Bool.and_eq_true, decide_eq_true_eq] at edge
+  by_cases hlt : j < site
+  · refine ⟨hlt, ?_⟩
+    have htake : (failure.take site)[j]? = failure[j]? := by rw [List.getElem?_take]; simp [hlt]
+    have hntake : (normal.take site)[j]? = normal[j]? := by rw [List.getElem?_take]; simp [hlt]
+    rw [← hntake, ← edge.1, htake, at_]
+  · have hsum : site + (j - site) = j := by omega
+    have hdrop : (failure.drop site)[j - site]? = some e := by
+      rw [List.getElem?_drop, hsum]
+      exact at_
+    have hmem : e ∈ failure.drop site := List.mem_of_getElem? hdrop
+    have hall := List.all_eq_true.mp edge.2 e hmem
+    simp only [Bool.and_eq_true] at hall
+    have hnw := releaseEventNotWrite e hall.1
+    rw [hnw] at hw
+    cases hw
+
+/-- When `(i, v)` is at the head of `writes`, `writeValue` returns `v`. -/
+theorem writeValueUsesExplicit (i : Nat) (v : Int) (rest : List (Nat × Int)) :
+    writeValue ((i, v) :: rest) i = v := by
+  simp [writeValue]
+
+/-- When `i` is absent from `writes`, `writeValue` falls back to `fillValue i`. -/
+theorem writeValueFallsBackToFill (writes : List (Nat × Int)) (i : Nat)
+    (h : ∀ p ∈ writes, p.1 ≠ i) :
+    writeValue writes i = fillValue i := by
+  induction writes with
+  | nil => rfl
+  | cons p rest ih =>
+    have hne : (p.1 == i) = false := beq_eq_false_iff_ne.mpr (h p List.mem_cons_self)
+    simpa [writeValue, hne] using ih (fun q hq => h q (List.mem_cons_of_mem _ hq))
+
+/-- `writesOk` refuses an entry naming a non-write event or an out-of-bounds index. -/
+theorem writesOkRefusesNonWrite (normal : List CEvent) (i : Nat) (v : Int)
+    (h : match normal[i]? with | some e => isWrite e = false | none => True) :
+    writesOk normal [(i, v)] = false := by
+  cases hget : normal[i]? with
+  | none => simp [writesOk, hget]
+  | some e =>
+    rw [hget] at h
+    simp [writesOk, hget, h]
+
 end QCore.TaskMutexEmission

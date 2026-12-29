@@ -33,12 +33,12 @@
 //!              | "let" H "=" "spawn" S W "(" share ("," share)* ")" "?" ";"  -- fallible: SpawnError
 //!              | "join" "move" H ["?"] ";"                              -- Join
 //!              | "with" "lock" M "as" G "{" inner* "}"                  -- Lock … Unlock
-//!              | ("read" | "write") B ";"                               -- an unguarded reach
+//!              | ("read" B | "write" B ["=" INT]) ";"                    -- an unguarded reach
 //!              | "drop" B ";"                                           -- Unprotect* then Drop
 //! share      ::= "share" B "under" M
 //! worker     ::= "fn" W "(" P ":" "shared<Buffer>" ("," …)* ")" "->" "unit" "{" wstmt* ["return" ";"] "}"
-//! wstmt      ::= "with" "lock" P "as" G "{" inner* "}" | ("read" | "write") P ";"
-//! inner      ::= "open" G ";" | "close" G ["unchanged"] ";" | ("read" | "write") NAME "with" G ";"
+//! wstmt      ::= "with" "lock" P "as" G "{" inner* "}" | ("read" P | "write" P ["=" INT]) ";"
+//! inner      ::= "open" G ";" | "close" G ["unchanged"] ";" | ("read" NAME "with" G | "write" NAME "with" G ["=" INT]) ";"
 //! ```
 //!
 //! # What decides what
@@ -177,6 +177,9 @@ pub struct TaskMutexPath {
     pub events: Vec<ComposedEvent>,
     /// Source span of the event at the same index.
     pub spans: Vec<Span>,
+    /// Explicit source-spelled `i32` values for `Access { Write }` events,
+    /// keyed by event index in `events`.
+    pub writes: BTreeMap<usize, i32>,
 }
 
 /// The whole lowering of one entry: every path, both schedules.
@@ -226,6 +229,8 @@ pub enum TaskMutexModuleRecheckError {
     },
     /// The published coverage is not what the paths have.
     Coverage,
+    /// An explicit write value names an index that is not a `Write` event.
+    WriteValue { path: usize, event: usize },
 }
 
 /// The paths a lowering with these fallible sites has, in order. Lean twin:
@@ -253,6 +258,17 @@ impl CheckedTaskMutexModule {
         for (index, (path, certificate)) in paths.iter().zip(&self.certificates).enumerate() {
             recheck_task_mutex_share_certificate(&path.events, certificate)
                 .map_err(|error| TaskMutexModuleRecheckError::Path { index, error })?;
+            for &event in path.writes.keys() {
+                if !matches!(
+                    path.events.get(event),
+                    Some(ComposedEvent::Access {
+                        access: BufferAccess::Write,
+                        ..
+                    })
+                ) {
+                    return Err(TaskMutexModuleRecheckError::WriteValue { path: index, event });
+                }
+            }
         }
         if let Some(coverage) = &self.concurrent {
             let recomputed = self
@@ -282,14 +298,15 @@ impl CheckedTaskMutexModule {
                 events: path.events.clone(),
                 certificate: certificate.clone(),
             };
-        let normal = rendered
+        let (normal_path, normal_cert) = rendered
             .next()
-            .filter(|(path, _)| path.exit == PathExit::Normal)
-            .map(trace)?;
+            .filter(|(path, _)| path.exit == PathExit::Normal)?;
+        let normal = trace((normal_path, normal_cert));
         Some(TaskMutexProgram {
             normal,
             failures: rendered.map(trace).collect(),
             initial: self.lowered.initial.clone(),
+            writes: normal_path.writes.clone(),
             result: self.lowered.result,
         })
     }
@@ -351,7 +368,7 @@ fn compact(text: &str) -> String {
 /// CFG; the rest are events.
 #[derive(Clone, Debug)]
 enum Step {
-    Event(ComposedEvent, Span),
+    Event(ComposedEvent, Option<i32>, Span),
     Alloc {
         buffer: BufferId,
         span: Span,
@@ -360,7 +377,7 @@ enum Step {
         scope: ComposedScope,
         child: ComposedTask,
         shares: Vec<MutexShare>,
-        body: Vec<(ComposedEvent, Span)>,
+        body: Vec<(ComposedEvent, Option<i32>, Span)>,
         span: Span,
     },
     Join {
@@ -418,7 +435,11 @@ struct EntryEffects {
 
 impl Lowering {
     fn event(&mut self, event: ComposedEvent, span: Span) {
-        self.steps.push(Step::Event(event, span));
+        self.steps.push(Step::Event(event, None, span));
+    }
+
+    fn event_with_value(&mut self, event: ComposedEvent, value: Option<i32>, span: Span) {
+        self.steps.push(Step::Event(event, value, span));
     }
 
     fn mint_guard(&mut self) -> u32 {
@@ -690,6 +711,31 @@ fn i32_literal(token: Option<&Token>, span: Span) -> Result<i32, SourceDiagnosti
     .ok_or_else(|| failure(span, "a literal on this route is a decimal `i32`"))
 }
 
+/// A signed decimal `i32` literal (`[ "-" ], NAT`), range-checked with no
+/// wrapping.
+fn signed_i32_literal(tokens: &[Token], span: Span) -> Result<i32, SourceDiagnostic> {
+    match tokens {
+        [
+            Token {
+                kind: TokenKind::Integer(text),
+                ..
+            },
+        ] => text.parse().ok(),
+        [
+            Token {
+                kind: TokenKind::Symbol(Symbol::Minus),
+                ..
+            },
+            Token {
+                kind: TokenKind::Integer(text),
+                ..
+            },
+        ] => format!("-{text}").parse().ok(),
+        _ => None,
+    }
+    .ok_or_else(|| failure(span, "a literal on this route is a decimal `i32`"))
+}
+
 /// A function of this grammar starts `fn NAME (`, so it has no generic
 /// parameters, and carries no contract, attribute or alias; its name is not
 /// one the owned-buffer profile reserves.
@@ -933,10 +979,10 @@ fn lower_parent_statement(
             Ok(())
         }
         StatementKind::Expression => {
-            let event = lower_inner(&tokens, span, ROOT, section, |name, span| {
+            let (event, value) = lower_inner(&tokens, span, ROOT, section, |name, span| {
                 state.buffer(name, span)
             })?;
-            state.event(event, span);
+            state.event_with_value(event, value, span);
             Ok(())
         }
         _ => Err(failure(
@@ -946,15 +992,16 @@ fn lower_parent_statement(
     }
 }
 
-/// `open G;`, `close G [unchanged];`, `read B [with G];`, `write B [with G];`
-/// — shared by the creator and its workers. `resolve` names the Buffer.
+/// `open G;`, `close G [unchanged];`, `read B [with G];`,
+/// `write B [with G] [= INT];` — shared by the creator and its workers.
+/// `resolve` names the Buffer.
 fn lower_inner(
     tokens: &[Token],
     span: Span,
     task: ComposedTask,
     section: Option<Section<'_>>,
     resolve: impl FnOnce(Option<&str>, Span) -> Result<BufferId, SourceDiagnostic>,
-) -> Result<ComposedEvent, SourceDiagnostic> {
+) -> Result<(ComposedEvent, Option<i32>), SourceDiagnostic> {
     let names_guard =
         |index: usize| section.is_some_and(|section| name(tokens.get(index)) == Some(section.name));
     let in_section = || {
@@ -970,10 +1017,13 @@ fn lower_inner(
         if tokens.len() != 3 || !names_guard(1) || !symbol(tokens.get(2), Symbol::Semicolon) {
             return Err(failure(span, "this statement is exactly `open GUARD;`"));
         }
-        return Ok(ComposedEvent::OpenInvariant {
-            task,
-            guard: section.guard,
-        });
+        return Ok((
+            ComposedEvent::OpenInvariant {
+                task,
+                guard: section.guard,
+            },
+            None,
+        ));
     }
     if word(tokens.first(), "close") {
         let section = in_section()?;
@@ -994,11 +1044,14 @@ fn lower_inner(
                 "this statement is exactly `close GUARD;` or `close GUARD unchanged;`",
             ));
         };
-        return Ok(ComposedEvent::CloseInvariant {
-            task,
-            guard: section.guard,
-            witness,
-        });
+        return Ok((
+            ComposedEvent::CloseInvariant {
+                task,
+                guard: section.guard,
+                witness,
+            },
+            None,
+        ));
     }
     let access = if word(tokens.first(), "read") {
         BufferAccess::Read
@@ -1010,8 +1063,15 @@ fn lower_inner(
             "statement is outside the task-mutex lowering's grammar",
         ));
     };
-    let guard = match tokens.len() {
-        5 if word(tokens.get(2), "with") && symbol(tokens.get(4), Symbol::Semicolon) => {
+    let bad_reach = || {
+        failure(
+            span,
+            "a reach is `read NAME;`, `write NAME [= INT];`, `read NAME with GUARD;` or \
+             `write NAME with GUARD [= INT];`",
+        )
+    };
+    let (guard, value) = if symbol(tokens.last(), Symbol::Semicolon) {
+        if word(tokens.get(2), "with") {
             let section = in_section()?;
             if !names_guard(3) {
                 return Err(failure(
@@ -1019,24 +1079,41 @@ fn lower_inner(
                     "a guarded reach names this critical section's own guard",
                 ));
             }
-            Some(section.guard)
+            if tokens.len() == 5 {
+                (Some(section.guard), None)
+            } else if access == BufferAccess::Write
+                && tokens.len() >= 7
+                && symbol(tokens.get(4), Symbol::Equal)
+            {
+                let value = signed_i32_literal(&tokens[5..tokens.len() - 1], span)?;
+                (Some(section.guard), Some(value))
+            } else {
+                return Err(bad_reach());
+            }
+        } else if tokens.len() == 3 {
+            (None, None)
+        } else if access == BufferAccess::Write
+            && tokens.len() >= 5
+            && symbol(tokens.get(2), Symbol::Equal)
+        {
+            let value = signed_i32_literal(&tokens[3..tokens.len() - 1], span)?;
+            (None, Some(value))
+        } else {
+            return Err(bad_reach());
         }
-        3 if symbol(tokens.get(2), Symbol::Semicolon) => None,
-        _ => {
-            return Err(failure(
-                span,
-                "a reach is exactly `read NAME;`, `write NAME;`, `read NAME with GUARD;` or \
-                 `write NAME with GUARD;`",
-            ));
-        }
+    } else {
+        return Err(bad_reach());
     };
     let buffer = resolve(name(tokens.get(1)), span)?;
-    Ok(ComposedEvent::Access {
-        task,
-        buffer,
-        access,
-        guard,
-    })
+    Ok((
+        ComposedEvent::Access {
+            task,
+            buffer,
+            access,
+            guard,
+        },
+        value,
+    ))
 }
 
 /// `let B = qcore_buffer_new(INT)?;`
@@ -1328,7 +1405,7 @@ fn lower_worker(
     child: ComposedTask,
     bound: &BTreeMap<String, (BufferId, MutexId)>,
     state: &mut Lowering,
-) -> Result<Vec<(ComposedEvent, Span)>, SourceDiagnostic> {
+) -> Result<Vec<(ComposedEvent, Option<i32>, Span)>, SourceDiagnostic> {
     let body = declaration
         .value
         .body
@@ -1396,6 +1473,7 @@ fn lower_worker(
                         mutex,
                         guard: guard_id,
                     },
+                    None,
                     span,
                 ));
                 let section = Section {
@@ -1412,10 +1490,11 @@ fn lower_worker(
                              only",
                         ));
                     }
-                    let event = lower_inner(&tokens, inner.span, child, Some(section), |n, s| {
-                        share_of(n, s).map(|(buffer, _)| buffer)
-                    })?;
-                    events.push((event, inner.span));
+                    let (event, value) =
+                        lower_inner(&tokens, inner.span, child, Some(section), |n, s| {
+                            share_of(n, s).map(|(buffer, _)| buffer)
+                        })?;
+                    events.push((event, value, inner.span));
                 }
                 let exit = Span {
                     start: body.span.end.saturating_sub(1),
@@ -1426,14 +1505,15 @@ fn lower_worker(
                         task: child,
                         guard: guard_id,
                     },
+                    None,
                     exit,
                 ));
             }
             StatementKind::Expression => {
-                let event = lower_inner(&tokens, span, child, None, |n, s| {
+                let (event, value) = lower_inner(&tokens, span, child, None, |n, s| {
                     share_of(n, s).map(|(buffer, _)| buffer)
                 })?;
-                events.push((event, span));
+                events.push((event, value, span));
             }
             _ => {
                 return Err(failure(
@@ -1447,7 +1527,7 @@ fn lower_worker(
         start: body.span.end.saturating_sub(1),
         end: body.span.end,
     };
-    events.push((ComposedEvent::Complete { child }, end));
+    events.push((ComposedEvent::Complete { child }, None, end));
     Ok(events)
 }
 
@@ -1461,14 +1541,19 @@ fn lower_worker(
 fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMutexPath {
     let mut events = Vec::new();
     let mut spans = Vec::new();
-    let mut push = |events: &mut Vec<ComposedEvent>, event: ComposedEvent, span: Span| {
-        events.push(event);
-        spans.push(span);
-    };
+    let mut writes = BTreeMap::new();
+    let mut push =
+        |events: &mut Vec<ComposedEvent>, event: ComposedEvent, value: Option<i32>, span: Span| {
+            if let Some(value) = value {
+                writes.insert(events.len(), value);
+            }
+            events.push(event);
+            spans.push(span);
+        };
     // The frame, tracked as the path runs, for the failure edge's release.
     let mut buffers: Vec<BufferId> = Vec::new();
     let mut generations: Vec<(MutexId, BufferId)> = Vec::new();
-    let mut outstanding: Vec<(ComposedTask, &[(ComposedEvent, Span)])> = Vec::new();
+    let mut outstanding: Vec<OutstandingChild<'_>> = Vec::new();
     let mut scopes: Vec<ComposedScope> = Vec::new();
     for step in steps {
         match step {
@@ -1488,6 +1573,7 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
                     schedule,
                     events,
                     spans,
+                    writes,
                 };
             }
             Step::Spawn { span, .. } if exit == PathExit::SpawnFailed(*span) => {
@@ -1506,12 +1592,14 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
                     schedule,
                     events,
                     spans,
+                    writes,
                 };
             }
             Step::Alloc { buffer, span } => {
                 push(
                     &mut events,
                     ComposedEvent::Acquire { buffer: *buffer },
+                    None,
                     *span,
                 );
                 buffers.push(*buffer);
@@ -1531,11 +1619,12 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
                         child: *child,
                         shares: shares.clone(),
                     },
+                    None,
                     *span,
                 );
                 if schedule == ChildSchedule::AfterSpawn {
-                    for (event, span) in body {
-                        push(&mut events, event.clone(), *span);
+                    for (event, value, span) in body {
+                        push(&mut events, event.clone(), *value, *span);
                     }
                 }
                 outstanding.push((*child, body.as_slice()));
@@ -1544,8 +1633,8 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
                 if let Some(position) = outstanding.iter().position(|(id, _)| id == child) {
                     let (_, body) = outstanding.remove(position);
                     if schedule == ChildSchedule::BeforeJoin {
-                        for (event, span) in body {
-                            push(&mut events, event.clone(), *span);
+                        for (event, value, span) in body {
+                            push(&mut events, event.clone(), *value, *span);
                         }
                     }
                 }
@@ -1555,10 +1644,11 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
                         parent: ROOT,
                         child: *child,
                     },
+                    None,
                     *span,
                 );
             }
-            Step::Event(event, span) => {
+            Step::Event(event, value, span) => {
                 match event {
                     ComposedEvent::Protect { mutex, buffer, .. } => {
                         generations.push((*mutex, *buffer));
@@ -1571,7 +1661,7 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
                     ComposedEvent::ExitScope { scope, .. } => scopes.retain(|open| open != scope),
                     _ => {}
                 }
-                push(&mut events, event.clone(), *span);
+                push(&mut events, event.clone(), *value, *span);
             }
         }
     }
@@ -1580,25 +1670,28 @@ fn emit_path(steps: &[Step], exit: PathExit, schedule: ChildSchedule) -> TaskMut
         schedule,
         events,
         spans,
+        writes,
     }
 }
 
 /// The failure edge's release of the frame, at the failing site's span.
+type OutstandingChild<'a> = (ComposedTask, &'a [(ComposedEvent, Option<i32>, Span)]);
+
 #[allow(clippy::too_many_arguments)]
 fn release(
     events: &mut Vec<ComposedEvent>,
-    push: &mut impl FnMut(&mut Vec<ComposedEvent>, ComposedEvent, Span),
+    push: &mut impl FnMut(&mut Vec<ComposedEvent>, ComposedEvent, Option<i32>, Span),
     span: Span,
     schedule: ChildSchedule,
-    outstanding: Vec<(ComposedTask, &[(ComposedEvent, Span)])>,
+    outstanding: Vec<OutstandingChild<'_>>,
     generations: Vec<(MutexId, BufferId)>,
     buffers: Vec<BufferId>,
     scopes: Vec<ComposedScope>,
 ) {
     for (child, body) in outstanding {
         if schedule == ChildSchedule::BeforeJoin {
-            for (event, at) in body {
-                push(events, event.clone(), *at);
+            for (event, value, at) in body {
+                push(events, event.clone(), *value, *at);
             }
         }
         push(
@@ -1607,16 +1700,32 @@ fn release(
                 parent: ROOT,
                 child,
             },
+            None,
             span,
         );
     }
     for (mutex, _) in generations.into_iter().rev() {
-        push(events, ComposedEvent::Unprotect { task: ROOT, mutex }, span);
+        push(
+            events,
+            ComposedEvent::Unprotect { task: ROOT, mutex },
+            None,
+            span,
+        );
     }
     for buffer in buffers.into_iter().rev() {
-        push(events, ComposedEvent::Drop { task: ROOT, buffer }, span);
+        push(
+            events,
+            ComposedEvent::Drop { task: ROOT, buffer },
+            None,
+            span,
+        );
     }
     for scope in scopes.into_iter().rev() {
-        push(events, ComposedEvent::ExitScope { task: ROOT, scope }, span);
+        push(
+            events,
+            ComposedEvent::ExitScope { task: ROOT, scope },
+            None,
+            span,
+        );
     }
 }

@@ -3286,7 +3286,10 @@ impl<'a> SourceParser<'a> {
             }
         } else if let Some(bindings) = self.event_statement_bindings(start) {
             StatementKind::Event { bindings }
-        } else if let Some(equal) = self.top_level_symbol(start, semicolon, Symbol::Equal) {
+        } else if !self.word(start, "write")
+            && !self.word(start, "read")
+            && let Some(equal) = self.top_level_symbol(start, semicolon, Symbol::Equal)
+        {
             StatementKind::Assignment {
                 place: self.root_name(start, equal),
             }

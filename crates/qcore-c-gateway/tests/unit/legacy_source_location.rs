@@ -1379,7 +1379,10 @@ int probe_line_len[__builtin_LINE()];
 ";
     let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", source);
     let unit = fixture.declared("src/unit.c", source);
-    assert_eq!(spelled_type(&preprocessed, &unit, "probe_line_len"), "int[43]");
+    assert_eq!(
+        spelled_type(&preprocessed, &unit, "probe_line_len"),
+        "int[43]"
+    );
 }
 
 #[test]
