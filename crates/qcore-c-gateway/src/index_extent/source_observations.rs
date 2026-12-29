@@ -138,6 +138,7 @@ pub(crate) fn collect(
                         goto_targets: BTreeMap::new(),
                         break_exit: None,
                         continue_exit: None,
+                        switch_context: None,
                     };
                     let decl = index.functions.get(name);
                     let Some(body) =
@@ -2199,6 +2200,18 @@ struct Review<'a> {
     /// of the `continue` statements of the innermost enclosing loop; they
     /// reach a `for`'s increment and a `while`'s or `do`'s condition.
     continue_exit: Option<State>,
+    /// Card SOURCE-REVIEW-NESTED-CASE-INITIALIZATION: entry state of the
+    /// innermost enclosing `SwitchStmt`, joined at any `case` or `default`
+    /// label belonging to that `switch` (at any nesting depth, without
+    /// crossing into an inner `SwitchStmt`).
+    switch_context: Option<SwitchContext>,
+}
+
+/// Entry state of the innermost enclosing `SwitchStmt`.
+struct SwitchContext {
+    incoming: State,
+    const_locals: BTreeMap<String, i128>,
+    has_default: bool,
 }
 
 /// The `break` and `continue` states of the enclosing loop, saved while an
@@ -2532,6 +2545,11 @@ impl Review<'_> {
                 state.join(incoming);
             }
             if state.returned {
+                if self.switch_context.is_some() && contains_switch_label(node) {
+                    for child in children {
+                        self.walk(child, state);
+                    }
+                }
                 return;
             }
             // A label may be reached from another path or backward jump, and
@@ -2549,15 +2567,32 @@ impl Review<'_> {
             }
             return;
         }
-        if state.returned {
-            return;
-        }
         if matches!(node_kind, "CaseStmt" | "DefaultStmt") {
-            // A label below the switch body's own statements: control enters
-            // here from the switch, not only from the statement before.
+            // Card SOURCE-REVIEW-NESTED-CASE-INITIALIZATION: a label nested
+            // below the switch body's own statements is entered from the
+            // innermost enclosing switch, not only from the statement before.
+            if let Some(ctx) = self.switch_context.as_mut() {
+                if node_kind == "DefaultStmt" {
+                    ctx.has_default = true;
+                }
+                state.join(ctx.incoming.clone());
+            }
+            if state.returned {
+                return;
+            }
             self.const_locals.clear();
             self.range_event(Event::Entry, state);
             self.buffer_event(Event::Entry, state);
+            if let Some(sub) = children.last() {
+                self.walk(sub, state);
+            }
+            return;
+        }
+        if state.returned {
+            if self.switch_context.is_some() && contains_switch_label(node) {
+                self.walk_returned_for_switch_labels(node, state);
+            }
+            return;
         }
         match (node_kind, children) {
             ("UnaryExprOrTypeTraitExpr" | "OffsetOfExpr", _) => {}
@@ -3007,7 +3042,10 @@ impl Review<'_> {
                 // `(s != K) ==> initialized(v)` for witnesses `s` with exact
                 // pre-loop value `K` that are written inside the `while` loop
                 // (e.g. `int last_plugin = -1; while (...) { switch (opt) { ... } }`).
-                if !state.missing.is_empty() && !contains_goto_or_label(body) {
+                if !state.missing.is_empty()
+                    && !contains_goto_or_label(body)
+                    && !contains_switch_label(body)
+                {
                     let mut candidates: BTreeSet<(String, i64, String)> = BTreeSet::new();
                     for (s_id, r) in &pre_refs {
                         if self.witnesses.contains(s_id)
@@ -3212,7 +3250,10 @@ impl Review<'_> {
                 // `(s != K) ==> initialized(v)` for witnesses `s` with exact
                 // pre-loop value `K` that are written inside the loop (e.g.
                 // `ret = -1; for (...) { if (...) ret = decode(..., &out); if (ret == -1) continue; use(out); }`).
-                if !state.missing.is_empty() && !contains_goto_or_label(body) {
+                if !state.missing.is_empty()
+                    && !contains_goto_or_label(body)
+                    && !contains_switch_label(body)
+                {
                     let mut candidates: BTreeSet<(String, i64, String)> = BTreeSet::new();
                     for (s_id, r) in &after_init_pre_drop.refinements {
                         if self.witnesses.contains(s_id)
@@ -3373,31 +3414,32 @@ impl Review<'_> {
             }
             ("SwitchStmt", [condition, body]) => {
                 self.walk(condition, state);
+                let incoming = state.clone();
+                let consts = self.const_locals.clone();
+                let saved_switch = self.switch_context.replace(SwitchContext {
+                    incoming: incoming.clone(),
+                    const_locals: consts,
+                    has_default: false,
+                });
+                let saved_break = self.break_exit.take();
                 if kind(body) != "CompoundStmt" {
-                    let incoming = state.clone();
-                    let saved_break = self.break_exit.take();
                     self.walk(body, state);
+                    let _ = std::mem::replace(&mut self.switch_context, saved_switch);
                     let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
                     state.join(incoming);
                     if let Some(exit) = break_exit {
                         state.join(exit);
                     }
                 } else {
-                    let incoming = state.clone();
-                    let saved_break = self.break_exit.take();
                     let mut branch = State {
                         returned: true,
                         ..State::default()
                     };
-                    let mut has_default = false;
-                    let consts = self.const_locals.clone();
                     for stmt in crate::typed_c_ast::children(body) {
-                        if matches!(kind(stmt), "CaseStmt" | "DefaultStmt") {
-                            // Entered past any initializer of the body.
-                            self.const_locals.clone_from(&consts);
-                        }
-                        self.walk_switch_stmt(stmt, &incoming, &mut branch, &mut has_default);
+                        self.walk_switch_stmt(stmt, &mut branch);
                     }
+                    let has_default = std::mem::replace(&mut self.switch_context, saved_switch)
+                        .is_some_and(|ctx| ctx.has_default);
                     let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
                     let mut out = State {
                         returned: true,
@@ -3438,10 +3480,17 @@ impl Review<'_> {
             ("SwitchStmt", _) => {
                 // A `continue` in a `switch` targets the enclosing loop.
                 let incoming = state.clone();
+                let consts = self.const_locals.clone();
+                let saved_switch = self.switch_context.replace(SwitchContext {
+                    incoming: incoming.clone(),
+                    const_locals: consts,
+                    has_default: false,
+                });
                 let saved_break = self.break_exit.take();
                 for child in children {
                     self.walk(child, state);
                 }
+                let _ = std::mem::replace(&mut self.switch_context, saved_switch);
                 let break_exit = std::mem::replace(&mut self.break_exit, saved_break);
                 state.join(incoming);
                 if let Some(exit) = break_exit {
@@ -3703,29 +3752,180 @@ impl Review<'_> {
         }
     }
 
-    fn walk_switch_stmt(
-        &mut self,
-        node: &Value,
-        incoming: &State,
-        branch: &mut State,
-        has_default: &mut bool,
-    ) {
+    fn walk_switch_stmt(&mut self, node: &Value, branch: &mut State) {
         match kind(node) {
             "CaseStmt" => {
-                branch.join(incoming.clone());
+                if let Some(ctx) = self.switch_context.as_ref() {
+                    // Entered past any initializer of the body.
+                    self.const_locals.clone_from(&ctx.const_locals);
+                    branch.join(ctx.incoming.clone());
+                }
                 // Clang nests the labelled statement as the last child of CaseStmt.
                 if let Some(sub) = crate::typed_c_ast::children(node).last() {
-                    self.walk_switch_stmt(sub, incoming, branch, has_default);
+                    self.walk_switch_stmt(sub, branch);
                 }
             }
             "DefaultStmt" => {
-                *has_default = true;
-                branch.join(incoming.clone());
+                if let Some(ctx) = self.switch_context.as_mut() {
+                    ctx.has_default = true;
+                    self.const_locals.clone_from(&ctx.const_locals);
+                    branch.join(ctx.incoming.clone());
+                }
                 if let Some(sub) = crate::typed_c_ast::children(node).last() {
-                    self.walk_switch_stmt(sub, incoming, branch, has_default);
+                    self.walk_switch_stmt(sub, branch);
                 }
             }
             _ => self.walk(node, branch),
+        }
+    }
+
+    /// Card SOURCE-REVIEW-NESTED-CASE-INITIALIZATION: descend through a
+    /// compound/branch/loop statement that is unreachable on fall-through
+    /// (`state.returned == true`) when it contains a `case` or `default` label
+    /// belonging to the enclosing `switch`, without evaluating skipped guards
+    /// or loop initializers.
+    fn walk_returned_for_switch_labels(&mut self, node: &Value, state: &mut State) {
+        let children = crate::typed_c_ast::children(node);
+        match (kind(node), children) {
+            ("IfStmt", [_, yes, rest @ ..]) => {
+                let mut other = state.clone();
+                self.walk(yes, state);
+                if let [no] = rest {
+                    self.walk(no, &mut other);
+                }
+                state.join(other);
+            }
+            ("WhileStmt", [condition, body]) => {
+                let always_true = is_const_nonzero_condition(condition);
+                let saved = self.enter_loop();
+                self.walk(body, state);
+                let mut break_exit = self.leave_loop(LoopKind::While, saved, state);
+                if !state.returned {
+                    self.drop_loop_written_statuses(children, state);
+                    self.loop_events(children, state);
+                    self.walk(condition, state);
+                    let mut pass2 = state.clone();
+                    self.on_edge(condition, true, &mut pass2);
+                    let saved2 = self.enter_loop();
+                    self.walk(body, &mut pass2);
+                    let break_exit2 = self.leave_loop(LoopKind::While, saved2, &mut pass2);
+                    if let Some(exit2) = break_exit2 {
+                        if let Some(exit1) = &mut break_exit {
+                            exit1.join(exit2);
+                        } else {
+                            break_exit = Some(exit2);
+                        }
+                    }
+                    if !pass2.returned {
+                        state.join(pass2);
+                    }
+                }
+                if always_true {
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    if !state.returned {
+                        self.on_edge(condition, false, state);
+                    }
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
+                }
+            }
+            ("DoStmt", [body, condition]) => {
+                let always_true = is_const_nonzero_condition(condition);
+                let saved = self.enter_loop();
+                self.walk(body, state);
+                let mut break_exit = self.leave_loop(LoopKind::Do, saved, state);
+                if !state.returned {
+                    self.drop_loop_written_statuses(children, state);
+                    self.loop_events(children, state);
+                    self.walk(condition, state);
+                    let mut pass2 = state.clone();
+                    self.on_edge(condition, true, &mut pass2);
+                    let saved2 = self.enter_loop();
+                    self.walk(body, &mut pass2);
+                    let break_exit2 = self.leave_loop(LoopKind::Do, saved2, &mut pass2);
+                    if let Some(exit2) = break_exit2 {
+                        if let Some(exit1) = &mut break_exit {
+                            exit1.join(exit2);
+                        } else {
+                            break_exit = Some(exit2);
+                        }
+                    }
+                    if !pass2.returned {
+                        state.join(pass2);
+                    }
+                }
+                if always_true {
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    if !state.returned {
+                        self.on_edge(condition, false, state);
+                    }
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
+                }
+            }
+            ("ForStmt", [_, condition_variable, condition, increment, body]) => {
+                let always_true =
+                    kind(condition).is_empty() || is_const_nonzero_condition(condition);
+                let saved = self.enter_loop();
+                self.walk(body, state);
+                let mut break_exit = self.leave_loop(LoopKind::For, saved, state);
+                if !state.returned {
+                    self.drop_loop_written_statuses(&children[1..], state);
+                    self.loop_events(&children[1..], state);
+                    self.walk(increment, state);
+                    self.walk(condition_variable, state);
+                    self.walk(condition, state);
+                    let mut pass2 = state.clone();
+                    self.on_edge(condition, true, &mut pass2);
+                    let saved2 = self.enter_loop();
+                    self.walk(body, &mut pass2);
+                    let break_exit2 = self.leave_loop(LoopKind::For, saved2, &mut pass2);
+                    if !pass2.returned {
+                        self.walk(increment, &mut pass2);
+                    }
+                    if let Some(exit2) = break_exit2 {
+                        if let Some(exit1) = &mut break_exit {
+                            exit1.join(exit2);
+                        } else {
+                            break_exit = Some(exit2);
+                        }
+                    }
+                    if !pass2.returned {
+                        state.join(pass2);
+                    }
+                }
+                if always_true {
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    if !state.returned {
+                        self.on_edge(condition, false, state);
+                    }
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
+                }
+            }
+            _ => {
+                for child in children {
+                    self.walk(child, state);
+                }
+            }
         }
     }
 
@@ -5096,7 +5296,10 @@ impl Review<'_> {
         pre_refs: &BTreeMap<String, IndexRefinement>,
         missing: &BTreeMap<String, String>,
     ) -> Option<(usize, String)> {
-        if kind(body) != "CompoundStmt" || contains_goto_or_label(body) {
+        if kind(body) != "CompoundStmt"
+            || contains_goto_or_label(body)
+            || contains_switch_label(body)
+        {
             return None;
         }
         let stmts = crate::typed_c_ast::children(body);
@@ -7673,6 +7876,18 @@ fn contains_goto_or_label(node: &Value) -> bool {
         .any(contains_goto_or_label)
 }
 
+/// Whether `node` contains a `CaseStmt` or `DefaultStmt` belonging to the
+/// enclosing `SwitchStmt` (without crossing into a nested `SwitchStmt`).
+fn contains_switch_label(node: &Value) -> bool {
+    match kind(node) {
+        "CaseStmt" | "DefaultStmt" => true,
+        "SwitchStmt" => false,
+        _ => crate::typed_c_ast::children(node)
+            .iter()
+            .any(contains_switch_label),
+    }
+}
+
 fn contains_return_stmt(node: &Value) -> bool {
     if kind(node) == "ReturnStmt" {
         return true;
@@ -9593,6 +9808,279 @@ void do_while_early_break(int c) {
         assert!(obs.contains_key("switch_uninitialized_arm"), "{obs:?}");
         assert!(!obs.contains_key("do_while_writes"), "{obs:?}");
         assert!(obs.contains_key("do_while_early_break"), "{obs:?}");
+    }
+
+    /// Card SOURCE-REVIEW-NESTED-CASE-INITIALIZATION: `case` and `default`
+    /// labels nested inside `if`, loops, or inner compound statements of a
+    /// `switch` body must join the enclosing `switch`'s entry state, without
+    /// crossing into an inner `switch`.
+    #[test]
+    fn nested_switch_labels_join_enclosing_switch_entry_state() {
+        let source = r#"
+int c(void);
+void sink(void *x);
+void sink_int(int x);
+
+void nested_case_in_if(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        if (c()) {
+    case 1:
+            sink(k);
+        }
+        break;
+    }
+}
+
+void nested_case_in_if_after_break(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        break;
+    if (c()) {
+    case 1:
+        sink(k);
+    }
+    break;
+    }
+}
+
+void nested_case_in_if_zero(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        if (0) {
+    case 1:
+            sink(k);
+        }
+        break;
+    }
+}
+
+void nested_case_in_else(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        if (c()) {
+            ;
+        } else {
+    case 1:
+            sink(k);
+        }
+        break;
+    }
+}
+
+void nested_case_in_compound(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        {
+    case 1:
+            sink(k);
+        }
+        break;
+    }
+}
+
+void nested_case_in_while(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        while (c()) {
+    case 1:
+            sink(k);
+            break;
+        }
+        break;
+    }
+}
+
+void nested_case_in_while_after_break(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        break;
+    while (c()) {
+    case 1:
+        sink(k);
+        break;
+    }
+    }
+}
+
+void nested_case_in_while_duffs_uninit(int n) {
+    void *k;
+    switch (n) {
+    case 0:
+        break;
+    while (c()) {
+        sink(k);
+    case 1:
+        ;
+    }
+    }
+}
+
+void nested_case_in_while_duffs_init(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        break;
+    while (c()) {
+        sink(k);
+    case 1:
+        k = p;
+    }
+    }
+}
+
+void nested_case_in_for(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        for (int i = 0; i < 4; i++) {
+    case 1:
+            sink(k);
+            break;
+        }
+        break;
+    }
+}
+
+void nested_case_in_for_skips_init(int n) {
+    int i;
+    switch (n) {
+    case 0:
+        for (i = 0; i < 4; i++) {
+    case 1:
+            sink_int(i);
+            break;
+        }
+        break;
+    }
+}
+
+void nested_default_in_if_uninit(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        if (c()) {
+    default:
+            sink(k);
+        }
+        break;
+    }
+}
+
+void nested_default_in_if_init(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        break;
+    if (c()) {
+    default:
+        k = p;
+        break;
+    }
+    }
+    sink(k);
+}
+
+void nested_case_initialized_before_use(int n, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        if (c()) {
+    case 1:
+            k = p;
+            sink(k);
+        }
+        break;
+    }
+}
+
+void inner_switch_does_not_inherit_outer_incoming(int n, int m, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        k = p;
+        switch (m) {
+        case 1:
+            sink(k);
+            break;
+        }
+        break;
+    }
+}
+
+void inner_switch_default_does_not_satisfy_outer_switch(int n, int m, void *p) {
+    void *k;
+    switch (n) {
+    case 0:
+        switch (m) {
+        default:
+            k = p;
+            break;
+        }
+        break;
+    }
+    sink(k);
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        let has_uninit = |fn_name: &str| {
+            obs.get(fn_name).is_some_and(|items| {
+                items.iter().any(|o| {
+                    o.kind == ObservationKind::UninitializedCallArgument
+                        && o.status == qcore_schemas::verdict::Verdict::Unknown
+                })
+            })
+        };
+        for must_flag in [
+            "nested_case_in_if",
+            "nested_case_in_if_after_break",
+            "nested_case_in_if_zero",
+            "nested_case_in_else",
+            "nested_case_in_compound",
+            "nested_case_in_while",
+            "nested_case_in_while_after_break",
+            "nested_case_in_while_duffs_uninit",
+            "nested_case_in_for",
+            "nested_case_in_for_skips_init",
+            "nested_default_in_if_uninit",
+            "inner_switch_default_does_not_satisfy_outer_switch",
+        ] {
+            assert!(
+                has_uninit(must_flag),
+                "expected UninitializedCallArgument (Unknown) for {must_flag}, got: {:?}",
+                obs.get(must_flag)
+            );
+        }
+        for must_be_clean in [
+            "nested_case_in_while_duffs_init",
+            "nested_default_in_if_init",
+            "nested_case_initialized_before_use",
+            "inner_switch_does_not_inherit_outer_incoming",
+        ] {
+            assert!(
+                !obs.contains_key(must_be_clean),
+                "expected clean observations for {must_be_clean}, got: {:?}",
+                obs.get(must_be_clean)
+            );
+        }
     }
 
     #[test]
