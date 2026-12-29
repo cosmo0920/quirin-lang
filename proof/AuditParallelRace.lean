@@ -62,3 +62,10 @@ import QCore.ParallelRace
 #print axioms QCore.ParallelRace.global_mutex_init_single_once_safe
 #print axioms QCore.ParallelRace.global_mutex_reinit_not_single_once_unsafe
 #print axioms QCore.ParallelRace.global_mutex_init_in_main_with_once_safe
+#print axioms QCore.ParallelRace.decaying_array_mutating_op_races_with_read
+#print axioms QCore.ParallelRace.decaying_array_unmodeled_call_without_lock_never_safe
+#print axioms QCore.ParallelRace.decaying_array_escape_always_refuses_worker
+#print axioms QCore.ParallelRace.decaying_array_escape_always_refuses_master
+#print axioms QCore.ParallelRace.decaying_array_non_readonly_never_plain_read
+#print axioms QCore.ParallelRace.decaying_array_readonly_preserves_safe
+#print axioms QCore.ParallelRace.unknown_type_mutating_op_never_safe_without_lock

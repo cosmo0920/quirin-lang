@@ -149,6 +149,110 @@ pub const fn conflict_verdict(
     ParallelVerdict::Safe
 }
 
+/// Classification of a struct/union member's declared type after accounting for
+/// any subscript operators (`[i]`) applied to the selection
+/// (`QCore.ParallelRace.MemberDeclClass`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberDeclClass {
+    /// Declared as an array with more dimensions than subscripts applied, so
+    /// in value contexts it decays to a pointer to its first element
+    /// (card PARALLEL-RACE-ARRAY-MEMBER-DECAY).
+    DecayingArray,
+    /// Declared as a non-array (scalar, pointer, struct) or an array fully
+    /// indexed down to its element type.
+    NonArray,
+    /// Member declaration not visible in the audited translation units.
+    UnknownType,
+}
+
+/// Syntactic value-use context around a member selection that is not directly
+/// written, written-through, `&`-taken, member-selected, or called
+/// (`QCore.ParallelRace.ValueUseContext`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValueUseContext {
+    /// Unevaluated operand of `sizeof(...)`.
+    Unevaluated,
+    /// Immediately dereferenced for reading (`*ctx->buf`).
+    DereferencedRead,
+    /// Whole operand of `==` or `!=` (`ctx->buf == p`).
+    AddressComparison,
+    /// Destination operand (arg 0) of a mutating standard memory operation
+    /// (`memcpy`, `memmove`, `memset`, `bzero`).
+    MutatingMemOp,
+    /// Read-only argument (`memcpy`/`memmove` arg 1, `memcmp` arg 0/1, or a
+    /// parameter contracted `read_only`).
+    ReadOnlyCallArg,
+    /// Whole argument to an unmodeled callee (`work(ctx->buf)`).
+    UnmodeledCallArg,
+    /// Bound to a pointer variable or cast to a pointer (`int *q = ctx->buf`).
+    PointerEscape,
+    /// Any other value-use context.
+    PlainValue,
+}
+
+/// Outcome of classifying a value-use of a member under array-member decay
+/// (`QCore.ParallelRace.ArrayDecayOutcome`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrayDecayOutcome {
+    /// No memory read or write of the member occurs.
+    NoAccess,
+    /// Recorded as a direct or indirect member access.
+    Access(AccessKind),
+    /// Address escapes into an untracked pointer (`UnreadCause::KeptAddress`).
+    KeptAddress,
+}
+
+/// Classify a value-use of a member given its declared array status and
+/// syntactic context (`QCore.ParallelRace.arrayMemberValueUse`).
+#[must_use]
+pub const fn array_member_value_use(
+    decl: MemberDeclClass,
+    ctx: ValueUseContext,
+) -> ArrayDecayOutcome {
+    match (decl, ctx) {
+        (_, ValueUseContext::Unevaluated) => ArrayDecayOutcome::NoAccess,
+        (_, ValueUseContext::DereferencedRead) => ArrayDecayOutcome::Access(AccessKind::Read),
+        (MemberDeclClass::DecayingArray, ValueUseContext::AddressComparison) => {
+            ArrayDecayOutcome::NoAccess
+        }
+        (MemberDeclClass::DecayingArray, ValueUseContext::MutatingMemOp) => {
+            ArrayDecayOutcome::Access(AccessKind::Write)
+        }
+        (MemberDeclClass::DecayingArray, ValueUseContext::ReadOnlyCallArg) => {
+            ArrayDecayOutcome::Access(AccessKind::Read)
+        }
+        (MemberDeclClass::DecayingArray, ValueUseContext::UnmodeledCallArg) => {
+            ArrayDecayOutcome::Access(AccessKind::AddressPassed)
+        }
+        (
+            MemberDeclClass::DecayingArray,
+            ValueUseContext::PointerEscape | ValueUseContext::PlainValue,
+        ) => ArrayDecayOutcome::KeptAddress,
+        (
+            MemberDeclClass::NonArray | MemberDeclClass::UnknownType,
+            ValueUseContext::MutatingMemOp,
+        ) => ArrayDecayOutcome::Access(AccessKind::WriteThrough),
+        (MemberDeclClass::UnknownType, ValueUseContext::PointerEscape) => {
+            ArrayDecayOutcome::KeptAddress
+        }
+        (
+            MemberDeclClass::NonArray,
+            ValueUseContext::AddressComparison
+            | ValueUseContext::ReadOnlyCallArg
+            | ValueUseContext::UnmodeledCallArg
+            | ValueUseContext::PointerEscape
+            | ValueUseContext::PlainValue,
+        )
+        | (
+            MemberDeclClass::UnknownType,
+            ValueUseContext::AddressComparison
+            | ValueUseContext::ReadOnlyCallArg
+            | ValueUseContext::UnmodeledCallArg
+            | ValueUseContext::PlainValue,
+        ) => ArrayDecayOutcome::Access(AccessKind::Read),
+    }
+}
+
 /// Sentinel [`FieldAccess::field`] value representing an access to the whole
 /// shared object (e.g. `*ctx = other`, `ctx[0] = other`, `memset(ctx, ...)`,
 /// `memcpy(ctx, ...)`). Matches every member of that object
@@ -2343,5 +2447,69 @@ mod tests {
             &BTreeMap::new(),
         );
         assert_eq!(multi_bad.verdict, ParallelVerdict::Unsafe);
+    }
+
+    #[test]
+    fn array_member_value_use_matches_lean_model() {
+        use ArrayDecayOutcome::{Access, KeptAddress, NoAccess};
+        use MemberDeclClass::{DecayingArray, NonArray, UnknownType};
+        use ValueUseContext::{
+            AddressComparison, DereferencedRead, MutatingMemOp, PlainValue, PointerEscape,
+            ReadOnlyCallArg, Unevaluated, UnmodeledCallArg,
+        };
+
+        assert_eq!(
+            array_member_value_use(DecayingArray, MutatingMemOp),
+            Access(AccessKind::Write)
+        );
+        assert_eq!(
+            conflict_verdict(AccessKind::Write, AccessKind::Read, false),
+            ParallelVerdict::Unsafe
+        );
+        assert_eq!(
+            array_member_value_use(DecayingArray, UnmodeledCallArg),
+            Access(AccessKind::AddressPassed)
+        );
+        assert_ne!(
+            conflict_verdict(AccessKind::AddressPassed, AccessKind::Read, false),
+            ParallelVerdict::Safe
+        );
+        assert_eq!(
+            array_member_value_use(DecayingArray, PointerEscape),
+            KeptAddress
+        );
+        assert_eq!(
+            array_member_value_use(DecayingArray, PlainValue),
+            KeptAddress
+        );
+        assert_eq!(
+            array_member_value_use(DecayingArray, ReadOnlyCallArg),
+            Access(AccessKind::Read)
+        );
+        assert_eq!(
+            array_member_value_use(DecayingArray, DereferencedRead),
+            Access(AccessKind::Read)
+        );
+        assert_eq!(array_member_value_use(DecayingArray, Unevaluated), NoAccess);
+        assert_eq!(
+            array_member_value_use(DecayingArray, AddressComparison),
+            NoAccess
+        );
+        assert_eq!(
+            array_member_value_use(UnknownType, MutatingMemOp),
+            Access(AccessKind::WriteThrough)
+        );
+        assert_eq!(
+            array_member_value_use(UnknownType, PointerEscape),
+            KeptAddress
+        );
+        assert_eq!(
+            array_member_value_use(NonArray, PlainValue),
+            Access(AccessKind::Read)
+        );
+        assert_eq!(
+            array_member_value_use(NonArray, MutatingMemOp),
+            Access(AccessKind::WriteThrough)
+        );
     }
 }

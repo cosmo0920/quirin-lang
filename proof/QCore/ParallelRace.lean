@@ -810,4 +810,115 @@ theorem whole_object_call_keeps_unsafe (hasBody hasContract : Bool)
       .Unsafe := by
   cases hasBody <;> cases hasContract <;> cases position <;> cases shared <;> cases live <;> rfl
 
+/-! ## Array-member decay (`PARALLEL-RACE-ARRAY-MEMBER-DECAY`)
+
+An array member used as a value (`ctx->buf` where `buf` is declared `T buf[N]`)
+decays in C to the address of `buf[0]`. Recording it as a plain read misses
+writes through the decayed pointer (`memcpy(ctx->buf, x, 4)`,
+`int *q = ctx->buf; q[0] = 1`, `work(ctx->buf)`). Mirrors
+`qcore_core::parallel_race::{MemberDeclClass, ValueUseContext,
+ArrayDecayOutcome, array_member_value_use}`. -/
+
+/-- Classification of a member's declared type after accounting for subscripts. -/
+inductive MemberDeclClass where
+  | decayingArray
+  | nonArray
+  | unknownType
+  deriving DecidableEq, Repr
+
+/-- Syntactic value-use context around a member selection. -/
+inductive ValueUseContext where
+  | unevaluated
+  | dereferencedRead
+  | addressComparison
+  | mutatingMemOp
+  | readOnlyCallArg
+  | unmodeledCallArg
+  | pointerEscape
+  | plainValue
+  deriving DecidableEq, Repr
+
+/-- Outcome of classifying a value-use of a member under array-member decay. -/
+inductive ArrayDecayOutcome where
+  | noAccess
+  | access (use : MemberUse)
+  | keptAddress
+  deriving DecidableEq, Repr
+
+/-- Mirrors `qcore_core::parallel_race::array_member_value_use`. -/
+def arrayMemberValueUse (decl : MemberDeclClass) (ctx : ValueUseContext) : ArrayDecayOutcome :=
+  match decl, ctx with
+  | _, .unevaluated => .noAccess
+  | _, .dereferencedRead => .access .read
+  | .decayingArray, .addressComparison => .noAccess
+  | .decayingArray, .mutatingMemOp => .access .write
+  | .decayingArray, .readOnlyCallArg => .access .read
+  | .decayingArray, .unmodeledCallArg => .access .addressPassed
+  | .decayingArray, .pointerEscape => .keptAddress
+  | .decayingArray, .plainValue => .keptAddress
+  | .nonArray, .mutatingMemOp => .access .writeThrough
+  | .unknownType, .mutatingMemOp => .access .writeThrough
+  | .unknownType, .pointerEscape => .keptAddress
+  | .nonArray, _ => .access .read
+  | .unknownType, _ => .access .read
+
+/-- A mutating memory operation (`memcpy`/`memset`/`memmove`/`bzero`) on a
+    decaying array member records a direct write that conflicts (`Unsafe`) with
+    any unsynchronized concurrent read. -/
+theorem decaying_array_mutating_op_races_with_read :
+    arrayMemberValueUse .decayingArray .mutatingMemOp = .access .write ∧
+    conflictVerdict .write .read false = .Unsafe :=
+  ⟨rfl, rfl⟩
+
+/-- Passing a decaying array member to an unmodeled callee without a lock is
+    never certified `Safe` under any discipline or conflict check. -/
+theorem decaying_array_unmodeled_call_without_lock_never_safe :
+    arrayMemberValueUse .decayingArray .unmodeledCallArg = .access .addressPassed ∧
+    conflictVerdict .addressPassed .read false ≠ .Safe ∧
+    guardedVerdict .addressPassed false ≠ .Safe ∧
+    immutableVerdict .addressPassed ≠ .Safe ∧
+    uncoveredVerdict .addressPassed false ≠ .Safe := by
+  decide
+
+/-- Escaping a decaying array member into a pointer (`int *q = ctx->buf`)
+    refuses the report (`KeptAddress`) in a worker entry regardless of locks. -/
+theorem decaying_array_escape_always_refuses_worker (live : Bool) (v : Verdict) :
+    arrayMemberValueUse .decayingArray .pointerEscape = .keptAddress ∧
+    applyUnmodeled (unreadRefuses .workerEntry true live) v ≠ .Safe :=
+  ⟨rfl, an_unread_worker_access_is_never_safe live v⟩
+
+/-- Escaping a decaying array member in a spawner while a worker is live
+    refuses the report (`KeptAddress`). -/
+theorem decaying_array_escape_always_refuses_master (shared : Bool) (v : Verdict) :
+    arrayMemberValueUse .decayingArray .pointerEscape = .keptAddress ∧
+    applyUnmodeled (unreadRefuses .master shared true) v ≠ .Safe :=
+  ⟨rfl, an_unread_master_access_is_never_safe shared v⟩
+
+/-- A decaying array member is never silently downgraded to a plain `.read`
+    outside unevaluated, dereferenced-read, address-comparison, and proved
+    read-only call contexts. -/
+theorem decaying_array_non_readonly_never_plain_read (ctx : ValueUseContext)
+    (h1 : ctx ≠ .unevaluated)
+    (h2 : ctx ≠ .dereferencedRead)
+    (h3 : ctx ≠ .addressComparison)
+    (h4 : ctx ≠ .readOnlyCallArg) :
+    arrayMemberValueUse .decayingArray ctx ≠ .access .read := by
+  cases ctx <;> simp_all [arrayMemberValueUse]
+
+/-- Read-only call arguments and dereferenced reads on a decaying array member
+    preserve race-free read-only behavior (`Safe` beside concurrent read). -/
+theorem decaying_array_readonly_preserves_safe :
+    arrayMemberValueUse .decayingArray .readOnlyCallArg = .access .read ∧
+    arrayMemberValueUse .decayingArray .dereferencedRead = .access .read ∧
+    conflictVerdict .read .read false = .Safe :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- Even when a member's declared type is unknown, a mutating memory operation
+    or explicit pointer escape is never certified `Safe` without a lock. -/
+theorem unknown_type_mutating_op_never_safe_without_lock :
+    arrayMemberValueUse .unknownType .mutatingMemOp = .access .writeThrough ∧
+    conflictVerdict .writeThrough .read false ≠ .Safe ∧
+    arrayMemberValueUse .unknownType .pointerEscape = .keptAddress := by
+  decide
+
 end QCore.ParallelRace

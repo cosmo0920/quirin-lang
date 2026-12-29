@@ -31,16 +31,21 @@
 //! PARALLEL-RACE-UNREAD-PLAIN-USES): as a read, a write, a write through the
 //! member, an address handed to a call, or unread, which a kept address is.
 //! An address that is only compared, or that stands in `sizeof`, reads
-//! nothing. The member of an array type used as a value (`q = p->buf`) is
-//! recorded as a read: the type is not looked up.
+//! nothing. Card PARALLEL-RACE-ARRAY-MEMBER-DECAY looks up struct/union member
+//! declarations across the audited translation units so an array member used as
+//! a value (`memcpy(ctx->buf, x, 4)`, `work(ctx->buf)`, `int *q = ctx->buf`)
+//! is treated as decaying to the address of its first element rather than a
+//! plain read.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
 use qcore_core::parallel_race::{
-    AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite,
-    SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, UnreadCause, WHOLE_OBJECT_FIELD,
-    WholeObjectCall, check_parallel_program, check_signal_handlers, classify_threading_domains,
+    AccessKind, ArrayDecayOutcome, FieldAccess, MemberDeclClass, ParallelDiscipline,
+    ParallelFunctionSummary, ReleaseSite, SignalCallSite, SignalRegistration, SpawnSite,
+    UnreadAccess, UnreadCause, ValueUseContext, WHOLE_OBJECT_FIELD, WholeObjectCall,
+    array_member_value_use, check_parallel_program, check_signal_handlers,
+    classify_threading_domains,
 };
 pub use qcore_core::parallel_race::{
     ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelSeverityBreakdown,
@@ -53,6 +58,389 @@ fn is_ident(s: &str) -> bool {
     crate::composable_syntax::is_c_non_keyword_ident(s)
 }
 
+/// Declared array dimensionality of a struct/union member.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MemberDeclKind {
+    /// Array member with `dims >= 1` dimensions (e.g. `int buf[16]` has `1`,
+    /// `int mat[4][4]` has `2`, `char flex[]` has `1`).
+    Array { dims: usize },
+    /// Non-array member (scalar, pointer, struct/union value, function pointer).
+    NonArray,
+}
+
+/// Struct/union member declarations extracted from C translation units
+/// (card PARALLEL-RACE-ARRAY-MEMBER-DECAY).
+#[derive(Clone, Debug, Default)]
+struct RecordMemberTable {
+    /// `type_key` (`"struct TAG"`, `"union TAG"`, or `"typedef_name"`) ->
+    /// `field_name` -> declared array vs. non-array kind.
+    records: BTreeMap<String, BTreeMap<String, MemberDeclKind>>,
+    /// Typedef aliases (`"job_t" -> "struct job"` or `"alias_t" -> "job_t"`).
+    aliases: BTreeMap<String, String>,
+}
+
+impl RecordMemberTable {
+    fn extend(&mut self, other: Self) {
+        for (ty, fields) in other.records {
+            self.records.entry(ty).or_default().extend(fields);
+        }
+        for (alias, target) in other.aliases {
+            self.aliases.entry(alias).or_insert(target);
+        }
+    }
+
+    /// Look up `field` on `owner_type` (following typedef aliases up to 8 hops)
+    /// and classify it given `subscript_count` trailing `[...]` subscripts.
+    fn classify_member(
+        &self,
+        owner_type: Option<&str>,
+        field: &str,
+        subscript_count: usize,
+    ) -> MemberDeclClass {
+        let Some(mut ty) = owner_type else {
+            return MemberDeclClass::UnknownType;
+        };
+        for _ in 0..8 {
+            if let Some(fields) = self.records.get(ty)
+                && let Some(&kind) = fields.get(field)
+            {
+                return match kind {
+                    MemberDeclKind::Array { dims } if subscript_count < dims => {
+                        MemberDeclClass::DecayingArray
+                    }
+                    MemberDeclKind::Array { .. } | MemberDeclKind::NonArray => {
+                        MemberDeclClass::NonArray
+                    }
+                };
+            }
+            match self.aliases.get(ty) {
+                Some(next) if next != ty => ty = next.as_str(),
+                _ => break,
+            }
+        }
+        MemberDeclClass::UnknownType
+    }
+}
+
+/// Extract struct/union member declarations and typedef aliases from `tokens`.
+fn extract_record_members(tokens: &[Token]) -> RecordMemberTable {
+    let mut table = RecordMemberTable::default();
+    let mut i = 0usize;
+    while i < tokens.len() {
+        // `typedef struct [Tag] { ... } Alias1, *AliasPtr;`
+        // or `typedef struct Tag Alias;` / `typedef OldType NewType;`
+        if tokens[i].text == "typedef" {
+            let stmt_end = find_typedef_end(tokens, i + 1);
+            parse_typedef_stmt(&tokens[i + 1..stmt_end], &mut table);
+            i = (stmt_end + 1).min(tokens.len());
+            continue;
+        }
+        // `struct Tag { ... }` or `union Tag { ... }`
+        if matches!(tokens[i].text.as_str(), "struct" | "union") {
+            let kw = tokens[i].text.as_str();
+            if tokens.get(i + 1).is_some_and(|t| is_ident(&t.text))
+                && tokens.get(i + 2).is_some_and(|t| t.text == "{")
+                && let Some(close) = matching(tokens, i + 2, "{", "}")
+            {
+                let key = format!("{kw} {}", tokens[i + 1].text);
+                let fields = parse_record_body(&tokens[i + 3..close], &mut table);
+                table.records.entry(key).or_default().extend(fields);
+                i = close + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    table
+}
+
+fn find_typedef_end(tokens: &[Token], start: usize) -> usize {
+    let mut depth = 0usize;
+    let mut i = start;
+    while i < tokens.len() {
+        match tokens[i].text.as_str() {
+            "{" | "(" => depth += 1,
+            "}" | ")" => depth = depth.saturating_sub(1),
+            ";" if depth == 0 => return i,
+            _ => {}
+        }
+        i += 1;
+    }
+    tokens.len()
+}
+
+fn parse_typedef_stmt(stmt: &[Token], table: &mut RecordMemberTable) {
+    if stmt.is_empty() {
+        return;
+    }
+    if matches!(stmt[0].text.as_str(), "struct" | "union") {
+        let kw = stmt[0].text.as_str();
+        // `typedef struct Tag { ... } Alias1, *AliasPtr`
+        // or `typedef struct { ... } Alias1`
+        let (tag, brace_pos) = if stmt.get(1).is_some_and(|t| is_ident(&t.text))
+            && stmt.get(2).is_some_and(|t| t.text == "{")
+        {
+            (Some(format!("{kw} {}", stmt[1].text)), Some(2usize))
+        } else if stmt.get(1).is_some_and(|t| t.text == "{") {
+            (None, Some(1usize))
+        } else {
+            (None, None)
+        };
+        if let Some(open) = brace_pos
+            && let Some(close) = matching(stmt, open, "{", "}")
+        {
+            let fields = parse_record_body(&stmt[open + 1..close], table);
+            if let Some(ref tag_key) = tag {
+                table
+                    .records
+                    .entry(tag_key.clone())
+                    .or_default()
+                    .extend(fields.clone());
+            }
+            for alias in extract_non_pointer_typedef_names(&stmt[close + 1..]) {
+                if let Some(ref tag_key) = tag {
+                    table.aliases.insert(alias, tag_key.clone());
+                } else {
+                    table
+                        .records
+                        .entry(alias)
+                        .or_default()
+                        .extend(fields.clone());
+                }
+            }
+            return;
+        }
+        // `typedef struct Tag Alias;`
+        if stmt.len() >= 3 && is_ident(&stmt[1].text) {
+            let target = format!("{kw} {}", stmt[1].text);
+            for alias in extract_non_pointer_typedef_names(&stmt[2..]) {
+                table.aliases.insert(alias, target.clone());
+            }
+        }
+        return;
+    }
+    // `typedef ExistingType NewType;`
+    if stmt.len() >= 2 && is_ident(&stmt[0].text) && !is_c_scalar_or_qualifier(&stmt[0].text) {
+        let target = stmt[0].text.clone();
+        for alias in extract_non_pointer_typedef_names(&stmt[1..]) {
+            table.aliases.insert(alias, target.clone());
+        }
+    }
+}
+
+/// Extract non-pointer typedef alias names from the declarator list after a
+/// typedef base type (e.g. `job_t, *job_ptr_t` -> `["job_t"]`).
+fn extract_non_pointer_typedef_names(tokens: &[Token]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    for idx in 0..=tokens.len() {
+        let at_end = idx == tokens.len();
+        let split = if at_end {
+            true
+        } else {
+            match tokens[idx].text.as_str() {
+                "(" | "[" | "{" => {
+                    depth += 1;
+                    false
+                }
+                ")" | "]" | "}" => {
+                    depth = depth.saturating_sub(1);
+                    false
+                }
+                "," if depth == 0 => true,
+                _ => false,
+            }
+        };
+        if split {
+            let part = &tokens[start..idx];
+            if !part.is_empty()
+                && !part
+                    .iter()
+                    .any(|t| matches!(t.text.as_str(), "*" | "[" | "("))
+                && let Some(name) = part.last().filter(|t| is_ident(&t.text))
+            {
+                out.push(name.text.clone());
+            }
+            start = idx + 1;
+        }
+    }
+    out
+}
+
+/// Parse the field declarations inside a `struct { ... }` / `union { ... }` body.
+fn parse_record_body(
+    body: &[Token],
+    table: &mut RecordMemberTable,
+) -> BTreeMap<String, MemberDeclKind> {
+    let mut fields = BTreeMap::new();
+    let mut i = 0usize;
+    let mut stmt_start = 0usize;
+    let mut depth = 0usize;
+    while i < body.len() {
+        match body[i].text.as_str() {
+            "{" | "(" | "[" => depth += 1,
+            "}" | ")" | "]" => depth = depth.saturating_sub(1),
+            ";" if depth == 0 => {
+                parse_record_field_decl(&body[stmt_start..i], table, &mut fields);
+                stmt_start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    fields
+}
+
+fn parse_record_field_decl(
+    decl: &[Token],
+    table: &mut RecordMemberTable,
+    out: &mut BTreeMap<String, MemberDeclKind>,
+) {
+    if decl.is_empty() {
+        return;
+    }
+    // Check for nested `struct [Tag] { ... } [declarators]` or `union [Tag] { ... } [declarators]`.
+    if let Some(open) = decl.iter().position(|t| t.text == "{")
+        && let Some(close) = matching(decl, open, "{", "}")
+    {
+        let inner_fields = parse_record_body(&decl[open + 1..close], table);
+        // Register named nested struct/union tag if present.
+        if open >= 2
+            && matches!(decl[open - 2].text.as_str(), "struct" | "union")
+            && is_ident(&decl[open - 1].text)
+        {
+            let key = format!("{} {}", decl[open - 2].text, decl[open - 1].text);
+            table
+                .records
+                .entry(key)
+                .or_default()
+                .extend(inner_fields.clone());
+        }
+        let tail = &decl[close + 1..];
+        if tail.is_empty() {
+            // Anonymous nested struct/union: members are promoted into the parent.
+            out.extend(inner_fields);
+        } else {
+            parse_field_declarator_list(tail, out);
+        }
+        return;
+    }
+    parse_field_declarator_list(decl, out);
+}
+
+fn parse_field_declarator_list(tokens: &[Token], out: &mut BTreeMap<String, MemberDeclKind>) {
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    for idx in 0..=tokens.len() {
+        let at_end = idx == tokens.len();
+        let split = if at_end {
+            true
+        } else {
+            match tokens[idx].text.as_str() {
+                "(" | "[" | "{" => {
+                    depth += 1;
+                    false
+                }
+                ")" | "]" | "}" => {
+                    depth = depth.saturating_sub(1);
+                    false
+                }
+                "," if depth == 0 => true,
+                _ => false,
+            }
+        };
+        if split {
+            let part = &tokens[start..idx];
+            if let Some((name, kind)) = parse_single_field_declarator(part) {
+                out.insert(name, kind);
+            }
+            start = idx + 1;
+        }
+    }
+}
+
+fn parse_single_field_declarator(part: &[Token]) -> Option<(String, MemberDeclKind)> {
+    if part.is_empty() {
+        return None;
+    }
+    // Strip bitfield `: width` at depth 0.
+    let mut depth = 0usize;
+    let mut end = part.len();
+    for (idx, tok) in part.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            ":" if depth == 0 => {
+                end = idx;
+                break;
+            }
+            _ => {}
+        }
+    }
+    let slice = &part[..end];
+    if slice.is_empty() {
+        return None;
+    }
+    // Function-pointer declarator: `... (*name) (...)` or `... (*name[N]) (...)`.
+    for (idx, tok) in slice.iter().enumerate() {
+        if tok.text == "("
+            && let Some(close) = matching(slice, idx, "(", ")")
+            && slice.get(close + 1).is_some_and(|t| t.text == "(")
+        {
+            let inner = &slice[idx + 1..close];
+            if let Some(star) = inner.iter().rposition(|t| t.text == "*")
+                && let Some(name_tok) = inner.get(star + 1)
+                && is_ident(&name_tok.text)
+            {
+                let (_, dims) = count_subscripts(inner, star + 2);
+                let kind = if dims > 0 {
+                    MemberDeclKind::Array { dims }
+                } else {
+                    MemberDeclKind::NonArray
+                };
+                return Some((name_tok.text.clone(), kind));
+            }
+        }
+    }
+    // Standard declarator: find the first `[` at depth 0 (after skipping any
+    // `__attribute__((...))` groups), take the identifier immediately before it
+    // (or the last identifier at depth 0), and count trailing `[...]` groups.
+    let mut first_bracket: Option<usize> = None;
+    let mut last_ident_pos: Option<usize> = None;
+    let mut pos = 0usize;
+    while pos < slice.len() {
+        match slice[pos].text.as_str() {
+            "(" => {
+                pos = matching(slice, pos, "(", ")").map_or(slice.len(), |c| c + 1);
+                continue;
+            }
+            "[" => {
+                first_bracket = Some(pos);
+                break;
+            }
+            t if is_ident(t) => {
+                last_ident_pos = Some(pos);
+            }
+            _ => {}
+        }
+        pos += 1;
+    }
+    let name_pos = last_ident_pos?;
+    let name = slice[name_pos].text.clone();
+    let dims = if let Some(br) = first_bracket {
+        count_subscripts(slice, br).1
+    } else {
+        0
+    };
+    let kind = if dims > 0 {
+        MemberDeclKind::Array { dims }
+    } else {
+        MemberDeclKind::NonArray
+    };
+    Some((name, kind))
+}
+
 /// Extract per-function [`ParallelFunctionSummary`] records from one C
 /// translation unit (`unit_path`, `source`).
 #[must_use]
@@ -61,9 +449,18 @@ pub fn extract_unit_parallel_summaries(
     source: &str,
     contracts: &ParallelContractTable,
 ) -> BTreeMap<String, ParallelFunctionSummary> {
-    // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `(w)->f`, `(*w).f`
-    // and `(w->f)` are the access `w->f`; the readers below know one spelling.
     let tokens = crate::grouped_place::ungrouped(tokenize_with_conditionals(source).0);
+    let records = extract_record_members(&tokens);
+    extract_unit_parallel_summaries_with_records(unit_path, source, &tokens, contracts, &records)
+}
+
+fn extract_unit_parallel_summaries_with_records(
+    unit_path: &str,
+    source: &str,
+    tokens: &[Token],
+    contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
+) -> BTreeMap<String, ParallelFunctionSummary> {
     let mut out = BTreeMap::new();
     let mut file_callback_regs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut file_contracted_ext_cbs: BTreeSet<String> = BTreeSet::new();
@@ -100,21 +497,21 @@ pub fn extract_unit_parallel_summaries(
     // Scan file-scope static descriptor initializers declared by loaded
     // `quirin-parallel-provider-*` contracts (`descriptor_workers` /
     // `descriptor_concurrent`), keeping `qcore-c-gateway` project-agnostic.
-    extract_descriptor_spawns(&tokens, unit_path, contracts, &mut file_spawns);
+    extract_descriptor_spawns(tokens, unit_path, contracts, &mut file_spawns);
 
     // Scan file-scope non-`const` globals and `pthread_mutex_t` variables so
     // concurrent global writes (Probe P3) and non-`main` `pthread_mutex_init`
     // re-initializations (TH1) are tracked fail-closed.
-    let (file_globals, file_global_mutexes) = extract_file_scope_globals(&tokens);
+    let (file_globals, file_global_mutexes) = extract_file_scope_globals(tokens);
 
     let mut idx = 0usize;
     while idx < tokens.len() {
         // Locate top-level function definitions: `NAME ( params ) { body }`.
         if is_ident(&tokens[idx].text)
             && tokens.get(idx + 1).is_some_and(|t| t.text == "(")
-            && let Some(close_paren) = matching(&tokens, idx + 1, "(", ")")
+            && let Some(close_paren) = matching(tokens, idx + 1, "(", ")")
             && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
-            && let Some(close_brace) = matching(&tokens, close_paren + 1, "{", "}")
+            && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}")
         {
             let func_name = tokens[idx].text.clone();
             let param_tokens = &tokens[idx + 2..close_paren];
@@ -142,6 +539,7 @@ pub fn extract_unit_parallel_summaries(
                 body,
                 &func_name,
                 contracts,
+                records,
                 false,
                 &mut state,
                 &mut gotos,
@@ -222,9 +620,24 @@ pub fn analyze_c_units_parallel(
     units: &[(String, String)],
     contracts: &ParallelContractTable,
 ) -> ParallelAuditReport {
+    // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `(w)->f`, `(*w).f`
+    // and `(w->f)` are the access `w->f`; the readers below know one spelling.
+    let tokenized: Vec<(&str, &str, Vec<Token>)> = units
+        .iter()
+        .map(|(unit_path, source)| {
+            let tokens = crate::grouped_place::ungrouped(tokenize_with_conditionals(source).0);
+            (unit_path.as_str(), source.as_str(), tokens)
+        })
+        .collect();
+    let mut records = RecordMemberTable::default();
+    for (_, _, tokens) in &tokenized {
+        records.extend(extract_record_members(tokens));
+    }
     let mut all_summaries = BTreeMap::new();
-    for (unit_path, source) in units {
-        let unit_summaries = extract_unit_parallel_summaries(unit_path, source, contracts);
+    for (unit_path, source, tokens) in &tokenized {
+        let unit_summaries = extract_unit_parallel_summaries_with_records(
+            unit_path, source, tokens, contracts, &records,
+        );
         all_summaries.extend(unit_summaries);
     }
     let disciplines = disciplines_from_contracts(contracts);
@@ -667,10 +1080,12 @@ impl GotoTable {
 /// Walk a block of statements. Returns `true` if control unconditionally exits
 /// the block (`return`, `break`, `continue`, or `goto`) with no subsequent
 /// reachable label resuming fallthrough.
+#[allow(clippy::too_many_arguments)]
 fn walk_block(
     tokens: &[Token],
     function: &str,
     contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
     in_loop: bool,
     state: &mut FlowState,
     gotos: &mut GotoTable,
@@ -721,6 +1136,7 @@ fn walk_block(
                         &tokens[idx + 1..close],
                         function,
                         contracts,
+                        records,
                         in_loop,
                         state,
                         gotos,
@@ -738,7 +1154,15 @@ fn walk_block(
                     && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
                 {
                     let cond_tokens = &tokens[idx + 2..close_cond];
-                    scan_expr_tokens(cond_tokens, function, contracts, in_loop, state, summary);
+                    scan_expr_tokens(
+                        cond_tokens,
+                        function,
+                        contracts,
+                        records,
+                        in_loop,
+                        state,
+                        summary,
+                    );
                     let mut then_state = state.clone();
                     if let Some((failed_root, failed_entry, failed_tid)) =
                         spawn_failure_root_in_condition(cond_tokens, &state.spawn_result_roots)
@@ -760,6 +1184,7 @@ fn walk_block(
                         close_cond + 1,
                         function,
                         contracts,
+                        records,
                         in_loop,
                         &mut then_state,
                         gotos,
@@ -775,6 +1200,7 @@ fn walk_block(
                             next_after_then + 1,
                             function,
                             contracts,
+                            records,
                             in_loop,
                             &mut else_state,
                             gotos,
@@ -811,6 +1237,7 @@ fn walk_block(
                         &[],
                         in_loop,
                         contracts,
+                        records,
                         state,
                         summary,
                     );
@@ -826,6 +1253,7 @@ fn walk_block(
                         close_cond + 1,
                         function,
                         contracts,
+                        records,
                         true,
                         &mut loop_state,
                         gotos,
@@ -845,6 +1273,7 @@ fn walk_block(
                         &tokens[idx + 2..close_cond],
                         function,
                         contracts,
+                        records,
                         true,
                         state,
                         summary,
@@ -856,6 +1285,7 @@ fn walk_block(
                         close_cond + 1,
                         function,
                         contracts,
+                        records,
                         true,
                         &mut loop_state,
                         gotos,
@@ -892,7 +1322,7 @@ fn walk_block(
         // Plain statement up to `;` (respecting parentheses).
         let stmt_end = find_stmt_end(tokens, idx);
         let stmt = &tokens[idx..stmt_end];
-        scan_expr_tokens(stmt, function, contracts, in_loop, state, summary);
+        scan_expr_tokens(stmt, function, contracts, records, in_loop, state, summary);
         if matches!(
             stmt.first().map(|t| t.text.as_str()),
             Some("return" | "break" | "continue")
@@ -914,6 +1344,7 @@ fn walk_single_stmt(
     start: usize,
     function: &str,
     contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
     in_loop: bool,
     state: &mut FlowState,
     gotos: &mut GotoTable,
@@ -929,6 +1360,7 @@ fn walk_single_stmt(
             &tokens[start + 1..close],
             function,
             contracts,
+            records,
             in_loop,
             state,
             gotos,
@@ -956,7 +1388,7 @@ fn walk_single_stmt(
         };
         return (next, true);
     }
-    scan_expr_tokens(stmt, function, contracts, in_loop, state, summary);
+    scan_expr_tokens(stmt, function, contracts, records, in_loop, state, summary);
     let exited = matches!(
         stmt.first().map(|t| t.text.as_str()),
         Some("return" | "break" | "continue")
@@ -984,10 +1416,12 @@ fn find_stmt_end(tokens: &[Token], start: usize) -> usize {
     tokens.len()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn scan_expr_tokens(
     tokens: &[Token],
     function: &str,
     contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
     in_loop: bool,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
@@ -1255,6 +1689,7 @@ fn scan_expr_tokens(
                     &roles,
                     in_loop,
                     contracts,
+                    records,
                     state,
                     summary,
                 );
@@ -1650,7 +2085,8 @@ fn scan_expr_tokens(
             }
         }
 
-        if let Some(next) = record_selection(tokens, i, in_loop, contracts, state, summary) {
+        if let Some(next) = record_selection(tokens, i, in_loop, contracts, records, state, summary)
+        {
             i = next;
             continue;
         }
@@ -1933,6 +2369,7 @@ fn record_arguments(
     roles: &[usize],
     in_loop: bool,
     contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) {
@@ -1952,7 +2389,7 @@ fn record_arguments(
             _ => {}
         }
         at = (!roles.contains(&argument))
-            .then(|| record_selection(tokens, at, in_loop, contracts, state, summary))
+            .then(|| record_selection(tokens, at, in_loop, contracts, records, state, summary))
             .flatten()
             .unwrap_or(at + 1);
     }
@@ -1980,11 +2417,13 @@ fn after_size_operand(tokens: &[Token], at: usize) -> usize {
 
 /// Record the member selection that stands at `i`, if one does, and give the
 /// index to go on from.
+#[allow(clippy::too_many_arguments)]
 fn record_selection(
     tokens: &[Token],
     i: usize,
     in_loop: bool,
     contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) -> Option<usize> {
@@ -2002,7 +2441,13 @@ fn record_selection(
                 .callback_calls
                 .push((field.to_owned(), tokens[i].line));
         }
-        let (kinds, cause) = match member_use(tokens, i, after, contracts) {
+        let (_, subscript_count) = count_subscripts(tokens, after);
+        let decl_class = records.classify_member(
+            state.var_types.get(root).map(String::as_str),
+            field,
+            subscript_count,
+        );
+        let (kinds, cause) = match member_use(tokens, i, after, decl_class, contracts) {
             MemberUse::Accesses(kinds) => (kinds, None),
             MemberUse::Unread(cause) => (Vec::new(), Some(cause)),
         };
@@ -2086,7 +2531,13 @@ fn record_selection(
     if untyped {
         owner_types.clear();
     }
-    let (cause, kind) = match member_use(tokens, start, after, contracts) {
+    let (cause, kind) = match member_use(
+        tokens,
+        start,
+        after,
+        MemberDeclClass::UnknownType,
+        contracts,
+    ) {
         MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::Write) => {
             (UnreadCause::Base, AccessKind::Write)
         }
@@ -2221,14 +2672,22 @@ fn address_taken(tokens: &[Token], start: usize) -> Option<bool> {
     }
 }
 
-/// The index after the subscripts that stand at `at`.
-fn after_subscripts(tokens: &[Token], mut at: usize) -> usize {
+/// The index after the subscripts that stand at `at`, and how many `[...]`
+/// subscript groups were skipped.
+fn count_subscripts(tokens: &[Token], mut at: usize) -> (usize, usize) {
+    let mut count = 0usize;
     while tokens.get(at).is_some_and(|t| t.text == "[")
         && let Some(close) = matching(tokens, at, "[", "]")
     {
         at = close + 1;
+        count += 1;
     }
-    at
+    (at, count)
+}
+
+/// The index after the subscripts that stand at `at`.
+fn after_subscripts(tokens: &[Token], at: usize) -> usize {
+    count_subscripts(tokens, at).0
 }
 
 fn is_dereferenced(tokens: &[Token], start: usize) -> bool {
@@ -2308,6 +2767,7 @@ fn member_use(
     tokens: &[Token],
     start: usize,
     after: usize,
+    decl_class: MemberDeclClass,
     contracts: &ParallelContractTable,
 ) -> MemberUse {
     let end = after_subscripts(tokens, after);
@@ -2348,16 +2808,139 @@ fn member_use(
     } else {
         AccessKind::Read
     };
-    let end = if stepped { end + 2 } else { end };
-    let through = written_through(tokens, start, end);
-    let mut kinds = Vec::new();
-    if own == AccessKind::Write || !through {
-        kinds.push(own);
+    let end_after_step = if stepped { end + 2 } else { end };
+    let through = written_through(tokens, start, end_after_step);
+    if own == AccessKind::Write || through {
+        let mut kinds = Vec::new();
+        if own == AccessKind::Write || !through {
+            kinds.push(own);
+        }
+        if through {
+            kinds.push(AccessKind::WriteThrough);
+        }
+        return MemberUse::Accesses(kinds);
     }
-    if through {
-        kinds.push(AccessKind::WriteThrough);
+    // Value-use context: classify array-member decay and mutating/escaping uses
+    // via `qcore_core::parallel_race::array_member_value_use`.
+    let value_ctx = classify_value_use_context(tokens, start, end, contracts);
+    match array_member_value_use(decl_class, value_ctx) {
+        ArrayDecayOutcome::NoAccess => MemberUse::Accesses(Vec::new()),
+        ArrayDecayOutcome::Access(kind) => MemberUse::Accesses(vec![kind]),
+        ArrayDecayOutcome::KeptAddress => MemberUse::Unread(UnreadCause::KeptAddress),
     }
-    MemberUse::Accesses(kinds)
+}
+
+/// Returns `true` when `start` sits on the RHS of a pointer variable
+/// declaration (`int *q = ctx->buf`, `void *p = ctx->buf`).
+fn is_pointer_binding_rhs(tokens: &[Token], start: usize) -> bool {
+    if start == 0 || tokens[start - 1].text != "=" {
+        return false;
+    }
+    // Exclude `==`, `!=`, `<=`, `>=`.
+    if start >= 2
+        && matches!(
+            tokens[start - 2].text.as_str(),
+            "=" | "!" | "<" | ">" | "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"
+        )
+    {
+        return false;
+    }
+    // Walk back to the start of the statement/declaration.
+    let mut stmt_start = start - 1;
+    while stmt_start > 0 && !matches!(tokens[stmt_start - 1].text.as_str(), ";" | "{" | "}") {
+        stmt_start -= 1;
+    }
+    let lhs = &tokens[stmt_start..start - 1];
+    if lhs.len() < 3 {
+        return false;
+    }
+    // Pointer declarator: ends with an identifier preceded by `*` (e.g. `int *q`,
+    // `const char *p`, `struct foo *q`), and does not contain `->` or `.` on LHS.
+    let mut depth = 0usize;
+    let mut saw_star = false;
+    for tok in lhs {
+        match tok.text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            "*" if depth == 0 => saw_star = true,
+            "." | ">" if depth == 0 => return false,
+            _ => {}
+        }
+    }
+    saw_star && lhs.last().is_some_and(|t| is_ident(&t.text))
+}
+
+/// Classify the syntactic value-use context around `start..end` when the member
+/// is not directly written, written-through, `&`-taken, member-selected, or
+/// called (`QCore.ParallelRace.ValueUseContext`).
+fn classify_value_use_context(
+    tokens: &[Token],
+    start: usize,
+    end: usize,
+    contracts: &ParallelContractTable,
+) -> ValueUseContext {
+    let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
+    let (mut s, mut e, mut cast_to_ptr) = (start, end, false);
+    loop {
+        let uncast = before_casts(tokens, s);
+        if uncast != s {
+            if tokens[uncast..s].iter().any(|t| t.text == "*") {
+                cast_to_ptr = true;
+            }
+            s = uncast;
+        }
+        if s >= 1 && tokens[s - 1].text == "sizeof" {
+            return ValueUseContext::Unevaluated;
+        }
+        if is_dereferenced(tokens, s) {
+            return ValueUseContext::DereferencedRead;
+        }
+        if is_comparison(tokens, s, e) {
+            return ValueUseContext::AddressComparison;
+        }
+        let first = matches!(
+            s.checked_sub(1).map(|at| tokens[at].text.as_str()),
+            Some("(" | ",")
+        );
+        let whole = first && matches!(next(e), Some(")" | ","));
+        match around(tokens, s, e) {
+            Around::Unevaluated => return ValueUseContext::Unevaluated,
+            Around::Call => {
+                if let Some((callee, arg_idx)) = enclosing_call_arg(tokens, s) {
+                    if matches!(
+                        (callee, arg_idx),
+                        ("memset" | "bzero" | "memcpy" | "memmove", 0)
+                    ) {
+                        return ValueUseContext::MutatingMemOp;
+                    }
+                    if whole {
+                        if matches!(
+                            (callee, arg_idx),
+                            ("memcpy" | "memmove", 1) | ("memcmp", 0 | 1)
+                        ) || contracts.is_read_only_param(callee, arg_idx)
+                        {
+                            return ValueUseContext::ReadOnlyCallArg;
+                        }
+                        return ValueUseContext::UnmodeledCallArg;
+                    }
+                }
+                return if cast_to_ptr {
+                    ValueUseContext::PointerEscape
+                } else {
+                    ValueUseContext::PlainValue
+                };
+            }
+            Around::Group(open, close) if open + 1 == s && close == e => {
+                (s, e) = (open, close + 1);
+            }
+            _ => {
+                if cast_to_ptr || is_pointer_binding_rhs(tokens, s) {
+                    return ValueUseContext::PointerEscape;
+                }
+                return ValueUseContext::PlainValue;
+            }
+        }
+    }
 }
 
 fn selected_member_at(tokens: &[Token], at: usize) -> bool {
@@ -6531,5 +7114,186 @@ int run_master(void) {
             "whole-object write overwrites immutable member even under lock and must be Unsafe: {:?}",
             immutable_locked.diagnostics
         );
+    }
+
+    /// Card PARALLEL-RACE-ARRAY-MEMBER-DECAY: an array member used as a value
+    /// (`ctx->buf` where `buf` is declared `int buf[16]`) decays to `&ctx->buf[0]`.
+    /// Mutating stdlib ops (`memcpy`, `memset`, `memmove`, `bzero`), unmodeled
+    /// callees (`work(ctx->buf)`), and pointer escapes (`int *q = ctx->buf;`)
+    /// must never be certified `Safe` without synchronization, while race-free
+    /// read-only uses (`ctx->buf[0]`, `*ctx->buf`, `memcmp`, `read_only` callee,
+    /// `sizeof`) stay `Safe`.
+    #[test]
+    fn array_member_decay_is_not_recorded_as_plain_read() {
+        let mut contracts =
+            qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let extra =
+            qcore_contract::parallel_contract::load_parallel_contracts(&BTreeMap::from([(
+                "array_decay_ro.qv".to_owned(),
+                r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn inspect_buf_ro(b: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #b;
+};
+"#
+                .to_owned(),
+            )]))
+            .unwrap();
+        contracts.extend(extra).unwrap();
+
+        let make_src = |worker_body: &str, master_body: &str| {
+            format!(
+                r#"
+struct job {{
+    int buf[16];
+    int mat[4][4];
+    int count;
+    int *ptr;
+    pthread_mutex_t lock;
+}};
+void *worker_fn(void *arg) {{
+    struct job *ctx = arg;
+    struct job *own = 0;
+    int x[4];
+    int dst[4];
+    {worker_body}
+    return 0;
+}}
+int run_master(struct job *ctx) {{
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    {master_body}
+    pthread_join(tid, 0);
+    return 0;
+}}
+"#
+            )
+        };
+
+        // 1. Mutating memops on decaying array member without lock beside
+        //    spawner reading `ctx->buf[0]` -> Unsafe.
+        for stmt in [
+            "memcpy(ctx->buf, x, 4);",
+            "memmove(ctx->buf, x, 4);",
+            "memset(ctx->buf, 0, 4);",
+            "bzero(ctx->buf, 4);",
+            "memcpy(ctx->mat[0], x, 4);",
+        ] {
+            let master = if stmt.contains("mat") {
+                "int v = ctx->mat[0][0];"
+            } else {
+                "int v = ctx->buf[0];"
+            };
+            let report = analyze_c_units_parallel(
+                &[("arr_mut.c".into(), make_src(stmt, master))],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Unsafe,
+                "unlocked mutating op `{stmt}` on array member must be Unsafe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // 2. Pointer escape of decaying array member -> Unknown, even under lock.
+        for stmt in [
+            "int *q = ctx->buf; q[0] = 1;",
+            "int *q; q = ctx->buf; q[0] = 1;",
+            "int *q = (int *)ctx->buf; q[0] = 1;",
+            "int *q = ctx->buf + 1; q[0] = 1;",
+            "int *q = ctx->mat[0]; q[0] = 1;",
+            "work(ctx->buf + 1);",
+        ] {
+            let unlocked = analyze_c_units_parallel(
+                &[("arr_esc.c".into(), make_src(stmt, "int v = ctx->buf[0];"))],
+                &contracts,
+            );
+            assert_eq!(
+                unlocked.verdict,
+                ParallelVerdict::Unknown,
+                "unlocked escape `{stmt}` on array member must be Unknown: {:?}",
+                unlocked.diagnostics
+            );
+            let locked_worker =
+                format!("pthread_mutex_lock(&ctx->lock); {stmt} pthread_mutex_unlock(&ctx->lock);");
+            let locked_master = "pthread_mutex_lock(&ctx->lock); int v = ctx->buf[0]; pthread_mutex_unlock(&ctx->lock);";
+            let locked = analyze_c_units_parallel(
+                &[(
+                    "arr_esc_locked.c".into(),
+                    make_src(&locked_worker, locked_master),
+                )],
+                &contracts,
+            );
+            assert_eq!(
+                locked.verdict,
+                ParallelVerdict::Unknown,
+                "locked escape `{stmt}` on array member must stay Unknown: {:?}",
+                locked.diagnostics
+            );
+        }
+
+        // 3. Unmodeled callee taking decaying array member -> Unknown without
+        //    lock, Safe with common lock.
+        let unmodeled_unlocked = analyze_c_units_parallel(
+            &[(
+                "arr_call.c".into(),
+                make_src("work(ctx->buf);", "int v = ctx->buf[0];"),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            unmodeled_unlocked.verdict,
+            ParallelVerdict::Unknown,
+            "passing array member to unmodeled callee without lock must be Unknown: {:?}",
+            unmodeled_unlocked.diagnostics
+        );
+        let unmodeled_locked = analyze_c_units_parallel(
+            &[(
+                "arr_call_locked.c".into(),
+                make_src(
+                    "pthread_mutex_lock(&ctx->lock); work(ctx->buf); pthread_mutex_unlock(&ctx->lock);",
+                    "pthread_mutex_lock(&ctx->lock); int v = ctx->buf[0]; pthread_mutex_unlock(&ctx->lock);",
+                ),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            unmodeled_locked.verdict,
+            ParallelVerdict::Safe,
+            "passing array member to callee under common lock must be Safe: {:?}",
+            unmodeled_locked.diagnostics
+        );
+
+        // 4. Positive controls: race-free read-only uses stay Safe.
+        for stmt in [
+            "int v = ctx->buf[0];",
+            "int v = *ctx->buf;",
+            "int v = ctx->mat[0][0];",
+            "memcpy(dst, ctx->buf, 4);",
+            "memcmp(ctx->buf, dst, 4);",
+            "inspect_buf_ro(ctx->buf);",
+            "int sz = sizeof(ctx->buf);",
+            "if (ctx->buf == dst) { work(); }",
+            "int v = ctx->count;",
+            "work(ctx->count);",
+            "int *q = ctx->ptr;",
+            "memcpy(own->buf, x, 4); int *q = own->buf; q[0] = 1;",
+        ] {
+            let report = analyze_c_units_parallel(
+                &[("arr_ro.c".into(), make_src(stmt, "int v = ctx->buf[0];"))],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Safe,
+                "read-only or local use `{stmt}` must stay Safe: {:?}",
+                report.diagnostics
+            );
+        }
     }
 }
