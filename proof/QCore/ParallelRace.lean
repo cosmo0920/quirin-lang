@@ -690,4 +690,105 @@ theorem uncontracted_arg_stays_address_passed :
     readOnlyArgUse false = .addressPassed := by
   decide
 
+/-! ## Whole-object writes and uncontracted external root calls
+
+Card **PARALLEL-RACE-WHOLE-OBJECT-WRITES**. A store through a shared root
+(`*ctx = other`, `ctx[0] = other`, `memset(ctx, ...)`, `memcpy(ctx, ...)`)
+names no member and writes every member of the object; handing a shared root
+to a callee with neither a body in the audited translation units nor a
+contract refuses the report (`Unknown`). Mirrors
+`qcore_core::parallel_race::{WHOLE_OBJECT_FIELD, whole_object_matches_field,
+fields_may_conflict, whole_object_call_refuses}`. -/
+
+/-- Target of a recorded access: one named member or the whole object (`*`). -/
+inductive FieldTarget (Field : Type) where
+  | member (f : Field)
+  | wholeObject
+  deriving DecidableEq, Repr
+
+/-- Whether an access targeting `target` touches member `f`. -/
+def targetTouchesMember {Field : Type} [DecidableEq Field]
+    (target : FieldTarget Field) (f : Field) : Bool :=
+  match target with
+  | .member m => decide (m = f)
+  | .wholeObject => true
+
+/-- Whether two access targets may touch a common member. -/
+def targetsMayConflict {Field : Type} [DecidableEq Field]
+    (a b : FieldTarget Field) : Bool :=
+  match a, b with
+  | .wholeObject, _ => true
+  | _, .wholeObject => true
+  | .member f1, .member f2 => decide (f1 = f2)
+
+/-- A whole-object access touches every member `f`. -/
+theorem whole_object_touches_every_member {Field : Type} [DecidableEq Field] (f : Field) :
+    targetTouchesMember (.wholeObject : FieldTarget Field) f = true := rfl
+
+/-- Two targets conflict whenever there exists a member touched by both. -/
+theorem common_member_implies_targets_conflict {Field : Type} [DecidableEq Field]
+    (a b : FieldTarget Field) (f : Field)
+    (ha : targetTouchesMember a f = true)
+    (hb : targetTouchesMember b f = true) :
+    targetsMayConflict a b = true := by
+  cases a with
+  | wholeObject => rfl
+  | member f1 =>
+    cases b with
+    | wholeObject => rfl
+    | member f2 =>
+      simp [targetTouchesMember] at ha hb
+      simp [targetsMayConflict, ha, hb]
+
+/-- A whole-object write without a common lock conflicts with any direct
+    concurrent access to any member `f`, reporting `Unsafe`. -/
+theorem whole_object_write_conflicts_with_any_member_access {Field : Type} [DecidableEq Field]
+    (f : Field) (otherUse : MemberUse) (hDirect : otherUse.proved.isSome = true) :
+    targetsMayConflict (.wholeObject : FieldTarget Field) (.member f) = true ∧
+    conflictVerdict .write otherUse false = .Unsafe := by
+  refine ⟨rfl, ?_⟩
+  cases otherUse <;> simp [MemberUse.proved, conflictVerdict, MemberUse.mayWrite] at hDirect ⊢
+
+/-- A whole-object write against any `guarded_by` discipline without its lock
+    reports `Unsafe`. -/
+theorem whole_object_write_without_guard_is_unsafe {Field : Type} [DecidableEq Field]
+    (f : Field) :
+    targetTouchesMember (.wholeObject : FieldTarget Field) f = true ∧
+    guardedVerdict .write false = .Unsafe :=
+  ⟨rfl, rfl⟩
+
+/-- A whole-object write against any `immutable` discipline reports `Unsafe`. -/
+theorem whole_object_write_of_immutable_is_unsafe {Field : Type} [DecidableEq Field]
+    (f : Field) :
+    targetTouchesMember (.wholeObject : FieldTarget Field) f = true ∧
+    immutableVerdict .write = .Unsafe :=
+  ⟨rfl, rfl⟩
+
+/-- Whether passing a shared root to a callee refuses the report.
+    Mirrors `qcore_core::parallel_race::whole_object_call_refuses`. -/
+def wholeObjectCallRefuses (hasBody hasContract : Bool)
+    (position : UnreadPosition) (shared live : Bool) : Bool :=
+  if hasBody || hasContract then false
+  else unreadRefuses position shared live
+
+/-- Passing a shared root to a callee with neither body nor contract in a
+    worker entry is never certified `Safe`. -/
+theorem uncontracted_bodyless_worker_call_never_safe (live : Bool) (v : Verdict) :
+    applyUnmodeled (wholeObjectCallRefuses false false .workerEntry true live) v ≠ .Safe := by
+  simpa [wholeObjectCallRefuses, unreadRefuses] using unmodeled_never_certifies_safe v
+
+/-- Passing a shared root to a callee with neither body nor contract in a
+    master while a worker is live is never certified `Safe`. -/
+theorem uncontracted_bodyless_master_call_never_safe (shared : Bool) (v : Verdict) :
+    applyUnmodeled (wholeObjectCallRefuses false false .master shared true) v ≠ .Safe := by
+  simpa [wholeObjectCallRefuses, unreadRefuses] using unmodeled_never_certifies_safe v
+
+/-- Passing a shared root to an uncontracted bodyless callee never lowers
+    `Unsafe` to `Safe`. -/
+theorem whole_object_call_keeps_unsafe (hasBody hasContract : Bool)
+    (position : UnreadPosition) (shared live : Bool) :
+    applyUnmodeled (wholeObjectCallRefuses hasBody hasContract position shared live) .Unsafe =
+      .Unsafe := by
+  cases hasBody <;> cases hasContract <;> cases position <;> cases shared <;> cases live <;> rfl
+
 end QCore.ParallelRace

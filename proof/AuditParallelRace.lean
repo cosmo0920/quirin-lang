@@ -50,3 +50,11 @@ import QCore.ParallelRace
 #print axioms QCore.ParallelRace.per_worker_join_preserves_unjoined_sibling
 #print axioms QCore.ParallelRace.return_tid_release_sound
 #print axioms QCore.ParallelRace.unbound_return_tid_release_unsafe
+#print axioms QCore.ParallelRace.whole_object_touches_every_member
+#print axioms QCore.ParallelRace.common_member_implies_targets_conflict
+#print axioms QCore.ParallelRace.whole_object_write_conflicts_with_any_member_access
+#print axioms QCore.ParallelRace.whole_object_write_without_guard_is_unsafe
+#print axioms QCore.ParallelRace.whole_object_write_of_immutable_is_unsafe
+#print axioms QCore.ParallelRace.uncontracted_bodyless_worker_call_never_safe
+#print axioms QCore.ParallelRace.uncontracted_bodyless_master_call_never_safe
+#print axioms QCore.ParallelRace.whole_object_call_keeps_unsafe

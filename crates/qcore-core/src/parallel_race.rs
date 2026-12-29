@@ -149,6 +149,26 @@ pub const fn conflict_verdict(
     ParallelVerdict::Safe
 }
 
+/// Sentinel [`FieldAccess::field`] value representing an access to the whole
+/// shared object (e.g. `*ctx = other`, `ctx[0] = other`, `memset(ctx, ...)`,
+/// `memcpy(ctx, ...)`). Matches every member of that object
+/// (`QCore.ParallelRace.FieldTarget.wholeObject`).
+pub const WHOLE_OBJECT_FIELD: &str = "*";
+
+/// Returns `true` when an access targeting `access_field` touches `target_field`:
+/// either exact member equality or a whole-object access (`*`).
+#[must_use]
+pub fn whole_object_matches_field(access_field: &str, target_field: &str) -> bool {
+    access_field == target_field || access_field == WHOLE_OBJECT_FIELD
+}
+
+/// Returns `true` when two access targets may touch a common member
+/// (`QCore.ParallelRace.targetsMayConflict`).
+#[must_use]
+pub fn fields_may_conflict(a: &str, b: &str) -> bool {
+    a == b || a == WHOLE_OBJECT_FIELD || b == WHOLE_OBJECT_FIELD
+}
+
 /// One field access on a tracked root inside a function body.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FieldAccess {
@@ -308,6 +328,43 @@ pub enum UnreadPosition {
     Helper { checked: bool },
     /// The function that spawns the worker.
     Master,
+}
+
+/// Whether passing a shared root to `callee` refuses the report:
+/// `QCore.ParallelRace.wholeObjectCallRefuses`.
+///
+/// A callee with neither a body in the audited translation units nor a
+/// contract may read or write any member of the shared object, so the report
+/// is refused (`Unknown`) whenever the call stands in a concurrent position
+/// on a shared/live root.
+#[must_use]
+pub const fn whole_object_call_refuses(
+    has_body: bool,
+    has_contract: bool,
+    position: UnreadPosition,
+    may_be_shared: bool,
+    after_spawn_before_join: bool,
+) -> bool {
+    if has_body || has_contract {
+        false
+    } else {
+        unread_refuses(position, may_be_shared, after_spawn_before_join)
+    }
+}
+
+/// A shared root passed directly to a callee that has no data-effect parallel
+/// contract (card PARALLEL-RACE-WHOLE-OBJECT-WRITES). If the callee also has
+/// no body in the audited translation units, the report is refused (`Unknown`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct WholeObjectCall {
+    pub line: usize,
+    pub callee: String,
+    pub root: String,
+    /// Declared type of `root` when known (used to filter multi-worker helper
+    /// contexts, matching [`UnreadAccess::owner_types`]).
+    pub owner_type: Option<String>,
+    pub may_be_shared: bool,
+    pub after_spawn_before_join: bool,
 }
 
 /// Whether an unread access refuses the report: `QCore.ParallelRace.unreadRefuses`.
@@ -503,6 +560,9 @@ pub struct ParallelFunctionSummary {
     pub accesses: Vec<FieldAccess>,
     /// Selections of a member that are not read (fail-closed).
     pub unread_accesses: BTreeSet<UnreadAccess>,
+    /// Shared roots handed to a callee without a data-effect contract;
+    /// refused (`Unknown`) when the callee also has no body in `summaries`.
+    pub whole_object_calls: BTreeSet<WholeObjectCall>,
     pub releases: Vec<ReleaseSite>,
     /// Non-loop channel/pipe sends performed by this function (`channel -> count`).
     pub sent_channels: BTreeMap<String, usize>,
@@ -1252,17 +1312,59 @@ pub fn check_parallel_program(
                 unread.after_spawn_before_join,
             )
         });
+        for call in &summary.whole_object_calls {
+            let has_body = summaries.contains_key(&call.callee);
+            let position = if is_worker_entry {
+                UnreadPosition::WorkerEntry
+            } else {
+                let reaches_context = call
+                    .owner_type
+                    .as_ref()
+                    .is_none_or(|ty| shared_types.contains(ty));
+                let is_single_threaded_helper = disciplines
+                    .get(func)
+                    .is_some_and(|ds| ds.contains(&ParallelDiscipline::SingleThreaded));
+                let helper_concurrent = several && !is_single_threaded_helper;
+                let has_member_discipline = active.iter().any(|discipline| {
+                    matches!(
+                        discipline,
+                        ParallelDiscipline::GuardedBy { .. } | ParallelDiscipline::Immutable { .. }
+                    )
+                });
+                UnreadPosition::Helper {
+                    checked: (helper_concurrent || has_member_discipline) && reaches_context,
+                }
+            };
+            if whole_object_call_refuses(
+                has_body,
+                false,
+                position,
+                call.may_be_shared,
+                call.after_spawn_before_join,
+            ) {
+                refused.insert((
+                    call.line,
+                    format!(
+                        "shared root `{}` passed to unmodeled callee `{}`",
+                        call.root, call.callee
+                    ),
+                ));
+            }
+        }
         for access in &summary.accesses {
             if !access.is_shared_root {
                 continue;
             }
+            let is_whole = access.field == WHOLE_OBJECT_FIELD;
             let mut covered_by_discipline = false;
             for disc in &active {
                 match disc {
                     ParallelDiscipline::GuardedBy { field, lock_field }
-                        if *field == access.field =>
+                        if whole_object_matches_field(&access.field, field) =>
                     {
-                        covered_by_discipline = true;
+                        if !is_whole {
+                            covered_by_discipline = true;
+                        }
                         let held = access.must_held_locks.contains(lock_field);
                         let found = guarded_verdict(access.kind, held);
                         if found == ParallelVerdict::Unknown {
@@ -1276,15 +1378,19 @@ pub fn check_parallel_program(
                                 verdict: ParallelVerdict::Unsafe,
                                 severity: None,
                                 kind: ParallelDiagnosticKind::UnguardedAccess {
-                                    field: access.field.clone(),
+                                    field: field.clone(),
                                     required_lock: lock_field.clone(),
                                     kind: access.kind.proved().unwrap_or(access.kind),
                                 },
                             });
                         }
                     }
-                    ParallelDiscipline::Immutable { field } if *field == access.field => {
-                        covered_by_discipline = true;
+                    ParallelDiscipline::Immutable { field }
+                        if whole_object_matches_field(&access.field, field) =>
+                    {
+                        if !is_whole {
+                            covered_by_discipline = true;
+                        }
                         let found = immutable_verdict(access.kind);
                         if found == ParallelVerdict::Unknown {
                             refused.insert(indirect_refusal(access));
@@ -1297,7 +1403,7 @@ pub fn check_parallel_program(
                                 verdict: ParallelVerdict::Unsafe,
                                 severity: None,
                                 kind: ParallelDiagnosticKind::ImmutableWrite {
-                                    field: access.field.clone(),
+                                    field: field.clone(),
                                 },
                             });
                         }
@@ -1407,6 +1513,24 @@ pub fn check_parallel_program(
                 unread.after_spawn_before_join,
             )
         });
+        for call in &summary.whole_object_calls {
+            let has_body = summaries.contains_key(&call.callee);
+            if whole_object_call_refuses(
+                has_body,
+                false,
+                UnreadPosition::Master,
+                call.may_be_shared,
+                call.after_spawn_before_join,
+            ) {
+                refused.insert((
+                    call.line,
+                    format!(
+                        "shared root `{}` passed to unmodeled callee `{}`",
+                        call.root, call.callee
+                    ),
+                ));
+            }
+        }
 
         let spawned_entries: BTreeSet<String> = caller_spawns
             .iter()
@@ -1440,13 +1564,16 @@ pub fn check_parallel_program(
                 });
                 continue;
             }
+            let is_whole = access.field == WHOLE_OBJECT_FIELD;
             let mut covered = false;
             for disc in &active {
                 match disc {
                     ParallelDiscipline::GuardedBy { field, lock_field }
-                        if *field == access.field =>
+                        if whole_object_matches_field(&access.field, field) =>
                     {
-                        covered = true;
+                        if !is_whole {
+                            covered = true;
+                        }
                         let held = access.must_held_locks.contains(lock_field);
                         let found = guarded_verdict(access.kind, held);
                         if found == ParallelVerdict::Unknown {
@@ -1460,15 +1587,19 @@ pub fn check_parallel_program(
                                 verdict: ParallelVerdict::Unsafe,
                                 severity: None,
                                 kind: ParallelDiagnosticKind::UnguardedAccess {
-                                    field: access.field.clone(),
+                                    field: field.clone(),
                                     required_lock: lock_field.clone(),
                                     kind: access.kind.proved().unwrap_or(access.kind),
                                 },
                             });
                         }
                     }
-                    ParallelDiscipline::Immutable { field } if *field == access.field => {
-                        covered = true;
+                    ParallelDiscipline::Immutable { field }
+                        if whole_object_matches_field(&access.field, field) =>
+                    {
+                        if !is_whole {
+                            covered = true;
+                        }
                         let found = immutable_verdict(access.kind);
                         if found == ParallelVerdict::Unknown {
                             refused.insert(indirect_refusal(access));
@@ -1481,7 +1612,7 @@ pub fn check_parallel_program(
                                 verdict: ParallelVerdict::Unsafe,
                                 severity: None,
                                 kind: ParallelDiagnosticKind::ImmutableWrite {
-                                    field: access.field.clone(),
+                                    field: field.clone(),
                                 },
                             });
                         }
@@ -1572,12 +1703,34 @@ pub fn check_parallel_program(
 
     // 4. Unconstrained concurrent conflict check (master vs worker, and
     //    worker vs worker when multiple instances of an entry can run).
+    //    A whole-object access (`*`) touches every non-global member of its
+    //    object and conflicts with any named-member or whole-object access on
+    //    a potentially aliasing owner type.
     for (field, w_accesses) in &worker_accesses_by_field {
         // Master vs. worker conflict (only when that master actually spawns one
         // of the worker entries reaching `wa`).
-        if let Some(m_accesses) = master_post_spawn_accesses_by_field.get(field) {
+        let mut master_lists = Vec::new();
+        if field == WHOLE_OBJECT_FIELD {
+            for (m_field, m_accesses) in &master_post_spawn_accesses_by_field {
+                master_lists.push((m_field.as_str(), m_accesses.as_slice(), true));
+            }
+        } else {
+            if let Some(m_accesses) = master_post_spawn_accesses_by_field.get(field) {
+                master_lists.push((field.as_str(), m_accesses.as_slice(), false));
+            }
+            if let Some(m_whole) = master_post_spawn_accesses_by_field.get(WHOLE_OBJECT_FIELD) {
+                master_lists.push((field.as_str(), m_whole.as_slice(), true));
+            }
+        }
+        for (report_field, m_accesses, skip_globals) in master_lists {
             for (wa, w_entries, w_locks) in w_accesses {
+                if skip_globals && wa.owner_type.as_deref() == Some("__global__") {
+                    continue;
+                }
                 for (ma, m_entries) in m_accesses {
+                    if skip_globals && ma.owner_type.as_deref() == Some("__global__") {
+                        continue;
+                    }
                     if !w_entries.iter().any(|e| m_entries.contains(e)) {
                         continue;
                     }
@@ -1610,7 +1763,7 @@ pub fn check_parallel_program(
                             verdict: ParallelVerdict::Unsafe,
                             severity: None,
                             kind: ParallelDiagnosticKind::UnsynchronizedRace {
-                                field: field.clone(),
+                                field: report_field.to_owned(),
                                 other_function: ma.function.clone(),
                                 other_line: ma.line,
                             },
@@ -1664,6 +1817,60 @@ pub fn check_parallel_program(
                             other_line: wa2.line,
                         },
                     });
+                }
+            }
+        }
+
+        // Cross-check named-member worker accesses against whole-object worker accesses.
+        if field != WHOLE_OBJECT_FIELD
+            && let Some(w_whole) = worker_accesses_by_field.get(WHOLE_OBJECT_FIELD)
+        {
+            for (wa1, entries1, locks1) in w_accesses {
+                if wa1.owner_type.as_deref() == Some("__global__") {
+                    continue;
+                }
+                for (wa2, entries2, locks2) in w_whole {
+                    let concurrent_workers = entries1.iter().any(|e1| {
+                        entries2
+                            .iter()
+                            .any(|e2| e1 != e2 || entry_multi.contains(e1))
+                    });
+                    if !concurrent_workers {
+                        continue;
+                    }
+                    if !owner_types_may_alias(wa1.owner_type.as_deref(), wa2.owner_type.as_deref())
+                    {
+                        continue;
+                    }
+                    let common_lock = locks1.iter().any(|l| locks2.contains(l));
+                    let channel_ordered =
+                        ordered_by_channel(wa1, wa2, &canon_ch, &disqualified_channels);
+                    let found =
+                        conflict_verdict(wa1.kind, wa2.kind, common_lock || channel_ordered);
+                    if found == ParallelVerdict::Unknown {
+                        let access = if wa1.kind.is_indirect() { wa1 } else { wa2 };
+                        worker_refusals
+                            .entry(access.function.as_str())
+                            .or_default()
+                            .insert(indirect_refusal(access));
+                    } else if found == ParallelVerdict::Unsafe {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: wa1.function.clone(),
+                            unit_path: summaries
+                                .get(&wa1.function)
+                                .map(|s| s.unit_path.clone())
+                                .unwrap_or_default(),
+                            line: wa1.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            severity: None,
+                            kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                                field: field.clone(),
+                                other_function: wa2.function.clone(),
+                                other_line: wa2.line,
+                            },
+                        });
+                    }
                 }
             }
         }

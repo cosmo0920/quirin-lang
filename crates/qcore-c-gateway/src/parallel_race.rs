@@ -39,8 +39,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
 use qcore_core::parallel_race::{
     AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite,
-    SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, UnreadCause,
-    check_parallel_program, check_signal_handlers, classify_threading_domains,
+    SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, UnreadCause, WHOLE_OBJECT_FIELD,
+    WholeObjectCall, check_parallel_program, check_signal_handlers, classify_threading_domains,
 };
 pub use qcore_core::parallel_race::{
     ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelSeverityBreakdown,
@@ -494,6 +494,9 @@ struct FlowState {
     /// Tracking per-worker pairs lets multiple workers share the same `arg_root`
     /// while discharging each worker independently once its `thread_id` is joined.
     spawned_roots: BTreeMap<String, BTreeSet<(String, Option<String>)>>,
+    /// Roots spawned via `&root` (value objects passed by address to a worker,
+    /// so `root = other;` in the spawner writes the whole shared object).
+    address_taken_spawned_roots: BTreeSet<String>,
     /// Thread IDs guaranteed joined on every path reaching this point.
     checked_joined: BTreeSet<String>,
     /// Roots registered via `register_worker` (e.g. `flb_tp_thread_create`)
@@ -540,6 +543,9 @@ struct FlowState {
     /// Local variables bound to a canonical static mutex handle returned by a
     /// `quant #parallel static_mutex #ID;` allocator (joined by exact-match intersection).
     static_mutex_aliases: BTreeMap<String, String>,
+    /// Local pointer variables derived from a member selection (`&ctx->count`,
+    /// `ctx->sub`) rather than the whole shared root object.
+    member_aliases: BTreeSet<String>,
 }
 
 impl FlowState {
@@ -568,6 +574,8 @@ impl FlowState {
                 .or_default()
                 .extend(workers.iter().cloned());
         }
+        self.address_taken_spawned_roots
+            .extend(other.address_taken_spawned_roots.iter().cloned());
         for (root, workers) in &other.deferred_roots {
             self.deferred_roots
                 .entry(root.clone())
@@ -597,6 +605,8 @@ impl FlowState {
         self.local_vars.extend(other.local_vars.iter().cloned());
         self.static_mutex_aliases
             .retain(|var, canonical| other.static_mutex_aliases.get(var) == Some(canonical));
+        self.member_aliases
+            .extend(other.member_aliases.iter().cloned());
     }
 
     fn record_joined_tid(&mut self, tid: String) {
@@ -628,6 +638,10 @@ impl FlowState {
 
     fn is_shared_root(&self, root: &str) -> bool {
         self.param_aliases.contains(root) || self.spawned_roots.contains_key(root)
+    }
+
+    fn is_whole_object_root(&self, root: &str) -> bool {
+        self.is_shared_root(root) && !self.member_aliases.contains(root)
     }
 
     fn remove_failed_worker(&mut self, arg_root: &str, entry: &str, tid: &Option<String>) {
@@ -1011,6 +1025,7 @@ fn scan_expr_tokens(
     summary: &mut ParallelFunctionSummary,
 ) {
     // Record local variable struct/typedef declarations (`struct foo *x;` or `struct foo *x = ...;`).
+    let mut decl_lhs_end = 0usize;
     {
         let decl_end = tokens
             .iter()
@@ -1020,10 +1035,12 @@ fn scan_expr_tokens(
         if let Some((name, ty)) = parse_decl_var_type(&decl_slice) {
             state.local_vars.insert(name.clone());
             state.var_types.insert(name, ty);
+            decl_lhs_end = decl_end;
         } else if is_local_decl_prefix(&decl_slice)
             && let Some(name) = last_ident(&decl_slice)
         {
             state.local_vars.insert(name.to_owned());
+            decl_lhs_end = decl_end;
         }
     }
 
@@ -1067,6 +1084,11 @@ fn scan_expr_tokens(
                 .is_some_and(|root| state.param_aliases.contains(root))
         {
             state.param_aliases.insert(lhs.clone());
+            if rhs_ident.contains('.') {
+                state.member_aliases.insert(lhs.clone());
+            } else {
+                state.member_aliases.remove(lhs.as_str());
+            }
         }
         if let (Some(lhs_key), Some(rhs_key)) =
             (extract_lhs_tid_key(&tokens[..eq_pos]), extract_tid_key(rhs))
@@ -1152,6 +1174,99 @@ fn scan_expr_tokens(
                             existing.retain(|l| state.must_held_locks.contains(l));
                         })
                         .or_insert_with(|| state.must_held_locks.clone());
+
+                    // Card PARALLEL-RACE-WHOLE-OBJECT-WRITES: standard whole-object
+                    // memory operations record whole-object writes/reads on shared
+                    // roots; other callees without a data-effect contract record a
+                    // `WholeObjectCall` (refused if the callee also has no body).
+                    match callee {
+                        "memset" | "bzero" => {
+                            if let Some(root) = args.first().and_then(|a| extract_passed_root(a))
+                                && state.is_shared_root(&root)
+                            {
+                                record_whole_object_access(
+                                    &root,
+                                    call_line,
+                                    AccessKind::Write,
+                                    in_loop,
+                                    state,
+                                    summary,
+                                );
+                            }
+                        }
+                        "memcpy" | "memmove" => {
+                            if let Some(root) = args.first().and_then(|a| extract_passed_root(a))
+                                && state.is_shared_root(&root)
+                            {
+                                record_whole_object_access(
+                                    &root,
+                                    call_line,
+                                    AccessKind::Write,
+                                    in_loop,
+                                    state,
+                                    summary,
+                                );
+                            }
+                            if let Some(root) = args.get(1).and_then(|a| extract_passed_root(a))
+                                && state.is_shared_root(&root)
+                            {
+                                record_whole_object_access(
+                                    &root,
+                                    call_line,
+                                    AccessKind::Read,
+                                    in_loop,
+                                    state,
+                                    summary,
+                                );
+                            }
+                        }
+                        "memcmp" => {
+                            for arg in args.iter().take(2) {
+                                if let Some(root) = extract_passed_root(arg)
+                                    && state.is_shared_root(&root)
+                                {
+                                    record_whole_object_access(
+                                        &root,
+                                        call_line,
+                                        AccessKind::Read,
+                                        in_loop,
+                                        state,
+                                        summary,
+                                    );
+                                }
+                            }
+                        }
+                        "pthread_attr_setdetachstate" | "pthread_mutex_init" => {}
+                        _ => {
+                            for (arg_idx, arg) in args.iter().enumerate() {
+                                if let Some(root) = extract_passed_root(arg)
+                                    && state.is_shared_root(&root)
+                                {
+                                    if contracts.is_read_only_param(callee, arg_idx) {
+                                        record_whole_object_access(
+                                            &root,
+                                            call_line,
+                                            AccessKind::Read,
+                                            in_loop,
+                                            state,
+                                            summary,
+                                        );
+                                    } else {
+                                        summary.whole_object_calls.insert(WholeObjectCall {
+                                            line: call_line,
+                                            callee: callee.to_owned(),
+                                            owner_type: state.var_types.get(&root).cloned(),
+                                            may_be_shared: true,
+                                            after_spawn_before_join: !state
+                                                .live_concurrent_entries(&root)
+                                                .is_empty(),
+                                            root,
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1224,6 +1339,12 @@ fn scan_expr_tokens(
                     _ => None,
                 };
                 if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
+                    if args
+                        .get(arg_idx)
+                        .is_some_and(|a| arg_passes_address_of_root(a))
+                    {
+                        state.address_taken_spawned_roots.insert(arg_root.clone());
+                    }
                     state
                         .deferred_roots
                         .entry(arg_root.clone())
@@ -1332,6 +1453,12 @@ fn scan_expr_tokens(
                     .and_then(|ti| args.get(ti))
                     .and_then(|a| extract_tid_key(a));
                 if let (Some(entry_function), Some(arg_root)) = (entry_fn, arg_root) {
+                    if args
+                        .get(arg_idx)
+                        .is_some_and(|a| arg_passes_address_of_root(a))
+                    {
+                        state.address_taken_spawned_roots.insert(arg_root.clone());
+                    }
                     state
                         .spawned_roots
                         .entry(arg_root.clone())
@@ -1550,6 +1677,29 @@ fn scan_expr_tokens(
             continue;
         }
 
+        // Card PARALLEL-RACE-WHOLE-OBJECT-WRITES: a store through a shared root
+        // (`*ctx = other`, `ctx[0] = other`, `*(ctx + 1) = other`, or `ctx = other`
+        // when `&ctx` was spawned) writes every member of the shared object.
+        if is_ident(&tokens[i].text)
+            && state.is_whole_object_root(&tokens[i].text)
+            && is_whole_object_store_at(
+                tokens,
+                i,
+                decl_lhs_end,
+                state.address_taken_spawned_roots.contains(&tokens[i].text),
+            )
+        {
+            let root = tokens[i].text.clone();
+            record_whole_object_access(
+                &root,
+                tokens[i].line,
+                AccessKind::Write,
+                in_loop,
+                state,
+                summary,
+            );
+        }
+
         // File-scope mutable global access (Probe P3): unshadowed identifier
         // declared at file scope, not a call, member name, tag, or `&g`.
         if is_ident(&tokens[i].text)
@@ -1597,6 +1747,159 @@ fn scan_expr_tokens(
 
         i += 1;
     }
+}
+
+/// Record a whole-object read or write on `root` (field `*`).
+fn record_whole_object_access(
+    root: &str,
+    line: usize,
+    kind: AccessKind,
+    in_loop: bool,
+    state: &mut FlowState,
+    summary: &mut ParallelFunctionSummary,
+) {
+    let live_worker_entries = state.live_concurrent_entries(root);
+    let acc_idx = summary.accesses.len();
+    summary.accesses.push(FieldAccess {
+        function: summary.function.clone(),
+        line,
+        root: root.to_owned(),
+        owner_type: state.var_types.get(root).cloned(),
+        field: WHOLE_OBJECT_FIELD.to_owned(),
+        kind,
+        must_held_locks: state.must_held_locks.clone(),
+        after_spawn_before_join: !live_worker_entries.is_empty(),
+        live_worker_entries,
+        is_shared_root: state.is_shared_root(root),
+        before_send_channels: BTreeSet::new(),
+        must_received_channels: state.must_received_channels.clone(),
+    });
+    if !in_loop {
+        state
+            .pre_send_accesses
+            .insert(acc_idx, state.may_sent_channels.clone());
+    }
+}
+
+/// Returns `true` when `arg` contains a member selection (`.` or `->`).
+fn arg_has_member_selection(arg: &[Token]) -> bool {
+    arg.iter().any(|t| t.text == ".")
+        || arg
+            .windows(2)
+            .any(|pair| pair[0].text == "-" && pair[1].text == ">")
+}
+
+/// Returns `true` when `arg` passes the address of a root (`&root`, `(void *)&root`).
+fn arg_passes_address_of_root(arg: &[Token]) -> bool {
+    if arg_has_member_selection(arg) {
+        return false;
+    }
+    let mut slice = arg;
+    while slice.first().is_some_and(|t| t.text == "(")
+        && let Some(close) = matching(slice, 0, "(", ")")
+        && close + 1 < slice.len()
+    {
+        slice = &slice[close + 1..];
+    }
+    slice.first().is_some_and(|t| t.text == "&")
+}
+
+/// Extract the root identifier when a call argument passes the whole object
+/// (e.g. `ctx`, `&ctx`, `(void *)ctx`, `ctx + 1`, `&ctx[i]`) without selecting
+/// a member.
+fn extract_passed_root(arg: &[Token]) -> Option<String> {
+    if arg_has_member_selection(arg) {
+        return None;
+    }
+    let mut slice = arg;
+    loop {
+        if slice
+            .first()
+            .is_some_and(|t| matches!(t.text.as_str(), "&" | "*"))
+        {
+            slice = &slice[1..];
+            continue;
+        }
+        if slice.first().is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(slice, 0, "(", ")")
+            && close + 1 < slice.len()
+        {
+            slice = &slice[close + 1..];
+            continue;
+        }
+        break;
+    }
+    if slice.is_empty() || !is_ident(&slice[0].text) {
+        return None;
+    }
+    let root = slice[0].text.as_str();
+    if slice.len() == 1 {
+        return Some(root.to_owned());
+    }
+    let after_idx = after_subscripts(slice, 1);
+    if after_idx == slice.len() {
+        return Some(root.to_owned());
+    }
+    // Pointer arithmetic `ctx + n` or `ctx - n` (excluding comparisons/logical ops).
+    if matches!(slice[1].text.as_str(), "+" | "-")
+        && !slice
+            .iter()
+            .any(|t| matches!(t.text.as_str(), "=" | "!" | "<" | ">" | "&" | "|"))
+    {
+        return Some(root.to_owned());
+    }
+    None
+}
+
+/// Returns `true` when `tokens[i]` is a store through a shared root:
+/// `*ctx = other`, `ctx[0] = other`, `*(ctx + 1) = other`, `((T *)ctx)[0] = other`,
+/// or `ctx = other` when `&ctx` was spawned.
+fn is_whole_object_store_at(
+    tokens: &[Token],
+    i: usize,
+    decl_lhs_end: usize,
+    is_addr_spawned: bool,
+) -> bool {
+    if i < decl_lhs_end {
+        return false;
+    }
+    if tokens.get(i + 1).is_some_and(|t| t.text == "(") {
+        return false;
+    }
+    if i > 0
+        && matches!(
+            tokens[i - 1].text.as_str(),
+            "." | ">" | "struct" | "union" | "enum"
+        )
+    {
+        return false;
+    }
+    // Exclude pointer declarators (`void *ctx = arg;`, `const int *p = arg;`).
+    if i >= 1 && tokens[i - 1].text == "*" {
+        let mut p = i - 1;
+        while p > 0
+            && matches!(
+                tokens[p - 1].text.as_str(),
+                "*" | "const" | "volatile" | "restrict" | "__restrict" | "__restrict__"
+            )
+        {
+            p -= 1;
+        }
+        if p > 0 && is_c_scalar_or_qualifier(&tokens[p - 1].text) {
+            return false;
+        }
+    }
+    let end = after_subscripts(tokens, i + 1);
+    if selected_member_at(tokens, end) {
+        return false;
+    }
+    if end != i + 1 && is_write_context(tokens, i, end) {
+        return true;
+    }
+    if is_addr_spawned && is_write_context(tokens, i, i + 1) {
+        return true;
+    }
+    written_through(tokens, i, end)
 }
 
 /// The arguments the walker gives a synchronisation or registration role when
@@ -5886,6 +6189,319 @@ void launch(struct req_ctx *r) {
             ParallelVerdict::Unknown,
             "passing &member to uncontracted callee must remain Unknown: {:?}",
             unknown_report.diagnostics
+        );
+    }
+
+    /// Card PARALLEL-RACE-WHOLE-OBJECT-WRITES: whole-object stores (`*ctx = other`,
+    /// `ctx[0] = other`, `memset(ctx, ...)`, `memcpy(ctx, ...)`) write every member
+    /// of the shared object, and passing a shared root to a callee with neither
+    /// body nor contract refuses the report (`Unknown`).
+    #[test]
+    fn whole_object_writes_and_uncontracted_root_calls_are_fail_closed() {
+        let mut contracts =
+            qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let extra =
+            qcore_contract::parallel_contract::load_parallel_contracts(&BTreeMap::from([(
+                "whole_obj_ro.qv".to_owned(),
+                r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn inspect_whole_ro(c: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #c;
+};
+"#
+                .to_owned(),
+            )]))
+            .unwrap();
+        contracts.extend(extra).unwrap();
+
+        let make_pair = |worker_body: &str, master_body: &str, helper: &str| {
+            format!(
+                r#"
+struct job {{ int n; int count; int limit; pthread_mutex_t lock; }};
+{helper}
+void *worker_fn(void *arg) {{
+    struct job *ctx = arg;
+    struct job other;
+    struct job *own = 0;
+    {worker_body}
+    return 0;
+}}
+int run_master(struct job *ctx) {{
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    {master_body}
+    pthread_join(tid, 0);
+    return 0;
+}}
+"#
+            )
+        };
+
+        // Fail-closed negative controls: whole-object writes without lock beside
+        // a spawner that reads `ctx->n` must report Unsafe, never Safe.
+        for stmt in [
+            "*ctx = other;",
+            "(*ctx) = other;",
+            "ctx[0] = other;",
+            "*(ctx + 1) = other;",
+            "((struct job *)ctx)[0] = other;",
+            "memset(ctx, 0, sizeof(*ctx));",
+            "memcpy(ctx, &other, sizeof(*ctx));",
+            "memmove(ctx, &other, sizeof(*ctx));",
+            "bzero(ctx, sizeof(*ctx));",
+        ] {
+            let report = analyze_c_units_parallel(
+                &[(
+                    "whole_write.c".into(),
+                    make_pair(stmt, "int v = ctx->n;", ""),
+                )],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Unsafe,
+                "unlocked whole-object write `{stmt}` beside concurrent read must be Unsafe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Positive control: the same whole-object writes under a common lock are Safe.
+        for stmt in [
+            "*ctx = other;",
+            "memset(ctx, 0, sizeof(*ctx));",
+            "memcpy(ctx, &other, sizeof(*ctx));",
+        ] {
+            let worker =
+                format!("pthread_mutex_lock(&ctx->lock); {stmt} pthread_mutex_unlock(&ctx->lock);");
+            let master =
+                "pthread_mutex_lock(&ctx->lock); int v = ctx->n; pthread_mutex_unlock(&ctx->lock);";
+            let report = analyze_c_units_parallel(
+                &[("whole_locked.c".into(), make_pair(&worker, master, ""))],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Safe,
+                "locked whole-object write `{stmt}` with common lock must be Safe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Whole-object read (`memcpy(&other, ctx, ...)`) races with unlocked write
+        // in spawner (Unsafe) and is Safe beside read-only spawner.
+        let read_vs_write = analyze_c_units_parallel(
+            &[(
+                "whole_read_race.c".into(),
+                make_pair("memcpy(&other, ctx, sizeof(*ctx));", "ctx->n = 1;", ""),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            read_vs_write.verdict,
+            ParallelVerdict::Unsafe,
+            "whole-object read via memcpy beside unlocked write must be Unsafe: {:?}",
+            read_vs_write.diagnostics
+        );
+        let read_vs_read = analyze_c_units_parallel(
+            &[(
+                "whole_read_safe.c".into(),
+                make_pair("memcpy(&other, ctx, sizeof(*ctx));", "int v = ctx->n;", ""),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            read_vs_read.verdict,
+            ParallelVerdict::Safe,
+            "whole-object read via memcpy beside read-only spawner must be Safe: {:?}",
+            read_vs_read.diagnostics
+        );
+
+        // Positive control: whole-object writes on a local non-shared object stay Safe.
+        let local_report = analyze_c_units_parallel(
+            &[(
+                "whole_local.c".into(),
+                make_pair(
+                    "*own = other; memset(own, 0, sizeof(*own)); undefined_elsewhere(own);",
+                    "int v = ctx->n;",
+                    "",
+                ),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            local_report.verdict,
+            ParallelVerdict::Safe,
+            "whole-object writes and external calls on non-shared locals must stay Safe: {:?}",
+            local_report.diagnostics
+        );
+
+        // Fail-closed negative control: shared root handed to a callee with neither
+        // body nor contract refuses the report (Unknown), with or without a lock.
+        for worker in [
+            "undefined_elsewhere(ctx);",
+            "pthread_mutex_lock(&ctx->lock); undefined_elsewhere(ctx); pthread_mutex_unlock(&ctx->lock);",
+        ] {
+            let report = analyze_c_units_parallel(
+                &[(
+                    "whole_ext.c".into(),
+                    make_pair(worker, "int v = ctx->n;", ""),
+                )],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Unknown,
+                "passing shared root to bodyless uncontracted callee `{worker}` must be Unknown: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Master passing shared root to bodyless uncontracted callee while worker
+        // is live refuses (Unknown); after join is Safe.
+        let master_live_ext = analyze_c_units_parallel(
+            &[(
+                "master_live_ext.c".into(),
+                make_pair("int v = ctx->n;", "undefined_elsewhere(ctx);", ""),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            master_live_ext.verdict,
+            ParallelVerdict::Unknown,
+            "master passing live shared root to bodyless uncontracted callee must be Unknown: {:?}",
+            master_live_ext.diagnostics
+        );
+        let master_post_join = r#"
+struct job { int n; };
+void *worker_fn(void *arg) { struct job *ctx = arg; int v = ctx->n; return 0; }
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    struct job other;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    *ctx = other;
+    undefined_elsewhere(ctx);
+    return 0;
+}
+"#;
+        let post_join_report = analyze_c_units_parallel(
+            &[("master_post_join.c".into(), master_post_join.into())],
+            &contracts,
+        );
+        assert_eq!(
+            post_join_report.verdict,
+            ParallelVerdict::Safe,
+            "whole-object write and external call after pthread_join must be Safe: {:?}",
+            post_join_report.diagnostics
+        );
+
+        // Positive control: callee WITH a body in the audited translation units
+        // (reading only) is Safe, and callee WITH a `read_only` contract is Safe
+        // beside a read and Unsafe beside an unlocked write.
+        let with_body = analyze_c_units_parallel(
+            &[(
+                "whole_body.c".into(),
+                make_pair(
+                    "read_helper(ctx);",
+                    "int v = ctx->n;",
+                    "static int read_helper(struct job *c) { return c->n; }",
+                ),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            with_body.verdict,
+            ParallelVerdict::Safe,
+            "passing shared root to a helper with an audited read-only body must be Safe: {:?}",
+            with_body.diagnostics
+        );
+        let with_ro_safe = analyze_c_units_parallel(
+            &[(
+                "whole_ro_safe.c".into(),
+                make_pair("inspect_whole_ro(ctx);", "int v = ctx->n;", ""),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            with_ro_safe.verdict,
+            ParallelVerdict::Safe,
+            "passing shared root to read_only contracted callee beside read must be Safe: {:?}",
+            with_ro_safe.diagnostics
+        );
+        let with_ro_unsafe = analyze_c_units_parallel(
+            &[(
+                "whole_ro_unsafe.c".into(),
+                make_pair("inspect_whole_ro(ctx);", "ctx->n = 1;", ""),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            with_ro_unsafe.verdict,
+            ParallelVerdict::Unsafe,
+            "passing shared root to read_only contracted callee beside unlocked write must be Unsafe: {:?}",
+            with_ro_unsafe.diagnostics
+        );
+
+        // Master value-object write (`&ctx` spawned, then `ctx = other;` before join) is Unsafe.
+        let value_root_src = r#"
+struct job { int n; };
+void *worker_fn(void *arg) { struct job *ctx = arg; int v = ctx->n; return 0; }
+int run_master(void) {
+    pthread_t tid;
+    struct job ctx;
+    struct job other;
+    pthread_create(&tid, 0, worker_fn, &ctx);
+    ctx = other;
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let value_root_report = analyze_c_units_parallel(
+            &[("value_root.c".into(), value_root_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            value_root_report.verdict,
+            ParallelVerdict::Unsafe,
+            "writing a value root spawned by &ctx before join must be Unsafe: {:?}",
+            value_root_report.diagnostics
+        );
+
+        // Disciplines: guarded_by and immutable both catch whole-object writes.
+        let guarded_contracts = contracts_with_worker(GUARDED_JOB);
+        let guarded_unlocked = analyze_c_units_parallel(
+            &[(
+                "whole_guarded_unlocked.c".into(),
+                make_pair("*ctx = other;", "", ""),
+            )],
+            &guarded_contracts,
+        );
+        assert_eq!(
+            guarded_unlocked.verdict,
+            ParallelVerdict::Unsafe,
+            "whole-object write without guarded_by lock must be Unsafe: {:?}",
+            guarded_unlocked.diagnostics
+        );
+        let immutable_locked = analyze_c_units_parallel(
+            &[(
+                "whole_immutable_locked.c".into(),
+                make_pair(
+                    "pthread_mutex_lock(&ctx->lock); *ctx = other; pthread_mutex_unlock(&ctx->lock);",
+                    "",
+                    "",
+                ),
+            )],
+            &guarded_contracts,
+        );
+        assert_eq!(
+            immutable_locked.verdict,
+            ParallelVerdict::Unsafe,
+            "whole-object write overwrites immutable member even under lock and must be Unsafe: {:?}",
+            immutable_locked.diagnostics
         );
     }
 }
