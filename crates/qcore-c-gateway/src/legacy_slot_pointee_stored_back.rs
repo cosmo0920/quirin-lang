@@ -23,8 +23,6 @@
 //!    `L = R`, where every record `R` holds is a live slot pointee borrow of
 //!    `L`, `R` is proven non-null and `L` holds exactly the one identity `R`
 //!    targets, the instruction is replaced by a no-op and `R`'s borrow ends.
-//! 3. [`recorded_results`] (in rule 12y's `reads`): the result name a slot
-//!    operand records is the call's destination, written, not read.
 
 use super::slot_move_route::{Invalid, SlotActual, SlotOperand};
 use super::{AbstractState, LegacyCfgNode, LegacyInstruction};
@@ -54,31 +52,6 @@ pub(super) fn is_pointee(instruction: &LegacyInstruction, destination: &str) -> 
             } if result == destination
         )
     })
-}
-
-/// Hook 3 (in rule 12y's `reads`): the bound results the call's slot
-/// operands record. Each repeats the destination's name in the instruction,
-/// which is a write, not a read: without this a name the store back ended
-/// could never be bound again by the next call (`tmp = f(&s, ...)` in a loop).
-pub(super) fn recorded_results(instruction: &LegacyInstruction) -> Vec<&str> {
-    let LegacyInstruction::ContractCall {
-        retention: Some(operands),
-        ..
-    } = instruction
-    else {
-        return Vec::new();
-    };
-    operands
-        .slots
-        .iter()
-        .filter_map(|operand| match operand {
-            SlotOperand::Move {
-                result: Some(result),
-                ..
-            } => Some(result.as_str()),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Hook 2: `node` read against `state`. Returns the no-op node to transfer

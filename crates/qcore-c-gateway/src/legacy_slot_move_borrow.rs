@@ -666,63 +666,565 @@ pub(super) fn apply(
     }
 }
 
-/// The roots of every quoted string in `text` (a `Debug` rendering).
-fn quoted_roots(text: &str) -> Vec<String> {
-    let mut roots = Vec::new();
-    let mut chars = text.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch != '"' {
-            continue;
-        }
-        let mut value = String::new();
-        while let Some(inner) = chars.next() {
-            match inner {
-                '\\' => {
-                    if let Some(escaped) = chars.next() {
-                        value.push(escaped);
-                    }
-                }
-                '"' => break,
-                other => value.push(other),
-            }
-        }
-        let value = value.trim_start_matches('*').trim_start_matches('&');
-        if let Some(root) = crate::may_alias::place_root(value)
-            && is_identifier(root)
-        {
-            roots.push(root.to_owned());
-        }
+fn push_place_root(out: &mut BTreeSet<String>, place: &str) {
+    let value = place.trim_start_matches('*').trim_start_matches('&');
+    if let Some(root) = crate::may_alias::place_root(value)
+        && is_identifier(root)
+    {
+        out.insert(root.to_owned());
     }
-    roots
 }
 
-/// The names `instruction` reads: every place it mentions, less one mention
-/// of each plain name it only writes and of each callee name.
+/// A destination place reads its root when it writes through a pointer or
+/// member (`*p`, `p->f`, `p[i]`), but not when it overwrites a plain local `p`.
+fn push_written_place_root(out: &mut BTreeSet<String>, destination: &str) {
+    if !is_plain(destination) {
+        push_place_root(out, destination);
+    }
+}
+
+fn push_retained_spelling(
+    out: &mut BTreeSet<String>,
+    spelling: &super::retained_by_route::RetainedSpelling,
+) {
+    use super::retained_by_route::RetainedSpelling;
+    match spelling {
+        RetainedSpelling::Literal => {}
+        RetainedSpelling::Formal(name)
+        | RetainedSpelling::Name(name)
+        | RetainedSpelling::Interior(name, _, _)
+        | RetainedSpelling::Frame(name)
+        | RetainedSpelling::StaticObject(name) => push_place_root(out, name),
+    }
+}
+
+fn push_holder_spelling(
+    out: &mut BTreeSet<String>,
+    spelling: &super::retained_by_route::HolderSpelling,
+) {
+    use super::retained_by_route::HolderSpelling;
+    match spelling {
+        HolderSpelling::Global | HolderSpelling::Result { .. } => {}
+        HolderSpelling::Frame(name)
+        | HolderSpelling::Name(name)
+        | HolderSpelling::Path(name, _) => push_place_root(out, name),
+    }
+}
+
+fn push_cell_spelling(
+    out: &mut BTreeSet<String>,
+    spelling: &super::descriptor_cells_route::CellSpelling,
+) {
+    use super::descriptor_cells_route::CellSpelling;
+    match spelling {
+        CellSpelling::Object(retained, _, _) => push_retained_spelling(out, retained),
+        CellSpelling::Local(name) => push_place_root(out, name),
+        CellSpelling::Unresolved(_) => {}
+    }
+}
+
+fn push_registry_holder(
+    out: &mut BTreeSet<String>,
+    holder: &super::callback_route::RegistryHolder,
+) {
+    use super::callback_route::RegistryHolder;
+    match holder {
+        RegistryHolder::Frame(name) | RegistryHolder::Name(name) => push_place_root(out, name),
+        RegistryHolder::Result => {}
+    }
+}
+
+fn push_token_names(out: &mut BTreeSet<String>, tokens: &[String]) {
+    let words = tokens.iter().map(String::as_str).collect::<Vec<_>>();
+    for name in crate::slot_move_co_actual::mentioned_names(&words) {
+        push_place_root(out, &name);
+    }
+}
+
+/// Card **INTERIOR-BORROW-READS-ALIAS-PEERS**: collect the operand roots that
+/// `instruction` actually reads, without scanning `Debug` text (which includes
+/// `AliasPeers::peers`, `RefusedWrites::Sparing` spared locals, field names,
+/// and contract metadata).
+fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
+    match instruction {
+        LegacyInstruction::Acquire {
+            destination,
+            site: _,
+        }
+        | LegacyInstruction::Clear { destination }
+        | LegacyInstruction::VaArgPointer { destination }
+        | LegacyInstruction::ForgetScalar { destination } => {
+            push_written_place_root(out, destination);
+        }
+        LegacyInstruction::Alias {
+            destination,
+            source,
+        }
+        | LegacyInstruction::PointerStep {
+            destination,
+            source,
+            offset: _,
+        } => {
+            push_written_place_root(out, destination);
+            push_place_root(out, source);
+        }
+        LegacyInstruction::Release { source }
+        | LegacyInstruction::Escape { source }
+        | LegacyInstruction::EscapeIfOwned { source }
+        | LegacyInstruction::BranchOnNull {
+            source,
+            true_is_null: _,
+        }
+        | LegacyInstruction::BranchOnValidity {
+            source,
+            when_true: _,
+            when_false: _,
+        }
+        | LegacyInstruction::BranchOnResult {
+            source,
+            comparison: _,
+            literal: _,
+        }
+        | LegacyInstruction::ExactFormalReturn {
+            source,
+            parameter: _,
+        } => {
+            push_place_root(out, source);
+        }
+        LegacyInstruction::BranchOnDistinct {
+            left,
+            right,
+            true_is_distinct: _,
+        } => {
+            push_place_root(out, left);
+            push_place_root(out, right);
+        }
+        LegacyInstruction::ContractCall {
+            function: _,
+            destination,
+            arguments,
+            contract,
+            produced_sites: _,
+            aggregate_reads,
+            aggregate_consumed,
+            aggregate_addresses,
+            alias_reads,
+            nested,
+            container,
+            retention,
+            scalar_actuals: _,
+            reallocation_reads,
+            member_release_actuals: _,
+            characterised_touched: _,
+            borrowed_actual_bases,
+        } => {
+            if let Some(dest) = destination {
+                push_written_place_root(out, dest);
+            }
+            for (index, argument) in arguments.iter().enumerate() {
+                if let Some(arg) = argument {
+                    if matches!(
+                        contract.parameters.get(index),
+                        Some(ResourceParameterMode::Out { .. })
+                    ) {
+                        push_written_place_root(out, arg);
+                    } else {
+                        push_place_root(out, arg);
+                    }
+                }
+            }
+            for place in aggregate_reads
+                .iter()
+                .chain(aggregate_consumed)
+                .chain(aggregate_addresses)
+                .chain(reallocation_reads)
+                .chain(borrowed_actual_bases)
+            {
+                push_place_root(out, place);
+            }
+            for alias in alias_reads {
+                push_place_root(out, &alias.place);
+            }
+            for call in nested {
+                for arg in call.arguments.iter().flatten() {
+                    push_place_root(out, arg);
+                }
+            }
+            if let Some(operands) = container {
+                use super::container_publication::{Container, Entry, Operand};
+                for operand in &operands.0 {
+                    match operand {
+                        Operand::Published {
+                            entry,
+                            container,
+                            formal: _,
+                            member: _,
+                        } => {
+                            if let Entry::Name(name) = entry {
+                                push_place_root(out, name);
+                            }
+                            if let Container::CallerFormal(name) | Container::Static(name) =
+                                container
+                            {
+                                push_place_root(out, name);
+                            }
+                        }
+                        Operand::Unpublished {
+                            entry,
+                            foreign: _,
+                            link: _,
+                        } => {
+                            if let Entry::Name(name) = entry {
+                                push_place_root(out, name);
+                            }
+                        }
+                        Operand::ElementsReleased { container, root } => {
+                            if let Container::CallerFormal(name) | Container::Static(name) =
+                                container
+                            {
+                                push_place_root(out, name);
+                            }
+                            if let Some(root) = root {
+                                push_place_root(out, root);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(operands) = retention {
+                for (retained, _, holder, _) in &operands.retentions {
+                    push_retained_spelling(out, retained);
+                    push_holder_spelling(out, holder);
+                }
+                for holder in &operands.resets {
+                    push_holder_spelling(out, holder);
+                }
+                for slot in &operands.slots {
+                    match slot {
+                        SlotOperand::Move {
+                            text: _,
+                            actual,
+                            nullable: _,
+                            co_actuals,
+                            result: _,
+                        } => {
+                            match actual {
+                                SlotActual::Local(name) | SlotActual::CallerSlot(name) => {
+                                    push_place_root(out, name);
+                                }
+                                SlotActual::Null => {}
+                            }
+                            for name in co_actuals {
+                                push_place_root(out, name);
+                            }
+                        }
+                        SlotOperand::Out {
+                            text: _,
+                            actual,
+                            base,
+                            nullable: _,
+                            const_dropped: _,
+                            nonnull_on_return: _,
+                        } => {
+                            if let SlotActual::CallerSlot(name) = actual {
+                                push_place_root(out, name);
+                            }
+                            if let BaseActual::Place(place) = base {
+                                push_place_root(out, place);
+                            }
+                        }
+                    }
+                }
+                for reference in &operands.references {
+                    if let Some(name) = &reference.name {
+                        push_place_root(out, name);
+                    }
+                }
+                for (retained, holder) in &operands.removals {
+                    if let Some(retained) = retained {
+                        push_retained_spelling(out, retained);
+                    }
+                    if let Some(holder) = holder {
+                        push_holder_spelling(out, holder);
+                    }
+                }
+                for (holder, _) in &operands.overwritten {
+                    push_holder_spelling(out, holder);
+                }
+                if let Some(callbacks) = &operands.callbacks {
+                    use super::callback_route::RegistryUse;
+                    for entry in &callbacks.uses {
+                        match entry {
+                            RegistryUse::Register { holder, .. }
+                            | RegistryUse::Invoke { holder, .. }
+                            | RegistryUse::Drop { holder }
+                            | RegistryUse::Unregister { holder }
+                            | RegistryUse::ReleaseIfConstructed { holder } => {
+                                push_registry_holder(out, holder);
+                            }
+                            RegistryUse::Add { holder, element } => {
+                                push_registry_holder(out, holder);
+                                push_token_names(out, element);
+                            }
+                        }
+                    }
+                    if let Some(arms) = &callbacks.arms {
+                        push_token_names(out, &arms.object);
+                    }
+                }
+                if let Some(cells) = &operands.cells {
+                    for (cell, _) in &cells.creations {
+                        push_cell_spelling(out, cell);
+                    }
+                    for (cell, slot) in &cells.aliases {
+                        push_cell_spelling(out, cell);
+                        push_cell_spelling(out, slot);
+                    }
+                    for cell in cells.releases.iter().chain(&cells.maybe_released) {
+                        push_cell_spelling(out, cell);
+                    }
+                    if let Some(guard) = &cells.guard {
+                        push_cell_spelling(out, &guard.member);
+                        push_cell_spelling(out, &guard.against);
+                        for cell in &guard.releases {
+                            push_cell_spelling(out, cell);
+                        }
+                        for (retained, holder) in &guard.removals {
+                            if let Some(retained) = retained {
+                                push_retained_spelling(out, retained);
+                            }
+                            if let Some(holder) = holder {
+                                push_holder_spelling(out, holder);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        LegacyInstruction::MoveOut {
+            destination,
+            base,
+            member: _,
+            site: _,
+            stated: _,
+            fallback,
+        } => {
+            push_written_place_root(out, destination);
+            push_place_root(out, base);
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::InteriorMoveOut {
+            container,
+            member: _,
+            destination,
+            site: _,
+        } => {
+            push_written_place_root(out, destination);
+            push_place_root(out, container);
+        }
+        LegacyInstruction::CellProtocolStep { step } => {
+            use super::descriptor_cells_route::ProtocolStep;
+            match step.as_ref() {
+                ProtocolStep::Test { root, .. }
+                | ProtocolStep::Store { root, .. }
+                | ProtocolStep::Close { root, .. } => push_place_root(out, root),
+            }
+        }
+        LegacyInstruction::OpaqueValue {
+            destination,
+            alias_read,
+        } => {
+            push_written_place_root(out, destination);
+            if let Some(alias) = alias_read {
+                push_place_root(out, &alias.place);
+            }
+        }
+        LegacyInstruction::ScalarMemberStore {
+            typed_alternative,
+            base,
+            alias_read,
+        } => {
+            push_place_root(out, base);
+            if let Some(alias) = alias_read {
+                push_place_root(out, &alias.place);
+            }
+            if let Some(alt) = typed_alternative {
+                collect_reads(alt, out);
+            }
+        }
+        LegacyInstruction::IndirectScalarAccess {
+            typed_alternative,
+            bases,
+            alias_reads,
+            destination,
+            frame: _,
+            chains,
+            borrowed_destination: _,
+            readback,
+        } => {
+            for base in bases {
+                push_place_root(out, base);
+            }
+            for alias in alias_reads {
+                push_place_root(out, &alias.place);
+            }
+            if let Some(dest) = destination {
+                push_written_place_root(out, dest);
+            }
+            for chain in chains {
+                push_place_root(out, &chain.root);
+            }
+            if let Some(place) = readback {
+                push_place_root(out, place);
+            }
+            if let Some(alt) = typed_alternative {
+                collect_reads(alt, out);
+            }
+        }
+        LegacyInstruction::ElementStore {
+            base,
+            index,
+            call,
+            fallback,
+        } => {
+            push_place_root(out, base);
+            if let Some(name) = index.name() {
+                push_place_root(out, name);
+            }
+            if let Some(call) = call {
+                collect_reads(call, out);
+            }
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::ElementRelease {
+            base,
+            index,
+            callee: _,
+            nullable: _,
+            fallback,
+        }
+        | LegacyInstruction::BranchOnElementNull {
+            base,
+            index,
+            true_is_null: _,
+            fallback,
+        } => {
+            push_place_root(out, base);
+            if let Some(name) = index.name() {
+                push_place_root(out, name);
+            }
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::CountedLoopHeader { index, bound } => {
+            push_place_root(out, index);
+            if let crate::indexed_collection::Term::Var { name, .. } = bound {
+                push_place_root(out, name);
+            }
+        }
+        LegacyInstruction::CountedLoopStep { index } => {
+            push_place_root(out, index);
+        }
+        LegacyInstruction::ArgumentReads {
+            names,
+            pointer_bases,
+            pointer_places,
+        } => {
+            for place in names.iter().chain(pointer_bases).chain(pointer_places) {
+                push_place_root(out, place);
+            }
+        }
+        LegacyInstruction::AggregateStore { place } => {
+            push_place_root(out, place);
+        }
+        LegacyInstruction::SubObjectStore {
+            destination,
+            value,
+            value_bases,
+            alias_read,
+            fallback,
+        } => {
+            if let Some(base) = &destination.base {
+                push_place_root(out, base);
+            }
+            push_place_root(out, &destination.place);
+            match value {
+                super::sub_object_store::StoredValue::Scalar { bases } => {
+                    for base in bases {
+                        push_place_root(out, base);
+                    }
+                }
+                super::sub_object_store::StoredValue::Untracked => {}
+                super::sub_object_store::StoredValue::Name(name) => push_place_root(out, name),
+                super::sub_object_store::StoredValue::Call(call) => collect_reads(call, out),
+            }
+            for base in value_bases {
+                push_place_root(out, base);
+            }
+            if let Some(alias) = alias_read {
+                push_place_root(out, &alias.place);
+            }
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::PointerStore {
+            store,
+            access,
+            fallback,
+        } => {
+            push_place_root(out, &store.root);
+            push_place_root(out, &store.place);
+            if let Some(owner) = &store.owner {
+                push_place_root(out, &owner.root);
+            }
+            if let Some(name) = &store.name {
+                push_place_root(out, name);
+            }
+            collect_reads(access, out);
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::SelfInitCall {
+            function: _,
+            base,
+            fallback,
+        } => {
+            push_place_root(out, base);
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::TrackedSelfInit {
+            function: _,
+            base,
+            path: _,
+            writes: _,
+            protected_fields: _,
+            compatible_roots: _,
+            access,
+            fallback,
+        } => {
+            push_place_root(out, base);
+            collect_reads(access, out);
+            collect_reads(fallback, out);
+        }
+        LegacyInstruction::DerivedMemberReturn { base, kind: _ } => {
+            push_place_root(out, base);
+        }
+        LegacyInstruction::OffsetReturn { bases, writes: _ } => {
+            for base in bases {
+                push_place_root(out, base);
+            }
+        }
+        LegacyInstruction::NoOp
+        | LegacyInstruction::Unknown {
+            description: _,
+            writes: _,
+        } => {}
+    }
+}
+
+/// The names `instruction` reads: its actual operand roots, never its
+/// may-alias peers, spared locals, field names, or callee names.
 fn reads(instruction: &LegacyInstruction) -> BTreeSet<String> {
-    let mut roots = quoted_roots(&format!("{instruction:?}"));
-    let mut drop_one = |name: &str| {
-        if let Some(at) = roots.iter().position(|root| root == name) {
-            roots.remove(at);
-        }
-    };
-    for name in super::rebound_names(instruction) {
-        drop_one(name);
-    }
-    // Card SLOT-POINTEE-RESULT-STORED-BACK: the slot operand's record of the
-    // bound result names the destination again, which is no read.
-    for name in super::slot_pointee_stored_back_route::recorded_results(instruction) {
-        drop_one(name);
-    }
-    if let LegacyInstruction::ContractCall {
-        function, nested, ..
-    } = instruction
-    {
-        drop_one(function);
-        for call in nested {
-            drop_one(&call.function);
-        }
-    }
-    roots.into_iter().collect()
+    let mut roots = BTreeSet::new();
+    collect_reads(instruction, &mut roots);
+    roots
 }
 
 /// What an instruction may mutate, for the borrows (rule 12y).
@@ -1882,6 +2384,66 @@ mod tests {
         );
         assert_eq!(local_slot_name(&words("( void * ) & native")), None);
         assert_eq!(local_slot_name(&words("& a -> b")), None);
+    }
+
+    #[test]
+    fn reads_ignores_may_alias_peers_and_spared_frames() {
+        use super::super::{AliasPeers, RefusedWrites};
+
+        let indirect = LegacyInstruction::IndirectScalarAccess {
+            typed_alternative: None,
+            bases: vec!["topic".to_owned()],
+            alias_reads: vec![AliasPeers {
+                place: "topic".to_owned(),
+                peers: vec!["prev".to_owned()],
+            }],
+            destination: Some("err".to_owned()),
+            frame: Some(RefusedWrites::Sparing(BTreeSet::from([
+                "prev".to_owned(),
+                "spared".to_owned(),
+            ]))),
+            chains: Vec::new(),
+            borrowed_destination: false,
+            readback: None,
+        };
+        assert_eq!(reads(&indirect), BTreeSet::from(["topic".to_owned()]));
+
+        let store = LegacyInstruction::ScalarMemberStore {
+            typed_alternative: None,
+            base: "topic".to_owned(),
+            alias_read: Some(AliasPeers {
+                place: "topic".to_owned(),
+                peers: vec!["prev".to_owned()],
+            }),
+        };
+        assert_eq!(reads(&store), BTreeSet::from(["topic".to_owned()]));
+
+        let opaque = LegacyInstruction::OpaqueValue {
+            destination: "out".to_owned(),
+            alias_read: Some(AliasPeers {
+                place: "topic".to_owned(),
+                peers: vec!["prev".to_owned()],
+            }),
+        };
+        assert_eq!(reads(&opaque), BTreeSet::from(["topic".to_owned()]));
+
+        let plain_overwrite = LegacyInstruction::Alias {
+            destination: "prev".to_owned(),
+            source: "topic".to_owned(),
+        };
+        assert_eq!(
+            reads(&plain_overwrite),
+            BTreeSet::from(["topic".to_owned()])
+        );
+
+        let member_store = LegacyInstruction::Alias {
+            destination: "prev->next".to_owned(),
+            source: "topic".to_owned(),
+        };
+        assert_eq!(
+            reads(&member_store),
+            BTreeSet::from(["prev".to_owned(), "topic".to_owned()])
+        );
     }
 }
 

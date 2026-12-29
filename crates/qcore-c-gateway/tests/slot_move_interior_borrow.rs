@@ -431,3 +431,101 @@ fn rows_of_borrowed_bodies() -> (Row, Row) {
     );
     (good, bad)
 }
+
+// ---------------------------------------------------------------------------
+// Card INTERIOR-BORROW-READS-ALIAS-PEERS: may-alias peers are not read operands
+// ---------------------------------------------------------------------------
+
+#[test]
+fn reading_a_may_alias_peer_of_an_ended_borrow_is_not_a_use_of_the_ended_borrow() {
+    if !clang_available() {
+        return;
+    }
+    // Typedef'd record pointer (the MAY-ALIAS-TYPEDEF-RECORD / librdkafka
+    // shape): `prev` is a borrowed `Topic *` whose parent is mutated, ending
+    // `prev`. Reading `topic->err` has `prev` as a may-alias peer in
+    // `alias_reads`, but does not read `prev`.
+    let typedef_peer = one(
+        "typedef struct topic { int err; } Topic;\n\
+         int f(void *parent, Topic *topic) {\n\
+             Topic *prev = (Topic *) sm_private(parent);\n\
+             sm_touch(parent);\n\
+             return topic->err;\n\
+         }",
+        "f",
+    );
+    assert!(
+        !typedef_peer.mentions("interior-borrow-ended"),
+        "reading `topic->err` must not accuse ended borrow `prev`: {typedef_peer:?}"
+    );
+    assert!(typedef_peer.safe(), "{typedef_peer:?}");
+
+    // Same with a plain tagged `struct topic_rec *`, plus a scalar member store
+    // through `topic->err = 1;` that also carries `prev` as an alias peer.
+    let struct_peer = one(
+        "struct topic_rec { int err; };\n\
+         int f(void *parent, struct topic_rec *topic) {\n\
+             struct topic_rec *prev = (struct topic_rec *) sm_private(parent);\n\
+             int e;\n\
+             sm_touch(parent);\n\
+             topic->err = 1;\n\
+             e = topic->err;\n\
+             return e;\n\
+         }",
+        "f",
+    );
+    assert!(
+        !struct_peer.mentions("interior-borrow-ended"),
+        "reading/writing `topic->err` must not accuse ended borrow `prev`: {struct_peer:?}"
+    );
+    assert!(struct_peer.safe(), "{struct_peer:?}");
+
+    // Soundness control: a real read of the ended borrow `prev` itself MUST
+    // still be refused with `interior-borrow-ended` (member read, member store,
+    // and call argument).
+    let real_read = one(
+        "typedef struct topic { int err; } Topic;\n\
+         int f(void *parent, Topic *topic) {\n\
+             Topic *prev = (Topic *) sm_private(parent);\n\
+             int e;\n\
+             sm_touch(parent);\n\
+             e = prev->err;\n\
+             return e + topic->err;\n\
+         }",
+        "f",
+    );
+    assert!(
+        real_read.refused() && real_read.mentions("interior-borrow-ended"),
+        "real read `prev->err` must still be refused: {real_read:?}"
+    );
+
+    let real_store = one(
+        "typedef struct topic { int err; } Topic;\n\
+         int f(void *parent, Topic *topic) {\n\
+             Topic *prev = (Topic *) sm_private(parent);\n\
+             sm_touch(parent);\n\
+             prev->err = 1;\n\
+             return topic->err;\n\
+         }",
+        "f",
+    );
+    assert!(
+        real_store.refused() && real_store.mentions("interior-borrow-ended"),
+        "real store `prev->err = 1` must still be refused: {real_store:?}"
+    );
+
+    let real_call = one(
+        "typedef struct topic { int err; } Topic;\n\
+         size_t f(void *parent, Topic *topic) {\n\
+             Topic *prev = (Topic *) sm_private(parent);\n\
+             sm_touch(parent);\n\
+             (void) topic->err;\n\
+             return sm_len((const char *) prev);\n\
+         }",
+        "f",
+    );
+    assert!(
+        real_call.refused() && real_call.mentions("interior-borrow-ended"),
+        "real call reading `prev` must still be refused: {real_call:?}"
+    );
+}

@@ -87,6 +87,7 @@
       "contracts": "fb_chunk_lifecycle_tip",
       "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
+        "UnknownAlias { variable: \"n/ins\" }",
         "use of `n` after its object moved or its parent changed (interior-borrow-ended)"
       ],
       "entry": "caller",
@@ -129,8 +130,7 @@
       "contracts": "external_metadata_tip",
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
-        "unmodeled call, aggregate or indirect access in return expression",
-        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+        "unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "chain",
       "rule_citation": null,
@@ -174,8 +174,7 @@
       "contracts": "external_metadata_tip",
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
-        "use of `ok` after its object moved or its parent changed (interior-borrow-ended)",
-        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+        "use of `ok` after its object moved or its parent changed (interior-borrow-ended)"
       ],
       "entry": "caller",
       "rule_citation": null,
@@ -186,8 +185,7 @@
       "contracts": "external_metadata_tip",
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
-        "unmodeled call, aggregate or indirect access in return expression",
-        "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
+        "unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "chain",
       "rule_citation": null,
