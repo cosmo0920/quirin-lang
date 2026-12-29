@@ -84,11 +84,18 @@ module contract;
 // value or any write-freedom (the view states custody only; the no-write
 // claim stays the model's); thread safety (an unsynchronised read).
 
+// Card O00-BACKEND-CLOSER-CUSTODY: HELD FOR REVIEW (contract specification
+// C06.1). `cio_memfs_close` (`cio_memfs.c:71-83`) frees the object
+// `ch->backend` designates without clearing the member. `resource_borrowed(ch)`
+// alone hides both a second close and a read of `ch->backend` after close, and
+// v1's member-path `#stale` clause does not cover a parameter `ch` without
+// local field links. Held with `rewrite_before_acceptance` so every call is
+// `awaiting-human-review` and no caller becomes Safe by this declaration.
 extern fn cio_memfs_close(ch: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     quant #view_of chunkio/memory_backend.qv;
-    ensures normal resource_borrowed(ch);
+    ensures normal resource_review_pending(resource_borrowed(ch), "backend-released-stale: ch->backend is freed without clearing the member; v1 cannot refuse a second close or post-close read of ch->backend on a borrowed parameter", rewrite_before_acceptance);
     ensures normal resource_return_none();
 };
 

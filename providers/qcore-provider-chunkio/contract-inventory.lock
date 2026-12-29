@@ -558,7 +558,7 @@
       "sha256": "7e3ef1298a9a0ac5ae61d70cd98dd09da68d0678c6e7155b8654c30f9aa66770"
     },
     "chunkio/cio_file.qv": {
-      "clause_count": 73,
+      "clause_count": 72,
       "declaration_count": 14,
       "declarations": [
         {
@@ -678,10 +678,10 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 4,
           "name": "cio_file_close",
           "resource_mode": null,
-          "resource_table": "retaining"
+          "resource_table": "pending_review"
         },
         {
           "clauses": 5,
@@ -700,7 +700,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "956621d08bf3b74c886302de75f4dcc36a5c1860fa73ef097c29e204c5fa692b"
+      "sha256": "1aaa5e14848edd6f45f61b4561ec44dc8fe4f3cb6b4e701e5759c002fff88946"
     },
     "chunkio/cio_file_st.qv": {
       "clause_count": 14,
@@ -939,13 +939,8 @@
         {
           "clauses": 4,
           "name": "cio_memfs_close",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
+          "resource_mode": null,
+          "resource_table": "pending_review"
         },
         {
           "clauses": 7,
@@ -1002,7 +997,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8b05dcf683f872a96b91f491e6262ea64eb8bf5e0580886f1f81d5c6cf938ff8"
+      "sha256": "81db8e7297e1878570078c0ec4b410e3c64063f525e201851dce8867198b5d74"
     },
     "chunkio/cio_meta.qv": {
       "clause_count": 20,

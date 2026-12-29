@@ -169,12 +169,20 @@ contract {
 //   back down via `cio_file_down` (which may invoke `cio_options.log_cb`),
 //   optionally verifies CRC32, and prints metadata to `stdout`. Borrows `ctx`
 //   and `st`.
+// Card O00-BACKEND-CLOSER-CUSTODY: HELD FOR REVIEW (contract specification
+// C06.1). `cio_file_close` (`cio_file.c:1247-1277`) frees the object
+// `ch->backend` designates without clearing the member, and may invoke
+// `cio_options.log_cb` via `ch->ctx`. `resource_borrowed(ch)` alone hides both
+// a second close and a read of `ch->backend` after close; v1's member-path
+// `#stale` clause cannot stand beside `resource_callback_member_invoked` on a
+// borrowed parameter and does not cover a parameter `ch` without local field
+// links. Held with `rewrite_before_acceptance` so every call is
+// `awaiting-human-review` and no caller becomes Safe by this declaration.
 extern fn cio_file_close(ch: ptr<mut, u8>, delete: i32) -> unit
 contract {
     requires resource_contract_v1;
-    ensures normal resource_borrowed(ch);
+    ensures normal resource_review_pending(resource_borrowed(ch), "backend-released-stale: ch->backend is freed without clearing the member, and cio_options.log_cb may be invoked via ch->ctx (which cannot stand beside a review marker); v1 cannot refuse a second close or post-close read of ch->backend on a borrowed parameter beside the callback clause", rewrite_before_acceptance);
     ensures normal resource_borrowed(delete);
-    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
 

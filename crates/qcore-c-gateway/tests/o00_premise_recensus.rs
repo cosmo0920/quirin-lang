@@ -849,3 +849,141 @@ fn the_pinned_caller_handles_the_published_result() {
         .collect::<Vec<_>>();
     assert!(at_the_call.is_empty(), "{at_the_call:?}");
 }
+
+const CLOSER_TYPES: &str = "\
+struct cio_file { int fd; };\n\
+struct cio_memfs { int fd; };\n\
+struct cio_chunk { void *backend; };\n\
+void cio_file_close(struct cio_chunk *ch, int delete);\n\
+void cio_memfs_close(struct cio_chunk *ch);\n";
+
+const BORROWED_ONLY_CLOSERS: &str = "\
+module contract;\n\
+extern fn cio_file_close(ch: ptr<mut, u8>, delete: i32) -> unit\ncontract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ch);\n\
+    ensures normal resource_borrowed(delete);\n\
+    ensures normal resource_return_none();\n\
+};\n\
+extern fn cio_memfs_close(ch: ptr<mut, u8>) -> unit\ncontract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ch);\n\
+    ensures normal resource_return_none();\n\
+};\n";
+
+/// Closes `ch->backend` twice through `cio_file_close`.
+const FILE_CLOSES_TWICE: &str = "\
+int w(struct cio_chunk *ch) {\n\
+    cio_file_close(ch, 0);\n\
+    cio_file_close(ch, 0);\n\
+    return 0;\n\
+}\n";
+
+/// Reads `ch->backend` after `cio_file_close` freed it without clearing the member.
+const FILE_READS_BACKEND_AFTER_CLOSE: &str = "\
+int w(struct cio_chunk *ch) {\n\
+    struct cio_file *cf;\n\
+    cio_file_close(ch, 0);\n\
+    cf = ch->backend;\n\
+    return cf->fd;\n\
+}\n";
+
+/// Closes `ch->backend` twice through `cio_memfs_close`.
+const MEMFS_CLOSES_TWICE: &str = "\
+int w(struct cio_chunk *ch) {\n\
+    cio_memfs_close(ch);\n\
+    cio_memfs_close(ch);\n\
+    return 0;\n\
+}\n";
+
+/// Reads `ch->backend` after `cio_memfs_close` freed it without clearing the member.
+const MEMFS_READS_BACKEND_AFTER_CLOSE: &str = "\
+int w(struct cio_chunk *ch) {\n\
+    struct cio_memfs *mf;\n\
+    cio_memfs_close(ch);\n\
+    mf = ch->backend;\n\
+    return mf->fd;\n\
+}\n";
+
+/// Card O00-BACKEND-CLOSER-CUSTODY: `cio_file_close` and `cio_memfs_close`
+/// free `ch->backend` without clearing it. Under plain `resource_borrowed(ch)`,
+/// both a double close and a post-close read of `ch->backend` are `Safe`. The
+/// production declarations hold both closers for review, so every such caller
+/// is `Pending` (`awaiting-human-review`), never `Safe`.
+#[test]
+fn the_backend_closers_do_not_hide_double_close_or_post_close_backend_read() {
+    if !clang_available() {
+        return;
+    }
+    let file_close = declaration_of(CIO_FILE, "extern fn cio_file_close(");
+    let memfs_close = declaration_of(CIO_MEMFS, "extern fn cio_memfs_close(");
+    let held = load(
+        "o00_backend_closers.qv",
+        &format!("module contract;\n\n{file_close}\n{memfs_close}"),
+    );
+    for closer in ["cio_file_close", "cio_memfs_close"] {
+        assert!(
+            held.pending_review().contains_key(closer),
+            "{closer} must be held in pending_review"
+        );
+        assert!(
+            !held.functions().contains_key(closer),
+            "{closer} must not appear in the plain function map"
+        );
+        assert!(
+            !held.retaining().contains_key(closer),
+            "{closer} must not appear in the retaining map"
+        );
+    }
+    let unguarded = load("o00_backend_closers_borrowed.qv", BORROWED_ONLY_CLOSERS);
+    for (closer, body, expected_status) in [
+        ("cio_file_close", FILE_CLOSES_TWICE, AnalysisStatus::Pending),
+        (
+            "cio_file_close",
+            FILE_READS_BACKEND_AFTER_CLOSE,
+            AnalysisStatus::Unknown,
+        ),
+        (
+            "cio_memfs_close",
+            MEMFS_CLOSES_TWICE,
+            AnalysisStatus::Pending,
+        ),
+        (
+            "cio_memfs_close",
+            MEMFS_READS_BACKEND_AFTER_CLOSE,
+            AnalysisStatus::Unknown,
+        ),
+    ] {
+        let status = |contracts: &ResourceContracts| {
+            let source = format!("{CLOSER_TYPES}{body}");
+            let result = analyze_unrestricted_c11(
+                &C11TranslationUnit {
+                    source: &source,
+                    ..Default::default()
+                },
+                "w",
+                contracts,
+            )
+            .unwrap_or_else(|error| panic!("the control is rejected by Clang: {error:?}"));
+            let row = function(program(&result), "w").clone();
+            let reasons: Vec<String> = row.diagnostics.iter().map(|d| render(&d.kind)).collect();
+            (row.status, reasons)
+        };
+        assert_eq!(
+            status(&unguarded),
+            (AnalysisStatus::Safe, Vec::new()),
+            "plain resource_borrowed(ch) no longer hides the violation for {closer}: {body}"
+        );
+        let (verdict, reasons) = status(&held);
+        assert_eq!(
+            verdict, expected_status,
+            "held {closer} must not certify Safe: {reasons:?}\n{body}"
+        );
+        assert!(
+            reasons
+                .iter()
+                .any(|reason| reason.contains("awaiting-human-review") && reason.contains(closer)),
+            "expected awaiting-human-review naming {closer}, got {reasons:?}\n{body}"
+        );
+    }
+}

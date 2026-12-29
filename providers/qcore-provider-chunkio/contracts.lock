@@ -1485,8 +1485,8 @@
     {
       "function": "cio_file_close",
       "module": "chunkio/cio_file.qv",
-      "contract_sha256": "2c87fe9920a110b10e3e8f67a1bde11debc8c76c9dc02822e609c80b1f776aa6",
-      "pinned_at": "2026-12-25T14:45:25Z",
+      "contract_sha256": "e8506cf677c2f0483b1284df609efebc6fb48890a61ecaebec1f465900074db8",
+      "pinned_at": "2026-12-29T15:07:34Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2875,19 +2875,11 @@
     {
       "function": "cio_memfs_close",
       "module": "chunkio/cio_memfs.qv",
-      "contract_sha256": "4f2a6d75fc764b9ac8c6b47eba5545adb133b42df605a5afd26db19e07d74a28",
-      "pinned_at": "2026-12-24T16:21:01Z",
+      "contract_sha256": "5fa327c45d418302360e2bfc71e5c095cd2e0947d5818a34a570aa7ec8cc0690",
+      "pinned_at": "2026-12-29T15:07:34Z",
       "identities": [
         {
           "reviewed_at": [
-            {
-              "kind": "git",
-              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
-            },
-            {
-              "kind": "git",
-              "revision": "26af7778b95dcdd148e4abe7afdddc94a7a2dcd7"
-            },
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
