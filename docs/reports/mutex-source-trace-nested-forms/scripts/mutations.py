@@ -199,6 +199,8 @@ def main():
         survived += verdict != "caught"
         print(f"{verdict:8} {name}: {detail}", flush=True)
     for side in ("model", "rust", "lean"):
+        if not any(m[1] == side for m in MUTATIONS if not chosen or m[0] in chosen):
+            continue
         code, valid, detail = sides[side]()
         print(f"baseline {side}: {'green' if valid and not code else 'RED'}; {detail}", flush=True)
         survived += bool(code) or not valid

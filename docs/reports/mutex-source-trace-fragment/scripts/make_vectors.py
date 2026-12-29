@@ -16,7 +16,8 @@
 """Generate crates/qcore-core/tests/vectors/source_mutex_trace.vectors.json.
 
 Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-RAISE-CONTINUES-THE-TRACE,
-MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and MUTEX-SOURCE-TRACE-NESTED-FORMS;
+MUTEX-SOURCE-TRACE-WIDER-FRAGMENT, MUTEX-SOURCE-TRACE-NESTED-FORMS and
+MUTEX-SOURCE-TRACE-REMAINING-FORMS;
 MUTEX-FACT-USE-AFTER-OPEN-WRITE ends a fact at a write, and
 MUTEX-SHARE-CHILD-FACT-REACH holds an assertion to a declared crossing. The rows are programs of the fragment
 `QCore.SourceMutexTrace.Program`; `expected` is this script's own transcription
@@ -32,7 +33,8 @@ or two); `accepted_*` random accepted programs; `edited_*` one edit away from an
 accepted program. The same with declared lock ranks and nested sections:
 `nested_*` one nested section with a statement or two before, in and after it,
 drawn from every such combination; `ranked_*` random accepted programs up to three
-sections deep; `reranked_*` one edit away from one. `named` hand-picked boundaries.
+sections deep; `reranked_*` one edit away from one. `waits_*` such programs with one
+to three announcements put in anywhere. `named` hand-picked boundaries.
 
 Usage: python3 make_vectors.py > <vectors.json>   (deterministic)
 """
@@ -84,6 +86,7 @@ class Lowering:
         self.about, self.current = {}, {}
         self.trace, self.ok = [], True
         self.guard = self.borrow = self.task = self.fact = 1
+        self.waiting = set()  # (task, mutex): announced and not yet acquired
 
     def cell(self, r):
         return "mk", r, 0, self.sizes[r - 1]
@@ -116,6 +119,14 @@ class Lowering:
                 raise Refused
             elif line[0].endswith("Fact") and line[1] not in self.about:
                 raise Refused
+            elif line[0].startswith("wait") and line[1] not in self.guards:
+                raise Refused
+
+    def wait(self, task, mutex):
+        if mutex not in self.guards:
+            raise Refused
+        self.waiting.add((task, mutex))
+        self.trace.append(("registerWaiter", task, mutex))
 
     def section(self, task, reach, mutex, body, raises, held=(), relied=frozenset()):
         """`held` are the enclosing sections' mutexes, `relied` their facts."""
@@ -127,6 +138,7 @@ class Lowering:
                 h in self.ranks and self.ranks[h] < mine for h in held)
         guard, own = self.guard, self.guards[mutex]
         self.guard += 1
+        self.waiting.discard((task, mutex))
         self.trace.append(("lock", task, mutex, guard))
         region, wrote, bound, live, known = None, False, set(), {}, set()
         for at, act in enumerate(body):
@@ -187,6 +199,13 @@ class Lowering:
                 if act[1] not in live:
                     raise Refused
                 self.trace.append(("endBorrow", task, live.pop(act[1])))
+            elif op == "wait":
+                self.wait(task, act[1])
+            elif op == "waitWith":
+                if act[1] not in self.guards:
+                    raise Refused
+                self.ok = False
+                self.trace.append(("unsupportedConstruct", task))
             else:
                 assert op == "assertFact"
                 if act[1] not in self.about:
@@ -217,6 +236,8 @@ class Lowering:
                 raise Refused
             self.ok = False
             self.trace.append(("useFact", task, self.current[item[1]]))
+        elif item[0] == "wait":
+            self.wait(task, item[1])
         else:
             self.section(task, reach, *item[1:])
 
@@ -264,7 +285,7 @@ def lower(body):
         state.program(body)
     except Refused:
         return None
-    return state.ok, state.trace
+    return state.ok and not state.waiting, state.trace
 
 
 def encode(value):
@@ -645,6 +666,44 @@ def nested_edit(rng, body):
             (*s[:2], [freeze(i) for i in s[2]]) if s[0] == "worker" else s for s in out]
 
 
+def with_waits(rng, body):
+    """One to three announcements put into a program, at any place it has."""
+    def thaw(x):
+        return [*x[:2], [thaw(y) for y in x[2]], x[3]] if x[0] in ("locked", "nested") else x
+
+    def freeze(x):
+        return (*x[:2], [freeze(y) for y in x[2]], x[3]) if isinstance(x, list) else x
+
+    def bodies(x):
+        return [x[2]] + [z for y in x[2] if isinstance(y, list) for z in bodies(y)]
+
+    out = [["own", [thaw(s[1])]] if s[0] == "own" else
+           [*s[:2], [thaw(i) for i in s[2]]] if s[0] == "worker" else s for s in body]
+    mutexes = sum(s[0] == "mutex" for s in body)
+    for _ in range(rng.choice([1, 1, 2, 3])):
+        tasks = [s[-1] for s in out if isinstance(s, list)]
+        sections = [z for items in tasks for x in items if isinstance(x, list)
+                    for z in bodies(x)]
+        act = ("wait", rng.randrange(1, mutexes + 1))
+        if sections and rng.random() < 0.15:
+            act = ("waitWith", act[1])
+        elif rng.random() < 0.05:
+            act = ("wait", mutexes + 1)
+        if not tasks or (act[0] == "wait" and rng.random() < 0.2):
+            out.insert(rng.randrange(len(out) + 1), ["own", [act]])
+            continue
+        where = rng.choice(sections) if sections and (act[0] == "waitWith" or
+                                                      rng.random() < 0.5) else rng.choice(tasks)
+        where.insert(rng.randrange(len(where) + 1), act)
+    result = []
+    for s in out:
+        if s[0] == "own":
+            result += [("own", freeze(x)) for x in s[1]]
+        else:
+            result.append((*s[:2], [freeze(x) for x in s[2]]) if s[0] == "worker" else s)
+    return result
+
+
 def main():
     rng = random.Random(20261227)
     tables = []
@@ -725,6 +784,18 @@ def main():
             reranked.append(p)
     chunked("reranked", reranked)
 
+    # A stream of its own again.
+    rng = random.Random(20261229)
+    waits, quota = [], {True: 78, False: 104, None: 26}
+    while any(quota.values()):
+        p = with_waits(rng, rng.choice(accepted + ranked))
+        result = lower(p)
+        outcome = result and result[0]
+        if quota[outcome] and fresh(p):
+            quota[outcome] -= 1
+            waits.append(p)
+    chunked("waits", waits)
+
     def nest(mutex, *body, raises=False):
         return "nested", mutex, list(body), raises
 
@@ -742,6 +813,9 @@ def main():
 
     def bare(r, kind):
         return "bare", r, kind
+
+    def wait(m):
+        return "wait", m
 
     one = [("payload", 4), ("mutex", 1)]
     two = [("payload", 4), ("payload", 8), ("mutex", 1), ("mutex", 2)]
@@ -971,6 +1045,45 @@ def main():
         ("nested_raise_under_a_live_borrow",
          [*order, own(("borrow", 0, 1), nest(2, raises=True))]),
         ("enclosing_raise_after_a_nested_section", [*order, own(nest(2), raises=True)]),
+        # Announced acquisitions.
+        ("wait_then_acquire", [*one, ("own", wait(1)), own(read(1))]),
+        ("wait_twice_then_acquire", [*one, ("own", wait(1)), ("own", wait(1)), own()]),
+        ("wait_never_acquired", [*one, ("own", wait(1))]),
+        ("wait_after_the_last_section", [*one, own(), ("own", wait(1))]),
+        ("wait_then_acquire_another_mutex", [*two, ("own", wait(1)), own(mutex=2)]),
+        ("wait_for_two_mutexes",
+         [*two, ("own", wait(1)), ("own", wait(2)), own(mutex=2), own()]),
+        ("wait_before_the_mutex", [("payload", 4), ("own", wait(1)), ("mutex", 1), own()]),
+        ("wait_by_the_entry_acquired_by_a_worker", [*one, ("own", wait(1)), worker(lock(1))]),
+        ("wait_by_a_worker_acquired_by_the_entry", [*one, worker(wait(1)), own()]),
+        ("wait_by_a_worker_acquired_by_another", [*one, worker(wait(1)), worker(lock(1))]),
+        ("wait_by_two_tasks_both_acquire",
+         [*one, ("own", wait(1)), worker(wait(1), lock(1)), own()]),
+        ("wait_by_two_tasks_one_acquires",
+         [*one, ("own", wait(1)), worker(wait(1), lock(1))]),
+        ("wait_under_a_crossing_for_another_mutex",
+         [*two, share(1, 1, wait(2), lock(2, OPEN, UNCHANGED))]),
+        ("wait_then_a_section_that_raises", [*one, ("own", wait(1)), own(raises=True)]),
+        ("wait_after_a_raise", [*one, own(raises=True), ("own", wait(1))]),
+        ("wait_in_a_section_for_the_held_mutex", [*one, own(wait(1))]),
+        ("wait_in_a_section_acquired_later", [*one, own(wait(1)), own()]),
+        ("wait_in_a_section_for_the_other_mutex", [*two, own(wait(2)), own(mutex=2)]),
+        ("wait_spoils_the_region", [*one, own(OPEN, wait(1), UNCHANGED), own()]),
+        ("wait_in_an_open_region_with_a_declared_close",
+         [*one, own(OPEN, wait(1), CLOSE), own()]),
+        ("wait_then_a_nested_section", [*order, own(wait(2), nest(2, read(2)))]),
+        ("wait_in_a_nested_section", [*order, own(nest(2, wait(3), nest(3)))]),
+        ("wait_in_a_nested_section_never_acquired", [*order, own(nest(2, wait(3)))]),
+        ("wait_does_not_change_the_rank_rule", [*order, own(wait(1), nest(1), mutex=2)]),
+        ("wait_in_a_nested_section_without_a_rank", [*two, own(nest(2, wait(1)))]),
+        ("wait_in_a_nested_section_without_a_rank_names_no_mutex",
+         [*two, own(nest(2, wait(3)))]),
+        ("condition_wait", [*one, own(("waitWith", 1))]),
+        ("condition_wait_for_another_mutex", [*two, own(("waitWith", 2))]),
+        ("condition_wait_names_no_mutex", [*one, own(("waitWith", 2))]),
+        ("condition_wait_spoils_the_region", [*one, own(OPEN, ("waitWith", 1), UNCHANGED)]),
+        ("condition_wait_in_a_nested_section_without_a_rank",
+         [*two, own(nest(2, ("waitWith", 1)), ("waitWith", 1))]),
     ]
     table("named", [row(i, p) for i, p in named])
 
@@ -989,7 +1102,7 @@ def main():
     json.loads(text)
     sys.stdout.write(text)
     programs = short + facts + accepted + edited + nested + ranked + reranked + \
-        [p for _, p in named]
+        waits + [p for _, p in named]
     results = [lower(p) for p in programs]
     print(f"{len(results)} rows: {sum(r is not None and r[0] for r in results)} accepted, "
           f"{sum(r is not None and not r[0] for r in results)} lowered and refused, "

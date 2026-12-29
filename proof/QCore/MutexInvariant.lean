@@ -287,7 +287,8 @@ def lockEffect (s : State) (task : TaskId) (mutex : MutexId) (guard : GuardId) :
     mutexes := s.mutexes.map (fun r =>
       if r.id == mutex then
         { r with holder := some guard
-                 waiters := r.waiters.erase task
+                 -- The task has now acquired, however often it announced that.
+                 waiters := r.waiters.filter (· != task)
                  observed := (r.releasedBy.map (fun x => (task, x))) ++ r.observed }
       else r)
     mintedGuards := guard :: s.mintedGuards

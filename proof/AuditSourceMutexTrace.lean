@@ -15,8 +15,8 @@
 import QCore.SourceMutexTrace
 import QCore.Vectors.SourceMutexTraceVectors
 
--- Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and
--- MUTEX-SOURCE-TRACE-NESTED-FORMS: theorems over every program of a mutex-route
+-- Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT,
+-- MUTEX-SOURCE-TRACE-NESTED-FORMS and MUTEX-SOURCE-TRACE-REMAINING-FORMS: theorems over every program of a mutex-route
 -- source fragment, not over one fixture's digest. They are about the Lean
 -- lowering and the Lean checker model; the Rust route is bound to that lowering
 -- by `source_mutex_trace.vectors.json`, and nothing here is about the emitted C.
@@ -43,6 +43,12 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.SourceMutexTrace.enclosing_statement_after_an_inner_raise_is_refused
 #print axioms QCore.SourceMutexTrace.worker_enclosing_statement_after_an_inner_raise_is_refused
 #print axioms QCore.SourceMutexTrace.entry_continues_after_a_worker_raises
+
+-- Card MUTEX-SOURCE-TRACE-REMAINING-FORMS: an accepted program acquires every
+-- mutex it announced a wait for, afterwards and in the same task.
+#print axioms QCore.SourceMutexTrace.accepted_program_acquires_what_it_announces
+#print axioms QCore.SourceMutexTrace.waiting_program_lowers_to_its_whole_trace
+#print axioms QCore.SourceMutexTrace.announcements_accepted_and_not
 
 -- Recorded traces, how long a fact lasts, and one-defect programs of both
 -- refusal kinds.
@@ -171,5 +177,21 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_6_vectors_count
 #print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_7_vectors_hold
 #print axioms QCore.Vectors.SourceMutexTraceVectors.reranked_7_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_2_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_2_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_3_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_3_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_4_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_4_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_5_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_5_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_6_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_6_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_7_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.waits_7_vectors_count
 #print axioms QCore.Vectors.SourceMutexTraceVectors.named_vectors_hold
 #print axioms QCore.Vectors.SourceMutexTraceVectors.named_vectors_count

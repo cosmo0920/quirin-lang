@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT and
-//! MUTEX-SOURCE-TRACE-NESTED-FORMS:
+//! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-SOURCE-TRACE-WIDER-FRAGMENT,
+//! MUTEX-SOURCE-TRACE-NESTED-FORMS and MUTEX-SOURCE-TRACE-REMAINING-FORMS:
 //! `source.mutex.guard.v1` bound to the Lean lowering
 //! `QCore.SourceMutexTrace.lower`.
 //!
@@ -88,6 +88,8 @@ fn render_section(section: CtorValue<'_>, id: &str) -> String {
             "drop" => write!(text, "drop b{}; ", name(0)).unwrap(),
             "assertFact" => write!(text, "assert f{} with g; ", name(0)).unwrap(),
             "useFact" => write!(text, "use f{}; ", name(0)).unwrap(),
+            "wait" => write!(text, "wait m{}; ", name(0)).unwrap(),
+            "waitWith" => write!(text, "wait m{} with g; ", name(0)).unwrap(),
             other => panic!("{id}: unknown section statement {other}"),
         }
     }
@@ -102,6 +104,7 @@ fn render_item(item: CtorValue<'_>, id: &str) -> String {
     match item.ctor {
         "bare" => format!("{} p{};", item.arg_str(1, id), item.arg_int(0, id)),
         "useFact" => format!("use f{};", item.arg_int(0, id)),
+        "wait" => format!("wait m{};", item.arg_int(0, id)),
         "locked" => render_section(item, id),
         other => panic!("{id}: unknown item {other}"),
     }
@@ -193,6 +196,39 @@ fn render(row: &VectorRow) -> String {
     text
 }
 
+/// The refused construct of each `unsupportedConstruct` event, in trace order.
+/// The model's event does not name it, so it is read off the source: a nested
+/// section of a program without ranks, which is not entered, or a wait under a
+/// guard.
+fn refused_constructs(row: &VectorRow) -> Vec<SourceRefusalForm> {
+    let id = row.id.as_str();
+    let ranked = !ranks(row).is_empty();
+    let mut out = Vec::new();
+    for stmt in elements(row.ctor("body"), id) {
+        let items = match stmt.ctor {
+            "own" => vec![stmt.arg_ctor(0, id)],
+            "worker" => elements(stmt.arg_ctor(1, id), id),
+            _ => continue,
+        };
+        for item in items.into_iter().filter(|item| item.ctor == "locked") {
+            refused_in(item, ranked, id, &mut out);
+        }
+    }
+    out
+}
+
+fn refused_in(section: CtorValue<'_>, ranked: bool, id: &str, out: &mut Vec<SourceRefusalForm>) {
+    for line in elements(section.arg_ctor(1, id), id) {
+        if line.ctor == "nested" && ranked {
+            refused_in(line, ranked, id, out);
+        } else if line.ctor == "nested" {
+            out.push(SourceRefusalForm::UnrankedNestedSection);
+        } else if line.arg_ctor(0, id).ctor == "waitWith" {
+            out.push(SourceRefusalForm::WaitWithGuard);
+        }
+    }
+}
+
 /// Lean's acceptance and trace for the row. `errorExit` carries no exit
 /// identity in the model; the lowering numbers the exits in trace order.
 fn expected(row: &VectorRow) -> Option<(bool, Vec<Event>)> {
@@ -204,9 +240,10 @@ fn expected(row: &VectorRow) -> Option<(bool, Vec<Event>)> {
     assert_eq!(decision.ctor, "some", "{id}");
     let lowered = decision.arg_ctor(0, id);
     let mut exits = 0;
+    let mut refused = refused_constructs(row).into_iter();
     let trace = elements(lowered.arg_ctor(1, id), id)
         .into_iter()
-        .map(|event| expected_event(event, &mut exits, id))
+        .map(|event| expected_event(event, &mut exits, &mut refused, id))
         .collect();
     Some((lowered.arg_bool(0, id), trace))
 }
@@ -216,7 +253,12 @@ fn expected_footprint(value: CtorValue<'_>, id: &str) -> AccessFootprint {
     AccessFootprint::new(nat(0), nat(1), nat(2))
 }
 
-fn expected_event(event: CtorValue<'_>, exits: &mut u32, id: &str) -> Event {
+fn expected_event(
+    event: CtorValue<'_>,
+    exits: &mut u32,
+    refused: &mut impl Iterator<Item = SourceRefusalForm>,
+    id: &str,
+) -> Event {
     let nat = |index| u32::try_from(event.arg_int(index, id)).expect("a natural identity");
     match event.ctor {
         "spawn" => Event::Spawn {
@@ -305,10 +347,13 @@ fn expected_event(event: CtorValue<'_>, exits: &mut u32, id: &str) -> Event {
             footprint: expected_footprint(event.arg_ctor(2, id), id),
             fact: nat(3),
         },
-        // The one construct the lowering states as unsupported here.
+        "registerWaiter" => Event::RegisterWaiter {
+            task: nat(0),
+            mutex: nat(1),
+        },
         "unsupportedConstruct" => Event::UnsupportedConstruct {
             task: nat(0),
-            construct: SourceRefusalForm::UnrankedNestedSection.kind(),
+            construct: refused.next().expect("a refused construct").kind(),
         },
         "useFact" => Event::UseFact {
             task: nat(0),
