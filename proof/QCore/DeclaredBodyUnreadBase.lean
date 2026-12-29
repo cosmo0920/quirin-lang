@@ -266,6 +266,73 @@ theorem growing_carried_only_removes {e : UnitEnv} {c d : Name → Bool} {n : Na
     | true => exact absurd (h n hval) (by simp [hdn])
   simp [applied, hcn, hdn]
 
+/-! ## The body that is one scalar store
+
+A declaration of borrows and no result stays in force over a body that is one
+store of an integer to an untracked member, whatever the base of the member.
+Mirrors Rust `scalar_store::keeps_a_borrowing_declaration`. That the reader
+recognises such a body is tested, not proved. -/
+
+/-- What one statement of a body may do to custody. -/
+inductive BodyStep where
+  /-- A store of an integer to a member no contract tracks. -/
+  | scalarStore
+  /-- A store that keeps a formal's pointer. -/
+  | pointerStore (formal : Nat)
+  /-- A store to a counted-user or protocol member. -/
+  | trackedStore
+  /-- A call: it may release, keep or register any formal. -/
+  | call
+  /-- A returned value. -/
+  | returnValue
+  deriving DecidableEq, Repr
+
+/-- Whether a step may contradict "every formal borrowed, no result". -/
+def mayContradict : BodyStep → Bool
+  | .scalarStore => false
+  | .pointerStore _ | .trackedStore | .call | .returnValue => true
+
+/-- The shape the exemption admits: exactly one scalar store. -/
+def isScalarStore : List BodyStep → Bool
+  | [.scalarStore] => true
+  | _ => false
+
+/-- Whether the gate reports an unread base for a body with no summary. -/
+def reportsUnread (reaches borrowsOnly : Bool) (body : List BodyStep) : Bool :=
+  reaches && !(borrowsOnly && isScalarStore body)
+
+/-- An admitted body holds no step that may contradict the declaration. -/
+theorem a_scalar_store_contradicts_no_borrow (body : List BodyStep)
+    (h : isScalarStore body = true) : ∀ s ∈ body, mayContradict s = false := by
+  unfold isScalarStore at h
+  split at h
+  · simp [mayContradict]
+  · exact absurd h (by simp)
+
+/-- A body with a step that may contradict stays withdrawn. -/
+theorem a_contradicting_step_stays_withdrawn (borrowsOnly : Bool) (body : List BodyStep)
+    (s : BodyStep) (hs : s ∈ body) (hc : mayContradict s = true) :
+    reportsUnread true borrowsOnly body = true := by
+  have hn : isScalarStore body = false := by
+    cases hval : isScalarStore body with
+    | false => rfl
+    | true =>
+        have := a_scalar_store_contradicts_no_borrow body hval s hs
+        simp [hc] at this
+  simp [reportsUnread, hn]
+
+/-- A declaration that states more than borrows is never exempt. -/
+theorem a_declaration_of_more_than_borrows_stays_withdrawn (body : List BodyStep) :
+    reportsUnread true false body = true := by
+  simp [reportsUnread]
+
+/-- The exemption keeps exactly the declaration, as it is for a plain base. -/
+theorem a_scalar_store_keeps_its_declaration {e : UnitEnv} {n : Name} {body : List BodyStep}
+    (h : isScalarStore body = true)
+    (hb : e.body n = .noSummary (reportsUnread true true body)) :
+    applied e noCarry n = e.contracts n :=
+  no_summary_without_unread_base_keeps_declaration (by simp [hb, reportsUnread, h])
+
 /-- Positional checksum tying `isUnreadBase` over `allBaseKinds` to the Rust
 unit test in `crates/qcore-c-gateway/tests/loader_abi_modes.rs`. -/
 def baseKindChecksum : Nat :=

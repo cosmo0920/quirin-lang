@@ -27,3 +27,7 @@ import QCore.DeclaredBodyUnreadBase
 #print axioms QCore.DeclaredBodyUnreadBase.applied_is_always_declared
 #print axioms QCore.DeclaredBodyUnreadBase.growing_carried_only_removes
 #print axioms QCore.DeclaredBodyUnreadBase.the_unread_base_checksum_is_pinned
+#print axioms QCore.DeclaredBodyUnreadBase.a_scalar_store_contradicts_no_borrow
+#print axioms QCore.DeclaredBodyUnreadBase.a_contradicting_step_stays_withdrawn
+#print axioms QCore.DeclaredBodyUnreadBase.a_declaration_of_more_than_borrows_stays_withdrawn
+#print axioms QCore.DeclaredBodyUnreadBase.a_scalar_store_keeps_its_declaration

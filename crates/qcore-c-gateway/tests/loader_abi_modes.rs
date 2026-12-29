@@ -2313,3 +2313,91 @@ void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_sink(h, 0); }} }}
     let summary = analyse(&source, &contracts);
     assert_eq!(function(&summary, "caller").status, AnalysisStatus::Safe);
 }
+
+/// Exemption of the same card: a body that is one store of an integer to an
+/// untracked member cannot contradict "borrowed, returns nothing", so its
+/// declaration stays. Every near miss stays withdrawn.
+#[test]
+fn a_declared_body_that_only_stores_an_integer_keeps_its_declaration() {
+    let contracts = load(&format!(
+        "{AMBIENT}
+extern fn m_touch(p: ptr<mut, u8>, n: i32, q: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(q);
+    ensures normal resource_return_none();
+}};
+extern fn m_hold(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_user_added(p, users);
+    ensures normal resource_return_none();
+}};
+"
+    ));
+    let measure = |body: &str| {
+        let source = format!(
+            "{AMBIENT_C}\
+struct box {{ int n; int users; void *item; void *keep; struct box *next; }};
+int m_side(void);
+void m_touch(void *p, int n, void *q);
+void m_touch(void *p, int n, void *q) {{ {body} }}
+void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_touch(h, 1, 0); m_free(h); }} }}
+"
+        );
+        let outcome = outcomes(&source, &contracts).get("m_touch").cloned();
+        let summary = analyse(&source, &contracts);
+        let caller = function(&summary, "caller");
+        (outcome, caller.status)
+    };
+    for body in [
+        "((struct box *) p)->n = n;",
+        "((struct box *) ((char *) p - 16))->n = 0;",
+        "((struct box *) p)[n].item = 0;",
+        "(*(struct box *) p).n = n;",
+    ] {
+        assert_eq!(
+            measure(body),
+            (Some(ModeOutcome::NoSummary), AnalysisStatus::Safe),
+            "{body}"
+        );
+    }
+    for body in [
+        // A pointer is kept, also behind a cast.
+        "((struct box *) p)->keep = q;",
+        "((struct box *) p)->keep = p;",
+        "((struct box *) p)->keep = (void *) n;",
+        // A call, in the place or beside the store.
+        "((struct box *) p)[m_side()].n = n;",
+        "((struct box *) p)->n = m_side();",
+        "((struct box *) p)->n = n; m_free(((struct box *) p)->item);",
+        // More than one store, or a write in the place.
+        "((struct box *) p)->n = n; ((struct box *) p)->keep = q;",
+        "((struct box *) p)[n++].n = 0;",
+        "((struct box *) p)->n = n = 0;",
+    ] {
+        let (outcome, caller) = measure(body);
+        assert_eq!(
+            outcome,
+            Some(ModeOutcome::Contradicted(ModeRefusal::UnreadBaseNoSummary)),
+            "{body}"
+        );
+        assert_eq!(caller, AnalysisStatus::Unknown, "{body}");
+    }
+    // Not read as one store either: a compound assignment, a condition, and a
+    // member a contract counts users in. The caller has other evidence there.
+    for body in [
+        "((struct box *) p)->n += n;",
+        "if (n) ((struct box *) p)->n = n;",
+        "((struct box *) p)->users = 0;",
+    ] {
+        assert_eq!(
+            measure(body).0,
+            Some(ModeOutcome::Contradicted(ModeRefusal::UnreadBaseNoSummary)),
+            "{body}"
+        );
+    }
+}

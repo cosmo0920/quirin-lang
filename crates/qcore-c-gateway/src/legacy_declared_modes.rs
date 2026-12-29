@@ -693,6 +693,9 @@ pub(crate) fn conflict_alternative(
     .map(|refined| refined.result)
 }
 
+#[path = "legacy_declared_scalar_store.rs"]
+mod scalar_store;
+
 /// The mode agreement decision for one translation unit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ModeAgreement {
@@ -776,7 +779,11 @@ impl ModeAgreement {
                 continue;
             }
             let Some(derived) = derivation.inferred(name) else {
-                if reaches_unread_member_base(tokens, name, &defined, derivation, contracts) {
+                if reaches_unread_member_base(tokens, name, &defined, derivation, contracts)
+                    && !scalar_store::keeps_a_borrowing_declaration(
+                        tokens, name, declared, contracts,
+                    )
+                {
                     agreement
                         .withdrawn
                         .insert(name.clone(), ModeRefusal::UnreadBaseNoSummary);
