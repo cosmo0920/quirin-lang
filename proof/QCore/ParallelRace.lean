@@ -430,8 +430,27 @@ theorem detached_read_not_flagged (isDetached mayBeShared hasLock : Bool) :
     detachedUnlockedWriteUnsafe isDetached false mayBeShared hasLock = false := by
   cases isDetached <;> cases mayBeShared <;> cases hasLock <;> rfl
 
+def globalMutexReinitUnsafeWithOnce (isGlobalMutex isMain singleOnceOnly : Bool) : Bool :=
+  isGlobalMutex && !isMain && !singleOnceOnly
+
 def globalMutexReinitUnsafe (isGlobalMutex isMain : Bool) : Bool :=
-  isGlobalMutex && !isMain
+  globalMutexReinitUnsafeWithOnce isGlobalMutex isMain false
+
+theorem global_mutex_reinit_with_once_matches_legacy (isGlobalMutex isMain : Bool) :
+    globalMutexReinitUnsafeWithOnce isGlobalMutex isMain false =
+      (isGlobalMutex && !isMain) := by
+  cases isGlobalMutex <;> cases isMain <;> rfl
+
+theorem global_mutex_init_single_once_safe (isGlobalMutex isMain : Bool) :
+    globalMutexReinitUnsafeWithOnce isGlobalMutex isMain true = false := by
+  cases isGlobalMutex <;> cases isMain <;> rfl
+
+theorem global_mutex_reinit_not_single_once_unsafe :
+    globalMutexReinitUnsafeWithOnce true false false = true := rfl
+
+theorem global_mutex_init_in_main_with_once_safe (isGlobalMutex singleOnceOnly : Bool) :
+    globalMutexReinitUnsafeWithOnce isGlobalMutex true singleOnceOnly = false := by
+  cases isGlobalMutex <;> cases singleOnceOnly <;> rfl
 
 theorem global_mutex_reinit_outside_main_unsafe :
     globalMutexReinitUnsafe true false = true := rfl

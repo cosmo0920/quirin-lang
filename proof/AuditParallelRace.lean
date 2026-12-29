@@ -58,3 +58,7 @@ import QCore.ParallelRace
 #print axioms QCore.ParallelRace.uncontracted_bodyless_worker_call_never_safe
 #print axioms QCore.ParallelRace.uncontracted_bodyless_master_call_never_safe
 #print axioms QCore.ParallelRace.whole_object_call_keeps_unsafe
+#print axioms QCore.ParallelRace.global_mutex_reinit_with_once_matches_legacy
+#print axioms QCore.ParallelRace.global_mutex_init_single_once_safe
+#print axioms QCore.ParallelRace.global_mutex_reinit_not_single_once_unsafe
+#print axioms QCore.ParallelRace.global_mutex_init_in_main_with_once_safe

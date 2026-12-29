@@ -438,12 +438,25 @@ pub const fn detached_unlocked_write_unsafe(
 }
 
 /// Whether re-initializing a file-scope `pthread_mutex_t` outside `main` is
-/// `Unsafe` (`QCore.ParallelRace.globalMutexReinitUnsafe`): calling
+/// `Unsafe` (`QCore.ParallelRace.globalMutexReinitUnsafeWithOnce`): calling
 /// `pthread_mutex_init` on an already-initialized/in-use global mutex is
-/// undefined behavior in POSIX.
+/// undefined behavior in POSIX, unless the containing function is invoked
+/// exclusively via a single `pthread_once` / `call_once` control variable
+/// (with zero direct calls or other worker/callback/signal registrations).
+#[must_use]
+pub const fn global_mutex_reinit_unsafe_with_once(
+    is_global_mutex: bool,
+    is_main: bool,
+    single_once_only: bool,
+) -> bool {
+    is_global_mutex && !is_main && !single_once_only
+}
+
+/// Legacy wrapper for [`global_mutex_reinit_unsafe_with_once`] when the
+/// function is not proved to execute exclusively under a single `pthread_once`.
 #[must_use]
 pub const fn global_mutex_reinit_unsafe(is_global_mutex: bool, is_main: bool) -> bool {
-    is_global_mutex && !is_main
+    global_mutex_reinit_unsafe_with_once(is_global_mutex, is_main, false)
 }
 
 /// Whether two concurrent accesses to a file-scope global (with at least one
@@ -576,6 +589,10 @@ pub struct ParallelFunctionSummary {
     /// inside a non-`main` function (POSIX UB when invoked concurrently or
     /// multiple times).
     pub global_mutex_reinits: Vec<(String, usize)>,
+    /// One-shot initialization registrations `(once_control_var, init_fn)`
+    /// discovered from `pthread_once(&once_control, init_fn)` or C11
+    /// `call_once(&once_control, init_fn)`.
+    pub once_registrations: Vec<(String, String)>,
     pub unmodeled_reasons: BTreeSet<String>,
 }
 
@@ -1053,13 +1070,45 @@ pub fn check_parallel_program(
     let mut master_refusals: BTreeMap<&str, Refusals> = BTreeMap::new();
 
     // 1b. Check file-scope global `pthread_mutex_init` re-initialization hazards.
+    let mut once_controls_by_fn: BTreeMap<&str, BTreeSet<(&str, &str)>> = BTreeMap::new();
+    let mut direct_or_other_invoked: BTreeSet<&str> = BTreeSet::new();
+    for s in summaries.values() {
+        for (once_ctrl, init_fn) in &s.once_registrations {
+            once_controls_by_fn
+                .entry(init_fn.as_str())
+                .or_default()
+                .insert((s.unit_path.as_str(), once_ctrl.as_str()));
+        }
+        for callee in &s.direct_calls {
+            direct_or_other_invoked.insert(callee.as_str());
+        }
+        for sp in &s.spawns {
+            direct_or_other_invoked.insert(sp.entry_function.as_str());
+        }
+        for cbs in s.callback_registrations.values() {
+            for cb in cbs {
+                direct_or_other_invoked.insert(cb.as_str());
+            }
+        }
+        for sr in &s.signal_registrations {
+            direct_or_other_invoked.insert(sr.handler.as_str());
+        }
+    }
     for summary in summaries.values() {
         if summary.global_mutex_reinits.is_empty() {
             continue;
         }
         checked_functions.insert(summary.function.clone());
+        let single_once_only = once_controls_by_fn
+            .get(summary.function.as_str())
+            .is_some_and(|ctrls| ctrls.len() == 1)
+            && !direct_or_other_invoked.contains(summary.function.as_str());
         for (mutex, line) in &summary.global_mutex_reinits {
-            if global_mutex_reinit_unsafe(true, summary.function == "main") {
+            if global_mutex_reinit_unsafe_with_once(
+                true,
+                summary.function == "main",
+                single_once_only,
+            ) {
                 verdict = verdict.join(ParallelVerdict::Unsafe);
                 diagnostics.push(ParallelDiagnostic {
                     function: summary.function.clone(),

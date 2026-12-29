@@ -1414,6 +1414,16 @@ fn scan_expr_tokens(
                 continue;
             }
 
+            if (callee == "pthread_once" || callee == "call_once") && args.len() >= 2 {
+                if let (Some(once_ctrl), Some(init_fn)) =
+                    (extract_simple_ident(args[0]), extract_simple_ident(args[1]))
+                {
+                    summary.once_registrations.push((once_ctrl, init_fn));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
             if callee == "pthread_mutex_init" && !args.is_empty() {
                 if let Some(mutex) = extract_simple_ident(args[0])
                     && state.file_global_mutexes.contains(&mutex)
@@ -5443,6 +5453,95 @@ int cb_throttle_init(void) {
             &d.kind,
             ParallelDiagnosticKind::GlobalMutexReinit { mutex } if mutex == "throttle_mut"
         )));
+    }
+
+    #[test]
+    fn pthread_once_global_mutex_init_is_safe_while_direct_or_multi_once_stays_unsafe() {
+        let contracts = contracts_with_worker("");
+        // Single `pthread_once` control invoked from multiple functions, no direct calls -> Safe.
+        let safe_src = r#"
+static pthread_once_t init_once = PTHREAD_ONCE_INIT;
+static pthread_mutex_t g_lock;
+
+void init_global_lock(void) {
+    pthread_mutex_init(&g_lock, ((void *)0));
+}
+
+int entry_a(void) {
+    pthread_once(&init_once, init_global_lock);
+    return 0;
+}
+
+int entry_b(void) {
+    pthread_once(&init_once, init_global_lock);
+    return 0;
+}
+"#;
+        let report =
+            analyze_c_units_parallel(&[("once_safe.c".into(), safe_src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Safe,
+            "single pthread_once-only mutex init should be Safe: {:?}",
+            report.diagnostics
+        );
+
+        // Direct call alongside `pthread_once` -> still Unsafe.
+        let direct_call_src = r#"
+static pthread_once_t init_once = PTHREAD_ONCE_INIT;
+static pthread_mutex_t g_lock;
+
+void init_global_lock(void) {
+    pthread_mutex_init(&g_lock, ((void *)0));
+}
+
+int entry_a(void) {
+    pthread_once(&init_once, init_global_lock);
+    init_global_lock();
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(
+            &[("once_direct.c".into(), direct_call_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Unsafe,
+            "direct call to pthread_once init function must stay Unsafe: {:?}",
+            report.diagnostics
+        );
+
+        // Two distinct `pthread_once_t` controls targeting the same init function -> still Unsafe.
+        let multi_once_src = r#"
+static pthread_once_t init_once_a = PTHREAD_ONCE_INIT;
+static pthread_once_t init_once_b = PTHREAD_ONCE_INIT;
+static pthread_mutex_t g_lock;
+
+void init_global_lock(void) {
+    pthread_mutex_init(&g_lock, ((void *)0));
+}
+
+int entry_a(void) {
+    pthread_once(&init_once_a, init_global_lock);
+    return 0;
+}
+
+int entry_b(void) {
+    pthread_once(&init_once_b, init_global_lock);
+    return 0;
+}
+"#;
+        let report = analyze_c_units_parallel(
+            &[("once_multi.c".into(), multi_once_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Unsafe,
+            "two distinct pthread_once controls for one init function must stay Unsafe: {:?}",
+            report.diagnostics
+        );
     }
 
     #[test]
