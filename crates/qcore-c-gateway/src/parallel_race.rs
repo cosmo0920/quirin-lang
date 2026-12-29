@@ -2547,13 +2547,9 @@ fn record_selection(
     if untyped {
         owner_types.clear();
     }
-    let (cause, kind) = match member_use(
-        tokens,
-        start,
-        after,
-        MemberDeclClass::UnknownType,
-        contracts,
-    ) {
+    let (_, subscript_count) = count_subscripts(tokens, after);
+    let chained_decl_class = records.classify_member(None, field, subscript_count);
+    let (cause, kind) = match member_use(tokens, start, after, chained_decl_class, contracts) {
         MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::Write) => {
             (UnreadCause::Base, AccessKind::Write)
         }
