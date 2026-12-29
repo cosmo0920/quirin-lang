@@ -204,8 +204,8 @@ pub fn publish_step(
         for (function, leaf) in &unit.functions {
             for row in &leaf.source_observations {
                 println!(
-                    "    source review Unknown {:?} {}::{function} ({}: {})",
-                    row.kind, unit.unit_label, row.site, row.message
+                    "    source review {:?} {:?} {}::{function} ({}: {})",
+                    row.status, row.kind, unit.unit_label, row.site, row.message
                 );
             }
         }

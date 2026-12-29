@@ -24,6 +24,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub enum ObservationKind {
     FixedArrayWrite,
     UninitializedCallArgument,
+    ReleaseAfterEscape,
+    UncheckedZeroIndexDeref,
+    LoopCarriedDanglingPointer,
     SourceReviewUnavailable,
 }
 
@@ -129,6 +132,7 @@ pub(crate) fn collect(
                         arrays: BTreeSet::new(),
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
+                        unsafe_observations: BTreeSet::new(),
                         goto_targets: BTreeMap::new(),
                         break_exit: None,
                         continue_exit: None,
@@ -287,6 +291,15 @@ pub(crate) fn collect(
                         function_observations.push(SourceObservation {
                             status: qcore_schemas::verdict::Verdict::Unsafe,
                             kind: ObservationKind::FixedArrayWrite,
+                            site: prepared.locations().site(line, primary),
+                            message,
+                        });
+                    }
+                    for (offset, kind, message) in review.unsafe_observations {
+                        let line = lines.partition_point(|start| *start <= offset);
+                        function_observations.push(SourceObservation {
+                            status: qcore_schemas::verdict::Verdict::Unsafe,
+                            kind,
                             site: prepared.locations().site(line, primary),
                             message,
                         });
@@ -1096,6 +1109,21 @@ fn canonical_conj(atoms: impl IntoIterator<Item = (GuardKey, bool)>) -> Option<G
     Some(set.into_iter().collect())
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EscapedHandle {
+    var_name: String,
+    holder_field: String,
+    /// Strict variable inequalities `(a, b)` (`a < b`) proved to hold on every
+    /// path that performed this escape without unlinking/nulling it.
+    active_strict_lt: BTreeSet<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct UncheckedZeroIndex {
+    var_name: String,
+    container_expr: String,
+}
+
 #[derive(Default, Clone)]
 struct State {
     missing: BTreeMap<String, String>,
@@ -1135,6 +1163,28 @@ struct State {
     /// `resource_return_owned` callee inside this function (provably disjoint
     /// from pre-existing formal parameters until reassigned or address-taken).
     fresh_owned_ptrs: BTreeSet<String>,
+    /// Locally owned heap handles acquired via a `resource_return_owned` callee
+    /// inside this function (`var_id -> var_name`).
+    owned_handles: BTreeMap<String, String>,
+    /// Locally owned handles that escaped into a non-fresh external object's
+    /// member field (`holder->field = owned_var`) and have not been proved
+    /// unlinked or nulled.
+    escaped_owned: BTreeMap<String, EscapedHandle>,
+    /// Strict variable inequalities `(lhs_id, rhs_id)` meaning `lhs < rhs`
+    /// proved on the current path.
+    strict_lt: BTreeSet<(String, String)>,
+    /// Guarded strict inequalities `(status_var_id, exact_const) -> {(lhs, rhs)}`
+    /// meaning whenever `status_var == exact_const` holds, `lhs < rhs` holds.
+    guarded_strict_lt: BTreeMap<(String, i64), BTreeSet<(String, String)>>,
+    /// Pointer locals assigned `&(base->...ptr[0].member)` without proving a
+    /// non-empty length (`size > 0` / `size != 0` / `ptr != NULL`).
+    unchecked_zero_index_ptrs: BTreeMap<String, UncheckedZeroIndex>,
+    /// Member paths (normalized string keys like `base_id.via.map.size`) proved
+    /// non-zero (`> 0` or `!= 0`) on the current path.
+    nonzero_member_paths: BTreeSet<String>,
+    /// Pointer locals holding a stale pointer derived from a loop-refilled
+    /// local object (`var_id -> (var_name, source_name)`).
+    stale_loop_ptrs: BTreeMap<String, (String, String)>,
     /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
     /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
     pending_in_bounds: BTreeMap<String, String>,
@@ -1404,6 +1454,36 @@ impl State {
                 .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
             self.fresh_owned_ptrs
                 .retain(|id| other.fresh_owned_ptrs.contains(id));
+            self.owned_handles
+                .retain(|id, name| other.owned_handles.get(id) == Some(name));
+            for (id, other_esc) in other.escaped_owned {
+                match self.escaped_owned.get_mut(&id) {
+                    Some(self_esc) => {
+                        self_esc
+                            .active_strict_lt
+                            .retain(|pair| other_esc.active_strict_lt.contains(pair));
+                    }
+                    None => {
+                        self.escaped_owned.insert(id, other_esc);
+                    }
+                }
+            }
+            self.strict_lt.retain(|pair| other.strict_lt.contains(pair));
+            self.guarded_strict_lt.retain(|key, pairs| {
+                let Some(other_pairs) = other.guarded_strict_lt.get(key) else {
+                    return false;
+                };
+                pairs.retain(|pair| other_pairs.contains(pair));
+                !pairs.is_empty()
+            });
+            for (id, info) in other.unchecked_zero_index_ptrs {
+                self.unchecked_zero_index_ptrs.entry(id).or_insert(info);
+            }
+            self.nonzero_member_paths
+                .retain(|path| other.nonzero_member_paths.contains(path));
+            for (id, info) in other.stale_loop_ptrs {
+                self.stale_loop_ptrs.entry(id).or_insert(info);
+            }
         }
     }
 
@@ -1504,6 +1584,21 @@ impl State {
         self.pending_const_outs.retain(|_, v| !v.is_empty());
         self.possible_values.remove(base_id);
         self.fresh_owned_ptrs.remove(base_id);
+        self.strict_lt.retain(|(a, b)| a != base_id && b != base_id);
+        self.guarded_strict_lt.retain(|(k, _), pairs| {
+            if k == base_id {
+                return false;
+            }
+            pairs.retain(|(a, b)| a != base_id && b != base_id);
+            !pairs.is_empty()
+        });
+        for esc in self.escaped_owned.values_mut() {
+            esc.active_strict_lt
+                .retain(|(a, b)| a != base_id && b != base_id);
+        }
+        let prefix = format!("{base_id}.");
+        self.nonzero_member_paths
+            .retain(|p| p != base_id && !p.starts_with(&prefix));
     }
 
     fn invalidate_all_pointer_guards(&mut self) {
@@ -2076,6 +2171,7 @@ struct Review<'a> {
     arrays: BTreeSet<String>,
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
+    unsafe_observations: BTreeSet<(usize, ObservationKind, String)>,
     goto_targets: BTreeMap<String, State>,
     break_exit: Option<State>,
     /// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): the joined states
@@ -2499,6 +2595,9 @@ impl Review<'_> {
                     self.walk(child, state);
                     self.save_status(id, status_operand(child), state);
                     self.record_fresh_owned_ptr(id, status_operand(child), state);
+                    if let Some(var_name) = node["name"].as_str() {
+                        self.record_owned_handle(id, var_name, operand(child), state);
+                    }
                     let key = GuardKey {
                         base_id: id.to_owned(),
                         fields: Vec::new(),
@@ -2526,10 +2625,15 @@ impl Review<'_> {
                 // postfix `arr[i++] = v` sees `i`'s pre-increment refinement.
                 let pre_write = self.write_verdict(lhs_stripped, state);
                 self.walk(left, state);
-                if let Some((id, _, _)) = decl_ref(left) {
+                if let Some((id, _, var_name)) = decl_ref(left) {
                     state.missing.remove(id);
                     state.forget_status(id);
                     state.invalidate_guard_base(id);
+                    state.owned_handles.remove(id);
+                    state.escaped_owned.remove(id);
+                    state.unchecked_zero_index_ptrs.remove(id);
+                    state.stale_loop_ptrs.remove(id);
+                    self.record_unchecked_zero_index(id, var_name, right, state);
                     if !self.witnesses.contains(id) {
                         if self.local_types.contains_key(id) {
                             state.invalidate_pointer_guards_except_formals(&self.formal_params);
@@ -2543,6 +2647,7 @@ impl Review<'_> {
                         .retain(|k, _| !k.starts_with(&member_prefix));
                     self.save_status(id, status_operand(right), state);
                     self.record_fresh_owned_ptr(id, status_operand(right), state);
+                    self.record_owned_handle(id, var_name, operand(right), state);
                     let key = GuardKey {
                         base_id: id.to_owned(),
                         fields: Vec::new(),
@@ -2576,6 +2681,7 @@ impl Review<'_> {
                         self.record_known_bool(key, right, bit_field, state);
                     }
                     self.record_pending_const_outs(left, right, state);
+                    self.record_member_escape(lhs_stripped, right, state);
                 }
                 self.store_event(left, state);
                 if let Some((offset, name)) = self.fixed_array_write(lhs_stripped) {
@@ -2706,7 +2812,48 @@ impl Review<'_> {
                         }
                     }
                 }
+                let mut learned_guarded_lt = Vec::new();
+                if !state.returned && !other.returned {
+                    let mut const_vars: BTreeSet<String> = state
+                        .refinements
+                        .keys()
+                        .chain(other.refinements.keys())
+                        .cloned()
+                        .collect();
+                    const_vars.retain(|id| self.witnesses.contains(id));
+                    for var_id in const_vars {
+                        let c1 = state
+                            .refinements
+                            .get(&var_id)
+                            .and_then(|r| match (r.lo, r.hi) {
+                                (Some(lo), Some(hi)) if lo == hi => i64::try_from(lo).ok(),
+                                _ => None,
+                            });
+                        let c2 = other
+                            .refinements
+                            .get(&var_id)
+                            .and_then(|r| match (r.lo, r.hi) {
+                                (Some(lo), Some(hi)) if lo == hi => i64::try_from(lo).ok(),
+                                _ => None,
+                            });
+                        if let (Some(v1), Some(v2)) = (c1, c2)
+                            && v1 != v2
+                        {
+                            if !state.strict_lt.is_empty() {
+                                learned_guarded_lt
+                                    .push(((var_id.clone(), v1), state.strict_lt.clone()));
+                            }
+                            if !other.strict_lt.is_empty() {
+                                learned_guarded_lt
+                                    .push(((var_id.clone(), v2), other.strict_lt.clone()));
+                            }
+                        }
+                    }
+                }
                 state.join(other);
+                for (k, pairs) in learned_guarded_lt {
+                    state.guarded_strict_lt.entry(k).or_default().extend(pairs);
+                }
                 for (k, vars) in learned {
                     state.guarded_init.entry(k).or_default().extend(vars);
                 }
@@ -2829,6 +2976,7 @@ impl Review<'_> {
                 };
                 self.drop_loop_written_statuses(children, state);
                 self.loop_events(children, state);
+                self.mark_loop_carried_stale_ptrs(condition, body, state);
                 // Inductively verify pre-loop sentinel status invariants
                 // `(s != K) ==> initialized(v)` for witnesses `s` with exact
                 // pre-loop value `K` that are written inside the `while` loop
@@ -3132,6 +3280,28 @@ impl Review<'_> {
                         state.join(exit);
                     }
                 }
+                // Post-loop strict-inequality fact for a padding loop
+                // `for (cnt = orig; [status == C &&] cnt < bound; cnt++)`:
+                // when `orig < bound` held (unconditionally or under
+                // `status == C`), at least one iteration runs and `cnt > orig`.
+                self.record_padding_loop_strict_lt(
+                    init,
+                    condition,
+                    increment,
+                    body,
+                    &after_init_pre_drop,
+                    state,
+                );
+                // Cleanup-loop discharge for escaped handles:
+                // `for (; cnt > orig; cnt--) { ... if (p->field == cap) cap = NULL; ... }`
+                // discharges `cap` from `escaped_owned` when `(orig, cnt)` is
+                // proved on entry to the loop on every path that escaped `cap`.
+                self.discharge_escaped_in_cleanup_loop(
+                    condition,
+                    body,
+                    &after_init_pre_drop,
+                    state,
+                );
                 // Post-loop bound of `for (i = init; i < bound && ...; i++)`:
                 // every pass enters with `i <= cond_hi`, and `i` leaves the
                 // body unchanged, so on exit `i` is `init`'s value or one past
@@ -3252,6 +3422,35 @@ impl Review<'_> {
                     state.join(exit);
                 }
             }
+            ("MemberExpr", _) if node["isArrow"].as_bool() == Some(true) => {
+                if let Some(base) = kids(node).next() {
+                    self.walk(base, state);
+                    if let Some((var_id, _, _)) = decl_ref(operand(base))
+                        && let Some(offset) = offset_of(node)
+                    {
+                        let field = node["name"].as_str().unwrap_or("?");
+                        if let Some(info) = state.unchecked_zero_index_ptrs.get(var_id) {
+                            self.unsafe_observations.insert((
+                                offset,
+                                ObservationKind::UncheckedZeroIndexDeref,
+                                format!(
+                                    "dereference of `{}->{field}` derived from unchecked zero-index `{}`",
+                                    info.var_name, info.container_expr
+                                ),
+                            ));
+                        }
+                        if let Some((var_name, src_name)) = state.stale_loop_ptrs.get(var_id) {
+                            self.unsafe_observations.insert((
+                                offset,
+                                ObservationKind::LoopCarriedDanglingPointer,
+                                format!(
+                                    "dereference of `{var_name}->{field}`: loop-carried pointer derived from `{src_name}` is not reset across loop refill"
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
             ("CallExpr", [_, args @ ..]) => {
                 let callee = callee_name(node);
                 let pre_call_address_taken = state.address_taken_so_far.clone();
@@ -3266,6 +3465,7 @@ impl Review<'_> {
                             format!("argument {} of {target}: initialization of automatic {name} is unproved", i + 1)));
                     }
                 }
+                self.check_call_release_after_escape(callee.as_deref(), args, state);
                 // Card S3 (Rule 11rb, §C04.27): preserve `->` struct-field
                 // guards across a call ONLY when `field_invariance::decide_step`
                 // proves the call non-mutating for `(base, field)`; invalidate
@@ -3280,6 +3480,8 @@ impl Review<'_> {
                     if let Some(id) = address_actual(arg) {
                         state.forget_status(id);
                         state.invalidate_guard_base(id);
+                        state.owned_handles.remove(id);
+                        state.escaped_owned.remove(id);
                         if self.unsigned_locals.contains(id) {
                             state
                                 .refinements
@@ -3626,6 +3828,401 @@ impl Review<'_> {
         {
             state.fresh_owned_ptrs.insert(var_id.to_owned());
         }
+    }
+
+    /// Record that `var_id` holds a locally owned heap handle acquired from a
+    /// contracted `resource_return_owned` callee.
+    fn record_owned_handle(&self, var_id: &str, var_name: &str, rhs: &Value, state: &mut State) {
+        if kind(rhs) != "CallExpr" {
+            return;
+        }
+        let Some(name) = callee_name(rhs) else {
+            return;
+        };
+        let args = crate::typed_c_ast::children(rhs).get(1..).unwrap_or(&[]);
+        let declared = self.contracts.functions().get(&name).or_else(|| {
+            self.contracts
+                .retaining_contract(&name)
+                .filter(|r| !r.references_withdrawn)
+                .map(|r| &r.contract)
+        });
+        if let Some(contract) = declared
+            && contract.parameters.len() == args.len()
+            && contract.result_kind.is_heap()
+            && matches!(
+                contract.result,
+                qcore_schemas::contract::ResourceReturnMode::Owned { .. }
+            )
+        {
+            state
+                .owned_handles
+                .insert(var_id.to_owned(), var_name.to_owned());
+        }
+    }
+
+    /// Record escape of a locally owned handle stored into a member field of a
+    /// non-fresh external object (`holder->field = owned_var`), or discharge
+    /// an earlier escape into `->field` when `->field` is overwritten with a
+    /// different value.
+    fn record_member_escape(&self, lhs: &Value, right: &Value, state: &mut State) {
+        if kind(lhs) != "MemberExpr" || lhs["isArrow"].as_bool() != Some(true) {
+            return;
+        }
+        let Some(field_name) = lhs["name"].as_str() else {
+            return;
+        };
+        let rhs_ref = decl_ref(operand(right)).map(|(id, _, _)| id);
+        // If `holder->field` is overwritten with a different value (e.g.
+        // restoring `map->opts->fqname = original_metric_name`), any handle
+        // previously escaped into `->field` is no longer referenced there.
+        state
+            .escaped_owned
+            .retain(|id, esc| esc.holder_field != field_name || rhs_ref == Some(id.as_str()));
+        let Some(base) = kids(lhs).next() else {
+            return;
+        };
+        if let Some((base_id, _, _)) = decl_ref(operand(base))
+            && state.fresh_owned_ptrs.contains(base_id)
+        {
+            return;
+        }
+        let Some(owned_id) = rhs_ref else {
+            return;
+        };
+        let Some(var_name) = state.owned_handles.get(owned_id).cloned() else {
+            return;
+        };
+        state.escaped_owned.insert(
+            owned_id.to_owned(),
+            EscapedHandle {
+                var_name,
+                holder_field: field_name.to_owned(),
+                active_strict_lt: state.strict_lt.clone(),
+            },
+        );
+    }
+
+    /// Record when a pointer local is assigned `&(base->...ptr[0].member)`
+    /// without a proved non-zero length guard (`size > 0` / `size != 0` /
+    /// `ptr != NULL`) on the current path. Taking the address of a member of
+    /// element 0 of a potentially-NULL pointer produces a non-NULL offset
+    /// pointer (`0 + offsetof(...)`) that bypasses `if (!val)`.
+    fn record_unchecked_zero_index(
+        &self,
+        var_id: &str,
+        var_name: &str,
+        right: &Value,
+        state: &mut State,
+    ) {
+        let rhs = operand(right);
+        if kind(rhs) != "UnaryOperator" || rhs["opcode"] != "&" {
+            return;
+        }
+        let Some(inner) = kids(rhs).next().map(strip) else {
+            return;
+        };
+        if kind(inner) != "MemberExpr" || inner["isArrow"].as_bool() != Some(false) {
+            return;
+        }
+        let Some(sub) = kids(inner).next().map(operand) else {
+            return;
+        };
+        if kind(sub) != "ArraySubscriptExpr" {
+            return;
+        }
+        let [arr_expr, idx_expr] = crate::typed_c_ast::children(sub) else {
+            return;
+        };
+        let idx_is_zero = signed_int_literal(idx_expr) == Some(0) || is_null_expr(idx_expr);
+        if !idx_is_zero {
+            return;
+        }
+        let arr = operand(arr_expr);
+        let Some((base_path, ptr_field)) = member_path_and_leaf(arr) else {
+            return;
+        };
+        if ptr_field != "ptr" && ptr_field != "data" && ptr_field != "items" {
+            return;
+        }
+        let ptr_key = format!("{base_path}.{ptr_field}");
+        let guarded = state.nonzero_member_paths.contains(&ptr_key)
+            || ["size", "len", "count", "length"].iter().any(|len_f| {
+                state
+                    .nonzero_member_paths
+                    .contains(&format!("{base_path}.{len_f}"))
+            });
+        if !guarded {
+            state.unchecked_zero_index_ptrs.insert(
+                var_id.to_owned(),
+                UncheckedZeroIndex {
+                    var_name: var_name.to_owned(),
+                    container_expr: format!(
+                        "&(...{ptr_field}[0].{})",
+                        inner["name"].as_str().unwrap_or("?")
+                    ),
+                },
+            );
+        }
+    }
+
+    /// Detect loop-carried dangling pointers across a `while` loop whose
+    /// condition calls a refill/next function taking `&source` (e.g.
+    /// `while ((ret = decoder_next(&dec, &ev)) == 0)`): any outer pointer local
+    /// derived from `source` inside `body` without being unconditionally reset
+    /// before use carries iteration `k`'s pointer across iteration `k+1`'s
+    /// refill/zone-clear.
+    fn mark_loop_carried_stale_ptrs(&self, condition: &Value, body: &Value, state: &mut State) {
+        let mut refilled_locals = BTreeMap::new();
+        collect_call_addressed_locals(condition, &mut refilled_locals);
+        if refilled_locals.is_empty() {
+            return;
+        }
+        let mut body_declared = BTreeSet::new();
+        collect_declared_var_ids(body, &mut body_declared);
+        // Find pointers derived from any refilled local (transitively through
+        // `map = ev.body; ... val = &(map->...[i].val);`).
+        let mut derived_from: BTreeMap<String, (String, String)> = BTreeMap::new();
+        for (src_id, src_name) in &refilled_locals {
+            derived_from.insert(src_id.clone(), (src_name.clone(), src_name.clone()));
+        }
+        let mut changed = true;
+        while changed {
+            changed = false;
+            collect_derived_ptr_assignments(body, &mut derived_from, &mut changed);
+        }
+        for (ptr_id, (ptr_name, src_name)) in derived_from {
+            if refilled_locals.contains_key(&ptr_id) || body_declared.contains(&ptr_id) {
+                continue;
+            }
+            if !self.local_types.contains_key(&ptr_id) {
+                continue;
+            }
+            state.stale_loop_ptrs.insert(ptr_id, (ptr_name, src_name));
+        }
+    }
+
+    /// Check whether a call releases a locally owned handle that escaped into
+    /// an external object's member field without being proved unlinked/nulled.
+    fn check_call_release_after_escape(
+        &mut self,
+        callee: Option<&str>,
+        args: &[Value],
+        state: &mut State,
+    ) {
+        let Some(name) = callee else {
+            return;
+        };
+        let declared = self.contracts.functions().get(name).or_else(|| {
+            self.contracts
+                .retaining_contract(name)
+                .filter(|r| !r.references_withdrawn)
+                .map(|r| &r.contract)
+        });
+        let Some(contract) = declared else {
+            return;
+        };
+        if contract.parameters.len() != args.len() {
+            return;
+        }
+        for (i, arg) in args.iter().enumerate() {
+            if !matches!(
+                contract.parameters.get(i),
+                Some(ResourceParameterMode::Released { .. })
+            ) {
+                continue;
+            }
+            let Some((var_id, _, _)) = decl_ref(operand(arg)) else {
+                continue;
+            };
+            if let Some(escaped) = state.escaped_owned.remove(var_id)
+                && let Some(offset) = offset_of(arg)
+            {
+                self.unsafe_observations.insert((
+                    offset,
+                    ObservationKind::ReleaseAfterEscape,
+                    format!(
+                        "argument {} of {name}: release of `{}` after escape into `->{}`",
+                        i + 1,
+                        escaped.var_name,
+                        escaped.holder_field
+                    ),
+                ));
+            }
+            state.owned_handles.remove(var_id);
+        }
+    }
+
+    /// If a `for` loop has the padding form
+    /// `for (cnt = orig; [status == C &&] cnt < bound; cnt++)` with no early
+    /// exit and `orig`/`cnt` unchanged in `body`, propagate `orig < bound`
+    /// (unconditional or guarded by `status == C`) into `orig < cnt` after the
+    /// loop.
+    fn record_padding_loop_strict_lt(
+        &self,
+        init: &Value,
+        condition: &Value,
+        increment: &Value,
+        body: &Value,
+        pre: &State,
+        state: &mut State,
+    ) {
+        let init_node = strip(init);
+        if kind(init_node) != "BinaryOperator" || init_node["opcode"] != "=" {
+            return;
+        }
+        let [init_lhs, init_rhs] = crate::typed_c_ast::children(init_node) else {
+            return;
+        };
+        let (Some((cnt_id, _, _)), Some((orig_id, _, _))) =
+            (decl_ref(init_lhs), decl_ref(operand(init_rhs)))
+        else {
+            return;
+        };
+        if cnt_id == orig_id {
+            return;
+        }
+        let inc_node = strip(increment);
+        let inc_matches = kind(inc_node) == "UnaryOperator"
+            && inc_node["opcode"] == "++"
+            && matches!(
+                crate::typed_c_ast::children(inc_node),
+                [counter] if decl_ref(counter).is_some_and(|(id, _, _)| id == cnt_id)
+            );
+        if !inc_matches || contains_early_exit(body) {
+            return;
+        }
+        let mut body_assigned = BTreeSet::new();
+        assigned_ids(body, &mut body_assigned);
+        if body_assigned.contains(cnt_id) || body_assigned.contains(orig_id) {
+            return;
+        }
+        let mut conjuncts = Vec::new();
+        collect_and_conjuncts(condition, &mut conjuncts);
+        let mut bound_id: Option<String> = None;
+        let mut status_guard: Option<(String, i64)> = None;
+        for atom in conjuncts {
+            if kind(atom) != "BinaryOperator" {
+                return;
+            }
+            let [lhs, rhs] = crate::typed_c_ast::children(atom) else {
+                return;
+            };
+            let Some(op) = atom["opcode"].as_str().and_then(RelationOp::from_c) else {
+                return;
+            };
+            match op {
+                RelationOp::Lt if decl_ref(operand(lhs)).is_some_and(|(id, _, _)| id == cnt_id) => {
+                    if let Some((b_id, _, _)) = decl_ref(operand(rhs)) {
+                        bound_id = Some(b_id.to_owned());
+                    } else {
+                        return;
+                    }
+                }
+                RelationOp::Gt if decl_ref(operand(rhs)).is_some_and(|(id, _, _)| id == cnt_id) => {
+                    if let Some((b_id, _, _)) = decl_ref(operand(lhs)) {
+                        bound_id = Some(b_id.to_owned());
+                    } else {
+                        return;
+                    }
+                }
+                RelationOp::Eq => {
+                    let eq_pair = if let (Some((var_id, _, _)), Some(c)) = (
+                        decl_ref(operand(lhs)),
+                        signed_int_literal(rhs).or_else(|| is_null_expr(rhs).then_some(0)),
+                    ) {
+                        Some((var_id.to_owned(), c))
+                    } else if let (Some((var_id, _, _)), Some(c)) = (
+                        decl_ref(operand(rhs)),
+                        signed_int_literal(lhs).or_else(|| is_null_expr(lhs).then_some(0)),
+                    ) {
+                        Some((var_id.to_owned(), c))
+                    } else {
+                        None
+                    };
+                    let Some(pair) = eq_pair else {
+                        return;
+                    };
+                    if status_guard.is_some() {
+                        return;
+                    }
+                    status_guard = Some(pair);
+                }
+                _ => return,
+            }
+        }
+        let Some(bound_id) = bound_id else {
+            return;
+        };
+        let orig_lt_bound = (orig_id.to_owned(), bound_id);
+        let orig_lt_cnt = (orig_id.to_owned(), cnt_id.to_owned());
+        match status_guard {
+            None => {
+                if pre.strict_lt.contains(&orig_lt_bound) {
+                    state.strict_lt.insert(orig_lt_cnt);
+                }
+            }
+            Some((ref st_var, st_val)) => {
+                let st_exact = pre.refinements.get(st_var).is_some_and(|r| {
+                    r.lo == Some(i128::from(st_val)) && r.hi == Some(i128::from(st_val))
+                });
+                if st_exact && pre.strict_lt.contains(&orig_lt_bound) {
+                    state.strict_lt.insert(orig_lt_cnt);
+                } else if pre
+                    .guarded_strict_lt
+                    .get(&(st_var.clone(), st_val))
+                    .is_some_and(|pairs| pairs.contains(&orig_lt_bound))
+                {
+                    state
+                        .guarded_strict_lt
+                        .entry((st_var.clone(), st_val))
+                        .or_default()
+                        .insert(orig_lt_cnt);
+                }
+            }
+        }
+    }
+
+    /// If a `for` loop has the cleanup form `for (; cnt > orig; ...)` (or
+    /// `orig < cnt`), discharge any escaped handle whose entry `active_strict_lt`
+    /// proves `(orig, cnt)` and whose body unlinks/nulls the handle.
+    fn discharge_escaped_in_cleanup_loop(
+        &self,
+        condition: &Value,
+        body: &Value,
+        pre: &State,
+        state: &mut State,
+    ) {
+        if state.escaped_owned.is_empty() {
+            return;
+        }
+        let cond = strip(condition);
+        if kind(cond) != "BinaryOperator" {
+            return;
+        }
+        let [lhs, rhs] = crate::typed_c_ast::children(cond) else {
+            return;
+        };
+        let pair = match cond["opcode"].as_str() {
+            Some(">") => match (decl_ref(operand(lhs)), decl_ref(operand(rhs))) {
+                (Some((cnt, _, _)), Some((orig, _, _))) => Some((orig.to_owned(), cnt.to_owned())),
+                _ => None,
+            },
+            Some("<") => match (decl_ref(operand(lhs)), decl_ref(operand(rhs))) {
+                (Some((orig, _, _)), Some((cnt, _, _))) => Some((orig.to_owned(), cnt.to_owned())),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(needed_lt) = pair else {
+            return;
+        };
+        state.escaped_owned.retain(|var_id, escaped| {
+            let entry_proves_lt = pre
+                .escaped_owned
+                .get(var_id)
+                .is_some_and(|e| e.active_strict_lt.contains(&needed_lt));
+            !(entry_proves_lt && body_unlinks_and_nulls_handle(body, var_id, &escaped.holder_field))
+        });
     }
 
     fn drop_loop_written_statuses(&self, parts: &[Value], state: &mut State) {
@@ -5661,6 +6258,15 @@ impl Review<'_> {
             }
             return;
         }
+        if !truth && let Some((var_id, _, _)) = decl_ref(operand(value)) {
+            state.escaped_owned.remove(var_id);
+            state.stale_loop_ptrs.remove(var_id);
+        }
+        if truth && let Some((base_path, leaf)) = member_path_and_leaf(operand(value)) {
+            state
+                .nonzero_member_paths
+                .insert(format!("{base_path}.{leaf}"));
+        }
         if kind(value) == "BinaryOperator"
             && let [left, right] = crate::typed_c_ast::children(value)
         {
@@ -5757,6 +6363,72 @@ impl Review<'_> {
                 // A comparison that itself writes or calls compares a value
                 // the object may no longer hold.
                 if !has_effect(value) {
+                    let eff_op = if truth { op } else { op.negated() };
+                    if let (Some((lhs_id, _, _)), Some((rhs_id, _, _))) =
+                        (decl_ref(operand(left)), decl_ref(operand(right)))
+                        && lhs_id != rhs_id
+                    {
+                        match eff_op {
+                            RelationOp::Lt => {
+                                state
+                                    .strict_lt
+                                    .insert((lhs_id.to_owned(), rhs_id.to_owned()));
+                            }
+                            RelationOp::Gt => {
+                                state
+                                    .strict_lt
+                                    .insert((rhs_id.to_owned(), lhs_id.to_owned()));
+                            }
+                            _ => {}
+                        }
+                    }
+                    if eff_op == RelationOp::Eq {
+                        let eq_const = if let (Some((var_id, _, _)), Some(c)) = (
+                            decl_ref(operand(left)),
+                            signed_int_literal(right)
+                                .or_else(|| is_null_expr(right).then_some(0))
+                                .or(right_exact),
+                        ) {
+                            Some((var_id.to_owned(), c))
+                        } else if let (Some((var_id, _, _)), Some(c)) = (
+                            decl_ref(operand(right)),
+                            signed_int_literal(left)
+                                .or_else(|| is_null_expr(left).then_some(0))
+                                .or(left_exact),
+                        ) {
+                            Some((var_id.to_owned(), c))
+                        } else {
+                            None
+                        };
+                        if let Some((var_id, c)) = eq_const {
+                            if c == 0 {
+                                state.escaped_owned.remove(&var_id);
+                                state.stale_loop_ptrs.remove(&var_id);
+                            }
+                            if let Some(pairs) = state.guarded_strict_lt.get(&(var_id, c)).cloned()
+                            {
+                                state.strict_lt.extend(pairs);
+                            }
+                        }
+                    }
+                    // Track `p->...size > 0`, `p->...size != 0`, `p->...ptr != NULL`
+                    // on the edge where it holds.
+                    if matches!(eff_op, RelationOp::Ne | RelationOp::Gt) {
+                        if (signed_int_literal(right) == Some(0) || is_null_expr(right))
+                            && let Some((base_path, leaf)) = member_path_and_leaf(operand(left))
+                        {
+                            state
+                                .nonzero_member_paths
+                                .insert(format!("{base_path}.{leaf}"));
+                        }
+                    } else if eff_op == RelationOp::Lt
+                        && (signed_int_literal(left) == Some(0) || is_null_expr(left))
+                        && let Some((base_path, leaf)) = member_path_and_leaf(operand(right))
+                    {
+                        state
+                            .nonzero_member_paths
+                            .insert(format!("{base_path}.{leaf}"));
+                    }
                     if let Some(rhs_ref) = self.index_refinement(right, state) {
                         self.narrow_refinement_range(left, op, &rhs_ref, truth, state);
                     }
@@ -8428,6 +9100,145 @@ fn is_var_zero_assign(stmt: &Value, var_id: &str) -> bool {
             && eval_const_int_expr(right) == Some(0);
     }
     false
+}
+
+fn member_path_and_leaf(node: &Value) -> Option<(String, String)> {
+    let cur = operand(node);
+    if kind(cur) != "MemberExpr" {
+        return None;
+    }
+    let leaf = cur["name"].as_str()?.to_owned();
+    let mut parts = Vec::new();
+    let mut base = kids(cur).next().map(operand)?;
+    while kind(base) == "MemberExpr" {
+        parts.push(base["name"].as_str()?.to_owned());
+        base = kids(base).next().map(operand)?;
+    }
+    let (base_id, _, _) = decl_ref(base)?;
+    parts.push(base_id.to_owned());
+    parts.reverse();
+    Some((parts.join("."), leaf))
+}
+
+fn collect_call_addressed_locals(node: &Value, out: &mut BTreeMap<String, String>) {
+    if kind(node) == "CallExpr" {
+        for arg in crate::typed_c_ast::children(node).get(1..).unwrap_or(&[]) {
+            let a = operand(arg);
+            if kind(a) == "UnaryOperator"
+                && a["opcode"] == "&"
+                && let Some(inner) = kids(a).next()
+                && let Some((id, _, name)) = decl_ref(operand(inner))
+            {
+                out.insert(id.to_owned(), name.to_owned());
+            }
+        }
+    }
+    for child in kids(node) {
+        collect_call_addressed_locals(child, out);
+    }
+}
+
+fn collect_declared_var_ids(node: &Value, out: &mut BTreeSet<String>) {
+    if kind(node) == "VarDecl"
+        && let Some(id) = node["id"].as_str()
+    {
+        out.insert(id.to_owned());
+    }
+    for child in kids(node) {
+        collect_declared_var_ids(child, out);
+    }
+}
+
+fn expr_references_any(
+    node: &Value,
+    sources: &BTreeMap<String, (String, String)>,
+) -> Option<String> {
+    if let Some((id, _, _)) = decl_ref(operand(node))
+        && let Some((_, src_name)) = sources.get(id)
+    {
+        return Some(src_name.clone());
+    }
+    for child in kids(node) {
+        if let Some(src) = expr_references_any(child, sources) {
+            return Some(src);
+        }
+    }
+    None
+}
+
+fn collect_derived_ptr_assignments(
+    node: &Value,
+    derived: &mut BTreeMap<String, (String, String)>,
+    changed: &mut bool,
+) {
+    if kind(node) == "BinaryOperator"
+        && node["opcode"] == "="
+        && let [lhs, rhs] = crate::typed_c_ast::children(node)
+        && let Some((lhs_id, _, lhs_name)) = decl_ref(lhs)
+        && !derived.contains_key(lhs_id)
+        && let Some(src_name) = expr_references_any(rhs, derived)
+    {
+        derived.insert(lhs_id.to_owned(), (lhs_name.to_owned(), src_name));
+        *changed = true;
+    }
+    for child in kids(node) {
+        collect_derived_ptr_assignments(child, derived, changed);
+    }
+}
+
+fn contains_early_exit(node: &Value) -> bool {
+    if matches!(kind(node), "BreakStmt" | "ReturnStmt" | "GotoStmt") {
+        return true;
+    }
+    kids(node).any(contains_early_exit)
+}
+
+fn collect_and_conjuncts<'a>(node: &'a Value, out: &mut Vec<&'a Value>) {
+    let cur = strip(node);
+    if kind(cur) == "BinaryOperator"
+        && cur["opcode"] == "&&"
+        && let [lhs, rhs] = crate::typed_c_ast::children(cur)
+    {
+        collect_and_conjuncts(lhs, out);
+        collect_and_conjuncts(rhs, out);
+        return;
+    }
+    out.push(cur);
+}
+
+fn body_unlinks_and_nulls_handle(node: &Value, var_id: &str, holder_field: &str) -> bool {
+    let cur = strip(node);
+    if kind(cur) == "BinaryOperator"
+        && cur["opcode"] == "="
+        && let [lhs, rhs] = crate::typed_c_ast::children(cur)
+        && decl_ref(lhs).is_some_and(|(id, _, _)| id == var_id)
+        && is_null_expr(rhs)
+    {
+        return true;
+    }
+    if kind(cur) == "IfStmt"
+        && let [cond, yes, ..] = crate::typed_c_ast::children(cur)
+    {
+        let cond_node = strip(cond);
+        if kind(cond_node) == "BinaryOperator"
+            && cond_node["opcode"] == "=="
+            && let [lhs, rhs] = crate::typed_c_ast::children(cond_node)
+        {
+            let matches_member = |member: &Value, var: &Value| {
+                let m = operand(member);
+                kind(m) == "MemberExpr"
+                    && m["isArrow"].as_bool() == Some(true)
+                    && m["name"].as_str() == Some(holder_field)
+                    && decl_ref(operand(var)).is_some_and(|(id, _, _)| id == var_id)
+            };
+            if (matches_member(lhs, rhs) || matches_member(rhs, lhs))
+                && body_unlinks_and_nulls_handle(yes, var_id, holder_field)
+            {
+                return true;
+            }
+        }
+    }
+    kids(cur).any(|child| body_unlinks_and_nulls_handle(child, var_id, holder_field))
 }
 
 #[cfg(test)]
@@ -11829,5 +12640,217 @@ void use_int(int v);
                 obs.get(name)
             );
         }
+    }
+
+    #[test]
+    fn release_after_escape_flags_unguarded_padding_loop_and_clears_when_guarded() {
+        let mut contracts = ResourceContracts::default();
+        contracts.insert_contract(
+            "alloc_buf",
+            ResourceFunctionContract {
+                parameters: vec![ResourceParameterMode::Borrowed],
+                result: ResourceReturnMode::Owned { nullable: true },
+                result_kind: qcore_schemas::contract::ResourceKind::Heap,
+                ..Default::default()
+            },
+        );
+        contracts.insert_contract(
+            "free_buf",
+            ResourceFunctionContract {
+                parameters: vec![ResourceParameterMode::Released { nullable: true }],
+                result: ResourceReturnMode::None,
+                ..Default::default()
+            },
+        );
+        let source = r#"
+struct node { char *name; };
+char *alloc_buf(int n);
+void free_buf(char *p);
+struct node *get_last(void *list);
+void push_dummy(void *list);
+void pop_last(void *list);
+
+int unpatched(void *list, __SIZE_TYPE__ key_count, __SIZE_TYPE__ orig_count) {
+    char *cap = alloc_buf(128);
+    if (cap == (void *)0) return -1;
+    int result = 0;
+    __SIZE_TYPE__ cnt = 0;
+    for (cnt = orig_count; result == 0 && cnt < key_count; cnt++) {
+        push_dummy(list);
+    }
+    if (result == 0) {
+        struct node *last = get_last(list);
+        last->name = cap;
+    }
+    for (; cnt > orig_count; cnt--) {
+        struct node *last = get_last(list);
+        if (last != (void *)0) {
+            pop_last(list);
+            if (last->name == cap) {
+                cap = (void *)0;
+            }
+        }
+    }
+    if (cap != (void *)0) {
+        free_buf(cap);
+    }
+    return result;
+}
+
+int patched(void *list, __SIZE_TYPE__ key_count, __SIZE_TYPE__ orig_count) {
+    char *cap = alloc_buf(128);
+    if (cap == (void *)0) return -1;
+    int result = 0;
+    __SIZE_TYPE__ cnt = 0;
+    if (orig_count >= key_count) {
+        result = 2;
+    }
+    for (cnt = orig_count; result == 0 && cnt < key_count; cnt++) {
+        push_dummy(list);
+    }
+    if (result == 0) {
+        struct node *last = get_last(list);
+        last->name = cap;
+    }
+    for (; cnt > orig_count; cnt--) {
+        struct node *last = get_last(list);
+        if (last != (void *)0) {
+            pop_last(list);
+            if (last->name == cap) {
+                cap = (void *)0;
+            }
+        }
+    }
+    if (cap != (void *)0) {
+        free_buf(cap);
+    }
+    return result;
+}
+"#;
+        let obs = observe(source, &contracts);
+        let unpatched_rows = obs.get("unpatched").expect("unpatched must report Unsafe");
+        assert!(
+            unpatched_rows.iter().any(|row| {
+                row.status == qcore_schemas::verdict::Verdict::Unsafe
+                    && row.kind == ObservationKind::ReleaseAfterEscape
+            }),
+            "expected Unsafe ReleaseAfterEscape on unpatched, got {unpatched_rows:?}"
+        );
+        let patched_has_rae = obs.get("patched").is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.kind == ObservationKind::ReleaseAfterEscape)
+        });
+        assert!(
+            !patched_has_rae,
+            "patched must discharge ReleaseAfterEscape, got {:?}",
+            obs.get("patched")
+        );
+    }
+
+    #[test]
+    fn empty_map_zero_index_and_loop_carried_dangling_ptr_detected_and_cleared_when_patched() {
+        let source = r#"
+struct obj { int type; union { struct { unsigned int size; struct kv *ptr; } map; } via; };
+struct kv { struct obj key; struct obj val; };
+struct ev { struct obj *body; };
+struct dec { int dummy; };
+int dec_next(struct dec *d, struct ev *e);
+void sink(int x);
+
+void unpatched_zero_index(struct dec *d) {
+    struct ev ev;
+    struct obj *map;
+    struct obj *val = (void *)0;
+    while (dec_next(d, &ev) == 0) {
+        map = ev.body;
+        val = &(map->via.map.ptr[0].val);
+        if (!val) {
+            return;
+        }
+        sink(val->type);
+    }
+}
+
+void unpatched_loop_uaf(struct dec *d, int use_key) {
+    struct ev ev;
+    struct obj *map;
+    struct obj *val = (void *)0;
+    unsigned int i;
+    while (dec_next(d, &ev) == 0) {
+        map = ev.body;
+        if (use_key) {
+            for (i = 0; i < map->via.map.size; i++) {
+                val = &(map->via.map.ptr[i].val);
+                break;
+            }
+        }
+        if (!val) {
+            return;
+        }
+        sink(val->type);
+    }
+}
+
+void patched_both(struct dec *d, int use_key) {
+    struct ev ev;
+    struct obj *map;
+    struct obj *val = (void *)0;
+    unsigned int i;
+    while (dec_next(d, &ev) == 0) {
+        val = (void *)0;
+        map = ev.body;
+        if (map == (void *)0 || map->via.map.size == 0) {
+            continue;
+        }
+        if (use_key) {
+            for (i = 0; i < map->via.map.size; i++) {
+                val = &(map->via.map.ptr[i].val);
+                break;
+            }
+        } else {
+            val = &(map->via.map.ptr[0].val);
+        }
+        if (!val) {
+            return;
+        }
+        sink(val->type);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        let z_rows = obs
+            .get("unpatched_zero_index")
+            .expect("unpatched_zero_index must report Unsafe");
+        assert!(
+            z_rows.iter().any(|r| {
+                r.status == qcore_schemas::verdict::Verdict::Unsafe
+                    && r.kind == ObservationKind::UncheckedZeroIndexDeref
+            }),
+            "expected UncheckedZeroIndexDeref, got {z_rows:?}"
+        );
+        let uaf_rows = obs
+            .get("unpatched_loop_uaf")
+            .expect("unpatched_loop_uaf must report Unsafe");
+        assert!(
+            uaf_rows.iter().any(|r| {
+                r.status == qcore_schemas::verdict::Verdict::Unsafe
+                    && r.kind == ObservationKind::LoopCarriedDanglingPointer
+            }),
+            "expected LoopCarriedDanglingPointer, got {uaf_rows:?}"
+        );
+        let patched_bad = obs.get("patched_both").is_some_and(|rows| {
+            rows.iter().any(|r| {
+                matches!(
+                    r.kind,
+                    ObservationKind::UncheckedZeroIndexDeref
+                        | ObservationKind::LoopCarriedDanglingPointer
+                )
+            })
+        });
+        assert!(
+            !patched_bad,
+            "patched_both must clear both defects, got {:?}",
+            obs.get("patched_both")
+        );
     }
 }

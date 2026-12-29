@@ -119,4 +119,100 @@ def attach (leaf : Leaf) (rows : List String) : Leaf := {leaf with observations 
 theorem observations_preserve_custody (leaf : Leaf) (rows : List String) :
     (attach leaf rows).custody = leaf.custody := rfl
 
+/-! ## Release-after-escape observation model
+
+When a locally owned heap handle is stored into a non-fresh external struct
+member (`holder->field = owned_var`), releasing `owned_var` later without first
+proving that an unlinking/nulling step executed on every escaped path is a
+reachable `ReleaseAfterEscape` (`Unsafe`). -/
+
+structure EscapedEdge where
+  live : Bool
+  escaped : Bool
+  strictLt : Bool
+
+/-- Joining two incoming edges preserves any reachable escape (may-escape
+union), while keeping a strict-inequality proof (`orig < cnt`) only when EVERY
+live escaped path establishes it (intersection across escaped paths). -/
+def joinEscaped (a b : EscapedEdge) : EscapedEdge :=
+  let aEsc := a.live && a.escaped
+  let bEsc := b.live && b.escaped
+  { live := a.live || b.live
+    escaped := aEsc || bEsc
+    strictLt :=
+      if aEsc && bEsc then a.strictLt && b.strictLt
+      else if aEsc then a.strictLt
+      else if bEsc then b.strictLt
+      else false }
+
+theorem unproved_escape_survives_join (a b : EscapedEdge)
+    (ha : a.live = true) (he : a.escaped = true) (hlt : a.strictLt = false) :
+    (joinEscaped a b).escaped = true ∧ (joinEscaped a b).strictLt = false := by
+  cases hb : b.live <;> cases hbe : b.escaped <;> cases hbl : b.strictLt <;>
+    simp [joinEscaped, ha, he, hlt, hb, hbe, hbl]
+
+theorem non_escaped_branch_preserves_escaped_strict_lt (a b : EscapedEdge)
+    (ha : a.live = true) (he : a.escaped = false)
+    (hb : b.live = true) (hbe : b.escaped = true) (hbl : b.strictLt = true) :
+    (joinEscaped a b).escaped = true ∧ (joinEscaped a b).strictLt = true := by
+  simp [joinEscaped, ha, he, hb, hbe, hbl]
+
+/-- A cleanup loop `for (; cnt > orig; cnt--)` discharges an escaped handle
+only when `orig < cnt` holds on every escaped path AND the loop body unlinks
+and nulls the handle. -/
+def afterCleanupLoop (e : EscapedEdge) (bodyUnlinksNulls : Bool) : EscapedEdge :=
+  if e.escaped && e.strictLt && bodyUnlinksNulls then
+    { e with escaped := false }
+  else
+    e
+
+/-- Releasing an escaped handle is `Unsafe` unless the escape was discharged. -/
+def releaseAfterEscapeVerdict (e : EscapedEdge) : Verdict :=
+  if e.live && e.escaped then .«unsafe» else .safe
+
+theorem unguarded_padding_triggers_release_after_escape
+    (bodyUnlinksNulls : Bool) :
+    releaseAfterEscapeVerdict
+      (afterCleanupLoop { live := true, escaped := true, strictLt := false } bodyUnlinksNulls) =
+      .«unsafe» := by
+  cases bodyUnlinksNulls <;> decide
+
+theorem guarded_padding_with_cleanup_discharges_release_after_escape :
+    releaseAfterEscapeVerdict
+      (afterCleanupLoop { live := true, escaped := true, strictLt := true } true) =
+      .safe := by
+  decide
+
+theorem missing_unlink_keeps_release_after_escape (strictLt : Bool) :
+    releaseAfterEscapeVerdict
+      (afterCleanupLoop { live := true, escaped := true, strictLt := strictLt } false) =
+      .«unsafe» := by
+  cases strictLt <;> decide
+
+/-! ## Unchecked zero-index dereference and loop-carried dangling pointer -/
+
+/-- Taking `&(base->ptr[0].member)` without proving `size > 0` or `ptr != NULL`
+produces a non-NULL offset pointer (`0 + offsetof(...)`) that bypasses `if (!val)`. -/
+def zeroIndexDerefVerdict (sizeOrPtrProvedNonZero : Bool) : Verdict :=
+  if sizeOrPtrProvedNonZero then .safe else .«unsafe»
+
+theorem unchecked_zero_index_is_unsafe :
+    zeroIndexDerefVerdict false = .«unsafe» := by decide
+
+theorem size_guarded_zero_index_is_safe :
+    zeroIndexDerefVerdict true = .safe := by decide
+
+/-- A pointer local derived from a loop-refilled object carries a dangling
+pointer across the loop's refill call unless reset or overwritten on every
+path before dereference. -/
+def loopCarriedDerefVerdict (resetBeforeBranch : Bool) (assignedOnAllPaths : Bool) : Verdict :=
+  if resetBeforeBranch || assignedOnAllPaths then .safe else .«unsafe»
+
+theorem unreset_loop_carried_ptr_with_zero_iter_path_is_unsafe :
+    loopCarriedDerefVerdict false false = .«unsafe» := by decide
+
+theorem top_of_loop_reset_clears_loop_carried_uaf (assignedOnAllPaths : Bool) :
+    loopCarriedDerefVerdict true assignedOnAllPaths = .safe := by
+  cases assignedOnAllPaths <;> decide
+
 end QCore.SourceReviewObservations
