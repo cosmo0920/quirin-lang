@@ -85,6 +85,14 @@ use std::process::ExitCode;
 #[cfg(unix)]
 use std::time::{Duration, Instant};
 
+use qcore_c_gateway::legacy_c::{
+    C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    check_legacy_safety_certificate_for, legacy_certificate_expected_context,
+};
+use qcore_schemas::contract::{
+    ContractTrust, ResourceContracts, ResourceFunctionContract, ResourceParameterMode,
+    ResourceReturnMode, ResourceSummaryRecord,
+};
 use qcore_schemas::obligation::{
     Obligation, ObligationProperty, ObligationScope, ObligationSubject, TaskBounds,
     VerificationTask,
@@ -1148,6 +1156,221 @@ impl SubcommandCertificateChecker for QuirinCheckRecordChecker {
     }
 }
 
+/// Host-held C11 source pinned before subcommand dispatch for independent
+/// semantic replay (`quirin-subcommand-c11-custody-replay/1`).
+///
+/// The plugin never supplies or selects the C11 source text; it only supplies
+/// a digest-bound certificate naming the audited function, its claimed
+/// resource summary modes, and the SHA-256 of the source it analysed. The
+/// trusted core replays `source_c11` directly with an empty contract
+/// environment and verifies that the core-inferred summary agrees with the
+/// certificate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedC11Source {
+    /// Expected C function symbol bound to this artifact.
+    pub function: String,
+    /// Self-contained C11 source text held by the host prior to plugin dispatch.
+    pub source_c11: String,
+    /// SHA-256 hex digest of `source_c11`, computed by the host.
+    pub source_sha256: String,
+}
+
+impl PinnedC11Source {
+    /// Construct a host-pinned C11 source with its SHA-256 digest computed by
+    /// the host.
+    #[must_use]
+    pub fn new(function: impl Into<String>, source_c11: impl Into<String>) -> Self {
+        let source_c11 = source_c11.into();
+        let source_sha256 = sha256_hex(source_c11.as_bytes());
+        Self {
+            function: function.into(),
+            source_c11,
+            source_sha256,
+        }
+    }
+}
+
+/// Wire payload for `quirin-subcommand-c11-custody-replay/1` certificates.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuirinC11CustodyCertificate {
+    pub schema: String,
+    pub plugin_sha256: String,
+    pub request_sha256: String,
+    pub artifact: String,
+    pub function: String,
+    pub source_sha256: String,
+    pub status: String,
+    pub parameters: Vec<ResourceParameterMode>,
+    pub result: ResourceReturnMode,
+    pub obligations_discharged: BTreeSet<String>,
+}
+
+/// Trusted-core independent semantic replay checker for bounded C11 custody
+/// claims from external subcommand plugins (`quirin-subcommand-c11-custody-replay/1`).
+///
+/// Fail-closed:
+/// - Only artifacts explicitly pinned by the host in `pinned_sources` before
+///   dispatch can be certified; any unpinned artifact is rejected (`QP009` ->
+///   `Unknown`).
+/// - Certificate JSON must strictly match schema
+///   `quirin-subcommand-c11-custody-replay/1` with no unknown fields, matching
+///   `plugin_sha256`, `request_sha256`, `artifact`, `function`,
+///   `source_sha256`, `status == "Safe"`, and exact `obligations_discharged`.
+/// - The trusted core independently runs `analyze_unrestricted_c11` (with an
+///   empty contract environment) and `check_legacy_safety_certificate_for` on
+///   the host-held `source_c11`, rejecting preprocessing/linkage constructs,
+///   residual premises, multi-branch CFGs, or any discrepancy between the
+///   claimed resource modes and the core-inferred `InferredValidated` summary.
+#[derive(Clone, Debug, Default)]
+pub struct QuirinC11CustodyReplayChecker {
+    pinned_sources: BTreeMap<String, PinnedC11Source>,
+}
+
+impl QuirinC11CustodyReplayChecker {
+    pub const SCHEMA: &'static str = "quirin-subcommand-c11-custody-replay/1";
+
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[must_use]
+    pub fn with_pinned_source(
+        mut self,
+        artifact: impl Into<String>,
+        source: PinnedC11Source,
+    ) -> Self {
+        self.pinned_sources.insert(artifact.into(), source);
+        self
+    }
+}
+
+impl SubcommandCertificateChecker for QuirinC11CustodyReplayChecker {
+    fn independently_replays(&self) -> bool {
+        true
+    }
+
+    fn schema(&self) -> &'static str {
+        Self::SCHEMA
+    }
+
+    fn verify(
+        &self,
+        task: &VerificationTask,
+        plugin_sha256: &str,
+        request_sha256: &str,
+        _certificate_sha256: &str,
+        certificate_bytes: &[u8],
+    ) -> Result<BTreeSet<String>, String> {
+        let cert: QuirinC11CustodyCertificate = serde_json::from_slice(certificate_bytes)
+            .map_err(|error| format!("malformed C11 custody certificate JSON: {error}"))?;
+        if cert.schema != Self::SCHEMA {
+            return Err(format!("unexpected certificate schema `{}`", cert.schema));
+        }
+        if plugin_sha256.is_empty() || cert.plugin_sha256 != plugin_sha256 {
+            return Err("certificate `plugin_sha256` does not bind to executed plugin".into());
+        }
+        if request_sha256.is_empty() || cert.request_sha256 != request_sha256 {
+            return Err("certificate `request_sha256` does not bind to this request".into());
+        }
+        if cert.artifact != task.unit.translation_unit {
+            return Err(format!(
+                "certificate artifact `{}` does not match claim `{}`",
+                cert.artifact, task.unit.translation_unit
+            ));
+        }
+        if cert.status != "Safe" {
+            return Err(format!(
+                "certificate status `{}` is not `Safe`",
+                cert.status
+            ));
+        }
+        let Some(pinned) = self.pinned_sources.get(&task.unit.translation_unit) else {
+            return Err(format!(
+                "artifact `{}` has no host-pinned C11 source for independent replay",
+                task.unit.translation_unit
+            ));
+        };
+        if pinned.function.is_empty() || cert.function != pinned.function {
+            return Err(format!(
+                "certificate function `{}` does not match pinned function `{}`",
+                cert.function, pinned.function
+            ));
+        }
+        if task.unit.translation_unit.contains(':')
+            && claim_callee_symbol(&task.unit.translation_unit) != pinned.function
+        {
+            return Err(format!(
+                "artifact `{}` symbol `{}` does not match pinned function `{}`",
+                task.unit.translation_unit,
+                claim_callee_symbol(&task.unit.translation_unit),
+                pinned.function
+            ));
+        }
+        if sha256_hex(pinned.source_c11.as_bytes()) != pinned.source_sha256
+            || cert.source_sha256 != pinned.source_sha256
+        {
+            return Err("certificate `source_sha256` does not match the host-pinned source".into());
+        }
+        let source = pinned.source_c11.as_str();
+        // Anonymous, self-contained C11. Refuse preprocessing (including
+        // digraphs and trigraphs), linkage-changing constructs and macros.
+        if source.contains(['#', '\\', '\0'])
+            || source.contains("%:")
+            || source.contains("??")
+            || source.contains("__")
+            || source.contains("_Pragma")
+            || source
+                .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .any(|word| matches!(word, "inline" | "static" | "asm"))
+        {
+            return Err("unsupported preprocessing or linkage in replay source".into());
+        }
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let expected = legacy_certificate_expected_context(&unit)
+            .map_err(|error| format!("could not establish replay scope: {error:?}"))?;
+        let empty = ResourceContracts::default();
+        let UnrestrictedLegacyResult::Safe(legacy_cert) =
+            analyze_unrestricted_c11(&unit, &pinned.function, &empty)
+                .map_err(|error| format!("independent C11 replay failed: {error:?}"))?
+        else {
+            return Err(
+                "independent C11 replay produced no complete Safe custody certificate".into(),
+            );
+        };
+        check_legacy_safety_certificate_for(&legacy_cert, &expected)?;
+        if legacy_cert.contracts != empty
+            || !legacy_cert.summary.functions.contains_key(&pinned.function)
+            || legacy_cert.summary.functions.values().any(|row| {
+                !row.null_premises.is_empty()
+                    || !row.lifetime_effects.is_empty()
+                    || !row.rule_obligations.is_empty()
+                    || !row.diagnostics.is_empty()
+                    || row.cfg.nodes.iter().any(|node| node.successors.len() > 1)
+            })
+        {
+            return Err(
+                "independent C11 replay requires additional premises, diagnostics or multiple paths"
+                    .into(),
+            );
+        }
+        let claimed = ResourceFunctionContract::new(cert.parameters, cert.result);
+        let inferred =
+            ResourceSummaryRecord::new(&pinned.function, ContractTrust::InferredValidated, claimed);
+        if !legacy_cert.summaries.contains(&inferred) {
+            return Err(format!(
+                "claimed resource modes for `{}` do not match independently inferred summary",
+                pinned.function
+            ));
+        }
+        Ok(cert.obligations_discharged)
+    }
+}
+
 /// Derive a core [`VerificationTask`] from a subcommand claim tuple.
 #[must_use]
 pub fn task_for_subcommand_claim(
@@ -2058,7 +2281,9 @@ pub fn execute(
         verdict: run_verdict,
     };
     let request_sha256 = sha256_hex(&request_bytes);
-    let cert_checkers: [&dyn SubcommandCertificateChecker; 1] = [&QuirinCheckRecordChecker];
+    let c11_replay_checker = QuirinC11CustodyReplayChecker::default();
+    let cert_checkers: [&dyn SubcommandCertificateChecker; 2] =
+        [&QuirinCheckRecordChecker, &c11_replay_checker];
     let mut claim_rows = Vec::new();
     let mut joined_claims = Vec::new();
     let mut bound_claims = Vec::new();
@@ -2877,6 +3102,364 @@ mod tests {
         );
         assert_eq!(classified.code(), Some("QP016"));
         assert_eq!(classified.verdict("demo").verdict(), Verdict::Pending);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn c11_custody_replay_admits_valid_matching_certificate() {
+        use qcore_schemas::verdict::Verdict;
+        use quirin_audit_plugin::CertificateReference;
+
+        let dir =
+            std::env::temp_dir().join(format!("qcore-c11-replay-admit-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let plugin_sha = "1".repeat(64);
+        let request_sha = "2".repeat(64);
+        let artifact = "pool.c::acme_pool_put";
+        let source_c11 = "void acme_pool_put(void *item) { (void)item; }";
+        let pinned = PinnedC11Source::new("acme_pool_put", source_c11);
+        let source_sha = pinned.source_sha256.clone();
+
+        let replay_checker =
+            QuirinC11CustodyReplayChecker::new().with_pinned_source(artifact, pinned);
+        let checkers: [&dyn SubcommandCertificateChecker; 2] =
+            [&QuirinCheckRecordChecker, &replay_checker];
+
+        let cert = QuirinC11CustodyCertificate {
+            schema: QuirinC11CustodyReplayChecker::SCHEMA.into(),
+            plugin_sha256: plugin_sha.clone(),
+            request_sha256: request_sha.clone(),
+            artifact: artifact.into(),
+            function: "acme_pool_put".into(),
+            source_sha256: source_sha,
+            status: "Safe".into(),
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::None,
+            obligations_discharged: BTreeSet::from([format!("{artifact}::custody")]),
+        };
+        let bytes = serde_json::to_vec(&cert).unwrap();
+        let cert_sha = sha256_hex(&bytes);
+        let path = dir.join("custody-cert.json");
+        fs::write(&path, &bytes).unwrap();
+
+        let claim = VerdictClaim {
+            artifact: artifact.into(),
+            property: "custody".into(),
+            semantic_profile: "c11-custody".into(),
+            scope: "unit".into(),
+            bounds: "single-path".into(),
+            assumptions: BTreeMap::new(),
+            evidence_version: 2,
+            verdict: ProposedVerdict::Safe,
+            reason: "replayed".into(),
+            certificates: vec![CertificateReference {
+                kind: QuirinC11CustodyReplayChecker::SCHEMA.into(),
+                path: "custody-cert.json".into(),
+                sha256: cert_sha.clone(),
+            }],
+        };
+        let artifacts = vec![VerifiedArtifact {
+            path: path.display().to_string(),
+            relative: "custody-cert.json".into(),
+            sha256: cert_sha,
+            bytes: bytes.len() as u64,
+            kind: QuirinC11CustodyReplayChecker::SCHEMA.into(),
+        }];
+
+        let classified = classify_claim_with_checkers(
+            &claim,
+            &artifacts,
+            "pool-checker",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        match &classified {
+            PluginClaim::CertifiedSafe(core_cert) => {
+                assert_eq!(
+                    core_cert.capability(),
+                    VerifierCapability::ResourceContracts
+                );
+                assert_eq!(core_cert.unit().translation_unit, artifact);
+            }
+            other => panic!("expected CertifiedSafe, got {other:?}"),
+        }
+        assert_eq!(classified.code(), None);
+        assert_eq!(classified.verdict("pool-checker").verdict(), Verdict::Safe);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn c11_custody_replay_keeps_missing_and_unrecognized_certificates_pending() {
+        use qcore_schemas::verdict::Verdict;
+        use quirin_audit_plugin::CertificateReference;
+
+        let dir =
+            std::env::temp_dir().join(format!("qcore-c11-replay-pending-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let plugin_sha = "3".repeat(64);
+        let request_sha = "4".repeat(64);
+        let artifact = "pool.c::acme_pool_put";
+        let pinned = PinnedC11Source::new(
+            "acme_pool_put",
+            "void acme_pool_put(void *item) { (void)item; }",
+        );
+        let replay_checker =
+            QuirinC11CustodyReplayChecker::new().with_pinned_source(artifact, pinned);
+        let checkers: [&dyn SubcommandCertificateChecker; 2] =
+            [&QuirinCheckRecordChecker, &replay_checker];
+
+        // 1. Missing certificate -> QP008 -> Pending.
+        let bare = VerdictClaim {
+            artifact: artifact.into(),
+            property: "custody".into(),
+            semantic_profile: "c11-custody".into(),
+            scope: "unit".into(),
+            bounds: "single-path".into(),
+            assumptions: BTreeMap::new(),
+            evidence_version: 2,
+            verdict: ProposedVerdict::Safe,
+            reason: "claimed".into(),
+            certificates: Vec::new(),
+        };
+        let classified = classify_claim_with_checkers(
+            &bare,
+            &[],
+            "pool-checker",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP008"));
+        assert_eq!(
+            classified.verdict("pool-checker").verdict(),
+            Verdict::Pending
+        );
+
+        // 2. Non-replaying check record -> QP016 -> Pending.
+        let record_bytes = serde_json::to_vec(&json!({
+            "schema": QuirinCheckRecordChecker::SCHEMA,
+            "plugin_sha256": plugin_sha,
+            "request_sha256": request_sha,
+            "artifact": artifact,
+            "status": "Safe",
+            "obligations_discharged": [format!("{artifact}::custody")],
+        }))
+        .unwrap();
+        let record_sha = sha256_hex(&record_bytes);
+        let record_path = dir.join("record.json");
+        fs::write(&record_path, &record_bytes).unwrap();
+        let record_claim = VerdictClaim {
+            certificates: vec![CertificateReference {
+                kind: QuirinCheckRecordChecker::SCHEMA.into(),
+                path: "record.json".into(),
+                sha256: record_sha.clone(),
+            }],
+            ..bare.clone()
+        };
+        let record_artifacts = vec![VerifiedArtifact {
+            path: record_path.display().to_string(),
+            relative: "record.json".into(),
+            sha256: record_sha,
+            bytes: record_bytes.len() as u64,
+            kind: QuirinCheckRecordChecker::SCHEMA.into(),
+        }];
+        let classified = classify_claim_with_checkers(
+            &record_claim,
+            &record_artifacts,
+            "pool-checker",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP016"));
+        assert_eq!(
+            classified.verdict("pool-checker").verdict(),
+            Verdict::Pending
+        );
+
+        // 3. Unrecognized schema -> QP016 -> Pending.
+        let unknown_bytes = serde_json::to_vec(&json!({
+            "schema": "unrecognized-cert/1",
+            "status": "Safe",
+        }))
+        .unwrap();
+        let unknown_sha = sha256_hex(&unknown_bytes);
+        let unknown_path = dir.join("unknown.json");
+        fs::write(&unknown_path, &unknown_bytes).unwrap();
+        let unknown_claim = VerdictClaim {
+            certificates: vec![CertificateReference {
+                kind: "unrecognized-cert/1".into(),
+                path: "unknown.json".into(),
+                sha256: unknown_sha.clone(),
+            }],
+            ..bare
+        };
+        let unknown_artifacts = vec![VerifiedArtifact {
+            path: unknown_path.display().to_string(),
+            relative: "unknown.json".into(),
+            sha256: unknown_sha,
+            bytes: unknown_bytes.len() as u64,
+            kind: "unrecognized-cert/1".into(),
+        }];
+        let classified = classify_claim_with_checkers(
+            &unknown_claim,
+            &unknown_artifacts,
+            "pool-checker",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP016"));
+        assert_eq!(
+            classified.verdict("pool-checker").verdict(),
+            Verdict::Pending
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn c11_custody_replay_rejects_tampered_mismatched_and_unsafe_claims_fail_closed() {
+        use qcore_schemas::verdict::Verdict;
+        use quirin_audit_plugin::CertificateReference;
+
+        let dir =
+            std::env::temp_dir().join(format!("qcore-c11-replay-reject-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let plugin_sha = "5".repeat(64);
+        let request_sha = "6".repeat(64);
+        let artifact = "pool.c::acme_pool_put";
+        let source_c11 = "void acme_pool_put(void *item) { (void)item; }";
+        let pinned = PinnedC11Source::new("acme_pool_put", source_c11);
+        let source_sha = pinned.source_sha256.clone();
+
+        let replay_checker =
+            QuirinC11CustodyReplayChecker::new().with_pinned_source(artifact, pinned);
+        let checkers: [&dyn SubcommandCertificateChecker; 2] =
+            [&QuirinCheckRecordChecker, &replay_checker];
+
+        let base_cert = QuirinC11CustodyCertificate {
+            schema: QuirinC11CustodyReplayChecker::SCHEMA.into(),
+            plugin_sha256: plugin_sha.clone(),
+            request_sha256: request_sha.clone(),
+            artifact: artifact.into(),
+            function: "acme_pool_put".into(),
+            source_sha256: source_sha,
+            status: "Safe".into(),
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::None,
+            obligations_discharged: BTreeSet::from([format!("{artifact}::custody")]),
+        };
+
+        let check_rejected =
+            |label: &str,
+             cert: &QuirinC11CustodyCertificate,
+             active_checkers: &[&dyn SubcommandCertificateChecker]| {
+                let bytes = serde_json::to_vec(cert).unwrap();
+                let cert_sha = sha256_hex(&bytes);
+                let name = format!("{label}.json");
+                let path = dir.join(&name);
+                fs::write(&path, &bytes).unwrap();
+                let claim = VerdictClaim {
+                    artifact: cert.artifact.clone(),
+                    property: "custody".into(),
+                    semantic_profile: "c11-custody".into(),
+                    scope: "unit".into(),
+                    bounds: "single-path".into(),
+                    assumptions: BTreeMap::new(),
+                    evidence_version: 2,
+                    verdict: ProposedVerdict::Safe,
+                    reason: "claimed".into(),
+                    certificates: vec![CertificateReference {
+                        kind: QuirinC11CustodyReplayChecker::SCHEMA.into(),
+                        path: name.clone(),
+                        sha256: cert_sha.clone(),
+                    }],
+                };
+                let artifacts = vec![VerifiedArtifact {
+                    path: path.display().to_string(),
+                    relative: name,
+                    sha256: cert_sha,
+                    bytes: bytes.len() as u64,
+                    kind: QuirinC11CustodyReplayChecker::SCHEMA.into(),
+                }];
+                let classified = classify_claim_with_checkers(
+                    &claim,
+                    &artifacts,
+                    "pool-checker",
+                    &plugin_sha,
+                    &request_sha,
+                    active_checkers,
+                );
+                assert_eq!(
+                    classified.code(),
+                    Some("QP009"),
+                    "{label}: expected QP009, got {classified:?}"
+                );
+                assert_eq!(
+                    classified.verdict("pool-checker").verdict(),
+                    Verdict::Unknown,
+                    "{label}: expected Unknown"
+                );
+            };
+
+        // 1. Tampered source_sha256.
+        let mut tampered_source = base_cert.clone();
+        tampered_source.source_sha256 = "f".repeat(64);
+        check_rejected("tampered-source-sha", &tampered_source, &checkers);
+
+        // 2. Tampered plugin_sha256.
+        let mut tampered_plugin = base_cert.clone();
+        tampered_plugin.plugin_sha256 = "e".repeat(64);
+        check_rejected("tampered-plugin-sha", &tampered_plugin, &checkers);
+
+        // 3. Stale/mismatched request_sha256.
+        let mut stale_request = base_cert.clone();
+        stale_request.request_sha256 = "d".repeat(64);
+        check_rejected("stale-request-sha", &stale_request, &checkers);
+
+        // 4. Mismatched function identity.
+        let mut wrong_function = base_cert.clone();
+        wrong_function.function = "other_fn".into();
+        check_rejected("wrong-function", &wrong_function, &checkers);
+
+        // 5. Lying about claimed resource modes (claims Released, core infers Borrowed).
+        let mut wrong_modes = base_cert.clone();
+        wrong_modes.parameters = vec![ResourceParameterMode::Released { nullable: false }];
+        check_rejected("wrong-modes", &wrong_modes, &checkers);
+
+        // 6. Unpinned artifact (default empty replay checker).
+        let empty_replay = QuirinC11CustodyReplayChecker::default();
+        let empty_checkers: [&dyn SubcommandCertificateChecker; 2] =
+            [&QuirinCheckRecordChecker, &empty_replay];
+        check_rejected("unpinned-artifact", &base_cert, &empty_checkers);
+
+        // 7. Unsafe / uncontracted C11 body fails closed even when digest matches.
+        let unsafe_artifact = "bad.c::bad_put";
+        let unsafe_source = "extern void mystery(void *p); void bad_put(void *p) { mystery(p); }";
+        let unsafe_pinned = PinnedC11Source::new("bad_put", unsafe_source);
+        let unsafe_sha = unsafe_pinned.source_sha256.clone();
+        let unsafe_replay =
+            QuirinC11CustodyReplayChecker::new().with_pinned_source(unsafe_artifact, unsafe_pinned);
+        let unsafe_checkers: [&dyn SubcommandCertificateChecker; 2] =
+            [&QuirinCheckRecordChecker, &unsafe_replay];
+        let unsafe_cert = QuirinC11CustodyCertificate {
+            artifact: unsafe_artifact.into(),
+            function: "bad_put".into(),
+            source_sha256: unsafe_sha,
+            obligations_discharged: BTreeSet::from([format!("{unsafe_artifact}::custody")]),
+            ..base_cert
+        };
+        check_rejected("unsafe-c11-body", &unsafe_cert, &unsafe_checkers);
 
         let _ = fs::remove_dir_all(&dir);
     }
