@@ -364,6 +364,41 @@ fn a_declared_crossing_does_not_nest() {
     assert!(message.contains("does not nest"), "{message}");
 }
 
+/// Card `MUTEX-SOURCE-TRACE-REMAINING-FORMS`: what a declaring child may reach, the
+/// children it creates may reach, and nothing else. A plain child block does not
+/// lift the declaration of the one around it, at any depth.
+#[test]
+fn a_child_of_a_declaring_child_reaches_the_declared_payload_only() {
+    let program = |inner: &str| {
+        entry(&format!(
+            "let buf = protected 4; let other = protected 4; \
+             let m = mutex guards buf; let n = mutex guards other; let f = fact other; \
+             thread scope c share buf under m {{ thread scope d {{ {inner} }} }}"
+        ))
+    };
+    checked(&program(
+        "with lock m as g { open g; write buf with g; close g; }",
+    ))
+    .unwrap();
+    for inner in [
+        "with lock n as g { read other with g; }",
+        "with lock n as g { open g; write other with g; close g; }",
+        "with lock n as g { let b = borrow other with g; drop b; }",
+        "with lock n as g { assert f with g; use f; }",
+        "thread scope e { with lock n as g { read other with g; } }",
+    ] {
+        let (code, message) = refusal(&program(inner));
+        assert_eq!(code, "Q600", "{inner}");
+        assert!(
+            message.contains("`other` was not shared with it"),
+            "{inner}: {message}"
+        );
+    }
+    let (code, message) = refusal(&program("thread scope e share other under n { }"));
+    assert_eq!(code, "Q600");
+    assert!(message.contains("does not nest"), "{message}");
+}
+
 /// A malformed clause is a shape refusal naming the whole form.
 #[test]
 fn a_malformed_crossing_clause_names_the_form() {

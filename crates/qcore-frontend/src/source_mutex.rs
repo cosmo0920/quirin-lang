@@ -159,9 +159,11 @@
 //!
 //! Beside them the declaration is **load-bearing**: a declaring child reaches
 //! the payload it named and no other declared resource (`Frame::admits_reach`,
-//! applied at every resource-resolution site, a fact assertion included). Like the rank and growth
-//! disciplines this is opt-in and refuses only — a child with no clause is
-//! unaffected, and a reach this rule allows still faces the core's guard rules
+//! applied at every resource-resolution site, a fact assertion included). A child
+//! created inside it inherits the declaration (card
+//! `MUTEX-SOURCE-TRACE-REMAINING-FORMS`), at any depth. Like the rank and growth
+//! disciplines this is opt-in and refuses only — a child with no clause, inside no
+//! declaring child, is unaffected, and a reach this rule allows still faces the core's guard rules
 //! unchanged. The soundness statement is `QCore.MutexShareCross`: at every
 //! point of every interleaving, an admitted reach of a protected payload names
 //! a guard its own task holds over that payload's protector. Bounded to one
@@ -452,7 +454,7 @@ impl<'a> Frame<'a> {
 
     /// Card `MUTEX-SHARE-CROSS`, the load-bearing half of the declaration: a
     /// child that declared a crossing may reach the payload it named and no
-    /// other declared resource.
+    /// other declared resource, and neither may a child created inside it.
     ///
     /// This is a *strengthening* and it is opt-in. A frame with no declared
     /// share answers `Ok` for everything, so every module written before this
@@ -1625,10 +1627,12 @@ fn lower_child_task(
             child,
         },
     );
+    // A child without a clause of its own stays under the declaration around it:
+    // otherwise one plain block inside a declaring child would lift the reach rule.
     let child_frame = Frame {
         task: child,
         section: frame.section,
-        shared: declared_share,
+        shared: declared_share.or(frame.shared),
     };
     for statement in &body.statements {
         if lower_statement(source, statement, child_frame, false, state)?.is_some() {
