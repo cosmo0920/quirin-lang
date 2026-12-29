@@ -232,6 +232,17 @@ pub enum ParallelClause {
         parent: Option<String>,
         field: String,
     },
+    /// `quant #parallel parallel_initialized [PARENT.]FIELD by INIT_FN;` —
+    /// declares a per-object member initialized once in `INIT_FN` before
+    /// concurrent request/task dispatch and read-only everywhere else.
+    ParallelInitialized {
+        parent: Option<String>,
+        field: String,
+        init_fn: String,
+    },
+    /// `quant #parallel read_only #PARAM;` — callee reads through `#PARAM`
+    /// without mutating the pointee.
+    ReadOnly { param: String, param_index: usize },
     /// `quant #parallel thread_confined #ARG;`
     ThreadConfined { param: String, param_index: usize },
     /// `quant #parallel channel_send #CH;` — directional happens-before send
@@ -519,6 +530,40 @@ impl ParallelContractTable {
             }
         }
         out
+    }
+
+    /// Return all `(parent_member, field, init_fn)` triples declared via
+    /// `parallel_initialized`.
+    #[must_use]
+    pub fn parallel_initialized_members(&self) -> BTreeSet<(Option<String>, String, String)> {
+        let mut out = BTreeSet::new();
+        for contract in self.functions.values() {
+            for clause in &contract.clauses {
+                if let ParallelClause::ParallelInitialized {
+                    parent,
+                    field,
+                    init_fn,
+                } = clause
+                {
+                    out.insert((parent.clone(), field.clone(), init_fn.clone()));
+                }
+            }
+        }
+        out
+    }
+
+    /// Return `true` if `function` declares `quant #parallel read_only #PARAM;`
+    /// at parameter index `arg_index`.
+    #[must_use]
+    pub fn is_read_only_param(&self, function: &str, arg_index: usize) -> bool {
+        self.functions.get(function).is_some_and(|c| {
+            c.clauses.iter().any(|cl| {
+                matches!(
+                    cl,
+                    ParallelClause::ReadOnly { param_index, .. } if *param_index == arg_index
+                )
+            })
+        })
     }
 
     /// Return the mutex parameter index for a declared `lock` function.
@@ -946,6 +991,55 @@ fn parse_parallel_clause(
         let param = strip_hash_ident(arg)?;
         let idx = param_index(param)?;
         return Ok(ParallelClause::EventWait {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("parallel_initialized")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let trimmed = arg.trim();
+        let (target, init_fn) = trimmed.split_once(" by ").ok_or_else(|| {
+            format!("expected `parallel_initialized [PARENT.]FIELD by INIT_FN`, found `{trimmed}`")
+        })?;
+        let target = target.trim();
+        let init_fn = init_fn.trim();
+        if !is_c_ident(init_fn) {
+            return Err(format!(
+                "expected `parallel_initialized [PARENT.]FIELD by INIT_FN`, found `{trimmed}`"
+            ));
+        }
+        let (parent, field) = if let Some((p, f)) = target.split_once('.') {
+            if !is_c_ident(p) || !is_c_ident(f) {
+                return Err(format!(
+                    "expected `parallel_initialized [PARENT.]FIELD by INIT_FN`, found `{trimmed}`"
+                ));
+            }
+            (Some(p.to_owned()), f.to_owned())
+        } else {
+            if !is_c_ident(target) {
+                return Err(format!(
+                    "expected `parallel_initialized [PARENT.]FIELD by INIT_FN`, found `{trimmed}`"
+                ));
+            }
+            (None, target.to_owned())
+        };
+        return Ok(ParallelClause::ParallelInitialized {
+            parent,
+            field,
+            init_fn: init_fn.to_owned(),
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("read_only")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::ReadOnly {
             param: param.to_owned(),
             param_index: idx,
         });

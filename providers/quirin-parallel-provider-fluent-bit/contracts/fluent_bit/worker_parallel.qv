@@ -351,7 +351,21 @@ contract {
         immutable_member ins.log_suppress_interval;
         immutable_member ins.p;
         immutable_member p.name;
+        parallel_initialized stream.user_data by flb_http_server_client_connection_initialize;
     };
+};
+
+// Read-only Fluent Bit / Monkey list and stream flag inspection helpers.
+extern fn mk_list_size(head: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #head;
+};
+
+extern fn flb_stream_get_flag_status(stream: ptr<const, u8>, flag: i32) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #stream;
 };
 
 // Monkey TLS server lifecycle (`lib/monkey/tls/tls_openssl.c`):

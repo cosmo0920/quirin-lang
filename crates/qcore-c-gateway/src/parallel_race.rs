@@ -321,6 +321,22 @@ pub fn disciplines_from_contracts(
                 .collect(),
         );
     }
+    let parallel_init = contracts.parallel_initialized_members();
+    if !parallel_init.is_empty() {
+        out.insert(
+            "__parallel_initialized__".to_owned(),
+            parallel_init
+                .into_iter()
+                .map(
+                    |(parent, field, init_fn)| ParallelDiscipline::ParallelInitialized {
+                        parent,
+                        field,
+                        init_fn,
+                    },
+                )
+                .collect(),
+        );
+    }
     out
 }
 
@@ -806,7 +822,16 @@ fn walk_block(
                 if tokens.get(idx + 1).is_some_and(|t| t.text == "(")
                     && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
                 {
-                    record_arguments(tokens, idx + 1, close_cond, &[], in_loop, state, summary);
+                    record_arguments(
+                        tokens,
+                        idx + 1,
+                        close_cond,
+                        &[],
+                        in_loop,
+                        contracts,
+                        state,
+                        summary,
+                    );
                     let args = split_call_args(&tokens[idx + 2..close_cond]);
                     let ev_var = args.first().and_then(|a| extract_simple_ident(a));
                     let loop_key = args.get(1).and_then(|a| extract_channel_key(a));
@@ -1140,7 +1165,16 @@ fn scan_expr_tokens(
                 .then(Vec::new)
             });
             if let Some(roles) = roles {
-                record_arguments(tokens, i + 1, close_paren, &roles, in_loop, state, summary);
+                record_arguments(
+                    tokens,
+                    i + 1,
+                    close_paren,
+                    &roles,
+                    in_loop,
+                    contracts,
+                    state,
+                    summary,
+                );
             }
 
             if let Some((sig_idx, handler_idx)) = contracts.signal_register_of(callee) {
@@ -1511,7 +1545,7 @@ fn scan_expr_tokens(
             }
         }
 
-        if let Some(next) = record_selection(tokens, i, in_loop, state, summary) {
+        if let Some(next) = record_selection(tokens, i, in_loop, contracts, state, summary) {
             i = next;
             continue;
         }
@@ -1610,12 +1644,14 @@ fn modelled_arguments(contracts: &ParallelContractTable, callee: &str) -> Option
 /// Record the member selections in the arguments between `open` and `close`
 /// but for those in `roles`. The operand of `sizeof` is not evaluated unless a
 /// variable array type stands in it.
+#[allow(clippy::too_many_arguments)]
 fn record_arguments(
     tokens: &[Token],
     open: usize,
     close: usize,
     roles: &[usize],
     in_loop: bool,
+    contracts: &ParallelContractTable,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) {
@@ -1635,7 +1671,7 @@ fn record_arguments(
             _ => {}
         }
         at = (!roles.contains(&argument))
-            .then(|| record_selection(tokens, at, in_loop, state, summary))
+            .then(|| record_selection(tokens, at, in_loop, contracts, state, summary))
             .flatten()
             .unwrap_or(at + 1);
     }
@@ -1667,6 +1703,7 @@ fn record_selection(
     tokens: &[Token],
     i: usize,
     in_loop: bool,
+    contracts: &ParallelContractTable,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) -> Option<usize> {
@@ -1684,7 +1721,7 @@ fn record_selection(
                 .callback_calls
                 .push((field.to_owned(), tokens[i].line));
         }
-        let (kinds, cause) = match member_use(tokens, i, after) {
+        let (kinds, cause) = match member_use(tokens, i, after, contracts) {
             MemberUse::Accesses(kinds) => (kinds, None),
             MemberUse::Unread(cause) => (Vec::new(), Some(cause)),
         };
@@ -1736,7 +1773,7 @@ fn record_selection(
     } else {
         after
     };
-    if only_compared(tokens, start) {
+    if only_compared(tokens, start, contracts) {
         return Some(next);
     }
     let base = &tokens[start..i];
@@ -1768,7 +1805,7 @@ fn record_selection(
     if untyped {
         owner_types.clear();
     }
-    let (cause, kind) = match member_use(tokens, start, after) {
+    let (cause, kind) = match member_use(tokens, start, after, contracts) {
         MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::Write) => {
             (UnreadCause::Base, AccessKind::Write)
         }
@@ -1986,7 +2023,12 @@ fn before_casts(tokens: &[Token], mut start: usize) -> usize {
 }
 
 /// The use of the member selected at `start..after` (`root->field`).
-fn member_use(tokens: &[Token], start: usize, after: usize) -> MemberUse {
+fn member_use(
+    tokens: &[Token],
+    start: usize,
+    after: usize,
+    contracts: &ParallelContractTable,
+) -> MemberUse {
     let end = after_subscripts(tokens, after);
     let subscripted = end != after;
     let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
@@ -2004,7 +2046,7 @@ fn member_use(tokens: &[Token], start: usize, after: usize) -> MemberUse {
             });
         }
         Some(true) if next(end) != Some("(") => {
-            return address_use(tokens, start - 1, end, subscripted);
+            return address_use(tokens, start - 1, end, subscripted, contracts);
         }
         _ => {}
     }
@@ -2068,8 +2110,40 @@ fn written_through(tokens: &[Token], start: usize, end: usize) -> bool {
     }
 }
 
+/// Locate the enclosing direct call `(callee_name, arg_index)` for an argument
+/// starting at `start`.
+fn enclosing_call_arg(tokens: &[Token], start: usize) -> Option<(&str, usize)> {
+    let mut depth = 0usize;
+    let mut commas = 0usize;
+    let mut at = start;
+    while let Some(prev) = at.checked_sub(1) {
+        match tokens[prev].text.as_str() {
+            ")" | "]" | "}" => depth += 1,
+            "(" | "[" | "{" if depth > 0 => depth -= 1,
+            "," if depth == 0 => commas += 1,
+            "(" if depth == 0 => {
+                let callee = prev
+                    .checked_sub(1)
+                    .map(|idx| tokens[idx].text.as_str())
+                    .filter(|s| is_ident(s))?;
+                return Some((callee, commas));
+            }
+            ";" | "{" => return None,
+            _ => {}
+        }
+        at = prev;
+    }
+    None
+}
+
 /// The use of an address: `sign` is the `&`, `end` follows its operand.
-fn address_use(tokens: &[Token], sign: usize, end: usize, subscripted: bool) -> MemberUse {
+fn address_use(
+    tokens: &[Token],
+    sign: usize,
+    end: usize,
+    subscripted: bool,
+    contracts: &ParallelContractTable,
+) -> MemberUse {
     let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
     let (mut start, mut end, mut cast) = (sign, end, false);
     loop {
@@ -2108,7 +2182,14 @@ fn address_use(tokens: &[Token], sign: usize, end: usize, subscripted: bool) -> 
         );
         let whole = first && matches!(next(end), Some(")" | ","));
         match around(tokens, start, end) {
-            Around::Call if whole => return MemberUse::Accesses(vec![AccessKind::AddressPassed]),
+            Around::Call if whole => {
+                if let Some((callee, arg_idx)) = enclosing_call_arg(tokens, start)
+                    && contracts.is_read_only_param(callee, arg_idx)
+                {
+                    return MemberUse::Accesses(vec![AccessKind::Read]);
+                }
+                return MemberUse::Accesses(vec![AccessKind::AddressPassed]);
+            }
             Around::Unevaluated => return MemberUse::Accesses(Vec::new()),
             Around::Group(open, close) if open + 1 == start && close == end => {
                 (start, end) = (open, close + 1);
@@ -2154,7 +2235,7 @@ fn is_comparison(tokens: &[Token], start: usize, end: usize) -> bool {
 
 /// Whether the operand at `start` is `&name->a.b` in a comparison: it reads
 /// no member.
-fn only_compared(tokens: &[Token], start: usize) -> bool {
+fn only_compared(tokens: &[Token], start: usize, contracts: &ParallelContractTable) -> bool {
     if address_taken(tokens, start) != Some(true) || !is_ident(&tokens[start].text) {
         return false;
     }
@@ -2171,7 +2252,7 @@ fn only_compared(tokens: &[Token], start: usize) -> bool {
     }
     !selected_member_at(tokens, end)
         && !matches!(tokens.get(end).map(|t| t.text.as_str()), Some("[" | "("))
-        && address_use(tokens, start - 1, end, false) == MemberUse::Accesses(Vec::new())
+        && address_use(tokens, start - 1, end, false, contracts) == MemberUse::Accesses(Vec::new())
 }
 
 /// The member and the index after it when a selection stands at `at`.
@@ -5713,6 +5794,98 @@ void launch(void *arg) {
             ParallelVerdict::Unsafe,
             "unshadowed file-scope global write must remain Unsafe: {:?}",
             unsafe_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn parallel_initialized_and_read_only_contracts_prove_safe_and_catch_unauthorized_writes() {
+        let mut contracts =
+            qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let extra =
+            qcore_contract::parallel_contract::load_parallel_contracts(&BTreeMap::from([(
+                "init_and_ro.qv".to_owned(),
+                r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn inspect_list_ro(list: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #list;
+};
+
+extern fn __init_once_test_members() -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        parallel_initialized stream.user_data by conn_init;
+    };
+};
+"#
+                .to_owned(),
+            )]))
+            .unwrap();
+        contracts.extend(extra).unwrap();
+
+        let safe_src = r#"
+struct inner_stream { void *user_data; };
+struct req_ctx { struct inner_stream *stream; int fields; };
+
+static void conn_init(struct req_ctx *r, void *ud) {
+    r->stream->user_data = ud;
+}
+
+static int handle_req(struct req_ctx *r) {
+    void *ud = r->stream->user_data;
+    int n = inspect_list_ro(&r->fields);
+    return n + (ud != 0);
+}
+
+static void *worker(void *arg) {
+    struct req_ctx *r = arg;
+    conn_init(r, arg);
+    return (void *)(long)handle_req(r);
+}
+
+void launch(struct req_ctx *r) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, r);
+    pthread_create(&t2, 0, worker, r);
+}
+"#;
+        let safe_report =
+            analyze_c_units_parallel(&[("init_ro_safe.c".into(), safe_src.into())], &contracts);
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "write in designated init_fn, read in worker, and read_only &member call must be Safe: {:?}",
+            safe_report.diagnostics
+        );
+
+        let bad_write_src = safe_src.replace(
+            "void *ud = r->stream->user_data;",
+            "r->stream->user_data = 0; void *ud = 0;",
+        );
+        let unsafe_report =
+            analyze_c_units_parallel(&[("init_bad_write.c".into(), bad_write_src)], &contracts);
+        assert_eq!(
+            unsafe_report.verdict,
+            ParallelVerdict::Unsafe,
+            "write to parallel_initialized member outside init_fn must be Unsafe: {:?}",
+            unsafe_report.diagnostics
+        );
+
+        let uncontracted_call_src = safe_src.replace("inspect_list_ro", "mutate_list_unknown");
+        let unknown_report = analyze_c_units_parallel(
+            &[("ro_uncontracted.c".into(), uncontracted_call_src)],
+            &contracts,
+        );
+        assert_eq!(
+            unknown_report.verdict,
+            ParallelVerdict::Unknown,
+            "passing &member to uncontracted callee must remain Unknown: {:?}",
+            unknown_report.diagnostics
         );
     }
 }

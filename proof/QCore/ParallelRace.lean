@@ -637,4 +637,57 @@ theorem immutable_member_unsafe_always_writes (isBase : Bool) (kind : MemberUse)
     kind.writes x = true := by
   cases isBase <;> cases kind <;> cases x <;> revert h <;> decide
 
+/-! ## Per-object initialized members (`parallel_initialized`) and `read_only` call args -/
+
+/-- Matches `qcore_core::parallel_race::parallel_initialized_unread_verdict`:
+    a member contracted `parallel_initialized [PARENT.]FIELD by INIT_FN` may be
+    written inside `INIT_FN` and read anywhere else; a write outside `INIT_FN`
+    is `Unsafe`, and non-base / indirect uses remain `Unknown` (fail-closed). -/
+def parallelInitializedUnreadVerdict (isBase inInitFn : Bool) (kind : MemberUse) : Verdict :=
+  if !isBase then .Unknown
+  else match kind with
+    | .read => .Safe
+    | .write => if inInitFn then .Safe else .Unsafe
+    | .writeThrough => .Unknown
+    | .addressPassed => .Unknown
+
+theorem parallel_init_write_in_initializer_is_safe :
+    parallelInitializedUnreadVerdict true true .write = .Safe := by
+  decide
+
+theorem parallel_init_read_outside_initializer_is_safe :
+    parallelInitializedUnreadVerdict true false .read = .Safe := by
+  decide
+
+theorem parallel_init_write_outside_initializer_is_unsafe :
+    parallelInitializedUnreadVerdict true false .write = .Unsafe := by
+  decide
+
+theorem parallel_init_non_base_is_unknown (inInitFn : Bool) (kind : MemberUse) :
+    parallelInitializedUnreadVerdict false inInitFn kind = .Unknown := by
+  cases inInitFn <;> cases kind <;> decide
+
+theorem parallel_init_safe_outside_never_writes (isBase : Bool) (kind : MemberUse)
+    (h : parallelInitializedUnreadVerdict isBase false kind = .Safe) (x : Bool) :
+    kind.writes x = false := by
+  cases isBase <;> cases kind <;> cases x <;> revert h <;> decide
+
+theorem parallel_init_unsafe_always_writes (isBase inInitFn : Bool) (kind : MemberUse)
+    (h : parallelInitializedUnreadVerdict isBase inInitFn kind = .Unsafe) (x : Bool) :
+    kind.writes x = true := by
+  cases isBase <;> cases inInitFn <;> cases kind <;> cases x <;> revert h <;> decide
+
+/-- Passing `&obj->field` to a callee parameter contracted `read_only` is a
+    direct read; an uncontracted parameter remains `addressPassed` (fail-closed). -/
+def readOnlyArgUse (isReadOnlyParam : Bool) : MemberUse :=
+  if isReadOnlyParam then .read else .addressPassed
+
+theorem read_only_arg_never_writes (x : Bool) :
+    (readOnlyArgUse true).writes x = false := by
+  cases x <;> decide
+
+theorem uncontracted_arg_stays_address_passed :
+    readOnlyArgUse false = .addressPassed := by
+  decide
+
 end QCore.ParallelRace

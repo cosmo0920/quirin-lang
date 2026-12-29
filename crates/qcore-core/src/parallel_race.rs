@@ -233,6 +233,12 @@ pub enum ParallelDiscipline {
         parent: Option<String>,
         field: String,
     },
+    /// `quant #parallel parallel_initialized [PARENT.]FIELD by INIT_FN;`
+    ParallelInitialized {
+        parent: Option<String>,
+        field: String,
+        init_fn: String,
+    },
     /// `quant #parallel thread_confined #ARG;`
     ThreadConfined,
     /// `quant #parallel single_threaded;`
@@ -330,6 +336,32 @@ pub const fn immutable_member_unread_verdict(is_base: bool, kind: AccessKind) ->
     match kind {
         AccessKind::Read => ParallelVerdict::Safe,
         AccessKind::Write => ParallelVerdict::Unsafe,
+        AccessKind::WriteThrough | AccessKind::AddressPassed => ParallelVerdict::Unknown,
+    }
+}
+
+/// Whether an unread access targeting a contracted `parallel_initialized`
+/// member is `Safe` (read anywhere, or write inside `init_fn`), `Unsafe`
+/// (write outside `init_fn`), or `Unknown` (non-base / indirect use):
+/// `QCore.ParallelRace.parallelInitializedUnreadVerdict`.
+#[must_use]
+pub const fn parallel_initialized_unread_verdict(
+    is_base: bool,
+    in_init_fn: bool,
+    kind: AccessKind,
+) -> ParallelVerdict {
+    if !is_base {
+        return ParallelVerdict::Unknown;
+    }
+    match kind {
+        AccessKind::Read => ParallelVerdict::Safe,
+        AccessKind::Write => {
+            if in_init_fn {
+                ParallelVerdict::Safe
+            } else {
+                ParallelVerdict::Unsafe
+            }
+        }
         AccessKind::WriteThrough | AccessKind::AddressPassed => ParallelVerdict::Unknown,
     }
 }
@@ -1000,6 +1032,40 @@ pub fn check_parallel_program(
                 global_immutable_chained.contains(&(Some(p), unread.field.as_str()))
             })
     };
+    let global_parallel_init: Vec<(Option<&str>, &str, &str)> = disciplines
+        .get("__parallel_initialized__")
+        .into_iter()
+        .flatten()
+        .filter_map(|d| match d {
+            ParallelDiscipline::ParallelInitialized {
+                parent,
+                field,
+                init_fn,
+            } => Some((parent.as_deref(), field.as_str(), init_fn.as_str())),
+            _ => None,
+        })
+        .collect();
+    let parallel_init_verdict_for = |func_name: &str, unread: &UnreadAccess| {
+        let mut matched = false;
+        let mut in_init = false;
+        for &(parent, field, init_fn) in &global_parallel_init {
+            if field == unread.field.as_str()
+                && (parent.is_none() || parent == unread.parent_member.as_deref())
+            {
+                matched = true;
+                if init_fn == func_name {
+                    in_init = true;
+                }
+            }
+        }
+        matched.then(|| {
+            parallel_initialized_unread_verdict(
+                unread.cause == UnreadCause::Base,
+                in_init,
+                unread.kind,
+            )
+        })
+    };
 
     for (func, entries) in &worker_reachable {
         let is_worker_entry = worker_entries.contains(func);
@@ -1111,10 +1177,11 @@ pub fn check_parallel_program(
             }
         }
         for unread in &summary.unread_accesses {
-            if matches_global_immutable(unread)
+            let is_imm_write = (matches_global_immutable(unread)
                 && immutable_member_unread_verdict(unread.cause == UnreadCause::Base, unread.kind)
-                    == ParallelVerdict::Unsafe
-            {
+                    == ParallelVerdict::Unsafe)
+                || parallel_init_verdict_for(func, unread) == Some(ParallelVerdict::Unsafe);
+            if is_imm_write {
                 verdict = verdict.join(ParallelVerdict::Unsafe);
                 diagnostics.push(ParallelDiagnostic {
                     function: summary.function.clone(),
@@ -1137,6 +1204,11 @@ pub fn check_parallel_program(
                     ParallelVerdict::Safe | ParallelVerdict::Unsafe => return false,
                     ParallelVerdict::Unknown => {}
                 }
+            }
+            if let Some(ParallelVerdict::Safe | ParallelVerdict::Unsafe) =
+                parallel_init_verdict_for(func, unread)
+            {
+                return false;
             }
             let mut effective_locks = unread.must_held_locks.clone();
             if let Some(caller_locks) = propagated_locks.get(func) {
