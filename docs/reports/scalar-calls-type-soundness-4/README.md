@@ -172,4 +172,25 @@ field for them, so they are regenerated at landing.
 
 ## Gate
 
-@GATE@
+Scoped gate at `86fc44968` against base `7745d77e0`. The commit after it changes only this
+section and the amendments' `measured_tip`. Logs are private, under `private/gate/`,
+`private/gate.log`, `private/clippy.log`, `private/winclippy.log` and
+`private/lean37.log`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits, 4.35.0 | 0 | 777 audits; this card adds 1 |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 13181 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `qcore-core` and `qcore-compiler` Clippy with 1.100.0, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| the scalar-calls modules and their 5 audits, Lean 4.37.1 | 0 | no warning |
+
+The mutations ran on `186fcc41d`. The commit after it removed one unreachable arm from
+the test file, which Clippy refused, and changed no comparison.
+
+Not run: the native C of any vector program, the LLP64 fixture scan (no C fixture was
+added), the provider gate, the full Fluent Bit audit, and the full or landing gate.
