@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1186
+  "named_followups": 1173
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15815,13 +15815,6 @@
    "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
   },
   {
-   "id": "BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE",
-   "title": "A bounds declaration under a platform scope is in force under every target",
-   "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a), not introduced by it: load_bounds_contract_sources accepts a [[quant #platform Windows]] declaration and records it with no scope, so it applies under Linux too (probed with a one-function module). The array-bounds, parallel, depends-on and outer loaders do not read the scope either (source reading, not probed). No shipped module states a platform scope on such a contract: all seven modules with a scope are resource_contract_v1. DISCHARGE: each of these loaders keeps the scope and applies it per target, or refuses a scoped declaration, with a control under both targets.",
-   "source": "docs/reports/platform-only-declaration-scope/README.md",
-   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
-  },
-  {
    "id": "POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY",
    "title": "Twelve functions Linux also has are declared for Windows only",
    "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a). quirin-provider-libc declares ntohs, inet_ntop, wcslen, wcscmp, wcsncmp, wcschr, wcsrchr, wcscspn and wcspbrk only under [[quant #platform Windows]], although POSIX or ISO C define them; qcore-provider-libevent does the same for evutil_closesocket, evutil_make_socket_nonblocking and evutil_socket_geterror. Linux callers were read by the Windows text until this card and now have no contract. One audited row lost Safe for it: get_server_port, plugins/in_event_test/event_test.c:246, by ntohs. DISCHARGE: audited default (or Linux) declarations for these names with their own pins, beside the Windows ones, and the Linux rows that move listed.",
@@ -15834,12 +15827,6 @@
    "why": "Two passages of libc/socket.qv before its address lookup section, and the omission list of libc/stream_path_helpers.qv, say getaddrinfo/freeaddrinfo are not declared and that the closed kind set has no addrinfo kind. Both are false since d4dfa8f5e. No verdict depends on them. DISCHARGE: correct the comments, run providers/contracts.py sync and resync the verdict locks whose contracts_sha256 covers the two modules, in one commit.",
    "source": "docs/reports/addrinfo-resource-kind/README.md",
    "recorded_by": "ADDRINFO-RESOURCE-KIND"
-  },
-  {
-   "id": "CONDVAR-REPEATED-INIT",
-   "title": "An init of a condvar that is already initialised is admitted",
-   "why": "Soundness, rule 10q. By reading in CONDVAR-REPEATED-DESTROY, confirmed by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by either. Measured on a fixture: `struct box b;` with two pthread_cond_init calls in a row on b.cond is Discharged at both, although POSIX leaves the second undefined. DISCHARGE: refuse an init that an earlier init or a static initialiser of the same condvar can reach with no destroy between, on every path, loop and call, with controls (re-init after a destroy and after a failed init stay admitted), Lean parity and the moved rows listed. The control `a_second_init_is_not_refused_yet` pins today's answer.",
-   "source": "docs/reports/condvar-never-initialised/README.md"
   },
   {
    "id": "CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE",
@@ -15891,13 +15878,6 @@
    "id": "CG10-R5-OPT-IN-PROVIDER-SELECTION",
    "title": "The opt-in run selects neither the ctraces nor the cmetrics provider package",
    "why": "cycle19-resource-contracts.json names no module of quirin-provider-ctraces or quirin-provider-cmetrics, so their contracts are not in force in the opt-in run and calls such as ctr_errno_print hide behind the access refusal. With both packages selected on the base binary (16 units, 572 functions), 25 of the 46 functions blocked by that refusal alone lose it (24 Pending, 1 Unknown), 123 functions go Unknown to Pending, 36 Safe to Pending (the host still says Safe; the package checker's answer is uncertified, QP016) and 7 Safe to Unknown. DISCHARGE: a recorded decision to select them, with the 43 Safe rows that leave explained, or to keep them out.",
-   "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md",
-   "recorded_by": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS"
-  },
-  {
-   "id": "CG10-R5-CMT-ERRNO-PRINT",
-   "title": "cmt_errno_print has no contract",
-   "why": "cmt_labels_create and cmt_labels_add_kv are blocked only by cmt_errno(), a call of the undeclared cmt_errno_print. Its ctraces twin ctr_errno_print is declared in ctraces/context_lifetime.qv. DISCHARGE: read the body at the pinned revision and declare it, all formals borrowed, in quirin-provider-cmetrics. The rows also need that package selected (CG10-R5-OPT-IN-PROVIDER-SELECTION).",
    "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md",
    "recorded_by": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS"
   },
@@ -15965,20 +15945,6 @@
    "recorded_by": "FRAGMENT-SYMBOL-TABLE"
   },
   {
-   "id": "LINKER-EXPORT-LINKAGE-FROM-ALL-DECLARATIONS",
-   "title": "The function linker reads a function's linkage from its definition only",
-   "why": "Reported by FRAGMENT-SYMBOL-TABLE (base 6812d2c8d), not introduced by it: detect_linkage in function_fragment.rs reads the definition's own header. A function first declared static and then defined without the word has internal linkage in C, but the manifest exports it as External. The new symbol table reads every declaration and says internal. DISCHARGE: the export's linkage comes from all declarations of the unit, or a difference between the two readings refuses the link, with a control for this shape.",
-   "source": "docs/reports/fragment-symbol-table/README.md",
-   "recorded_by": "FRAGMENT-SYMBOL-TABLE"
-  },
-  {
-   "id": "FRAGMENT-RELINK-DIALECT",
-   "title": "The link stage re-analyses fragment tokens as C11 whatever the unit's dialect",
-   "why": "Reported by FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (base 6812d2c8d), not introduced by it (source reading, not probed): audit_single_component passes CCompilerDialect::C11 to the token re-analysis, although each unit's manifest names its dialect. Rule 110's floor bounds the function's own verdict, but not the inferred summary of a component without Stage 1 results. DISCHARGE: the component is analysed in the one dialect its units share, or is Unknown where they differ, with a control whose reading depends on the dialect.",
-   "source": "docs/reports/function-linker-contracts-without-target/README.md",
-   "recorded_by": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET"
-  },
-  {
    "id": "ASAN-TASK-WORKERS-UNREGISTERED",
    "title": "AddressSanitizer does not register the task route's worker threads",
    "why": "Measured on Linux with Clang 21: AddressSanitizer intercepts pthread_create and not thrd_create, so a worker created by the emitted runtime has no fake stack and a stack-use-after-return in it is silent (a program that reads a dead frame exits 0 under thrd_create and is reported under pthread_create). Every ASan row that runs the emitted C with its own thrd_create (CONF-02's runners, compiler/tests/nested_task_workers.rs BUILDS) therefore says nothing about use after return in a worker; what else those rows miss in a worker (stack-buffer bounds, leak roots) has not been measured. DISCHARGE: measure which AddressSanitizer checks an unregistered worker loses, then run the task route's ASan rows through thread_sanitizer::PTHREAD_BINDING where a lost check matters, each with a planted defect the row reports.",
@@ -15993,25 +15959,11 @@
    "recorded_by": "TASK-TRACE-FAILURE-SCRIPTS"
   },
   {
-   "id": "FORMAL-MUTATION-MEMBER-WRITE-REDECLARED-NAME",
-   "title": "A parenthesised member write of a name two blocks declare keeps the formal-mutation refusal",
-   "why": "rd_kafka_cgrp_propagate_commit_result (rdkafka_cgrp.c:4357 and :4376, Fluent Bit 1a9b0d532) declares rko_reply in two sibling blocks, so protected_pointee_step.rs::declared_once refuses both `((rko_reply)->rko_prio = v);` statements: the projection names objects by spelling. The function has 15 other leaves. DISCHARGE: admit a name whose declarations stand in disjoint scopes, by the reference's own declaration id, or a measured statement that the projection cannot tell them apart.",
-   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md",
-   "recorded_by": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE"
-  },
-  {
    "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
    "title": "The generation-liveness source-to-trace theorem covers today's admitted shape only",
    "why": "Row R01. QCore.SourceLivenessTrace.lower covers the scoped-task shape generation_liveness::module_paths admits: creator-owned i32 Buffers, creator writes, one read loan per creation, single-block workers. BLOCKED BY CONF-LIFETIME-SOURCE-SHAPES: when that entry admits a moved Buffer, a worker write or allocation, a typed payload, an error-raising or multi-block worker, a write lease or a nested worker, extend Code, World and lower by the form and keep path_sound_iff_admitted and accepted_program_is_certified for the larger grammar, with new rows in source_liveness_trace.vectors.json and a mutation caught. AMENDED by the second slice of card CONF-LIFETIME-SOURCE-SHAPES: the moved Buffer and the worker's write are UNBLOCKED. generation_liveness::module_paths admits a worker with owned `i32` parameters that reads, writes and drops them and returns a scalar or one of them; QCore.SourceLivenessTrace.lower does not, and path_is_plain states that its paths hold no such fact. To extend it: a Param and an Arg for an owned Buffer, WorkerStep writes and drops, a Buffer result, a World ledger of which child holds which generation, and the join that brings one back; then path_sound_iff_admitted and accepted_program_is_certified. Both need LIVENESS-PHASES-CUSTODY-PROOF first. Still blocked by CONF-LIFETIME-SOURCE-SHAPES: a worker allocation, a typed payload, an error-raising or multi-block worker, a write lease and a nested worker. AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the worker's allocation, a worker whose branches are allocations and a worker that raises an error carrying nothing are UNBLOCKED. generation_liveness::module_paths walks every path of such a worker and takes the creator's TryOutcome edge from it; QCore.SourceLivenessTrace.lower has neither, and path_is_plain states that its paths hold no workerCreate. To extend it, beside the steps for the moved Buffer: a worker's own list of paths, an allocation step with a per-task count for the identity, a raising end, and the join whose edge the worker's path decides. Still blocked by CONF-LIFETIME-SOURCE-SHAPES: a typed payload, an error that carries a Buffer, a worker with a raising computation, a write lease and a nested worker.",
    "source": "docs/reports/liveness-source-trace-fragment/README.md, docs/reports/conf-lifetime-moved-buffers/README.md, docs/reports/conf-lifetime-worker-allocations/README.md",
    "recorded_by": "LIVENESS-SOURCE-TRACE-FRAGMENT"
-  },
-  {
-   "id": "MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS",
-   "title": "A unit that is not linked and not analysed opens every constructor-stated member of the run",
-   "why": "Under --monkey-linked, lib/monkey/tls/tls_stub.c is not compiled into fluent-bit and is accounted for, not analysed. It records no member facts, so rule 14e's fold reports every stated member as not kept (an analysed unit recorded no facts), rd_kafka_op_s.rko_op_cb and rd_kafka_op_s.rko_type included, and demotes every row that reads one; rule 12n's member closure counts the same unit as one without facts. Measured over five librdkafka units at Fluent Bit 1a9b0d532; no row of them reads a state. Sound and conservative. DISCHARGE: decide, with a stated premise, whether a unit the linked configuration does not compile is outside the run's stores, and measure the rows that move.",
-   "source": "docs/reports/op-state-fold-per-row-reads/README.md",
-   "recorded_by": "OP-STATE-FOLD-PER-ROW-READS"
   },
   {
    "id": "MAY-ALIAS-SCALAR-POINTEE",
@@ -16028,32 +15980,6 @@
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
   },
   {
-   "id": "TASK-LEDGER-PATHS-BEYOND-FRAGMENT",
-   "title": "The ledger-acceptance theorem stops at the straight-line task fragment",
-   "why": "Row R02. QCore.TaskLedger defines range write leases, record outcomes, nested scopes and failed joins, and vectors compare them with the Rust ledger, but QCore.TaskLedgerPaths follows only QCore.SourceTaskFailures programs, which have none of these and no Buffer allocated by a worker and returned. DISCHARGE: extend the paths and accepted_program_paths_are_admitted to programs with range write leases, worker-fresh results, record captures and results, and nested scopes, each compared with task_ledger_paths on vectors with a mutation caught. It can be done one form at a time; leases need the source fragment TASK-TRACE-LOANS-WRITES adds. AMENDED by card TASK-TRACE-LOANS-WRITES: the source fragment for the lease part exists. QCore.SourceTaskLeases has the programs with range write leases and their acceptance, and QCore.TaskLeaseDiscipline.leasable_is_the_ledgers_rule ties its lease rule to QCore.TaskLedger. The ledger paths of those programs are still to be defined and proved admitted.",
-   "source": "docs/reports/task-trace-ledger-acceptance/README.md, docs/reports/task-trace-lease-programs/README.md"
-  },
-  {
-   "id": "MUTEX-SOURCE-TRACE-REMAINING-FORMS",
-   "title": "The mutex source-to-trace theorem leaves out waits, growth, nested workers, guard-local children and typed payloads",
-   "why": "Row R03. QCore.SourceMutexTrace covers payloads, mutexes, lock ranks, facts, ranked nested sections and leaf workers. It leaves out protected TYPE, wait, grow, nested workers, guard-local children and a scope-level name bound twice. DISCHARGE: add wait first, then grow against stepGrowProtection (the model ends every fact of the guard at a growth, the checker only the overlapping ones, so the rule must say which facts end), then nested workers and guard-local children against stepGuardLocalJoin; keep lowered_trace_runs_exactly_when_accepted over the wider fragment, and extend the vectors with a mutation caught. AMENDED by card MUTEX-SOURCE-TRACE-REMAINING-FORMS: wait, grow and nested workers are covered. lowered_trace_runs_exactly_when_accepted is kept over the wider fragment (runProgram: step, stepRanked, stepGrowProtection), the vectors grow to 2,313 and the mutations are caught. The model now keeps the interval of each fact, so a write, a growth and a close end the overlapping facts only, as the checker does. WHAT REMAINS: guard-local children (thread scope c under g) against stepGuardLocalJoin, which needs its ledger threaded through runProgram, with the plain child inside a section, always refused, beside them; protected TYPE; and two forms without Lean syntax, a scope-level name bound twice and a statement that names an enclosing section's guard. DISCHARGE: the same theorem over a fragment with guard-local children, with vectors and a mutation caught.",
-   "source": "docs/reports/mutex-source-trace-nested-forms/README.md, docs/reports/mutex-source-trace-remaining-forms/README.md",
-   "recorded_by": "MUTEX-SOURCE-TRACE-NESTED-FORMS"
-  },
-  {
-   "id": "LIVENESS-PHASES-CUSTODY-PROOF",
-   "title": "The authority phases of a moved Buffer are tied to the liveness model by vectors, not by a proof",
-   "why": "Row R01. QCore.GenerationLiveness decides move, workerWrite and moveBack for every fact list, but QCore.LivenessMonitor.monitored_iff_admitted and QCore.LivenessPhases.admitted_iff_certified ask for a Plain list, one without these facts, and Phases.step lowers none of them. For a moved Buffer the Rust phase program agrees with the model by the decision vectors and one differential run of 600,000 lists. DISCHARGE: give Mon the custodian of each generation, lower the three facts in Phases.step with the checker's transfer event and a worker-only phase, and prove both equivalences without the Plain premise. AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the same gap holds for a fourth fact, workerCreate, which Plain excludes too. Its phase starts in the worker's custody with a fresh number, and its creation is the worker's write. The Rust phase program agrees with the model on it by the decision vectors and one differential run of 600,000 lists, 218,625 of them admitted lists with such a creation. DISCHARGE also needs: the first custodian of a phase in Phases.step, and QCore.GenerationLiveness.scan_custody_is_single in place of the root's custody of everything (Rel.rooted).",
-   "source": "docs/reports/conf-lifetime-moved-buffers/README.md, docs/reports/conf-lifetime-worker-allocations/README.md"
-  },
-  {
-   "id": "SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER",
-   "title": "Effects rows and extern contract text that no route reads",
-   "why": "Row R07. `fn main() -> i32 effects { 7 7 } { return 0; }` and `effects { banana }` compile on the route that models no effect; the other routes read the row and refuse with their own codes. The clause text of an extern function's contract in a .qr file is read by nobody when no route needs it: `contract { requires 7 size > 0; }` compiles. DISCHARGE: both are read whatever the route, the codes of the routes that read them today are kept or their moves listed; census of tracked sources; controls and a mutation caught.",
-   "source": "docs/reports/source-declaration-body-tokens/README.md",
-   "recorded_by": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD"
-  },
-  {
    "id": "DECLARED-MEMBER-READING-VIEW",
    "title": "A kept conversion that is only read is refused",
    "why": "PRECISION. `const void *u = t;`, `queue->opaque = t;` and a comparator taking `const void *` with its body in the unit undecide the counts although nothing is written. No verdict of Fluent Bit 1a9b0d532 moves. DISCHARGE: a converted pointer handed to a body in the unit is followed into it, and one of a const type counts as a view only where the const is cast away.",
@@ -16066,12 +15992,6 @@
    "why": "PRECISION. Handing on or converting a pointer to a record the unit does not define (`OPENSSL_STACK *`, `struct cfl_arena *`) or to an unnamed struct undecides the counts, because AggregateFacts::pointee_reaches does not read the type. Fluent Bit 1a9b0d532: 14 rows, all Unknown before (report section 4). The unnamed half has the cause of DECLARED-MEMBER-STORE-UNNAMED-RECORD. DISCHARGE: the unnamed record is resolved from the place Clang prints or the member's own declaration, and what a record the unit does not define may hold is decided by a stated rule.",
    "source": "docs/reports/declared-member-indirect-writes/README.md",
    "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
-  },
-  {
-   "id": "ARRAY-BOUNDS-UNSEEN-PREPROCESSING",
-   "title": "array-bounds --source-dir reads both arms of an #if in order and sees no header macro or volatile member",
-   "why": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). `array-bounds --source-dir` reads raw tokens. Measured on a fixture: `#if FOO / i = 9; / #else / i = 1; / #endif / a[i] = 0;` with `int a[4]` is Safe, because the second arm overwrites the first. By reading, a macro defined in a header that writes its argument, and a member declared volatile in a header, are not seen either. DISCHARGE: join the arms of a conditional and drop facts at an identifier the unit cannot resolve as a function, or read preprocessed text, with controls and the moved Fluent Bit rows listed.",
-   "source": "docs/reports/array-bounds-index-invalidation/README.md"
   },
   {
    "id": "ARRAY-ACCESS-SHAPES-NOT-INVENTORIED",
@@ -16101,13 +16021,6 @@
    "id": "MAY-ALIAS-RELEASED-IN-CALLEE",
    "title": "A read after a call that releases a member of its formal is Safe",
    "why": "SOUNDNESS, measured, pre-existing. With `static void d(struct h *p) { k_free(p->m); }` in the unit, `int w(struct h *h, struct s *q) { d(h); return q->n; }` is Safe: the summary of `d` states nothing of the member it releases, so the caller relates that release to no read. DISCHARGE: a summary carries the records its body releases through its formals, and a call of it is a release of a place of each; measured on Fluent Bit first.",
-   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
-   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
-  },
-  {
-   "id": "MAY-ALIAS-ONE-LINE-PLACEMENT",
-   "title": "A read between two equal calls on one line is placed at both",
-   "why": "PRECISION. The nodes of a CFG know their lines only. In `struct s *p = k_new(); if (!p) { k_free(q); return 0; } k_free(q); k = p->n;` on one line the two calls are not told apart, so the read of `p` is asked at the node of `return 0`, where `p` is null, and is refused although provenance covers it. The same body on several lines is Safe. DISCHARGE: a node keeps the source offset of its statement.",
    "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
    "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
   }
