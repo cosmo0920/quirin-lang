@@ -63,6 +63,19 @@ struct Read {
     exact: bool,
     at: usize,
     statement: Statement,
+    /// The calls on its lines that every run makes before it, by their place.
+    after: Vec<usize>,
+    /// The arms of tests of two names it stands in, on its lines.
+    arms: Vec<Arm>,
+}
+
+/// An arm of `if (a != b)` or `if (a == b)`.
+#[derive(Clone, Debug)]
+struct Arm {
+    names: [String; 2],
+    lines: (usize, usize),
+    /// The successor of the test's node the arm is.
+    edge: usize,
 }
 
 /// The whole statement or controlling expression a read stands in.
@@ -72,6 +85,12 @@ struct Statement {
     end: usize,
     /// The part of the innermost loop around it that runs again.
     repeated: Option<(usize, usize)>,
+}
+
+impl Statement {
+    fn holds(&self, line: usize) -> bool {
+        self.lines.0 <= line && line <= self.lines.1
+    }
 }
 
 /// A call of the body: its callee, its extent and the names it mentions.
@@ -105,6 +124,11 @@ struct Walk<'a> {
     repeated: Option<(usize, usize)>,
     /// The body jumps to a label, so a loop need not be a loop statement.
     jumps: bool,
+    /// The calls every run makes before the statement, with their lines.
+    after: Vec<(usize, usize)>,
+    arms: Vec<Arm>,
+    /// Every comparison of two names, with its line.
+    comparisons: Vec<([String; 2], usize)>,
     /// The innermost block around the statement that is only left by `return`.
     returns: Option<(usize, usize)>,
 }
@@ -205,7 +229,58 @@ fn points_to_no_record(definition: &Value) -> bool {
         && children(definition).iter().all(points_to_no_record)
 }
 
+/// The two names `node` compares by `==` or `!=`, in order.
+fn compared(node: &Value) -> Option<[String; 2]> {
+    let node = bare(node);
+    if kind(node) != "BinaryOperator" || !matches!(node["opcode"].as_str(), Some("==" | "!=")) {
+        return None;
+    }
+    let [left, right] = children(node) else {
+        return None;
+    };
+    let name = |side: &Value| {
+        let side = past_casts(side);
+        (kind(side) == "DeclRefExpr")
+            .then(|| side["referencedDecl"]["name"].as_str().map(str::to_owned))
+            .flatten()
+    };
+    let mut names = [name(left)?, name(right)?];
+    names.sort();
+    Some(names)
+}
+
+/// Whether control can enter `node` at a label of an enclosing `switch`.
+fn has_case(node: &Value) -> bool {
+    matches!(kind(node), "CaseStmt" | "DefaultStmt") || children(node).iter().any(has_case)
+}
+
 impl Walk<'_> {
+    /// The calls every run of `node` makes, which is no control statement.
+    fn made(&self, node: &Value, calls: &mut Vec<(usize, usize)>) {
+        match kind(node) {
+            "ConditionalOperator"
+            | "BinaryConditionalOperator"
+            | "StmtExpr"
+            | "UnaryExprOrTypeTraitExpr"
+            | "IfStmt"
+            | "SwitchStmt"
+            | "WhileStmt"
+            | "DoStmt"
+            | "ForStmt"
+            | "CompoundStmt"
+            | "LabelStmt"
+            | "CaseStmt"
+            | "DefaultStmt" => return,
+            "BinaryOperator" if matches!(node["opcode"].as_str(), Some("&&" | "||")) => return,
+            "VarDecl" if node["storageClass"].as_str() == Some("static") => return,
+            "CallExpr" => calls.push((self.extent(node).0, self.span(node).0)),
+            _ => {}
+        }
+        for child in children(node) {
+            self.made(child, calls);
+        }
+    }
+
     fn span(&self, node: &Value) -> (usize, usize) {
         let start = offset(&node["range"]["begin"]).unwrap_or(0);
         let end = offset(&node["range"]["end"])
@@ -376,6 +451,18 @@ impl Walk<'_> {
             exact,
             at: self.span(node).0,
             statement: self.statement,
+            after: self
+                .after
+                .iter()
+                .filter(|(line, _)| self.statement.holds(*line))
+                .map(|&(_, start)| start)
+                .collect(),
+            arms: self
+                .arms
+                .iter()
+                .filter(|arm| self.statement.holds(arm.lines.0))
+                .cloned()
+                .collect(),
         });
     }
 
@@ -418,6 +505,11 @@ impl Walk<'_> {
 
     fn expression(&mut self, node: &Value) {
         let inner = children(node);
+        if kind(node) == "BinaryOperator"
+            && let Some(names) = compared(node)
+        {
+            self.comparisons.push((names, self.extent(node).0));
+        }
         match kind(node) {
             "UnaryExprOrTypeTraitExpr" | "OffsetOfExpr" => return,
             "UnaryOperator" if node["opcode"].as_str() == Some("&") => {
@@ -568,9 +660,20 @@ impl Walk<'_> {
                 if is_left_by_return(node) {
                     self.returns = Some(self.span(node));
                 }
+                let outer = self.after.len();
                 for child in inner {
+                    let labelled = has_case(child);
+                    if labelled {
+                        self.after.truncate(outer);
+                    }
                     self.statement(child);
+                    if !labelled {
+                        let mut made = Vec::new();
+                        self.made(child, &mut made);
+                        self.after.extend(made);
+                    }
                 }
+                self.after.truncate(outer);
                 self.returns = returns;
             }
             "IfStmt" | "SwitchStmt" => {
@@ -583,8 +686,23 @@ impl Walk<'_> {
                 for head in &inner[..split] {
                     self.within(head, first);
                 }
-                for body in &inner[split..] {
+                let names = (kind(node) == "IfStmt" && split == 1)
+                    .then(|| compared(&inner[0]))
+                    .flatten();
+                for (edge, body) in inner[split..].iter().enumerate() {
+                    let arm = names.as_ref().filter(|_| !has_case(body));
+                    if let Some(names) = arm {
+                        let last = self.extent(&inner[0]).1.max(first);
+                        self.arms.push(Arm {
+                            names: names.clone(),
+                            lines: (first, last),
+                            edge,
+                        });
+                    }
                     self.statement(body);
+                    if arm.is_some() {
+                        self.arms.pop();
+                    }
                 }
             }
             "WhileStmt" | "DoStmt" | "ForStmt" => {
@@ -695,6 +813,9 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         loading: false,
         repeated: None,
         jumps: false,
+        after: Vec::new(),
+        arms: Vec::new(),
+        comparisons: Vec::new(),
         returns: None,
     };
     walk.declarations(&index.function);
@@ -735,7 +856,15 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
             let (nodes, after_own_release) = finer
                 .then(|| at_its_call(cfg, read, &walk.calls).map(|nodes| (nodes, false)))
                 .flatten()
-                .unwrap_or_else(|| placed(cfg, read, &peers, &walk.calls, finer && !walk.jumps));
+                .unwrap_or_else(|| {
+                    let structured = finer && !walk.jumps;
+                    let nodes = if structured {
+                        statement_nodes(cfg, read, &walk)
+                    } else {
+                        line_nodes(cfg, read)
+                    };
+                    placed(cfg, read, &peers, &walk.calls, nodes, structured)
+                });
             let entry = SourceRead {
                 place: read.place.clone(),
                 peers,
@@ -771,15 +900,15 @@ fn unread(cfg: &mut LegacyCfg, released: BTreeSet<String>) {
     }
 }
 
-/// The nodes of the innermost call `read` is an operand of: it runs before the
-/// call does. `None` unless every call spelled like it has a node of its own.
-fn at_its_call(cfg: &LegacyCfg, read: &Read, calls: &[Call]) -> Option<BTreeSet<LegacyNodeId>> {
-    let (first, last) = read.statement.lines;
-    let own = calls
-        .iter()
-        .filter(|call| call.span.0 <= read.at && read.at < call.span.1)
-        .min_by_key(|call| call.span.1 - call.span.0)?;
-    if own.callee.is_empty() || own.plain.is_empty() {
+/// The nodes of `own` on the lines of `statement`, and every call spelled like
+/// it there. `None` unless each such call has a node of its own.
+fn nodes_of_call<'a>(
+    cfg: &LegacyCfg,
+    statement: Statement,
+    own: &Call,
+    calls: &'a [Call],
+) -> Option<(BTreeSet<LegacyNodeId>, Vec<&'a Call>)> {
+    if own.callee.is_empty() {
         return None;
     }
     let nodes = cfg
@@ -787,8 +916,7 @@ fn at_its_call(cfg: &LegacyCfg, read: &Read, calls: &[Call]) -> Option<BTreeSet<
         .iter()
         .enumerate()
         .filter(|(_, node)| {
-            first <= node.line
-                && node.line <= last
+            statement.holds(node.line)
                 && matches!(&node.instruction,
                 LegacyInstruction::ContractCall { function, arguments, .. }
                     if *function == own.callee
@@ -802,35 +930,137 @@ fn at_its_call(cfg: &LegacyCfg, read: &Read, calls: &[Call]) -> Option<BTreeSet<
         .iter()
         .filter(|call| {
             call.callee == own.callee
-                && first <= call.line
-                && call.line <= last
+                && statement.holds(call.line)
                 && own
                     .plain
                     .iter()
                     .all(|(at, name)| call.plain.get(at) == Some(name))
         })
-        .count();
-    (!nodes.is_empty() && alike <= nodes.len()).then_some(nodes)
+        .collect::<Vec<_>>();
+    (!nodes.is_empty() && alike.len() <= nodes.len()).then_some((nodes, alike))
 }
 
-/// The nodes `read` may run at, and whether it may follow, there, a release
-/// of a peer that these same nodes make. `structured`: no label stands in the
+/// The nodes of the innermost call `read` is an operand of: it runs before the
+/// call does.
+fn at_its_call(cfg: &LegacyCfg, read: &Read, calls: &[Call]) -> Option<BTreeSet<LegacyNodeId>> {
+    let own = calls
+        .iter()
+        .filter(|call| call.span.0 <= read.at && read.at < call.span.1)
+        .min_by_key(|call| call.span.1 - call.span.0)?;
+    if own.plain.is_empty() {
+        return None;
+    }
+    nodes_of_call(cfg, read.statement, own, calls).map(|(nodes, _)| nodes)
+}
+
+fn line_nodes(cfg: &LegacyCfg, read: &Read) -> BTreeSet<LegacyNodeId> {
+    cfg.nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.line != 0 && read.statement.holds(node.line))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// The nodes some path from one of `starts` reaches, those included, over the
+/// edges that `cut` leaves.
+fn reached(
+    cfg: &LegacyCfg,
+    starts: impl IntoIterator<Item = LegacyNodeId>,
+    cut: &dyn Fn(LegacyNodeId, usize) -> bool,
+) -> BTreeSet<LegacyNodeId> {
+    let mut seen = starts.into_iter().collect::<BTreeSet<_>>();
+    let mut work = seen.iter().copied().collect::<Vec<_>>();
+    while let Some(id) = work.pop() {
+        for (edge, &next) in cfg.nodes[id].successors.iter().enumerate() {
+            if !cut(id, edge) && seen.insert(next) {
+                work.push(next);
+            }
+        }
+    }
+    seen
+}
+
+/// The nodes on the lines of `read` that can be its statement's, where several
+/// statements share a line. A node is not its statement's when
+///
+/// * it follows a call that never runs before the read, for then a run would
+///   make that call and read after it
+///   (`QCore.MayAlias.a_node_after_a_call_has_a_run_through_it`);
+/// * the entry reaches it without a call that every run makes before the read,
+///   or without the arm of a test the read stands in
+///   (`QCore.MayAlias.a_node_reached_around_the_cut_has_a_run_around_it`).
+///
+/// All of them when the source and the graph do not match.
+fn statement_nodes(cfg: &LegacyCfg, read: &Read, walk: &Walk<'_>) -> BTreeSet<LegacyNodeId> {
+    let on_lines = line_nodes(cfg, read);
+    let mut nodes = on_lines.clone();
+    let follows = |call: &Call| {
+        let outside = |block: (usize, usize)| read.at < block.0 || block.1 <= read.at;
+        (read.statement.repeated.is_none() && read.statement.end <= call.span.0)
+            || call.returns.is_some_and(outside)
+    };
+    let mut later = BTreeSet::new();
+    for call in walk
+        .calls
+        .iter()
+        .filter(|call| read.statement.holds(call.line))
+    {
+        let Some((ids, alike)) = nodes_of_call(cfg, read.statement, call, &walk.calls) else {
+            continue;
+        };
+        if alike.iter().all(|call| follows(call)) {
+            later.extend(ids);
+        } else if alike.iter().any(|call| read.after.contains(&call.span.0)) {
+            let around = reached(cfg, [cfg.entry], &|id, _| ids.contains(&id));
+            nodes.retain(|id| !around.contains(id));
+        }
+    }
+    let next = later
+        .iter()
+        .flat_map(|&id| cfg.nodes[id].successors.iter().copied());
+    let behind = reached(cfg, next, &|_, _| false);
+    nodes.retain(|id| !behind.contains(id));
+    for arm in &read.arms {
+        let head = |line: usize| arm.lines.0 <= line && line <= arm.lines.1;
+        let alike = walk
+            .comparisons
+            .iter()
+            .filter(|(names, line)| *names == arm.names && head(*line))
+            .count();
+        let tests = cfg
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                head(node.line)
+                    && matches!(&node.instruction,
+                        LegacyInstruction::BranchOnDistinct { left, right, .. }
+                            if arm.names.contains(left) && arm.names.contains(right))
+            })
+            .map(|(id, _)| id)
+            .collect::<BTreeSet<_>>();
+        if alike == 1 && !tests.is_empty() {
+            let around = reached(cfg, [cfg.entry], &|id, edge| {
+                tests.contains(&id) && edge == arm.edge
+            });
+            nodes.retain(|id| !around.contains(id));
+        }
+    }
+    if nodes.is_empty() { on_lines } else { nodes }
+}
+
+/// Those of `nodes` that `read` may run at, and whether it may follow, there, a
+/// release of a peer that these same nodes make. `structured`: no label stands in the
 /// body, so only a loop around both repeats the release before the read.
 fn placed(
     cfg: &LegacyCfg,
     read: &Read,
     peers: &[String],
     calls: &[Call],
+    nodes: BTreeSet<LegacyNodeId>,
     structured: bool,
 ) -> (BTreeSet<LegacyNodeId>, bool) {
-    let (first, last) = read.statement.lines;
-    let nodes = cfg
-        .nodes
-        .iter()
-        .enumerate()
-        .filter(|(_, node)| node.line != 0 && first <= node.line && node.line <= last)
-        .map(|(id, _)| id)
-        .collect::<BTreeSet<_>>();
     // A statement that no node stands for may run anywhere.
     if nodes.is_empty() {
         return ((0..cfg.nodes.len()).collect(), true);
@@ -1021,5 +1251,81 @@ mod tests {
             &mut diagnostics,
         );
         assert_eq!(diagnostics.len(), 1);
+    }
+
+    fn call_node(callee: &str, argument: &str, next: LegacyNodeId) -> LegacyCfgNode {
+        LegacyCfgNode::fixture(
+            LegacyInstruction::ContractCall {
+                function: callee.to_owned(),
+                destination: None,
+                arguments: vec![Some(argument.to_owned())],
+                contract: crate::legacy_c::ResourceFunctionContract::new(
+                    [crate::legacy_c::ResourceParameterMode::Borrowed],
+                    crate::legacy_c::ResourceReturnMode::None,
+                ),
+                produced_sites: Vec::new(),
+                aggregate_reads: Vec::new(),
+                aggregate_consumed: Vec::new(),
+                aggregate_addresses: Vec::new(),
+                alias_reads: Vec::new(),
+                nested: Vec::new(),
+                container: None,
+                retention: None,
+                scalar_actuals: Vec::new(),
+                reallocation_reads: Vec::new(),
+                member_release_actuals: Vec::new(),
+                characterised_touched: None,
+                borrowed_actual_bases: Vec::new(),
+            },
+            vec![next],
+            1,
+            false,
+        )
+    }
+
+    /// A call the graph dropped may be the read's own, so the node of the call
+    /// spelled like it does not stand for both.
+    #[test]
+    fn a_call_without_a_node_of_its_own_places_no_read() {
+        let call = |start: usize| Call {
+            callee: "f".to_owned(),
+            plain: BTreeMap::from([(0, "p".to_owned())]),
+            span: (start, start + 10),
+            line: 1,
+            names: BTreeSet::from(["p".to_owned()]),
+            returns: None,
+        };
+        let read = Read {
+            through: ReadThrough::Name(NameScope::Own),
+            place: "p".to_owned(),
+            pointee: ClangPointee::Unread,
+            exact: true,
+            at: 25,
+            statement: Statement {
+                lines: (1, 1),
+                end: 30,
+                repeated: None,
+            },
+            after: Vec::new(),
+            arms: Vec::new(),
+        };
+        let graph = |nodes: usize| {
+            let mut body = (0..nodes)
+                .map(|id| call_node("f", "p", id + 1))
+                .collect::<Vec<_>>();
+            body.push(LegacyCfgNode::fixture(
+                LegacyInstruction::NoOp,
+                vec![],
+                1,
+                true,
+            ));
+            LegacyCfg::fixture("w", 0, body)
+        };
+        let calls = [call(0), call(20)];
+        assert_eq!(at_its_call(&graph(1), &read, &calls), None);
+        assert_eq!(
+            at_its_call(&graph(2), &read, &calls),
+            Some(BTreeSet::from([0, 1]))
+        );
     }
 }

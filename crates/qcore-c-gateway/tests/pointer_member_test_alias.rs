@@ -235,6 +235,17 @@ fn a_release_on_one_path_reaches_the_test() {
         &spelled(&[
             "int w(%s *p, %s *q, int c) { if (c) { k_free(q); } if (p->next) { return 1; } return 0; }",
             "int w(%s *p, %s *q) {\n  int i = 0;\n  while (p->next) {\n    k_free(q);\n    i = 1;\n  }\n  return i;\n}",
+            // The same loops on one line.
+            "int w(%s *p, %s *q) { int i = 0; while (p->next) { k_free(q); i = 1; } return i; }",
+            "int w(%s *p, %s *q) { int i = 0; again: if (p->next) { return i; } k_free(q); i = 1; goto again; }",
+            // The first clause of a `for` is no part of the loop, its body is.
+            "int w(%s *p, %s *q) { int i; for (i = 0; i < 2; i = i + 1) { if (p->next) { return 1; } k_free(q); } return 0; }",
+            // The arm of a test, the arm of a `switch` and a call made before.
+            "int w(%s *p, %s *q) { k_free(q); if (p == q) { return p->next == 0; } return 0; }",
+            "int w(%s *p, %s *q) { k_look(p); if (p != q) { k_free(q); } return p->next == 0; }",
+            "int w(%s *p, %s *q, int c) { switch (c) { case 1: k_free(q); break; case 2: return p->next == 0; } return 0; }",
+            "int w(%s *p, %s *q, int c) { switch (c) { case 1: k_free(q); case 2: return p->next == 0; } return 0; }",
+            "int w(%s *p, %s *q, int c) { k_free(q); if (c) { return 0; } c = p->next == 0; k_look(p); return c; }",
             "int w(%s *a, %s *q) { %s *p = a; k_free(q); if (p->next) { return 1; } return 0; }",
             "int w(%s *p, %s *a) { %s *q = a; k_free(q); if (p->next) { return 1; } return 0; }",
             // The two names are one object.
@@ -261,6 +272,11 @@ fn each_discharge_keeps_its_answer() {
              k_free(q);\n if (p->next) {\n k = 1;\n }\n k_free(p);\n return k;\n}",
             "int w(%s *q) {\n int k;\n %s *p = k_new();\n if (!p) {\n k_free(q);\n return 0;\n }\n \
              k_free(q);\n k = p->next == 0;\n k_free(p);\n return k;\n}",
+            // Statements that share a line.
+            "int w(%s *p, %s *q) { k_free(q); if (p != q) return p->next == 0; return 0; }",
+            "int w(%s *p, %s *q) { k_free(q); if (p == q) { return 0; } else { return p->next == 0; } }",
+            "int w(%s *p, %s *q) { if (p != q) { k_free(q); return p->n; } k_free(q); return 0; }",
+            "int w(void) { %s *p = k_new(); %s *q; int k; if (!p) { return 0; } q = k_new(); if (!q) { k_free(p); return 0; } k_free(q); k = p->n; k_free(p); return k; }",
         ]),
         safe,
     );
@@ -337,7 +353,7 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 281);
+    assert_eq!(session.len(), 313);
     session.verify_or_emit(include_str!(
         "locks/pointer_member_test_alias.verdicts.lock"
     ));

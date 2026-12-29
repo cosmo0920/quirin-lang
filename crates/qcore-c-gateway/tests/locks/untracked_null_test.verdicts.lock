@@ -172,6 +172,7 @@
       "diagnostics": [
         "UnknownAlias { variable: \"r\" }",
         "UnknownAlias { variable: \"r/c\" }",
+        "UnknownAlias { variable: \"r/t\" }",
         "UnknownAlias { variable: \"t\" }",
         "UnknownAlias { variable: \"t/c\" }",
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }"

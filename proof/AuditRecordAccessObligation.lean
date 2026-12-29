@@ -39,3 +39,5 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.a_jump_free_run_does_not_jump
 #print axioms QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return
 #print axioms QCore.MayAlias.a_jump_leaves_the_block_without_returning
+#print axioms QCore.MayAlias.a_node_after_a_call_has_a_run_through_it
+#print axioms QCore.MayAlias.a_node_reached_around_the_cut_has_a_run_around_it

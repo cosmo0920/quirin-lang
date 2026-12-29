@@ -1154,4 +1154,52 @@ theorem a_jump_leaves_the_block_without_returning :
     Runs (.seq .jump .ret) .jumped :=
   .seqOff .jump (by decide)
 
+/-! ## Which node a read stands at, where statements share a line
+
+The nodes know their lines only. The two theorems leave out a node that cannot
+be the read's: the source orders the read and a call, and the node is reached
+in the other order. `cut` holds of the edges that leave the call's nodes, or of
+the edge into one arm of a test. -/
+
+/-- A path of the graph `step`, with its edges. -/
+inductive Path (step : Nat → Nat → Prop) : Nat → Nat → List (Nat × Nat) → Prop where
+  | here {a : Nat} : Path step a a []
+  | next {a b c : Nat} {edges : List (Nat × Nat)} :
+      step a b → Path step b c edges → Path step a c ((a, b) :: edges)
+
+theorem paths_compose {step : Nat → Nat → Prop} {a b c : Nat} {xs ys : List (Nat × Nat)}
+    (first : Path step a b xs) (second : Path step b c ys) : Path step a c (xs ++ ys) := by
+  induction first with
+  | here => exact second
+  | next edge _ ih => exact .next edge (ih second)
+
+/-- A node behind an edge of the call has a path through that edge, so it is not
+    the node of a read that every path reaches before the call. -/
+theorem a_node_after_a_call_has_a_run_through_it {step : Nat → Nat → Prop}
+    {cut : Nat × Nat → Prop} {entry call after node : Nat} {xs ys : List (Nat × Nat)}
+    (to : Path step entry call xs) (edge : step call after) (leaves : cut (call, after))
+    (on : Path step after node ys) :
+    ¬ ∀ edges, Path step entry node edges → ∀ e ∈ edges, ¬ cut e := by
+  intro before
+  exact before _ (paths_compose to (.next edge on)) (call, after) (by simp) leaves
+
+/-- A node the entry reaches without the cut has a path that never takes it, so
+    it is not the node of a read that every path reaches through the cut. -/
+theorem a_node_reached_around_the_cut_has_a_run_around_it {step : Nat → Nat → Prop}
+    {cut : Nat × Nat → Prop} {entry node : Nat} {xs : List (Nat × Nat)}
+    (around : Path (fun a b => step a b ∧ ¬ cut (a, b)) entry node xs) :
+    ¬ ∀ edges, Path step entry node edges → ∃ e ∈ edges, cut e := by
+  have avoids : Path step entry node xs ∧ ∀ e ∈ xs, ¬ cut e := by
+    induction around with
+    | here => exact ⟨.here, by simp⟩
+    | next edge _ ih =>
+      refine ⟨.next edge.1 ih.1, ?_⟩
+      intro e member
+      cases member with
+      | head => exact edge.2
+      | tail _ later => exact ih.2 e later
+  intro through
+  obtain ⟨e, member, taken⟩ := through xs avoids.1
+  exact avoids.2 e member taken
+
 end QCore.MayAlias
