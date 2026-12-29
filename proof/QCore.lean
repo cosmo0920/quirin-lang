@@ -996,6 +996,7 @@ import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup
 import QCore.VerificationCore
+import QCore.VerificationOracle
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin
 import QCore.ViewRefinement

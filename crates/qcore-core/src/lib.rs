@@ -48,6 +48,7 @@ pub mod executable_model;
 pub mod value_refinement;
 pub mod value_refinement_c_emit;
 pub mod verification_core;
+pub mod verification_oracle;
 // Card CG29-EXECUTION-COVERAGE-AND-RECLAMATION (gateway rule 11z).
 pub mod bounded_call;
 pub mod bounds_body_standing;
