@@ -218,6 +218,13 @@ fn contracts_for(profile: &str) -> ResourceContracts {
                 include_str!("fixtures/contracts/written_on_return.qv").to_owned(),
             );
         }
+        // Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126).
+        "clang_gap_published" => {
+            sources.insert(
+                "published_result.qcore".to_owned(),
+                include_str!("fixtures/contracts/published_result.qv").to_owned(),
+            );
+        }
         "clang_gap_slot_move" => {
             sources.insert(
                 "slot_move_borrow.qcore".to_owned(),

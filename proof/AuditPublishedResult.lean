@@ -38,4 +38,6 @@ go. The Rust boundary is pinned by `published_result.vectors.json`,
 #print axioms QCore.PublishedResult.only_the_release_of_the_parent_ends_the_null_edge
 
 #print axioms QCore.Vectors.PublishedResultVectors.step_vectors_hold
+#print axioms QCore.Vectors.PublishedResultVectors.step_vectors_count
 #print axioms QCore.Vectors.PublishedResultVectors.path_vectors_hold
+#print axioms QCore.Vectors.PublishedResultVectors.path_vectors_count

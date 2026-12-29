@@ -399,6 +399,16 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "offset-return-of-a-live-allocation",
         ],
     },
+    // --- Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126) ---
+    RuleEntryPoint {
+        rule_id: "126",
+        entry_point: "published_result::undecided",
+        adversarial_case_ids: &[
+            "published-result-member-read-after-null",
+            "published-result-member-closed-after-null",
+            "published-result-released-while-the-member-holds-it",
+        ],
+    },
     // --- Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a) ---
     RuleEntryPoint {
         rule_id: "78a",

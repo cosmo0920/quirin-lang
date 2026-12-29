@@ -2088,6 +2088,54 @@
       "rule_refs": [
         "5f"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pr_obj { int v; }; struct pr_rec { struct pr_obj *member; }; struct pr_obj *pr_open(struct pr_rec *rec); void pr_close(struct pr_rec *rec); void *malloc(__SIZE_TYPE__ size); void free(void *object); struct pr_rec *subject(void) { struct pr_rec *p; struct pr_obj *r; p = malloc(sizeof(struct pr_rec)); if (!p) { return 0; } r = pr_open(p); if (!r) { struct pr_obj *o = p->member; int v = o->v; free(p); if (v) { return 0; } return 0; } p->member = r; return p; }",
+      "contracts": "clang_gap_published",
+      "entry": "subject",
+      "id": "published-result-member-read-after-null",
+      "origin": "card O00-CHUNK-BACKEND-CONSTRUCTORS negative control (rule 126)",
+      "reason": "The constructor may have stored an object into the member and released it before it returned null, so the read is of a released object (rule 126).",
+      "rule_refs": [
+        "126",
+        "QCore.PublishedResult"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pr_obj { int v; }; struct pr_rec { struct pr_obj *member; }; struct pr_obj *pr_open(struct pr_rec *rec); void pr_close(struct pr_rec *rec); void *malloc(__SIZE_TYPE__ size); void free(void *object); struct pr_rec *subject(void) { struct pr_rec *p; struct pr_obj *r; p = malloc(sizeof(struct pr_rec)); if (!p) { return 0; } r = pr_open(p); if (!r) { pr_close(p); free(p); return 0; } p->member = r; return p; }",
+      "contracts": "clang_gap_published",
+      "entry": "subject",
+      "id": "published-result-member-closed-after-null",
+      "origin": "card O00-CHUNK-BACKEND-CONSTRUCTORS negative control (rule 126)",
+      "reason": "The closer releases the member's object, which the failed constructor has already released (rule 126).",
+      "rule_refs": [
+        "126",
+        "QCore.PublishedResult"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pr_obj { int v; }; struct pr_rec { struct pr_obj *member; }; struct pr_obj *pr_open(struct pr_rec *rec); void pr_close(struct pr_rec *rec); void *malloc(__SIZE_TYPE__ size); void free(void *object); struct pr_rec *subject(void) { struct pr_rec *p; struct pr_obj *r; p = malloc(sizeof(struct pr_rec)); if (!p) { return 0; } r = pr_open(p); if (!r) { free(p); return 0; } free(r); return p; }",
+      "contracts": "clang_gap_published",
+      "entry": "subject",
+      "id": "published-result-released-while-the-member-holds-it",
+      "origin": "card O00-CHUNK-BACKEND-CONSTRUCTORS negative control (rule 126)",
+      "reason": "The returned record still holds the released result in its member (rule 126).",
+      "rule_refs": [
+        "126",
+        "QCore.PublishedResult"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
