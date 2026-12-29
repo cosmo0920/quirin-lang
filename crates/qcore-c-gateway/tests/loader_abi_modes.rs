@@ -34,9 +34,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    LegacyProgramSummary, ModeOutcome, ModeRefusal, ResourceContracts, ResourceFunctionContract,
-    ResourceParameterMode, ResourceReturnMode, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    compared_summary, declared_mode_census, mode_contradiction, mode_refinement, mode_withdrawal,
+    LegacyProgramSummary, MemberBaseKind, ModeOutcome, ModeRefusal, ResourceContracts,
+    ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode, UnrestrictedLegacyResult,
+    analyze_unrestricted_c11, compared_summary, declared_mode_census, mode_contradiction,
+    mode_refinement, mode_withdrawal,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::DerivedExtent;
@@ -938,6 +939,7 @@ fn the_gate_domain_checksum_matches_the_lean_decision() {
             Some(ModeRefusal::ParameterCustodyContradiction) => 1,
             Some(ModeRefusal::ResultCustodyContradiction) => 2,
             Some(ModeRefusal::RefinementContradiction) => 3,
+            Some(ModeRefusal::UnreadBaseNoSummary) => 4,
         }
     };
     let mut parameter_verdicts = Vec::new();
@@ -1938,6 +1940,7 @@ fn the_compared_domain_checksum_matches_the_lean_decision() {
             Some(ModeRefusal::ParameterCustodyContradiction) => 1,
             Some(ModeRefusal::ResultCustodyContradiction) => 2,
             Some(ModeRefusal::RefinementContradiction) => 3,
+            Some(ModeRefusal::UnreadBaseNoSummary) => 4,
         }
     };
     let mut verdicts = Vec::new();
@@ -2100,10 +2103,17 @@ int caller(struct ctrace_id *cid)
 
     let inlines =
         include_str!("../../../providers/quirin-provider-yyjson/contracts/yyjson/inlines.qv");
-    // Card PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION: every grouped
-    // spelling; `(*doc).root` stays unread here (follow-up
-    // DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT).
-    for read in ["doc->root", "(doc)->root", "((doc)->root)", "((doc))->root"] {
+    // Card PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION &
+    // DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT: grouped spellings contradict
+    // via PlainPlaces (RefinementContradiction), and `(*doc).root` (whose body
+    // yields no summary) is withdrawn via UnreadBaseNoSummary.
+    for (read, expected) in [
+        ("doc->root", ModeRefusal::RefinementContradiction),
+        ("(doc)->root", ModeRefusal::RefinementContradiction),
+        ("((doc)->root)", ModeRefusal::RefinementContradiction),
+        ("((doc))->root", ModeRefusal::RefinementContradiction),
+        ("(*doc).root", ModeRefusal::UnreadBaseNoSummary),
+    ] {
         let source = format!(
             "typedef struct yyjson_val {{ int tag; }} yyjson_val;
 typedef struct yyjson_doc {{ yyjson_val *root; }} yyjson_doc;
@@ -2121,11 +2131,185 @@ int caller(const yyjson_doc *doc)
         let (status, reasons) = reader_status("yyjson/inlines.qv", inlines, &source);
         assert_eq!(status, AnalysisStatus::Unknown, "{read}: {reasons:?}");
         assert!(
-            reasons.contains(&withdrawal(
-                "yyjson_doc_get_root",
-                ModeRefusal::RefinementContradiction
-            )),
+            reasons.contains(&withdrawal("yyjson_doc_get_root", expected)),
             "{read}: {reasons:?}"
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// 8. Card DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT
+// ---------------------------------------------------------------------------
+
+/// `QCore.DeclaredBodyUnreadBase.the_unread_base_checksum_is_pinned`: the
+/// finite member-base classification domain in Rust matches Lean's checksum.
+#[test]
+fn the_unread_base_domain_checksum_matches_the_lean_decision() {
+    const LEAN_CHECKSUM: usize = 44;
+    let checksum: usize = MemberBaseKind::ALL
+        .iter()
+        .enumerate()
+        .map(|(idx, kind)| (idx + 1) * if kind.is_unread() { 2 } else { 1 })
+        .sum();
+    assert_eq!(checksum, LEAN_CHECKSUM);
+}
+
+/// Fail-closed negative controls: a declared body that yields no summary and
+/// reads a member through an unread base (directly, or through an undeclared
+/// unsummarised in-unit callee) is withdrawn with `UnreadBaseNoSummary`, so
+/// its caller cannot stay `Safe`.
+#[test]
+fn a_declared_body_reading_through_an_unread_base_is_withdrawn() {
+    let contracts = load(&format!(
+        "{AMBIENT}
+extern fn m_touch(p: ptr<mut, u8>, flag: i32) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_return_none();
+}};
+"
+    ));
+    let header = format!(
+        "{AMBIENT_C}\
+struct box {{ void *item; }};
+struct box *m_pick(struct box *b);
+"
+    );
+
+    // Direct unread member bases in the declared body itself.
+    for (label, body) in [
+        (
+            "deref_dot",
+            "if (flag) { m_free((*((struct box *)p)).item); }",
+        ),
+        (
+            "subscript_dot",
+            "struct box *b = (struct box *)p; if (flag) { m_free(b[0].item); }",
+        ),
+        (
+            "cast_arrow",
+            "if (flag) { m_free(((struct box *)p)->item); }",
+        ),
+        (
+            "call_arrow",
+            "if (flag) { m_free(m_pick((struct box *)p)->item); }",
+        ),
+        (
+            "ternary_arrow",
+            "struct box *b = (struct box *)p; if (flag) { m_free((flag ? b : b)->item); }",
+        ),
+        (
+            "addr_arrow",
+            "struct box local; local.item = p; if (flag) { m_free((&local)->item); }",
+        ),
+        (
+            "arith_arrow",
+            "struct box *b = (struct box *)p; if (flag) { m_free((b + 0)->item); }",
+        ),
+        (
+            "postfix_inc_arrow",
+            "struct box *b = (struct box *)p; if (flag) { m_free(b++->item); }",
+        ),
+    ] {
+        let source = format!(
+            "{header}\
+void m_touch(void *p, int flag);
+void m_touch(void *p, int flag) {{ {body} }}
+void caller(int flag) {{ void *h = m_alloc(8); if (h) {{ m_touch(h, flag); m_free(h); }} }}
+"
+        );
+        let measured = outcomes(&source, &contracts);
+        assert_eq!(
+            measured.get("m_touch"),
+            Some(&ModeOutcome::Contradicted(ModeRefusal::UnreadBaseNoSummary)),
+            "{label}: expected UnreadBaseNoSummary"
+        );
+        let summary = analyse(&source, &contracts);
+        let caller = function(&summary, "caller");
+        assert_eq!(caller.status, AnalysisStatus::Unknown, "{label}");
+        assert!(
+            unsupported(caller).contains(&withdrawal("m_touch", ModeRefusal::UnreadBaseNoSummary)),
+            "{label}: {:?}",
+            unsupported(caller)
+        );
+    }
+
+    // Undeclared unsummarised in-unit callees (1 hop and 2 hops) spelling
+    // grouped or subscripted bases.
+    for (label, helpers) in [
+        (
+            "one_hop_grouped",
+            "static void helper(struct box *b, int flag) { if (flag) { m_free((b)->item); } }
+void m_touch(void *p, int flag) { helper((struct box *)p, flag); }",
+        ),
+        (
+            "two_hop_subscript",
+            "static void leaf(struct box *b, int flag) { if (flag) { m_free(b[0].item); } }
+static void mid(struct box *b, int flag) { leaf(b, flag); }
+void m_touch(void *p, int flag) { mid((struct box *)p, flag); }",
+        ),
+    ] {
+        let source = format!(
+            "{header}\
+void m_touch(void *p, int flag);
+{helpers}
+void caller(int flag) {{ void *h = m_alloc(8); if (h) {{ m_touch(h, flag); m_free(h); }} }}
+"
+        );
+        let measured = outcomes(&source, &contracts);
+        assert_eq!(
+            measured.get("m_touch"),
+            Some(&ModeOutcome::Contradicted(ModeRefusal::UnreadBaseNoSummary)),
+            "{label}: expected UnreadBaseNoSummary"
+        );
+        let summary = analyse(&source, &contracts);
+        let caller = function(&summary, "caller");
+        assert_eq!(caller.status, AnalysisStatus::Unknown, "{label}");
+        assert!(
+            unsupported(caller).contains(&withdrawal("m_touch", ModeRefusal::UnreadBaseNoSummary)),
+            "{label}: {:?}",
+            unsupported(caller)
+        );
+    }
+}
+
+/// Positive controls: a declared `NoSummary` body with no unread member base
+/// (including C99 designated initializers `{ [0].x = 1 }` and `{ .x = 1 }`,
+/// or calling a summarised undeclared helper) stays `ModeOutcome::NoSummary`
+/// and keeps its declaration in force.
+#[test]
+fn a_declared_no_summary_body_without_unread_base_keeps_its_declaration() {
+    let contracts = load(&format!(
+        "{AMBIENT}
+extern fn m_sink(p: ptr<mut, u8>, keep: i32) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_borrowed(keep);
+    ensures normal resource_return_none();
+}};
+"
+    ));
+    let source = format!(
+        "{AMBIENT_C}\
+struct pair {{ int x; int y; }};
+static void ok_helper(int k) {{ (void)k; }}
+void m_sink(void *p, int keep);
+void m_sink(void *p, int keep) {{
+    struct pair arr[2] = {{ [0].x = 1, [1].y = 2 }};
+    struct pair single = {{ .x = 1, .y = 2 }};
+    (void)arr;
+    ok_helper(single.x);
+    if (keep) {{ return; }}
+    m_free(p);
+}}
+void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_sink(h, 0); }} }}
+"
+    );
+    let measured = outcomes(&source, &contracts);
+    assert_eq!(measured.get("m_sink"), Some(&ModeOutcome::NoSummary));
+    let summary = analyse(&source, &contracts);
+    assert_eq!(function(&summary, "caller").status, AnalysisStatus::Safe);
 }

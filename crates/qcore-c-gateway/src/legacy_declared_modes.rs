@@ -163,6 +163,14 @@ pub enum ModeRefusal {
     /// `None`/`Derived`, `Owned`/`Reallocated`/`Removed`), a `Stored`/`Removed`
     /// owner index, a replaced or derived-from parameter, a derived extent.
     RefinementContradiction,
+    /// Card **DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT**: this unit defines the
+    /// declared function, no route derived a validated summary for it, and its
+    /// own body (or a defined, undeclared, unsummarised in-unit callee it
+    /// reaches) reads a member through an unread base (`(*p).f`, `p[0].f`,
+    /// `((T *)p)->f`, `f()->f`, `(c ? a : b)->f`, `(&s)->f`, `(struct s){0}.f`,
+    /// `p++->f`, or an undeclared callee's `(p)->f`). Keeping the declaration
+    /// in force would let an unread contradicting body support a `Safe` caller.
+    UnreadBaseNoSummary,
 }
 
 impl ModeRefusal {
@@ -172,6 +180,7 @@ impl ModeRefusal {
             Self::ParameterCustodyContradiction => "mode-parameter-contradiction",
             Self::ResultCustodyContradiction => "mode-result-contradiction",
             Self::RefinementContradiction => "mode-refinement-contradiction",
+            Self::UnreadBaseNoSummary => "mode-unread-base-no-summary",
         }
     }
 
@@ -182,6 +191,7 @@ impl ModeRefusal {
             Self::ParameterCustodyContradiction => "parameter_custody",
             Self::ResultCustodyContradiction => "result_custody",
             Self::RefinementContradiction => "refinement",
+            Self::UnreadBaseNoSummary => "unread_base",
         }
     }
 
@@ -192,10 +202,11 @@ impl ModeRefusal {
     }
 
     /// Every refusal, in declaration order. The vocabulary is closed.
-    pub const ALL: [Self; 3] = [
+    pub const ALL: [Self; 4] = [
         Self::ParameterCustodyContradiction,
         Self::ResultCustodyContradiction,
         Self::RefinementContradiction,
+        Self::UnreadBaseNoSummary,
     ];
 
     #[must_use]
@@ -213,6 +224,11 @@ impl ModeRefusal {
                 "a declared contract's custody mode differs, inside one custody duty and other \
                  than in nullability, from the validated summary derived from the function's own \
                  body in this translation unit"
+            }
+            Self::UnreadBaseNoSummary => {
+                "a declared function defined in this translation unit yields no validated summary \
+                 and its body (or an unsummarised in-unit callee it reaches) reads a member \
+                 through an unread base"
             }
         }
     }
@@ -760,7 +776,13 @@ impl ModeAgreement {
                 continue;
             }
             let Some(derived) = derivation.inferred(name) else {
-                agreement.no_summary.insert(name.clone());
+                if reaches_unread_member_base(tokens, name, &defined, derivation, contracts) {
+                    agreement
+                        .withdrawn
+                        .insert(name.clone(), ModeRefusal::UnreadBaseNoSummary);
+                } else {
+                    agreement.no_summary.insert(name.clone());
+                }
                 continue;
             };
             let refined = refined_summary(tokens, name, derivation, declared, derived);
@@ -847,6 +869,164 @@ fn own_body_range(tokens: &[Token], function: &str) -> Option<(usize, usize)> {
     let (open, _) = super::find_function_body(tokens, function)?;
     let close = super::matching(tokens, open, "{", "}")?;
     Some((open, close))
+}
+
+/// Classification of the token immediately preceding a `.` or `->` member
+/// selection in a function body (card **DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT**).
+///
+/// Mirrors `QCore.DeclaredBodyUnreadBase.MemberBaseKind`, tied by the pinned
+/// checksum `the_unread_base_checksum_is_pinned`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberBaseKind {
+    /// Plain identifier (`p->f`, `s.f`, `a->b->c`): ordinary base.
+    Ident,
+    /// Closing parenthesis (`(*p).f`, `(p)->f`, `((T *)p)->f`, `f()->f`,
+    /// `(c ? a : b)->f`, `(&s)->f`, `(p + 1)->f`): unread base.
+    CloseParen,
+    /// Closing bracket of an array/pointer subscript (`c[0].f`, `p[i]->f`,
+    /// `f()[0].f`, `a[i][j].f`): unread base.
+    SubscriptClose,
+    /// Closing bracket of a C99 designated initializer (`{ [0].f = 1 }`):
+    /// not a subscript member read.
+    DesignatorClose,
+    /// Closing brace of a compound literal (`(struct s){0}.f`): unread base.
+    CloseBrace,
+    /// Postfix increment/decrement (`p++->f`, `p--->f`): unread base.
+    PostfixIncDec,
+    /// Anything else (e.g. `{ .f = 1 }` designated initializer or start of
+    /// slice): not an unread member base.
+    Other,
+}
+
+impl MemberBaseKind {
+    /// Every base kind, in declaration order matching Lean `allBaseKinds`.
+    pub const ALL: [Self; 7] = [
+        Self::Ident,
+        Self::CloseParen,
+        Self::SubscriptClose,
+        Self::DesignatorClose,
+        Self::CloseBrace,
+        Self::PostfixIncDec,
+        Self::Other,
+    ];
+
+    /// Whether a member selection preceded by this token class reads through
+    /// an unread base. Mirrors `QCore.DeclaredBodyUnreadBase.isUnreadBase`.
+    #[must_use]
+    pub const fn is_unread(self) -> bool {
+        matches!(
+            self,
+            Self::CloseParen | Self::SubscriptClose | Self::CloseBrace | Self::PostfixIncDec
+        )
+    }
+}
+
+/// Classify the token immediately before a member selection at `at` in `body`.
+fn classify_member_base(body: &[Token], at: usize) -> MemberBaseKind {
+    let Some(prev_idx) = at.checked_sub(1) else {
+        return MemberBaseKind::Other;
+    };
+    let prev = body[prev_idx].text.as_str();
+    if super::is_identifier(prev) {
+        return MemberBaseKind::Ident;
+    }
+    match prev {
+        ")" => MemberBaseKind::CloseParen,
+        "]" => {
+            let mut depth = 0usize;
+            let opener = (0..=prev_idx).rev().find(|&k| {
+                match body[k].text.as_str() {
+                    "]" => depth += 1,
+                    "[" => depth -= 1,
+                    _ => {}
+                }
+                depth == 0
+            });
+            let Some(open) = opener else {
+                return MemberBaseKind::SubscriptClose;
+            };
+            let before_open = open.checked_sub(1).map(|k| body[k].text.as_str());
+            if before_open.is_some_and(|t| super::is_identifier(t) || matches!(t, ")" | "]")) {
+                MemberBaseKind::SubscriptClose
+            } else {
+                MemberBaseKind::DesignatorClose
+            }
+        }
+        "}" => MemberBaseKind::CloseBrace,
+        "+" | "-" if prev_idx >= 1 && body[prev_idx - 1].text == prev => {
+            MemberBaseKind::PostfixIncDec
+        }
+        _ => MemberBaseKind::Other,
+    }
+}
+
+/// Whether `body` contains a member selection (`.` or `->`) through an unread
+/// base.
+fn tokens_have_unread_member_base(body: &[Token]) -> bool {
+    for i in 0..body.len() {
+        let is_member = match body[i].text.as_str() {
+            "." => body
+                .get(i + 1)
+                .is_some_and(|t| super::is_identifier(&t.text)),
+            "-" => {
+                body.get(i + 1).is_some_and(|t| t.text == ">")
+                    && body
+                        .get(i + 2)
+                        .is_some_and(|t| super::is_identifier(&t.text))
+            }
+            _ => false,
+        };
+        if is_member && classify_member_base(body, i).is_unread() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether `function`'s own body in `tokens` contains a member selection
+/// through an unread base.
+fn body_has_unread_member_base(tokens: &[Token], function: &str) -> bool {
+    let Some((open, close)) = own_body_range(tokens, function) else {
+        return false;
+    };
+    tokens_have_unread_member_base(&tokens[open + 1..close])
+}
+
+/// Card **DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT**: whether `function` (a
+/// defined declared function in this unit for which no route derived a
+/// validated summary) reads a member through an unread base in its own body,
+/// or reaches a defined, undeclared, unsummarised in-unit callee that does.
+fn reaches_unread_member_base(
+    tokens: &[Token],
+    function: &str,
+    defined: &BTreeSet<&String>,
+    derivation: &CustodyDerivation,
+    contracts: &ResourceContracts,
+) -> bool {
+    let candidates: BTreeSet<String> = defined.iter().map(|s| (*s).clone()).collect();
+    let mut visited = BTreeSet::new();
+    let mut work = vec![function.to_owned()];
+    while let Some(current) = work.pop() {
+        if !visited.insert(current.clone()) {
+            continue;
+        }
+        if body_has_unread_member_base(tokens, &current) {
+            return true;
+        }
+        for callee in super::direct_calls(tokens, &current, &candidates) {
+            if visited.contains(&callee) {
+                continue;
+            }
+            let is_declared = contracts.contract(&callee).is_some()
+                || contracts.relational_contract(&callee).is_some()
+                || contracts.retaining().contains_key(&callee)
+                || contracts.has_guarded_interface(&callee);
+            if !is_declared && derivation.inferred(&callee).is_none() {
+                work.push(callee);
+            }
+        }
+    }
+    false
 }
 
 /// The settled result of the gate: the decision, the stream every consumer

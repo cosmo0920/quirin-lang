@@ -226,6 +226,7 @@ import QCore.Cycle18Composition
 import QCore.DeclarationBody
 import QCore.DeclarationHead
 import QCore.DeclaredAbiAgreement
+import QCore.DeclaredBodyUnreadBase
 import QCore.DeclaredEntryCheck
 import QCore.DeclaredMemberAddress
 import QCore.DeclaredMemberFill
