@@ -44,7 +44,7 @@ import QCore.MutexInvariant
 #print axioms QCore.Concurrency.MutexInvariant.facts_do_not_survive_unlock
 #print axioms QCore.Concurrency.MutexInvariant.no_fact_is_used_after_a_write
 #print axioms QCore.Concurrency.MutexInvariant.a_read_keeps_the_facts
-#print axioms QCore.Concurrency.MutexInvariant.a_written_close_ends_every_fact
+#print axioms QCore.Concurrency.MutexInvariant.a_close_ends_every_overwritten_fact
 #print axioms QCore.Concurrency.MutexInvariant.an_unwritten_close_keeps_the_facts
 
 -- Fixed shape and a single protector
@@ -206,5 +206,10 @@ happens-before conditions on destruction are not among these. -/
 -- changed the region, so it cannot claim the checked witness, and it cannot
 -- leave the critical section without an explicit close.
 #print axioms QCore.Concurrency.MutexInvariant.grow_marks_the_section_it_ran_under
+#print axioms QCore.Concurrency.MutexInvariant.an_admitted_growth_ends_no_fact
 #print axioms QCore.Concurrency.MutexInvariant.a_grown_section_cannot_close_with_the_checked_witness
 #print axioms QCore.Concurrency.MutexInvariant.a_grown_section_cannot_be_released_before_closing
+
+-- §17: one trace over both layers.
+#print axioms QCore.Concurrency.MutexInvariant.runProgram_base
+#print axioms QCore.Concurrency.MutexInvariant.checkProgram_base
