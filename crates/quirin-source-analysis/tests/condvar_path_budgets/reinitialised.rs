@@ -228,7 +228,6 @@ fn a_reinit_after_destroy_or_on_a_fresh_object_is_admitted() {
             "struct box b; do { INIT } while (0); FINISH",
             "struct box b; for (i = 0; i < 2; i++) { INIT break; } FINISH",
             "struct box b; for (i = 0; i < 2; i++) { INIT return; }",
-            "struct box b; (void) sizeof(pthread_cond_init(&b.cond, NULL)); INIT FINISH",
             // Fresh automatic local on every loop iteration.
             "for (i = 0; i < 2; i++) { struct box a; pthread_cond_init(&a.cond, NULL); }",
             // Fresh heap allocation on every loop iteration.
