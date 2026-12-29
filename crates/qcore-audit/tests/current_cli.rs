@@ -2301,6 +2301,7 @@ void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
         "with-absent.json",
         &json!({
             "schema_version": 1,
+            "name": "with-absent",
             "groups": [{"library": "sample", "files": ["src/unit.c", "src/absent.c"]}],
         }),
     );
