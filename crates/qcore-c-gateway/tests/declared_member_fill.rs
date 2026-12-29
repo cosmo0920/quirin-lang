@@ -331,3 +331,145 @@ fn verdict_lock_matches() {
     assert_eq!(session.len(), 102);
     session.verify_or_emit(include_str!("locks/declared_member_fill.verdicts.lock"));
 }
+
+/// Card **DECLARED-MEMBER-FILL-EXTENT**: filling or copying into another member
+/// of a record holding a declared counter or cell must be refused unless the
+/// byte count is proved `<= sizeof(member)`.
+#[test]
+fn fill_extent_past_another_member_is_undecided() {
+    expect_all(
+        &[
+            "x_fill(&t->other, 0, sizeof(*t));",
+            "x_copy(&t->other, o, sizeof(*t));",
+            "x_fill(&t->other, 0, k);",
+            "x_fill(&t->other, 0, 100);",
+            "x_fill(&t->other, 0, sizeof(t->other) + 1);",
+            "x_fill(&t->other + 1, 0, sizeof(int));",
+            "x_fill((char *) &t->other, 0, sizeof(*t));",
+            "x_fill(&h->n, 0, sizeof(*h));",
+            "x_fill(&h->in.other, 0, sizeof(*h));",
+            "x_look(&t->other);",
+        ],
+        "Unknown",
+        COUNTER,
+    );
+    expect_all(
+        &[
+            "x_fill(&p->other, 0, sizeof(*p));",
+            "x_copy(&p->other, q, sizeof(*p));",
+            "x_fill(&p->other, 0, k);",
+            "x_fill(&c->other, 0, sizeof(*c));",
+        ],
+        "Unknown",
+        CELL,
+    );
+    expect_all(
+        &[
+            "x_fill(&t->other, 0, sizeof(t->other));",
+            "x_copy(&t->other, &o->other, sizeof(t->other));",
+            "x_fill(&p->other, 0, sizeof(p->other));",
+            "x_fill(&h->n, 0, sizeof(h->n));",
+            "x_fill(&h->in.other, 0, sizeof(h->in.other));",
+            "x_read(&t->other);",
+        ],
+        "Safe",
+        "",
+    );
+}
+
+/// Card **DECLARED-MEMBER-FILL-EXTENT**: regression test with `memset`,
+/// `memcpy`, and `memmove` declarations (using `__SIZE_TYPE__` for LP64/LLP64
+/// parity across Linux and Windows).
+#[test]
+fn memset_memcpy_memmove_extent_on_other_member() {
+    use std::collections::BTreeMap;
+
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+        check_legacy_safety_certificate,
+    };
+    use qcore_contract::contract_loader::load_resource_contract_sources;
+
+    if !clang_available() {
+        return;
+    }
+
+    // Use `__SIZE_TYPE__` (not `unsigned long`) so `size_t` matches `usize` on both LP64 and LLP64.
+    const DECLS: &str = "\
+typedef __SIZE_TYPE__ size_t; \
+void *memset(void *s, int c, size_t n); \
+void *memcpy(void *d, const void *s, size_t n); \
+void *memmove(void *d, const void *s, size_t n); \
+struct x_task { int users; int other; }; void x_use(struct x_task *t); \
+struct x_chan { int n[2]; int on; int other; }; void x_cells(struct x_chan *c);";
+
+    const MEM_CONTRACTS: &str = "\
+module contract;\n\
+extern fn memset(s: ptr<mut, u8>, c: i32, n: usize) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
+           ensures normal resource_borrowed(c); ensures normal resource_borrowed(n);\n\
+           ensures normal resource_return_alias(s, nonnull); };\n\
+extern fn memcpy(d: ptr<mut, u8>, s: ptr<const, u8>, n: usize) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(d);\n\
+           ensures normal resource_borrowed(s); ensures normal resource_borrowed(n);\n\
+           ensures normal resource_return_alias(d, nonnull); };\n\
+extern fn memmove(d: ptr<mut, u8>, s: ptr<const, u8>, n: usize) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(d);\n\
+           ensures normal resource_borrowed(s); ensures normal resource_borrowed(n);\n\
+           ensures normal resource_return_alias(d, nonnull); };\n\
+extern fn x_use(t: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(t);\n\
+           ensures normal resource_user_added(t, users); ensures normal resource_return_none(); };\n\
+extern fn x_cells(c: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(c);\n\
+           ensures normal resource_return_none();\n\
+           quant cell #f: x_chan.n[0] |-> #fresh(descriptor) when #f.on == 1; };";
+
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "mem_extent.qv".to_owned(),
+        MEM_CONTRACTS.to_owned(),
+    )]))
+    .expect("mem extent contracts load");
+
+    let run = |stmt: &str| {
+        let source = format!(
+            "{DECLS}\nint w(struct x_task *t, struct x_task *o, struct x_chan *p, size_t k) {{ {stmt} return 0; }}"
+        );
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "w",
+            &contracts,
+        )
+        .unwrap_or_else(|e| panic!("fixture rejected by Clang: {e:?}\n{source}"));
+        match &result {
+            UnrestrictedLegacyResult::Safe(cert) => {
+                check_legacy_safety_certificate(cert).expect("Safe certificate rechecks");
+                "Safe"
+            }
+            UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
+            UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
+        }
+    };
+
+    for refused in [
+        "memset(&t->other, 0, sizeof(*t));",
+        "memcpy(&t->other, o, sizeof(*t));",
+        "memmove(&t->other, o, sizeof(*t));",
+        "memset(&t->other, 0, k);",
+        "memset(&p->other, 0, sizeof(*p));",
+    ] {
+        assert_eq!(run(refused), "Unknown", "must refuse: {refused}");
+    }
+
+    for safe in [
+        "memset(&t->other, 0, sizeof(t->other));",
+        "memcpy(&t->other, &o->other, sizeof(t->other));",
+        "memmove(&t->other, &o->other, sizeof(t->other));",
+        "memset(&p->other, 0, sizeof(p->other));",
+    ] {
+        assert_eq!(run(safe), "Safe", "must remain Safe: {safe}");
+    }
+}

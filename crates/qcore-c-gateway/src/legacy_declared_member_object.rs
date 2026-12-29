@@ -106,4 +106,83 @@ impl Objects<'_> {
             _ => self.typed(node),
         }
     }
+
+    /// Whether `place` lies inside an enclosing object whose storage holds a
+    /// declared member (even when `place` itself holds none).
+    fn enclosing_place(&self, place: &Value) -> bool {
+        let parts = children(place);
+        match kind(place) {
+            "ParenExpr" => parts
+                .first()
+                .is_some_and(|inner| self.enclosing_place(inner)),
+            "MemberExpr" => {
+                let Some(base) = parts.first() else {
+                    return false;
+                };
+                if place["isArrow"].as_bool() == Some(true) {
+                    self.pointer(base) || self.subobject_target(base).is_some()
+                } else {
+                    self.place(base) || self.enclosing_place(base)
+                }
+            }
+            "ArraySubscriptExpr" => parts.first().is_some_and(|base| {
+                self.place(base)
+                    || self.enclosing_place(base)
+                    || self.pointer(base)
+                    || self.subobject_target(base).is_some()
+            }),
+            "UnaryOperator" if place["opcode"].as_str() == Some("*") => parts
+                .first()
+                .is_some_and(|base| self.pointer(base) || self.subobject_target(base).is_some()),
+            _ => false,
+        }
+    }
+
+    /// Card **DECLARED-MEMBER-FILL-EXTENT**: if `node` points into a subobject
+    /// of an enclosing object that holds a declared member, returns
+    /// `Some(Some(place))` when `node` points directly to the start of `place`,
+    /// or `Some(None)` when pointer arithmetic, indexing through a non-array
+    /// pointer, or branching prevents bounding a write by `sizeof(place)`.
+    pub(super) fn subobject_target<'v>(&self, node: &'v Value) -> Option<Option<&'v Value>> {
+        let parts = children(node);
+        match kind(node) {
+            "UnaryOperator" if node["opcode"].as_str() == Some("&") => {
+                let place = parts.first()?;
+                if !self.enclosing_place(place) {
+                    return None;
+                }
+                // `&(&t->other)[1]` indexes through a non-array pointer and may
+                // already point past `t->other`.
+                let exact = if kind(place) == "ArraySubscriptExpr" {
+                    children(place).first().is_some_and(|base| {
+                        kind(base) == "ImplicitCastExpr"
+                            && base["castKind"].as_str() == Some("ArrayToPointerDecay")
+                    })
+                } else {
+                    true
+                };
+                Some(exact.then_some(place))
+            }
+            "ImplicitCastExpr" if node["castKind"].as_str() == Some("ArrayToPointerDecay") => {
+                let place = parts.first()?;
+                self.enclosing_place(place).then_some(Some(place))
+            }
+            "ParenExpr" | "CStyleCastExpr" | "ImplicitCastExpr" => {
+                parts.last().and_then(|inner| self.subobject_target(inner))
+            }
+            "BinaryOperator" if matches!(node["opcode"].as_str(), Some("+" | "-")) => parts
+                .iter()
+                .any(|part| self.subobject_target(part).is_some())
+                .then_some(None),
+            "BinaryOperator" if node["opcode"].as_str() == Some(",") => {
+                parts.last().and_then(|last| self.subobject_target(last))
+            }
+            "ConditionalOperator" => parts
+                .iter()
+                .skip(1)
+                .any(|part| self.subobject_target(part).is_some())
+                .then_some(None),
+            _ => None,
+        }
+    }
 }

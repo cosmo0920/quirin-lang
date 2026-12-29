@@ -11,9 +11,9 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//! Card **DECLARED-MEMBER-FILLED-BY-CALLEE** (gateway rules 10e and 38c
-//! amended): a declared callee that may write a declared member through an
-//! actual, without a declaration that says so.
+//! Card **DECLARED-MEMBER-FILLED-BY-CALLEE** and **DECLARED-MEMBER-FILL-EXTENT**
+//! (gateway rules 10e and 38c amended): a declared callee that may write a
+//! declared member through an actual, without a declaration that says so.
 //!
 //! `memset(t, 0, sizeof(*t))` hands the record on as `void *`. Its declaration
 //! says that `t` is borrowed and nothing of the record's counter, so the body
@@ -21,10 +21,14 @@
 //! 10e and 38c only for a callee that can know the record: one whose own
 //! parameter type holds the declared member, and whose declaration states no
 //! store through it. [`fills`] reports every other call that is handed storage
-//! with a declared member in it. It asks
+//! with a declared member in it, and every untyped call handed another member
+//! of such a record whose byte extent cannot be proved `<= sizeof(member)`.
+//! It asks
 //!
-//! * what the actual designates ([`Objects::pointer`]), whatever it was
-//!   converted to;
+//! * what the actual designates ([`Objects::pointer`] or
+//!   [`Objects::subobject_target`]), whatever it was converted to;
+//! * for a subobject of a record holding a declared member, whether the call's
+//!   write extent is proved `<= sizeof(member)` ([`subobject_call_bounded`]);
 //! * what the declaration in force states ([`fill_escapes`]);
 //! * whether the object was born in this body and is still nobody else's
 //!   ([`initialises`]); for a descriptor cell, also that the call is handed
@@ -33,9 +37,7 @@
 //! No callee is known by its name. A callee whose body is here is read there,
 //! and one with no declaration is refused by the rule that misses it.
 //!
-//! **Limits.** The extent of a write is not read: `memset(&t->other, 0,
-//! sizeof(*t))` is seen as a write of `other`. A pointer that was converted
-//! and kept before the call is card
+//! **Limits.** A pointer that was converted and kept before the call is card
 //! DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE.
 
 use qcore_schemas::contract::ResourceReturnMode;
@@ -118,13 +120,31 @@ pub(super) fn fills_with_newborn(
         let Some(callee) = parts.first().and_then(callee_name) else {
             return;
         };
-        let actuals = parts.iter().skip(1).enumerate();
-        for (position, actual) in actuals.filter(|(_, actual)| objects.pointer(actual)) {
+        let all_actuals = &parts[1..];
+        for (position, actual) in all_actuals.iter().enumerate() {
+            let direct = objects.pointer(actual);
+            let subobject = if direct {
+                None
+            } else {
+                objects.subobject_target(actual)
+            };
+            if !direct && subobject.is_none() {
+                continue;
+            }
             let declared = stated(contracts, callee);
             if declared.is_empty()
                 || with_indirect_call_unit(|unit| unit.bodies(callee) > 0).unwrap_or(false)
             {
                 return;
+            }
+            // Card DECLARED-MEMBER-FILL-EXTENT: an actual pointing to another
+            // member of a record that holds a declared member is safe only if
+            // the pointer keeps the member's own type or the write extent is
+            // proved `<= sizeof(member)`.
+            if let Some(target) = subobject
+                && subobject_call_bounded(position, actual, target, all_actuals)
+            {
+                continue;
             }
             let ends = |contract: &ResourceFunctionContract| {
                 matches!(
@@ -132,7 +152,7 @@ pub(super) fn fills_with_newborn(
                     Some(ResourceParameterMode::Released { .. })
                 )
             };
-            let copies = parts.iter().skip(1).any(|other| {
+            let copies = all_actuals.iter().any(|other| {
                 !std::ptr::eq(other, actual)
                     && type_text(&other["type"]).is_none_or(|ty| ty.contains('*'))
             });
@@ -152,7 +172,7 @@ pub(super) fn fills_with_newborn(
                         .written_on_return(callee)
                         .is_some_and(|found| found.iter().any(|at| at.parameter == position)),
                 read_only: points_to_const(actual),
-                typed: objects.typed(actual),
+                typed: direct && objects.typed(actual),
             };
             let line = index.node_line(call).unwrap_or(0);
             if fill_escapes(handed) {
@@ -170,6 +190,179 @@ pub(super) fn fills_with_newborn(
     });
     newborn_fills.retain(|pair| !refused_calls.contains(pair));
     (found, newborn_fills)
+}
+
+/// Whether a call handed a non-declared subobject of a record holding a
+/// declared member is proved not to write past that subobject.
+fn subobject_call_bounded(
+    position: usize,
+    actual: &Value,
+    target: Option<&Value>,
+    all_actuals: &[Value],
+) -> bool {
+    let Some(place) = target else {
+        return false;
+    };
+    if actual_matches_place_type(actual, place) {
+        return true;
+    }
+    if position != 0 {
+        return false;
+    }
+    let size_arg = match all_actuals {
+        [_, _, size] | [_, size] => size,
+        _ => return false,
+    };
+    extent_within_place(size_arg, place)
+}
+
+fn normalize_type_spelling(ty: &str) -> String {
+    ty.split_whitespace()
+        .filter(|word| !matches!(*word, "const" | "volatile" | "restrict" | "__restrict"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn pointee_type(ty: &str) -> Option<&str> {
+    let (pointee, rest) = ty.rsplit_once('*')?;
+    rest.split_whitespace()
+        .all(|word| matches!(word, "const" | "volatile" | "restrict" | "__restrict"))
+        .then_some(pointee.trim())
+}
+
+fn split_array_type(ty: &str) -> Option<(&str, u64)> {
+    let open = ty.rfind('[')?;
+    let close = ty.rfind(']')?;
+    if close <= open {
+        return None;
+    }
+    let len = ty[open + 1..close].trim().parse::<u64>().ok()?;
+    Some((ty[..open].trim(), len))
+}
+
+fn actual_matches_place_type(actual: &Value, place: &Value) -> bool {
+    let Some(actual_ty) = type_text(&actual["type"]) else {
+        return false;
+    };
+    let Some(place_ty) = type_text(&place["type"]) else {
+        return false;
+    };
+    let Some(pointee) = pointee_type(actual_ty) else {
+        return false;
+    };
+    let pointee_norm = normalize_type_spelling(pointee);
+    if pointee_norm.is_empty() || pointee_norm == "void" {
+        return false;
+    }
+    let place_norm = normalize_type_spelling(place_ty);
+    if pointee_norm == place_norm {
+        return true;
+    }
+    split_array_type(&place_norm).is_some_and(|(elem, _)| pointee_norm == elem)
+}
+
+fn unwrap_size_expr(mut node: &Value) -> &Value {
+    while matches!(kind(node), "ParenExpr" | "ImplicitCastExpr") {
+        let Some(inner) = children(node).last() else {
+            break;
+        };
+        node = inner;
+    }
+    node
+}
+
+fn sizeof_operand_type(node: &Value) -> Option<&str> {
+    if kind(node) != "UnaryExprOrTypeTraitExpr" || node["name"].as_str() != Some("sizeof") {
+        return None;
+    }
+    type_text(&node["argType"]).or_else(|| {
+        children(node)
+            .first()
+            .and_then(|child| type_text(&child["type"]))
+    })
+}
+
+/// Portable lower bound on `sizeof(ty)` across supported 64-bit targets
+/// (LP64 Linux and LLP64 Windows). `None` for structs, unions, or unknown types.
+fn min_type_size(ty: &str) -> Option<u64> {
+    if let Some((elem, len)) = split_array_type(ty) {
+        return min_type_size(elem)?.checked_mul(len);
+    }
+    match ty {
+        "char" | "signed char" | "unsigned char" | "_Bool" => Some(1),
+        "short" | "unsigned short" | "short int" | "unsigned short int" => Some(2),
+        "int" | "unsigned int" | "float" | "long" | "unsigned long" | "long int"
+        | "unsigned long int" => Some(4),
+        "long long"
+        | "unsigned long long"
+        | "long long int"
+        | "unsigned long long int"
+        | "double" => Some(8),
+        _ if ty.contains('*') => Some(4),
+        _ => None,
+    }
+}
+
+/// Portable upper bound on `sizeof(ty)` across supported 64-bit targets.
+fn max_type_size(ty: &str) -> Option<u64> {
+    if let Some((elem, len)) = split_array_type(ty) {
+        return max_type_size(elem)?.checked_mul(len);
+    }
+    match ty {
+        "char" | "signed char" | "unsigned char" | "_Bool" => Some(1),
+        "short" | "unsigned short" | "short int" | "unsigned short int" => Some(2),
+        "int" | "unsigned int" | "float" => Some(4),
+        "long"
+        | "unsigned long"
+        | "long int"
+        | "unsigned long int"
+        | "long long"
+        | "unsigned long long"
+        | "long long int"
+        | "unsigned long long int"
+        | "double" => Some(8),
+        _ => None,
+    }
+}
+
+/// Whether `size_arg` is provably `<= sizeof(place)` without underflow.
+fn extent_within_place(size_arg: &Value, place: &Value) -> bool {
+    let Some(place_ty) = type_text(&place["type"]) else {
+        return false;
+    };
+    let place_norm = normalize_type_spelling(place_ty);
+    if place_norm.is_empty() {
+        return false;
+    }
+    let arg = unwrap_size_expr(size_arg);
+    if let Some(sizeof_ty) = sizeof_operand_type(arg) {
+        let sizeof_norm = normalize_type_spelling(sizeof_ty);
+        if !sizeof_norm.is_empty() && sizeof_norm == place_norm {
+            return true;
+        }
+        return max_type_size(&sizeof_norm)
+            .zip(min_type_size(&place_norm))
+            .is_some_and(|(max_s, min_p)| max_s <= min_p);
+    }
+    if kind(arg) == "IntegerLiteral"
+        && let Some(n) = arg["value"].as_str().and_then(|v| v.parse::<u64>().ok())
+    {
+        return n <= 1 || min_type_size(&place_norm).is_some_and(|min_p| n <= min_p);
+    }
+    if kind(arg) == "BinaryOperator"
+        && arg["opcode"].as_str() == Some("-")
+        && let [lhs, rhs] = children(arg)
+        && let Some(sizeof_ty) = sizeof_operand_type(unwrap_size_expr(lhs))
+        && normalize_type_spelling(sizeof_ty) == place_norm
+    {
+        let rhs = unwrap_size_expr(rhs);
+        if kind(rhs) == "IntegerLiteral"
+            && let Some(c) = rhs["value"].as_str().and_then(|v| v.parse::<u64>().ok())
+        {
+            return c <= min_type_size(&place_norm).unwrap_or(1);
+        }
+    }
+    false
 }
 
 fn calls(node: &Value, found: &mut dyn FnMut(&Value)) {
