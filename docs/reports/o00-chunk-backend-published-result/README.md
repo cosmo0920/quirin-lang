@@ -126,4 +126,29 @@ production body of `cio_chunk_open`. No full audit was run.
 
 ## 8. Gate
 
-@GATE@
+The scoped card gate ran once to its end, `scripts/gate_scope.py --base 7745d77e0`, on
+81b5fb8ac. **Its own exit was 1.** Two steps failed; both were repaired or rerun as the table
+says, and the gate as a whole was not run again.
+
+| Step | Gate run on 81b5fb8ac | After |
+|---|---|---|
+| submodules, fmt, clippy, provider fmt, provider clippy | exit 0 | clippy of the gateway again on 685d24bb8, host and `x86_64-pc-windows-msvc`: exit 0 |
+| provider package build and verify | exit 0, 5 packages | built again on 685d24bb8: exit 0 |
+| Lean audits | exit 0, 777 audits | |
+| Python suite | exit 0, 939 tests | |
+| Rust suite | exit 101: 13,185 passed, 1 failed, 28 ignored | see below |
+| provider tests | exit 101: 6 passed, 1 failed | the whole step again on 685d24bb8 with its rebuilt packages: exit 0, 284 passed, 0 failed, 1 ignored |
+| reevaluation probes | exit 0, both | |
+
+- The Rust failure was this card's: `without_the_clause_the_same_callers_are_safe` listed 13
+  callers and the engine gives 14, `returns-the-call` being the missing one. 685d24bb8 corrects
+  the list, and the suite `published_result` then passed, 4 of 4. That commit changes one test
+  list and one word of this report; the other Rust suites were not run again after it.
+- The provider failure came from that same commit, made while the gate still ran: the packages
+  the gate had built no longer matched the source tree, and the check refused them.
+
+An earlier gate attempt was killed at its 16 GB memory cap (exit 137), while the existing module
+`proof/QCore/ExecutionCoverage.lean`, about 12.8 GB in one Lean process, built beside the Rust
+steps. The LLP64 scan found nothing. Lean 4.35.0 and 4.37.1 both build the new modules.
+
+Not run: a full Fluent Bit audit, the full landing gate, and any test on Windows or macOS.

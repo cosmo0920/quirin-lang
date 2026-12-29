@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "O00-CHUNK-BACKEND-CONSTRUCTORS",
   "base": "7745d77e0",
-  "measured_tip": "96372e5ad",
+  "measured_tip": "685d24bb8",
   "increment_paragraph": "**O00-CHUNK-BACKEND-CONSTRUCTORS, second slice** (2026-12-29; base `7745d77e0`; [report](../../reports/o00-chunk-backend-published-result/README.md)). `resource_result_published(P, TAG.FIELD, CLOSER, ...)` (contract specification C04.34, gateway rule 126, `QCore.PublishedResult`) states a result that a parameter's member also holds and that is invalid there after a null result. A direct call applies only where every path of the caller tests the result, releases the object on the null edge without reading the member, and stores the live result into the member; everything else is `Unknown` (`published-result-undecided`). `cio_file_open` states it in place of its three review markers. O00's blocker B04 is closed and R16 stays modeled, because the call at `cio_chunk.c:82` is still refused on the functions stored in `cio_options.log_cb`; R15 and R17 stay not modeled. No Fluent Bit verdict moves in the measured ChunkIO units.",
   "status_edits": [],
   "ledger": [
