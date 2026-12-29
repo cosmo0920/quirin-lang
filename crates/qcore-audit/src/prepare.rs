@@ -82,9 +82,9 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--pipeline] [--parallel-races] [--parallel-provider NAME_OR_DIR ...] [--array-bounds] [--bounds-provider NAME_OR_DIR ...] [--fail-on-severity low|medium|high|critical] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
-       quirin-audit prepare --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
-       quirin-audit prepare pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
+[--build-jobs N] [--link] [--verbose] [--pipeline] [--parallel-races] [--parallel-provider NAME_OR_DIR ...] [--array-bounds] [--bounds-provider NAME_OR_DIR ...] [--value-overflow] [--event-concurrency] [--fail-on-severity low|medium|high|critical] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-windows-core | --fb-windows-core | --fluent-bit-plugin | --fb-plugin | --fb-input-plugin | --fb-output-plugin | --fb-filter-plugin | --fb-other-plugin | --fb-windows-plugin] [-- CURRENT-ARGUMENTS...]]
+       quirin-audit prepare --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow|event-concurrency]... [--output REPORT.json] [--verbose]
+       quirin-audit prepare pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow|event-concurrency]... [--output REPORT.json] [--verbose]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -275,6 +275,8 @@ struct Options {
     fail_on_severity: Option<qcore_c_gateway::parallel_race::UnsafeSeverity>,
     array_bounds: bool,
     bounds_providers: Vec<String>,
+    value_overflow: bool,
+    event_concurrency: bool,
     pipeline: bool,
 }
 
@@ -430,6 +432,32 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             index += 2;
             continue;
         }
+        if flag == "--value-overflow" {
+            if step != Step::All {
+                return Err(format!(
+                    "--value-overflow applies to `prepare --pipeline`\n{USAGE}"
+                ));
+            }
+            if options.value_overflow {
+                return Err("--value-overflow is given twice".into());
+            }
+            options.value_overflow = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--event-concurrency" {
+            if step != Step::All {
+                return Err(format!(
+                    "--event-concurrency applies to `prepare --pipeline`\n{USAGE}"
+                ));
+            }
+            if options.event_concurrency {
+                return Err("--event-concurrency is given twice".into());
+            }
+            options.event_concurrency = true;
+            index += 1;
+            continue;
+        }
         if flag == "--fail-on-severity" {
             if step != Step::All {
                 return Err(format!(
@@ -555,6 +583,16 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
         return Err(
             "--bounds-provider controls the chained audit or pipeline; it needs --run or --pipeline"
                 .into(),
+        );
+    }
+    if options.value_overflow && !options.pipeline {
+        return Err(
+            "--value-overflow configures the prepared pipeline; it needs --pipeline".into(),
+        );
+    }
+    if options.event_concurrency && !options.pipeline {
+        return Err(
+            "--event-concurrency configures the prepared pipeline; it needs --pipeline".into(),
         );
     }
     if let Some(preset) = options.preset
@@ -1832,6 +1870,8 @@ fn build_prepared_pipeline_manifest(
     let parallel_enabled = options.pipeline || options.parallel_races;
     let array_bounds_enabled =
         options.pipeline || options.array_bounds || !options.bounds_providers.is_empty();
+    let value_overflow_enabled = options.pipeline || options.value_overflow;
+    let event_concurrency_enabled = options.pipeline || options.event_concurrency;
 
     crate::pipeline::PipelineManifest {
         schema: crate::pipeline::SCHEMA_V1.to_owned(),
@@ -1867,8 +1907,22 @@ fn build_prepared_pipeline_manifest(
                 show_unknown: true,
                 use_default_providers: true,
             }),
-            value_overflow: None,
-            event_concurrency: None,
+            value_overflow: Some(crate::pipeline::ValueOverflowStageConfig {
+                enabled: value_overflow_enabled,
+                compile_database: None,
+                source_dirs: Vec::new(),
+                providers: options.bounds_providers.clone(),
+                contracts: Vec::new(),
+                show_unknown: true,
+                use_default_providers: true,
+            }),
+            event_concurrency: Some(crate::pipeline::EventConcurrencyStageConfig {
+                enabled: event_concurrency_enabled,
+                compile_database: None,
+                source_dirs: Vec::new(),
+                contracts: Vec::new(),
+                show_unknown: true,
+            }),
         },
     }
 }
@@ -2884,6 +2938,19 @@ exit 1"#;
         let bounds = loaded.stages.array_bounds.unwrap();
         assert!(bounds.enabled);
         assert!(bounds.show_unknown);
+        let overflow = loaded.stages.value_overflow.unwrap();
+        assert!(overflow.enabled);
+        assert!(overflow.show_unknown);
+        let ev_conc = loaded.stages.event_concurrency.unwrap();
+        assert!(ev_conc.enabled);
+        assert!(ev_conc.show_unknown);
         let _ = fs::remove_dir_all(&dir);
+
+        // Standalone `--event-concurrency` without `--pipeline` fails closed.
+        let err = parse(&["--event-concurrency".to_owned()]).unwrap_err();
+        assert!(err.contains("--pipeline"));
+        let (_, opts_ev) =
+            parse(&["--pipeline".to_owned(), "--event-concurrency".to_owned()]).unwrap();
+        assert!(opts_ev.pipeline && opts_ev.event_concurrency);
     }
 }
