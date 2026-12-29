@@ -136,8 +136,9 @@ static void q_release(void **slot, uint64_t identity)
     );
 
     // Card `LOOP-SUMMARY-EMISSION`: each called function once, before any
-    // function that calls it, a forwarded callee's included (card
-    // `LOOP-SUMMARY-PARAMETER-FORWARDING`). A program with no such call moves no byte.
+    // function that calls it, through any acyclic forwarding chain (cards
+    // `LOOP-SUMMARY-PARAMETER-FORWARDING` and `LOOP-SUMMARY-LONGER-CALL-CHAIN`).
+    // A program with no such call moves no byte.
     let mut callees = BTreeMap::new();
     // The callees whose identities are computed (card
     // `LOOP-CALL-TRACE-IDENTITY`). One that acquires outside its loops only
@@ -147,15 +148,7 @@ static void q_release(void **slot, uint64_t identity)
         let CfgTerminator::BoundedCall { call, .. } = block.terminator() else {
             continue;
         };
-        for function in std::iter::once(call.function()).chain(call.function().forwarded()) {
-            if function.name() == cfg.function()
-                || callees
-                    .insert(function.name(), function)
-                    .is_some_and(|other| other != function)
-            {
-                return Err(CEmitError::CollidingFunction(function.name().to_owned()));
-            }
-        }
+        collect_callees(call.function(), cfg.function(), &mut callees)?;
         let function = call.function();
         if function.acquires_in_loop() || !function.sites().is_empty() && call.epochs().start > 0 {
             epochs.insert(function.name());
@@ -183,12 +176,13 @@ static void q_release(void **slot, uint64_t identity)
         .chain(callees.values().filter_map(|function| function.target()))
         .map(c_target_assertions)
         .collect::<BTreeSet<_>>();
-    // A function that is forwarded to calls nothing, so two passes are in order.
-    let (callers, leaves): (Vec<&BoundedFunction>, Vec<_>) = callees
-        .values()
-        .copied()
-        .partition(|function| function.forwarded().next().is_some());
-    for function in leaves.into_iter().chain(callers) {
+    // Emit callees before callers across any acyclic forwarding chain.
+    let mut emitted = BTreeSet::new();
+    let mut order = Vec::with_capacity(callees.len());
+    for function in callees.values().copied() {
+        order_callees_first(function, &mut emitted, &mut order);
+    }
+    for function in order {
         let tag = function
             .error()
             .map(|error| {
@@ -572,6 +566,40 @@ pub fn parse_c_observation(
         _ => return Err(CEmitError::MalformedOutput),
     };
     Ok(ExecutionObservation { outcome, trace })
+}
+
+fn collect_callees<'a>(
+    function: &'a BoundedFunction,
+    entry: &str,
+    callees: &mut BTreeMap<&'a str, &'a BoundedFunction>,
+) -> Result<(), CEmitError> {
+    if function.name() == entry {
+        return Err(CEmitError::CollidingFunction(function.name().to_owned()));
+    }
+    if let Some(other) = callees.insert(function.name(), function) {
+        if other != function {
+            return Err(CEmitError::CollidingFunction(function.name().to_owned()));
+        }
+        return Ok(());
+    }
+    for callee in function.forwarded() {
+        collect_callees(callee, entry, callees)?;
+    }
+    Ok(())
+}
+
+fn order_callees_first<'a>(
+    function: &'a BoundedFunction,
+    visited: &mut BTreeSet<&'a str>,
+    order: &mut Vec<&'a BoundedFunction>,
+) {
+    if !visited.insert(function.name()) {
+        return;
+    }
+    for callee in function.forwarded() {
+        order_callees_first(callee, visited, order);
+    }
+    order.push(function);
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

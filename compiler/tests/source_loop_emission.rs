@@ -1639,6 +1639,137 @@ fn a_forward_that_could_change_the_count_keeps_its_refusal() {
 }
 
 #[test]
+fn a_three_hop_forwarding_chain_runs_natively_and_emits_callee_first() {
+    // Names chosen so alphabetical order is caller-before-callee (`a_outer`
+    // before `m_helper` before `z_middle`): C compilation requires callee-first
+    // emission (`m_helper`, then `z_middle`, then `a_outer`).
+    let three_hop = |outer_ty: &str, mid_ty: &str, inner_ty: &str, argument: &str| {
+        format!(
+            "error Failure {{ Failed; }}\n\n\
+             fn a_outer(k: {outer_ty}) -> unit {{\n\
+                 let a = qcore_acquire(4, true, Failure);\n\
+                 z_middle(k);\n\
+                 drop a;\n\
+                 return;\n\
+             }}\n\n\
+             fn z_middle(m: {mid_ty}) -> unit {{\n\
+                 let b = qcore_acquire(3, true, Failure);\n\
+                 m_helper(m);\n\
+                 drop b;\n\
+                 return;\n\
+             }}\n\n\
+             fn m_helper(n: {inner_ty}) -> unit {{\n\
+                 {CHURN}\
+                 return;\n\
+             }}\n\n\
+             fn main() -> i32 {{\n\
+                 let x = qcore_acquire(1, true, Failure);\n\
+                 a_outer({argument});\n\
+                 drop x;\n\
+                 return 0;\n\
+             }}\n"
+        )
+    };
+    for (outer_ty, mid_ty, inner_ty, argument, count) in [
+        ("u8", "u8", "u8", "0", 0_u64),
+        ("u8", "u8", "u8", "1", 1),
+        ("u8", "u8", "u8", "3", 3),
+        ("u8", "u8", "u8", "255", 255),
+        ("u8", "u16", "i32", "255", 255),
+        ("i8", "i16", "i64", "-5", 0),
+        ("i8", "i16", "i64", "127", 127),
+    ] {
+        let source = three_hop(outer_ty, mid_ty, inner_ty, argument);
+        let module = compile(&source).unwrap_or_else(|error| {
+            panic!("{outer_ty}->{mid_ty}->{inner_ty}({argument}): {error:?}")
+        });
+        let c = module.c_source.as_deref().unwrap();
+        let helper_pos = c
+            .find("static enum qcore_error_tag qcore_fn_m_helper(")
+            .expect("m_helper emitted");
+        let middle_pos = c
+            .find("static enum qcore_error_tag qcore_fn_z_middle(")
+            .expect("z_middle emitted");
+        let outer_pos = c
+            .find("static enum qcore_error_tag qcore_fn_a_outer(")
+            .expect("a_outer emitted");
+        assert!(
+            helper_pos < middle_pos && middle_pos < outer_pos,
+            "functions must be emitted callee-first:\n{c}"
+        );
+        let reference = module.reference_observation.as_ref().unwrap();
+        // 3 fixed acquisitions (x, a, b) plus `count` loop iterations.
+        assert_eq!(acquisitions(&reference.trace), 3 + count);
+        let observed = native(c);
+        assert_eq!(
+            &observed, reference,
+            "{outer_ty}->{mid_ty}->{inner_ty}({argument})"
+        );
+    }
+
+    // A declared-only 3-hop chain in a library, with and without a loop in the
+    // middle function, is also admitted.
+    let longer = format!(
+        "{}\nfn longer(k: u8) -> unit {{\n    forward(k);\n    return;\n}}\n",
+        chain("u8", "u8")
+    );
+    compile(&format!("module library;\n\n{longer}")).unwrap();
+    let looped = CHURN.replace("0..n", "0..m").replace("(2,", "(3,");
+    compile(&format!(
+        "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8) -> unit {{\n{CHURN}    return;\n}}\n\nfn forward(m: u8) -> unit {{\n{looped}    helper(m);\n    return;\n}}\n\nfn longer(k: u8) -> unit {{\n    forward(k);\n    return;\n}}\n"
+    ))
+    .unwrap();
+}
+
+#[test]
+fn recursive_forwarding_chains_are_refused_by_name() {
+    let assert_refused = |source: &str, why: &str| {
+        let (code, message) = refusal(source);
+        assert_eq!(code, "Q500", "{why}: {message}");
+    };
+    let looped = CHURN.replace("0..n", "0..m").replace("(2,", "(3,");
+    // Direct self-recursion (called and declared-only).
+    assert_refused(
+        &program(
+            "n: u8",
+            &format!("{CHURN}    helper(n);\n"),
+            "    helper(1);\n",
+        ),
+        "self-recursive call",
+    );
+    assert_refused(
+        &format!(
+            "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8) -> unit {{\n{CHURN}    helper(n);\n    return;\n}}\n"
+        ),
+        "self-recursive library declaration",
+    );
+    // Mutual 2-function recursion.
+    assert_refused(
+        &two_functions(
+            ("n: u8", &format!("{CHURN}    forward(n);\n")),
+            ("m: u8", &format!("{looped}    helper(m);\n")),
+            "    forward(1);\n",
+        ),
+        "2-function mutual recursion",
+    );
+    // 3-function cycle: outer -> middle -> helper -> outer (called and declared-only).
+    let cycle3 = format!(
+        "error Failure {{ Failed; }}\n\n\
+         fn helper(n: u8) -> unit {{\n{CHURN}    outer(n);\n    return;\n}}\n\n\
+         fn middle(m: u8) -> unit {{\n    helper(m);\n    return;\n}}\n\n\
+         fn outer(k: u8) -> unit {{\n    middle(k);\n    return;\n}}\n"
+    );
+    assert_refused(
+        &format!("module library;\n\n{cycle3}"),
+        "3-function cycle in library",
+    );
+    assert_refused(
+        &format!("{cycle3}\nfn main() -> i32 {{\n    outer(1);\n    return 0;\n}}\n"),
+        "3-function cycle called from main",
+    );
+}
+
+#[test]
 fn what_a_forwarding_call_does_not_admit_keeps_its_refusal() {
     let present = |source: &str, why: &str| {
         let (code, message) = refusal(source);
@@ -1647,25 +1778,8 @@ fn what_a_forwarding_call_does_not_admit_keeps_its_refusal() {
     let calls = "    forward(1);\n";
     let outer = |body: &str| two_functions(("n: u8", CHURN), ("m: u8", body), calls);
     compile(&outer("    helper(m);\n")).unwrap();
-    // A longer chain, called or only declared.
-    let longer = format!(
-        "{}\nfn longer(k: u8) -> unit {{\n    forward(k);\n    return;\n}}\n",
-        chain("u8", "u8")
-    );
-    present(&format!("module library;\n\n{longer}"), "a declared chain");
-    present(
-        &format!("{longer}\nfn main() -> i32 {{\n    longer(1);\n    return 0;\n}}\n"),
-        "a chain of three calls",
-    );
-    // The middle function has a loop of its own, so its name alone is read.
-    let looped = CHURN.replace("0..n", "0..m").replace("(2,", "(3,");
-    present(
-        &format!(
-            "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8) -> unit {{\n{CHURN}    return;\n}}\n\nfn forward(m: u8) -> unit {{\n{looped}    helper(m);\n    return;\n}}\n\nfn longer(k: u8) -> unit {{\n    forward(k);\n    return;\n}}\n"
-        ),
-        "a chain through a function with a loop",
-    );
     // Recursion, of one function and of two.
+    let looped = CHURN.replace("0..n", "0..m").replace("(2,", "(3,");
     present(
         &program(
             "n: u8",

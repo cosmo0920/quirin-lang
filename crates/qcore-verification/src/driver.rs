@@ -2348,6 +2348,7 @@ fn synthesize_function(
         errors,
         target,
         loop_call::Role::Declared,
+        &BTreeSet::new(),
     )
     .map(|(semantics, _)| semantics)
 }
@@ -2355,6 +2356,7 @@ fn synthesize_function(
 /// [`synthesize_function`], also returning where the function's
 /// parameter-bounded loops and forwarding calls sit in its lowering, which the
 /// emitted form of a called function needs (card `LOOP-SUMMARY-EMISSION`).
+#[allow(clippy::too_many_arguments)]
 fn synthesize_function_with_loops(
     parsed: &SourceProgram,
     declaration: &Located<SourceDeclaration>,
@@ -2363,6 +2365,7 @@ fn synthesize_function_with_loops(
     errors: &BTreeSet<String>,
     target: Option<&RecordedTarget>,
     role: loop_call::Role,
+    active_callees: &BTreeSet<String>,
 ) -> Result<(FunctionSemantics, Vec<loop_call::RunTimeStep>), SourceDiagnostic> {
     let annotation = typed_declaration.result_type.as_ref().ok_or_else(|| {
         diagnostic(
@@ -2419,6 +2422,11 @@ fn synthesize_function_with_loops(
         region_operations: Vec::new(),
         region_span: None,
         role,
+        active_callees: {
+            let mut active = active_callees.clone();
+            active.insert(declaration.value.name.clone());
+            active
+        },
         run_time_steps: Vec::new(),
         call_events: 0,
         call_epoch: 0,
@@ -2631,6 +2639,10 @@ struct FunctionLowering<'a> {
     region_span: Option<Span>,
     /// Why this body is being lowered (card `LOOP-SUMMARY-EMISSION`).
     role: loop_call::Role,
+    /// Functions currently being lowered on the active call stack, so recursion
+    /// is refused by name before any callee is lowered (card
+    /// `LOOP-SUMMARY-LONGER-CALL-CHAIN`).
+    active_callees: BTreeSet<String>,
     /// The parameter-bounded loops and forwarding calls lowered so far, in
     /// order.
     run_time_steps: Vec<loop_call::RunTimeStep>,

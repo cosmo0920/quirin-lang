@@ -59,14 +59,15 @@
 //!
 //! # A call that forwards its caller's parameter
 //!
-//! A function may pass its own parameter on to one that calls nothing
-//! ([`BoundedStep::Call`], card `LOOP-SUMMARY-PARAMETER-FORWARDING`), when the
-//! callee's parameter holds every value of the caller's
+//! A function may pass its own parameter on to another through an acyclic
+//! chain of any length ([`BoundedStep::Call`], cards
+//! `LOOP-SUMMARY-PARAMETER-FORWARDING` and `LOOP-SUMMARY-LONGER-CALL-CHAIN`),
+//! when each callee's parameter holds every value of its caller's
 //! ([`forward_admitted`]). The count is then the argument the outer call was
-//! given, and the call means the caller with its callee's steps written in
+//! given, and the chain means the caller with its callees' steps written in
 //! place (`QCore.SourceLoopEmission.forwarded_call_is_inlined`): one epoch
-//! serves both functions, and the events, the identities and the collision gate
-//! are those of the inlined steps. A longer chain is refused.
+//! serves every function in the chain, and the events, the identities and the
+//! collision gate are those of the inlined steps.
 
 use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
@@ -122,7 +123,7 @@ pub enum BoundedStep {
         parameter: usize,
         body: Vec<BoundedEvent>,
     },
-    /// `FUNCTION(ARGUMENT, …);`, where the function calls nothing itself.
+    /// `FUNCTION(ARGUMENT, …);`, in an acyclic forwarding chain.
     Call {
         function: Arc<BoundedFunction>,
         arguments: Vec<ForwardedArgument>,
@@ -172,8 +173,6 @@ pub enum BoundedCallRefusal {
         from: ScalarType,
         to: ScalarType,
     },
-    /// The callee of a forwarding call calls a function itself.
-    ForwardChain(String),
     TooManyEvents,
     /// An acquisition of the call has no identity of its own.
     Identity(IdentityRefusal),
@@ -203,10 +202,6 @@ impl fmt::Display for BoundedCallRefusal {
                 "argument {} forwards a `{from}` parameter, and a `{to}` parameter does not hold \
                  every `{from}`; no argument is converted",
                 position + 1
-            ),
-            Self::ForwardChain(callee) => write!(
-                f,
-                "`{callee}` calls a function itself, and a parameter is forwarded once only"
             ),
             Self::TooManyEvents => write!(
                 f,
@@ -257,9 +252,6 @@ pub fn check_forward(
     arguments: &[ForwardedArgument],
     target: Option<&RecordedTarget>,
 ) -> Result<(), BoundedCallRefusal> {
-    if function.forwarded().next().is_some() {
-        return Err(BoundedCallRefusal::ForwardChain(function.name.clone()));
-    }
     if function.parameters.len() != arguments.len() {
         return Err(BoundedCallRefusal::ArgumentCount {
             expected: function.parameters.len(),

@@ -42,11 +42,12 @@ import QCore.Vectors.SourceLoopEmissionVectors
 #print axioms QCore.SourceLoopEmission.every_count_preserves_custody
 #print axioms QCore.SourceLoopEmission.leaking_body_fails_at_second_iteration
 
--- A count forwarded through a second call (card
--- LOOP-SUMMARY-PARAMETER-FORWARDING): the type rule, the composed count and the
--- composed trace.
+-- A count forwarded through an acyclic chain of calls (cards
+-- LOOP-SUMMARY-PARAMETER-FORWARDING and LOOP-SUMMARY-LONGER-CALL-CHAIN): the
+-- type rule, transitivity, the composed count and the composed trace.
 #print axioms QCore.SourceLoopEmission.forwarded_argument_is_held
 #print axioms QCore.SourceLoopEmission.forward_admitted_iff
+#print axioms QCore.SourceLoopEmission.forward_admitted_trans
 #print axioms QCore.SourceLoopEmission.lossy_forward_refused
 #print axioms QCore.SourceLoopEmission.unrecorded_target_forwards_nothing
 #print axioms QCore.SourceLoopEmission.wrapped_forward_changes_the_count
@@ -54,6 +55,7 @@ import QCore.Vectors.SourceLoopEmissionVectors
 #print axioms QCore.SourceLoopEmission.substitute_eval
 #print axioms QCore.SourceLoopEmission.forwarded_call_is_inlined
 #print axioms QCore.SourceLoopEmission.forwarded_trace
+#print axioms QCore.SourceLoopEmission.nested_forwarded_trace
 #print axioms QCore.SourceLoopEmission.forwarded_call_preserves_custody
 #print axioms QCore.SourceLoopEmission.forwardedCount_eq
 

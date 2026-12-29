@@ -345,6 +345,30 @@ theorem unrecorded_target_forwards_nothing (other : Ty) :
 theorem wrapped_forward_changes_the_count :
     iterations (256 % 256) ≠ iterations 256 := by decide
 
+/-- Forwarding is transitive: a widening chain of any length preserves every
+value of the outermost parameter (card LOOP-SUMMARY-LONGER-CALL-CHAIN). -/
+theorem forward_admitted_trans {target : Option Width} {a b c : Ty}
+    (first : forwardAdmitted target a b = true)
+    (second : forwardAdmitted target b c = true) :
+    forwardAdmitted target a c = true := by
+  have nonBoolA : a ≠ .bool := by
+    intro h
+    subst h
+    simp only [forwardAdmitted, conversionTotal] at first
+    split at first <;> simp at first
+  have nonBoolC : c ≠ .bool := by
+    intro h
+    subst h
+    simp only [forwardAdmitted, conversionTotal] at second
+    split at second <;> simp at second
+  have knownA : (a.range target).isSome := by
+    cases h : a.range target with
+    | some _ => rfl
+    | none => simp [forwardAdmitted, conversionTotal, h] at first
+  rw [forward_admitted_iff nonBoolA nonBoolC knownA]
+  intro argument held
+  exact forwarded_argument_is_held second (forwarded_argument_is_held first held)
+
 /-- The composed count: an argument the outer call admits runs the inner loop
 `iterations argument` times, without overflow in the callee's type, inside the
 summary the callee was admitted with. -/
@@ -390,19 +414,26 @@ def Step.run (arguments : List Int) : Step → List CustodyEvent × Nat
   | .event custody => ([custody], 1)
   | .loop bound body => (body, iterations (bound.eval arguments))
 
-/-- A step of a function that forwards. -/
+/-- A step of a function that may forward through an acyclic chain of any
+length (card LOOP-SUMMARY-LONGER-CALL-CHAIN). -/
 inductive CallerStep where
   | own (step : Step)
-  | call (callee : List Step) (passed : List Bound)
+  | call (callee : List CallerStep) (passed : List Bound)
   deriving Repr
 
-/-- `bounded_call::BoundedFunction::runs`: the callee runs at the values of the
-arguments it is passed. -/
-def callerRuns (arguments : List Int) : List CallerStep → List (List CustodyEvent × Nat)
-  | [] => []
-  | .own step :: rest => step.run arguments :: callerRuns arguments rest
-  | .call callee passed :: rest =>
-    callee.map (Step.run (passed.map (Bound.eval arguments))) ++ callerRuns arguments rest
+mutual
+  /-- `bounded_call::BoundedFunction::runs` for one step, through any acyclic
+  chain of forwarding calls. -/
+  def callerStepRuns (arguments : List Int) : CallerStep → List (List CustodyEvent × Nat)
+    | .own step => [step.run arguments]
+    | .call callee passed => callerRuns (passed.map (Bound.eval arguments)) callee
+
+  /-- `bounded_call::BoundedFunction::runs`: each callee runs at the values of
+  the arguments it is passed, through any acyclic chain of calls. -/
+  def callerRuns (arguments : List Int) : List CallerStep → List (List CustodyEvent × Nat)
+    | [] => []
+    | step :: rest => callerStepRuns arguments step ++ callerRuns arguments rest
+end
 
 /-- The callee's bound in the caller's terms. -/
 def Bound.substitute (passed : List Bound) : Bound → Bound
@@ -413,11 +444,18 @@ def Step.substitute (passed : List Bound) : Step → Step
   | .event custody => .event custody
   | .loop bound body => .loop (bound.substitute passed) body
 
-/-- The caller with each callee's steps written in place of its call. -/
-def inline : List CallerStep → List Step
-  | [] => []
-  | .own step :: rest => step :: inline rest
-  | .call callee passed :: rest => callee.map (Step.substitute passed) ++ inline rest
+mutual
+  /-- One step with every callee's steps recursively written in place. -/
+  def inlineStep : CallerStep → List Step
+    | .own step => [step]
+    | .call callee passed => (inline callee).map (Step.substitute passed)
+
+  /-- The caller with every callee's steps recursively written in place of its
+  call. -/
+  def inline : List CallerStep → List Step
+    | [] => []
+    | step :: rest => inlineStep step ++ inline rest
+end
 
 theorem substitute_eval (arguments : List Int) (passed : List Bound) (bound : Bound) :
     (bound.substitute passed).eval arguments =
@@ -428,24 +466,34 @@ theorem substitute_eval (arguments : List Int) (passed : List Bound) (bound : Bo
     simp only [Bound.substitute, Bound.eval, List.getD_eq_getElem?_getD, List.getElem?_map]
     cases passed[index]? <;> rfl
 
-/-- Two calls run what one function with the callee's steps in place runs, at
-every argument: the events, their order and every count. The reference trace, the
-identities and the gates of `BoundedCall::new` are functions of these runs. -/
-theorem forwarded_call_is_inlined (arguments : List Int) :
-    ∀ steps, callerRuns arguments steps = (inline steps).map (Step.run arguments)
-  | [] => rfl
-  | .own step :: rest => by
-    simp [callerRuns, inline, forwarded_call_is_inlined arguments rest]
-  | .call callee passed :: rest => by
-    rw [callerRuns, inline, List.map_append, List.map_map,
-      forwarded_call_is_inlined arguments rest]
-    congr 1
-    apply List.map_congr_left
-    intro step _
-    cases step with
-    | event event => rfl
-    | loop bound body =>
-      simp only [Step.run, Step.substitute, Function.comp, substitute_eval]
+mutual
+  private theorem forwarded_step_is_inlined (arguments : List Int) :
+      ∀ step : CallerStep,
+        callerStepRuns arguments step = (inlineStep step).map (Step.run arguments)
+    | .own step => rfl
+    | .call callee passed => by
+      rw [callerStepRuns, inlineStep, List.map_map,
+        forwarded_call_is_inlined (passed.map (Bound.eval arguments)) callee]
+      apply List.map_congr_left
+      intro step _
+      cases step with
+      | event event => rfl
+      | loop bound body =>
+        simp only [Step.run, Step.substitute, Function.comp, substitute_eval]
+
+  /-- An acyclic forwarding chain of any length runs what one function with all
+  callees' steps in place runs, at every argument: the events, their order and
+  every count. The reference trace, the identities and the gates of
+  `BoundedCall::new` are functions of these runs. -/
+  theorem forwarded_call_is_inlined (arguments : List Int) :
+      ∀ steps : List CallerStep,
+        callerRuns arguments steps = (inline steps).map (Step.run arguments)
+    | [] => rfl
+    | step :: rest => by
+      rw [callerRuns, inline, List.map_append,
+        forwarded_step_is_inlined arguments step,
+        forwarded_call_is_inlined arguments rest]
+end
 
 /-- The custody events of a call, literals as written. -/
 def runsTrace : List (List CustodyEvent × Nat) → List CustodyEvent
@@ -456,7 +504,7 @@ def runsTrace : List (List CustodyEvent × Nat) → List CustodyEvent
 one loop over its parameter. -/
 def forwardingCaller (before after body : List CustodyEvent) : List CallerStep :=
   before.map (.own ∘ .event) ++
-    .call [.loop (.parameter 0) body] [.parameter 0] :: after.map (.own ∘ .event)
+    .call [.own (.loop (.parameter 0) body)] [.parameter 0] :: after.map (.own ∘ .event)
 
 private theorem own_events_trace (arguments : List Int) (rest : List CallerStep) :
     ∀ events : List CustodyEvent,
@@ -465,8 +513,8 @@ private theorem own_events_trace (arguments : List Int) (rest : List CallerStep)
   | [] => rfl
   | event :: events => by
     have next := own_events_trace arguments rest events
-    simp only [List.map_cons, List.cons_append, Function.comp, callerRuns, Step.run,
-      runsTrace, repeatTrace, List.append_nil, List.nil_append] at next ⊢
+    simp only [List.map_cons, List.cons_append, Function.comp, callerRuns, callerStepRuns,
+      Step.run, runsTrace, repeatTrace, List.append_nil, List.nil_append] at next ⊢
     rw [next]
 
 /-- The composed trace: the caller's events around the callee's body, repeated
@@ -477,7 +525,36 @@ theorem forwarded_trace (before after body : List CustodyEvent) (argument : Int)
   have tail := own_events_trace [argument] [] after
   simp only [List.append_nil, callerRuns, runsTrace] at tail
   rw [forwardingCaller, own_events_trace]
-  simp [callerRuns, Step.run, Bound.eval, runsTrace, tail]
+  simp [callerRuns, callerStepRuns, Step.run, Bound.eval, runsTrace, tail]
+
+/-- A nested caller: `outer` wraps a call to `middle`, which calls `helper`. -/
+def nestedForwardingCaller (outerBefore outerAfter midBefore midAfter body : List CustodyEvent) :
+    List CallerStep :=
+  outerBefore.map (.own ∘ .event) ++
+    .call (forwardingCaller midBefore midAfter body) [.parameter 0] ::
+      outerAfter.map (.own ∘ .event)
+
+private theorem runsTrace_append (left right : List (List CustodyEvent × Nat)) :
+    runsTrace (left ++ right) = runsTrace left ++ runsTrace right := by
+  induction left with
+  | nil => rfl
+  | cons entry rest ih =>
+    cases entry
+    simp [runsTrace, ih, List.append_assoc]
+
+/-- The trace of a three-hop forwarding chain is the outer events, around the
+middle events, around the inner loop repeated for the outer argument. -/
+theorem nested_forwarded_trace
+    (outerBefore outerAfter midBefore midAfter body : List CustodyEvent) (argument : Int) :
+    runsTrace (callerRuns [argument]
+        (nestedForwardingCaller outerBefore outerAfter midBefore midAfter body)) =
+      outerBefore ++
+        ((midBefore ++ (repeatTrace body (iterations argument) ++ midAfter)) ++ outerAfter) := by
+  have tail := own_events_trace [argument] [] outerAfter
+  simp only [List.append_nil, callerRuns, runsTrace] at tail
+  rw [nestedForwardingCaller, own_events_trace, callerRuns, callerStepRuns, runsTrace_append]
+  simp only [List.map_cons, List.map_nil, Bound.eval, List.getD_cons_zero]
+  rw [forwarded_trace, tail]
 
 /-- Custody through both calls: when one iteration leaves what the caller holds,
 the caller ends as it would around no iteration, at every argument. -/
@@ -506,6 +583,7 @@ theorem forwardedCount_eq {source destination : Ty} {argument : Int}
     (held : fits none source argument = true)
     (admitted : forwardAdmitted none source destination = true) :
     forwardedCount source destination argument = iterations argument := by
-  simp [forwardedCount, held, admitted, forwardingCaller, callerRuns, Step.run, Bound.eval]
+  simp [forwardedCount, held, admitted, forwardingCaller, callerRuns, callerStepRuns,
+    Step.run, Bound.eval]
 
 end QCore.SourceLoopEmission

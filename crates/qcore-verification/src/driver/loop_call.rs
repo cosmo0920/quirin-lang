@@ -27,11 +27,13 @@
 //!   constant `let`, which is an `i32` and is passed to an `i32` parameter
 //!   only. Either must be a value the parameter can hold (`Q020`); nothing is
 //!   wrapped, truncated or converted.
-//! * An argument may also be the calling function's own parameter (card
-//!   `LOOP-SUMMARY-PARAMETER-FORWARDING`), when the callee's parameter holds
-//!   every value of it. Such a *forwarding call* reaches a function that calls
-//!   nothing, so a count passes through two calls at most. Any refusal of its
-//!   arguments is the `Q500` a forwarded parameter always had.
+//! * An argument may also be the calling function's own parameter (cards
+//!   `LOOP-SUMMARY-PARAMETER-FORWARDING` and `LOOP-SUMMARY-LONGER-CALL-CHAIN`),
+//!   when the callee's parameter holds every value of it. Acyclic forwarding
+//!   chains of any length are admitted; recursion is refused by name before any
+//!   callee is lowered. A called function that passes a literal only keeps its
+//!   `Q500`. Any refusal of a forwarding call's arguments is the `Q500` a
+//!   forwarded parameter always had.
 //! * The call stands at the top level of a body.
 //!
 //! Every other argument-passing call keeps the `Q500` it had.
@@ -66,11 +68,8 @@ pub(super) enum Role {
     /// The module declares it.
     Declared,
     /// An argument-passing call needs its emitted form. Such a body makes
-    /// forwarding calls only, whose callees are lowered as `Forwarded`.
+    /// forwarding calls only; recursion is refused by name via `active_callees`.
     Callee,
-    /// A forwarding call needs its emitted form. Such a body calls nothing, so
-    /// lowering callees ends here.
-    Forwarded,
 }
 
 /// A step whose emitted form depends on a parameter, as the lowering recorded
@@ -211,8 +210,19 @@ fn has_summary_loop_in_arm(parsed: &SourceProgram, statements: &[Located<Stateme
 }
 
 /// Whether `function` writes a call that passes its own parameter to a function
-/// with a summarized loop. Its lowering decides whether that call is admitted.
+/// that has or forwards to a summarized loop. Its lowering decides whether that
+/// call is admitted.
 fn has_forwarding_call(parsed: &SourceProgram, function: &SourceDeclaration) -> bool {
+    let mut visiting = BTreeSet::new();
+    visiting.insert(function.name.as_str());
+    has_forwarding_call_in(parsed, function, &mut visiting)
+}
+
+fn has_forwarding_call_in<'a>(
+    parsed: &'a SourceProgram,
+    function: &'a SourceDeclaration,
+    visiting: &mut BTreeSet<&'a str>,
+) -> bool {
     function.body.as_ref().is_some_and(|body| {
         body.statements.iter().any(|statement| {
             statement_tokens(parsed, statement.span)
@@ -222,8 +232,17 @@ fn has_forwarding_call(parsed: &SourceProgram, function: &SourceDeclaration) -> 
                     arguments.iter().any(|argument| {
                         matches!(argument, Argument::Constant(name)
                             if function.parameters.iter().any(|own| own.name.value == *name))
-                    }) && function_with_parameters(parsed, &callee)
-                        .is_some_and(|callee| has_summary_loop(parsed, callee))
+                    }) && function_with_parameters(parsed, &callee).is_some_and(|callee| {
+                        if has_summary_loop(parsed, callee) {
+                            return true;
+                        }
+                        if !visiting.insert(callee.name.as_str()) {
+                            return false;
+                        }
+                        let found = has_forwarding_call_in(parsed, callee, visiting);
+                        visiting.remove(callee.name.as_str());
+                        found
+                    })
                 })
         })
     })
@@ -237,7 +256,7 @@ impl FunctionLowering<'_> {
         tokens: &[Token],
         position: ArmPosition,
     ) -> Option<LoopCall> {
-        if position.conditional() || self.role == Role::Forwarded {
+        if position.conditional() {
             return None;
         }
         let (callee, mut arguments) = read_arguments(tokens)?;
@@ -272,8 +291,8 @@ impl FunctionLowering<'_> {
             return None;
         }
         let function = function_with_parameters(self.parsed, &callee)?;
-        let runs = has_summary_loop(self.parsed, function)
-            || !forwards && has_forwarding_call(self.parsed, function);
+        let runs =
+            has_summary_loop(self.parsed, function) || has_forwarding_call(self.parsed, function);
         (!shadowed && runs).then_some(LoopCall {
             callee,
             arguments,
@@ -318,6 +337,13 @@ impl FunctionLowering<'_> {
         output: &mut SequenceLowering,
     ) -> Result<(), SourceDiagnostic> {
         let name = &call.callee;
+        if self.active_callees.contains(name) {
+            return Err(unemittable(
+                span,
+                name,
+                "the forwarding call chain is recursive",
+            ));
+        }
         let declaration = self
             .parsed
             .declarations
@@ -340,11 +366,8 @@ impl FunctionLowering<'_> {
             self.typed,
             self.errors,
             self.target,
-            if call.forwards {
-                Role::Forwarded
-            } else {
-                Role::Callee
-            },
+            Role::Callee,
+            &self.active_callees,
         )?;
         let function = bounded_function(
             span,

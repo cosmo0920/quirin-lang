@@ -328,15 +328,72 @@ fn a_forwarded_call_runs_as_its_inlined_steps() {
 }
 
 #[test]
+fn a_three_hop_forwarding_chain_runs_as_its_inlined_steps() {
+    let helper = churn(ScalarType::I32);
+    let middle = Arc::new(
+        BoundedFunction::new(
+            "z_middle",
+            vec![ScalarType::U16],
+            Some("Failure".to_owned()),
+            vec![
+                Event(Acquire(3)),
+                pass(&helper, vec![Parameter(0)]),
+                Event(Release(3)),
+            ],
+            None,
+        )
+        .unwrap(),
+    );
+    let outer = Arc::new(
+        BoundedFunction::new(
+            "a_outer",
+            vec![ScalarType::U8],
+            Some("Failure".to_owned()),
+            vec![
+                Event(Acquire(4)),
+                pass(&middle, vec![Parameter(0)]),
+                Event(Release(4)),
+            ],
+            None,
+        )
+        .unwrap(),
+    );
+    let inlined = Arc::new(
+        BoundedFunction::new(
+            "a_outer",
+            vec![ScalarType::U8],
+            Some("Failure".to_owned()),
+            vec![
+                Event(Acquire(4)),
+                Event(Acquire(3)),
+                Loop {
+                    parameter: 0,
+                    body: vec![Acquire(2), Release(2)],
+                },
+                Event(Release(3)),
+                Event(Release(4)),
+            ],
+            None,
+        )
+        .unwrap(),
+    );
+    assert_eq!(outer.sites(), inlined.sites());
+    for argument in [0, 1, 3, 255] {
+        for epoch in [0, 5] {
+            let composed = BoundedCall::new(outer.clone(), vec![argument], epoch).unwrap();
+            let flat = BoundedCall::new(inlined.clone(), vec![argument], epoch).unwrap();
+            assert_eq!(composed.trace(), flat.trace(), "{argument} {epoch}");
+            assert_eq!(composed.event_count(), flat.event_count());
+            assert_eq!(composed.epochs(), flat.epochs());
+        }
+    }
+}
+
+#[test]
 fn a_forwarding_function_that_could_not_run_is_not_built() {
     let ty = ScalarType::U8;
     let helper = churn(ty);
     let refused = |steps| forwarding(vec![ty], steps).unwrap_err();
-    let once = Arc::new(forwarding(vec![ty], vec![pass(&helper, vec![Parameter(0)])]).unwrap());
-    assert_eq!(
-        refused(vec![pass(&once, vec![Parameter(0)])]),
-        BoundedCallRefusal::ForwardChain("forward".to_owned())
-    );
     assert_eq!(
         refused(vec![pass(&helper, vec![Parameter(1)])]),
         BoundedCallRefusal::UnknownParameter(1)
