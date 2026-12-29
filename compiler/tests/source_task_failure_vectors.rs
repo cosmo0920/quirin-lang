@@ -22,6 +22,11 @@
 //! ledger steps the checker takes on every path of every function, decided in
 //! `QCore.Vectors.TaskLedgerPathsVectors`.
 //!
+//! `source_task_leases.vectors.json` has the programs with range write leases,
+//! decided in `QCore.Vectors.SourceTaskLeasesVectors`. Such a run has no trace
+//! (constraint 15n), so its rows compare the reference run's own events and the
+//! position at which `reference_trace` refuses them.
+//!
 //! What this does **not** establish: that the Rust route computes `lower` on
 //! programs or scripts outside these rows (a sample, not a proof), or anything
 //! about the emitted C. The renderer is part of the comparison.
@@ -35,10 +40,12 @@ use qcore_core::scoped_tasks::{
     Custodian, LedgerStep, ResourceState, ScopedTaskLedger, TaskOutcome,
 };
 use qcore_core::task_execution::{
-    TaskExecutionScript, execute_task_module_with_worker_allocations, task_ledger_paths,
+    TaskEvent, TaskExecutionObservation, TaskExecutionScript,
+    execute_task_module_with_worker_allocations, task_ledger_paths,
 };
 use qcore_core::task_trace_relation::{
-    AdmittedCausalOrder, ObservedEvent, ObservedOutcome, TraceDeriveError, reference_trace,
+    AdmittedCausalOrder, ObservedEvent, ObservedOutcome, ReferenceTraceError, TraceDeriveError,
+    reference_trace,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -88,7 +95,68 @@ fn worker_end(finish: &str, borrows: bool) -> &'static str {
     }
 }
 
+/// A worker with a `lend<Buffer>` parameter: its byte accesses, then its reply.
+fn render_lease_holder(index: usize, worker: CtorValue<'_>, id: &str) -> String {
+    let replies = match worker.ctor {
+        "writer" => vec![worker.arg_str(1, id)],
+        "writerAttempt" => vec![worker.arg_str(2, id), worker.arg_str(3, id)],
+        other => panic!("{id}: unknown worker {other}"),
+    };
+    let reply = |reply: &str| match reply {
+        "done" => "return;",
+        "value" => "let last = qcore_buffer_read(part, 0); return last;",
+        "raise" => "raise WorkerError::Failed;",
+        other => panic!("{id}: unknown reply {other}"),
+    };
+    let result = if replies.contains(&"value") {
+        "i32"
+    } else {
+        "unit"
+    };
+    let effects = match (replies.len() == 2, replies.contains(&"raise")) {
+        (false, false) => "",
+        (true, false) => " effects { alloc }",
+        (false, true) => " effects { throws<WorkerError> }",
+        (true, true) => " effects { alloc, throws<WorkerError> }",
+    };
+    let mut text = format!("fn w{index}(part: lend<Buffer>) -> {result}{effects} {{ ");
+    for (at, op) in elements(worker.arg_ctor(0, id), id).into_iter().enumerate() {
+        let byte = op.arg_int(0, id);
+        match op.ctor {
+            "read" => write!(text, "let v{at} = qcore_buffer_read(part, {byte}); "),
+            "write" => write!(
+                text,
+                "let v{at} = qcore_buffer_write(part, {byte}, {}); ",
+                op.arg_int(1, id)
+            ),
+            other => panic!("{id}: unknown access {other}"),
+        }
+        .unwrap();
+    }
+    if replies.len() == 2 {
+        writeln!(
+            text,
+            "match qcore_buffer_new({}) {{ Result::Ok {{ value: scratch }} => {{ drop scratch; {} \
+             }} Result::Err {{ error: refused }} => {{ {} }} }} }}",
+            worker.arg_int(1, id),
+            reply(replies[0]),
+            reply(replies[1])
+        )
+    } else {
+        writeln!(text, "{} }}", reply(replies[0]))
+    }
+    .unwrap();
+    text
+}
+
 fn render_worker(index: usize, worker: CtorValue<'_>, id: &str) -> String {
+    // `QCore.SourceTaskLeases` wraps the earlier workers.
+    if worker.ctor == "plain" {
+        return render_worker(index, worker.arg_ctor(0, id), id);
+    }
+    if worker.ctor.starts_with("writer") {
+        return render_lease_holder(index, worker, id);
+    }
     let (attempts, borrows) = match worker.ctor {
         "leaf" => (false, false),
         "attempt" => (true, false),
@@ -182,6 +250,11 @@ fn render_code(text: &mut String, code: CtorValue<'_>, spelling: Spelling, id: &
             writeln!(text, "let n{} = qcore_buffer_read(n{});", arg(0), arg(1)).unwrap();
             return render_code(text, code.arg_ctor(2, id), spelling, id);
         }
+        "readByte" => {
+            let (name, buffer, index) = (arg(0), arg(1), arg(2));
+            writeln!(text, "let n{name} = qcore_buffer_read(n{buffer}, {index});").unwrap();
+            return render_code(text, code.arg_ctor(3, id), spelling, id);
+        }
         "take" => {
             writeln!(text, "let n{} = qcore_error_payload(n{});", arg(0), arg(1)).unwrap();
             return render_code(text, code.arg_ctor(2, id), spelling, id);
@@ -231,6 +304,19 @@ fn render_code(text: &mut String, code: CtorValue<'_>, spelling: Spelling, id: &
             arg(4),
             5,
             6,
+        ),
+        "lease" => (
+            format!(
+                "spawn s w{}(lend n{} {}..{})",
+                arg(1),
+                arg(2),
+                arg(3),
+                arg(4)
+            ),
+            arg(0),
+            arg(5),
+            6,
+            7,
         ),
         "collect" => (format!("join move n{}", arg(1)), arg(0), arg(2), 3, 4),
         other => panic!("{id}: unknown statement {other}"),
@@ -395,8 +481,15 @@ fn expected_decision(row: &VectorRow) -> Decision {
     }
 }
 
-/// The compiled route's decision. A trace's class is checked on the way.
-fn compiled_decision(row: &VectorRow, source: &str) -> Decision {
+/// The compiled route's answer, before any crossing into the trace alphabet.
+enum Ran {
+    /// The refusal codes, and the messages beside them.
+    Refused(BTreeSet<String>, String),
+    Unused,
+    Observed(TaskExecutionObservation),
+}
+
+fn compiled_run(row: &VectorRow, source: &str) -> Ran {
     let id = row.id.as_str();
     let module = match compile_files(
         &[SourceFile::new("fragment.qr", source)],
@@ -404,7 +497,14 @@ fn compiled_decision(row: &VectorRow, source: &str) -> Decision {
     ) {
         Ok(module) => module,
         Err(errors) => {
-            return Decision::Refused(errors.iter().map(|error| error.code.to_string()).collect());
+            return Ran::Refused(
+                errors.iter().map(|error| error.code.to_string()).collect(),
+                errors
+                    .iter()
+                    .map(|error| error.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
         }
     };
     let checked = module
@@ -412,14 +512,24 @@ fn compiled_decision(row: &VectorRow, source: &str) -> Decision {
         .as_scoped_tasks()
         .unwrap_or_else(|| panic!("{id}: not the scoped-task route"));
     let (script, refused) = script(row);
-    let run = match execute_task_module_with_worker_allocations(checked, &script, &refused) {
-        Ok(run) => run,
+    match execute_task_module_with_worker_allocations(checked, &script, &refused) {
+        Ok(run) => Ran::Observed(run),
         // The one refusal a script may meet. Any other means that an accepted
         // program had no run, which `accepted_program_runs` excludes in Lean.
         Err(error) => {
             assert!(error.to_string().contains("unused"), "{id}: {error}");
-            return Decision::Unused;
+            Ran::Unused
         }
+    }
+}
+
+/// The compiled route's decision. A trace's class is checked on the way.
+fn compiled_decision(row: &VectorRow, source: &str) -> Decision {
+    let id = row.id.as_str();
+    let run = match compiled_run(row, source) {
+        Ran::Refused(codes, _) => return Decision::Refused(codes),
+        Ran::Unused => return Decision::Unused,
+        Ran::Observed(run) => run,
     };
     let trace = reference_trace(&run).unwrap_or_else(|error| panic!("{id}: {error:?}"));
     // `QCore.SourceTaskFailures.scripted_trace_class`.
@@ -587,6 +697,240 @@ fn compiled_writes_and_read_loans_match_the_lean_lowering() {
         .into(),
     };
     assert_eq!(measure(&file), expected);
+}
+
+/// What one lease row says of the reference run: its events, and where
+/// `reference_trace` stops.
+#[derive(Debug, PartialEq)]
+struct Observation {
+    events: Vec<TaskEvent>,
+    stopped: Option<usize>,
+}
+
+/// A payload is the bits of its `i32` in the model.
+fn payload(bits: i128) -> i32 {
+    u32::try_from(bits)
+        .expect("the bits of an i32")
+        .cast_signed()
+}
+
+fn expected_observed(event: CtorValue<'_>, id: &str) -> TaskEvent {
+    let nat = |index| natural(event.arg_int(index, id));
+    let value = |index| payload(event.arg_int(index, id));
+    let byte = |index| u8::try_from(event.arg_int(index, id)).expect("a byte");
+    let (task, buffer) = (nat(0), || nat(1));
+    match event.ctor {
+        "bufferAllocated" => TaskEvent::BufferAllocated {
+            task,
+            buffer: buffer(),
+            initial: value(2),
+        },
+        "bufferAllocationFailed" => TaskEvent::BufferAllocationFailed { task },
+        "bufferRead" => TaskEvent::BufferRead {
+            task,
+            buffer: buffer(),
+            value: value(2),
+        },
+        "bufferWritten" => TaskEvent::BufferWritten {
+            task,
+            buffer: buffer(),
+            value: value(2),
+        },
+        "bufferDropped" => TaskEvent::BufferDropped {
+            task,
+            buffer: buffer(),
+        },
+        "spawn" => TaskEvent::Spawn {
+            task,
+            worker: event.arg_int(1, id).try_into().expect("a function"),
+        },
+        "bufferLoaned" => TaskEvent::BufferLoaned {
+            borrower: task,
+            buffer: buffer(),
+        },
+        "bufferReturned" => TaskEvent::BufferReturned {
+            borrower: task,
+            buffer: buffer(),
+        },
+        "bufferLeased" => TaskEvent::BufferLeased {
+            borrower: task,
+            buffer: buffer(),
+            low: nat(2),
+            high: nat(3),
+        },
+        "bufferLeaseReturned" => TaskEvent::BufferLeaseReturned {
+            borrower: task,
+            buffer: buffer(),
+        },
+        "bufferByteWritten" => TaskEvent::BufferByteWritten {
+            task,
+            buffer: buffer(),
+            index: nat(2),
+            byte: byte(3),
+        },
+        "bufferByteRead" => TaskEvent::BufferByteRead {
+            task,
+            buffer: buffer(),
+            index: nat(2),
+            byte: byte(3),
+        },
+        "createFailed" => TaskEvent::CreateFailed {
+            worker: event.arg_int(0, id).try_into().expect("a function"),
+        },
+        "join" => TaskEvent::Join { task },
+        "result" => {
+            let run_outcome = event.arg_ctor(1, id);
+            assert_eq!(run_outcome.ctor, "encodable", "{id}");
+            let outcome = run_outcome.arg_ctor(0, id);
+            let number = |index| outcome.arg_int(index, id);
+            TaskEvent::Result {
+                task,
+                outcome: match outcome.ctor {
+                    "unit" => TaskOutcome::Unit,
+                    "i32" => TaskOutcome::I32(payload(number(0))),
+                    "buffer" => TaskOutcome::OwnedBuffer(natural(number(0))),
+                    "error" => TaskOutcome::Error(tag(number(0)).to_owned()),
+                    "errorWithBuffer" => TaskOutcome::ErrorWithBuffer {
+                        tag: tag(number(0)).to_owned(),
+                        buffer: natural(number(1)),
+                    },
+                    other => panic!("{id}: unknown outcome {other}"),
+                },
+            }
+        }
+        other => panic!("{id}: unknown observation event {other}"),
+    }
+}
+
+/// The lease rules that refuse a program, by the words of the refusal, so that
+/// the loss of one is seen even where another still refuses the same row.
+const LEASE_RULES: [(&str, &str); 7] = [
+    ("empty range", "must cover at least one byte"),
+    ("past the payload", "must stay inside the payload's 4 bytes"),
+    ("overlap", "OverlappingLeases"),
+    ("third writer", "TooManyWriters"),
+    ("used while leased", "LeaseOutstanding"),
+    ("footprint", "does not fit the leased range"),
+    (
+        "loan beside a lease",
+        "does not mix outstanding read loans and write",
+    ),
+];
+
+/// Card TASK-TRACE-LOANS-WRITES, range write leases: acceptance, every event of
+/// the scripted run, and the refusal of the crossing, against
+/// `QCore.SourceTaskLeases.lowerCase`.
+#[test]
+fn compiled_lease_runs_match_the_lean_lowering() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_task_leases.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceTaskLeases");
+    let mut counts = BTreeMap::<&str, usize>::new();
+    let mut rules = BTreeMap::<&str, usize>::new();
+    let mut codes = BTreeSet::new();
+    let mut mismatches = Vec::new();
+    let mut rows = 0;
+    for row in file.tables.iter().flat_map(|table| &table.vectors) {
+        rows += 1;
+        let id = row.id.as_str();
+        let expected = row.expected_ctor();
+        let expected_run = matches!(expected.ctor, "stopped" | "encoded").then(|| Observation {
+            events: elements(expected.arg_ctor(0, id), id)
+                .into_iter()
+                .map(|event| expected_observed(event, id))
+                .collect(),
+            stopped: (expected.ctor == "stopped")
+                .then(|| expected.arg_int(1, id).try_into().expect("a position")),
+        });
+        let source = render(row, Spelling::Match);
+        let short = render(row, Spelling::Propagate);
+        let spellings = if short == source {
+            vec![source]
+        } else {
+            *counts.entry("propagated").or_default() += 1;
+            vec![source, short]
+        };
+        for (spelling, source) in spellings.iter().enumerate() {
+            let (kind, run) = match compiled_run(row, source) {
+                Ran::Refused(found, messages) => {
+                    if spelling == 0 {
+                        codes.extend(found);
+                        for (rule, words) in LEASE_RULES {
+                            if messages.contains(words) {
+                                *rules.entry(rule).or_default() += 1;
+                            }
+                        }
+                    }
+                    ("refused", None)
+                }
+                Ran::Unused => ("unused", None),
+                Ran::Observed(run) => {
+                    // The crossing refuses by name, and `derive` passes that on.
+                    let stopped = match reference_trace(&run) {
+                        Ok(trace) => {
+                            assert_eq!(trace.len(), run.events.len(), "{id}");
+                            None
+                        }
+                        Err(error) => {
+                            assert_eq!(
+                                AdmittedCausalOrder::derive(&run),
+                                Err(TraceDeriveError::Unsupported(error.clone())),
+                                "{id}"
+                            );
+                            let ReferenceTraceError::UnsupportedObservedEvent { index } = error
+                            else {
+                                panic!("{id}: {error:?}");
+                            };
+                            Some(index)
+                        }
+                    };
+                    let kind = if stopped.is_some() {
+                        "stopped"
+                    } else {
+                        "encoded"
+                    };
+                    let events = run.events;
+                    (kind, Some(Observation { events, stopped }))
+                }
+            };
+            if kind != expected.ctor || run != expected_run {
+                mismatches.push(format!("{id}: {kind} {run:?}\n{source}"));
+                break;
+            }
+            if spelling == 0 {
+                *counts.entry(kind).or_default() += 1;
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} of {rows} rows differ from the Lean lowering; first:\n{}",
+        mismatches.len(),
+        mismatches[0]
+    );
+    let expected_counts = [
+        ("encoded", 47),
+        ("propagated", 446),
+        ("refused", 212),
+        ("stopped", 223),
+        ("unused", 30),
+    ];
+    assert_eq!(counts, expected_counts.into());
+    let expected_rules = [
+        ("empty range", 11),
+        ("footprint", 14),
+        ("loan beside a lease", 5),
+        ("overlap", 44),
+        ("past the payload", 7),
+        ("third writer", 1),
+        ("used while leased", 13),
+    ];
+    assert_eq!(rules, expected_rules.into());
+    assert_eq!(
+        codes,
+        ["Q013", "Q020", "Q500", "Q600"].map(str::to_owned).into()
+    );
 }
 
 /// One path of one function: the ledger calls it makes, what each join collects,

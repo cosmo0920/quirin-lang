@@ -14,8 +14,10 @@
 
 import QCore.SourceTaskFailures
 import QCore.SourceTaskSharing
+import QCore.SourceTaskLeases
 import QCore.Vectors.SourceTaskFailuresVectors
 import QCore.Vectors.SourceTaskSharingVectors
+import QCore.Vectors.SourceTaskLeasesVectors
 
 -- Card TASK-TRACE-FAILURE-SCRIPTS: a theorem over every program of a scoped-task
 -- source fragment and every script of refused allocations and creations. It is
@@ -134,3 +136,88 @@ import QCore.Vectors.SourceTaskSharingVectors
 #print axioms QCore.Vectors.SourceTaskSharingVectors.defective_2_vectors_count
 #print axioms QCore.Vectors.SourceTaskSharingVectors.named_vectors_hold
 #print axioms QCore.Vectors.SourceTaskSharingVectors.named_vectors_count
+
+-- Card TASK-TRACE-LOANS-WRITES, range write leases: what a disciplined observation
+-- is, for arbitrary observations, over the ranges of the one Lean ledger.
+#print axioms QCore.TaskLeaseDiscipline.after_append
+#print axioms QCore.TaskLeaseDiscipline.admitsAll_append
+#print axioms QCore.TaskLeaseDiscipline.admitted_at
+#print axioms QCore.TaskLeaseDiscipline.stays_out
+#print axioms QCore.TaskLeaseDiscipline.was_opened
+#print axioms QCore.TaskLeaseDiscipline.joined_after
+#print axioms QCore.TaskLeaseDiscipline.leases_out_together_are_disjoint
+#print axioms QCore.TaskLeaseDiscipline.no_whole_access_under_a_lease
+#print axioms QCore.TaskLeaseDiscipline.a_leased_byte_has_one_user
+#print axioms QCore.TaskLeaseDiscipline.a_byte_access_is_inside_its_lease
+#print axioms QCore.TaskLeaseDiscipline.a_lease_is_returned_after_the_join
+#print axioms QCore.TaskLeaseDiscipline.refused_at_a_lease_or_an_owner_byte
+#print axioms QCore.TaskLeaseDiscipline.refused_at_the_first_lease
+#print axioms QCore.TaskLeaseDiscipline.leasable_is_the_ledgers_rule
+#print axioms QCore.TaskLeaseDiscipline.defective_runs_are_not_disciplined
+
+-- Every run of an accepted lease program is disciplined, and `referenceTrace`
+-- refuses it at its first lease; a program without leases keeps its trace.
+#print axioms QCore.SourceTaskLeases.byte_written
+#print axioms QCore.SourceTaskLeases.written_payload_is_an_i32
+#print axioms QCore.SourceTaskLeases.initial_invariant
+#print axioms QCore.SourceTaskLeases.run_is_kept
+#print axioms QCore.SourceTaskLeases.accepted_code_runs
+#print axioms QCore.SourceTaskLeases.accepted_program_runs
+#print axioms QCore.SourceTaskLeases.refusal_ignores_the_script
+#print axioms QCore.SourceTaskLeases.scripted_observation_is_disciplined
+#print axioms QCore.SourceTaskLeases.lease_run_is_refused_at_its_first_lease
+#print axioms QCore.SourceTaskLeases.refusal_is_a_lease_or_an_owner_byte
+#print axioms QCore.SourceTaskLeases.lease_free_acceptance
+#print axioms QCore.SourceTaskLeases.lease_free_run
+#print axioms QCore.SourceTaskLeases.lease_free_lowering_is_the_earlier_one
+#print axioms QCore.SourceTaskLeases.lease_free_trace_is_encoded
+#print axioms QCore.SourceTaskLeases.halves_program_runs
+#print axioms QCore.SourceTaskLeases.refused_creations_open_no_lease
+#print axioms QCore.SourceTaskLeases.an_owner_byte_is_refused_before_the_lease
+#print axioms QCore.SourceTaskLeases.defective_leases_are_refused
+
+-- Their decision vectors, shared with the compiled route.
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_3_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.ranges_3_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.footprints_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.footprints_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.footprints_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.footprints_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.writers_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.writers_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.writers_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.writers_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.writers_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.writers_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.under_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.under_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.under_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.under_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_3_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_3_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_4_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_4_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_5_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.random_5_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_3_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.defective_3_vectors_count
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.named_vectors_hold
+#print axioms QCore.Vectors.SourceTaskLeasesVectors.named_vectors_count

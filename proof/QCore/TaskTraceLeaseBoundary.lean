@@ -68,15 +68,11 @@ What is proved here, about `referenceTrace`:
   invariant 1 forbids. Refusing blocks a comparison; dropping would have
   licensed a false one.
 
-What this module does **not** establish, stated so the boundary keeps its
-shape: it says nothing about whether the observable alphabet *should* grow to
-carry leases. That question belongs to the card that makes a worker exercise
-its lease (`WRITE-LEND-TASKS-EXERCISE`); CT03's method — a conservativity
-theorem plus a rule shown non-vacuous in both directions — is the only
-precedent for taking it, and its second half is unavailable while no worker-side
-range write exists to admit or refuse. Nor does it say anything about native
-executions or about the Rust implementation's faithfulness beyond the
-transcription.
+What this module does **not** establish: that the observable alphabet should stay
+without leases. Card `WRITE-LEND-TASKS-EXERCISE` decided that, and constraint 15n
+records why. Nor does it say anything about native executions or about the Rust
+implementation's faithfulness beyond the transcription. What a lease run itself
+obeys is in `QCore.TaskLeaseDiscipline` and `QCore.SourceTaskLeases`.
 -/
 
 namespace QCore.TaskTraceLeaseBoundary

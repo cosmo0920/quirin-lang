@@ -485,4 +485,32 @@ theorem leasable_is_the_ledgers_rule {l : QCore.TaskLedger.Ledger} {owner b : Na
   simp only [leasable, Bool.and_eq_true, decide_eq_true_eq, inside, and_true, List.length_map,
     Nat.not_le, and_assoc]
 
+/-! ## The discipline refuses each defect -/
+
+/-- One lease of the bytes 0 and 1, with `during` while it is out. -/
+def oneLeaseRun (during : List Observed) : List Observed :=
+  [.bufferAllocated 0 1 7, .spawn 1 0, .bufferLeased 1 1 0 2] ++ during ++
+    [.result 1 (.encodable .unit), .join 1, .bufferLeaseReturned 1 1, .bufferDropped 0 1,
+      .result 0 (.encodable .unit)]
+
+/-- The run is disciplined as it stands and with an access inside the lease; it is
+not once the owner reads or releases the Buffer or a byte of it, the child leaves
+its range, another child uses a byte, or a second lease shares one. Nor is a run
+that returns the lease before the join, or never. -/
+theorem defective_runs_are_not_disciplined :
+    disciplined (oneLeaseRun []) = true ∧
+    disciplined (oneLeaseRun [.bufferByteWritten 1 1 1 9]) = true ∧
+    disciplined (oneLeaseRun [.bufferRead 0 1 7]) = false ∧
+    disciplined (oneLeaseRun [.bufferByteRead 0 1 3 0]) = false ∧
+    disciplined (oneLeaseRun [.bufferDropped 0 1]) = false ∧
+    disciplined (oneLeaseRun [.bufferByteWritten 1 1 2 9]) = false ∧
+    disciplined (oneLeaseRun [.bufferByteRead 2 1 0 7]) = false ∧
+    disciplined (oneLeaseRun [.spawn 2 0, .bufferLeased 2 1 1 3, .join 2,
+      .bufferLeaseReturned 2 1]) = false ∧
+    disciplined [.bufferAllocated 0 1 7, .spawn 1 0, .bufferLeased 1 1 0 2,
+      .bufferLeaseReturned 1 1, .join 1, .result 0 (.encodable .unit)] = false ∧
+    disciplined [.bufferAllocated 0 1 7, .spawn 1 0, .bufferLeased 1 1 0 2, .join 1,
+      .result 0 (.encodable .unit)] = false := by
+  decide
+
 end QCore.TaskLeaseDiscipline
