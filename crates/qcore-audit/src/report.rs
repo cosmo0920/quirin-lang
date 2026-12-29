@@ -280,6 +280,23 @@ impl AuditReport {
                 file: file.to_owned(),
                 facts,
                 state,
+                not_linked: false,
+            });
+    }
+
+    /// Card MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS: record that a unit is
+    /// explicitly accounted for as not compiled into the linked binary (never
+    /// analysed, outside the run's stores), so the member and
+    /// constructed-state folds do not treat its absence of facts as an
+    /// unread analysed unit.
+    pub(crate) fn record_not_linked_member_unit(&mut self, library: &str, file: &str) {
+        self.callback_members
+            .push(crate::callback_member_fold::UnitFacts {
+                library: library.to_owned(),
+                file: file.to_owned(),
+                facts: None,
+                state: None,
+                not_linked: true,
             });
     }
 

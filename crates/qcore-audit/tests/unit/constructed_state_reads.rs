@@ -515,6 +515,7 @@ fn constructed_state_read_vectors_hold() {
                 file: "a.c".to_owned(),
                 facts: Some(MemberFacts::default()),
                 state: Some(state),
+                not_linked: false,
             };
             fold(&mut units, &[facts], &environment(), &mut BTreeMap::new());
             units[0]["functions"][0]["status"] == "Unknown"
@@ -573,4 +574,145 @@ fn constructed_state_read_vectors_hold() {
         |row| row.expected_bool(),
     );
     harness.finish();
+}
+
+/// Card MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS: an explicitly unlinked unit (not
+/// compiled into the linked binary) does not open constructor-stated members,
+/// while an analysed unit missing facts or an unpaired unit row still opens
+/// every stated member fail-closed and demotes any row that read one.
+#[test]
+fn an_unlinked_unit_keeps_constructor_stated_members_while_missing_facts_open_them() {
+    let reader_row = || {
+        json!({
+            "library": "l",
+            "file": "a.c",
+            "status": "Safe",
+            "reason": null,
+            "diagnostic_counts": {},
+            "functions": [{
+                "function": "f",
+                "status": "Safe",
+                "diagnostics": [],
+                "contract_dependencies": {
+                    "declarations": ["c_op_new"],
+                    "state_reads": [{"declaration": "c_op_new", "member": "op.op_cb"}],
+                },
+            }],
+        })
+    };
+    let analysed_facts = UnitFacts {
+        library: "l".to_owned(),
+        file: "a.c".to_owned(),
+        facts: Some(MemberFacts::default()),
+        state: Some(StateFacts::default()),
+        not_linked: false,
+    };
+    let stub_row = json!({
+        "library": "monkey-libevent",
+        "file": "lib/monkey/tls/tls_stub.c",
+        "status": "Unknown",
+        "reason": "not linked: not compiled into fluent-bit",
+        "diagnostic_counts": {},
+        "functions": [],
+    });
+    let stub_facts = UnitFacts {
+        library: "monkey-libevent".to_owned(),
+        file: "lib/monkey/tls/tls_stub.c".to_owned(),
+        facts: None,
+        state: None,
+        not_linked: true,
+    };
+
+    // 1. Unlinked unit beside an analysed unit: stated members stay kept and
+    //    the reading row stays Safe.
+    let mut units = vec![reader_row(), stub_row.clone()];
+    let section = fold(
+        &mut units,
+        &[analysed_facts.clone(), stub_facts.clone()],
+        &environment(),
+        &mut BTreeMap::new(),
+    );
+    assert_eq!(units[0]["functions"][0]["status"], "Safe", "{section}");
+    assert_eq!(
+        section["constructed_states"]["members"]["op.op_cb"]["kept"], true,
+        "{section}"
+    );
+    assert_eq!(
+        section["constructed_states"]["members"]["op.type"]["kept"], true,
+        "{section}"
+    );
+    assert_eq!(
+        section["constructed_states"]["demoted"],
+        json!([]),
+        "{section}"
+    );
+    assert_eq!(section["units_without_facts"], 0, "{section}");
+    assert_eq!(
+        section["units_not_linked_named"],
+        json!(["monkey-libevent/lib/monkey/tls/tls_stub.c"]),
+        "{section}"
+    );
+
+    // 2. Analysed unit with missing state facts (`not_linked: false`): every
+    //    stated member opens fail-closed and the reading row is demoted.
+    let missing_row = json!({
+        "library": "l",
+        "file": "missing.c",
+        "status": "Unknown",
+        "reason": "preprocessing failed",
+        "diagnostic_counts": {},
+        "functions": [],
+    });
+    let missing_facts = UnitFacts {
+        library: "l".to_owned(),
+        file: "missing.c".to_owned(),
+        facts: None,
+        state: None,
+        not_linked: false,
+    };
+    let mut units = vec![reader_row(), stub_row.clone(), missing_row.clone()];
+    let section = fold(
+        &mut units,
+        &[analysed_facts.clone(), stub_facts.clone(), missing_facts],
+        &environment(),
+        &mut BTreeMap::new(),
+    );
+    assert_eq!(units[0]["functions"][0]["status"], "Unknown", "{section}");
+    assert_eq!(
+        section["constructed_states"]["members"]["op.op_cb"]["kept"], false,
+        "{section}"
+    );
+    assert_eq!(
+        section["constructed_states"]["members"]["op.type"]["kept"], false,
+        "{section}"
+    );
+    assert_eq!(
+        section["constructed_states"]["demoted"]
+            .as_array()
+            .map(Vec::len),
+        Some(1),
+        "{section}"
+    );
+    assert_eq!(section["units_without_facts"], 1, "{section}");
+    assert_eq!(
+        section["units_without_facts_named"],
+        json!(["l/missing.c"]),
+        "{section}"
+    );
+
+    // 3. Unpaired unit row (no `UnitFacts` entry, e.g. absent from compile
+    //    database): still opens every stated member fail-closed.
+    let mut units = vec![reader_row(), stub_row, missing_row];
+    let section = fold(
+        &mut units,
+        &[analysed_facts, stub_facts],
+        &environment(),
+        &mut BTreeMap::new(),
+    );
+    assert_eq!(units[0]["functions"][0]["status"], "Unknown", "{section}");
+    assert_eq!(
+        section["constructed_states"]["members"]["op.op_cb"]["kept"], false,
+        "{section}"
+    );
+    assert_eq!(section["units_without_facts"], 1, "{section}");
 }

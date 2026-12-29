@@ -2072,3 +2072,269 @@ fn a_bounds_provider_is_named_by_crate_or_refused() {
     assert!(stdout.contains("origin: named"), "{stdout}");
     assert!(!stdout.contains("ignored"), "{stdout}");
 }
+
+/// Card MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS: under `--monkey-linked`, a
+/// standalone Monkey unit not compiled into the linked binary (`tls_stub.c`)
+/// stays `Unknown` in the report denominator as `not linked:`, yet does not
+/// open constructor-stated members (rule 14e) or count as an analysed unit
+/// without facts; an analysed unit that fails to compile still opens every
+/// stated member fail-closed.
+#[test]
+fn a_linked_monkey_unlinked_unit_does_not_open_constructor_stated_members() {
+    let Some(clang) = clang() else { return };
+    let fixture = Fixture::new(&clang, false);
+    let checkout = fixture.0.join("checkout");
+
+    // Constructor contract stating `op.op_cb |-> #absent` and a consumer
+    // invoking `op.op_cb`.
+    let op_contract = "module contract;\n\
+extern fn op_new() -> ptr<mut, u8>\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_return_owned(nonnull);\n\
+    quant live #result: op.op_cb |-> #absent;\n\
+};\n\
+extern fn op_destroy(o: ptr<mut, u8>) -> unit\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_released(o, nonnull);\n\
+    ensures normal resource_callback_member_invoked(o, op.op_cb, _, o);\n\
+    ensures normal resource_return_none();\n\
+};\n";
+    fs::write(fixture.0.join("op.qcore"), op_contract).unwrap();
+    fs::write(
+        fixture.0.join("op-contracts.json"),
+        json!({"schema_version": 1, "modules": ["heap.qcore", "op.qcore"]}).to_string(),
+    )
+    .unwrap();
+
+    // Update `src/unit.c` so a linked unit reads `op.op_cb` via `op_destroy`,
+    // and add Monkey units (one linked, one standalone-only `tls_stub.c`).
+    let op_unit = "struct op { void (*op_cb)(struct op *); };\n\
+struct op *op_new(void);\n\
+void op_destroy(struct op *o);\n\
+void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
+    fs::write(checkout.join("src/unit.c"), op_unit).unwrap();
+    let linked_monkey = "lib/monkey/mk_core/mk_event.c";
+    let unlinked_stub = "lib/monkey/tls/tls_stub.c";
+    for (path, text) in [
+        (linked_monkey, "int mk_event_init(void) { return 0; }\n"),
+        (unlinked_stub, "int mk_tls_init(void) { return 0; }\n"),
+    ] {
+        fs::create_dir_all(checkout.join(path).parent().unwrap()).unwrap();
+        fs::write(checkout.join(path), text).unwrap();
+    }
+    git(&checkout, &["add", "src/unit.c", "lib"]);
+    git(
+        &checkout,
+        &[
+            "-c",
+            "user.name=Audit Fixture",
+            "-c",
+            "user.email=audit@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "Op reader and Monkey units",
+        ],
+    );
+
+    // Helper to keep `profile.json` pinned to the checkout's current HEAD so
+    // the fixture contracts remain in force (producing `Safe` rather than
+    // `contract-pin-mismatch`).
+    let sync_profile_pin = |checkout: &Path| {
+        let head = String::from_utf8(
+            Command::new("git")
+                .current_dir(checkout)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap()
+        .trim()
+        .to_owned();
+        let profile_path = fixture.0.join("profiles/sample/profile.json");
+        let mut profile: Value =
+            serde_json::from_str(&fs::read_to_string(&profile_path).unwrap()).unwrap();
+        profile["pins"]["sample"]["git_commit"] = json!(head);
+        for entry in profile["libraries"]["sample"]["audited_files"]
+            .as_array_mut()
+            .unwrap()
+        {
+            if entry["path"] == "src/unit.c" {
+                entry["sha256"] = json!(sha256_hex(op_unit.as_bytes()));
+            }
+        }
+        fs::write(&profile_path, profile.to_string()).unwrap();
+    };
+    sync_profile_pin(&checkout);
+
+    // Main compile database: fixture units + linked Monkey unit (no tls_stub.c).
+    let mut commands: Vec<Value> =
+        serde_json::from_str(&fs::read_to_string(fixture.0.join("compile_commands.json")).unwrap())
+            .unwrap();
+    commands.push(json!({
+        "directory": checkout,
+        "file": linked_monkey,
+        "arguments": [&clang, "-std=c11", "-c", linked_monkey, "-o", "mk_event.o"],
+    }));
+    fs::write(
+        fixture.0.join("linked.json"),
+        serde_json::to_string(&commands).unwrap(),
+    )
+    .unwrap();
+
+    // Standalone Monkey database: includes `tls_stub.c` which is not linked.
+    let copy = fixture.0.join("monkey-source");
+    for (path, text) in [
+        (
+            "mk_core/mk_event.c",
+            "int mk_event_init(void) { return 0; }\n",
+        ),
+        ("tls/tls_stub.c", "int mk_tls_init(void) { return 0; }\n"),
+    ] {
+        fs::create_dir_all(copy.join(path).parent().unwrap()).unwrap();
+        fs::write(copy.join(path), text).unwrap();
+    }
+    fs::write(
+        fixture.0.join("standalone.json"),
+        json!([
+            {
+                "directory": copy,
+                "file": "mk_core/mk_event.c",
+                "arguments": [&clang, "-DMK_EVENT_LOOP_LIBEVENT", "-std=c11", "-c", "mk_core/mk_event.c", "-o", "mk_event.o"],
+            },
+            {
+                "directory": copy,
+                "file": "tls/tls_stub.c",
+                "arguments": [&clang, "-DMK_EVENT_LOOP_LIBEVENT", "-std=c11", "-c", "tls/tls_stub.c", "-o", "tls_stub.o"],
+            },
+        ])
+        .to_string(),
+    )
+    .unwrap();
+
+    // 1. Run with `--monkey-linked`: `tls_stub.c` is accounted for as `not linked:`,
+    //    yet `op.op_cb` stays kept and `subject` stays Safe.
+    let mut args = fixture.base_args("linked-ok");
+    args[5] = "linked.json".into();
+    args.extend(strings(&[
+        "--contract-manifest",
+        "op-contracts.json",
+        "--monkey-linked",
+        "--monkey-database",
+        "standalone.json",
+    ]));
+    succeeded(&fixture.run(&args));
+
+    let report = fixture.read("linked-ok/report.json");
+    let stub_row = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["file"] == unlinked_stub)
+        .unwrap();
+    assert_eq!(stub_row["status"], "Unknown");
+    assert!(
+        stub_row["reason"]
+            .as_str()
+            .unwrap()
+            .starts_with("not linked:")
+    );
+    let subject_row = report["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["file"] == "src/unit.c")
+        .unwrap();
+    assert_eq!(
+        subject_row["functions"][0]["status"], "Safe",
+        "{subject_row}"
+    );
+    assert_eq!(
+        subject_row["functions"][0]["contract_dependencies"]["state_reads"],
+        json!([{"declaration": "op_new", "member": "op.op_cb"}]),
+        "{subject_row}"
+    );
+
+    let cb = &fixture.read("linked-ok/report.contracts.json")["callback_members"];
+    assert_eq!(cb["units_without_facts"], 0, "{cb}");
+    assert_eq!(cb["units_without_facts_named"], json!([]), "{cb}");
+    assert_eq!(
+        cb["units_not_linked_named"],
+        json!(["monkey-libevent/lib/monkey/tls/tls_stub.c"]),
+        "{cb}"
+    );
+    assert_eq!(
+        cb["constructed_states"]["members"]["op.op_cb"]["kept"], true,
+        "{cb}"
+    );
+    assert_eq!(cb["constructed_states"]["demoted"], json!([]), "{cb}");
+
+    // 2. Fail-closed check: add a selected unit with no compile record
+    //    (`src/absent.c`), which is NOT explicitly unlinked. It must open
+    //    `op.op_cb` and demote `subject` to Unknown.
+    fs::write(
+        checkout.join("src/absent.c"),
+        "int absent_fn(void) { return 0; }\n",
+    )
+    .unwrap();
+    git(&checkout, &["add", "src/absent.c"]);
+    git(
+        &checkout,
+        &[
+            "-c",
+            "user.name=Audit Fixture",
+            "-c",
+            "user.email=audit@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "Add absent unit",
+        ],
+    );
+    sync_profile_pin(&checkout);
+    let selection = fixture.config(
+        "with-absent.json",
+        &json!({
+            "schema_version": 1,
+            "groups": [{"label": "sample", "units": ["src/unit.c", "src/absent.c"]}],
+        }),
+    );
+    let mut args = fixture.base_args("linked-absent");
+    args[5] = "linked.json".into();
+    args.extend(strings(&[
+        "--contract-manifest",
+        "op-contracts.json",
+        "--selection",
+        &selection,
+        "--monkey-linked",
+        "--monkey-database",
+        "standalone.json",
+    ]));
+    succeeded(&fixture.run(&args));
+
+    let report_absent = fixture.read("linked-absent/report.json");
+    let subject_absent = report_absent["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["file"] == "src/unit.c")
+        .unwrap();
+    assert_eq!(
+        subject_absent["functions"][0]["status"], "Unknown",
+        "{subject_absent}"
+    );
+    let cb_absent = &fixture.read("linked-absent/report.contracts.json")["callback_members"];
+    assert_eq!(cb_absent["units_without_facts"], 1, "{cb_absent}");
+    assert_eq!(
+        cb_absent["units_without_facts_named"],
+        json!(["sample/src/absent.c"]),
+        "{cb_absent}"
+    );
+    assert_eq!(
+        cb_absent["constructed_states"]["members"]["op.op_cb"]["kept"], false,
+        "{cb_absent}"
+    );
+}

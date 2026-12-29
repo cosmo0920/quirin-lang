@@ -862,6 +862,11 @@ impl CurrentAudit {
         products
             .report
             .record_unknown(library, relative, &functions, &refusal);
+        if not_linked.is_some() && pinned {
+            products
+                .report
+                .record_not_linked_member_unit(library, relative);
+        }
         let reason = refusal.reason();
         {
             use std::fmt::Write as _;

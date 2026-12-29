@@ -35,9 +35,14 @@
 //! fold reads every analysed unit's classified stores
 //! ([`qcore_c_gateway::constructed_state::stability`]) and demotes a `Safe`
 //! or `Pending` row whose dependencies name a constructor stating a state on
-//! a member the run's stores do not keep (`constructed-state-open`); a unit
-//! that recorded no facts opens every stated member (premise
-//! `P-OPCTOR-STORES-SEEN`). Card **OP-STATE-FOLD-PER-ROW-READS**: only a row
+//! a member the run's stores do not keep (`constructed-state-open`); an
+//! analysed unit that recorded no facts opens every stated member (premise
+//! `P-OPCTOR-STORES-SEEN`). Card **MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS**: a
+//! unit explicitly accounted for as not compiled into the linked binary
+//! (`UnitFacts::not_linked`, e.g. a standalone Monkey unit omitted under
+//! `--monkey-linked`) is outside the run's stores and does not open members;
+//! any linked/analysed unit without facts still opens them fail-closed. Card
+//! **OP-STATE-FOLD-PER-ROW-READS**: only a row
 //! that read such a state ([`state_reads`]), and also one that read a
 //! discriminant the run's flags or rewrites take to a value outside those the
 //! row decided over ([`NeededState::stands`]); a row whose reads are not
@@ -61,11 +66,11 @@ pub const SECTION_KEY: &str = "callback_members";
 pub const DECLARATIONS_KEY: &str = "callback_member_declarations";
 
 /// What the section means, carried in it.
-pub const MEANING: &str = "the run's closure of every function-pointer member a resource_callback_member_invoked clause names (rule 12n): over every analysed unit's Clang stores into the member, a designator joins the set, a null pointer adds nothing, a read of another such member adds its set, a formal of a function whose address no unit takes adds its actuals at every call, and anything else opens it; a unit that recorded no facts opens it (premise P-CG22-MEMBER-CLOSED-WORLD). `demoted` lists the Safe or Pending rows whose unit decided a member over a set the run's closure is not contained in, now Unknown (callback-member-open). `members_over_recorded_units` is the same closure over the units that did record facts, and `units_without_facts_named` names the others (evidence only). Evidence and a demotion only: no row is promoted";
+pub const MEANING: &str = "the run's closure of every function-pointer member a resource_callback_member_invoked clause names (rule 12n): over every analysed unit's Clang stores into the member, a designator joins the set, a null pointer adds nothing, a read of another such member adds its set, a formal of a function whose address no unit takes adds its actuals at every call, and anything else opens it; an analysed unit that recorded no facts opens it (premise P-CG22-MEMBER-CLOSED-WORLD), while a unit explicitly accounted for as not compiled into the linked binary (`units_not_linked_named`) is outside the run's stores. `demoted` lists the Safe or Pending rows whose unit decided a member over a set the run's closure is not contained in, now Unknown (callback-member-open). `members_over_recorded_units` is the same closure over the units that did record facts, and `units_without_facts_named` names the analysed units that recorded none (evidence only). Evidence and a demotion only: no row is promoted";
 
 /// What the result-state part of the section means (card
 /// OP-CONSTRUCTOR-DECLARATIONS).
-pub const CONSTRUCTED_MEANING: &str = "the run's stability of every member a constructor's stated result state names (rules 12o, 13w, 14e): every store into the member in every analysed unit is classified (a store into an object its function obtained from an owned-result call only or an automatic object, a null pointer into a function-pointer member, a constant flag-or, a case-guarded rewrite); anything else, a whole-object write of the record, or a unit that recorded no facts (premise P-OPCTOR-STORES-SEEN) leaves it not kept. `demoted` lists the Safe or Pending rows that read a stated member the run does not keep, or a discriminant the run's flag-ors or rewrites take to a value the row did not decide over (a row's `contract_dependencies.state_reads`; a row naming the constructor with no such list read every member it states), now Unknown (constructed-state-open). Evidence and a demotion only: no row is promoted";
+pub const CONSTRUCTED_MEANING: &str = "the run's stability of every member a constructor's stated result state names (rules 12o, 13w, 14e): every store into the member in every analysed unit is classified (a store into an object its function obtained from an owned-result call only or an automatic object, a null pointer into a function-pointer member, a constant flag-or, a case-guarded rewrite); anything else, a whole-object write of the record, or an analysed unit that recorded no facts (premise P-OPCTOR-STORES-SEEN) leaves it not kept, while a unit explicitly accounted for as not compiled into the linked binary (`units_not_linked_named`) is outside the run's stores. `demoted` lists the Safe or Pending rows that read a stated member the run does not keep, or a discriminant the run's flag-ors or rewrites take to a value the row did not decide over (a row's `contract_dependencies.state_reads`; a row naming the constructor with no such list read every member it states), now Unknown (constructed-state-open). Evidence and a demotion only: no row is promoted";
 
 /// Every declaration of `contracts` that invokes a member, with the members.
 #[must_use]
@@ -382,6 +387,12 @@ pub struct UnitFacts {
     /// Card OP-CONSTRUCTOR-DECLARATIONS: the unit's classified stores into
     /// the stated members.
     pub state: Option<StateFacts>,
+    /// Card MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS: true only when the unit is
+    /// explicitly accounted for as not compiled into the linked binary (never
+    /// analysed, outside the run's stores). Defaults to `false` so any record
+    /// without it stays fail-closed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_linked: bool,
 }
 
 fn closure_value(result: &Result<BTreeSet<String>, BTreeSet<String>>) -> Value {
@@ -588,17 +599,25 @@ pub fn fold_in(
         }
         paired.push(unit);
     }
+    // Card MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS: an explicitly not-linked unit
+    // (never compiled into the linked binary) is outside the run's stores;
+    // any other unit row without facts (unpaired, absent, or failed) stays
+    // fail-closed and opens every member.
+    let is_not_linked = |unit: Option<&UnitFacts>| {
+        unit.is_some_and(|unit| unit.not_linked && unit.facts.is_none() && unit.state.is_none())
+    };
     let missing = paired
         .iter()
-        .filter(|unit| unit.is_none_or(|unit| unit.facts.is_none()))
+        .filter(|unit| !is_not_linked(**unit) && unit.is_none_or(|unit| unit.facts.is_none()))
         .count()
         + facts.len().saturating_sub(next);
     // Card OP-CONSTRUCTOR-DECLARATIONS: the run's stability of every stated
-    // member, over every unit row (a row with no recorded state facts opens
-    // it).
+    // member, over every linked unit row (a linked row with no recorded state
+    // facts opens it).
     let owned = |name: &str| environment.owned.contains(name);
     let state_units = paired
         .iter()
+        .filter(|unit| !is_not_linked(**unit))
         .map(|unit| unit.and_then(|unit| unit.state.as_ref()))
         .collect::<Vec<_>>();
     let mut state_stability: BTreeMap<String, Result<Stable, BTreeSet<String>>> = BTreeMap::new();
@@ -609,11 +628,25 @@ pub fn fold_in(
                 .or_insert_with(|| stability(&state_units, member, *discriminant, &owned));
         }
     }
-    // The units with no facts, named for the section.
+    // The analysed/linked units with no facts, named for the section.
     let without = units
         .iter()
         .zip(&paired)
-        .filter(|(_, unit)| unit.is_none_or(|unit| unit.facts.is_none()))
+        .filter(|(_, unit)| !is_not_linked(**unit) && unit.is_none_or(|unit| unit.facts.is_none()))
+        .map(|(row, _)| {
+            format!(
+                "{}/{}",
+                row["library"].as_str().unwrap_or("?"),
+                row["file"].as_str().unwrap_or("?")
+            )
+        })
+        .collect::<Vec<_>>();
+    // Explicitly unlinked units excluded from the run's stores, named for
+    // audit evidence.
+    let not_linked_named = units
+        .iter()
+        .zip(&paired)
+        .filter(|(_, unit)| is_not_linked(**unit))
         .map(|(row, _)| {
             format!(
                 "{}/{}",
@@ -773,6 +806,9 @@ pub fn fold_in(
         "members_over_recorded_units": recorded_only,
         "demoted": demoted,
     });
+    if !not_linked_named.is_empty() {
+        section["units_not_linked_named"] = json!(not_linked_named);
+    }
     // Card OP-CONSTRUCTOR-DECLARATIONS: present only when a declaration
     // states a result state.
     if !constructed.is_empty() {
@@ -849,6 +885,7 @@ contract {
             file: file.into(),
             facts,
             state: None,
+            not_linked: false,
         }
     }
 
@@ -1451,5 +1488,109 @@ void q_op_destroy(struct q_op *o);
         );
         assert_eq!(closure, Ok(BTreeSet::new()));
         assert_eq!(status, AnalysisStatus::Safe, "{unsupported:?}");
+    }
+
+    /// Card MEMBER-FOLD-UNLINKED-UNIT-NO-FACTS: an explicitly unlinked unit
+    /// (not compiled into the linked binary) does not open rule 12n callback
+    /// member closures or count as an analysed unit without facts, while an
+    /// analysed unit missing facts or an unpaired unit row still opens them
+    /// fail-closed.
+    #[test]
+    fn an_unlinked_unit_does_not_open_members_while_an_analysed_unit_without_facts_does() {
+        let not_linked = UnitFacts {
+            library: "monkey-libevent".into(),
+            file: "lib/monkey/tls/tls_stub.c".into(),
+            facts: None,
+            state: None,
+            not_linked: true,
+        };
+        let stub_row = json!({
+            "library": "monkey-libevent",
+            "file": "lib/monkey/tls/tls_stub.c",
+            "status": "Unknown",
+            "reason": "not linked: not compiled into fluent-bit",
+            "diagnostic_counts": {},
+            "functions": [],
+        });
+
+        // Unlinked unit beside an analysed unit: closure stays closed, row stays Safe.
+        let mut units = vec![row("a.c", "Safe", &["destroy"]), stub_row.clone()];
+        let section = fold(
+            &mut units,
+            &[unit("a.c", Some(facts(&["h"]))), not_linked.clone()],
+            &contracts(),
+            &mut BTreeMap::new(),
+        );
+        assert_eq!(units[0]["status"], "Safe", "{section}");
+        assert_eq!(section["members"]["op.cb"]["closed"], true, "{section}");
+        assert_eq!(section["units_without_facts"], 0, "{section}");
+        assert_eq!(section["units_without_facts_named"], json!([]), "{section}");
+        assert_eq!(
+            section["units_not_linked_named"],
+            json!(["monkey-libevent/lib/monkey/tls/tls_stub.c"]),
+            "{section}"
+        );
+
+        // Analysed unit with missing facts (`not_linked: false`): still opens fail-closed.
+        let mut units = vec![
+            row("a.c", "Safe", &["destroy"]),
+            stub_row.clone(),
+            row("b.c", "Unknown", &[]),
+        ];
+        let section = fold(
+            &mut units,
+            &[
+                unit("a.c", Some(facts(&["h"]))),
+                not_linked.clone(),
+                unit("b.c", None),
+            ],
+            &contracts(),
+            &mut BTreeMap::new(),
+        );
+        assert_eq!(units[0]["status"], "Unknown", "{section}");
+        assert_eq!(section["members"]["op.cb"]["closed"], false, "{section}");
+        assert_eq!(section["units_without_facts"], 1, "{section}");
+        assert_eq!(
+            section["units_without_facts_named"],
+            json!(["l/b.c"]),
+            "{section}"
+        );
+
+        // Unpaired unit row (no `UnitFacts` entry at all): still opens fail-closed.
+        let mut units = vec![
+            row("a.c", "Safe", &["destroy"]),
+            stub_row,
+            row("c.c", "Unknown", &[]),
+        ];
+        let section = fold(
+            &mut units,
+            &[unit("a.c", Some(facts(&["h"]))), not_linked],
+            &contracts(),
+            &mut BTreeMap::new(),
+        );
+        assert_eq!(units[0]["status"], "Unknown", "{section}");
+        assert_eq!(section["members"]["op.cb"]["closed"], false, "{section}");
+        assert_eq!(section["units_without_facts"], 1, "{section}");
+        assert_eq!(
+            section["units_without_facts_named"],
+            json!(["l/c.c"]),
+            "{section}"
+        );
+
+        // Serialisation backwards compatibility: missing `not_linked` defaults to false (fail-closed).
+        let legacy: UnitFacts = serde_json::from_value(json!({
+            "library": "l",
+            "file": "legacy.c",
+            "facts": null,
+            "state": null,
+        }))
+        .expect("legacy UnitFacts deserialises");
+        assert!(!legacy.not_linked);
+        assert!(
+            serde_json::to_value(&legacy)
+                .unwrap()
+                .get("not_linked")
+                .is_none()
+        );
     }
 }
