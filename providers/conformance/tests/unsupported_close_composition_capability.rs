@@ -28,9 +28,7 @@
 //! the published conclusion stays `Unknown`, and no proposal can change that.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../../crates/qcore-verification/tests/fixtures/unsupported_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::unsupported_close_composition::*;
 
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::composition_summary::{

@@ -13,8 +13,7 @@
 //! stay outside every claim.
 #![allow(dead_code)]
 
-#[path = "filesystem_chunk_close_composition.rs"]
-pub mod filesystem;
+pub use crate::filesystem_chunk_close_composition as filesystem;
 
 use qcore_c_gateway::composition_source::{
     UnsupportedCloseSelection, UnsupportedCloseSourceImport, UnsupportedCloseSourceResult,
@@ -41,7 +40,7 @@ pub use filesystem::{PROBE, PROBE_FUNCTION, UNIT, WRAPPER, backend, clang_availa
 
 /// This family's own pinned contract.
 pub const COMPOSITION_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/unsupported_close.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/unsupported_close.qv"
 );
 
 pub fn revision() -> String {

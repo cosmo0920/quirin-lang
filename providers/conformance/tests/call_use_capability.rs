@@ -16,9 +16,7 @@
 //! for the call-result def/use capability.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../../crates/qcore-verification/tests/fixtures/call_use_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::call_use_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::call_use_summary::{
     CALL_USE_SOURCE_INPUT_KEY, CallUseFamilyInput, CallUseProposalRecord, CallUseSourceInput,

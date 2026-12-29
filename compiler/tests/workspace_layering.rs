@@ -130,6 +130,23 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "qcore-contract",
             "qcore-schemas",
             "qcore-verifier-host",
+            // Card PROVIDER-CONFORMANCE-CORE-FIXTURE-PATHS: a dev-dependency
+            // only (`verification_fixtures_are_a_dev_dependency_only`).
+            "qcore-verification-fixtures",
+        ],
+    ),
+    // Card PROVIDER-CONFORMANCE-CORE-FIXTURE-PATHS: testing-only fixture
+    // library shared by qcore-verification, compiler parity tests, and
+    // providers/conformance; never a production dependency.
+    (
+        "crates/qcore-verification-fixtures",
+        &[
+            "qcore-c-gateway",
+            "qcore-contract",
+            "qcore-core",
+            "qcore-schemas",
+            "qcore-verification",
+            "qcore-verifier-host",
         ],
     ),
     (
@@ -155,6 +172,9 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "qcore-schemas",
             "qcore-verifier-host",
             "qcore-verification",
+            // Card PROVIDER-CONFORMANCE-CORE-FIXTURE-PATHS: a dev-dependency
+            // only (`verification_fixtures_are_a_dev_dependency_only`).
+            "qcore-verification-fixtures",
         ],
     ),
     (
@@ -367,6 +387,40 @@ fn e2e_contracts_are_a_dev_dependency_only() {
                 assert!(
                     table.split('.').next_back() == Some("dev-dependencies"),
                     "{member} names qcore-e2e-contracts in [{table}], not [dev-dependencies]"
+                );
+            }
+        }
+    }
+}
+
+/// Card PROVIDER-CONFORMANCE-CORE-FIXTURE-PATHS: the shared verification
+/// fixture crate is never published and is named only in a `[dev-dependencies]`
+/// table, so no production crate depends on it.
+#[test]
+fn verification_fixtures_are_a_dev_dependency_only() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let own = std::fs::read_to_string(root.join("crates/qcore-verification-fixtures/Cargo.toml"))
+        .unwrap();
+    assert!(own.lines().any(|line| line.trim() == "publish = false"));
+    let workspace = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let members: Vec<String> = workspace
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with('"') && line.ends_with("\","))
+        .map(|line| line.trim_matches(['"', ',']).to_owned())
+        .collect();
+    for member in &members {
+        let manifest = std::fs::read_to_string(root.join(member).join("Cargo.toml")).unwrap();
+        let mut table = String::new();
+        for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                table = line.trim_matches(['[', ']']).to_owned();
+                continue;
+            }
+            if line.starts_with("qcore-verification-fixtures") {
+                assert!(
+                    table.split('.').next_back() == Some("dev-dependencies"),
+                    "{member} names qcore-verification-fixtures in [{table}], not [dev-dependencies]"
                 );
             }
         }

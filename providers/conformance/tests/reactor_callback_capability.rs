@@ -15,9 +15,7 @@
 //! Real core-held program -> packaged Libevent process -> trusted model replay
 //! for the reactor callback capability.
 #![cfg(unix)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/reactor_program.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::reactor_program::*;
 
 use qcore_core::event_reactor::{self as model, EventOperation};
 use qcore_schemas::reactor_program::{REACTOR_PROGRAM_INPUT_KEY, ReactorCallbackWitness};

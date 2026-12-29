@@ -24,9 +24,7 @@
 //! refused — and the two directions are refused at different layers, which the
 //! rows record rather than blur.
 
-#[path = "fixtures/memory_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::memory_close_composition::*;
 
 use qcore_schemas::composition_summary::{
     CalleeIdentityRecord, CompositionProposalRecord, MemoryCloseCalleeRecord,

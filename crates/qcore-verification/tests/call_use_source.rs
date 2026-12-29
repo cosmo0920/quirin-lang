@@ -16,8 +16,7 @@
 //! ChunkIO cleanup-attempt family.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/call_use_source.rs"]
-mod fixture;
+use qcore_verification_fixtures::call_use_source as fixture;
 
 use fixture::*;
 use qcore_c_gateway::call_use_source::FileAttemptSourceResult;

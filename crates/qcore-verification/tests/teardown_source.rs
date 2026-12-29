@@ -19,9 +19,7 @@
 //! `free`/libc binding: those stay the pinned contracts' declared premises,
 //! and acceptance always terminates in the core evaluating those contracts
 //! over its own import.
-#[path = "fixtures/teardown_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::teardown_source::*;
 
 use qcore_c_gateway::teardown_source::{
     FieldDestructorSourceResult, ListUnlinkSourceResult, import_field_destructor_sources,

@@ -23,9 +23,7 @@
 
 // The fixture is shared with the replay and conformance suites; this file uses
 // the native-close half of it.
-#[allow(dead_code)]
-#[path = "fixtures/call_use_source.rs"]
-mod fixture;
+use qcore_verification_fixtures::call_use_source as fixture;
 
 use fixture::*;
 use qcore_schemas::call_use_summary::PrerequisiteIdentity;

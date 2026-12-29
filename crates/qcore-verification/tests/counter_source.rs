@@ -16,9 +16,7 @@
 //!
 //! Every accepted case still terminates in the core evaluating the pinned
 //! contract over its own import; the proposal only has to agree with it.
-#[path = "fixtures/counter_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::counter_source::*;
 use qcore_c_gateway::counter_source::{CounterSourceResult, import_counter_sources};
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
 use qcore_schemas::SemanticWitness;

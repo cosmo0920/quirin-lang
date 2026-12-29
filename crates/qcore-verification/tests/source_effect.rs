@@ -12,9 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#[path = "fixtures/boolean_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::boolean_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::chunk_summary::BooleanFieldContractWitness;
 use qcore_verification::source_effect::BooleanFieldSourceTask;

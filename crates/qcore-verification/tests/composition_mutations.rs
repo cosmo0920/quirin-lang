@@ -20,9 +20,7 @@
 //! the OS.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/composition_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::composition_source::*;
 
 use qcore_c_gateway::composition_source::CompositionSourceResult;
 use qcore_schemas::SemanticWitness;

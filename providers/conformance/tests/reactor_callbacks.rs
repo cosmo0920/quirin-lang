@@ -13,9 +13,7 @@
 // limitations under the License.
 
 //! Real child-process record exchange. This does not admit a protocol witness.
-#[path = "../../../crates/qcore-verification/tests/fixtures/reactor_program.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::reactor_program::*;
 use qcore_core::event_reactor::{self as model, EventOperation};
 use qcore_schemas::reactor::ReactorCallbackProposal;
 use qcore_verification::reactor_callback::*;

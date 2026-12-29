@@ -14,9 +14,7 @@
 
 //! Real typed C import → packaged ChunkIO process → trusted contract replay.
 #![cfg(unix)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/boolean_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::boolean_source::*;
 use qcore_schemas::{PluginId, ProposedVerdict};
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
 use std::sync::Arc;

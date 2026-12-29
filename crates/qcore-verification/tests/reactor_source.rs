@@ -15,9 +15,7 @@
 //! Core-side derivation, import refusal and witness replay for the reactor
 //! callback capability. Every case here is a rejection except the two that say
 //! otherwise; no mutation may be admitted.
-#[path = "fixtures/reactor_program.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::reactor_program::*;
 
 use qcore_core::event_reactor::{self as model, EventOperation};
 use qcore_schemas::obligation::*;

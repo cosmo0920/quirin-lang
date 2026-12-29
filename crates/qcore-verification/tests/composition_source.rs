@@ -20,9 +20,7 @@
 //! anything about the OS: a recorded `munmap` call is a recorded call.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/composition_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::composition_source::*;
 
 /// The composition answers its family's whole sampled entry domain, in order,
 /// and every case names the prerequisite's own selected path for its outcome.

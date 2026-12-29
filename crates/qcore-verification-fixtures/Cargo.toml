@@ -1,0 +1,24 @@
+[package]
+name = "qcore-verification-fixtures"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Shared test-fixture modules for qcore-verification and provider conformance suites; never a dependency of a production crate."
+# Card PROVIDER-CONFORMANCE-CORE-FIXTURE-PATHS: testing-only. Never published,
+# and only a [dev-dependencies] entry of another workspace member
+# (`compiler/tests/workspace_layering.rs` holds both).
+publish = false
+
+[lib]
+# Test-support library only: tests live in their consumers' existing integration
+# test targets, so this crate adds no test binary of its own.
+test = false
+doctest = false
+
+[dependencies]
+qcore-c-gateway = { path = "../qcore-c-gateway", version = "0.1.0" }
+qcore-contract = { path = "../qcore-contract", version = "0.1.0" }
+qcore-core = { path = "../qcore-core", version = "0.1.0" }
+qcore-schemas = { path = "../qcore-schemas", version = "32.0.0" }
+qcore-verification = { path = "../qcore-verification", version = "0.4.0" }
+qcore-verifier-host = { path = "../qcore-verifier-host", version = "0.4.0" }

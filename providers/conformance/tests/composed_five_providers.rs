@@ -46,15 +46,9 @@
 //! moves; see `docs/reports/remaining-p08/README.md`.
 #![cfg(unix)]
 
-#[allow(dead_code)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/boolean_source.rs"]
-mod boolean;
-#[allow(dead_code)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/counter_source.rs"]
-mod counter;
-#[allow(dead_code)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/reactor_program.rs"]
-mod reactor;
+use qcore_verification_fixtures::boolean_source as boolean;
+use qcore_verification_fixtures::counter_source as counter;
+use qcore_verification_fixtures::reactor_program as reactor;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

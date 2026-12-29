@@ -25,9 +25,7 @@
 //! its own recipes, and re-running its own unedited composition.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../../crates/qcore-verification/tests/fixtures/filesystem_chunk_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::filesystem_chunk_close_composition::*;
 
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::composition_summary::{

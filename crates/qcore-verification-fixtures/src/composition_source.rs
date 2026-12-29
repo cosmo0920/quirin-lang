@@ -53,18 +53,18 @@ use std::path::PathBuf;
 
 /// The four pinned contracts this composition is taken under.
 pub const COMPOSITION_CONTRACT: &str =
-    include_str!("../../../../providers/qcore-provider-chunkio/contracts/chunkio/unmap_wrapper.qv");
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/unmap_wrapper.qv");
 pub const OUTCOMES_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_outcomes.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_outcomes.qv"
 );
 pub const ATTEMPT_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_attempts.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_attempts.qv"
 );
 pub const COUNTER_CONTRACT: &str =
-    include_str!("../../../../providers/qcore-provider-chunkio/contracts/chunkio/counters.qv");
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/counters.qv");
 
 /// The same C bodies the in-process `unmap_wrapper` unit tests import.
-pub const SOURCE: &str = include_str!("../../../../compiler/tests/fixtures/chunkio/unmap_source.c");
+pub const SOURCE: &str = include_str!("../../../compiler/tests/fixtures/chunkio/unmap_source.c");
 
 pub const WRAPPER: &str = "munmap_file";
 pub const NATIVE: &str = "cio_file_native_unmap";

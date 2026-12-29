@@ -17,6 +17,7 @@ members = [
     "crates/qcore-schemas",
     "crates/qcore-verifier-host",
     "crates/qcore-verification",
+    "crates/qcore-verification-fixtures",
     "crates/gateway-rules/rule-35-literal-decay",
     "crates/gateway-rules/rule-36-exact-formal-return",
     "crates/gateway-rules/rule-38-descriptor-cells",

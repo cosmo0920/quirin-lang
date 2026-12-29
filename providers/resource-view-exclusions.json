@@ -114,7 +114,7 @@
         "vocabulary": "source-policy"
       },
       "chunkio/lock_state.qv": {
-        "reader": "crates/qcore-verification/tests/fixtures/boolean_source.rs",
+        "reader": "crates/qcore-verification-fixtures/src/boolean_source.rs",
         "vocabulary": "source-policy"
       },
       "chunkio/memory_backend.qv": {

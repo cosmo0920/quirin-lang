@@ -21,9 +21,7 @@
 //! call.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/cleanup_replay_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::cleanup_replay_source::*;
 
 use qcore_schemas::cleanup_replay_summary::*;
 

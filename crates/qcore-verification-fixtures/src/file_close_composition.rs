@@ -58,26 +58,26 @@ use std::path::PathBuf;
 
 /// The seven pinned contracts these two compositions are taken under.
 pub const CLOSE_CONTRACT: &str =
-    include_str!("../../../../providers/qcore-provider-chunkio/contracts/chunkio/file_close.qv");
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/file_close.qv");
 pub const CLOSE_DELETE_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/file_close_delete.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/file_close_delete.qv"
 );
 pub const UNMAP_CONTRACT: &str =
-    include_str!("../../../../providers/qcore-provider-chunkio/contracts/chunkio/unmap_wrapper.qv");
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/unmap_wrapper.qv");
 pub const OUTCOMES_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_outcomes.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_outcomes.qv"
 );
 pub const DELETE_OUTCOMES_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_delete.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_delete.qv"
 );
 pub const ATTEMPT_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_attempts.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_attempts.qv"
 );
 pub const DELETE_ATTEMPT_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_delete_attempt.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_delete_attempt.qv"
 );
 pub const COUNTER_CONTRACT: &str =
-    include_str!("../../../../providers/qcore-provider-chunkio/contracts/chunkio/counters.qv");
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/counters.qv");
 
 #[cfg(target_os = "windows")]
 fn outcomes_contract() -> &'static str {
@@ -98,7 +98,7 @@ fn outcomes_contract() -> &'static str {
 /// The very C file the retained in-process `file_close` suite builds and
 /// asserts it still builds.
 pub const SOURCE: &str =
-    include_str!("../../../../compiler/tests/fixtures/chunkio/file_close_source.c");
+    include_str!("../../../compiler/tests/fixtures/chunkio/file_close_source.c");
 
 pub const WRAPPER: &str = "cio_file_close";
 pub const CLOSE: &str = "cio_file_native_close";

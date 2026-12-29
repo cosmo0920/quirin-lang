@@ -12,10 +12,8 @@
 //! and OS behaviour, custody, deletion and layout stay outside every claim.
 #![allow(dead_code)]
 
-#[path = "file_close_composition.rs"]
-pub mod backend;
-#[path = "memory_close_composition.rs"]
-pub mod memory;
+pub use crate::file_close_composition as backend;
+pub use crate::memory_close_composition as memory;
 
 use qcore_c_gateway::composition_source::{
     FilesystemChunkCloseSelection, FilesystemChunkCloseSourceImport,
@@ -42,7 +40,7 @@ use qcore_verifier_host::WitnessChecker;
 
 /// This family's own pinned contract.
 pub const COMPOSITION_CONTRACT: &str = include_str!(
-    "../../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_chunk_close.qv"
+    "../../../providers/qcore-provider-chunkio/contracts/chunkio/filesystem_chunk_close.qv"
 );
 
 /// This family's own derivation recipe: the exact bytes the retained ChunkIO

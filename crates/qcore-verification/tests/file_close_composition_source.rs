@@ -22,9 +22,7 @@
 //! an OS cleanup obligation.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/file_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::file_close_composition::*;
 
 use qcore_schemas::composition_summary::{
     DeletionOutcomeRecord, FILE_CLOSE_DELETE_SEMANTIC_PROFILE, FILE_CLOSE_SEMANTIC_PROFILE,

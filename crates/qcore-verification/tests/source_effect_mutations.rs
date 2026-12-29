@@ -26,9 +26,7 @@
 //! and no proposal may be admitted except by the core independently recomputing
 //! the Boolean-field paths of its own sealed import.
 
-#[path = "fixtures/boolean_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::boolean_source::*;
 
 use qcore_c_gateway::boolean_source::{
     ChunkSourceResult, ChunkSourceSummary, import_chunk_source_with_profile,

@@ -30,9 +30,7 @@
 //! any caller can reach this class at all.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../crates/qcore-verification/tests/fixtures/unsupported_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::unsupported_close_composition::*;
 
 use qcore_compiler::legacy_c::C11TranslationUnit;
 use qcore_compiler::verifier_plugins::chunkio::{

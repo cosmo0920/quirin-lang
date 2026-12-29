@@ -29,11 +29,7 @@
 //! claims over one imported translation unit, and the other two kinds keep a
 //! tripwire that fails the day a derivation first states one.
 
-#[path = "fixtures/boolean_source.rs"]
-// The shared fixture also serves test files that use its other helpers.
-#[allow(dead_code)]
-mod fixture;
-use fixture::{CONTRACT as SCALAR_CONTRACT, imports, task};
+use qcore_verification_fixtures::boolean_source::{CONTRACT as SCALAR_CONTRACT, imports, task};
 
 use qcore_c_gateway::boolean_source::{ChunkSourceResult, ChunkSourceSummary};
 use qcore_schemas::chunk_summary::{BooleanFieldContractWitness, BooleanFieldResult};

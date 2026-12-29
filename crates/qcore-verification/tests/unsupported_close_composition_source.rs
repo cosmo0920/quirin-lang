@@ -22,9 +22,7 @@
 //! `evaluate` reaches the same replay the retained in-process route reaches,
 //! over the same contract.
 
-#[path = "fixtures/unsupported_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::unsupported_close_composition::*;
 
 use qcore_schemas::composition_summary::{
     COMPOSITION_SOURCE_INPUT_KEY, CompositionFamilyInput, UNSUPPORTED_CLOSE_SEMANTIC_PROFILE,

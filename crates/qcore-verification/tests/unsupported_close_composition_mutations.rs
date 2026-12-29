@@ -24,9 +24,7 @@
 //! symbolic arm's own question proposed under a supported family's tag, in both
 //! directions. The **withheld-conclusion** group measures that an admitted
 //! proposal cannot be turned into a discharge by anything a producer sends.
-#[path = "fixtures/unsupported_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::unsupported_close_composition::*;
 
 use qcore_schemas::composition_summary::{
     CompositionFamilyInput, CompositionPrerequisiteSet, CompositionProposalRecord,

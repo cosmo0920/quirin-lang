@@ -26,9 +26,7 @@
 //! confirms the claimed triple is the one this context derives and then calls
 //! the same unedited `evaluate`.
 
-#[path = "fixtures/teardown_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::teardown_source::*;
 
 use qcore_schemas::call_use_summary::PrerequisiteIdentity;
 use qcore_verification::teardown_source::{

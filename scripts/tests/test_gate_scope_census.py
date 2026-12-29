@@ -189,7 +189,8 @@ class CensusAgreesWithTheModel(unittest.TestCase):
             if not entry["reads"]:
                 continue
             crates = {name for (name, path) in self.model.file_units if path == entry["source"]}
-            crates |= {name for (name, path) in self.model.file_nontest if path == entry["source"]}
+            nontest = {name for (name, path) in self.model.file_nontest if path == entry["source"]}
+            crates |= nontest | set(self.model.reverse_closure(nontest))
             units = {uid for uid, crate in self.units.items() if crate in crates}
             observed = [self.census["units"][uid] for uid in units if uid in self.census["units"]]
             if not observed:

@@ -23,9 +23,7 @@
 //! C allocation never discharges an OS cleanup obligation.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../crates/qcore-verification/tests/fixtures/file_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::file_close_composition::*;
 
 use qcore_compiler::cleanup_outcome::check_cleanup_outcomes;
 use qcore_compiler::counter_contract::check_counter_contract;

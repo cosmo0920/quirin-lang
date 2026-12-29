@@ -15,9 +15,7 @@
 //! Real typed C import → packaged ChunkIO process → trusted contract replay
 //! for the two teardown capabilities.
 #![cfg(unix)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/teardown_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::teardown_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::teardown_summary::{
     TEARDOWN_SOURCE_INPUT_KEY, TeardownFamilyInput, TeardownProposalRecord, TeardownSourceInput,

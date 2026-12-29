@@ -21,9 +21,7 @@
 //! asserted first and the row counts are pinned.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/cleanup_replay_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::cleanup_replay_source::*;
 
 use qcore_c_gateway::cleanup_replay_source::{
     CleanupReplayFamily, CleanupReplaySelection, CleanupReplaySourceResult,

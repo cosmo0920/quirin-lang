@@ -21,9 +21,7 @@
 //! prerequisite and re-running its own unedited replay.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../../crates/qcore-verification/tests/fixtures/cleanup_replay_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::cleanup_replay_source::*;
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::cleanup_replay_summary::{
     CLEANUP_REPLAY_SOURCE_INPUT_KEY, CleanupReplayCaseRecord, CleanupReplayFamilyInput,

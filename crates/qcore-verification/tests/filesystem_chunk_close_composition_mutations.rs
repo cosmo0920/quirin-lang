@@ -30,9 +30,7 @@
 //! this suite shares the direct file-close route's non-Windows boundary.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/filesystem_chunk_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::filesystem_chunk_close_composition::*;
 
 use qcore_schemas::composition_summary::{
     CompositionProposalRecord, DeletionOutcomeRecord, FilesystemChunkCloseCompositionRecord,

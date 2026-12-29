@@ -15,9 +15,7 @@
 //! Real typed C import → packaged ChunkIO process → trusted contract replay
 //! for the unsigned counter capability.
 #![cfg(unix)]
-#[path = "../../../crates/qcore-verification/tests/fixtures/counter_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::counter_source::*;
 use qcore_schemas::counter_summary::COUNTER_SOURCE_INPUT_KEY;
 use qcore_schemas::{PluginId, ProposedVerdict, SemanticWitness};
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};

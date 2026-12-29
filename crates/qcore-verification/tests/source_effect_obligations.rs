@@ -24,9 +24,7 @@
 //! Boundaries these tests pin rather than repair are named in
 //! `docs/reports/remaining-e01/README.md`.
 
-#[path = "fixtures/boolean_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::boolean_source::*;
 
 use qcore_c_gateway::boolean_source::{
     ChunkFrameSummary, ChunkSourceResult, ChunkSourceSummary, import_chunk_frame_helper,

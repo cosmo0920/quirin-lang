@@ -21,9 +21,7 @@
 //! reaches the same replay the retained in-process route reaches, over the same
 //! contracts.
 
-#[path = "fixtures/memory_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::memory_close_composition::*;
 
 use qcore_schemas::composition_summary::{
     COMPOSITION_SOURCE_INPUT_KEY, CompositionFamilyInput, MEMORY_CLOSE_SEMANTIC_PROFILE,

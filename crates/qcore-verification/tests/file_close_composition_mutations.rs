@@ -28,9 +28,7 @@
 //! three prerequisites, which re-establish theirs.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "fixtures/file_close_composition.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::file_close_composition::*;
 
 use qcore_c_gateway::composition_source::CompositionSourceResult;
 use qcore_schemas::SemanticWitness;

@@ -377,6 +377,14 @@
   },
   {
    "source": "compiler/tests/workspace_layering.rs",
+   "literal": "crates/qcore-verification-fixtures",
+   "reads": [
+    "crates/qcore-verification-fixtures/**"
+   ],
+   "why": "card PROVIDER-CONFORMANCE-CORE-FIXTURE-PATHS: its ALLOWED entry and verification_fixtures_are_a_dev_dependency_only read the crate's manifest; the whole directory, as for every ALLOWED member"
+  },
+  {
+   "source": "compiler/tests/workspace_layering.rs",
    "literal": "crates/qcore-frontend",
    "reads": [
     "crates/qcore-frontend/**"
@@ -712,52 +720,52 @@
    "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/boolean_source.rs",
+   "source": "crates/qcore-verification-fixtures/src/boolean_source.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/call_use_source.rs",
+   "source": "crates/qcore-verification-fixtures/src/call_use_source.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/cleanup_replay_source.rs",
+   "source": "crates/qcore-verification-fixtures/src/cleanup_replay_source.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/composition_source.rs",
+   "source": "crates/qcore-verification-fixtures/src/composition_source.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/counter_source.rs",
+   "source": "crates/qcore-verification-fixtures/src/counter_source.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/file_close_composition.rs",
+   "source": "crates/qcore-verification-fixtures/src/file_close_composition.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
    "source": "crates/qcore-verification/tests/fixtures/frame_source.rs",
@@ -768,20 +776,20 @@
    "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/memory_close_composition.rs",
+   "source": "crates/qcore-verification-fixtures/src/memory_close_composition.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
-   "source": "crates/qcore-verification/tests/fixtures/teardown_source.rs",
+   "source": "crates/qcore-verification-fixtures/src/teardown_source.rs",
    "literal": "contract/profiles/fluent-bit",
    "reads": [
     "contract/profiles/fluent-bit/**"
    ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
+   "why": "census: its units, or its reverse dependencies' units, open files under it and its source spells no filter covering them: the whole directory"
   },
   {
    "source": "crates/qcore-verification/tests/monkey_wait_projection.rs",

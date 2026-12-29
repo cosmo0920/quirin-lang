@@ -22,9 +22,7 @@
 //! re-running its own unedited composition.
 #![cfg(not(target_os = "windows"))]
 
-#[path = "../../../crates/qcore-verification/tests/fixtures/composition_source.rs"]
-mod fixture;
-use fixture::*;
+use qcore_verification_fixtures::composition_source::*;
 
 use qcore_schemas::SemanticWitness;
 use qcore_schemas::composition_summary::{
