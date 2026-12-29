@@ -1374,4 +1374,292 @@ theorem a_node_reached_around_the_cut_has_a_run_around_it {step : Nat → Nat �
   obtain ⟨e, member, taken⟩ := through xs avoids.1
   exact avoids.2 e member taken
 
+/-! ## Released-here provenance discharge (card MAY-ALIAS-RELEASED-HERE)
+
+`p = k_new(); … k_free(p); k = q->n;` with a formal or earlier-bound `q`:
+the existing provenance discharge asks whether the *read* name `q` was acquired
+by this body. Card **MAY-ALIAS-RELEASED-HERE** adds the dual discharge: if
+every release of `p` on every path reaching the read was of a freshly acquired,
+unescaped heap identity created by this body *after* `q` was last bound, then
+`q` cannot alias any object `p` released, so the release leaves `q` alone.
+
+Every path where `p` was not fresh, where `p` escaped before release, where `q`
+was rebound (e.g. `q = p`) after `p` was acquired, or where the custody state
+marks `p` and `q` definitely aliased stays fail-closed.
+
+Models `crates/qcore-c-gateway/src/may_alias.rs` (`record_fresh_acquisition`,
+`record_rebind_for_fresh`, `record_escape_for_fresh`,
+`record_release_provenance`, `join_release_provenance`,
+`released_here_discharges`) and `legacy_transfer::distinct_by_released_here`. -/
+
+/-- Whether a plain name currently MUST hold a freshly acquired, unescaped heap
+    identity created by this body, together with the plain names that MAY have
+    been rebound since that acquisition. -/
+inductive FreshStatus where
+  | fresh (tainted : List Name)
+  | notFresh
+  deriving DecidableEq, Repr
+
+/-- Join in the freshness lattice: `Fresh(T1) ⊔ Fresh(T2) = Fresh(T1 ∪ T2)`,
+    anything with `NotFresh` is `NotFresh`. -/
+def FreshStatus.join : FreshStatus → FreshStatus → FreshStatus
+  | .fresh t1, .fresh t2 => .fresh (t1 ++ t2)
+  | _, _ => .notFresh
+
+/-- Per-name release provenance lattice:
+    `NotReleased < FreshReleased(T) < UnrestrictedReleased`. -/
+inductive ReleaseStatus where
+  | notReleased
+  | freshReleased (tainted : List Name)
+  | unrestrictedReleased
+  deriving DecidableEq, Repr
+
+/-- Join in the release-provenance lattice. -/
+def ReleaseStatus.join : ReleaseStatus → ReleaseStatus → ReleaseStatus
+  | .notReleased, r => r
+  | r, .notReleased => r
+  | .freshReleased t1, .freshReleased t2 => .freshReleased (t1 ++ t2)
+  | _, _ => .unrestrictedReleased
+
+/-- Whether `r` records at least one release. -/
+def ReleaseStatus.isReleased : ReleaseStatus → Bool
+  | .notReleased => false
+  | .freshReleased _ => true
+  | .unrestrictedReleased => true
+
+/-- One path's may-alias facts extended with released-here provenance. -/
+structure ReleasedHereState where
+  fresh : Name → FreshStatus
+  rel : Name → ReleaseStatus
+  distinct : List (Name × Name)
+  bound : Name → Option Binding
+
+/-- Initial state: nothing fresh, nothing released, nothing proved, nothing bound. -/
+def ReleasedHereState.initial : ReleasedHereState :=
+  { fresh := fun _ => .notFresh,
+    rel := fun _ => .notReleased,
+    distinct := [],
+    bound := fun _ => none }
+
+/-- Single non-null identity bound to `n`. -/
+def denotesRH (s : ReleasedHereState) (n : Name) : Option Site :=
+  (s.bound n).bind (fun b => b.site)
+
+/-- Definite alias in `ReleasedHereState`. -/
+def definitelyAliasedRH (s : ReleasedHereState) (y x : Name) : Bool :=
+  match denotesRH s y, denotesRH s x with
+  | some a, some b => a == b
+  | _, _ => false
+
+/-- Provenance discharge on the read name `y`. -/
+def dischargedByProvenanceRH (s : ReleasedHereState) (y : Name) : Bool :=
+  match s.bound y with
+  | some b => b.site.isSome && b.bodyMade && b.live
+  | none => false
+
+/-- Guard discharge with definite-alias exception. -/
+def guardDischargesRH (s : ReleasedHereState) (y x : Name) : Bool :=
+  decide (normalize y x ∈ s.distinct) && !definitelyAliasedRH s y x
+
+/-- Card **MAY-ALIAS-RELEASED-HERE**: whether every release of `x` on every
+    path reaching this point was of a freshly acquired, unescaped body identity
+    created after `y` was last bound, and `y` and `x` are not definitely
+    aliased. -/
+def releasedHereDischarges (s : ReleasedHereState) (y x : Name) : Bool :=
+  match s.rel x with
+  | .freshReleased tainted => !(decide (y ∈ tainted)) && !definitelyAliasedRH s y x
+  | _ => false
+
+/-- Whether releasing peer `x` refuses a read of `y` in `ReleasedHereState`. -/
+def refusesPeerRH (c : Classes) (s : ReleasedHereState) (y x : Name) : Bool :=
+  !dischargedByProvenanceRH s y
+    && (s.rel x).isReleased
+    && peer c y x
+    && !guardDischargesRH s y x
+    && !releasedHereDischarges s y x
+
+/-- Record a fresh heap acquisition into `p`: `p` starts with an empty tainted
+    set, and every other currently-fresh name adds `p` to its tainted set. -/
+def acquireFresh (s : ReleasedHereState) (p : Name) : ReleasedHereState :=
+  { s with
+    fresh := fun n =>
+      if n == p then .fresh []
+      else match s.fresh n with
+           | .fresh t => .fresh (p :: t)
+           | .notFresh => .notFresh,
+    distinct := s.distinct.filter (fun pair => !(pair.1 == p) && !(pair.2 == p)) }
+
+/-- Record a non-fresh rebinding of `n` (including `n = p`): `n` loses freshness,
+    every currently-fresh name adds `n` to its tainted set, and guards
+    mentioning `n` are dropped. -/
+def rebindNonFresh (s : ReleasedHereState) (n : Name) : ReleasedHereState :=
+  { s with
+    fresh := fun m =>
+      if m == n then .notFresh
+      else match s.fresh m with
+           | .fresh t => .fresh (n :: t)
+           | .notFresh => .notFresh,
+    distinct := s.distinct.filter (fun pair => !(pair.1 == n) && !(pair.2 == n)) }
+
+/-- Record that `p` may have escaped (stored into memory, consumed, retained,
+    or passed to an unmodeled effect): `p` loses freshness. -/
+def escapeFresh (s : ReleasedHereState) (p : Name) : ReleasedHereState :=
+  { s with
+    fresh := fun n => if n == p then .notFresh else s.fresh n }
+
+/-- Record a release of `p`, joining its release provenance in the lattice
+    `NotReleased < FreshReleased(T) < UnrestrictedReleased`. -/
+def releaseWithProvenance (s : ReleasedHereState) (p : Name) : ReleasedHereState :=
+  let contribution : ReleaseStatus :=
+    match s.fresh p with
+    | .fresh t => .freshReleased t
+    | .notFresh => .unrestrictedReleased
+  { s with
+    fresh := fun n => if n == p then .notFresh else s.fresh n,
+    rel := fun n => if n == p then (s.rel n).join contribution else s.rel n }
+
+/-- Join two incoming `ReleasedHereState` paths. -/
+def joinRH (s t : ReleasedHereState) : ReleasedHereState :=
+  { fresh := fun n => (s.fresh n).join (t.fresh n),
+    rel := fun n => (s.rel n).join (t.rel n),
+    distinct := s.distinct.filter (fun pair => decide (pair ∈ t.distinct)),
+    bound := s.bound }
+
+/-- **Headline positive theorem**: acquiring `p` freshly and releasing `p`
+    without rebinding `q` (and with no definite alias) discharges `q` against
+    `p`'s release. -/
+theorem fresh_release_discharges_untainted_peer {c : Classes} {s : ReleasedHereState}
+    {p q : Name} (hrel : s.rel p = .notReleased)
+    (hnotalias : definitelyAliasedRH s q p = false) :
+    let s' := releaseWithProvenance (acquireFresh s p) p
+    releasedHereDischarges s' q p = true ∧ refusesPeerRH c s' q p = false := by
+  intro s'
+  have hda : definitelyAliasedRH s' q p = false := by
+    simpa [s', definitelyAliasedRH, denotesRH, releaseWithProvenance, acquireFresh] using hnotalias
+  have hdis : releasedHereDischarges s' q p = true := by
+    rw [releasedHereDischarges]
+    have hrel' : s'.rel p = .freshReleased [] := by
+      simp [s', releaseWithProvenance, acquireFresh, ReleaseStatus.join, hrel]
+    simp [hrel', hda]
+  exact ⟨hdis, by simp [refusesPeerRH, hdis]⟩
+
+/-- **Fail-closed on copy/rebind**: if `q` is rebound (e.g. `q = p`) after `p`
+    is freshly acquired and before `p` is released, `q` is tainted and the
+    release is NOT discharged; a peer read of `q` is refused. -/
+theorem rebind_after_acquire_taints_and_refuses {c : Classes} {s : ReleasedHereState}
+    {p q : Name} (hne : p ≠ q)
+    (hpeer : peer c q p = true)
+    (hprov : dischargedByProvenanceRH s q = false)
+    (hguard : guardDischargesRH (releaseWithProvenance (rebindNonFresh (acquireFresh s p) q) p) q p = false) :
+    let s' := releaseWithProvenance (rebindNonFresh (acquireFresh s p) q) p
+    releasedHereDischarges s' q p = false ∧ refusesPeerRH c s' q p = true := by
+  intro s'
+  have hprov' : dischargedByProvenanceRH s' q = false := by
+    simpa [s', dischargedByProvenanceRH, releaseWithProvenance, rebindNonFresh, acquireFresh] using hprov
+  have hrel_is : (s'.rel p).isReleased = true := by
+    cases hr : s.rel p <;>
+      simp [s', releaseWithProvenance, rebindNonFresh, acquireFresh, ReleaseStatus.join,
+        ReleaseStatus.isReleased, hne, hr]
+  have hdis : releasedHereDischarges s' q p = false := by
+    cases hr : s.rel p <;>
+      simp [s', releasedHereDischarges, releaseWithProvenance, rebindNonFresh, acquireFresh,
+        ReleaseStatus.join, hne, hr]
+  have hguard' : guardDischargesRH s' q p = false := hguard
+  exact ⟨hdis, by simp [refusesPeerRH, hprov', hrel_is, hpeer, hguard', hdis]⟩
+
+/-- **Fail-closed on non-fresh release**: releasing a name that is not known
+    fresh moves it to `unrestrictedReleased` and never discharges any peer. -/
+theorem non_fresh_release_never_discharges {c : Classes} {s : ReleasedHereState}
+    {p q : Name} (hnotfresh : s.fresh p = .notFresh)
+    (hpeer : peer c q p = true)
+    (hprov : dischargedByProvenanceRH s q = false)
+    (hguard : guardDischargesRH (releaseWithProvenance s p) q p = false) :
+    let s' := releaseWithProvenance s p
+    releasedHereDischarges s' q p = false ∧ refusesPeerRH c s' q p = true := by
+  intro s'
+  have hprov' : dischargedByProvenanceRH s' q = false := by
+    simpa [s', dischargedByProvenanceRH, releaseWithProvenance] using hprov
+  have hrel_is : (s'.rel p).isReleased = true := by
+    cases hr : s.rel p <;>
+      simp [s', releaseWithProvenance, ReleaseStatus.join, ReleaseStatus.isReleased, hnotfresh, hr]
+  have hdis : releasedHereDischarges s' q p = false := by
+    cases hr : s.rel p <;>
+      simp [s', releasedHereDischarges, releaseWithProvenance, ReleaseStatus.join, hnotfresh, hr]
+  have hguard' : guardDischargesRH s' q p = false := hguard
+  exact ⟨hdis, by simp [refusesPeerRH, hprov', hrel_is, hpeer, hguard', hdis]⟩
+
+/-- **Fail-closed on escape**: if `p` escapes before being released, freshness
+    is cleared and the release does not discharge `q`. -/
+theorem escape_invalidates_freshness {c : Classes} {s : ReleasedHereState}
+    {p q : Name}
+    (hpeer : peer c q p = true)
+    (hprov : dischargedByProvenanceRH s q = false)
+    (hguard : guardDischargesRH (releaseWithProvenance (escapeFresh (acquireFresh s p) p) p) q p = false) :
+    let s' := releaseWithProvenance (escapeFresh (acquireFresh s p) p) p
+    releasedHereDischarges s' q p = false ∧ refusesPeerRH c s' q p = true := by
+  have hnf : (escapeFresh (acquireFresh s p) p).fresh p = .notFresh := by
+    simp [escapeFresh]
+  have hprov' : dischargedByProvenanceRH (escapeFresh (acquireFresh s p) p) q = false := by
+    simpa [dischargedByProvenanceRH, escapeFresh, acquireFresh] using hprov
+  exact non_fresh_release_never_discharges hnf hpeer hprov' hguard
+
+/-- **Definite-alias exception**: a definite alias always defeats the
+    released-here discharge, just as it defeats a pointer-inequality guard. -/
+theorem definite_alias_defeats_released_here {s : ReleasedHereState} {y x : Name}
+    (halias : definitelyAliasedRH s y x = true) :
+    releasedHereDischarges s y x = false := by
+  cases hr : s.rel x <;> simp [releasedHereDischarges, hr, halias]
+
+/-- Joining a fresh release on one path with an unrestricted release on another
+    path yields `unrestrictedReleased`, so no peer is discharged. -/
+theorem join_of_fresh_and_unrestricted_is_unrestricted {s t : ReleasedHereState}
+    {p q : Name} {tainted : List Name}
+    (hs : s.rel p = .freshReleased tainted) (ht : t.rel p = .unrestrictedReleased) :
+    (joinRH s t).rel p = .unrestrictedReleased
+      ∧ releasedHereDischarges (joinRH s t) q p = false := by
+  simp [joinRH, ReleaseStatus.join, releasedHereDischarges, hs, ht]
+
+/-- Joining a fresh release on one path with `notReleased` on another path
+    preserves the fresh release provenance (e.g. `if (c) { p = k_new(); k_free(p); }`). -/
+theorem join_of_fresh_and_not_released_preserves_fresh {s t : ReleasedHereState}
+    {p : Name} {tainted : List Name}
+    (hs : s.rel p = .freshReleased tainted) (ht : t.rel p = .notReleased) :
+    (joinRH s t).rel p = .freshReleased tainted := by
+  simp [joinRH, ReleaseStatus.join, hs, ht]
+
+/-- Joining two paths where `q` is tainted on either incoming path keeps `q`
+    tainted and refuses discharge. -/
+theorem join_unions_tainted_sets {s t : ReleasedHereState} {p q : Name}
+    {t1 t2 : List Name}
+    (hs : s.rel p = .freshReleased t1) (ht : t.rel p = .freshReleased t2)
+    (hq : q ∈ t1 ∨ q ∈ t2) :
+    releasedHereDischarges (joinRH s t) q p = false := by
+  have hmem : q ∈ t1 ++ t2 := List.mem_append.mpr hq
+  simp [joinRH, ReleaseStatus.join, releasedHereDischarges, hs, ht, hmem]
+
+/-- **Loop soundness**: once `p` has been released while `q` was tainted (e.g.
+    in iteration 1 after `q = p`), a subsequent fresh acquisition and release of
+    `p` in iteration 2 NEVER clears `q`'s taint. -/
+theorem prior_tainted_release_survives_later_fresh_release {s : ReleasedHereState}
+    {p q : Name} {tainted : List Name}
+    (hprior : s.rel p = .freshReleased tainted) (hq : q ∈ tainted) :
+    let s' := releaseWithProvenance (acquireFresh s p) p
+    releasedHereDischarges s' q p = false := by
+  simp [releasedHereDischarges, releaseWithProvenance, acquireFresh, ReleaseStatus.join,
+    hprior, hq]
+
+/-- **Load-bearing witness**: `p = k_new(); k_free(p); q->n` was refused by the
+    pre-card rule (`refuses`), is discharged by `refusesPeerRH`, and is still
+    refused by `refusesPeerRH` when `q` is rebound after `p`'s acquisition. -/
+theorem released_here_discharge_is_load_bearing :
+    let c : Classes := { pointed := fun _ => [.record 0] }
+    let oldState : State := recordRelease State.initial 0
+    let freshRel := releaseWithProvenance (acquireFresh ReleasedHereState.initial 0) 0
+    let aliasedRel :=
+      releaseWithProvenance (rebindNonFresh (acquireFresh ReleasedHereState.initial 0) 1) 0
+    refuses c oldState 1 = true
+      ∧ refusesPeerRH c freshRel 1 0 = false
+      ∧ refusesPeerRH c aliasedRel 1 0 = true := by
+  decide
+
 end QCore.MayAlias

@@ -72,7 +72,7 @@
 //!   and `Y` to the *same* single non-null identity, so they are not merely
 //!   *able* to denote one object, they *do*. Not a discharge: a strengthening.
 //!
-//! ## The two discharges
+//! ## The three discharges
 //!
 //! * **Provenance.** `Y` is bound, at the use, to exactly one live identity
 //!   *this body acquired* — not a caller-held entry site. A body-made
@@ -81,6 +81,14 @@
 //!   question. Decided in [`crate::legacy_c`] against the abstract state, not
 //!   here. This is also the discharge that covers ALIAS-LOCALS' first
 //!   local-specific case, a local bound from a body acquisition.
+//! * **Released-here provenance** (card **MAY-ALIAS-RELEASED-HERE**). Every
+//!   release of `X` on every path reaching the use was of a freshly acquired
+//!   heap identity created by *this* body after `Y` was last bound, and `X`
+//!   did not escape before the release. Because `Y` already held its value
+//!   before `X` was acquired and was never rebound or copied from `X`, `X`'s
+//!   release cannot have destroyed `Y`'s object. Computed flow-sensitively in
+//!   [`crate::legacy_c`] alongside `released` and `distinct`. **A definite
+//!   alias defeats it**, just like pointer inequality.
 //! * **Pointer inequality.** A branch on `X != Y` (or `X == Y`) reaching the
 //!   use on the distinct edge. Decided flow-sensitively in [`crate::legacy_c`]
 //!   through `LegacyInstruction::BranchOnDistinct`; a rebinding of either name
@@ -114,8 +122,6 @@
 //! * a function whose declarations the reader **refused**: no type sharing is
 //!   established there, so the precondition of the rule never holds and the
 //!   pre-existing answer stands (`C02-P-ALIAS-UNTYPED`);
-//! * an object the released name **owned**: `p = new(); release(p); q->f` is
-//!   refused though `q`'s object is older (`MAY-ALIAS-RELEASED-HERE`);
 //! * names whose declared type is read and is not one pointer to a record —
 //!   `void *`, multi-star (`C02-P-ALIAS-UNTYPED`). A definite
 //!   alias between two such names is *not* related either: the definite-alias
@@ -143,7 +149,7 @@
 //! * a released place (card MAY-ALIAS-RELEASED-PLACE): `q->n` after a release
 //!   of `h->m` ([`source_release_obliges`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::record_pointer_class::{PointedNames, related};
 use crate::typed_field_access::FunctionTypes;
@@ -371,6 +377,138 @@ pub(crate) fn propagate_distinct_copy(
         })
         .collect::<Vec<_>>();
     distinct.extend(propagated);
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: record that `name` has just received a
+/// freshly acquired heap identity created by this body.
+///
+/// Any other currently-fresh name `other` adds `name` to its tainted set
+/// (because `name` was rebound after `other` was acquired), and `name` itself
+/// begins with an empty tainted set.
+pub(crate) fn record_fresh_acquisition(
+    fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    name: &str,
+) {
+    for (other, tainted) in fresh_tainted.iter_mut() {
+        if other != name {
+            tainted.insert(name.to_owned());
+        }
+    }
+    fresh_tainted.insert(name.to_owned(), BTreeSet::new());
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: record that plain name `name` was rebound
+/// to a non-fresh value (including a copy `name = p`).
+///
+/// `name` is no longer known fresh, and every currently-fresh name adds `name`
+/// to its tainted set because `name` was bound *after* that acquisition.
+pub(crate) fn record_rebind_for_fresh(
+    fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    name: &str,
+) {
+    fresh_tainted.remove(name);
+    for tainted in fresh_tainted.values_mut() {
+        tainted.insert(name.to_owned());
+    }
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: record that `name` may have escaped
+/// (stored into memory, consumed, retained, or passed to an unmodeled effect),
+/// so its freshness can no longer discharge a subsequent release.
+pub(crate) fn record_escape_for_fresh(
+    fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    name: &str,
+) {
+    fresh_tainted.remove(name);
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: record a release of `name`, joining its
+/// release provenance in the finite-height lattice
+/// `NotReleased < FreshReleased(T) < UnrestrictedReleased`.
+///
+/// `name` is removed from `fresh_tainted` because the freshly acquired object
+/// has now been released. If `name` was fresh with tainted set `T`, that
+/// `FreshReleased(T)` is joined with any prior release provenance for `name`;
+/// otherwise `name` moves to `UnrestrictedReleased` (absent from
+/// `released_fresh_tainted`).
+pub(crate) fn record_release_provenance(
+    released: &mut BTreeSet<String>,
+    fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    released_fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    name: &str,
+) {
+    let was_released = !released.insert(name.to_owned());
+    let current_fresh = fresh_tainted.remove(name);
+    match (was_released, current_fresh) {
+        (false, Some(tainted)) => {
+            released_fresh_tainted.insert(name.to_owned(), tainted);
+        }
+        (true, Some(tainted)) => {
+            if let Some(existing) = released_fresh_tainted.get_mut(name) {
+                existing.extend(tainted);
+            }
+        }
+        (_, None) => {
+            released_fresh_tainted.remove(name);
+        }
+    }
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: join `incoming`'s release provenance and
+/// freshness facts into `self` in their respective finite-height
+/// join-semilattices.
+///
+/// Must be called **before** extending `self_released` with
+/// `incoming_released`, because the lattice distinguishes `NotReleased` from
+/// `UnrestrictedReleased` by membership in `released`.
+pub(crate) fn join_release_provenance(
+    self_released: &BTreeSet<String>,
+    self_fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    self_released_fresh_tainted: &mut BTreeMap<String, BTreeSet<String>>,
+    incoming_released: &BTreeSet<String>,
+    incoming_fresh_tainted: &BTreeMap<String, BTreeSet<String>>,
+    incoming_released_fresh_tainted: &BTreeMap<String, BTreeSet<String>>,
+) {
+    for name in incoming_released {
+        let self_was_released = self_released.contains(name);
+        let inc_fresh = incoming_released_fresh_tainted.get(name);
+        if !self_was_released {
+            if let Some(tainted) = inc_fresh {
+                self_released_fresh_tainted.insert(name.clone(), tainted.clone());
+            }
+        } else {
+            match (self_released_fresh_tainted.get_mut(name), inc_fresh) {
+                (Some(self_tainted), Some(inc_tainted)) => {
+                    self_tainted.extend(inc_tainted.iter().cloned());
+                }
+                (Some(_), None) => {
+                    self_released_fresh_tainted.remove(name);
+                }
+                (None, _) => {}
+            }
+        }
+    }
+    self_fresh_tainted.retain(|name, self_tainted| {
+        if let Some(inc_tainted) = incoming_fresh_tainted.get(name) {
+            self_tainted.extend(inc_tainted.iter().cloned());
+            true
+        } else {
+            false
+        }
+    });
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: whether every release of `peer` on every
+/// path reaching this point was of a freshly acquired, unescaped body identity
+/// created after `place` was last bound.
+pub(crate) fn released_here_discharges(
+    released_fresh_tainted: &BTreeMap<String, BTreeSet<String>>,
+    place: &str,
+    peer: &str,
+) -> bool {
+    released_fresh_tainted
+        .get(peer)
+        .is_some_and(|tainted| !tainted.contains(place))
 }
 
 #[cfg(test)]
@@ -692,5 +830,240 @@ mod tests {
         propagate_distinct_copy(&mut distinct, "c", "p->f");
         propagate_distinct_copy(&mut distinct, "*out", "b");
         assert_eq!(distinct, BTreeSet::from([("a".to_owned(), "b".to_owned())]));
+    }
+
+    // ----------------------------------------------------------------------
+    // MAY-ALIAS-RELEASED-HERE: released-here provenance lattice
+    // ----------------------------------------------------------------------
+
+    #[test]
+    fn fresh_release_discharges_untainted_peer_and_refuses_rebound_peer() {
+        let mut released = BTreeSet::new();
+        let mut fresh = BTreeMap::new();
+        let mut released_fresh = BTreeMap::new();
+
+        record_fresh_acquisition(&mut fresh, "p");
+        record_rebind_for_fresh(&mut fresh, "r");
+        record_release_provenance(&mut released, &mut fresh, &mut released_fresh, "p");
+
+        assert!(released.contains("p"));
+        assert!(!fresh.contains_key("p"));
+        // `q` was not rebound after `p = k_new()` -> discharged.
+        assert!(released_here_discharges(&released_fresh, "q", "p"));
+        // `r` was rebound after `p = k_new()` -> tainted, NOT discharged.
+        assert!(!released_here_discharges(&released_fresh, "r", "p"));
+    }
+
+    #[test]
+    fn non_fresh_or_escaped_release_never_discharges() {
+        let mut released = BTreeSet::new();
+        let mut fresh = BTreeMap::new();
+        let mut released_fresh = BTreeMap::new();
+
+        // Releasing a non-fresh name moves directly to UnrestrictedReleased.
+        record_release_provenance(&mut released, &mut fresh, &mut released_fresh, "a");
+        assert!(released.contains("a"));
+        assert!(!released_here_discharges(&released_fresh, "q", "a"));
+
+        // Escaping a fresh name before release clears freshness.
+        record_fresh_acquisition(&mut fresh, "p");
+        record_escape_for_fresh(&mut fresh, "p");
+        record_release_provenance(&mut released, &mut fresh, &mut released_fresh, "p");
+        assert!(released.contains("p"));
+        assert!(!released_here_discharges(&released_fresh, "q", "p"));
+    }
+
+    #[test]
+    fn prior_tainted_or_unrestricted_release_survives_later_fresh_release() {
+        // Loop soundness: iteration 1 taints `q` and releases `p`; iteration 2
+        // freshly acquires and releases `p`. `q` must remain tainted.
+        let mut released = BTreeSet::new();
+        let mut fresh = BTreeMap::new();
+        let mut released_fresh = BTreeMap::new();
+
+        record_fresh_acquisition(&mut fresh, "p");
+        record_rebind_for_fresh(&mut fresh, "q");
+        record_release_provenance(&mut released, &mut fresh, &mut released_fresh, "p");
+        assert!(!released_here_discharges(&released_fresh, "q", "p"));
+
+        record_fresh_acquisition(&mut fresh, "p");
+        record_release_provenance(&mut released, &mut fresh, &mut released_fresh, "p");
+        assert!(!released_here_discharges(&released_fresh, "q", "p"));
+
+        // Prior unrestricted release followed by a fresh release stays unrestricted.
+        let mut r2 = BTreeSet::new();
+        let mut f2 = BTreeMap::new();
+        let mut rf2 = BTreeMap::new();
+        record_release_provenance(&mut r2, &mut f2, &mut rf2, "p");
+        record_fresh_acquisition(&mut f2, "p");
+        record_release_provenance(&mut r2, &mut f2, &mut rf2, "p");
+        assert!(!released_here_discharges(&rf2, "q", "p"));
+    }
+
+    #[test]
+    fn join_release_provenance_respects_all_lattice_combinations() {
+        // FreshReleased(T) ⊔ NotReleased = FreshReleased(T)
+        let mut r1 = BTreeSet::from(["p".to_owned()]);
+        let mut f1 = BTreeMap::new();
+        let mut rf1 = BTreeMap::from([("p".to_owned(), BTreeSet::from(["r".to_owned()]))]);
+        join_release_provenance(
+            &r1,
+            &mut f1,
+            &mut rf1,
+            &BTreeSet::new(),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert!(released_here_discharges(&rf1, "q", "p"));
+        assert!(!released_here_discharges(&rf1, "r", "p"));
+
+        // NotReleased ⊔ FreshReleased(T) = FreshReleased(T)
+        let r_empty = BTreeSet::new();
+        let mut f_empty = BTreeMap::new();
+        let mut rf_empty = BTreeMap::new();
+        join_release_provenance(&r_empty, &mut f_empty, &mut rf_empty, &r1, &f1, &rf1);
+        assert!(released_here_discharges(&rf_empty, "q", "p"));
+        assert!(!released_here_discharges(&rf_empty, "r", "p"));
+
+        // FreshReleased({r}) ⊔ FreshReleased({s}) = FreshReleased({r, s})
+        let r2 = BTreeSet::from(["p".to_owned()]);
+        let rf2 = BTreeMap::from([("p".to_owned(), BTreeSet::from(["s".to_owned()]))]);
+        join_release_provenance(&r1, &mut f1, &mut rf1, &r2, &BTreeMap::new(), &rf2);
+        r1.extend(r2.iter().cloned());
+        assert!(released_here_discharges(&rf1, "q", "p"));
+        assert!(!released_here_discharges(&rf1, "r", "p"));
+        assert!(!released_here_discharges(&rf1, "s", "p"));
+
+        // FreshReleased(T) ⊔ UnrestrictedReleased = UnrestrictedReleased
+        let r_unr = BTreeSet::from(["p".to_owned()]);
+        join_release_provenance(
+            &r1,
+            &mut f1,
+            &mut rf1,
+            &r_unr,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert!(!released_here_discharges(&rf1, "q", "p"));
+    }
+
+    #[test]
+    fn released_here_c11_end_to_end_safe_and_fail_closed() {
+        if crate::clang_command().is_err() {
+            return;
+        }
+        let contracts_src = "\
+module contract;\n\
+extern fn k_free(p: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(p, nullable);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn k_look(p: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn k_new() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };";
+        let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+            &BTreeMap::from([("may_alias_rh_unit.qv".to_owned(), contracts_src.to_owned())]),
+        )
+        .expect("contracts load");
+        let callees = "void k_free(void *p); void k_look(void *p); void *k_new(void);";
+        let s_decl = "typedef struct s { int n; struct s *next; } S;";
+        let check = |unit: &str| {
+            let source = format!("{callees}\n{unit}");
+            crate::legacy_c::analyze_unrestricted_c11(
+                &crate::legacy_c::C11TranslationUnit {
+                    source: &source,
+                    ..Default::default()
+                },
+                "w",
+                &contracts,
+            )
+            .expect("Clang accepts fixture")
+        };
+
+        for safe in [
+            format!(
+                "{s_decl} int w(struct s *q) {{ struct s *p = k_new(); int k = 0; \
+                 if (!p) {{ return 0; }} k_free(p); k = q->n; return k; }}"
+            ),
+            format!(
+                "{s_decl} int w(S *q) {{ S *p = k_new(); int k = 0; \
+                 if (!p) {{ return 0; }} k_free(p); k = q->n; return k; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *arg) {{ struct s *q = arg; struct s *p = k_new(); \
+                 if (!p) {{ return 0; }} k_free(p); return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q) {{ struct s *p = k_new(); \
+                 if (!p) {{ return 0; }} k_look(p); k_free(p); return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q, int c) {{ \
+                 if (c) {{ struct s *p = k_new(); if (!p) {{ return 0; }} k_free(p); }} \
+                 return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q) {{ \
+                 struct s *p = k_new(); if (!p) {{ return 0; }} k_free(p); \
+                 p = k_new(); if (!p) {{ return 0; }} k_free(p); \
+                 return q->n; }}"
+            ),
+            "int w(int *q) { int *p = k_new(); if (!p) { return 0; } k_free(p); return *q; }"
+                .to_owned(),
+        ] {
+            let result = check(&safe);
+            assert!(
+                matches!(result, crate::legacy_c::UnrestrictedLegacyResult::Safe(_)),
+                "expected Safe for `{safe}`, got {result:?}"
+            );
+        }
+
+        for non_safe in [
+            format!(
+                "{s_decl} int w(struct s *q) {{ struct s *p = k_new(); \
+                 if (!p) {{ return 0; }} q = p; k_free(p); return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q) {{ struct s *p = k_new(); struct s *r; \
+                 if (!p) {{ return 0; }} r = p; q = r; k_free(p); return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q, int c) {{ struct s *p = k_new(); \
+                 if (!p) {{ return 0; }} if (c) {{ q = p; }} k_free(p); return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q, int c) {{ struct s *p; \
+                 if (c) {{ p = k_new(); if (!p) {{ return 0; }} }} else {{ p = q; }} \
+                 k_free(p); return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q, struct s *p, int c) {{ \
+                 if (c) {{ k_free(p); }} else {{ p = k_new(); if (!p) {{ return 0; }} k_free(p); }} \
+                 return q->n; }}"
+            ),
+            format!(
+                "{s_decl} int w(struct s *q, struct s *p) {{ \
+                 k_free(p); p = k_new(); if (!p) {{ return 0; }} k_free(p); return q->n; }}"
+            ),
+            format!("{s_decl} int w(struct s *q, struct s *p) {{ k_free(p); return q->n; }}"),
+            format!(
+                "{s_decl} int w(struct s *q) {{ int i; int k = 0; \
+                 for (i = 0; i < 2; i++) {{ \
+                     struct s *p = k_new(); if (!p) {{ return 0; }} \
+                     if (i == 0) {{ q = p; }} k_free(p); k = q->n; \
+                 }} return k; }}"
+            ),
+            format!(
+                "{s_decl} struct s *g; int w(void) {{ struct s *p = k_new(); \
+                 if (!p) {{ return 0; }} g = p; k_free(p); return g->n; }}"
+            ),
+        ] {
+            let result = check(&non_safe);
+            assert!(
+                !matches!(result, crate::legacy_c::UnrestrictedLegacyResult::Safe(_)),
+                "expected non-Safe (fail-closed) for `{non_safe}`, got {result:?}"
+            );
+        }
     }
 }

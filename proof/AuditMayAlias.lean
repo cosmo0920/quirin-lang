@@ -130,3 +130,15 @@ it for one bounded relation, in both directions.
 #print axioms QCore.MayAlias.the_rule_is_not_vacuous
 #print axioms QCore.MayAlias.the_guard_discharge_is_load_bearing
 #print axioms QCore.MayAlias.the_provenance_discharge_is_load_bearing
+
+-- Released-here provenance discharge (MAY-ALIAS-RELEASED-HERE).
+#print axioms QCore.MayAlias.fresh_release_discharges_untainted_peer
+#print axioms QCore.MayAlias.rebind_after_acquire_taints_and_refuses
+#print axioms QCore.MayAlias.non_fresh_release_never_discharges
+#print axioms QCore.MayAlias.escape_invalidates_freshness
+#print axioms QCore.MayAlias.definite_alias_defeats_released_here
+#print axioms QCore.MayAlias.join_of_fresh_and_unrestricted_is_unrestricted
+#print axioms QCore.MayAlias.join_of_fresh_and_not_released_preserves_fresh
+#print axioms QCore.MayAlias.join_unions_tainted_sets
+#print axioms QCore.MayAlias.prior_tainted_release_survives_later_fresh_release
+#print axioms QCore.MayAlias.released_here_discharge_is_load_bearing

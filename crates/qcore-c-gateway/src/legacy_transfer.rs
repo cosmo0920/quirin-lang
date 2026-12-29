@@ -1104,12 +1104,31 @@ pub(super) struct NodeAliasFacts {
     /// A *must* fact, joined by intersection and dropped when either of its
     /// names is rebound.
     pub(super) distinct: BTreeSet<(String, String)>,
+    /// Card **MAY-ALIAS-RELEASED-HERE**: plain names that currently MUST hold
+    /// a freshly acquired heap identity created in this body (and not escaped),
+    /// mapped to the plain names that MAY have been rebound after that
+    /// acquisition on some path reaching this node.
+    pub(super) fresh_tainted: BTreeMap<String, BTreeSet<String>>,
+    /// Card **MAY-ALIAS-RELEASED-HERE**: for each `name ∈ released` whose EVERY
+    /// release on EVERY path reaching this node was of a freshly acquired,
+    /// unescaped body identity, the plain names that MAY have been rebound
+    /// between that acquisition and the release. Absent for any `name` that
+    /// had an unrestricted (non-fresh) release on some path.
+    pub(super) released_fresh_tainted: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl NodeAliasFacts {
     /// Join an incoming edge's facts. Returns whether anything changed.
     pub(super) fn absorb(&mut self, incoming: &Self) -> bool {
         let before = self.clone();
+        crate::may_alias::join_release_provenance(
+            &self.released,
+            &mut self.fresh_tainted,
+            &mut self.released_fresh_tainted,
+            &incoming.released,
+            &incoming.fresh_tainted,
+            &incoming.released_fresh_tainted,
+        );
         self.released.extend(incoming.released.iter().cloned());
         self.distinct
             .retain(|pair| incoming.distinct.contains(pair));
@@ -1124,6 +1143,20 @@ impl NodeAliasFacts {
             (other.to_owned(), one.to_owned())
         };
         self.distinct.contains(&pair)
+    }
+
+    /// Card **MAY-ALIAS-RELEASED-HERE**: whether every prior release of `peer`
+    /// reaching this node was of a body-fresh identity acquired after `place`
+    /// was last bound.
+    pub(super) fn released_here_distinct(&self, place: &str, peer: &str) -> bool {
+        crate::may_alias::released_here_discharges(&self.released_fresh_tainted, place, peer)
+    }
+
+    /// Card **MAY-ALIAS-RELEASED-HERE**: whether a release of `peer` occurring
+    /// at this node itself releases a body-fresh identity acquired after
+    /// `place` was last bound.
+    pub(super) fn own_release_fresh_distinct(&self, place: &str, peer: &str) -> bool {
+        crate::may_alias::released_here_discharges(&self.fresh_tainted, place, peer)
     }
 }
 
@@ -1175,6 +1208,8 @@ pub(super) fn rebound_names(instruction: &LegacyInstruction) -> Vec<&str> {
     let mut names = match instruction {
         LegacyInstruction::Acquire { destination, .. }
         | LegacyInstruction::Alias { destination, .. }
+        | LegacyInstruction::MoveOut { destination, .. }
+        | LegacyInstruction::InteriorMoveOut { destination, .. }
         | LegacyInstruction::OpaqueValue { destination, .. }
         | LegacyInstruction::VaArgPointer { destination }
         | LegacyInstruction::ForgetScalar { destination }
@@ -1212,12 +1247,44 @@ pub(super) fn rebound_names(instruction: &LegacyInstruction) -> Vec<&str> {
     names
 }
 
+/// Card **MAY-ALIAS-RELEASED-HERE**: the plain name that `instruction` freshly
+/// acquires as a new heap object in this body, if any.
+///
+/// Only fresh heap allocations qualify: `Derived`, `Reallocated`, `Removed`,
+/// `ArenaOrOwned`, and non-heap kinds (`Reference`, `DynamicLibrary`, etc.)
+/// may alias an existing object and therefore stay fail-closed.
+fn fresh_acquired_name(instruction: &LegacyInstruction) -> Option<&str> {
+    let plain = |place: &str| crate::may_alias::place_root(place) == Some(place);
+    match instruction {
+        LegacyInstruction::Acquire { destination, .. } if plain(destination) => {
+            Some(destination.as_str())
+        }
+        LegacyInstruction::ContractCall {
+            destination: Some(destination),
+            contract,
+            container,
+            retention,
+            ..
+        } if plain(destination)
+            && container.is_none()
+            && retention.is_none()
+            && matches!(contract.result, ResourceReturnMode::Owned { .. })
+            && matches!(contract.result_kind, ResourceKind::Heap) =>
+        {
+            Some(destination.as_str())
+        }
+        _ => None,
+    }
+}
+
 /// C02-P-ALIAS: the may-alias facts on entry to every node of one CFG.
 ///
 /// A separate forward fixed point, independent of custody: which releases have
-/// run and which pointer inequalities a branch proved depend only on the CFG's
-/// shape and its instructions, never on the abstract state. Releases only grow
-/// and guards only shrink, both over finite sets, so it terminates.
+/// run, which pointer inequalities a branch proved, and which releases were of
+/// freshly acquired body identities depend only on the CFG's shape and its
+/// instructions, never on the abstract state. Releases and taint sets only
+/// grow while guards and fresh keys only shrink, all over finite sets, so it
+/// terminates.
 pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
     let mut entry = vec![None::<NodeAliasFacts>; cfg.nodes.len()];
     entry[cfg.entry] = Some(NodeAliasFacts::default());
@@ -1229,8 +1296,59 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
         let node = &cfg.nodes[node_id];
         let mut out = facts;
         for name in released_by(node) {
-            out.released.insert(name.to_owned());
+            crate::may_alias::record_release_provenance(
+                &mut out.released,
+                &mut out.fresh_tainted,
+                &mut out.released_fresh_tainted,
+                name,
+            );
         }
+        // Card MAY-ALIAS-RELEASED-HERE: invalidate freshness on any escape or
+        // unmodeled instruction before processing rebindings/acquisitions.
+        match &node.instruction {
+            LegacyInstruction::Unknown { .. } | LegacyInstruction::OffsetReturn { .. } => {
+                out.fresh_tainted.clear();
+            }
+            LegacyInstruction::Escape { source } | LegacyInstruction::EscapeIfOwned { source } => {
+                if let Some(root) = crate::may_alias::place_root(source) {
+                    crate::may_alias::record_escape_for_fresh(&mut out.fresh_tainted, root);
+                }
+            }
+            LegacyInstruction::Alias {
+                destination,
+                source,
+            } if crate::may_alias::place_root(destination) != Some(destination.as_str()) => {
+                if let Some(root) = crate::may_alias::place_root(source) {
+                    crate::may_alias::record_escape_for_fresh(&mut out.fresh_tainted, root);
+                }
+            }
+            LegacyInstruction::ContractCall {
+                arguments,
+                contract,
+                container,
+                retention,
+                ..
+            } => {
+                for (mode, arg) in contract.parameters.iter().zip(arguments) {
+                    let Some(arg) = arg.as_deref() else {
+                        continue;
+                    };
+                    let escapes = container.is_some()
+                        || retention.is_some()
+                        || !matches!(
+                            mode,
+                            ResourceParameterMode::Borrowed
+                                | ResourceParameterMode::Released { .. }
+                                | ResourceParameterMode::ReleasedIfHeap { .. }
+                        );
+                    if escapes && let Some(root) = crate::may_alias::place_root(arg) {
+                        crate::may_alias::record_escape_for_fresh(&mut out.fresh_tainted, root);
+                    }
+                }
+            }
+            _ => {}
+        }
+        let rebound = rebound_names(&node.instruction);
         if let LegacyInstruction::Alias {
             destination,
             source,
@@ -1240,9 +1358,18 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
         {
             crate::may_alias::propagate_distinct_copy(&mut out.distinct, destination, source);
         } else {
-            for name in rebound_names(&node.instruction) {
+            for &name in &rebound {
                 out.distinct
                     .retain(|(left, right)| left != name && right != name);
+            }
+        }
+        let fresh_dest = fresh_acquired_name(&node.instruction);
+        if let Some(dest) = fresh_dest {
+            crate::may_alias::record_fresh_acquisition(&mut out.fresh_tainted, dest);
+        }
+        for &name in &rebound {
+            if Some(name) != fresh_dest {
+                crate::may_alias::record_rebind_for_fresh(&mut out.fresh_tainted, name);
             }
         }
         for (edge, &successor) in node.successors.iter().enumerate() {
@@ -1390,6 +1517,33 @@ pub(super) fn distinct_by_guard(
     alias.proved_distinct(place, peer) && !definitely_aliased(state, place, peer)
 }
 
+/// Card **MAY-ALIAS-RELEASED-HERE**: the released-here provenance discharge,
+/// with the definite-alias exception.
+///
+/// Discharges a read of `place` against a prior release of `peer` when every
+/// release of `peer` reaching this node was of a body-fresh, unescaped heap
+/// identity acquired after `place` was last bound, and the custody state has
+/// not bound `place` and `peer` to one identity.
+pub(super) fn distinct_by_released_here(
+    state: &AbstractState,
+    alias: &NodeAliasFacts,
+    place: &str,
+    peer: &str,
+) -> bool {
+    alias.released_here_distinct(place, peer) && !definitely_aliased(state, place, peer)
+}
+
+/// Card **MAY-ALIAS-RELEASED-HERE**: same discharge for a release of `peer`
+/// occurring on the current node itself (same-line `k_free(p); return q->n;`).
+pub(super) fn distinct_by_own_release_here(
+    state: &AbstractState,
+    alias: &NodeAliasFacts,
+    place: &str,
+    peer: &str,
+) -> bool {
+    alias.own_release_fresh_distinct(place, peer) && !definitely_aliased(state, place, peer)
+}
+
 /// C02-P-ALIAS: refuse each modeled read whose base may denote an object some
 /// peer's release already destroyed.
 ///
@@ -1413,7 +1567,9 @@ pub(super) fn require_unaliased_reads(
             continue;
         }
         for peer in &read.peers {
-            if alias.released.contains(peer) && !distinct_by_guard(state, alias, &read.place, peer)
+            if alias.released.contains(peer)
+                && !distinct_by_guard(state, alias, &read.place, peer)
+                && !distinct_by_released_here(state, alias, &read.place, peer)
             {
                 diagnostics.insert(LegacyDiagnostic {
                     function: function.to_owned(),

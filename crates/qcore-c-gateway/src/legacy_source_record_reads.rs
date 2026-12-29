@@ -1444,22 +1444,34 @@ pub(super) fn require(
             continue;
         }
         for peer in &read.peers {
-            // A file-scope name can change without a statement of this body
-            // that names it, so no inequality of one is kept.
-            if read.comparable && super::distinct_by_guard(state, alias, &read.place, peer) {
+            let from_prior = alias.released.contains(peer);
+            let from_own = read.after_own_release && own.iter().any(|name| *name == peer);
+            if !from_prior && !from_own {
                 continue;
             }
-            if alias.released.contains(peer)
-                || (read.after_own_release && own.iter().any(|name| *name == peer))
+            // A file-scope name can change without a statement of this body
+            // that names it, so no inequality or released-here discharge is kept.
+            if read.comparable
+                && (super::distinct_by_guard(state, alias, &read.place, peer)
+                    || ((!from_prior
+                        || super::distinct_by_released_here(state, alias, &read.place, peer))
+                        && (!from_own
+                            || super::distinct_by_own_release_here(
+                                state,
+                                alias,
+                                &read.place,
+                                peer,
+                            ))))
             {
-                diagnostics.insert(super::LegacyDiagnostic {
-                    function: function.to_owned(),
-                    line: node.line,
-                    kind: super::LegacyDiagnosticKind::UnknownAlias {
-                        variable: format!("{}/{peer}", read.place),
-                    },
-                });
+                continue;
             }
+            diagnostics.insert(super::LegacyDiagnostic {
+                function: function.to_owned(),
+                line: node.line,
+                kind: super::LegacyDiagnosticKind::UnknownAlias {
+                    variable: format!("{}/{peer}", read.place),
+                },
+            });
         }
     }
 }

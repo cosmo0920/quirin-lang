@@ -386,8 +386,9 @@ fn a_discharge_of_the_rule_covers_the_typedef() {
     );
 }
 
-/// The released object was acquired here, so `q` cannot be it: correct C that
-/// the rule refuses for either spelling (`MAY-ALIAS-RELEASED-HERE`).
+/// The released object was acquired here after `q` was last bound and never
+/// copied to `q`, so `q` cannot alias it. Discharged by card
+/// `MAY-ALIAS-RELEASED-HERE` for both `struct s` and typedef `S` spellings.
 #[test]
 fn a_release_of_an_object_acquired_here_is_still_refused() {
     expect_all(
@@ -397,7 +398,7 @@ fn a_release_of_an_object_acquired_here_is_still_refused() {
                  if (!p) {{ return 0; }} k_free(p); k = q->n; return k; }}"
             )
         }),
-        |status, keys| status == "Unknown" && keys == ["unknown_alias:q/p"],
+        |status, keys| status == "Safe" && keys.is_empty(),
     );
 }
 

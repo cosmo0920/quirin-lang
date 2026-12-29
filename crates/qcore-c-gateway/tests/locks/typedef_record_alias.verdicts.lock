@@ -569,24 +569,20 @@
     "a_release_of_an_object_acquired_here_is_still_refused#01": {
       "contracts": "typedef_record_alias",
       "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
-      "diagnostics": [
-        "unknown_alias:q/p"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "MAY-ALIAS-RELEASED-HERE",
       "source_sha256": "53302dfc6a85b7306472e4c12758398dc4bfc197c63a7df2b7f132ba195e92ea",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "a_release_of_an_object_acquired_here_is_still_refused#02": {
       "contracts": "typedef_record_alias",
       "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
-      "diagnostics": [
-        "unknown_alias:q/p"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "MAY-ALIAS-RELEASED-HERE",
       "source_sha256": "5dfc4ed427cb0baecc71470b44d47d5b0501fc02ce3232c55f2059a6fc3d642d",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "a_released_name_of_the_record_refuses_every_spelling#01": {
       "contracts": "typedef_record_alias",
