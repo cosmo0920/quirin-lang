@@ -1762,11 +1762,13 @@ enum Event {
     Call { callee: usize, close: usize },
 }
 
-fn strip_parentheses<'a>(mut texts: &'a [&'a str]) -> &'a [&'a str] {
-    while texts.first() == Some(&"(") && close_of(texts, 0) == Some(texts.len() - 1) {
-        texts = &texts[1..texts.len() - 1];
-    }
-    texts
+fn strip_parentheses<'a>(texts: &'a [&'a str]) -> &'a [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        texts,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(texts)
 }
 
 fn literal_of(texts: &[&str]) -> Option<i64> {

@@ -241,11 +241,13 @@ fn close_of(tokens: &[&str], open: usize) -> Option<usize> {
     None
 }
 
-fn strip_parens<'a>(mut tokens: &'a [&'a str]) -> &'a [&'a str] {
-    while tokens.len() >= 2 && tokens[0] == "(" && close_of(tokens, 0) == Some(tokens.len() - 1) {
-        tokens = &tokens[1..tokens.len() - 1];
-    }
-    tokens
+fn strip_parens<'a>(tokens: &'a [&'a str]) -> &'a [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(tokens)
 }
 
 /// Strip a single balanced outer `{ ... }` block if present, and split the

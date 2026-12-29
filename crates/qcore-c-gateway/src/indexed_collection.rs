@@ -717,29 +717,13 @@ fn is_plain_name(text: &str) -> bool {
         )
 }
 
-fn strip_parentheses<'a>(mut tokens: &'a [&'a str]) -> &'a [&'a str] {
-    while tokens.first() == Some(&"(") && tokens.last() == Some(&")") {
-        let mut depth = 0usize;
-        let mut encloses = false;
-        for (index, token) in tokens.iter().enumerate() {
-            match *token {
-                "(" => depth += 1,
-                ")" => {
-                    depth -= 1;
-                    if depth == 0 {
-                        encloses = index == tokens.len() - 1;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if !encloses {
-            break;
-        }
-        tokens = &tokens[1..tokens.len() - 1];
-    }
-    tokens
+fn strip_parentheses<'a>(tokens: &'a [&'a str]) -> &'a [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(tokens)
 }
 
 fn is_null_constant(tokens: &[&str]) -> bool {

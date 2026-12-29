@@ -380,32 +380,13 @@ pub(super) fn null_condition_text(texts: &[&str]) -> Option<PointerNullCondition
 
 // Only erase parentheses that enclose the complete expression. In particular,
 // `(p) + offset` must not become the resource place `p`.
-pub(super) fn strip_parentheses<'a>(mut tokens: &'a [&'a str]) -> &'a [&'a str] {
-    while tokens.first() == Some(&"(") && tokens.last() == Some(&")") {
-        let mut depth = 0usize;
-        let mut closes_at_end = false;
-        for (index, token) in tokens.iter().enumerate() {
-            match *token {
-                "(" => depth += 1,
-                ")" => {
-                    let Some(next) = depth.checked_sub(1) else {
-                        return tokens;
-                    };
-                    depth = next;
-                    if depth == 0 {
-                        closes_at_end = index == tokens.len() - 1;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if !closes_at_end {
-            break;
-        }
-        tokens = &tokens[1..tokens.len() - 1];
-    }
-    tokens
+pub(super) fn strip_parentheses<'a>(tokens: &'a [&'a str]) -> &'a [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(tokens)
 }
 
 pub(super) fn is_null_constant(tokens: &[&str]) -> bool {

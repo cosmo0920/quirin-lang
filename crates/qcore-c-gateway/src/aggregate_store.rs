@@ -986,30 +986,13 @@ pub(crate) fn classify_value(
     Some(StoredValue::Tracked((*name).to_owned()))
 }
 
-fn strip_parentheses<'a, 'b>(mut texts: &'b [&'a str]) -> &'b [&'a str] {
-    while texts.first() == Some(&"(") && texts.last() == Some(&")") {
-        let inner = &texts[1..texts.len() - 1];
-        let mut depth = 0usize;
-        let mut balanced = true;
-        for text in inner {
-            match *text {
-                "(" => depth += 1,
-                ")" => {
-                    if depth == 0 {
-                        balanced = false;
-                        break;
-                    }
-                    depth -= 1;
-                }
-                _ => {}
-            }
-        }
-        if !balanced || depth != 0 {
-            break;
-        }
-        texts = inner;
-    }
-    texts
+fn strip_parentheses<'a, 'b>(texts: &'b [&'a str]) -> &'b [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        texts,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(texts)
 }
 
 /// Split a body into `;`-delimited statements at brace level.

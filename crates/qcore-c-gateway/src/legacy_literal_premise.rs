@@ -590,30 +590,13 @@ fn canonical_integer(actual: &[String]) -> Option<Vec<String>> {
 /// Remove enclosing parentheses, and only ones that actually match each other:
 /// `(0)` unwraps, `(0) + (0)` does not, and neither does the cast `(long) 0`.
 fn strip_matched_parentheses(mut tokens: &[String]) -> &[String] {
-    while tokens.len() > 2 && outer_parentheses_match(tokens) {
+    while tokens.len() > 2
+        && crate::composable_syntax::matching_close_in(tokens, 0, "(", ")", String::as_str)
+            == Some(tokens.len() - 1)
+    {
         tokens = &tokens[1..tokens.len() - 1];
     }
     tokens
-}
-
-/// Whether the first token is a `(` whose matching `)` is the last token.
-fn outer_parentheses_match(tokens: &[String]) -> bool {
-    if tokens.first().map(String::as_str) != Some("(") {
-        return false;
-    }
-    let mut depth = 0usize;
-    for (index, token) in tokens.iter().enumerate() {
-        match token.as_str() {
-            "(" => depth += 1,
-            ")" => match depth.checked_sub(1) {
-                Some(0) => return index + 1 == tokens.len(),
-                Some(remaining) => depth = remaining,
-                None => return false,
-            },
-            _ => {}
-        }
-    }
-    false
 }
 
 /// The decimal digit run of one integer-constant token, if the whole token is a

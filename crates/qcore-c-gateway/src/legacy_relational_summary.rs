@@ -92,30 +92,13 @@ fn int_result(tokens: &[Token], name: usize) -> bool {
             .all(|token| token.text == "int" || SPECIFIERS.contains(&token.text.as_str()))
 }
 
-fn strip_outer_parens<'a>(mut texts: &'a [&'a str]) -> &'a [&'a str] {
-    while texts.len() >= 2 && texts.first() == Some(&"(") && texts.last() == Some(&")") {
-        let mut depth = 0usize;
-        let mut matches_end = true;
-        for (index, text) in texts.iter().enumerate() {
-            match *text {
-                "(" => depth += 1,
-                ")" => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 && index + 1 != texts.len() {
-                        matches_end = false;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if matches_end && depth == 0 {
-            texts = &texts[1..texts.len() - 1];
-        } else {
-            break;
-        }
-    }
-    texts
+fn strip_outer_parens<'a>(texts: &'a [&'a str]) -> &'a [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        texts,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(texts)
 }
 
 fn is_null_literal(texts: &[&str]) -> bool {

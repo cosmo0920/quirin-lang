@@ -115,30 +115,13 @@ fn is_ident(text: &str) -> bool {
         )
 }
 
-fn strip_outer_parens<'a>(mut texts: &'a [&'a str]) -> &'a [&'a str] {
-    while texts.len() >= 2 && texts.first() == Some(&"(") && texts.last() == Some(&")") {
-        let mut depth = 0usize;
-        let mut wraps_whole = true;
-        for (idx, token) in texts.iter().enumerate() {
-            match *token {
-                "(" => depth += 1,
-                ")" => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 && idx + 1 < texts.len() {
-                        wraps_whole = false;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if wraps_whole {
-            texts = &texts[1..texts.len() - 1];
-        } else {
-            break;
-        }
-    }
-    texts
+fn strip_outer_parens<'a>(texts: &'a [&'a str]) -> &'a [&'a str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        texts,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(texts)
 }
 
 /// Parse one of rule 119's three exact syntactic return shapes.

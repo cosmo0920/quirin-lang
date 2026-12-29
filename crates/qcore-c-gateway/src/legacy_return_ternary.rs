@@ -55,35 +55,13 @@ use crate::neutral_position::ExpressionRole;
 const MAX_NESTING_DEPTH: usize = 4;
 
 /// Strip matching outer parentheses that enclose the entire token slice.
-fn strip_outer_parens(mut tokens: &[Token]) -> &[Token] {
-    while tokens.first().map(|t| t.text.as_str()) == Some("(")
-        && tokens.last().map(|t| t.text.as_str()) == Some(")")
-    {
-        let mut depth = 0usize;
-        let mut closes_at_end = false;
-        for (index, token) in tokens.iter().enumerate() {
-            match token.text.as_str() {
-                "(" => depth += 1,
-                ")" => {
-                    depth = match depth.checked_sub(1) {
-                        Some(next) => next,
-                        None => return tokens,
-                    };
-                    if depth == 0 {
-                        closes_at_end = index + 1 == tokens.len();
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if closes_at_end {
-            tokens = &tokens[1..tokens.len() - 1];
-        } else {
-            break;
-        }
-    }
-    tokens
+fn strip_outer_parens(tokens: &[Token]) -> &[Token] {
+    crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |t| t.text.as_str(),
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(tokens)
 }
 
 /// Whether `tokens[index]` is a C assignment operator (`=`, `+=`, `<<=`, ...),

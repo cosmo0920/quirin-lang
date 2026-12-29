@@ -213,30 +213,13 @@ pub const fn admit_scalar_cast_or_element(input: ScalarCastOrElementInput) -> bo
 }
 
 /// Strip balanced outer parentheses from a token slice.
-fn strip_parens<'a, 't>(mut tokens: &'a [&'t str]) -> &'a [&'t str] {
-    while tokens.len() >= 2 && tokens.first() == Some(&"(") && tokens.last() == Some(&")") {
-        let mut depth = 0usize;
-        let mut wraps_all = true;
-        for (i, tok) in tokens.iter().enumerate() {
-            match *tok {
-                "(" => depth += 1,
-                ")" => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 && i + 1 < tokens.len() {
-                        wraps_all = false;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        if wraps_all && depth == 0 {
-            tokens = &tokens[1..tokens.len() - 1];
-        } else {
-            break;
-        }
-    }
-    tokens
+fn strip_parens<'a, 't>(tokens: &'a [&'t str]) -> &'a [&'t str] {
+    crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |tok| *tok,
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(tokens)
 }
 
 /// Extract `NAME` from `(void *) &NAME`, `(const void *) &NAME`, or
