@@ -1741,6 +1741,18 @@ fn compile_files_with_registry_inner(
     // `Buffer`, quantity types) and read by the contract loader whenever a
     // program selects them; it declares nothing callable here.
     let module = compile_elaborated_source(&parsed, &typed, mode, options, &ranges, target)?;
+    // Card `SOURCE-DECLARATION-CLAUSES-WITHOUT-A-READER` (row R07): validate
+    // `effects { ... }` rows and unread `extern fn` contract clause tokens on
+    // every admitted module, so routes that model no effect or do not pass an
+    // extern contract to a loader refuse invalid clauses fail-closed while
+    // every route that already reads them keeps its own diagnostic code.
+    let clause_refusals = qcore_frontend::declaration_clauses::module_refusals(&parsed);
+    if !clause_refusals.is_empty() {
+        return Err(clause_refusals
+            .into_iter()
+            .map(|diagnostic| map_diagnostic(diagnostic, &ranges))
+            .collect());
+    }
     // Card `ROUTE-SELECTION-ORDER-RESTATED`: the completeness check that
     // stood here (a contract module admitted on any checked variant but
     // `Sequential` is refused) is deleted, being unreachable by construction:
