@@ -35,7 +35,11 @@
 //! declarations across the audited translation units so an array member used as
 //! a value (`memcpy(ctx->buf, x, 4)`, `work(ctx->buf)`, `int *q = ctx->buf`)
 //! is treated as decaying to the address of its first element rather than a
-//! plain read.
+//! plain read. Card PARALLEL-RACE-ADDRESS-TAKING-CALLEES recognizes standard
+//! synchronizing/atomic address-taking callees (`pthread_cond_*`,
+//! `pthread_mutex_*`, `__atomic_*`, `atomic_*`) and audited read-only callees
+//! whose bodies only read their pointer parameter without mutating or escaping
+//! it, while keeping mutating and unmodeled callees fail-closed.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -457,6 +461,401 @@ fn parse_single_field_declarator(part: &[Token]) -> Option<(String, MemberDeclKi
     Some((name, kind))
 }
 
+/// Per-function set of formal parameter indices whose bodies are provably
+/// read-only and non-escaping with respect to the pointed-to object
+/// (card PARALLEL-RACE-ADDRESS-TAKING-CALLEES).
+#[derive(Clone, Debug, Default)]
+struct ReadOnlyParamTable {
+    params: BTreeMap<String, BTreeSet<usize>>,
+}
+
+impl ReadOnlyParamTable {
+    fn is_read_only(&self, callee: &str, arg_idx: usize) -> bool {
+        self.params
+            .get(callee)
+            .is_some_and(|indices| indices.contains(&arg_idx))
+    }
+}
+
+/// Standard synchronizing or atomic callees whose argument at `arg_idx` is a
+/// self-synchronized handle or atomic target (card
+/// PARALLEL-RACE-ADDRESS-TAKING-CALLEES). Non-atomic out-parameters (e.g.
+/// `ret` of `__atomic_load` or `expected` of compare-exchange) are excluded so
+/// they stay fail-closed.
+fn is_synchronizing_or_atomic_address_arg(callee: &str, arg_idx: usize) -> bool {
+    match callee {
+        "pthread_cond_signal"
+        | "pthread_cond_broadcast"
+        | "pthread_cond_init"
+        | "pthread_cond_destroy" => arg_idx == 0,
+        "pthread_cond_wait" | "pthread_cond_timedwait" | "pthread_cond_clockwait" => {
+            arg_idx == 0 || arg_idx == 1
+        }
+        "pthread_mutex_lock"
+        | "pthread_mutex_trylock"
+        | "pthread_mutex_timedlock"
+        | "pthread_mutex_clocklock"
+        | "pthread_mutex_unlock"
+        | "pthread_mutex_init"
+        | "pthread_mutex_destroy"
+        | "pthread_mutex_consistent" => arg_idx == 0,
+        "__atomic_load_n"
+        | "__atomic_load"
+        | "__atomic_store_n"
+        | "__atomic_store"
+        | "__atomic_exchange_n"
+        | "__atomic_exchange"
+        | "__atomic_compare_exchange_n"
+        | "__atomic_compare_exchange"
+        | "__atomic_fetch_add"
+        | "__atomic_fetch_sub"
+        | "__atomic_fetch_and"
+        | "__atomic_fetch_xor"
+        | "__atomic_fetch_or"
+        | "__atomic_fetch_nand"
+        | "__atomic_add_fetch"
+        | "__atomic_sub_fetch"
+        | "__atomic_and_fetch"
+        | "__atomic_xor_fetch"
+        | "__atomic_or_fetch"
+        | "__atomic_nand_fetch"
+        | "__atomic_test_and_set"
+        | "__atomic_clear" => arg_idx == 0,
+        "__atomic_is_lock_free" => arg_idx == 1,
+        "atomic_init"
+        | "atomic_store"
+        | "atomic_store_explicit"
+        | "atomic_load"
+        | "atomic_load_explicit"
+        | "atomic_exchange"
+        | "atomic_exchange_explicit"
+        | "atomic_compare_exchange_strong"
+        | "atomic_compare_exchange_strong_explicit"
+        | "atomic_compare_exchange_weak"
+        | "atomic_compare_exchange_weak_explicit"
+        | "atomic_fetch_add"
+        | "atomic_fetch_add_explicit"
+        | "atomic_fetch_sub"
+        | "atomic_fetch_sub_explicit"
+        | "atomic_fetch_or"
+        | "atomic_fetch_or_explicit"
+        | "atomic_fetch_xor"
+        | "atomic_fetch_xor_explicit"
+        | "atomic_fetch_and"
+        | "atomic_fetch_and_explicit"
+        | "atomic_flag_test_and_set"
+        | "atomic_flag_test_and_set_explicit"
+        | "atomic_flag_clear"
+        | "atomic_flag_clear_explicit"
+        | "atomic_is_lock_free" => arg_idx == 0,
+        _ => false,
+    }
+}
+
+/// Standard synchronizing/atomic callees whose argument at `arg_idx` is a
+/// `const` read-only input pointer (`abstime`, `attr`, `val_ptr`).
+fn is_readonly_sync_or_atomic_arg(callee: &str, arg_idx: usize) -> bool {
+    matches!(
+        (callee, arg_idx),
+        ("pthread_cond_timedwait", 2)
+            | ("pthread_cond_clockwait", 3)
+            | ("pthread_cond_init", 1)
+            | ("pthread_mutex_timedlock", 1)
+            | ("pthread_mutex_clocklock", 2)
+            | ("pthread_mutex_init", 1)
+            | ("__atomic_store", 1)
+            | ("__atomic_exchange", 1)
+            | ("__atomic_compare_exchange", 2)
+    )
+}
+
+/// Extract provably read-only, non-escaping parameter indices for functions
+/// defined in `unit_tokens` via a least-fixed-point pass (card
+/// PARALLEL-RACE-ADDRESS-TAKING-CALLEES). If a function name is defined in
+/// multiple translation units, a parameter index is marked read-only only when
+/// every definition is provably read-only on that parameter.
+fn extract_read_only_params(
+    unit_tokens: &[&[Token]],
+    contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
+) -> ReadOnlyParamTable {
+    type FuncDef<'a> = (Vec<String>, BTreeMap<String, String>, &'a [Token]);
+    let mut func_defs: BTreeMap<String, Vec<FuncDef<'_>>> = BTreeMap::new();
+    for tokens in unit_tokens {
+        let mut idx = 0usize;
+        while idx < tokens.len() {
+            if is_ident(&tokens[idx].text)
+                && tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+                && let Some(close_paren) = matching(tokens, idx + 1, "(", ")")
+                && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
+                && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}")
+            {
+                let func_name = tokens[idx].text.clone();
+                let param_tokens = &tokens[idx + 2..close_paren];
+                let params = extract_param_names(param_tokens);
+                let var_types = extract_param_types(param_tokens);
+                let body = &tokens[close_paren + 2..close_brace];
+                func_defs
+                    .entry(func_name)
+                    .or_default()
+                    .push((params, var_types, body));
+                idx = close_brace + 1;
+                continue;
+            }
+            idx += 1;
+        }
+    }
+
+    let mut table = ReadOnlyParamTable::default();
+    for _ in 0..8 {
+        let mut changed = false;
+        for (func_name, defs) in &func_defs {
+            let min_params = defs.iter().map(|(p, _, _)| p.len()).min().unwrap_or(0);
+            for param_idx in 0..min_params {
+                if table.is_read_only(func_name, param_idx) {
+                    continue;
+                }
+                let all_ro = defs.iter().all(|(params, var_types, body)| {
+                    param_body_is_read_only(
+                        body,
+                        &params[param_idx],
+                        var_types.get(&params[param_idx]).map(String::as_str),
+                        contracts,
+                        records,
+                        &table,
+                    )
+                });
+                if all_ro {
+                    table
+                        .params
+                        .entry(func_name.clone())
+                        .or_default()
+                        .insert(param_idx);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    table
+}
+
+/// Returns `true` iff every occurrence of `param` in `body` is a provably
+/// read-only, non-escaping use of the object pointed to by `param`.
+fn param_body_is_read_only(
+    body: &[Token],
+    param: &str,
+    param_type: Option<&str>,
+    contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
+) -> bool {
+    if body
+        .iter()
+        .any(|t| matches!(t.text.as_str(), "asm" | "__asm" | "__asm__"))
+    {
+        return false;
+    }
+    let mut i = 0usize;
+    while i < body.len() {
+        if body[i].text == "sizeof" {
+            let end = after_size_operand(body, i + 1);
+            if !arg_has_array_subscript(&body[i + 1..end]) {
+                i = end.max(i + 1);
+                continue;
+            }
+        }
+        if body[i].text != param {
+            i += 1;
+            continue;
+        }
+        // Skip member names (`x.param` / `x->param`) and type tags (`struct param`).
+        if (i >= 1 && body[i - 1].text == ".")
+            || (i >= 2 && body[i - 2].text == "-" && body[i - 1].text == ">")
+            || (i >= 1 && matches!(body[i - 1].text.as_str(), "struct" | "union" | "enum"))
+        {
+            i += 1;
+            continue;
+        }
+        if !param_use_is_read_only(body, i, param_type, contracts, records, ro_params) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Classify one evaluated occurrence of formal parameter `body[i]` inside a
+/// callee body. Returns `true` only when the use neither mutates nor escapes
+/// the pointed-to object (fail-closed).
+fn param_use_is_read_only(
+    body: &[Token],
+    i: usize,
+    param_type: Option<&str>,
+    contracts: &ParallelContractTable,
+    records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
+) -> bool {
+    if around(body, i, i + 1) == Around::Unevaluated {
+        return true;
+    }
+    if address_taken(body, i) != Some(false) {
+        return false;
+    }
+
+    // Form A: member selection chain `p->field`, `p->a.b`, `p->buf[k]`.
+    if let Some((first_field, first_after)) =
+        body.get(i + 1).and_then(|_| selected_member(body, i + 1))
+    {
+        let (mut end, first_subscripts) = count_subscripts(body, first_after);
+        let mut chained = false;
+        while let Some((_, next_after)) = body.get(end).and_then(|_| selected_member(body, end)) {
+            chained = true;
+            end = after_subscripts(body, next_after);
+        }
+        if body.get(end).is_some_and(|t| t.text == "(")
+            || is_write_context(body, i, end)
+            || written_through(body, i, end)
+        {
+            return false;
+        }
+        let value_ctx = classify_value_use_context(body, i, end, contracts, ro_params);
+        if !chained {
+            let decl_class = records.classify_member(param_type, first_field, first_subscripts);
+            return matches!(
+                array_member_value_use(decl_class, value_ctx),
+                ArrayDecayOutcome::NoAccess | ArrayDecayOutcome::Access(AccessKind::Read)
+            );
+        }
+        return !matches!(
+            value_ctx,
+            ValueUseContext::MutatingMemOp
+                | ValueUseContext::UnmodeledCallArg
+                | ValueUseContext::PointerEscape
+        );
+    }
+
+    // Form B1: direct subscript `p[idx]`.
+    let sub_end = after_subscripts(body, i + 1);
+    if sub_end > i + 1 {
+        if selected_member_at(body, sub_end)
+            || body.get(sub_end).is_some_and(|t| t.text == "(")
+            || is_write_context(body, i, sub_end)
+            || written_through(body, i, sub_end)
+        {
+            return false;
+        }
+        let value_ctx = classify_value_use_context(body, i, sub_end, contracts, ro_params);
+        return !matches!(
+            value_ctx,
+            ValueUseContext::MutatingMemOp
+                | ValueUseContext::UnmodeledCallArg
+                | ValueUseContext::PointerEscape
+        );
+    }
+
+    // Form B2: direct dereference `*p` (possibly through casts `*(const int *)p`).
+    let uncast = before_casts(body, i);
+    if is_dereferenced(body, uncast) {
+        let mut place = (uncast - 1, i + 1);
+        while let Around::Group(open, close) = around(body, place.0, place.1)
+            && open + 1 == place.0
+            && close == place.1
+        {
+            place = (open, close + 1);
+        }
+        if selected_member_at(body, place.1)
+            || body.get(place.1).is_some_and(|t| t.text == "(")
+            || is_write_context(body, place.0, place.1)
+            || written_through(body, place.0, place.1)
+        {
+            return false;
+        }
+        let value_ctx = classify_value_use_context(body, place.0, place.1, contracts, ro_params);
+        return !matches!(
+            value_ctx,
+            ValueUseContext::MutatingMemOp
+                | ValueUseContext::UnmodeledCallArg
+                | ValueUseContext::PointerEscape
+        );
+    }
+
+    // Form C: null / pointer comparison or boolean truthiness test.
+    if is_comparison(body, i, i + 1) {
+        return true;
+    }
+    if i >= 1
+        && body[i - 1].text == "!"
+        && body
+            .get(i + 1)
+            .is_none_or(|t| !matches!(t.text.as_str(), "(" | "[" | "." | "-"))
+    {
+        return true;
+    }
+    let prev_logical = i >= 2
+        && ((body[i - 2].text == "&" && body[i - 1].text == "&")
+            || (body[i - 2].text == "|" && body[i - 1].text == "|"));
+    let next_logical = matches!(
+        (
+            body.get(i + 1).map(|t| t.text.as_str()),
+            body.get(i + 2).map(|t| t.text.as_str()),
+        ),
+        (Some("&"), Some("&")) | (Some("|"), Some("|"))
+    );
+    if prev_logical
+        && body
+            .get(i + 1)
+            .is_none_or(|t| matches!(t.text.as_str(), ")" | "&" | "|" | ";" | "," | "?" | ":"))
+    {
+        return true;
+    }
+    if next_logical
+        && i.checked_sub(1).is_none_or(|p| {
+            matches!(
+                body[p].text.as_str(),
+                "(" | "&" | "|" | "!" | "=" | "return" | "?" | ":" | ","
+            )
+        })
+    {
+        return true;
+    }
+    if body.get(i + 1).is_some_and(|t| t.text == "?") {
+        return true;
+    }
+    if i >= 2
+        && matches!(body[i - 2].text.as_str(), "if" | "while")
+        && body[i - 1].text == "("
+        && body.get(i + 1).is_some_and(|t| t.text == ")")
+    {
+        return true;
+    }
+
+    // Form D: whole argument to a provably read-only callee.
+    let first = uncast
+        .checked_sub(1)
+        .is_some_and(|at| matches!(body[at].text.as_str(), "(" | ","));
+    let whole = first
+        && body
+            .get(i + 1)
+            .is_some_and(|t| matches!(t.text.as_str(), ")" | ","));
+    if whole
+        && around(body, uncast, i + 1) == Around::Call
+        && let Some((callee, arg_idx)) = enclosing_call_arg(body, uncast)
+        && (matches!(
+            (callee, arg_idx),
+            ("memcpy" | "memmove", 1) | ("memcmp", 0 | 1)
+        ) || is_readonly_sync_or_atomic_arg(callee, arg_idx)
+            || contracts.is_read_only_param(callee, arg_idx)
+            || ro_params.is_read_only(callee, arg_idx))
+    {
+        return true;
+    }
+
+    false
+}
+
 /// Extract per-function [`ParallelFunctionSummary`] records from one C
 /// translation unit (`unit_path`, `source`).
 #[must_use]
@@ -467,7 +866,10 @@ pub fn extract_unit_parallel_summaries(
 ) -> BTreeMap<String, ParallelFunctionSummary> {
     let tokens = crate::grouped_place::ungrouped(tokenize_with_conditionals(source).0);
     let records = extract_record_members(&tokens);
-    extract_unit_parallel_summaries_with_records(unit_path, source, &tokens, contracts, &records)
+    let ro_params = extract_read_only_params(&[tokens.as_slice()], contracts, &records);
+    extract_unit_parallel_summaries_with_records(
+        unit_path, source, &tokens, contracts, &records, &ro_params,
+    )
 }
 
 fn extract_unit_parallel_summaries_with_records(
@@ -476,6 +878,7 @@ fn extract_unit_parallel_summaries_with_records(
     tokens: &[Token],
     contracts: &ParallelContractTable,
     records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
 ) -> BTreeMap<String, ParallelFunctionSummary> {
     let mut out = BTreeMap::new();
     let mut file_callback_regs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -556,6 +959,7 @@ fn extract_unit_parallel_summaries_with_records(
                 &func_name,
                 contracts,
                 records,
+                ro_params,
                 false,
                 &mut state,
                 &mut gotos,
@@ -649,10 +1053,12 @@ pub fn analyze_c_units_parallel(
     for (_, _, tokens) in &tokenized {
         records.extend(extract_record_members(tokens));
     }
+    let token_slices: Vec<&[Token]> = tokenized.iter().map(|(_, _, t)| t.as_slice()).collect();
+    let ro_params = extract_read_only_params(&token_slices, contracts, &records);
     let mut all_summaries = BTreeMap::new();
     for (unit_path, source, tokens) in &tokenized {
         let unit_summaries = extract_unit_parallel_summaries_with_records(
-            unit_path, source, tokens, contracts, &records,
+            unit_path, source, tokens, contracts, &records, &ro_params,
         );
         all_summaries.extend(unit_summaries);
     }
@@ -1102,6 +1508,7 @@ fn walk_block(
     function: &str,
     contracts: &ParallelContractTable,
     records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
     in_loop: bool,
     state: &mut FlowState,
     gotos: &mut GotoTable,
@@ -1153,6 +1560,7 @@ fn walk_block(
                         function,
                         contracts,
                         records,
+                        ro_params,
                         in_loop,
                         state,
                         gotos,
@@ -1175,6 +1583,7 @@ fn walk_block(
                         function,
                         contracts,
                         records,
+                        ro_params,
                         in_loop,
                         state,
                         summary,
@@ -1201,6 +1610,7 @@ fn walk_block(
                         function,
                         contracts,
                         records,
+                        ro_params,
                         in_loop,
                         &mut then_state,
                         gotos,
@@ -1217,6 +1627,7 @@ fn walk_block(
                             function,
                             contracts,
                             records,
+                            ro_params,
                             in_loop,
                             &mut else_state,
                             gotos,
@@ -1254,6 +1665,7 @@ fn walk_block(
                         in_loop,
                         contracts,
                         records,
+                        ro_params,
                         state,
                         summary,
                     );
@@ -1270,6 +1682,7 @@ fn walk_block(
                         function,
                         contracts,
                         records,
+                        ro_params,
                         true,
                         &mut loop_state,
                         gotos,
@@ -1290,6 +1703,7 @@ fn walk_block(
                         function,
                         contracts,
                         records,
+                        ro_params,
                         true,
                         state,
                         summary,
@@ -1302,6 +1716,7 @@ fn walk_block(
                         function,
                         contracts,
                         records,
+                        ro_params,
                         true,
                         &mut loop_state,
                         gotos,
@@ -1338,7 +1753,9 @@ fn walk_block(
         // Plain statement up to `;` (respecting parentheses).
         let stmt_end = find_stmt_end(tokens, idx);
         let stmt = &tokens[idx..stmt_end];
-        scan_expr_tokens(stmt, function, contracts, records, in_loop, state, summary);
+        scan_expr_tokens(
+            stmt, function, contracts, records, ro_params, in_loop, state, summary,
+        );
         if matches!(
             stmt.first().map(|t| t.text.as_str()),
             Some("return" | "break" | "continue")
@@ -1361,6 +1778,7 @@ fn walk_single_stmt(
     function: &str,
     contracts: &ParallelContractTable,
     records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
     in_loop: bool,
     state: &mut FlowState,
     gotos: &mut GotoTable,
@@ -1377,6 +1795,7 @@ fn walk_single_stmt(
             function,
             contracts,
             records,
+            ro_params,
             in_loop,
             state,
             gotos,
@@ -1404,7 +1823,9 @@ fn walk_single_stmt(
         };
         return (next, true);
     }
-    scan_expr_tokens(stmt, function, contracts, records, in_loop, state, summary);
+    scan_expr_tokens(
+        stmt, function, contracts, records, ro_params, in_loop, state, summary,
+    );
     let exited = matches!(
         stmt.first().map(|t| t.text.as_str()),
         Some("return" | "break" | "continue")
@@ -1438,6 +1859,7 @@ fn scan_expr_tokens(
     function: &str,
     contracts: &ParallelContractTable,
     records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
     in_loop: bool,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
@@ -1660,7 +2082,12 @@ fn scan_expr_tokens(
                                 if let Some(root) = extract_passed_root(arg)
                                     && state.is_shared_root(&root)
                                 {
-                                    if contracts.is_read_only_param(callee, arg_idx) {
+                                    if is_synchronizing_or_atomic_address_arg(callee, arg_idx) {
+                                        continue;
+                                    }
+                                    if is_readonly_sync_or_atomic_arg(callee, arg_idx)
+                                        || contracts.is_read_only_param(callee, arg_idx)
+                                    {
                                         record_whole_object_access(
                                             &root,
                                             call_line,
@@ -1706,6 +2133,7 @@ fn scan_expr_tokens(
                     in_loop,
                     contracts,
                     records,
+                    ro_params,
                     state,
                     summary,
                 );
@@ -2101,8 +2529,9 @@ fn scan_expr_tokens(
             }
         }
 
-        if let Some(next) = record_selection(tokens, i, in_loop, contracts, records, state, summary)
-        {
+        if let Some(next) = record_selection(
+            tokens, i, in_loop, contracts, records, ro_params, state, summary,
+        ) {
             i = next;
             continue;
         }
@@ -2386,6 +2815,7 @@ fn record_arguments(
     in_loop: bool,
     contracts: &ParallelContractTable,
     records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) {
@@ -2405,7 +2835,11 @@ fn record_arguments(
             _ => {}
         }
         at = (!roles.contains(&argument))
-            .then(|| record_selection(tokens, at, in_loop, contracts, records, state, summary))
+            .then(|| {
+                record_selection(
+                    tokens, at, in_loop, contracts, records, ro_params, state, summary,
+                )
+            })
             .flatten()
             .unwrap_or(at + 1);
     }
@@ -2440,6 +2874,7 @@ fn record_selection(
     in_loop: bool,
     contracts: &ParallelContractTable,
     records: &RecordMemberTable,
+    ro_params: &ReadOnlyParamTable,
     state: &mut FlowState,
     summary: &mut ParallelFunctionSummary,
 ) -> Option<usize> {
@@ -2463,7 +2898,7 @@ fn record_selection(
             field,
             subscript_count,
         );
-        let (kinds, cause) = match member_use(tokens, i, after, decl_class, contracts) {
+        let (kinds, cause) = match member_use(tokens, i, after, decl_class, contracts, ro_params) {
             MemberUse::Accesses(kinds) => (kinds, None),
             MemberUse::Unread(cause) => (Vec::new(), Some(cause)),
         };
@@ -2515,7 +2950,7 @@ fn record_selection(
     } else {
         after
     };
-    if only_compared(tokens, start, contracts) {
+    if only_compared(tokens, start, contracts, ro_params) {
         return Some(next);
     }
     let base = &tokens[start..i];
@@ -2549,7 +2984,14 @@ fn record_selection(
     }
     let (_, subscript_count) = count_subscripts(tokens, after);
     let chained_decl_class = records.classify_member(None, field, subscript_count);
-    let (cause, kind) = match member_use(tokens, start, after, chained_decl_class, contracts) {
+    let (cause, kind) = match member_use(
+        tokens,
+        start,
+        after,
+        chained_decl_class,
+        contracts,
+        ro_params,
+    ) {
         MemberUse::Accesses(kinds) if kinds.contains(&AccessKind::Write) => {
             (UnreadCause::Base, AccessKind::Write)
         }
@@ -2781,6 +3223,7 @@ fn member_use(
     after: usize,
     decl_class: MemberDeclClass,
     contracts: &ParallelContractTable,
+    ro_params: &ReadOnlyParamTable,
 ) -> MemberUse {
     let end = after_subscripts(tokens, after);
     let subscripted = end != after;
@@ -2799,7 +3242,7 @@ fn member_use(
             });
         }
         Some(true) if next(end) != Some("(") => {
-            return address_use(tokens, start - 1, end, subscripted, contracts);
+            return address_use(tokens, start - 1, end, subscripted, contracts, ro_params);
         }
         _ => {}
     }
@@ -2834,7 +3277,7 @@ fn member_use(
     }
     // Value-use context: classify array-member decay and mutating/escaping uses
     // via `qcore_core::parallel_race::array_member_value_use`.
-    let value_ctx = classify_value_use_context(tokens, start, end, contracts);
+    let value_ctx = classify_value_use_context(tokens, start, end, contracts, ro_params);
     match array_member_value_use(decl_class, value_ctx) {
         ArrayDecayOutcome::NoAccess => MemberUse::Accesses(Vec::new()),
         ArrayDecayOutcome::Access(kind) => MemberUse::Accesses(vec![kind]),
@@ -2890,6 +3333,7 @@ fn classify_value_use_context(
     start: usize,
     end: usize,
     contracts: &ParallelContractTable,
+    ro_params: &ReadOnlyParamTable,
 ) -> ValueUseContext {
     let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
     let (mut s, mut e, mut cast_to_ptr) = (start, end, false);
@@ -2930,6 +3374,7 @@ fn classify_value_use_context(
                             (callee, arg_idx),
                             ("memcpy" | "memmove", 1) | ("memcmp", 0 | 1)
                         ) || contracts.is_read_only_param(callee, arg_idx)
+                            || ro_params.is_read_only(callee, arg_idx)
                         {
                             return ValueUseContext::ReadOnlyCallArg;
                         }
@@ -3019,6 +3464,7 @@ fn address_use(
     end: usize,
     subscripted: bool,
     contracts: &ParallelContractTable,
+    ro_params: &ReadOnlyParamTable,
 ) -> MemberUse {
     let next = |at: usize| tokens.get(at).map(|t| t.text.as_str());
     let (mut start, mut end, mut cast) = (sign, end, false);
@@ -3059,10 +3505,20 @@ fn address_use(
         let whole = first && matches!(next(end), Some(")" | ","));
         match around(tokens, start, end) {
             Around::Call if whole => {
-                if let Some((callee, arg_idx)) = enclosing_call_arg(tokens, start)
-                    && contracts.is_read_only_param(callee, arg_idx)
-                {
-                    return MemberUse::Accesses(vec![AccessKind::Read]);
+                if let Some((callee, arg_idx)) = enclosing_call_arg(tokens, start) {
+                    if is_synchronizing_or_atomic_address_arg(callee, arg_idx) {
+                        return MemberUse::Accesses(if subscripted {
+                            vec![AccessKind::Read]
+                        } else {
+                            Vec::new()
+                        });
+                    }
+                    if is_readonly_sync_or_atomic_arg(callee, arg_idx)
+                        || contracts.is_read_only_param(callee, arg_idx)
+                        || ro_params.is_read_only(callee, arg_idx)
+                    {
+                        return MemberUse::Accesses(vec![AccessKind::Read]);
+                    }
                 }
                 return MemberUse::Accesses(vec![AccessKind::AddressPassed]);
             }
@@ -3109,9 +3565,14 @@ fn is_comparison(tokens: &[Token], start: usize, end: usize) -> bool {
     before && ends || after && begins
 }
 
-/// Whether the operand at `start` is `&name->a.b` in a comparison: it reads
-/// no member.
-fn only_compared(tokens: &[Token], start: usize, contracts: &ParallelContractTable) -> bool {
+/// Whether the operand at `start` is `&name->a.b` in a comparison or
+/// synchronizing/atomic address argument: it reads no member.
+fn only_compared(
+    tokens: &[Token],
+    start: usize,
+    contracts: &ParallelContractTable,
+    ro_params: &ReadOnlyParamTable,
+) -> bool {
     if address_taken(tokens, start) != Some(true) || !is_ident(&tokens[start].text) {
         return false;
     }
@@ -3128,7 +3589,8 @@ fn only_compared(tokens: &[Token], start: usize, contracts: &ParallelContractTab
     }
     !selected_member_at(tokens, end)
         && !matches!(tokens.get(end).map(|t| t.text.as_str()), Some("[" | "("))
-        && address_use(tokens, start - 1, end, false, contracts) == MemberUse::Accesses(Vec::new())
+        && address_use(tokens, start - 1, end, false, contracts, ro_params)
+            == MemberUse::Accesses(Vec::new())
 }
 
 /// The member and the index after it when a selection stands at `at`.
@@ -7304,6 +7766,257 @@ int run_master(struct job *ctx) {{
                 report.verdict,
                 ParallelVerdict::Safe,
                 "read-only or local use `{stmt}` must stay Safe: {:?}",
+                report.diagnostics
+            );
+        }
+    }
+
+    /// Card PARALLEL-RACE-ADDRESS-TAKING-CALLEES: standard synchronizing and
+    /// atomic address-taking callees (`pthread_cond_*`, `pthread_mutex_*`,
+    /// `__atomic_*`, `atomic_*`) and audited same-TU read-only helpers taking
+    /// `&u->base` / `&ctx->field` do not produce false `Unknown` refusals,
+    /// while mutating, escaping, non-atomic out-param, and unmodeled callees
+    /// stay fail-closed (`Unknown` or `Unsafe`).
+    #[test]
+    fn address_taking_sync_atomic_and_readonly_callees_are_precise_and_fail_closed() {
+        let contracts = qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let guarded = contracts_with_worker(GUARDED_JOB);
+
+        // 1. Standard synchronizing & atomic address-taking callees without a lock -> Safe.
+        let make_sync_src = |worker_body: &str, master_body: &str| {
+            format!(
+                r#"
+struct sync_ctx {{
+    int cv;
+    int mtx;
+    int n;
+    int out;
+    int exp;
+    int val;
+}};
+void *worker_fn(void *arg) {{
+    struct sync_ctx *ctx = arg;
+    {worker_body}
+    return 0;
+}}
+int run_master(struct sync_ctx *ctx) {{
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    {master_body}
+    pthread_join(tid, 0);
+    return 0;
+}}
+"#
+            )
+        };
+
+        for (worker_stmt, master_stmt) in [
+            ("pthread_cond_signal(&ctx->cv);", ""),
+            ("pthread_cond_broadcast(&ctx->cv);", ""),
+            ("pthread_cond_wait(&ctx->cv, &ctx->mtx);", ""),
+            ("pthread_cond_destroy(&ctx->cv);", ""),
+            ("pthread_mutex_destroy(&ctx->mtx);", ""),
+            (
+                "__atomic_store_n(&ctx->n, 1, 5);",
+                "int r = __atomic_load_n(&ctx->n, 5);",
+            ),
+            ("__atomic_load_n(&ctx->n, 5);", ""),
+            ("__atomic_fetch_add(&ctx->n, 1, 5);", ""),
+            ("atomic_store(&ctx->n, 1);", "int r = atomic_load(&ctx->n);"),
+            ("atomic_fetch_add(&ctx->n, 1);", ""),
+            ("__atomic_store(&ctx->n, &ctx->val, 5);", ""),
+        ] {
+            let report = analyze_c_units_parallel(
+                &[(
+                    "sync_atomic.c".into(),
+                    make_sync_src(worker_stmt, master_stmt),
+                )],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Safe,
+                "synchronizing/atomic call `{worker_stmt}` must be Safe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Non-atomic out-parameters of atomic builtins must remain fail-closed Unknown.
+        for stmt in [
+            "__atomic_load(&ctx->n, &ctx->out, 5);",
+            "__atomic_compare_exchange_n(&ctx->n, &ctx->exp, 1, 0, 5, 5);",
+            "atomic_compare_exchange_strong(&ctx->n, &ctx->exp, 1);",
+        ] {
+            let report = analyze_c_units_parallel(
+                &[("atomic_outparam.c".into(), make_sync_src(stmt, ""))],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Unknown,
+                "non-atomic out-parameter in `{stmt}` must stay fail-closed Unknown: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // 2. Same-TU read-only helpers taking `&u->base` or `&ctx->count`.
+        let make_helper_src = |helper_defs: &str, worker_body: &str, master_body: &str| {
+            format!(
+                r#"
+struct flb_stream {{
+    int flags;
+}};
+struct flb_upstream {{
+    struct flb_stream base;
+    int count;
+    pthread_mutex_t lock;
+}};
+{helper_defs}
+void *worker_fn(void *arg) {{
+    struct flb_upstream *u = arg;
+    {worker_body}
+    return 0;
+}}
+int run_master(struct flb_upstream *u) {{
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, u);
+    {master_body}
+    pthread_join(tid, 0);
+    return 0;
+}}
+"#
+            )
+        };
+
+        let ro_helpers = r#"
+int flb_stream_is_async(struct flb_stream *stream) {
+    if (!stream) {
+        return 0;
+    }
+    return (stream->flags & 1) != 0;
+}
+int flb_stream_is_async_wrapper(struct flb_stream *stream) {
+    return flb_stream_is_async(stream);
+}
+int read_count(const int *p) {
+    return *p;
+}
+"#;
+
+        for worker_stmt in [
+            "int a = flb_stream_is_async(&u->base);",
+            "int a = flb_stream_is_async_wrapper(&u->base);",
+            "int c = read_count(&u->count);",
+        ] {
+            let report = analyze_c_units_parallel(
+                &[(
+                    "ro_helper.c".into(),
+                    make_helper_src(ro_helpers, worker_stmt, ""),
+                )],
+                &contracts,
+            );
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Safe,
+                "same-TU read-only helper `{worker_stmt}` must be Safe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Read-only helper still records a `Read` on the field, so a concurrent
+        // master write to `u->count` is caught as `Unsafe`.
+        let ro_vs_write = analyze_c_units_parallel(
+            &[(
+                "ro_vs_write.c".into(),
+                make_helper_src(
+                    ro_helpers,
+                    "int c = read_count(&u->count);",
+                    "u->count = 42;",
+                ),
+            )],
+            &contracts,
+        );
+        assert_eq!(
+            ro_vs_write.verdict,
+            ParallelVerdict::Unsafe,
+            "same-TU read-only helper racing with master write must be Unsafe: {:?}",
+            ro_vs_write.diagnostics
+        );
+
+        // Read-only helper on a `guarded_by` field without its lock is still Unsafe,
+        // and Safe once the lock is held.
+        let guarded_ro_unlocked = analyze_c_units_parallel(
+            &[(
+                "guarded_ro.c".into(),
+                r#"
+struct job { int count; pthread_mutex_t lock; };
+int read_count(const int *p) { return *p; }
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    int v = read_count(&ctx->count);
+    return 0;
+}
+int run_master(struct job *ctx) {
+    pthread_t tid;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#
+                .into(),
+            )],
+            &guarded,
+        );
+        assert_eq!(
+            guarded_ro_unlocked.verdict,
+            ParallelVerdict::Unsafe,
+            "read-only helper reading guarded_by field without lock must be Unsafe: {:?}",
+            guarded_ro_unlocked.diagnostics
+        );
+
+        // 3. Mutating, escaping, and unmodeled helpers must still fail-closed!
+        let bad_helpers = r#"
+struct flb_stream *g_saved;
+void mutate_stream(struct flb_stream *stream) {
+    stream->flags = 1;
+}
+void bump_count(int *p) {
+    *p = *p + 1;
+}
+void bump_count_postinc(int *p) {
+    (*p)++;
+}
+void escape_stream(struct flb_stream *stream) {
+    g_saved = stream;
+}
+struct flb_stream *return_stream(struct flb_stream *stream) {
+    return stream;
+}
+void forward_unmodeled(struct flb_stream *stream) {
+    external_unknown_fn(stream);
+}
+"#;
+
+        for worker_stmt in [
+            "mutate_stream(&u->base);",
+            "bump_count(&u->count);",
+            "bump_count_postinc(&u->count);",
+            "escape_stream(&u->base);",
+            "struct flb_stream *s = return_stream(&u->base);",
+            "forward_unmodeled(&u->base);",
+            "external_unknown_fn(&u->base);",
+        ] {
+            let report = analyze_c_units_parallel(
+                &[(
+                    "bad_helper.c".into(),
+                    make_helper_src(bad_helpers, worker_stmt, ""),
+                )],
+                &contracts,
+            );
+            assert_ne!(
+                report.verdict,
+                ParallelVerdict::Safe,
+                "mutating/escaping/unmodeled helper `{worker_stmt}` must NEVER be Safe: {:?}",
                 report.diagnostics
             );
         }
