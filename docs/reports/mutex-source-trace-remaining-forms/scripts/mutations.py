@@ -15,7 +15,8 @@
 
 """Mutation check for MUTEX-SOURCE-TRACE-REMAINING-FORMS.
 
-One wrong rule at a time, on announced acquisitions. The runner is the one of
+One wrong rule at a time, on announced acquisitions, protection growth and workers
+inside workers. The runner is the one of
 MUTEX-SOURCE-TRACE-NESTED-FORMS: a Rust mutant must fail
 `source_mutex_trace_vectors`; a Lean mutant runs the proofs and the vector rows
 separately; a mutant of the checker model rebuilds the fragment module over it.
@@ -63,11 +64,11 @@ MUTATIONS = [
     ("lean_wait_keeps_the_region_read_only", "lean", LEAN,
      "some ({ σ.spoil with waiting", "some ({ σ with waiting"),
     ("lean_wait_names_an_undeclared_mutex", "lean", LEAN,
-     """      if m ∈ n.mutexes.map Prod.fst then
+     """      if m ∈ ids n.shape.mutexes then
         some ({ n with waiting""", """      if m = m then
         some ({ n with waiting"""),
     ("lean_nested_section_forgets_a_wait", "lean", LEAN,
-     "nextGuard := τ.nextGuard, waiting := τ.waiting }", "nextGuard := τ.nextGuard }"),
+     "waiting := τ.waiting, shape := τ.shape }", "shape := τ.shape }"),
     ("lean_condition_wait_is_accepted", "lean", LEAN,
      "  | .waitWith _ => false\n", ""),
     ("model_ends_one_of_two_equal_waits", "model", MODEL,
@@ -75,6 +76,82 @@ MUTATIONS = [
     ("model_destroys_a_waited_mutex", "model", MODEL,
      "      r.holder == none && r.waiters.isEmpty && r.creator == task) &&",
      "      r.holder == none && r.creator == task) &&"),
+
+    ("route_lifts_the_declared_crossing_in_a_child", "rust", FRONTEND,
+     "shared: declared_share.or(frame.shared),", "shared: declared_share,"),
+    ("route_nests_a_declared_crossing", "rust", FRONTEND,
+     """    if frame.shared.is_some() {
+        return Err(failure(
+            span,
+            "a declared crossing does not nest""",
+     """    if frame.shared.is_some() && false {
+        return Err(failure(
+            span,
+            "a declared crossing does not nest"""),
+    ("route_grows_over_a_payload_not_shared", "rust", FRONTEND,
+     """    frame.admits_reach(resource, span, state)?;
+    let footprint = state.footprint(resource);
+    // A wider""", """    let footprint = state.footprint(resource);
+    // A wider"""),
+    ("route_closes_a_grown_mutex_with_its_old_invariant", "rust", FRONTEND,
+     "    state.invariant_of.insert(section.mutex, invariant);\n    state.push(\n        span,\n"
+     "        MutexInvariantEvent::GrowProtection {",
+     "    state.push(\n        span,\n        MutexInvariantEvent::GrowProtection {"),
+    ("checker_grows_a_closed_region", "rust", CHECKER,
+     """                    if phase != InvariantPhase::Open {
+                        diagnostics.insert(
+                            MutexInvariantDiagnostic::ProtectionGrowthOutsideOpenInvariant {""",
+     """                    if phase != InvariantPhase::Open && false {
+                        diagnostics.insert(
+                            MutexInvariantDiagnostic::ProtectionGrowthOutsideOpenInvariant {"""),
+    ("checker_growth_is_no_write", "rust", CHECKER,
+     """                    guards
+                        .get_mut(guard)
+                        .expect("guard was checked")
+                        .write_while_open(*footprint, &mut live_facts);
+                    protection_growths""", """                    protection_growths"""),
+    ("checker_ends_every_fact_at_a_write", "rust", CHECKER,
+     "!writes.iter().any(|write| write.overlaps(*footprint))",
+     "{ let _ = &footprint; writes.is_empty() }"),
+    ("checker_keeps_a_fact_over_the_close", "rust", CHECKER,
+     "        self.end_facts(live, &writes);\n        self.phase", "        self.end_facts(live, &writes[..0]);\n        self.phase"),
+    ("lean_growth_by_a_worker", "lean", LEAN,
+     "task == 0 && σ.region.isSome && !σ.shape.guarded r", "σ.region.isSome && !σ.shape.guarded r"),
+    ("lean_growth_in_a_closed_region", "lean", LEAN,
+     "task == 0 && σ.region.isSome && !σ.shape.guarded r", "task == 0 && !σ.shape.guarded r"),
+    ("lean_growth_over_a_guarded_payload", "lean", LEAN,
+     "task == 0 && σ.region.isSome && !σ.shape.guarded r", "task == 0 && σ.region.isSome"),
+    ("lean_growth_is_no_write", "lean", LEAN,
+     "wrote := r :: σ.wrote, established := σ.apart [r]\n                        shape",
+     "shape"),
+    ("lean_growth_ends_every_fact", "lean", LEAN,
+     "established := σ.apart [r]\n                        shape",
+     "established := []\n                        shape"),
+    ("lean_growth_reads_as_read_only", "lean", LEAN,
+     "({ σ.spoil with wrote := r :: σ.wrote, established := σ.apart [r]\n                        shape",
+     "({ σ       with wrote := r :: σ.wrote, established := σ.apart [r]\n                        shape"),
+    ("lean_growth_keeps_the_invariant", "lean", LEAN,
+     "⟨S.mutexes, (m, r) :: S.pairs, (m, S.next) :: S.predicates⟩",
+     "⟨S.mutexes, (m, r) :: S.pairs, S.predicates⟩"),
+    ("lean_worker_lifts_the_declared_crossing", "lean", LEAN,
+     "  | .plain => some outer", "  | .plain => some (outer.bind fun _ => none)"),
+    ("lean_declared_crossing_nests", "lean", LEAN,
+     "if outer = none ∧ n.shape.declared m = some r then", "if n.shape.declared m = some r then"),
+    ("lean_crossing_names_a_grown_payload", "lean", LEAN,
+     "if outer = none ∧ n.shape.declared m = some r then",
+     "if outer = none ∧ n.shape.pairs.contains (m, r) then"),
+    ("lean_entry_creates_every_worker", "lean", LEAN,
+     ".spawn task n.task :: events ++ [.join task n.task], ok)",
+     ".spawn 0 n.task :: events ++ [.join 0 n.task], ok)"),
+    ("model_growth_ends_every_fact", "model", MODEL,
+     "        { r with written := f :: r.written, facts := untouched [f] r.facts } else r)\n    ",
+     "        { r with written := f :: r.written, facts := [] } else r)\n    "),
+    ("model_grows_a_closed_region", "model", MODEL,
+     "g.holder == task && g.phase == .opened &&\n        s.mutexSat g.mutex (fun m =>\n          -- W5",
+     "g.holder == task &&\n        s.mutexSat g.mutex (fun m =>\n          -- W5"),
+    ("model_write_ends_every_fact", "model", MODEL,
+     "| .write => { g with written := f :: g.written, facts := untouched [f] g.facts }",
+     "| .write => { g with written := f :: g.written, facts := [] }"),
 ]
 
 

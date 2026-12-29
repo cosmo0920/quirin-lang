@@ -16,8 +16,9 @@ import QCore.MutexInvariant
 
 /-! Cards MUTEX-SOURCE-TRACE-FRAGMENT, MUTEX-RAISE-CONTINUES-THE-TRACE,
 MUTEX-SOURCE-TRACE-WIDER-FRAGMENT, MUTEX-SOURCE-TRACE-NESTED-FORMS and
-MUTEX-SOURCE-TRACE-REMAINING-FORMS: a lowering from a source AST of the `source.mutex.guard.v1` route to its checked trace, and the theorem that the
-checker model accepts the trace of every accepted program: `runProgram`, which is
+MUTEX-SOURCE-TRACE-REMAINING-FORMS: a lowering from a source AST of the
+`source.mutex.guard.v1` route to its checked trace, and the theorem that the checker
+model accepts the trace of every accepted program: `runProgram`, which is
 `run`, or `runRanked` where the program declares lock ranks, and the opt-in growth.
 
 The fragment (`Program`) is the statement list of the entry's one
@@ -30,16 +31,20 @@ The fragment (`Program`) is the statement list of the entry's one
     read p;  write p;  use f;            -- naming no guard
     wait m;                              -- an announced acquisition
     with lock m as g { … }               -- a critical section
-    thread scope c { … }                 -- a leaf worker
+    thread scope c { … }                 -- a worker
     thread scope c share p under m { … }
 
 in any order: a declaration may follow a section or a worker. A worker holds
-critical sections and statements that name no guard. A critical section holds
-`open`, `close`, `close … unchanged`, `grow`, guarded reads and writes, borrows, borrow
-drops, fact assertions, fact uses, waits and further critical sections, and may
-end in a typed-error exit, which must then be the last statement of its task.
-Programs are unbounded in every list and in the depth of nesting.
-`protected TYPE`, nested workers and guard-local children are outside it.
+critical sections, statements that name no guard, and workers of its own. A critical
+section holds `open`, `close`, `close … unchanged`, `grow`, guarded reads and writes,
+borrows, borrow drops, fact assertions, fact uses, waits and further critical
+sections, and may end in a typed-error exit, which must then be the last statement of
+its task. Programs are unbounded in every list and in both depths of nesting.
+`protected TYPE` and a worker created inside a critical section, guard-local or not,
+are outside it.
+
+A worker that declares `share p under m` reaches the payload `p` and no other, and
+neither does any worker created below it (`a_declared_crossing_bounds_its_subtree`).
 
 `grow g guards p;` puts a further payload under the mutex of the section, from then
 on and in every later section. Only the entry may, in an open region, and over a
@@ -127,6 +132,14 @@ def ends (ranked : Bool) : List Line → Bool
   termination_by structural body => body
 end
 
+/-- What a worker's header says about the payload it reaches. -/
+inductive Crossing where
+  /-- `thread scope c { … }` -/
+  | plain
+  /-- `thread scope c share p under m { … }`. It adds no event. -/
+  | share (payload : ResourceId) (mutex : MutexId)
+  deriving DecidableEq, BEq, Repr
+
 /-- One statement of a task: the entry or a worker. -/
 inductive Item where
   /-- A critical section of one mutex; `raises` when it ends in `raise E::V;`. -/
@@ -137,20 +150,15 @@ inductive Item where
   | useFact (f : Nat)
   /-- `wait m;` outside every critical section. -/
   | wait (m : MutexId)
+  /-- A task this one creates where the block opens and joins where it closes. -/
+  | worker (crossing : Crossing) (body : List Item)
   deriving BEq, Repr
 
-/-- The statement is a critical section that raises, or a section inside it does. -/
+/-- The statement is a critical section that raises, or a section inside it does. A
+worker's raise ends the worker only. -/
 def Item.ends (ranked : Bool) : Item → Bool
   | .locked _ body raises => raises || QCore.SourceMutexTrace.ends ranked body
   | _ => false
-
-/-- What a worker's header says about the payload it reaches. -/
-inductive Crossing where
-  /-- `thread scope c { … }` -/
-  | plain
-  /-- `thread scope c share p under m { … }`. It adds no event. -/
-  | share (payload : ResourceId) (mutex : MutexId)
-  deriving DecidableEq, BEq, Repr
 
 inductive Stmt where
   /-- `let p = protected BYTES;` -/
@@ -160,10 +168,13 @@ inductive Stmt where
   /-- `let f = fact p;` -/
   | fact (payload : ResourceId)
   | own (item : Item)
-  | worker (crossing : Crossing) (body : List Item)
   deriving BEq, Repr
 
-/-- The entry itself raises here. A worker's raise ends the worker only. -/
+/-- A worker of the entry. -/
+@[match_pattern] abbrev Stmt.worker (crossing : Crossing) (body : List Item) : Stmt :=
+  .own (.worker crossing body)
+
+/-- The entry itself raises here. -/
 def Stmt.ends (ranked : Bool) : Stmt → Bool
   | .own item => item.ends ranked
   | _ => false
@@ -341,7 +352,8 @@ def lowerAct (names : Names) (task : TaskId) (mutex : MutexId) (guard : GuardId)
       (names.resolve r).map fun f => (σ, .access task f .read (some guard))
   | .touch r .write =>
       (names.resolve r).map fun f =>
-        ({ σ.spoil with wrote := r :: σ.wrote, established := σ.apart [r] }, .access task f .write (some guard))
+        ({ σ.spoil with wrote := r :: σ.wrote, established := σ.apart [r] },
+          .access task f .write (some guard))
   | .borrow x r =>
       if x ∈ σ.bound then none
       else (names.resolve r).map fun f =>
@@ -504,6 +516,16 @@ def Scope.leave (n : Scope) (σ : Section) : Scope :=
   { n with guard := σ.nextGuard, borrow := σ.nextBorrow, facts := σ.facts, fact := σ.nextFact
            waiting := σ.waiting, shape := σ.shape }
 
+/-- What a worker may reach, or a refusal, inside a task that may reach `outer`. A
+worker that declares no crossing reaches what its creator does. A declared crossing
+does not nest, and the mutex it names must be declared over the payload it names: a
+payload the mutex grew over is not. -/
+def Crossing.reach (n : Scope) (outer : Option ResourceId) :
+    Crossing → Option (Option ResourceId)
+  | .plain => some outer
+  | .share r m => if outer = none ∧ n.shape.declared m = some r then some (some r) else none
+
+mutual
 /-- Lower one task statement. Without a guard, only the entry reaches a payload,
 and only one no mutex guards yet; no fact is usable. -/
 def lowerItem (sizes : List Nat) (ranks : RankMap) (task : TaskId) (reach : Option ResourceId)
@@ -527,7 +549,15 @@ def lowerItem (sizes : List Nat) (ranks : RankMap) (task : TaskId) (reach : Opti
             some (n.leave σ, .lock task mutex n.guard :: events ++ [leaving task n.guard raises],
               ok && σ.settled)
       else none
-
+  | .worker crossing body =>
+      match crossing.reach n reach with
+      | none => none
+      | some reach' =>
+          match lowerItems sizes ranks n.task reach' { n with task := n.task + 1 } body with
+          | none => none
+          | some (n', events, ok) =>
+              some (n', .spawn task n.task :: events ++ [.join task n.task], ok)
+  termination_by structural item => item
 /-- Lower one task's statements. A raise ends its task, so a statement after a
 raising section is refused by the lowering. -/
 def lowerItems (sizes : List Nat) (ranks : RankMap) (task : TaskId)
@@ -541,12 +571,8 @@ def lowerItems (sizes : List Nat) (ranks : RankMap) (task : TaskId)
           match lowerItems sizes ranks task reach n' rest with
           | none => none
           | some (final, more, ok') => some (final, events ++ more, ok && ok')
-
-/-- What a worker may reach, or a refusal: the mutex a declared crossing names
-must be declared over the payload it names. A payload the mutex grew over is not. -/
-def Crossing.reach (n : Scope) : Crossing → Option (Option ResourceId)
-  | .plain => some none
-  | .share r m => if n.shape.declared m = some r then some (some r) else none
+  termination_by structural items => items
+end
 
 /-- Lower one statement of the entry. A mutex over a payload another mutex
 already guards is stated and refused, and so is one without a rank in a program
@@ -566,14 +592,6 @@ def lowerStmt (sizes : List Nat) (ranks : RankMap) (n : Scope) :
                        facts := ⟨n.factNames + 1, r, n.fact⟩ :: n.facts }, [], true)
       else none
   | .own item => lowerItem sizes ranks 0 none n item
-  | .worker crossing body =>
-      match crossing.reach n with
-      | none => none
-      | some reach =>
-          match lowerItems sizes ranks n.task reach { n with task := n.task + 1 } body with
-          | none => none
-          | some (n', events, ok) =>
-              some (n', .spawn 0 n.task :: events ++ [.join 0 n.task], ok)
 
 /-- Lower the entry's statements, under the same rule for its own raise. -/
 def lowerStmts (sizes : List Nat) (ranks : RankMap) (n : Scope) :
@@ -1773,7 +1791,8 @@ def Runs (names : Names) (active : List TaskId) (task : TaskId) (held : List Mut
   (ok = false → go names.ranks (during names.sizes active p σ.shape holds
     (record task m guard phase borrows facts written :: out)) events = none)
 
-private theorem lock_step {sizes : List Nat} {S : Shape} {active : List TaskId} {p : Past} {task : TaskId}
+private theorem lock_step {sizes : List Nat} {S : Shape} {active : List TaskId} {p : Past}
+    {task : TaskId}
     (acts : Acts active p task) {m : MutexId} (home : m ∈ ids S.mutexes)
     {guard : GuardId} (fresh : guard ∉ p.minted) (standing : p.destroyed = []) {holds : Held}
     (free : holds m = none) (out : List GuardRecord) :
@@ -1856,8 +1875,9 @@ private theorem unsettled_step {sizes : List Nat} {ranks : RankMap} {S : Shape}
     cases hr : σ.region <;> cases hl : σ.live <;> simp_all [Section.settled]
   cases raises <;> simp [leaving, advance, step, cannot]
 
-private theorem settled_closed {sizes : List Nat} {σ : Section} {phase : Phase} {borrows : List BorrowId}
-    {facts : List (FactId × Footprint)} {written : List Footprint} (agrees : Agrees sizes σ phase borrows facts written)
+private theorem settled_closed {sizes : List Nat} {σ : Section} {phase : Phase}
+    {borrows : List BorrowId} {facts : List (FactId × Footprint)} {written : List Footprint}
+    (agrees : Agrees sizes σ phase borrows facts written)
     (settled : σ.settled = true) : phase = .closed ∧ borrows = [] := by
   have hp := agrees.phase
   have hb := agrees.borrows
@@ -1937,7 +1957,8 @@ private theorem line_run {names : Names} {active : List TaskId}
     {task : TaskId} (line : Line) :
     ∀ {held : List MutexId} {m : MutexId} {guard : GuardId}
       {out : List GuardRecord} {holds : Held} {σ τ : Section} {p : Past} {phase : Phase}
-      {borrows : List BorrowId} {facts : List (FactId × Footprint)} {written : List Footprint} {events : List ProgramEvent}
+      {borrows : List BorrowId} {facts : List (FactId × Footprint)}
+      {written : List Footprint} {events : List ProgramEvent}
       {ok : Bool},
       Inside names active p task held m guard σ out holds phase borrows facts written →
       lowerLine names task held m guard σ line = some (τ, events, ok) →
@@ -2114,7 +2135,8 @@ private theorem lines_run {names : Names} {active : List TaskId}
     {task : TaskId} (body : List Line) :
     ∀ {held : List MutexId} {m : MutexId} {guard : GuardId}
       {out : List GuardRecord} {holds : Held} {σ τ : Section} {p : Past} {phase : Phase}
-      {borrows : List BorrowId} {facts : List (FactId × Footprint)} {written : List Footprint} {events : List ProgramEvent}
+      {borrows : List BorrowId} {facts : List (FactId × Footprint)}
+      {written : List Footprint} {events : List ProgramEvent}
       {ok : Bool},
       Inside names active p task held m guard σ out holds phase borrows facts written →
       lowerLines names task held m guard σ body = some (τ, events, ok) →
@@ -2169,14 +2191,24 @@ structure Ahead (n : Scope) (p : Past) : Prop where
   waits : Waits n.shape.mutexes n.waiting p
 
 /-- A task's own statements declare nothing. A growth changes what the mutexes
-guard, not which ones there are. -/
+guard, not which ones there are, and a worker takes the next task identities. -/
 structure Keeps (n n' : Scope) : Prop where
   payloads : n'.payloads = n.payloads
   mutexes : n'.shape.mutexes = n.shape.mutexes
-  task : n'.task = n.task
+  task : n.task ≤ n'.task
 
 private theorem Keeps.trans {a b c : Scope} (h : Keeps a b) (h' : Keeps b c) : Keeps a c :=
-  ⟨h'.payloads.trans h.payloads, h'.mutexes.trans h.mutexes, h'.task.trans h.task⟩
+  ⟨h'.payloads.trans h.payloads, h'.mutexes.trans h.mutexes, Nat.le_trans h.task h'.task⟩
+
+/-- What a task's own statements leave of the tasks there were before: none of them
+has ended, and each keeps its creator. -/
+private structure Kept (k : Nat) (p p' : Past) : Prop where
+  terminal : ∀ t < k, t ∈ p'.terminal → t ∈ p.terminal
+  parents : ∀ e ∈ p.parents, e ∈ p'.parents
+
+private theorem Kept.same {k : Nat} {p p' : Past} (terminal : p'.terminal = p.terminal)
+    (parents : p'.parents = p.parents) : Kept k p p' :=
+  ⟨fun _ _ h => terminal ▸ h, fun _ h => parents ▸ h⟩
 
 /-- The share sum over distinct holdings, all but one of them filtered out. -/
 private theorem one_share {h : Nat → Holding} {q : Holding → Bool} {r : Nat} {l : List Nat}
@@ -2308,46 +2340,111 @@ private theorem lines_keep {names : Names} {task : TaskId} (body : List Line) :
   termination_by structural body
 end
 
-/-- One item: it runs exactly when accepted, and returns to idle mutexes. The
-task structure is untouched. -/
-private theorem item_run {sizes : List Nat} {ranks : RankMap} {n : Scope}
-    (w : Wired sizes ranks n.payloads n.shape) {active : List TaskId} {p : Past}
-    {task : TaskId} (acts : Acts active p task) {n' : Scope} (ahead : Ahead n p)
-    {reach : Option ResourceId} {item : Item} {events : List ProgramEvent} {ok : Bool}
-    (lowered : lowerItem sizes ranks task reach n item = some (n', events, ok)) :
-    Keeps n n' ∧
-    (ok = true → ∃ p', Wired sizes ranks n'.payloads n'.shape ∧ Ahead n' p' ∧
-      p'.terminal = p.terminal ∧ p'.parents = p.parents ∧
-      go ranks (during sizes active p n.shape idle []) events =
-        some (during sizes active p' n'.shape idle [])) ∧
-    (ok = false → go ranks (during sizes active p n.shape idle []) events = none) := by
-  cases item with
-  | bare r kind =>
+mutual
+private theorem lowerItem_keeps {sizes : List Nat} {ranks : RankMap} (item : Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope} {events : List ProgramEvent}
+      {ok : Bool}, lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      Keeps n n' := by
+  match item with
+  | .bare r kind | .useFact f =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItem] at lowered
+    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same; exact ⟨rfl, rfl, Nat.le_refl _⟩
+  | .wait m =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered <;> cases lowered
+    exact ⟨rfl, rfl, Nat.le_refl _⟩
+  | .locked m body raises =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered
+    · split at lowered
+      · cases lowered
+      rename_i whole
+      split at lowered <;> cases lowered
+      exact ⟨rfl, lines_keep body whole, Nat.le_refl _⟩
+    · cases lowered
+  | .worker crossing body =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered
+    · cases lowered
+    split at lowered <;> cases lowered
+    rename_i whole
+    have kept := lowerItems_keeps body whole
+    exact ⟨kept.payloads, kept.mutexes, Nat.le_of_succ_le kept.task⟩
+  termination_by structural item
+private theorem lowerItems_keeps {sizes : List Nat} {ranks : RankMap} (items : List Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope} {events : List ProgramEvent}
+      {ok : Bool}, lowerItems sizes ranks task reach n items = some (n', events, ok) →
+      Keeps n n' := by
+  match items with
+  | [] =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItems] at lowered
+    cases lowered; exact ⟨rfl, rfl, Nat.le_refl _⟩
+  | item :: rest =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItems] at lowered
+    split at lowered
+    · cases lowered
+    rename_i here
+    split at lowered
+    · cases lowered
+    split at lowered <;> cases lowered
+    rename_i later
+    exact (lowerItem_keeps item here).trans (lowerItems_keeps rest later)
+  termination_by structural items
+end
+
+mutual
+/-- One item: it runs exactly when accepted, and returns to idle mutexes and to the
+tasks that were running before. -/
+private theorem item_run {sizes : List Nat} {ranks : RankMap} (item : Item) :
+    ∀ {active : List TaskId} {task : TaskId} {reach : Option ResourceId} {p : Past}
+      {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
+      Wired sizes ranks n.payloads n.shape → Acts active p task → (∀ t ∈ active, t < n.task) →
+      Ahead n p → lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      (ok = true → ∃ p', Wired sizes ranks n'.payloads n'.shape ∧ Ahead n' p' ∧
+        Kept n.task p p' ∧
+        go ranks (during sizes active p n.shape idle []) events =
+          some (during sizes active p' n'.shape idle [])) ∧
+      (ok = false → go ranks (during sizes active p n.shape idle []) events = none) := by
+  match item with
+  | .bare r kind =>
+    intro active task reach p n n' events ok w acts young ahead lowered
+    simp only [lowerItem] at lowered
     obtain ⟨f, found, same⟩ := Option.map_eq_some_iff.mp lowered
     cases same
     obtain ⟨rfl, low, high⟩ := resolved found
     have stepped : advance ranks (during sizes active p n.shape idle [])
         (.access task (cell (n.names sizes ranks reach).sizes r) kind none) = _ :=
       bare_step w acts low high kind
-    refine ⟨⟨rfl, rfl, rfl⟩, fun h => ⟨p, w, ahead, rfl, rfl, ?_⟩, fun h => ?_⟩
+    refine ⟨fun h => ⟨p, w, ahead, .same rfl rfl, ?_⟩, fun h => ?_⟩
     · rw [run_cons, stepped, h]; rfl
     · rw [run_cons, stepped, h]; rfl
-  | useFact f =>
+  | .useFact f =>
+    intro active task reach p n n' events ok w acts young ahead lowered
+    simp only [lowerItem] at lowered
     obtain ⟨entry, _, same⟩ := Option.map_eq_some_iff.mp lowered
     cases same
-    refine ⟨⟨rfl, rfl, rfl⟩, by simp, fun _ => ?_⟩
+    refine ⟨by simp, fun _ => ?_⟩
     simp [go, advance, step, canUseFact, during]
-  | wait m =>
+  | .wait m =>
+    intro active task reach p n n' events ok w acts young ahead lowered
     simp only [lowerItem] at lowered
     split at lowered <;> cases lowered
     rename_i known
-    refine ⟨⟨rfl, rfl, rfl⟩, fun _ => ⟨p.announce task m, w, ⟨ahead.guards, ahead.tasks,
+    refine ⟨fun _ => ⟨p.announce task m, w, ⟨ahead.guards, ahead.tasks,
       ahead.positive, ahead.root, ahead.created, ahead.standing, ahead.facts,
-      ahead.waits.announce task known⟩, rfl, rfl, ?_⟩, fun h => nomatch h⟩
+      ahead.waits.announce task known⟩, .same rfl rfl, ?_⟩, fun h => nomatch h⟩
     rw [run_cons, show advance ranks _ (.registerWaiter task m) = _ from
       wait_step acts ahead.standing known (holds := idle) []]
     rfl
-  | locked m body raises =>
+  | .locked m body raises =>
+    intro active task reach p n n' events ok w acts young ahead lowered
     simp only [lowerItem] at lowered
     split at lowered
     case isFalse => cases lowered
@@ -2358,7 +2455,6 @@ private theorem item_run {sizes : List Nat} {ranks : RankMap} {n : Scope}
     split at lowered
     · cases lowered
     cases lowered
-    refine ⟨⟨rfl, lines_keep body whole, rfl⟩, ?_⟩
     have entered : Inside (n.names sizes ranks reach) active (p.lock task m n.guard) task []
         m n.guard (n.enter task m) [] (idle.set m (some n.guard)) .closed [] [] [] := by
       refine ⟨acts, w, known, ⟨by simp [Scope.enter], rfl, fun _ => rfl, rfl,
@@ -2393,91 +2489,111 @@ private theorem item_run {sizes : List Nat} {ranks : RankMap} {n : Scope}
     exact ⟨p'.release task m, inside.wired, ⟨inside.minted, by rw [same.terminal]; exact ahead.tasks,
       ahead.positive, by rw [same.terminal]; exact ahead.root,
       (same.mutexes.trans ahead.created).trans (by rw [show (n.leave σ).shape.mutexes = _ from lines_keep body whole]; rfl), same.destroyed.trans ahead.standing,
-      inside.agrees.named, ⟨inside.waits.who, inside.waits.known⟩⟩, same.terminal, same.parents, ran⟩
-
-private theorem lowerItem_keeps {sizes : List Nat} {ranks : RankMap} {task : TaskId}
-    {reach : Option ResourceId}
-    {n n' : Scope} {item : Item} {events : List ProgramEvent} {ok : Bool}
-    (lowered : lowerItem sizes ranks task reach n item = some (n', events, ok)) : Keeps n n' := by
-  cases item with
-  | bare r kind =>
-    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
-    cases same; exact ⟨rfl, rfl, rfl⟩
-  | useFact f =>
-    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
-    cases same; exact ⟨rfl, rfl, rfl⟩
-  | wait m =>
-    simp only [lowerItem] at lowered
-    split at lowered <;> cases lowered
-    exact ⟨rfl, rfl, rfl⟩
-  | locked m body raises =>
+      inside.agrees.named, ⟨inside.waits.who, inside.waits.known⟩⟩, .same same.terminal same.parents, ran⟩
+  | .worker crossing body =>
+    intro active task reach p n n' events ok w acts young ahead lowered
     simp only [lowerItem] at lowered
     split at lowered
-    · split at lowered
-      · cases lowered
-      rename_i whole
-      split at lowered <;> cases lowered
-      exact ⟨rfl, lines_keep body whole, rfl⟩
     · cases lowered
-
-private theorem lowerItems_keeps {sizes : List Nat} {ranks : RankMap} {task : TaskId}
-    {reach : Option ResourceId} (items : List Item) :
-    ∀ {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
-      lowerItems sizes ranks task reach n items = some (n', events, ok) → Keeps n n' := by
-  induction items with
-  | nil => intro n n' events ok lowered; cases lowered; exact ⟨rfl, rfl, rfl⟩
-  | cons item rest ih =>
-    intro n n' events ok lowered
-    simp only [lowerItems] at lowered
     split at lowered
     · cases lowered
-    · rename_i here
-      split at lowered
-      · cases lowered
-      · split at lowered <;> cases lowered
-        rename_i later
-        exact (lowerItem_keeps here).trans (ih later)
-
-private theorem items_run {sizes : List Nat} {ranks : RankMap} {active : List TaskId}
-    {task : TaskId}
-    {reach : Option ResourceId} (items : List Item) :
-    ∀ {p : Past} {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
-      Wired sizes ranks n.payloads n.shape → Acts active p task → Ahead n p →
-      lowerItems sizes ranks task reach n items = some (n', events, ok) →
+    rename_i reach' _ n₁ inner ok₁ whole
+    cases lowered
+    have creator : task < n.task := young task acts.1
+    have unborn : n.task ∉ p.terminal := fun h => Nat.lt_irrefl _ (ahead.tasks _ h)
+    have absent : n.task ∉ active := fun h => Nat.lt_irrefl _ (young _ h)
+    let q : Past := { p with parents := (n.task, task) :: p.parents }
+    have spawned : advance ranks (during sizes active p n.shape idle []) (.spawn task n.task) =
+        some (during sizes (n.task :: active) q n.shape idle []) := by
+      have can : canSpawn (during sizes active p n.shape idle []) task n.task = true := by
+        simp only [canSpawn, acts_act acts]
+        simp [during, unborn, absent]
+      simp only [advance, step, can, ite_true, spawnEffect]
+      rfl
+    have acts' : Acts (n.task :: active) q n.task := ⟨List.mem_cons_self, unborn⟩
+    have ahead' : Ahead { n with task := n.task + 1 } q :=
+      ⟨ahead.guards, fun t h => Nat.lt_succ_of_lt (ahead.tasks t h), Nat.succ_pos _,
+        ahead.root, ahead.created, ahead.standing, ahead.facts,
+        ⟨ahead.waits.who, ahead.waits.known⟩⟩
+    have keeps := lowerItems_keeps body whole
+    obtain ⟨good, bad⟩ := items_run body (n := { n with task := n.task + 1 }) w acts'
+      (List.forall_mem_cons.mpr
+        ⟨Nat.lt_succ_self _, fun t h => Nat.lt_succ_of_lt (young t h)⟩) ahead' whole
+    rw [List.cons_append, run_cons, spawned, Option.bind_some, go_append]
+    refine ⟨fun h => ?_, fun h => by rw [bad h]; rfl⟩
+    obtain ⟨p₁, w₁, ahead₁, kept, ran⟩ := good h
+    have running : task ∉ p₁.terminal := fun h =>
+      acts.2 (kept.terminal task (Nat.lt_succ_of_lt creator) h)
+    have running' : n.task ∉ p₁.terminal := fun h =>
+      unborn (kept.terminal n.task (Nat.lt_succ_self _) h)
+    have mine : (n.task, task) ∈ p₁.parents := kept.parents _ List.mem_cons_self
+    refine ⟨{ p₁ with terminal := n.task :: p₁.terminal
+                      joined := (n.task, task) :: p₁.joined }, w₁, ⟨ahead₁.guards,
+      List.forall_mem_cons.mpr ⟨keeps.task, ahead₁.tasks⟩, ahead₁.positive, ?_,
+      ahead₁.created, ahead₁.standing, ahead₁.facts,
+      ⟨ahead₁.waits.who, ahead₁.waits.known⟩⟩, ⟨fun t old h => ?_, fun e h =>
+        kept.parents e (List.mem_cons_of_mem _ h)⟩, ?_⟩
+    · intro h
+      rcases List.mem_cons.mp h with h | h
+      · exact Nat.ne_of_lt ahead.positive h
+      · exact ahead₁.root h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact absurd old (Nat.lt_irrefl _)
+      · exact kept.terminal t (Nat.lt_succ_of_lt old) h
+    · have can : canJoin (during sizes (n.task :: active) p₁ n'.shape idle []) task n.task =
+          true := by
+        simp [canJoin, State.act, during, acts.1, running, running', mine]
+      rw [ran, Option.bind_some]
+      simp only [go, advance, step, can, ite_true, joinEffect, Option.bind_some]
+      simp [during, mutexRecord]
+  termination_by structural item
+private theorem items_run {sizes : List Nat} {ranks : RankMap} (items : List Item) :
+    ∀ {active : List TaskId} {task : TaskId} {reach : Option ResourceId} {p : Past}
+      {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
+      Wired sizes ranks n.payloads n.shape → Acts active p task → (∀ t ∈ active, t < n.task) →
+      Ahead n p → lowerItems sizes ranks task reach n items = some (n', events, ok) →
       (ok = true → ∃ p', Wired sizes ranks n'.payloads n'.shape ∧ Ahead n' p' ∧
-        p'.terminal = p.terminal ∧ p'.parents = p.parents ∧
+        Kept n.task p p' ∧
         go ranks (during sizes active p n.shape idle []) events =
           some (during sizes active p' n'.shape idle [])) ∧
       (ok = false → go ranks (during sizes active p n.shape idle []) events = none) := by
-  induction items with
-  | nil =>
-    intro p n n' events ok w acts ahead lowered
+  match items with
+  | [] =>
+    intro active task reach p n n' events ok w acts young ahead lowered
+    simp only [lowerItems] at lowered
     cases lowered
-    exact ⟨fun _ => ⟨p, w, ahead, rfl, rfl, rfl⟩, fun h => nomatch h⟩
-  | cons item rest ih =>
-    intro p n n' events ok w acts ahead lowered
+    exact ⟨fun _ => ⟨p, w, ahead, .same rfl rfl, rfl⟩, fun h => nomatch h⟩
+  | item :: rest =>
+    intro active task reach p n n' events ok w acts young ahead lowered
     simp only [lowerItems] at lowered
     split at lowered
     · cases lowered
-    · rename_i n₁ first ok₁ here
-      split at lowered
-      · cases lowered
-      split at lowered
-      · cases lowered
-      · rename_i n₂ more ok₂ later
-        cases lowered
-        obtain ⟨_, good, bad⟩ := item_run w acts ahead here
-        rw [go_append]
-        cases ok₁ with
-        | false => exact ⟨by simp, fun _ => by rw [bad rfl]; rfl⟩
-        | true =>
-          obtain ⟨p₁, w₁, ahead₁, terminal, parents, ran⟩ := good rfl
-          have acts₁ : Acts active p₁ task := ⟨acts.1, terminal ▸ acts.2⟩
-          obtain ⟨good', bad'⟩ := ih w₁ acts₁ ahead₁ later
-          rw [ran, Option.bind_some]
-          refine ⟨fun h => ?_, fun h => bad' (by simpa using h)⟩
-          obtain ⟨p₂, w₂, ahead₂, t₂, q₂, ran₂⟩ := good' (by simpa using h)
-          exact ⟨p₂, w₂, ahead₂, t₂.trans terminal, q₂.trans parents, ran₂⟩
+    rename_i n₁ first ok₁ here
+    split at lowered
+    · cases lowered
+    split at lowered
+    · cases lowered
+    rename_i n₂ more ok₂ later
+    cases lowered
+    obtain ⟨good, bad⟩ := item_run item w acts young ahead here
+    have older := (lowerItem_keeps item here).task
+    rw [go_append]
+    cases ok₁ with
+    | false => exact ⟨by simp, fun _ => by rw [bad rfl]; rfl⟩
+    | true =>
+      obtain ⟨p₁, w₁, ahead₁, kept, ran⟩ := good rfl
+      have acts₁ : Acts active p₁ task :=
+        ⟨acts.1, fun h => acts.2 (kept.terminal task (young task acts.1) h)⟩
+      obtain ⟨good', bad'⟩ := items_run rest w₁ acts₁
+        (fun t h => Nat.lt_of_lt_of_le (young t h) older) ahead₁ later
+      rw [ran, Option.bind_some]
+      refine ⟨fun h => ?_, fun h => bad' (by simpa using h)⟩
+      obtain ⟨p₂, w₂, ahead₂, kept', ran₂⟩ := good' (by simpa using h)
+      exact ⟨p₂, w₂, ahead₂, ⟨fun t old h =>
+        kept.terminal t old (kept'.terminal t (Nat.lt_of_lt_of_le old older) h),
+        fun e h => kept'.parents e (kept.parents e h)⟩, ran₂⟩
+  termination_by structural items
+end
 
 /-! ## The entry's statements -/
 
@@ -2492,15 +2608,7 @@ private theorem lowerStmt_counts {sizes : List Nat} {ranks : RankMap} {n n' : Sc
   | mutex r rank => simp only [lowerStmt] at lowered; split at lowered <;> cases lowered; exact ⟨rfl, rfl⟩
   | fact r => simp only [lowerStmt] at lowered; split at lowered <;> cases lowered; exact ⟨rfl, rfl⟩
   | own item =>
-    have keeps := lowerItem_keeps lowered
-    exact ⟨keeps.payloads, by rw [keeps.mutexes]; rfl⟩
-  | worker crossing body =>
-    simp only [lowerStmt] at lowered
-    split at lowered
-    · cases lowered
-    split at lowered <;> cases lowered
-    rename_i whole
-    have keeps := lowerItems_keeps body whole
+    have keeps := lowerItem_keeps item lowered
     exact ⟨keeps.payloads, by rw [keeps.mutexes]; rfl⟩
 
 private theorem lowerStmts_mutexes {sizes : List Nat} {ranks : RankMap} (body : List Stmt) :
@@ -2668,58 +2776,11 @@ private theorem stmt_run {sizes : List Nat} {ranks : RankMap} {p : Past} {n n' :
       · exact Nat.lt_succ_of_lt (ahead.facts e h)
     · cases lowered
   | own item =>
-    obtain ⟨_, good, bad⟩ :=
-      item_run w ⟨List.mem_singleton.mpr rfl, ahead.root⟩ ahead lowered
+    obtain ⟨good, bad⟩ := item_run item w ⟨List.mem_singleton.mpr rfl, ahead.root⟩
+      (by simpa using ahead.positive) ahead lowered
     refine ⟨fun h => ?_, bad⟩
-    obtain ⟨p', w', a, _, _, r⟩ := good h
+    obtain ⟨p', w', a, _, r⟩ := good h
     exact ⟨p', w', a, r⟩
-  | worker crossing body =>
-    simp only [lowerStmt] at lowered
-    split at lowered
-    · cases lowered
-    split at lowered
-    · cases lowered
-    · rename_i n₁ inner ok₁ whole
-      cases lowered
-      have nonzero : n.task ≠ 0 := Nat.pos_iff_ne_zero.mp ahead.positive
-      have unborn : n.task ∉ p.terminal := fun h => Nat.lt_irrefl _ (ahead.tasks _ h)
-      let q : Past := { p with parents := (n.task, 0) :: p.parents }
-      have spawned : advance ranks (during sizes [0] p n.shape idle []) (.spawn 0 n.task) =
-          some (during sizes [n.task, 0] q n.shape idle []) := by
-        have can : canSpawn (during sizes [0] p n.shape idle []) 0 n.task = true := by
-          simp [canSpawn, State.act, during, ahead.root, nonzero, unborn]
-        simp only [advance, step, can, ite_true, spawnEffect]
-        rfl
-      have acts : Acts [n.task, 0] q n.task := ⟨List.mem_cons_self, unborn⟩
-      have ahead' : Ahead { n with task := n.task + 1 } q :=
-        ⟨ahead.guards, fun t h => Nat.lt_succ_of_lt (ahead.tasks t h), Nat.succ_pos _,
-          ahead.root, ahead.created, ahead.standing, ahead.facts,
-          ⟨ahead.waits.who, ahead.waits.known⟩⟩
-      have keeps := lowerItems_keeps body whole
-      obtain ⟨good, bad⟩ := items_run body (n := { n with task := n.task + 1 }) w acts ahead'
-        whole
-      rw [List.cons_append, run_cons, spawned, Option.bind_some, go_append]
-      refine ⟨fun h => ?_, fun h => by rw [bad h]; rfl⟩
-      obtain ⟨p₁, w₁, ahead₁, terminal, parents, ran⟩ := good h
-      refine ⟨{ p₁ with terminal := n.task :: p₁.terminal
-                        joined := (n.task, 0) :: p₁.joined }, w₁, ⟨ahead₁.guards, ?_,
-        ahead₁.positive, ?_, ahead₁.created, ahead₁.standing, ahead₁.facts,
-        ⟨ahead₁.waits.who, ahead₁.waits.known⟩⟩, ?_⟩
-      · intro t h
-        rcases List.mem_cons.mp h with rfl | h
-        · rw [keeps.task]; exact Nat.lt_succ_self _
-        · exact ahead₁.tasks t h
-      · intro h
-        rcases List.mem_cons.mp h with h | h
-        · exact nonzero h.symm
-        · exact ahead₁.root h
-      · have t₁ : p₁.terminal = p.terminal := terminal
-        have q₁ : p₁.parents = (n.task, 0) :: p.parents := parents
-        have can : canJoin (during sizes [n.task, 0] p₁ n'.shape idle []) 0 n.task = true := by
-          simp [canJoin, State.act, during, t₁, q₁, ahead.root, unborn]
-        rw [ran, Option.bind_some]
-        simp only [go, advance, step, can, ite_true, joinEffect, Option.bind_some]
-        simp [during, mutexRecord]
 
 private theorem stmts_run {sizes : List Nat} {ranks : RankMap} (body : List Stmt) :
     ∀ {p : Past} {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
@@ -3272,24 +3333,34 @@ private theorem lines_exit {names : Names} {task t : TaskId} {g : GuardId} (body
   termination_by structural body
 end
 
-private theorem item_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId}
-    {reach : Option ResourceId} {g : GuardId} {n n' : Scope} {item : Item}
-    {events pre post : List ProgramEvent} {ok : Bool}
-    (lowered : lowerItem sizes ranks task reach n item = some (n', events, ok))
-    (here : events = pre ++ .errorExit t g :: post) :
-    t = task ∧ item.ends (!ranks.isEmpty) = true ∧ Unwinds task pre [] post := by
-  cases item with
-  | bare r kind =>
+/-- Where the error exit of `t` stands: in `task` itself, or in a worker created below
+it, whose creator joins it next. -/
+private def Exits (task t : TaskId) (pre post : List ProgramEvent) : Prop :=
+  (t = task ∧ Unwinds t pre [] post) ∨
+    (t ≠ 0 ∧ ∃ creator rest, Unwinds t pre (.join creator t :: rest) post)
+
+mutual
+private theorem item_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId}
+    (item : Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events pre post : List ProgramEvent} {ok : Bool}, n.task ≠ 0 →
+      lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      events = pre ++ .errorExit t g :: post →
+      (item.ends (!ranks.isEmpty) = true ∧ t = task ∧ Unwinds t pre [] post) ∨
+        (t ≠ 0 ∧ ∃ creator rest, Unwinds t pre (.join creator t :: rest) post) := by
+  match item with
+  | .bare r kind | .useFact f =>
+    intro task reach n n' events pre post ok _ lowered here
+    simp only [lowerItem] at lowered
     obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
     cases same; cases (single_exit here).1
-  | useFact f =>
-    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
-    cases same; cases (single_exit here).1
-  | wait m =>
+  | .wait m =>
+    intro task reach n n' events pre post ok _ lowered here
     simp only [lowerItem] at lowered
     split at lowered <;> cases lowered
     cases (single_exit here).1
-  | locked m body raises =>
+  | .locked m body raises =>
+    intro task reach n n' events pre post ok _ lowered here
     simp only [lowerItem] at lowered
     split at lowered
     case isFalse => cases lowered
@@ -3298,40 +3369,70 @@ private theorem item_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId}
     rename_i whole
     split at lowered <;> cases lowered
     rename_i kept
-    exact section_exit (lines_exit body whole) kept here
-
-private theorem items_exit {sizes : List Nat} {ranks : RankMap} {task t : TaskId}
-    {reach : Option ResourceId} {g : GuardId} (items : List Item) :
-    ∀ {n n' : Scope} {events pre post : List ProgramEvent} {ok : Bool},
+    obtain ⟨rfl, ended, unwinds⟩ := section_exit (lines_exit body whole) kept here
+    exact .inl ⟨ended, rfl, unwinds⟩
+  | .worker crossing body =>
+    intro task reach n n' events pre post ok positive lowered here
+    simp only [lowerItem] at lowered
+    split at lowered
+    · cases lowered
+    split at lowered <;> cases lowered
+    rename_i whole
+    rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨before, last, _⟩
+    · cases pre with
+      | nil => cases inner
+      | cons a pre =>
+        rcases items_exit body (Nat.succ_ne_zero _) whole (List.cons.inj inner).2 with
+          ⟨rfl, unwinds⟩ | ⟨child, creator, rest, unwinds⟩
+        · exact .inr ⟨positive, task, [], (unwinds.after [a]).then _⟩
+        · exact .inr ⟨child, creator, _, (unwinds.after [a]).then _⟩
+    · cases (single_exit last).1
+  termination_by structural item
+private theorem items_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId}
+    (items : List Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope}
+      {events pre post : List ProgramEvent} {ok : Bool}, n.task ≠ 0 →
       lowerItems sizes ranks task reach n items = some (n', events, ok) →
-      events = pre ++ .errorExit t g :: post → t = task ∧ Unwinds task pre [] post := by
-  induction items with
-  | nil => intro n n' events pre post ok lowered here; cases lowered; simp at here
-  | cons item rest ih =>
-    intro n n' events pre post ok lowered here
+      events = pre ++ .errorExit t g :: post → Exits task t pre post := by
+  match items with
+  | [] =>
+    intro task reach n n' events pre post ok _ lowered here
+    simp only [lowerItems] at lowered
+    cases lowered; simp at here
+  | item :: rest =>
+    intro task reach n n' events pre post ok positive lowered here
     simp only [lowerItems] at lowered
     split at lowered
     · cases lowered
-    · rename_i first
-      split at lowered
-      · cases lowered
-      · rename_i kept
-        split at lowered <;> cases lowered
-        rename_i later
-        rcases split_exit here with ⟨_, inner, tail⟩ | ⟨_, inner, rfl⟩
-        · obtain ⟨same, ended, unwinds⟩ := item_exit first inner
-          cases alone ended kept
-          cases later
-          exact ⟨same, by simpa [tail] using unwinds⟩
-        · obtain ⟨same, unwinds⟩ := ih later inner
-          exact ⟨same, unwinds.after _⟩
+    rename_i first
+    split at lowered
+    · cases lowered
+    rename_i kept
+    split at lowered <;> cases lowered
+    rename_i later
+    have positive' := Nat.ne_of_gt
+      (Nat.lt_of_lt_of_le (Nat.pos_of_ne_zero positive) (lowerItem_keeps item first).task)
+    rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨_, inner, rfl⟩
+    · rcases item_exit item positive first inner with
+        ⟨ended, same, unwinds⟩ | ⟨child, creator, tail, unwinds⟩
+      · cases alone ended kept
+        simp only [lowerItems] at later
+        cases later
+        exact .inl ⟨same, by simpa using unwinds⟩
+      · exact .inr ⟨child, creator, _, unwinds.then _⟩
+    · rcases items_exit rest positive' later inner with
+        ⟨same, unwinds⟩ | ⟨child, creator, tail, unwinds⟩
+      · exact .inl ⟨same, unwinds.after _⟩
+      · exact .inr ⟨child, creator, tail, unwinds.after _⟩
+  termination_by structural items
+end
 
 private theorem stmt_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId}
     {n n' : Scope} (positive : n.task ≠ 0) {stmt : Stmt} {events pre post : List ProgramEvent}
     {ok : Bool} (lowered : lowerStmt sizes ranks n stmt = some (n', events, ok))
     (here : events = pre ++ .errorExit t g :: post) :
-    (t = 0 ∧ stmt.ends (!ranks.isEmpty) = true ∧ Unwinds t pre [] post) ∨
-      (t ≠ 0 ∧ Unwinds t pre [.join 0 t] post) := by
+    (stmt.ends (!ranks.isEmpty) = true ∧ t = 0 ∧ Unwinds t pre [] post) ∨
+      (t ≠ 0 ∧ ∃ creator rest, Unwinds t pre (.join creator t :: rest) post) := by
   cases stmt with
   | payload bytes => cases lowered; simp at here
   | mutex r rank =>
@@ -3342,22 +3443,7 @@ private theorem stmt_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g :
     simp only [lowerStmt] at lowered
     split at lowered <;> cases lowered
     simp at here
-  | own item =>
-    obtain ⟨rfl, ended, unwinds⟩ := item_exit lowered here
-    exact .inl ⟨rfl, ended, unwinds⟩
-  | worker crossing body =>
-    simp only [lowerStmt] at lowered
-    split at lowered
-    · cases lowered
-    split at lowered <;> cases lowered
-    rename_i whole
-    rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨before, last, _⟩
-    · cases pre with
-      | nil => cases inner
-      | cons a pre =>
-        obtain ⟨rfl, unwinds⟩ := items_exit body whole (List.cons.inj inner).2
-        exact .inr ⟨positive, (unwinds.after [a]).then _⟩
-    · cases (single_exit last).1
+  | own item => exact item_exit item positive lowered here
 
 private theorem stmt_task {sizes : List Nat} {ranks : RankMap} {n n' : Scope} {stmt : Stmt}
     {events : List ProgramEvent} {ok : Bool}
@@ -3369,22 +3455,15 @@ private theorem stmt_task {sizes : List Nat} {ranks : RankMap} {n n' : Scope} {s
     simp only [lowerStmt] at lowered
     split at lowered <;> cases lowered
     exact positive
-  | own item => rw [(lowerItem_keeps lowered).task]; exact positive
-  | worker crossing body =>
-    simp only [lowerStmt] at lowered
-    split at lowered
-    · cases lowered
-    split at lowered <;> cases lowered
-    rename_i whole
-    rw [(lowerItems_keeps body whole).task]
-    exact Nat.succ_ne_zero _
+  | own item =>
+    exact Nat.ne_of_gt
+      (Nat.lt_of_lt_of_le (Nat.pos_of_ne_zero positive) (lowerItem_keeps item lowered).task)
 
 private theorem stmts_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g : GuardId}
     (body : List Stmt) :
     ∀ {n n' : Scope} {events pre post : List ProgramEvent} {ok : Bool}, n.task ≠ 0 →
       lowerStmts sizes ranks n body = some (n', events, ok) →
-      events = pre ++ .errorExit t g :: post →
-      (t = 0 ∧ Unwinds t pre [] post) ∨ (t ≠ 0 ∧ ∃ rest, Unwinds t pre (.join 0 t :: rest) post) := by
+      events = pre ++ .errorExit t g :: post → Exits 0 t pre post := by
   induction body with
   | nil => intro n n' events pre post ok _ lowered here; cases lowered; simp at here
   | cons stmt rest ih =>
@@ -3399,38 +3478,258 @@ private theorem stmts_exit {sizes : List Nat} {ranks : RankMap} {t : TaskId} {g 
         split at lowered <;> cases lowered
         rename_i later
         rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨_, inner, rfl⟩
-        · rcases stmt_exit positive first inner with ⟨root, ended, unwinds⟩ | ⟨child, unwinds⟩
+        · rcases stmt_exit positive first inner with
+            ⟨ended, root, unwinds⟩ | ⟨child, creator, tail, unwinds⟩
           · cases alone ended kept
             cases later
             exact .inl ⟨root, by simpa using unwinds⟩
-          · exact .inr ⟨child, _, unwinds.then _⟩
+          · exact .inr ⟨child, creator, _, unwinds.then _⟩
         · rcases ih (stmt_task first positive) later inner with
-            ⟨root, unwinds⟩ | ⟨child, rest, unwinds⟩
+            ⟨root, unwinds⟩ | ⟨child, creator, tail, unwinds⟩
           · exact .inl ⟨root, unwinds.after _⟩
-          · exact .inr ⟨child, rest, unwinds.after _⟩
+          · exact .inr ⟨child, creator, tail, unwinds.after _⟩
 
 /-- **Only compiler-emitted cleanup follows a raise.** After an error exit the
 trace first unlocks sections the task had entered before, and holds no other event
 of that task. After the entry's comes the scope exit of every declared mutex and
-payload, and nothing else; after a worker's comes that worker's join. -/
+payload, and nothing else; after a worker's comes that worker's join by the task that
+created it. -/
 theorem error_exit_is_followed_by_cleanup_only {program : Program} {out : Lowered}
     (lowered : lower program = some out) {t : TaskId} {g : GuardId} {pre post : List ProgramEvent}
     (here : out.trace = pre ++ .errorExit t g :: post) :
     (t = 0 ∧ Unwinds t pre (scopeExit program.mutexes program.sizes.length) post) ∨
-      (t ≠ 0 ∧ ∃ rest, Unwinds t pre (.join 0 t :: rest) post) := by
+      (t ≠ 0 ∧ ∃ creator rest, Unwinds t pre (.join creator t :: rest) post) := by
   simp only [lower] at lowered
   split at lowered
   · split at lowered <;> cases lowered
     rename_i body
     rcases split_exit here with ⟨_, inner, rfl⟩ | ⟨before, last, _⟩
     · rcases stmts_exit program.body Nat.one_ne_zero body inner with
-        ⟨root, unwinds⟩ | ⟨child, rest, unwinds⟩
+        ⟨root, unwinds⟩ | ⟨child, creator, rest, unwinds⟩
       · exact .inl ⟨root, unwinds.then _⟩
-      · exact .inr ⟨child, _, unwinds.then _⟩
+      · exact .inr ⟨child, creator, _, unwinds.then _⟩
     · have : ProgramEvent.errorExit t g ∈ scopeExit program.mutexes program.sizes.length := by
         rw [last]; simp
       simp [scopeExit] at this
   · cases lowered
+
+/-! ## A declared crossing bounds every task below it -/
+
+/-- The payload interval an event reaches through a guard, or without one. -/
+def reached : ProgramEvent → Option Footprint
+  | .access _ f _ _ | .borrowUnderGuard _ _ f _ | .assertFact _ _ f _ => some f
+  | .growProtection _ _ f _ => some f
+  | _ => none
+
+/-- Every payload these events reach is `r`. -/
+def ReachOnly (sizes : List Nat) (r : ResourceId) (events : List ProgramEvent) : Prop :=
+  ∀ e ∈ events, ∀ f, reached e = some f → f = cell sizes r
+
+private theorem ReachOnly.silent {sizes : List Nat} {r : ResourceId} {e : ProgramEvent}
+    (quiet : reached e = none) : ReachOnly sizes r [e] := by
+  intro x h f hit
+  cases List.mem_singleton.mp h
+  rw [quiet] at hit; cases hit
+
+private theorem ReachOnly.append {sizes : List Nat} {r : ResourceId} {a b : List ProgramEvent}
+    (h : ReachOnly sizes r a) (h' : ReachOnly sizes r b) : ReachOnly sizes r (a ++ b) :=
+  fun e there => (List.mem_append.mp there).elim (h e) (h' e)
+
+private theorem ReachOnly.resolved {names : Names} {r x : ResourceId} {f : Footprint}
+    {e : ProgramEvent} (declared : names.reach = some r) (found : names.resolve x = some f)
+    (reaches : reached e = some f) : ReachOnly names.sizes r [e] := by
+  intro y h g hit
+  cases List.mem_singleton.mp h
+  rw [reaches] at hit; cases hit
+  simp only [Names.resolve, declared, Option.all_some] at found
+  split at found
+  · rename_i ok
+    cases found
+    rw [show x = r from (by simpa using ok.2 : r = x).symm]
+  · cases found
+
+private theorem act_reach {names : Names} {r : ResourceId} (declared : names.reach = some r)
+    {task : TaskId} {m : MutexId} {guard : GuardId} {σ σ' : Section} {a : Act} {e : ProgramEvent}
+    (lowered : lowerAct names task m guard σ a = some (σ', e)) :
+    ReachOnly names.sizes r [e] := by
+  cases a with
+  | openRegion | closeRegion => cases lowered; exact .silent rfl
+  | closeUnchanged | wait x | waitWith x =>
+    simp only [lowerAct] at lowered; split at lowered <;> cases lowered; exact .silent rfl
+  | touch x kind =>
+    cases kind <;> (obtain ⟨_, found, same⟩ := Option.map_eq_some_iff.mp lowered
+                    cases same; exact .resolved declared found rfl)
+  | borrow x y =>
+    simp only [lowerAct] at lowered
+    split at lowered
+    · cases lowered
+    · obtain ⟨_, found, same⟩ := Option.map_eq_some_iff.mp lowered
+      cases same; exact .resolved declared found rfl
+  | assertFact f =>
+    obtain ⟨entry, _, same⟩ := Option.bind_eq_some_iff.mp lowered
+    split at same <;> cases same
+    rename_i ok
+    intro x h g hit
+    cases List.mem_singleton.mp h
+    cases hit
+    rw [show entry.about = r from (by simpa [declared] using ok : r = entry.about).symm]
+  | grow x =>
+    obtain ⟨_, found, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same; exact .resolved declared found rfl
+  | drop x | useFact f =>
+    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same; exact .silent rfl
+
+private theorem leaving_reach {sizes : List Nat} {r : ResourceId} (task : TaskId)
+    (guard : GuardId) (raises : Bool) : ReachOnly sizes r [leaving task guard raises] :=
+  .silent (by cases raises <;> rfl)
+
+mutual
+private theorem line_reach {names : Names} {r : ResourceId} (declared : names.reach = some r)
+    {task : TaskId} (line : Line) :
+    ∀ {held : List MutexId} {m : MutexId} {guard : GuardId} {σ σ' : Section}
+      {events : List ProgramEvent} {ok : Bool},
+      lowerLine names task held m guard σ line = some (σ', events, ok) →
+      ReachOnly names.sizes r events := by
+  match line with
+  | .act a =>
+    intro held m guard σ σ' events ok lowered
+    simp only [lowerLine] at lowered
+    obtain ⟨⟨σ', e⟩, one, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same
+    exact act_reach declared one
+  | .nested m' body raises =>
+    intro held m guard σ σ' events ok lowered
+    simp only [lowerLine] at lowered
+    split at lowered
+    · split at lowered <;> cases lowered
+      exact .silent rfl
+    split at lowered
+    case isFalse => cases lowered
+    split at lowered
+    · cases lowered
+    rename_i whole
+    split at lowered <;> cases lowered
+    exact ((ReachOnly.silent (e := .lock task m' _) rfl).append
+      (lines_reach declared body whole)).append (leaving_reach task _ raises)
+  termination_by structural line
+private theorem lines_reach {names : Names} {r : ResourceId} (declared : names.reach = some r)
+    {task : TaskId} (body : List Line) :
+    ∀ {held : List MutexId} {m : MutexId} {guard : GuardId} {σ σ' : Section}
+      {events : List ProgramEvent} {ok : Bool},
+      lowerLines names task held m guard σ body = some (σ', events, ok) →
+      ReachOnly names.sizes r events := by
+  match body with
+  | [] =>
+    intro held m guard σ σ' events ok lowered
+    simp only [lowerLines] at lowered
+    cases lowered; exact fun _ h => nomatch h
+  | line :: rest =>
+    intro held m guard σ σ' events ok lowered
+    simp only [lowerLines] at lowered
+    split at lowered
+    · cases lowered
+    rename_i first
+    split at lowered
+    · cases lowered
+    split at lowered <;> cases lowered
+    rename_i later
+    exact (line_reach declared line first).append (lines_reach declared rest later)
+  termination_by structural body
+end
+
+mutual
+private theorem item_reach {sizes : List Nat} {ranks : RankMap} {r : ResourceId} (item : Item) :
+    ∀ {task : TaskId} {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
+      lowerItem sizes ranks task (some r) n item = some (n', events, ok) →
+      ReachOnly sizes r events := by
+  match item with
+  | .bare x kind =>
+    intro task n n' events ok lowered
+    simp only [lowerItem] at lowered
+    obtain ⟨_, found, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same
+    exact .resolved (names := n.names sizes ranks (some r)) rfl found rfl
+  | .useFact f =>
+    intro task n n' events ok lowered
+    simp only [lowerItem] at lowered
+    obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
+    cases same; exact .silent rfl
+  | .wait m =>
+    intro task n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered <;> cases lowered
+    exact .silent rfl
+  | .locked m body raises =>
+    intro task n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered
+    case isFalse => cases lowered
+    split at lowered
+    · cases lowered
+    rename_i whole
+    split at lowered <;> cases lowered
+    exact ((ReachOnly.silent (e := .lock task m _) rfl).append
+      (lines_reach (names := n.names sizes ranks (some r)) rfl body whole)).append
+      (leaving_reach task _ raises)
+  | .worker crossing body =>
+    intro task n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered
+    · cases lowered
+    rename_i _ inherited
+    split at lowered <;> cases lowered
+    rename_i whole
+    cases crossing with
+    | share x m => simp [Crossing.reach] at inherited
+    | plain =>
+      cases inherited
+      exact ((ReachOnly.silent (e := .spawn task n.task) rfl).append
+        (items_reach body whole)).append (.silent rfl)
+  termination_by structural item
+private theorem items_reach {sizes : List Nat} {ranks : RankMap} {r : ResourceId}
+    (items : List Item) :
+    ∀ {task : TaskId} {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
+      lowerItems sizes ranks task (some r) n items = some (n', events, ok) →
+      ReachOnly sizes r events := by
+  match items with
+  | [] =>
+    intro task n n' events ok lowered
+    simp only [lowerItems] at lowered
+    cases lowered; exact fun _ h => nomatch h
+  | item :: rest =>
+    intro task n n' events ok lowered
+    simp only [lowerItems] at lowered
+    split at lowered
+    · cases lowered
+    rename_i first
+    split at lowered
+    · cases lowered
+    split at lowered <;> cases lowered
+    rename_i later
+    exact (item_reach item first).append (items_reach rest later)
+  termination_by structural items
+end
+
+/-- **A declared crossing bounds every task below it.** What a worker written
+`thread scope c share r under m { … }` lowers to, the sections and the workers inside
+it at any depth included, reaches the payload `r` and no other: each access, borrow,
+fact and growth names it. A trace the checker then refuses is covered too. -/
+theorem a_declared_crossing_bounds_its_subtree {sizes : List Nat} {ranks : RankMap}
+    {task : TaskId} {reach : Option ResourceId} {n n' : Scope} {r : ResourceId} {m : MutexId}
+    {body : List Item} {events : List ProgramEvent} {ok : Bool}
+    (lowered : lowerItem sizes ranks task reach n (.worker (.share r m) body) =
+      some (n', events, ok)) : ReachOnly sizes r events := by
+  simp only [lowerItem] at lowered
+  split at lowered
+  · cases lowered
+  rename_i _ inherited
+  split at lowered <;> cases lowered
+  rename_i whole
+  simp only [Crossing.reach] at inherited
+  split at inherited <;> cases inherited
+  exact ((ReachOnly.silent (e := .spawn task n.task) rfl).append
+    (items_reach body whole)).append (.silent rfl)
 
 /-! ## An announced acquisition is performed -/
 
@@ -3567,19 +3866,24 @@ private theorem lines_settles {names : Names} {task : TaskId} (body : List Line)
   termination_by structural body
 end
 
-private theorem item_settles {sizes : List Nat} {ranks : RankMap} {task : TaskId}
-    {reach : Option ResourceId} {n n' : Scope} {item : Item} {events : List ProgramEvent} {ok : Bool}
-    (lowered : lowerItem sizes ranks task reach n item = some (n', events, ok)) :
-    Settles n.waiting events n'.waiting := by
-  cases item with
-  | bare r kind | useFact f =>
+mutual
+private theorem item_settles {sizes : List Nat} {ranks : RankMap} (item : Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope} {events : List ProgramEvent}
+      {ok : Bool}, lowerItem sizes ranks task reach n item = some (n', events, ok) →
+      Settles n.waiting events n'.waiting := by
+  match item with
+  | .bare r kind | .useFact f =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItem] at lowered
     obtain ⟨_, _, same⟩ := Option.map_eq_some_iff.mp lowered
     cases same; exact .silent (by simp)
-  | wait m =>
+  | .wait m =>
+    intro task reach n n' events ok lowered
     simp only [lowerItem] at lowered
     split at lowered <;> cases lowered
     exact .announce _ _ _
-  | locked m body raises =>
+  | .locked m body raises =>
+    intro task reach n n' events ok lowered
     simp only [lowerItem] at lowered
     split at lowered
     case isFalse => cases lowered
@@ -3589,16 +3893,27 @@ private theorem item_settles {sizes : List Nat} {ranks : RankMap} {task : TaskId
     split at lowered <;> cases lowered
     exact ((Settles.lock _ task m _).append (lines_settles body whole)).append
       (leaving_settles task _ raises)
-
-private theorem items_settles {sizes : List Nat} {ranks : RankMap} {task : TaskId}
-    {reach : Option ResourceId} (items : List Item) :
-    ∀ {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
-      lowerItems sizes ranks task reach n items = some (n', events, ok) →
+  | .worker crossing body =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItem] at lowered
+    split at lowered
+    · cases lowered
+    split at lowered <;> cases lowered
+    rename_i whole
+    exact ((Settles.silent (e := .spawn task n.task) (by simp)).append
+      (items_settles body whole)).append (.silent (by simp))
+  termination_by structural item
+private theorem items_settles {sizes : List Nat} {ranks : RankMap} (items : List Item) :
+    ∀ {task : TaskId} {reach : Option ResourceId} {n n' : Scope} {events : List ProgramEvent}
+      {ok : Bool}, lowerItems sizes ranks task reach n items = some (n', events, ok) →
       Settles n.waiting events n'.waiting := by
-  induction items with
-  | nil => intro n n' events ok lowered; cases lowered; exact .nil _
-  | cons item rest ih =>
-    intro n n' events ok lowered
+  match items with
+  | [] =>
+    intro task reach n n' events ok lowered
+    simp only [lowerItems] at lowered
+    cases lowered; exact .nil _
+  | item :: rest =>
+    intro task reach n n' events ok lowered
     simp only [lowerItems] at lowered
     split at lowered
     · cases lowered
@@ -3607,7 +3922,9 @@ private theorem items_settles {sizes : List Nat} {ranks : RankMap} {task : TaskI
     · cases lowered
     split at lowered <;> cases lowered
     rename_i later
-    exact (item_settles first).append (ih later)
+    exact (item_settles item first).append (items_settles rest later)
+  termination_by structural items
+end
 
 private theorem stmt_settles {sizes : List Nat} {ranks : RankMap} {n n' : Scope} {stmt : Stmt}
     {events : List ProgramEvent} {ok : Bool}
@@ -3623,15 +3940,7 @@ private theorem stmt_settles {sizes : List Nat} {ranks : RankMap} {n n' : Scope}
     simp only [lowerStmt] at lowered
     split at lowered <;> cases lowered
     exact .nil _
-  | own item => exact item_settles lowered
-  | worker crossing body =>
-    simp only [lowerStmt] at lowered
-    split at lowered
-    · cases lowered
-    split at lowered <;> cases lowered
-    rename_i whole
-    exact ((Settles.silent (e := .spawn 0 n.task) (by simp)).append
-      (items_settles body whole)).append (.silent (by simp))
+  | own item => exact item_settles item lowered
 
 private theorem stmts_settles {sizes : List Nat} {ranks : RankMap} (body : List Stmt) :
     ∀ {n n' : Scope} {events : List ProgramEvent} {ok : Bool},
@@ -3764,6 +4073,24 @@ private theorem continued_item {sizes : List Nat} {ranks : RankMap}
       · simp [ranked, ended]
   · rfl
 
+/-- `inner` is the body of a worker, or of one created below it at any depth. -/
+inductive Within (inner : List Item) : List Item → Prop where
+  | here : Within inner inner
+  | created (pre : List Item) (crossing : Crossing) {body : List Item} (post : List Item)
+      (within : Within inner body) : Within inner (pre ++ .worker crossing body :: post)
+
+private theorem within_refused {sizes : List Nat} {ranks : RankMap} {inner body : List Item}
+    (within : Within inner body)
+    (refused : ∀ task reach n, lowerItems sizes ranks task reach n inner = none) :
+    ∀ task reach n, lowerItems sizes ranks task reach n body = none := by
+  induction within with
+  | here => exact refused
+  | created pre crossing post _ ih =>
+    intro task reach
+    refine items_with_refused pre fun n => ?_
+    simp only [lowerItems, lowerItem, ih]
+    cases crossing.reach n reach <;> rfl
+
 private theorem stmts_with_refused {sizes : List Nat} {ranks : RankMap} (pre : List Stmt)
     {tail : List Stmt} (refused : ∀ n, lowerStmts sizes ranks n tail = none) :
     ∀ n, lowerStmts sizes ranks n (pre ++ tail) = none := by
@@ -3793,19 +4120,19 @@ theorem entry_statement_after_a_raise_is_refused {program : Program} (pre post :
     rw [body]
     exact stmts_with_refused pre fun n => by simp only [lowerStmts]; split <;> simp [ended]
 
-/-- The same inside a worker. -/
+/-- The same inside a worker, at any depth. -/
 theorem worker_statement_after_a_raise_is_refused {program : Program}
-    (front back : List Stmt) (crossing : Crossing) (pre post : List Item) (item next : Item)
-    (body : program.body = front ++ .worker crossing (pre ++ item :: next :: post) :: back)
+    (front back : List Stmt) (crossing : Crossing) {worker : List Item} (pre post : List Item)
+    (item next : Item) (within : Within (pre ++ item :: next :: post) worker)
+    (body : program.body = front ++ .worker crossing worker :: back)
     (ended : item.ends (!program.ranks.isEmpty) = true) : lower program = none :=
   lower_refused <| by
     rw [body]
     exact stmts_with_refused front fun n => by
-      have inner := fun task reach =>
-        items_after_raise (sizes := program.sizes) (task := task) (reach := reach) pre
-          (next := next) (post := post) ended
-      simp only [lowerStmts, lowerStmt, inner]
-      cases crossing.reach n <;> rfl
+      have inner := within_refused (sizes := program.sizes) within fun task reach =>
+        items_after_raise pre ended
+      simp only [lowerStmts, lowerStmt, lowerItem, inner]
+      cases crossing.reach n none <;> rfl
 
 /-- **No statement of an enclosing section follows an inner raise.** In a section
 of the entry of a ranked program, at any depth of nesting, a statement after a
@@ -3820,23 +4147,22 @@ theorem enclosing_statement_after_an_inner_raise_is_refused {program : Program}
     exact stmts_with_refused pre fun n => by
       simp only [lowerStmts, lowerStmt, continued_item (by simpa using ranked) continued]
 
-/-- The same in a section of a worker. -/
+/-- The same in a section of a worker, at any depth of workers. -/
 theorem worker_enclosing_statement_after_an_inner_raise_is_refused {program : Program}
     (ranked : program.ranks ≠ []) (front back : List Stmt) (crossing : Crossing)
-    (pre post : List Item) (m : MutexId) (body : List Line) (raises : Bool)
-    (whole : program.body =
-      front ++ .worker crossing (pre ++ .locked m body raises :: post) :: back)
+    {worker : List Item} (pre post : List Item) (m : MutexId) (body : List Line) (raises : Bool)
+    (within : Within (pre ++ .locked m body raises :: post) worker)
+    (whole : program.body = front ++ .worker crossing worker :: back)
     (continued : Continues true body ∨ (raises && ends true body) = true) :
     lower program = none :=
   lower_refused <| by
     rw [whole]
     exact stmts_with_refused front fun n => by
-      have inner := fun task reach =>
-        items_with_refused (sizes := program.sizes) (ranks := program.ranks) (task := task)
-          (reach := reach) pre (tail := .locked m body raises :: post) fun n => by
-            simp only [lowerItems, continued_item (by simpa using ranked) continued]
-      simp only [lowerStmts, lowerStmt, inner]
-      cases crossing.reach n <;> rfl
+      have inner := within_refused (sizes := program.sizes) (ranks := program.ranks) within
+        fun task reach => items_with_refused pre fun n => by
+          simp only [lowerItems, continued_item (by simpa using ranked) continued]
+      simp only [lowerStmts, lowerStmt, lowerItem, inner]
+      cases crossing.reach n none <;> rfl
 
 /-! ## Named programs -/
 
@@ -4128,6 +4454,51 @@ theorem growths_accepted_and_not :
       [grown, .worker (.share 3 1) []],
       [.worker (.share 1 1) [.locked 1 (plain [.openRegion, .grow 3, .closeRegion]) false]]] :
         List (List Stmt)).all (fun body => program body == none) := by
+  decide +kernel
+
+/-- A worker creates two workers and takes the mutex itself after joining each. The
+first one's raise ends that worker only. -/
+theorem workers_in_a_worker_lower_to_their_whole_trace :
+    lower ⟨[.payload 4, .mutex 1 none,
+      .worker (.share 1 1) [
+        .worker .plain [.locked 1 (plain [.openRegion, .touch 1 .write, .closeRegion]) true],
+        .worker .plain [.worker .plain []],
+        .locked 1 (plain [.touch 1 .read]) false]]⟩ =
+      some ⟨true,
+      [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .spawn 0 1, .spawn 1 2, .lock 2 1 1, .openInvariant 2 1,
+       .access 2 ⟨1, 0, 4⟩ .write (some 1), .closeInvariant 2 1 1, .errorExit 2 1, .join 1 2,
+       .spawn 1 3, .spawn 3 4, .join 3 4, .join 1 3, .lock 1 1 2,
+       .access 1 ⟨1, 0, 4⟩ .read (some 2), .unlock 1 2, .join 0 1, .destroyMutex 0 1,
+       .destroy 0 1]⟩ := by
+  decide +kernel
+
+/-- Which workers inside a worker are accepted, over payloads 1 and 2 under mutexes 1
+and 2. -/
+theorem workers_in_a_worker_accepted_and_not :
+    let program := fun worker : Stmt =>
+      lower ⟨[.payload 4, .payload 8, .mutex 1 none, .mutex 2 none, .payload 2, .fact 2, worker]⟩
+    let reads := fun r : ResourceId => Item.locked r (plain [.touch r .read]) false
+    ([.worker .plain [.worker .plain [reads 1, reads 2]],
+      .worker (.share 1 1) [.worker .plain [reads 1]],
+      .worker (.share 1 1) [.worker .plain [.locked 2 [] false]],
+      .worker .plain [.worker (.share 1 1) [reads 1], reads 2],
+      .worker .plain [.worker .plain [.locked 1 [] true], reads 1],
+      .worker .plain [.wait 1, .worker .plain [reads 1], reads 1]] :
+        List Stmt).all (fun worker => (program worker).map Lowered.accepted == some true) ∧
+    -- a worker holds no payload itself, and performs its own announcements
+    ([.worker .plain [.worker .plain [.bare 3 .read]],
+      .worker .plain [.wait 1, .worker .plain [reads 1]],
+      .worker .plain [.worker .plain [.wait 1], reads 1]] :
+        List Stmt).all (fun worker => (program worker).map Lowered.accepted == some false) ∧
+    -- not stated: a payload the declaration above does not name, at any depth, a
+    -- second declaration below one, and a statement after a raise
+    ([.worker (.share 1 1) [.worker .plain [reads 2]],
+      .worker (.share 1 1) [.worker .plain [.locked 2 (plain [.assertFact 1]) false]],
+      .worker (.share 1 1) [.worker .plain [.worker .plain [reads 2]]],
+      .worker (.share 1 1) [.worker (.share 1 1) []],
+      .worker (.share 1 1) [.worker .plain [.worker (.share 2 2) []]],
+      .worker .plain [.worker .plain [.locked 1 [] true, reads 1]]] :
+        List Stmt).all (fun worker => program worker == none) := by
   decide +kernel
 
 end QCore.SourceMutexTrace

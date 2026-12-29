@@ -35,8 +35,8 @@ accepted program. The same with declared lock ranks and nested sections:
 drawn from every such combination; `ranked_*` random accepted programs up to three
 sections deep; `reranked_*` one edit away from one. `waits_*` such programs with one
 to three announcements put in anywhere. `grows_*` random programs whose entry grows
-a mutex over further payloads, most statements accepted. `named` hand-picked
-boundaries.
+a mutex over further payloads, most statements accepted. `workers_*` programs of the
+earlier tables with workers put inside workers. `named` hand-picked boundaries.
 
 Usage: python3 make_vectors.py > <vectors.json>   (deterministic)
 """
@@ -258,6 +258,17 @@ class Lowering:
             self.trace.append(("useFact", task, self.current[item[1]]))
         elif item[0] == "wait":
             self.wait(task, item[1])
+        elif item[0] == "worker":
+            if item[1] != "plain":
+                _, named, mutex = item[1]
+                if reach is not None or self.guards.get(mutex, [None])[0] != named:
+                    raise Refused
+                reach = named
+            child = self.task
+            self.task += 1
+            self.trace.append(("spawn", task, child))
+            self.items(child, reach, item[2])
+            self.trace.append(("join", task, child))
         else:
             self.section(task, reach, *item[1:])
 
@@ -281,16 +292,7 @@ class Lowering:
                 if ends(stmt[1], self.ranks) and i + 1 < len(body):
                     raise Refused
             else:
-                reach = None
-                if stmt[1] != "plain":
-                    _, reach, mutex = stmt[1]
-                    if self.guards.get(mutex, [None])[0] != reach:
-                        raise Refused
-                child = self.task
-                self.task += 1
-                self.trace.append(("spawn", 0, child))
-                self.items(child, reach, stmt[2])
-                self.trace.append(("join", 0, child))
+                self.item(0, None, stmt)
         self.trace += [("destroyMutex", 0, m) for m in reversed(self.guards)]
         self.trace += [("destroy", 0, r) for r in range(self.payloads, 0, -1)]
 
@@ -331,6 +333,8 @@ def lines(body):
 def program(body):
     """The Lean `Program.body` of the short form this script works on."""
     def item(x):
+        if x[0] == "worker":
+            return *x[:2], [item(y) for y in x[2]]
         return ("locked", x[1], lines(x[2]), x[3]) if x[0] == "locked" else x
 
     def stmt(s):
@@ -339,7 +343,7 @@ def program(body):
             return "mutex", s[1], "none" if rank is None else ("some", rank)
         if s[0] == "own":
             return "own", item(s[1])
-        return (*s[:2], [item(x) for x in s[2]]) if s[0] == "worker" else s
+        return item(s) if s[0] == "worker" else s
     return [stmt(s) for s in body]
 
 
@@ -773,6 +777,37 @@ def random_growing(rng):
     return out
 
 
+def with_workers(rng, body):
+    """One to three times, part of a worker's statements moved into a worker of its
+    own; then, in half of them, one crossing or one statement changed."""
+    def thaw(x):
+        return [*x[:2], [thaw(y) for y in x[2]]] if x[0] == "worker" else x
+
+    def freeze(x):
+        return (*x[:2], [freeze(y) for y in x[2]]) if x[0] == "worker" else x
+
+    def workers(items):
+        return [z for x in items if x[0] == "worker" for z in [x, *workers(x[2])]]
+
+    out = [thaw(s) for s in body]
+    mutexes = [s[1] for s in body if s[0] == "mutex"]
+    for _ in range(rng.randrange(1, 4)):
+        chosen = rng.choice(workers(out))
+        i, j = sorted(rng.choices(range(len(chosen[2]) + 1), k=2))
+        chosen[2][i:j] = [["worker", "plain", chosen[2][i:j]]]
+    if rng.random() < 0.5:
+        chosen = rng.choice(workers(out))
+        m = rng.randrange(1, len(mutexes) + 1)
+        r = mutexes[m - 1] if rng.random() < 0.8 else rng.randrange(1, 4)
+        if rng.random() < 0.6:
+            chosen[1] = rng.choice(["plain", ("share", r, m), ("share", r, m)])
+        else:
+            chosen[2].insert(rng.randrange(len(chosen[2]) + 1), rng.choice(
+                [("bare", r, "read"), ("wait", m), ("useFact", 1), ("locked", m, [], True),
+                 ("locked", m, [read(r)], False)]))
+    return [freeze(s) for s in out]
+
+
 def grows(program):
     def inside(x):
         return x[0] == "grow" or x[0] in ("locked", "nested") and any(map(inside, x[2]))
@@ -889,6 +924,20 @@ def main():
             grown.append(p)
     chunked("grows", growing)
 
+    # And again.
+    rng = random.Random(20261231)
+    employing = [p for p in accepted + ranked + waits + growing
+                 if any(s[0] == "worker" for s in p)]
+    employed, quota = [], {True: 78, False: 78, None: 52}
+    while any(quota.values()):
+        p = with_workers(rng, rng.choice(employing))
+        result = lower(p)
+        outcome = result and result[0]
+        if quota[outcome] and fresh(p):
+            quota[outcome] -= 1
+            employed.append(p)
+    chunked("workers", employed)
+
     def nest(mutex, *body, raises=False):
         return "nested", mutex, list(body), raises
 
@@ -903,6 +952,9 @@ def main():
 
     def share(r, m, *items):
         return "worker", ("share", r, m), list(items)
+
+    def plain(*items):
+        return worker(*items, declared=False)
 
     def bare(r, kind):
         return "bare", r, kind
@@ -1242,6 +1294,47 @@ def main():
          [*two, own(nest(2, OPEN, ("grow", 2), CLOSE))]),
         ("growth_in_a_nested_section_without_a_rank_over_no_payload",
          [*two, own(nest(2, OPEN, grow, CLOSE))]),
+        # Workers inside workers.
+        ("worker_in_a_worker", [*one, plain(plain(guarded), lock(1, read(1)))]),
+        ("worker_in_an_empty_worker", [*one, plain(plain())]),
+        ("worker_three_deep_then_each_creator",
+         [*one, plain(plain(plain(guarded), guarded), guarded), own(read(1))]),
+        ("worker_siblings_in_a_worker", [*one, plain(plain(guarded), plain(guarded))]),
+        ("worker_in_a_worker_raises_and_its_creator_goes_on",
+         [*one, plain(plain(lock(1, raises=True)), guarded), own(read(1))]),
+        ("worker_in_a_worker_goes_on_after_a_raise",
+         [*one, plain(plain(lock(1, raises=True), guarded))]),
+        ("worker_raises_then_creates_a_worker", [*one, plain(lock(1, raises=True), plain())]),
+        ("worker_in_a_declaring_worker_reaches_its_payload", [*one, worker(plain(guarded))]),
+        ("worker_in_a_declaring_worker_reaches_another_payload",
+         [*two, worker(plain(lock(2, read(2))))]),
+        ("worker_in_a_declaring_worker_asserts_about_another_payload",
+         [*flat, worker(plain(lock(2, ("assertFact", 2))))]),
+        ("worker_two_below_a_declaring_worker_reaches_another_payload",
+         [*two, worker(plain(plain(lock(2, read(2)))))]),
+        ("worker_in_a_declaring_worker_takes_the_other_mutex",
+         [*two, worker(plain(lock(2, OPEN, UNCHANGED)))]),
+        ("worker_declares_the_crossing_of_its_creator", [*one, worker(worker(guarded))]),
+        ("worker_two_below_a_declaring_worker_declares",
+         [*one, worker(plain(worker(guarded)))]),
+        ("worker_in_a_plain_worker_declares", [*two, plain(worker(guarded), lock(2, read(2)))]),
+        ("worker_in_a_plain_worker_declares_and_reaches_another_payload",
+         [*two, plain(worker(lock(2, read(2))))]),
+        ("worker_in_a_plain_worker_declares_the_wrong_mutex", [*two, plain(share(1, 2))]),
+        ("worker_in_a_worker_reads_without_a_guard", [*one, plain(plain(bare(1, "read")))]),
+        ("worker_in_a_worker_reads_an_unguarded_payload",
+         [*one, ("payload", 4), plain(plain(bare(2, "read")))]),
+        ("worker_in_a_worker_uses_a_fact", [*fact, plain(plain(use))]),
+        ("worker_in_a_worker_announces_and_acquires", [*one, plain(plain(wait(1), lock(1)))]),
+        ("worker_in_a_worker_announces_for_its_creator",
+         [*one, plain(plain(wait(1)), lock(1))]),
+        ("worker_announces_for_the_worker_it_creates",
+         [*one, plain(wait(1), plain(lock(1)))]),
+        ("worker_announces_around_the_worker_it_creates",
+         [*one, plain(wait(1), plain(lock(1)), lock(1))]),
+        ("worker_in_a_worker_grows",
+         [*order2, plain(plain(lock(1, OPEN, grow, CLOSE)))]),
+        ("worker_in_a_worker_nests_sections", [*order, plain(plain(lock(1, nest(2, read(2)))))]),
     ]
     table("named", [row(i, p) for i, p in named])
 
@@ -1260,7 +1353,7 @@ def main():
     json.loads(text)
     sys.stdout.write(text)
     programs = short + facts + accepted + edited + nested + ranked + reranked + \
-        waits + growing + [p for _, p in named]
+        waits + growing + employed + [p for _, p in named]
     results = [lower(p) for p in programs]
     print(f"{len(results)} rows: {sum(r is not None and r[0] for r in results)} accepted, "
           f"{sum(r is not None and not r[0] for r in results)} lowered and refused, "

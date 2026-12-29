@@ -101,12 +101,32 @@ fn render_section(section: CtorValue<'_>, id: &str) -> String {
 }
 
 /// One task statement. Payloads, mutexes and facts are named by declaration number.
-fn render_item(item: CtorValue<'_>, id: &str) -> String {
+/// `scopes` numbers the worker blocks, so that no two share a name.
+fn render_item(item: CtorValue<'_>, scopes: &mut u32, id: &str) -> String {
     match item.ctor {
         "bare" => format!("{} p{};", item.arg_str(1, id), item.arg_int(0, id)),
         "useFact" => format!("use f{};", item.arg_int(0, id)),
         "wait" => format!("wait m{};", item.arg_int(0, id)),
         "locked" => render_section(item, id),
+        "worker" => {
+            let crossing = item.arg_ctor(0, id);
+            let share = match crossing.ctor {
+                "plain" => String::new(),
+                "share" => format!(
+                    " share p{} under m{}",
+                    crossing.arg_int(0, id),
+                    crossing.arg_int(1, id)
+                ),
+                other => panic!("{id}: unknown crossing {other}"),
+            };
+            *scopes += 1;
+            let mut text = format!("thread scope c{scopes}{share} {{\n");
+            for inner in elements(item.arg_ctor(1, id), id) {
+                text.push_str(&render_item(inner, scopes, id));
+                text.push('\n');
+            }
+            text + "}"
+        }
         other => panic!("{id}: unknown item {other}"),
     }
 }
@@ -147,8 +167,8 @@ fn render(row: &VectorRow) -> String {
         "#import std.concurrency;\nerror Fault { Broken; }\n\
          fn main() -> unit {\nthread scope s {\n",
     );
-    let (mut payloads, mut mutexes, mut facts) = (0, 0, 0);
-    for (index, stmt) in elements(row.ctor("body"), id).into_iter().enumerate() {
+    let (mut payloads, mut mutexes, mut facts, mut scopes) = (0, 0, 0, 0);
+    for stmt in elements(row.ctor("body"), id) {
         match stmt.ctor {
             "payload" => {
                 payloads += 1;
@@ -172,23 +192,12 @@ fn render(row: &VectorRow) -> String {
                 facts += 1;
                 writeln!(text, "let f{facts} = fact p{};", stmt.arg_int(0, id)).unwrap();
             }
-            "own" => writeln!(text, "{}", render_item(stmt.arg_ctor(0, id), id)).unwrap(),
+            "own" => {
+                let item = render_item(stmt.arg_ctor(0, id), &mut scopes, id);
+                writeln!(text, "{item}").unwrap();
+            }
             "worker" => {
-                let crossing = stmt.arg_ctor(0, id);
-                let share = match crossing.ctor {
-                    "plain" => String::new(),
-                    "share" => format!(
-                        " share p{} under m{}",
-                        crossing.arg_int(0, id),
-                        crossing.arg_int(1, id)
-                    ),
-                    other => panic!("{id}: unknown crossing {other}"),
-                };
-                writeln!(text, "thread scope c{index}{share} {{").unwrap();
-                for item in elements(stmt.arg_ctor(1, id), id) {
-                    writeln!(text, "{}", render_item(item, id)).unwrap();
-                }
-                text.push_str("}\n");
+                writeln!(text, "{}", render_item(stmt, &mut scopes, id)).unwrap();
             }
             other => panic!("{id}: unknown statement {other}"),
         }
@@ -206,16 +215,25 @@ fn refused_constructs(row: &VectorRow) -> Vec<SourceRefusalForm> {
     let ranked = !ranks(row).is_empty();
     let mut out = Vec::new();
     for stmt in elements(row.ctor("body"), id) {
-        let items = match stmt.ctor {
-            "own" => vec![stmt.arg_ctor(0, id)],
-            "worker" => elements(stmt.arg_ctor(1, id), id),
-            _ => continue,
-        };
-        for item in items.into_iter().filter(|item| item.ctor == "locked") {
-            refused_in(item, ranked, id, &mut out);
+        match stmt.ctor {
+            "own" => refused_by(stmt.arg_ctor(0, id), ranked, id, &mut out),
+            "worker" => refused_by(stmt, ranked, id, &mut out),
+            _ => {}
         }
     }
     out
+}
+
+fn refused_by(item: CtorValue<'_>, ranked: bool, id: &str, out: &mut Vec<SourceRefusalForm>) {
+    match item.ctor {
+        "locked" => refused_in(item, ranked, id, out),
+        "worker" => {
+            for inner in elements(item.arg_ctor(1, id), id) {
+                refused_by(inner, ranked, id, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn refused_in(section: CtorValue<'_>, ranked: bool, id: &str, out: &mut Vec<SourceRefusalForm>) {
@@ -474,7 +492,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         accepted + refused + unlowered + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((accepted, refused, unlowered), (640, 870, 569));
+    assert_eq!((accepted, refused, unlowered), (729, 954, 630));
     assert_eq!(unrouted, 2);
     assert_eq!(codes, LOWERING_REFUSALS.map(str::to_owned).into());
 }
