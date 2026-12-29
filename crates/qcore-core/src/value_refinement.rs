@@ -362,10 +362,22 @@ impl BaseRefinementType {
     }
 }
 
-/// Trait implemented by derived refinement types built over [`BaseRefinementType`].
+/// Canonical alias for the fundamental refinement base type [`BaseRefinementType`].
+pub type RefinementBase = BaseRefinementType;
+
+/// Kind tag identifying a derived Quirin refinement type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum QuirinRefinementKind {
+    ArrayIndex,
+    ValueOverflow,
+    EventConcurrency,
+}
+
+/// Trait implemented by derived refinement types built over [`RefinementBase`]
+/// ([`BaseRefinementType`]).
 pub trait DerivedRefinementType: Sized {
-    fn base(&self) -> &BaseRefinementType;
-    fn from_base(base: BaseRefinementType) -> Self;
+    fn base(&self) -> &RefinementBase;
+    fn from_base(base: RefinementBase) -> Self;
 
     fn domain(&self) -> IntDomain {
         self.base().domain
@@ -384,20 +396,71 @@ pub trait DerivedRefinementType: Sized {
     }
 }
 
+/// Core Quirin trait implemented by every derived refinement type
+/// (`ArrayIndexRefinementType`, `ValueRefinementType`,
+/// `EventConcurrencyRefinementType`).
+///
+/// Unifies kind identification, fail-closed refinement verdict projection, and
+/// deduplicated C11 prelude registration into [`crate::c_header_emit::CUnitBuilder`].
+pub trait QuirinRefinement: DerivedRefinementType {
+    /// Semantic refinement family of this derived type.
+    fn refinement_kind(&self) -> QuirinRefinementKind;
+
+    /// Fail-closed verdict (`Safe < Unknown < Unsafe`) for this refinement state.
+    fn refinement_verdict(&self) -> crate::array_refinement::RefinementVerdict;
+
+    /// Register this refinement family's required C11 headers and runtime
+    /// prelude into `builder` (deduplicated via `CUnitBuilder`).
+    fn register_c_prelude(
+        &self,
+        builder: &mut crate::c_header_emit::CUnitBuilder,
+    ) -> Result<(), crate::c_header_emit::ComposeError>;
+}
+
 /// Derived refinement type `{ v : domain | v ∈ interval }` specialized for
 /// integer overflow verification (`QCore.ValueRefinement`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ValueRefinementType {
-    pub base: BaseRefinementType,
+    pub base: RefinementBase,
 }
 
 impl DerivedRefinementType for ValueRefinementType {
-    fn base(&self) -> &BaseRefinementType {
+    fn base(&self) -> &RefinementBase {
         &self.base
     }
 
-    fn from_base(base: BaseRefinementType) -> Self {
+    fn from_base(base: RefinementBase) -> Self {
         Self { base }
+    }
+}
+
+impl QuirinRefinement for ValueRefinementType {
+    fn refinement_kind(&self) -> QuirinRefinementKind {
+        QuirinRefinementKind::ValueOverflow
+    }
+
+    fn refinement_verdict(&self) -> crate::array_refinement::RefinementVerdict {
+        Self::check_interval(
+            self.base.domain,
+            self.base.interval,
+            OverflowKind::NarrowingTruncation,
+        )
+        .to_refinement_verdict()
+    }
+
+    fn register_c_prelude(
+        &self,
+        builder: &mut crate::c_header_emit::CUnitBuilder,
+    ) -> Result<(), crate::c_header_emit::ComposeError> {
+        builder.include_all([
+            crate::c_header_emit::CHeader::StdInt,
+            crate::c_header_emit::CHeader::StdLib,
+        ]);
+        builder.add_prelude(
+            "qcore.value_refinement.v1",
+            crate::value_refinement_c_emit::VALUE_REFINEMENT_PRELUDE_BODY,
+        )?;
+        Ok(())
     }
 }
 

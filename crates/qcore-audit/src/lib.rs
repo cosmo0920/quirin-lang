@@ -37,6 +37,7 @@ pub mod current_cli;
 pub mod current_route;
 pub mod cycle18_composition;
 mod cycle18_inputs;
+pub mod event_concurrency_pass;
 pub mod event_payload;
 pub mod evidence;
 pub mod function_audit;

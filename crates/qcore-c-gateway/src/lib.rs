@@ -42,6 +42,7 @@ pub mod cross_module_place;
 pub mod cross_module_pointer_link;
 pub mod cross_module_use_summary;
 pub mod diagnostic_presentation;
+pub mod event_concurrency;
 pub mod fragment_link_facts;
 pub mod fragment_link_standing;
 pub mod fragment_link_target;

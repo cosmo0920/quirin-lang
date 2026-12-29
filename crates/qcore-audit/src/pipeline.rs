@@ -41,8 +41,8 @@ use crate::array_bounds_pass::{audited_project, format_ignored, format_providers
 use crate::compile_db::{CompileEntry, compile_entries};
 
 /// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
-pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow]... [--show-unknown] [--output REPORT.json] [--verbose]
-       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow]... [--show-unknown] [--output REPORT.json] [--verbose]";
+pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow|event-concurrency]... [--show-unknown] [--output REPORT.json] [--verbose]
+       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds|value-overflow|event-concurrency]... [--show-unknown] [--output REPORT.json] [--verbose]";
 
 /// Supported pipeline manifest schema identifier.
 pub const SCHEMA_V1: &str = "quirin-audit-pipeline-v1";
@@ -135,6 +135,8 @@ pub struct PipelineStages {
     pub array_bounds: Option<ArrayBoundsStageConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_overflow: Option<ValueOverflowStageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_concurrency: Option<EventConcurrencyStageConfig>,
 }
 
 /// Configuration for the fail-closed contract-union composition stage (`contract-union`).
@@ -221,6 +223,24 @@ pub struct ValueOverflowStageConfig {
     pub use_default_providers: bool,
 }
 
+/// Configuration for Stage 5: unified event-loop & coroutine concurrency
+/// refinement audit (`EventConcurrencyRefinementType`: `libevent`, `mk_core`,
+/// `libco`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventConcurrencyStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compile_database: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_dirs: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contracts: Vec<PathBuf>,
+    #[serde(default = "default_true")]
+    pub show_unknown: bool,
+}
+
 fn default_safe_verdict() -> PipelineVerdict {
     PipelineVerdict::Safe
 }
@@ -233,6 +253,7 @@ pub enum VerdictElementKind {
     IndexRefinement,
     ValueRefinement,
     LibeventConcurrency,
+    EventConcurrency,
 }
 
 /// Explicit per-element four-value verdicts composed into [`PipelineReport::verdict`].
@@ -244,6 +265,8 @@ pub struct VerdictElements {
     #[serde(default = "default_safe_verdict")]
     pub value_refinement: PipelineVerdict,
     pub libevent_concurrency: PipelineVerdict,
+    #[serde(default = "default_safe_verdict")]
+    pub event_concurrency: PipelineVerdict,
 }
 
 impl VerdictElements {
@@ -256,6 +279,7 @@ impl VerdictElements {
             .join(self.index_refinement)
             .join(self.value_refinement)
             .join(self.libevent_concurrency)
+            .join(self.event_concurrency)
     }
 }
 
@@ -855,6 +879,77 @@ fn run_value_overflow_stage(
     })
 }
 
+fn run_event_concurrency_stage(
+    base_dir: &Path,
+    manifest: &PipelineManifest,
+    cfg: &EventConcurrencyStageConfig,
+    verbose: bool,
+) -> Result<StageOutcome, String> {
+    let started = Instant::now();
+    let entries = resolve_c_entries(
+        base_dir,
+        cfg.compile_database.as_deref(),
+        manifest.compile_database.as_deref(),
+        &cfg.source_dirs,
+        &manifest.source_dirs,
+        "event-concurrency",
+        verbose,
+    )?;
+
+    let mut table =
+        qcore_contract::event_concurrency_contract::EventConcurrencyContractTable::standard_models(
+        );
+    for path in &cfg.contracts {
+        let anchored = anchor_path(base_dir, path);
+        let text = fs::read_to_string(&anchored).map_err(|err| {
+            format!(
+                "pipeline stage `event-concurrency`: failed to read contract `{}`: {err}",
+                anchored.display()
+            )
+        })?;
+        table.load_qv_source(&text);
+    }
+
+    let selected_entries = partition_selected_entries(base_dir, manifest, &entries)?
+        .map(|(required, _supplemental)| required);
+    let report = crate::event_concurrency_pass::run_for_entries(
+        selected_entries.as_deref().unwrap_or(&entries),
+        &table,
+        cfg.show_unknown,
+        verbose,
+    )?;
+    let elapsed_ms = started.elapsed().as_millis();
+    let event_concurrency = crate::event_concurrency_pass::event_concurrency_verdict(&report);
+    let metrics = json!({
+        "checked_functions": report.checked_functions,
+        "checked_ops": report.checked_ops,
+        "safe": report.safe_ops,
+        "unknown": report.unknown_ops,
+        "unsafe": report.unsafe_ops,
+    });
+
+    Ok(StageOutcome {
+        stage: "event-concurrency".to_owned(),
+        verdict: event_concurrency,
+        blocking: report.unsafe_ops > 0,
+        elapsed_ms,
+        summary: format!(
+            "event-concurrency: verdict={} functions={} ops={} Safe={} Unknown={} Unsafe={} ({elapsed_ms} ms)",
+            event_concurrency.as_str(),
+            report.checked_functions,
+            report.checked_ops,
+            report.safe_ops,
+            report.unknown_ops,
+            report.unsafe_ops,
+        ),
+        metrics,
+        verdict_elements: BTreeMap::from([(
+            VerdictElementKind::EventConcurrency,
+            event_concurrency,
+        )]),
+    })
+}
+
 fn run_array_bounds_stage(
     base_dir: &Path,
     manifest: &PipelineManifest,
@@ -1004,6 +1099,12 @@ pub fn run_pipeline(
             .value_overflow
             .as_ref()
             .is_some_and(|cfg| cfg.enabled);
+    let event_concurrency_requested = want("event-concurrency")
+        && manifest
+            .stages
+            .event_concurrency
+            .as_ref()
+            .is_some_and(|cfg| cfg.enabled);
 
     // Fail-closed initialization: every requested stage starts as `Unknown`
     // until it executes and discharges its obligations; unrequested stages stay
@@ -1030,6 +1131,11 @@ pub fn run_pipeline(
             PipelineVerdict::Safe
         },
         libevent_concurrency: if parallel_races_requested {
+            PipelineVerdict::Unknown
+        } else {
+            PipelineVerdict::Safe
+        },
+        event_concurrency: if event_concurrency_requested {
             PipelineVerdict::Unknown
         } else {
             PipelineVerdict::Safe
@@ -1134,6 +1240,18 @@ pub fn run_pipeline(
         outcomes.push(outcome);
     }
 
+    // Stage 5: Event-loop & coroutine concurrency refinement (`event-concurrency`).
+    if event_concurrency_requested && let Some(cfg) = &manifest.stages.event_concurrency {
+        let outcome = run_event_concurrency_stage(base_dir, manifest, cfg, verbose)?;
+        verdict_elements.event_concurrency = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::EventConcurrency)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown);
+        any_blocking |= outcome.blocking;
+        outcomes.push(outcome);
+    }
+
     // Fail-closed: refusing to emit `Safe` when zero stages ran.
     if outcomes.is_empty() {
         return Err(
@@ -1196,11 +1314,13 @@ pub fn format_pipeline_summary(report: &PipelineReport) -> String {
     );
     let _ = writeln!(
         out,
-        "  elements: contracts={} array_refinement={} index_refinement={} libevent_concurrency={}",
+        "  elements: contracts={} array_refinement={} index_refinement={} value_refinement={} libevent_concurrency={} event_concurrency={}",
         report.verdict_elements.contracts.as_str(),
         report.verdict_elements.array_refinement.as_str(),
         report.verdict_elements.index_refinement.as_str(),
+        report.verdict_elements.value_refinement.as_str(),
         report.verdict_elements.libevent_concurrency.as_str(),
+        report.verdict_elements.event_concurrency.as_str(),
     );
     for stage in &report.stages {
         let _ = writeln!(
@@ -1239,9 +1359,10 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                         | "parallel-races"
                         | "array-bounds"
                         | "value-overflow"
+                        | "event-concurrency"
                 ) {
                     eprintln!(
-                        "pipeline: unknown stage `{name}` (expected `contracts`, `contract-union`, `parallel-races`, `array-bounds`, or `value-overflow`)"
+                        "pipeline: unknown stage `{name}` (expected `contracts`, `contract-union`, `parallel-races`, `array-bounds`, `value-overflow`, or `event-concurrency`)"
                     );
                     return ExitCode::FAILURE;
                 }
@@ -1304,6 +1425,9 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
     }
     if show_unknown_override && let Some(ref mut overflow) = manifest.stages.value_overflow {
         overflow.show_unknown = true;
+    }
+    if show_unknown_override && let Some(ref mut ev_conc) = manifest.stages.event_concurrency {
+        ev_conc.show_unknown = true;
     }
 
     let report = match run_pipeline(&manifest_path, &manifest, &stage_filter, verbose) {
@@ -1541,6 +1665,7 @@ void oob(void) {
                             index_refinement: i,
                             value_refinement: PipelineVerdict::Safe,
                             libevent_concurrency: l,
+                            event_concurrency: PipelineVerdict::Safe,
                         };
                         let expected = c.max(a).max(i).max(l);
                         let composed = elements.composed();
@@ -1598,6 +1723,7 @@ void oob(void) {
                     index_refinement: PipelineVerdict::Safe,
                     value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: PipelineVerdict::Safe,
+                    event_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
@@ -1605,6 +1731,7 @@ void oob(void) {
                     index_refinement: PipelineVerdict::Safe,
                     value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: PipelineVerdict::Safe,
+                    event_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
@@ -1612,6 +1739,7 @@ void oob(void) {
                     index_refinement: v,
                     value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: PipelineVerdict::Safe,
+                    event_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
@@ -1619,6 +1747,7 @@ void oob(void) {
                     index_refinement: PipelineVerdict::Safe,
                     value_refinement: v,
                     libevent_concurrency: PipelineVerdict::Safe,
+                    event_concurrency: PipelineVerdict::Safe,
                 },
                 VerdictElements {
                     contracts: PipelineVerdict::Safe,
@@ -1626,6 +1755,15 @@ void oob(void) {
                     index_refinement: PipelineVerdict::Safe,
                     value_refinement: PipelineVerdict::Safe,
                     libevent_concurrency: v,
+                    event_concurrency: PipelineVerdict::Safe,
+                },
+                VerdictElements {
+                    contracts: PipelineVerdict::Safe,
+                    array_refinement: PipelineVerdict::Safe,
+                    index_refinement: PipelineVerdict::Safe,
+                    value_refinement: PipelineVerdict::Safe,
+                    libevent_concurrency: PipelineVerdict::Safe,
+                    event_concurrency: v,
                 },
             ];
             for elements in cases {

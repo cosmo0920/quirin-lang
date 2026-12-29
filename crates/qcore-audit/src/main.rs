@@ -36,6 +36,7 @@ fn main() -> ExitCode {
         eprintln!("       {}", qcore_audit::parallel_race_pass::USAGE);
         eprintln!("       {}", qcore_audit::array_bounds_pass::USAGE);
         eprintln!("       {}", qcore_audit::value_overflow_pass::USAGE);
+        eprintln!("       {}", qcore_audit::event_concurrency_pass::USAGE);
         eprintln!("       {}", qcore_audit::pipeline::USAGE);
         return ExitCode::FAILURE;
     };
@@ -89,6 +90,19 @@ fn main() -> ExitCode {
             }
         }
         return qcore_audit::value_overflow_pass::main(rest);
+    }
+    if path == "event-concurrency" {
+        let mut rest = Vec::new();
+        for argument in arguments {
+            match argument.into_string() {
+                Ok(argument) => rest.push(argument),
+                Err(argument) => {
+                    eprintln!("non-UTF-8 argument {argument:?}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        return qcore_audit::event_concurrency_pass::main(rest);
     }
     if path == "pipeline" || path == "--pipeline" {
         let mut rest = Vec::new();

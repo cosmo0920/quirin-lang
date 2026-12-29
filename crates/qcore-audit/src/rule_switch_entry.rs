@@ -44,7 +44,7 @@ pub const RECORDING: [&str; 4] = ["contracts", "current", "pinned", "prepare"];
 /// (the bounded audits, `compare`'s hold classification), the others do not
 /// analyse; none of them can say which rules ran, so each refuses a non-empty
 /// list.
-pub const UNRECORDED: [&str; 23] = [
+pub const UNRECORDED: [&str; 24] = [
     "atomic-publication",
     "callback-task-handoff",
     "array-bounds",
@@ -66,6 +66,7 @@ pub const UNRECORDED: [&str; 23] = [
     "repin",
     "timeout-teardown",
     "value-overflow",
+    "event-concurrency",
     "views",
     "wait-failures",
 ];

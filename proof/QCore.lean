@@ -275,6 +275,7 @@ import QCore.ErrorPayload
 import QCore.ErrorRegion
 import QCore.EventCompositionContext
 import QCore.EventDriven
+import QCore.EventConcurrencyRefinement
 import QCore.EventLoopConcurrency
 import QCore.EventObservation
 import QCore.EventPayloadBoundary

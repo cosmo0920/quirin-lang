@@ -1868,6 +1868,7 @@ fn build_prepared_pipeline_manifest(
                 use_default_providers: true,
             }),
             value_overflow: None,
+            event_concurrency: None,
         },
     }
 }

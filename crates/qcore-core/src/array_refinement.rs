@@ -80,6 +80,78 @@ pub struct IndexRefinement {
     pub symbolic_lt: Vec<SymbolicUpperBound>,
 }
 
+/// Array-index refinement derived from [`crate::value_refinement::RefinementBase`]
+/// implementing [`crate::value_refinement::QuirinRefinement`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArrayIndexRefinementType {
+    pub base: crate::value_refinement::RefinementBase,
+    pub extent: ArrayExtent,
+    pub symbolic_lt: Vec<SymbolicUpperBound>,
+}
+
+impl ArrayIndexRefinementType {
+    #[must_use]
+    pub fn new(
+        base: crate::value_refinement::RefinementBase,
+        extent: ArrayExtent,
+        symbolic_lt: Vec<SymbolicUpperBound>,
+    ) -> Self {
+        Self {
+            base,
+            extent,
+            symbolic_lt,
+        }
+    }
+
+    #[must_use]
+    pub fn to_index_refinement(&self) -> IndexRefinement {
+        IndexRefinement {
+            lo: self.base.interval.lo,
+            hi: self.base.interval.hi,
+            symbolic_lt: self.symbolic_lt.clone(),
+        }
+    }
+}
+
+impl crate::value_refinement::DerivedRefinementType for ArrayIndexRefinementType {
+    fn base(&self) -> &crate::value_refinement::RefinementBase {
+        &self.base
+    }
+
+    fn from_base(base: crate::value_refinement::RefinementBase) -> Self {
+        Self {
+            base,
+            extent: ArrayExtent::Unknown,
+            symbolic_lt: Vec::new(),
+        }
+    }
+}
+
+impl crate::value_refinement::QuirinRefinement for ArrayIndexRefinementType {
+    fn refinement_kind(&self) -> crate::value_refinement::QuirinRefinementKind {
+        crate::value_refinement::QuirinRefinementKind::ArrayIndex
+    }
+
+    fn refinement_verdict(&self) -> RefinementVerdict {
+        self.to_index_refinement().check_bounds(&self.extent)
+    }
+
+    fn register_c_prelude(
+        &self,
+        builder: &mut crate::c_header_emit::CUnitBuilder,
+    ) -> Result<(), crate::c_header_emit::ComposeError> {
+        builder.include_all([
+            crate::c_header_emit::CHeader::StdDef,
+            crate::c_header_emit::CHeader::StdLib,
+        ]);
+        builder.add_prelude(
+            "qcore.array_refinement.v1",
+            crate::array_refinement_c_emit::ARRAY_REFINEMENT_PRELUDE_BODY,
+        )?;
+        Ok(())
+    }
+}
+
 impl IndexRefinement {
     /// Unconstrained index (top of the refinement lattice).
     pub const fn top() -> Self {

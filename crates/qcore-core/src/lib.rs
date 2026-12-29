@@ -42,6 +42,8 @@ pub mod concurrency;
 pub mod diagnostic_log_c_emit;
 pub mod disjoint_footprint;
 pub mod error_region;
+pub mod event_concurrency_c_emit;
+pub mod event_concurrency_refinement;
 pub mod executable_model;
 pub mod value_refinement;
 pub mod value_refinement_c_emit;
