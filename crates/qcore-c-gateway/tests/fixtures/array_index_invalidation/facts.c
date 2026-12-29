@@ -177,7 +177,7 @@ void bad_find_reversed(const char *h) { char a[10]; const char *z = find(h); if 
 void bad_find_narrowed(const char *h) { char a[10]; const char *z = find(h); if (z) { signed char d = z - h; if (d < 10) { a[d] = 0; } } }
 void ok_find(const char *h) { char a[10]; const char *z = find(h); if (z) { { __PTRDIFF_TYPE__ d = z - h; if (d < 10) { a[d] = 0; } } } }
 void ok_find_call(const char *h) { char a[10]; const char *z = find(h); if (z) { other(); { __PTRDIFF_TYPE__ d = z - h; if (d < 10) { a[d] = 0; } } } }
-void open_find_in_int(const char *h) { char a[10]; const char *z = find(h); if (z) { int d = (int) (z - h); if (d < 10) { a[d] = 0; } } }
+void bad_find_in_int(const char *h) { char a[10]; const char *z = find(h); if (z) { int d = (int) (z - h); if (d < 10) { a[d] = 0; } } }
 
 /* A fact its callers establish. `call_*` holds the only call of its consumer. */
 static void ok_dep(const char *base, const char *zone) { char a[10]; { __PTRDIFF_TYPE__ d = zone - base; if (d < 10) { a[d] = 0; } } }
@@ -240,5 +240,5 @@ static void ok_dep_caller_early(const char *base, const char *zone) { char a[10]
 void call_ok_dep_caller_early(const char *h) { const char *z = find(h); if (!z) { return; } other(); ok_dep_caller_early(h, z); }
 static void ok_dep_caller_stores(const char *base, const char *zone) { char a[10]; { __PTRDIFF_TYPE__ d = zone - base; if (d < 10) { a[d] = 0; } } }
 void call_ok_dep_caller_stores(const char *h, int *q) { const char *z = find(h); if (z) { *q = 3; ok_dep_caller_stores(h, z); } }
-static void open_dep_in_int(const char *base, const char *zone) { char a[10]; int d = (int) (zone - base); if (d < 10) { a[d] = 0; } }
-void call_open_dep_in_int(const char *h) { const char *z = find(h); if (z) { open_dep_in_int(h, z); } }
+static void bad_dep_in_int(const char *base, const char *zone) { char a[10]; int d = (int) (zone - base); if (d < 10) { a[d] = 0; } }
+void call_bad_dep_in_int(const char *h) { const char *z = find(h); if (z) { bad_dep_in_int(h, z); } }

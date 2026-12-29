@@ -5917,11 +5917,15 @@ impl Review<'_> {
     }
 
     /// The `depends_on` contract of a call's callee, at its declared arity.
+    /// A callee whose body is defined in this unit is not trusted on an
+    /// unverified contract clause (card DEPENDS-ON-UNFOUNDED-CLEARANCES);
+    /// `intra_tu_writes` derives any return-correlated initialization from the
+    /// unit's own body instead.
     fn callee_depends_on(
         &self,
         call: &Value,
     ) -> Option<&qcore_contract::depends_on_contract::DependsOnFunctionContract> {
-        let contract = self.depends_on.get(&callee_name(call)?)?;
+        let contract = self.depends_on.get(&self.library_callee(call)?)?;
         let arguments = crate::typed_c_ast::children(call).len().saturating_sub(1);
         (contract.params.len() == arguments).then_some(contract)
     }
@@ -6493,17 +6497,6 @@ impl Review<'_> {
             }
             let to = own_type?;
             let from = IntType::of_spelling(&qual(inner));
-            if node["castKind"] == "IntegralCast"
-                && to == IntType::INT
-                && self.in_bounds_difference(inner, state)
-            {
-                // OPEN (docs/reports/array-bounds-index-invalidation): a
-                // difference above `INT_MAX` turns negative here, so this
-                // lower bound is not founded. It is kept for the one shape
-                // `quant_depends_on_discharges_verified_static_callers_and_refuses_violations`
-                // pins, until its expectation is decided.
-                return Some(IndexRefinement::non_negative());
-            }
             return Some(match self.index_refinement(inner, state) {
                 Some(value) if node["castKind"] == "IntegralCast" => {
                     index_invalidation::converted(&value, from, to)
@@ -9333,13 +9326,50 @@ impl DepSites<'_> {
     }
 }
 
+/// Every parameter named by `clause.effect` must be bound by the producer
+/// call's arguments or return value (card DEPENDS-ON-UNFOUNDED-CLEARANCES);
+/// otherwise the producer call never sees or produces that parameter and
+/// checking it establishes nothing about it.
+fn clause_binds_effect_params(
+    clause: &qcore_contract::depends_on_contract::DependsOnClause,
+) -> bool {
+    use qcore_contract::depends_on_contract::{DependsOnArg, DependsOnEffect};
+    let is_bound = |idx: usize| -> bool {
+        clause
+            .return_binding
+            .as_ref()
+            .is_some_and(|(_, ret_idx)| *ret_idx == idx)
+            || clause.args.iter().any(|arg| {
+                matches!(arg, DependsOnArg::Formal { param_index, .. } if *param_index == idx)
+            })
+    };
+    match &clause.effect {
+        DependsOnEffect::Initialized { param_index, .. }
+        | DependsOnEffect::Custody { param_index, .. }
+        | DependsOnEffect::NonNegative { param_index, .. }
+        | DependsOnEffect::Range { param_index, .. } => is_bound(*param_index),
+        DependsOnEffect::InBounds {
+            ptr_index,
+            base_index,
+            ..
+        } => is_bound(*ptr_index) && is_bound(*base_index),
+        DependsOnEffect::Extent {
+            ptr_index,
+            len_index,
+            ..
+        } => is_bound(*ptr_index) && is_bound(*len_index),
+        DependsOnEffect::ReturnRange { .. } | DependsOnEffect::ReturnInBounds { .. } => false,
+    }
+}
+
 /// Fail-closed in-TU verifier for `quant #depends_on` contracts:
 /// discharges a clause's `DependsOnEffect` onto a consumer function's entry
 /// state ONLY when the consumer is `static` and named in this unit only by
-/// direct calls (a closed caller set), has at least one call site, and EVERY
-/// call site satisfies the producer call, argument/return bindings, and `when`
-/// guard condition. A producer the unit defines is not the one the clause
-/// names.
+/// direct calls (a closed caller set), has at least one call site, EVERY
+/// parameter named by the effect is bound by the producer call's arguments or
+/// return value, and EVERY call site satisfies the producer call, argument/return
+/// bindings, and `when` guard condition. A producer the unit defines is not the
+/// one the clause names.
 fn verify_tu_depends_on(
     functions: &BTreeMap<String, &Value>,
     defined: &BTreeSet<String>,
@@ -9362,7 +9392,10 @@ fn verify_tu_depends_on(
             continue;
         }
         for clause in &contract.clauses {
-            if clause.producer.is_empty() || defined.contains(&clause.producer) {
+            if clause.producer.is_empty()
+                || defined.contains(&clause.producer)
+                || !clause_binds_effect_params(clause)
+            {
                 continue;
             }
             let (mut references, mut sites, mut violated) = (0, 0, false);
@@ -10567,7 +10600,7 @@ void partial_read_stays_unknown(int fd) {
         let qv = r#"
 module contract;
 
-extern fn parse_subseconds_ok(p: ptr<const, u8>, len: i32) -> i32
+extern fn parse_subseconds_unrelated_refused(p: ptr<const, u8>, len: i32) -> i32
 contract {
     requires resource_contract_v1;
     quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
@@ -10576,12 +10609,30 @@ contract {
     ensures normal resource_return_none();
 };
 
+extern fn parse_subseconds_ok(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on parse_len(_) -> #len when ret >= 0 ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
 extern fn parse_subseconds_unguarded(p: ptr<const, u8>, len: i32) -> i32
 contract {
     requires resource_contract_v1;
-    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    quant #depends_on parse_len(_) -> #len when ret >= 0 ensures nonneg(#len);
     ensures normal resource_borrowed(p);
     ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn copy_prefix_in_bounds_narrow_refused(base: ptr<const, u8>, zone: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on strchr(#base, _) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
     ensures normal resource_return_none();
 };
 
@@ -10597,7 +10648,7 @@ contract {
 extern fn exported_consumer_refused(p: ptr<const, u8>, len: i32) -> i32
 contract {
     requires resource_contract_v1;
-    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    quant #depends_on parse_len(_) -> #len when ret >= 0 ensures nonneg(#len);
     ensures normal resource_borrowed(p);
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
@@ -10611,7 +10662,17 @@ contract {
 
         let source = r#"
 const char *flb_strptime(const char *s, const char *fmt, void *tm);
+int parse_len(const char *s);
 const char *strchr(const char *s, int c);
+
+static int parse_subseconds_unrelated_refused(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
 
 static int parse_subseconds_ok(const char *p, int len) {
     char buf[16];
@@ -10631,13 +10692,22 @@ static int parse_subseconds_unguarded(const char *p, int len) {
     return len;
 }
 
-static int copy_prefix_in_bounds(const char *base, const char *zone) {
+static int copy_prefix_in_bounds_narrow_refused(const char *base, const char *zone) {
     char addr_buf[46];
     int len = (int)(zone - base);
     if (len < 46) {
         addr_buf[len] = '\0';
     }
     return len;
+}
+
+static int copy_prefix_in_bounds(const char *base, const char *zone) {
+    char addr_buf[46];
+    __PTRDIFF_TYPE__ len = zone - base;
+    if (len < 46) {
+        addr_buf[len] = '\0';
+    }
+    return (int)len;
 }
 
 int exported_consumer_refused(const char *p, int len) {
@@ -10649,50 +10719,67 @@ int exported_consumer_refused(const char *p, int len) {
     return len;
 }
 
-int caller_ok(const char *s, int s_len, void *tm) {
+int caller_unrelated(const char *s, int s_len, void *tm) {
     const char *p = flb_strptime(s, "%Y", tm);
     if (p != 0) {
-        return parse_subseconds_ok(p, s_len);
+        return parse_subseconds_unrelated_refused(p, s_len);
     }
     return -1;
 }
 
-int caller_missing_guard(const char *s, int s_len, void *tm) {
-    const char *p = flb_strptime(s, "%Y", tm);
-    /* Missing `if (p != 0)` guard! */
-    return parse_subseconds_unguarded(p, s_len);
+int caller_ok(const char *s) {
+    int s_len = parse_len(s);
+    if (s_len >= 0) {
+        return parse_subseconds_ok(s, s_len);
+    }
+    return -1;
+}
+
+int caller_missing_guard(const char *s) {
+    int s_len = parse_len(s);
+    /* Missing `if (s_len >= 0)` guard! */
+    return parse_subseconds_unguarded(s, s_len);
 }
 
 int caller_in_bounds(const char *host) {
     const char *zone = strchr(host, '%');
     if (zone != 0) {
+        copy_prefix_in_bounds_narrow_refused(host, zone);
         return copy_prefix_in_bounds(host, zone);
     }
     return 0;
 }
 
-int caller_exported(const char *s, int s_len, void *tm) {
-    const char *p = flb_strptime(s, "%Y", tm);
-    if (p != 0) {
-        return exported_consumer_refused(p, s_len);
+int caller_exported(const char *s) {
+    int s_len = parse_len(s);
+    if (s_len >= 0) {
+        return exported_consumer_refused(s, s_len);
     }
     return -1;
 }
 "#;
         let obs = observe(source, &contracts);
         assert!(
+            obs.contains_key("parse_subseconds_unrelated_refused"),
+            "clause naming unrelated #len must stay Unknown"
+        );
+        assert!(
             !obs.contains_key("parse_subseconds_ok"),
-            "verified static caller should discharge nonneg(#len): {:?}",
+            "verified static caller with bound #len should discharge nonneg(#len): {:?}",
             obs.get("parse_subseconds_ok")
         );
         assert!(
+            obs.contains_key("copy_prefix_in_bounds_narrow_refused"),
+            "narrowing (int)(zone - base) without <= INT_MAX bound must stay Unknown"
+        );
+        assert!(
             !obs.contains_key("copy_prefix_in_bounds"),
-            "verified static caller should discharge in_bounds(#zone, #base): {:?}",
+            "verified static caller with ptrdiff_t diff should discharge in_bounds(#zone, #base): {:?}",
             obs.get("copy_prefix_in_bounds")
         );
         assert!(
             obs.contains_key("parse_subseconds_unguarded"),
-            "missing `when ret != null` guard must keep consumer Unknown"
+            "missing `when ret >= 0` guard must keep consumer Unknown"
         );
         assert!(
             obs.contains_key("exported_consumer_refused"),
@@ -10797,7 +10884,7 @@ int c1_narrowing_int_stays_unproved(void) {
              default: strchr(S, C))
 
 int c1_http_client_strchr_diff(char *out_host) {
-    int len;
+    ssize_t len;
     char *zone_id;
     char addr_buf[46];
     if (out_host && out_host[0] != '[') {
@@ -10814,8 +10901,25 @@ int c1_http_client_strchr_diff(char *out_host) {
 }
 
 int c1_http_client_strchr_const_generic(const char *out_host) {
-    int len;
+    ssize_t len;
     const char *zone_id;
+    char addr_buf[46];
+    if (out_host && out_host[0] != '[') {
+        zone_id = strchr_generic(out_host, '%');
+        if (zone_id) {
+            len = zone_id - out_host;
+            if (len < 46) {
+                addr_buf[len] = '\0';
+            }
+        }
+    }
+    return 0;
+}
+
+/* 2a. Negative control: narrowing ptrdiff_t -> int may turn negative above INT_MAX */
+int c1_http_client_strchr_narrowed_int(char *out_host) {
+    int len;
+    char *zone_id;
     char addr_buf[46];
     if (out_host && out_host[0] != '[') {
         zone_id = strchr_generic(out_host, '%');
@@ -10970,6 +11074,10 @@ int c1_int_to_ptr_cast_stays_unproved(void *evc) {
             !obs.contains_key("c1_http_client_strchr_const_generic"),
             "_Generic const strchr + if (zone_id) must prove zone_id - out_host >= 0: {:?}",
             obs.get("c1_http_client_strchr_const_generic")
+        );
+        assert!(
+            obs.contains_key("c1_http_client_strchr_narrowed_int"),
+            "narrowing ptrdiff_t -> int without <= INT_MAX bound must stay unproved"
         );
         assert!(
             obs.contains_key("c1_http_client_strchr_unguarded"),

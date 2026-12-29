@@ -295,7 +295,7 @@ contract {
     ensures normal resource_return_none();
 };
 
-extern fn open_dep_in_int(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
+extern fn bad_dep_in_int(base: ptr<const, u8>, zone: ptr<const, u8>) -> unit
 contract {
     requires resource_contract_v1;
     quant #depends_on find(#base) -> #zone when ret != null ensures in_bounds(#zone, #base);

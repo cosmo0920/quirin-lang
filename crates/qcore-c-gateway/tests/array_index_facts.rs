@@ -20,11 +20,11 @@
 //! `fixtures/array_index_invalidation/facts.c` and `redefined.c` hold one
 //! function per case, with the contracts of `facts.qv`. A `bad_*` function may
 //! leave its array or read an uninitialized variable, so the review may not
-//! clear it; an `ok_*` function may not. An `open_*` function is cleared
-//! without a foundation, and stays so until that is decided: a pointer
-//! difference narrowed to `int`, and an `initialized` clause that the unit's own
-//! body does not keep. The
-//! token reader has no contract here; it may clear no `bad_*` array write.
+//! clear it; an `ok_*` function may not. The former `open_*` cases (pointer
+//! difference narrowed to `int`, and an `initialized` clause that the unit's
+//! own body does not keep) are now `bad_*` controls (card
+//! DEPENDS-ON-UNFOUNDED-CLEARANCES). The token reader has no contract here; it
+//! may clear no `bad_*` array write.
 //! `locks/array_index_facts.verdicts.lock` pins both answers.
 
 #[path = "support/clang_gap.rs"]
@@ -194,11 +194,11 @@ fn review_with_header(source: &str, header: &str, contracts: &str) -> BTreeMap<S
 
 #[test]
 fn the_fixtures_are_read_whole() {
-    assert_eq!(cases(FACTS, "bad_").len(), 139);
+    assert_eq!(cases(FACTS, "bad_").len(), 141);
     assert_eq!(cases(FACTS, "ok_").len(), 33);
-    assert_eq!(cases(FACTS, "open_").len(), 2);
-    assert_eq!(cases(REDEFINED, "bad_").len(), 6);
-    assert_eq!(cases(REDEFINED, "open_").len(), 1);
+    assert_eq!(cases(FACTS, "open_").len(), 0);
+    assert_eq!(cases(REDEFINED, "bad_").len(), 7);
+    assert_eq!(cases(REDEFINED, "open_").len(), 0);
     assert_eq!(cases(DERIVED, "bad_").len(), 204);
     assert_eq!(cases(DERIVED, "ok_").len(), 32);
     assert_eq!(cases(ELEMENTS, "bad_").len(), 385);
@@ -249,9 +249,8 @@ fn the_source_review_keeps_every_unchanged_fact() {
     for (source, contracts) in [(FACTS, CONTRACTS), (DERIVED, DERIVED_CONTRACTS)] {
         let rows = review(source, contracts);
         let lost: Vec<_> = cases(source, "ok_")
-            .union(&cases(source, "open_"))
-            .filter(|name| rows.get(*name) != Some(&false))
-            .cloned()
+            .into_iter()
+            .filter(|name| rows.get(name) != Some(&false))
             .collect();
         assert!(lost.is_empty(), "changed: {lost:?}");
     }
