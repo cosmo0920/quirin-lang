@@ -562,4 +562,42 @@ theorem a_safe_uncovered_use_is_direct (a : MemberUse)
     (h : uncoveredVerdict a false = .Safe) : a.proved = some a := by
   cases a <;> revert h <;> decide
 
+/-! ## Threading-domain classification (`single_threaded` / `multi_threaded`) -/
+
+inductive ThreadingDomain where
+  | SingleThreaded
+  | MultiThreaded
+  | Unknown
+  deriving DecidableEq, Repr
+
+inductive RaceBlockingClass where
+  | ConditionalLow
+  | UnconditionalBlocking
+  deriving DecidableEq, Repr
+
+/-- Matches `qcore_core::parallel_race::classify_threading_conflict`:
+    a race stays `Unsafe` (never `Safe`); if at least one conflicting function
+    is contracted `SingleThreaded`, it is classified `ConditionalLow`, while
+    `MultiThreaded` and `Unknown` pairs remain `UnconditionalBlocking`. -/
+def classifyThreadingConflict (a b : ThreadingDomain) : Verdict × RaceBlockingClass :=
+  match a, b with
+  | .SingleThreaded, _ | _, .SingleThreaded => (.Unsafe, .ConditionalLow)
+  | _, _ => (.Unsafe, .UnconditionalBlocking)
+
+theorem threading_classification_never_flips_to_safe (a b : ThreadingDomain) :
+    (classifyThreadingConflict a b).1 = .Unsafe := by
+  cases a <;> cases b <;> decide
+
+theorem multi_threaded_conflict_always_blocks :
+    (classifyThreadingConflict .MultiThreaded .MultiThreaded).2 = .UnconditionalBlocking := by
+  decide
+
+theorem unknown_domain_conflict_fails_closed :
+    (classifyThreadingConflict .Unknown .Unknown).2 = .UnconditionalBlocking := by
+  decide
+
+theorem single_threaded_vs_multi_threaded_is_conditional_unsafe :
+    classifyThreadingConflict .SingleThreaded .MultiThreaded = (.Unsafe, .ConditionalLow) := by
+  decide
+
 end QCore.ParallelRace

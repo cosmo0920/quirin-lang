@@ -484,6 +484,15 @@ pub enum ParallelDiagnosticKind {
         other_function: String,
         other_line: usize,
     },
+    /// Unsynchronized race where at least one conflicting function is
+    /// contracted `single_threaded` (e.g. init-only phase). Verdict stays
+    /// `Unsafe` with `Low` severity and an explicit single-thread precondition.
+    ConditionalSingleThreadRace {
+        field: String,
+        other_function: String,
+        other_line: usize,
+        single_threaded_function: String,
+    },
     /// Registered signal handler reaches a non-async-signal-safe call
     /// (re-entrant lock self-deadlock hazard, POSIX `signal-safety(7)`).
     AsyncSignalUnsafeCall {
@@ -575,6 +584,120 @@ pub fn classify_async_signal_severity(
         UnsafeSeverity::Medium
     } else {
         UnsafeSeverity::High
+    }
+}
+
+/// Contracted threading environment for a function (`quant #parallel
+/// single_threaded;` / `multi_threaded;`). Undeclared functions default to
+/// `Unknown` (fail-closed, treated as potentially concurrent).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ThreadingDomain {
+    SingleThreaded,
+    MultiThreaded,
+    Unknown,
+}
+
+/// Classify a conflict between two functions by their threading domains.
+///
+/// Never flips an `Unsafe` race to `Safe`: if at least one side is contracted
+/// `SingleThreaded`, returns `Some(UnsafeSeverity::Low)` (conditional `Unsafe`);
+/// otherwise returns `None` (unconditional blocking `Unsafe`).
+#[must_use]
+pub const fn classify_threading_conflict(
+    first: ThreadingDomain,
+    second: ThreadingDomain,
+) -> Option<UnsafeSeverity> {
+    match (first, second) {
+        (ThreadingDomain::SingleThreaded, _) | (_, ThreadingDomain::SingleThreaded) => {
+            Some(UnsafeSeverity::Low)
+        }
+        _ => None,
+    }
+}
+
+/// Reclassify `UnsynchronizedRace` diagnostics involving a contracted
+/// `single_threaded` function (or a callee whose every known caller is
+/// `single_threaded`) into `ConditionalSingleThreadRace` (`Unsafe [Low]`).
+///
+/// Fail-closed: `multi_threaded` and uncontracted (`Unknown`) functions remain
+/// unconditional blocking `Unsafe`, and no `Unsafe` verdict is ever lowered to
+/// `Safe`.
+pub fn classify_threading_domains(
+    summaries: &BTreeMap<String, ParallelFunctionSummary>,
+    single_threaded: &BTreeSet<String>,
+    multi_threaded: &BTreeSet<String>,
+    report: &mut ParallelAuditReport,
+) {
+    if single_threaded.is_empty() {
+        return;
+    }
+    let mut callers: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (caller, summary) in summaries {
+        for callee in &summary.direct_calls {
+            callers
+                .entry(callee.clone())
+                .or_default()
+                .insert(caller.clone());
+        }
+    }
+    let mut effective_single: BTreeSet<String> = single_threaded
+        .iter()
+        .filter(|name| !multi_threaded.contains(*name))
+        .cloned()
+        .collect();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (callee, callee_callers) in &callers {
+            if effective_single.contains(callee)
+                || multi_threaded.contains(callee)
+                || callee_callers.is_empty()
+            {
+                continue;
+            }
+            if callee_callers.iter().all(|c| effective_single.contains(c)) {
+                effective_single.insert(callee.clone());
+                changed = true;
+            }
+        }
+    }
+    let domain_of = |name: &str| {
+        if effective_single.contains(name) {
+            ThreadingDomain::SingleThreaded
+        } else if multi_threaded.contains(name) {
+            ThreadingDomain::MultiThreaded
+        } else {
+            ThreadingDomain::Unknown
+        }
+    };
+    for diag in &mut report.diagnostics {
+        if diag.verdict != ParallelVerdict::Unsafe || diag.severity.is_some() {
+            continue;
+        }
+        let ParallelDiagnosticKind::UnsynchronizedRace {
+            field,
+            other_function,
+            other_line,
+        } = &diag.kind
+        else {
+            continue;
+        };
+        let d1 = domain_of(&diag.function);
+        let d2 = domain_of(other_function);
+        if let Some(sev) = classify_threading_conflict(d1, d2) {
+            let st_fn = if d1 == ThreadingDomain::SingleThreaded {
+                diag.function.clone()
+            } else {
+                other_function.clone()
+            };
+            diag.severity = Some(sev);
+            diag.kind = ParallelDiagnosticKind::ConditionalSingleThreadRace {
+                field: field.clone(),
+                other_function: other_function.clone(),
+                other_line: *other_line,
+                single_threaded_function: st_fn,
+            };
+        }
     }
 }
 

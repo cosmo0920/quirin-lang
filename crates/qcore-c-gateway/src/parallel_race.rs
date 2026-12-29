@@ -40,7 +40,7 @@ use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
 use qcore_core::parallel_race::{
     AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite,
     SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, UnreadCause,
-    check_parallel_program, check_signal_handlers,
+    check_parallel_program, check_signal_handlers, classify_threading_domains,
 };
 pub use qcore_core::parallel_race::{
     ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelSeverityBreakdown,
@@ -255,6 +255,21 @@ pub fn analyze_c_units_parallel(
         &all_summaries,
         &async_signal_unsafe,
         &async_signal_safe,
+        &mut report,
+    );
+    let mut single_threaded = BTreeSet::new();
+    let mut multi_threaded = BTreeSet::new();
+    for name in contracts.functions.keys() {
+        if contracts.is_multi_threaded(name) {
+            multi_threaded.insert(name.clone());
+        } else if contracts.is_single_threaded(name) {
+            single_threaded.insert(name.clone());
+        }
+    }
+    classify_threading_domains(
+        &all_summaries,
+        &single_threaded,
+        &multi_threaded,
         &mut report,
     );
     report
@@ -4907,5 +4922,97 @@ int trigger_reload(struct reload_ctx *reload) {
             ParallelDiagnosticKind::DetachedThreadUnsynchronizedWrite { field, spawner }
                 if field == "enable_hot_reload" && spawner == "trigger_reload"
         )));
+    }
+
+    #[test]
+    fn single_threaded_and_multi_threaded_contracts_classify_conditional_vs_blocking_unsafe() {
+        let contract_src = r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn pthread_create(t: ptr<mut, u8>, a: ptr<const, u8>, entry: fnptr, arg: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        spawn #entry(#arg) -> #t;
+    };
+};
+
+extern fn init_mode(v: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn worker_read_mode(arg: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+"#;
+        let contracts = qcore_contract::parallel_contract::load_parallel_contracts(
+            &BTreeMap::from([("test.qv".to_owned(), contract_src.to_owned())]),
+        )
+        .unwrap();
+        let src = r#"
+static int g_mode = 0;
+static int g_hits = 0;
+
+void *init_mode(void *arg) {
+    g_mode = 1;
+    return arg;
+}
+
+void *worker_read_mode(void *arg) {
+    int x = g_mode;
+    g_hits = g_hits + x;
+    return 0;
+}
+
+void launch(void *arg) {
+    pthread_t t0;
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t0, 0, init_mode, arg);
+    pthread_create(&t1, 0, worker_read_mode, arg);
+    pthread_create(&t2, 0, worker_read_mode, arg);
+}
+"#;
+        let report = analyze_c_units_parallel(&[("domain.c".into(), src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unsafe);
+        // `g_mode` race involves `single_threaded` `init_mode` -> ConditionalSingleThreadRace (Low).
+        assert!(
+            report.diagnostics.iter().any(|d| {
+                d.verdict == ParallelVerdict::Unsafe
+                    && d.severity == Some(UnsafeSeverity::Low)
+                    && matches!(
+                        &d.kind,
+                        ParallelDiagnosticKind::ConditionalSingleThreadRace {
+                            field,
+                            single_threaded_function,
+                            ..
+                        } if field == "g_mode" && single_threaded_function == "init_mode"
+                    )
+            }),
+            "expected ConditionalSingleThreadRace (Low) on g_mode, got {:?}",
+            report.diagnostics
+        );
+        // `g_hits` race is multi_threaded vs multi_threaded -> unconditional Unclassified Unsafe.
+        assert!(
+            report.diagnostics.iter().any(|d| {
+                d.verdict == ParallelVerdict::Unsafe
+                    && d.severity.is_none()
+                    && matches!(
+                        &d.kind,
+                        ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "g_hits"
+                    )
+            }),
+            "expected unconditional UnsynchronizedRace on g_hits, got {:?}",
+            report.diagnostics
+        );
     }
 }

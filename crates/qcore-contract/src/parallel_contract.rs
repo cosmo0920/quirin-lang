@@ -189,6 +189,12 @@ pub enum ParallelClause {
     AsyncSignalUnsafe,
     /// `quant #parallel async_signal_safe;` — function is POSIX async-signal-safe.
     AsyncSignalSafe,
+    /// `quant #parallel single_threaded;` — function is contracted to run only
+    /// in a single-threaded / pre-worker environment.
+    SingleThreaded,
+    /// `quant #parallel multi_threaded;` — function is contracted to run
+    /// concurrently in a multi-threaded environment.
+    MultiThreaded,
     /// `quant #parallel join #TID;`
     Join { param: String, param_index: usize },
     /// `quant #parallel lock #LOCK;`
@@ -445,6 +451,31 @@ impl ParallelContractTable {
             f.clauses
                 .iter()
                 .any(|c| matches!(c, ParallelClause::AsyncSignalSafe))
+        })
+    }
+
+    /// Return true if `function` declares `quant #parallel single_threaded;`
+    /// (and does not also declare `multi_threaded`).
+    #[must_use]
+    pub fn is_single_threaded(&self, function: &str) -> bool {
+        self.functions.get(function).is_some_and(|f| {
+            f.clauses
+                .iter()
+                .any(|c| matches!(c, ParallelClause::SingleThreaded))
+                && !f
+                    .clauses
+                    .iter()
+                    .any(|c| matches!(c, ParallelClause::MultiThreaded))
+        })
+    }
+
+    /// Return true if `function` declares `quant #parallel multi_threaded;`.
+    #[must_use]
+    pub fn is_multi_threaded(&self, function: &str) -> bool {
+        self.functions.get(function).is_some_and(|f| {
+            f.clauses
+                .iter()
+                .any(|c| matches!(c, ParallelClause::MultiThreaded))
         })
     }
 
@@ -908,6 +939,14 @@ fn parse_parallel_clause(
 
     if rest == "async_signal_safe" {
         return Ok(ParallelClause::AsyncSignalSafe);
+    }
+
+    if rest == "single_threaded" {
+        return Ok(ParallelClause::SingleThreaded);
+    }
+
+    if rest == "multi_threaded" {
+        return Ok(ParallelClause::MultiThreaded);
     }
 
     if let Some(arg) = rest

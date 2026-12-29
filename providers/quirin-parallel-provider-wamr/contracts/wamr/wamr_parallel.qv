@@ -72,3 +72,136 @@ contract {
         async_signal_unsafe;
     };
 };
+
+// WAMR 2.4.1 one-time runtime initialization functions (`single_threaded`):
+// executed under `runtime_lock` on `runtime_ref_count == 0` before Wasm
+// worker threads are spawned.
+extern fn wasm_runtime_full_init_internal(init_args: ptr<mut, u8>) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_externref_map_init() -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_memory_init_with_allocator(malloc_func: ptr<mut, u8>, realloc_func: ptr<mut, u8>, free_func: ptr<mut, u8>) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_memory_init_with_pool(mem: ptr<mut, u8>, bytes: u32) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_runtime_memory_init(mem_alloc_type: u32, alloc_option: ptr<const, u8>) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_native_init() -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_cluster_set_max_thread_num(num: u32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+extern fn wasm_runtime_set_default_running_mode(running_mode: u32) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        single_threaded;
+    };
+};
+
+// WAMR 2.4.1 concurrent runtime functions (`multi_threaded`):
+// invoked from Wasm execution threads when multithreading is enabled.
+extern fn wasm_externref_obj2ref(module_inst: ptr<mut, u8>, extern_obj: ptr<mut, u8>, p_externref_idx: ptr<mut, u8>) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_externref_ref2obj(externref_idx: u32, p_extern_obj: ptr<mut, u8>) -> bool
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_externref_cleanup(module_inst: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_cluster_create(exec_env: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_runtime_malloc_internal(size: u32) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_runtime_free_internal(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_runtime_set_wasi_ctx(module_inst: ptr<mut, u8>, wasi_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};
+
+extern fn wasm_runtime_get_default_running_mode() -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        multi_threaded;
+    };
+};

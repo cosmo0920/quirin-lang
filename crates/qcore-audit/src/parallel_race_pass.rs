@@ -167,6 +167,14 @@ pub fn format_parallel_report(report: &ParallelAuditReport) -> String {
                     } => format!(
                         "unsynchronized concurrent access to `{field}` (conflicts with {other_function}:{other_line})"
                     ),
+                    ParallelDiagnosticKind::ConditionalSingleThreadRace {
+                        field,
+                        other_function,
+                        other_line,
+                        single_threaded_function,
+                    } => format!(
+                        "conditional single-thread race on `{field}` (conflicts with {other_function}:{other_line}; requires single-threaded execution of `{single_threaded_function}`)"
+                    ),
                     ParallelDiagnosticKind::DetachedThreadUnsynchronizedWrite {
                         field,
                         spawner,
