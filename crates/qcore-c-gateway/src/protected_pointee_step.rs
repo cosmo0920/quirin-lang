@@ -53,7 +53,8 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::lexical_nested_assignment::written_in_parentheses;
-use crate::scalar_statement_forms::{Form, Shape, declarations_named, scalar_class, shape};
+use crate::scalar_statement_forms::{Form, Shape, scalar_class, shape};
+use crate::storage_duration::{Storage, storage_of};
 use crate::typed_access_path::strip;
 use crate::typed_c_ast::{children, kind};
 
@@ -183,9 +184,12 @@ fn reach(operand: &Value, place: &Value, function: &Value, protected: &BTreeSet<
                     declaration["kind"].as_str(),
                     Some("VarDecl" | "ParmVarDecl")
                 )
-                && declaration["name"]
-                    .as_str()
-                    .is_some_and(|name| protected.contains(name) && declared_once(function, name))
+                && declaration["name"].as_str().is_some_and(|name| {
+                    protected.contains(name)
+                        && declaration["id"]
+                            .as_str()
+                            .is_some_and(|id| unambiguous_declaration(function, name, id))
+                })
         })
     };
     let Some(bare) = strip(place) else {
@@ -208,12 +212,91 @@ fn reach(operand: &Value, place: &Value, function: &Value, protected: &BTreeSet<
     }
 }
 
-/// The projection names objects by spelling, so a name two declarations of
-/// the function share is no one object.
-fn declared_once(function: &Value, name: &str) -> bool {
+struct ScopedDeclaration<'a> {
+    node: &'a Value,
+    id: &'a str,
+    scope: Vec<usize>,
+}
+
+/// Every declaration naming `name` inside `function`, with the AST path to
+/// its enclosing block scope (`FunctionDecl`, `CompoundStmt`, or `ForStmt`).
+fn scoped_declarations_named<'a>(
+    node: &'a Value,
+    name: &str,
+    path: &mut Vec<usize>,
+    current_scope: &[usize],
+    out: &mut Vec<ScopedDeclaration<'a>>,
+) {
+    if matches!(
+        kind(node),
+        "VarDecl" | "ParmVarDecl" | "FunctionDecl" | "EnumConstantDecl" | "TypedefDecl"
+    ) && node["name"].as_str() == Some(name)
+    {
+        out.push(ScopedDeclaration {
+            node,
+            id: node["id"].as_str().unwrap_or(""),
+            scope: current_scope.to_vec(),
+        });
+    }
+    for (index, child) in children(node).iter().enumerate() {
+        path.push(index);
+        if matches!(kind(child), "CompoundStmt" | "ForStmt") {
+            let next_scope = path.clone();
+            scoped_declarations_named(child, name, path, &next_scope, out);
+        } else {
+            scoped_declarations_named(child, name, path, current_scope, out);
+        }
+        path.pop();
+    }
+}
+
+/// Two block scopes are disjoint when neither encloses the other.
+fn scopes_disjoint(a: &[usize], b: &[usize]) -> bool {
+    !a.starts_with(b) && !b.starts_with(a)
+}
+
+/// Whether `decl_id` unambiguously identifies a single declaration of `name`
+/// in `function` (card FORMAL-MUTATION-MEMBER-WRITE-REDECLARED-NAME):
+/// - either `name` has exactly one declaration in `function` (a `VarDecl` or
+///   `ParmVarDecl` with `id == decl_id`), or
+/// - every declaration of `name` in `function` is an automatic `VarDecl` in
+///   pairwise disjoint block scopes (e.g. sibling blocks, never shadowing a
+///   formal parameter or an enclosing local) and one of them has
+///   `id == decl_id`.
+fn unambiguous_declaration(function: &Value, name: &str, decl_id: &str) -> bool {
+    if decl_id.is_empty() {
+        return false;
+    }
     let mut declarations = Vec::new();
-    declarations_named(function, name, &mut declarations);
-    declarations.len() == 1
+    let mut path = Vec::new();
+    // Walk `function`'s children rather than `function` itself so a function
+    // whose own name matches `name` is not counted as a local declaration.
+    for (index, child) in children(function).iter().enumerate() {
+        path.push(index);
+        if matches!(kind(child), "CompoundStmt" | "ForStmt") {
+            let next_scope = path.clone();
+            scoped_declarations_named(child, name, &mut path, &next_scope, &mut declarations);
+        } else {
+            scoped_declarations_named(child, name, &mut path, &[], &mut declarations);
+        }
+        path.pop();
+    }
+    match declarations.as_slice() {
+        [single] => matches!(kind(single.node), "VarDecl" | "ParmVarDecl") && single.id == decl_id,
+        many if many.len() > 1 => {
+            many.iter().any(|decl| decl.id == decl_id)
+                && many.iter().all(|decl| {
+                    kind(decl.node) == "VarDecl"
+                        && matches!(storage_of(decl.node, true), Some(Storage::Automatic))
+                })
+                && many.iter().enumerate().all(|(i, a)| {
+                    many[i + 1..]
+                        .iter()
+                        .all(|b| scopes_disjoint(&a.scope, &b.scope))
+                })
+        }
+        _ => false,
+    }
 }
 
 /// Whether any reference under `node` is spelled as a protected name.
@@ -285,5 +368,109 @@ mod tests {
             "elsewhere" => Reach::Elsewhere,
             other => panic!("unknown reach `{other}`"),
         }
+    }
+
+    #[test]
+    fn unambiguous_declaration_distinguishes_disjoint_siblings_from_shadowing() {
+        use serde_json::json;
+
+        let sibling_blocks = json!({
+            "kind": "FunctionDecl",
+            "name": "r",
+            "inner": [{
+                "kind": "CompoundStmt",
+                "inner": [
+                    {
+                        "kind": "CompoundStmt",
+                        "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x1", "name": "r"}]}]
+                    },
+                    {
+                        "kind": "CompoundStmt",
+                        "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x2", "name": "r"}]}]
+                    }
+                ]
+            }]
+        });
+        assert!(unambiguous_declaration(&sibling_blocks, "r", "0x1"));
+        assert!(unambiguous_declaration(&sibling_blocks, "r", "0x2"));
+        assert!(!unambiguous_declaration(&sibling_blocks, "r", "0x999"));
+        assert!(!unambiguous_declaration(&sibling_blocks, "r", ""));
+
+        let nested_blocks = json!({
+            "kind": "FunctionDecl",
+            "name": "w",
+            "inner": [{
+                "kind": "CompoundStmt",
+                "inner": [
+                    {"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x1", "name": "r"}]},
+                    {
+                        "kind": "CompoundStmt",
+                        "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x2", "name": "r"}]}]
+                    }
+                ]
+            }]
+        });
+        assert!(!unambiguous_declaration(&nested_blocks, "r", "0x1"));
+        assert!(!unambiguous_declaration(&nested_blocks, "r", "0x2"));
+
+        let formal_shadowed = json!({
+            "kind": "FunctionDecl",
+            "name": "w",
+            "inner": [
+                {"kind": "ParmVarDecl", "id": "0x1", "name": "p"},
+                {
+                    "kind": "CompoundStmt",
+                    "inner": [{
+                        "kind": "CompoundStmt",
+                        "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x2", "name": "p"}]}]
+                    }]
+                }
+            ]
+        });
+        assert!(!unambiguous_declaration(&formal_shadowed, "p", "0x1"));
+        assert!(!unambiguous_declaration(&formal_shadowed, "p", "0x2"));
+
+        let static_sibling = json!({
+            "kind": "FunctionDecl",
+            "name": "w",
+            "inner": [{
+                "kind": "CompoundStmt",
+                "inner": [
+                    {
+                        "kind": "CompoundStmt",
+                        "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x1", "name": "r", "storageClass": "static"}]}]
+                    },
+                    {
+                        "kind": "CompoundStmt",
+                        "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x2", "name": "r"}]}]
+                    }
+                ]
+            }]
+        });
+        assert!(!unambiguous_declaration(&static_sibling, "r", "0x1"));
+        assert!(!unambiguous_declaration(&static_sibling, "r", "0x2"));
+
+        let for_init_shadowed = json!({
+            "kind": "FunctionDecl",
+            "name": "w",
+            "inner": [{
+                "kind": "CompoundStmt",
+                "inner": [{
+                    "kind": "ForStmt",
+                    "inner": [
+                        {"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x1", "name": "r"}]},
+                        {},
+                        {},
+                        {},
+                        {
+                            "kind": "CompoundStmt",
+                            "inner": [{"kind": "DeclStmt", "inner": [{"kind": "VarDecl", "id": "0x2", "name": "r"}]}]
+                        }
+                    ]
+                }]
+            }]
+        });
+        assert!(!unambiguous_declaration(&for_init_shadowed, "r", "0x1"));
+        assert!(!unambiguous_declaration(&for_init_shadowed, "r", "0x2"));
     }
 }
