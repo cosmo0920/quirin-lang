@@ -908,7 +908,9 @@ impl AggregateFacts {
                 .ends_with(')')
                 .then(|| ClangPointee::Scalar(words.join(" ")));
         }
-        if text.starts_with("_Atomic(") || text.starts_with("typeof") || text.starts_with("_BitInt(")
+        if text.starts_with("_Atomic(")
+            || text.starts_with("typeof")
+            || text.starts_with("_BitInt(")
         {
             return Some(ClangPointee::Unread);
         }

@@ -101,7 +101,10 @@ pub(crate) fn classify_plain_words(words: &[&str]) -> Option<PlainKind> {
     if words.contains(&"char") {
         return Some(PlainKind::Char);
     }
-    if words.iter().any(|w| matches!(*w, "_Complex" | "_Imaginary")) {
+    if words
+        .iter()
+        .any(|w| matches!(*w, "_Complex" | "_Imaginary"))
+    {
         return Some(if words.contains(&"float") {
             PlainKind::Scalar("_Complex float")
         } else if words.contains(&"double") {
@@ -162,10 +165,12 @@ pub(crate) fn classify_plain_words(words: &[&str]) -> Option<PlainKind> {
     if longs == 1 {
         return Some(PlainKind::Scalar("long"));
     }
-    if words
-        .iter()
-        .all(|w| matches!(*w, "int" | "signed" | "unsigned" | "__signed" | "__signed__"))
-    {
+    if words.iter().all(|w| {
+        matches!(
+            *w,
+            "int" | "signed" | "unsigned" | "__signed" | "__signed__"
+        )
+    }) {
         return Some(PlainKind::Scalar("int"));
     }
     None
@@ -725,7 +730,11 @@ mod tests {
             ("S x ( int )", Parameter, vec![]),
             ("F x", Local, vec![]),
             ("G * x", Local, vec![]),
-            ("I * x", Local, vec![PointedRecord::Scalar("int".to_owned())]),
+            (
+                "I * x",
+                Local,
+                vec![PointedRecord::Scalar("int".to_owned())],
+            ),
             (
                 "enum e * x",
                 Local,

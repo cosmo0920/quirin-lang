@@ -606,7 +606,10 @@ mod tests {
         // C11 6.5p7 character-type exception.
         assert_eq!(of("char * a , int * b"), vec!["b".to_owned()]);
         assert_eq!(of("int * a , char * b"), vec!["b".to_owned()]);
-        assert_eq!(of("unsigned char * a , struct rec * b"), vec!["b".to_owned()]);
+        assert_eq!(
+            of("unsigned char * a , struct rec * b"),
+            vec!["b".to_owned()]
+        );
         assert_eq!(of("struct rec * a , signed char * b"), vec!["b".to_owned()]);
         assert_eq!(of("char * a , unsigned char * b"), vec!["b".to_owned()]);
         // void * and multi-star stay unrelated.

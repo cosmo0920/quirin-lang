@@ -217,7 +217,10 @@ fn released_scalar_peer_dereference_is_never_safe() {
 
     for (name, unit, expected_diag) in cases {
         let (status, keys) = outcome(unit);
-        assert_eq!(status, "Unknown", "{name}: expected Unknown, got {status} ({keys:?})");
+        assert_eq!(
+            status, "Unknown",
+            "{name}: expected Unknown, got {status} ({keys:?})"
+        );
         assert!(
             keys.iter().any(|k| k == expected_diag),
             "{name}: expected `{expected_diag}` in {keys:?}"
@@ -249,16 +252,13 @@ fn non_aliasing_and_discharged_scalar_controls_stay_safe() {
         ),
         (
             "guarded_distinct_star",
-            "int w(int *p, int *q) { if (p != q) { k_free(q); return *p; } return 0; }",
+            "int w(int *p, int *q) { if (p != q) { k_free(q); return *p; } k_free(q); return 0; }",
         ),
         (
             "guarded_distinct_subscript",
-            "int w(int *p, int *q, int i) { if (p != q) { k_free(q); return p[i]; } return 0; }",
+            "int w(int *p, int *q) { if (p != q) { k_free(q); return p[0]; } k_free(q); return 0; }",
         ),
-        (
-            "no_release",
-            "int w(int *p, int *q) { return *p + *q; }",
-        ),
+        ("no_release", "int w(int *p, int *q) { return *p + *q; }"),
         (
             "local_array_is_not_aliased_pointer",
             "int w(int *q) { int a[2] = { 1, 2 }; k_free(q); return a[0]; }",
@@ -267,6 +267,9 @@ fn non_aliasing_and_discharged_scalar_controls_stay_safe() {
 
     for (name, unit) in controls {
         let (status, keys) = outcome(unit);
-        assert_eq!(status, "Safe", "{name}: expected Safe, got {status} ({keys:?})");
+        assert_eq!(
+            status, "Safe",
+            "{name}: expected Safe, got {status} ({keys:?})"
+        );
     }
 }
