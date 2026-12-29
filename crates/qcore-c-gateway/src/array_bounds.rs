@@ -5016,4 +5016,49 @@ void unk_vsnprintf_truncation_bug(const char *fmt, void *args) {
             "unclamped vsnprintf return index must stay Unknown (fail-closed)"
         );
     }
+
+    #[test]
+    fn memcpy_to_local_array_preserves_address_taken_len_while_pointer_dest_stays_unknown() {
+        let src = r#"
+void ok_memcpy_local_array_after_out_len(const char *src) {
+    int len;
+    char tmp[256];
+    lookup_len(&len);
+    if (len > sizeof(tmp) - 1) {
+        return;
+    }
+    memcpy(tmp, src, len);
+    tmp[len] = '\0';
+}
+
+void unk_memcpy_pointer_dest_after_out_len(char *dst, const char *src) {
+    int len;
+    char tmp[256];
+    lookup_len(&len);
+    if (len > sizeof(tmp) - 1) {
+        return;
+    }
+    memcpy(dst, src, len);
+    tmp[len] = '\0';
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("memcpy_local.c".into(), src.into())]);
+        assert_eq!(
+            report
+                .function_verdicts
+                .get("ok_memcpy_local_array_after_out_len"),
+            Some(&RefinementVerdict::Safe),
+            "memcpy into disjoint automatic array must preserve bounded len: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(
+            report
+                .function_verdicts
+                .get("unk_memcpy_pointer_dest_after_out_len"),
+            Some(&RefinementVerdict::Unknown),
+            "memcpy into arbitrary pointer dest may alias &len and must stay Unknown: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(report.unsafe_accesses, 0);
+    }
 }

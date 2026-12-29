@@ -213,7 +213,15 @@ impl UnitFacts {
                     if let Some(expansion) = self.expansion(text, arguments, open) {
                         out.merge(expansion);
                     } else if opens_call {
-                        out.call(Some(text));
+                        if matches!(text, "memcpy" | "memmove" | "memset")
+                            && let Some(first_arg) = split_call_args(arguments).first()
+                            && first_arg.len() == 1
+                            && is_ident(&first_arg[0].text)
+                        {
+                            out.mem_write_targets.insert(first_arg[0].text.clone());
+                        } else {
+                            out.call(Some(text));
+                        }
                     }
                 }
                 _ => {}
@@ -485,6 +493,11 @@ pub(super) struct Effects {
     elements: BTreeSet<String>,
     addressed: BTreeSet<String>,
     callees: BTreeSet<String>,
+    /// Destinations of `memcpy`/`memmove`/`memset` calls whose first argument
+    /// is a single identifier; when that identifier is a declared automatic
+    /// array, the write is confined to that array object and cannot alias a
+    /// distinct automatic scalar even if the scalar's address was taken.
+    mem_write_targets: BTreeSet<String>,
     unnamed_call: bool,
     pointer_store: bool,
     asm: bool,
@@ -513,6 +526,7 @@ impl Effects {
         self.elements.extend(other.elements);
         self.addressed.extend(other.addressed);
         self.callees.extend(other.callees);
+        self.mem_write_targets.extend(other.mem_write_targets);
         self.unnamed_call |= other.unnamed_call;
         self.pointer_store |= other.pointer_store;
         self.asm |= other.asm;
@@ -531,6 +545,7 @@ impl Effects {
 
     fn changes_nothing(&self) -> bool {
         !self.calls()
+            && self.mem_write_targets.is_empty()
             && self.named.is_empty()
             && self.stored.is_empty()
             && self.elements.is_empty()
@@ -663,8 +678,16 @@ impl FlowState {
             self.drop_reached(Event::Entry);
             self.nul_terminated.clear();
         }
-        if effects.calls() {
+        let mem_write_non_array = effects
+            .mem_write_targets
+            .iter()
+            .any(|dst| !self.is_array(dst));
+        if effects.calls() || mem_write_non_array {
             self.drop_reached(Event::Call);
+        }
+        for dst in &effects.mem_write_targets {
+            self.invalidate_paths_using(dst);
+            self.nul_terminated.remove(dst);
         }
         // `x[i] = v` stores through `x` unless `x` is itself an array.
         let element_through_pointer = effects.elements.iter().any(|name| !self.is_array(name));
@@ -677,10 +700,15 @@ impl FlowState {
         if pointer_store {
             self.drop_reached(Event::PointerStore);
         }
-        if effects.elements.iter().any(|name| {
-            self.facts.addressed.contains(&format!("*{name}"))
-                || !self.facts.survives(name, Event::PointerStore)
-        }) {
+        if effects
+            .elements
+            .iter()
+            .chain(&effects.mem_write_targets)
+            .any(|name| {
+                self.facts.addressed.contains(&format!("*{name}"))
+                    || !self.facts.survives(name, Event::PointerStore)
+            })
+        {
             self.drop_through_pointers();
         }
         for root in &effects.stored {
@@ -698,12 +726,14 @@ impl FlowState {
             self.drop_through_pointers();
         }
         let writes_bytes = pointer_store
+            || mem_write_non_array
             || effects.unnamed_call
             || effects
                 .callees
                 .iter()
                 .any(|callee| !reads_bytes(callee, contracts));
         if pointer_store
+            || !effects.mem_write_targets.is_empty()
             || effects.unnamed_call
             || effects.callees.iter().any(|callee| {
                 contracts.ret_strlen_param_of(callee).is_none()
