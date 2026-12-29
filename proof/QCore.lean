@@ -994,6 +994,7 @@ import QCore.Vectors.UntrackedNullTestVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup
+import QCore.VerificationCore
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin
 import QCore.ViewRefinement
