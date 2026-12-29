@@ -1342,6 +1342,137 @@ theorem the_rule_before_void_release_missed_a_released_void_pointer :
           (fun _ => .own) s r = false := by
   decide
 
+/-! ### A release inside a same-TU callee
+
+Card **MAY-ALIAS-RELEASED-IN-CALLEE**. With `static void d(struct h *p) { k_free(p->m); }`
+in the unit, `int w(struct h *h, struct s *q) { d(h); return q->n; }` answered
+`Safe` because `d`'s summary stated nothing of the record type of `p->m`.
+A callee summary carries the record types its body releases through its formals
+(including transitively across same-TU helpers), and a call of it in a caller is
+treated as a release of a place (`Scope.place`) of each such record type. Rust
+`legacy_source_record_reads::callee_released_records` and `Walk::releases`. -/
+
+/-- Effective pointee classes under card **MAY-ALIAS-RELEASED-IN-CALLEE**: a
+    call to a same-TU callee whose summary releases `releasedRecords` through
+    its formals (or transitively through helpers) attaches those pointee classes
+    to the callee's released place `calleePlace`. -/
+def calleeSummaryClasses (c : Classes) (calleePlace : Name)
+    (releasedRecords : List Pointed) : Classes where
+  pointed n :=
+    if n == calleePlace then
+      releasedRecords ++ c.pointed n
+    else
+      c.pointed n
+
+/-- Scope map treating `calleePlace` as a released place (`Scope.place`). -/
+def calleeSummaryScope (scope : Name → Scope) (calleePlace : Name) : Name → Scope :=
+  fun n => if n == calleePlace then .place else scope n
+
+/-- Transitive record-type union of a callee's direct non-formal releases and
+    those of a same-TU helper it calls. -/
+def calleeTransitiveRecords (direct helper : List Pointed) : List Pointed :=
+  direct ++ helper
+
+/-- Every record type carried by a callee summary belongs to the callee place's
+    pointee classes. -/
+theorem a_callee_released_member_is_in_place_classes {c : Classes}
+    {calleePlace : Name} {releasedRecords : List Pointed} {p : Pointed}
+    (hp : p ∈ releasedRecords) :
+    p ∈ (calleeSummaryClasses c calleePlace releasedRecords).pointed calleePlace := by
+  simp [calleeSummaryClasses, List.mem_append, hp]
+
+/-- **Fail-closed**: `d(h); return q->n;` where `d` releases a member `p->m`
+    whose record `t` matches `q`'s read, and `q` has no fresh provenance. -/
+theorem a_callee_released_member_refuses_matching_read {c : Classes}
+    {scope : Name → Scope} {s : State} {r : SourceRead}
+    {calleePlace y : Name} {releasedRecords : List Pointed} {p : Pointed} {t : Tag}
+    (hname : r.name = some y) (hne : calleePlace ≠ y)
+    (hreleased : calleePlace ∈ s.released) (hmem : p ∈ releasedRecords)
+    (hp : p.mayBe t) (hr : r.pointee.mayBe t)
+    (hcomparable : r.comparable = false) (hprov : dischargedByProvenance s y = false) :
+    refusesSource (calleeSummaryClasses c calleePlace releasedRecords)
+      (calleeSummaryScope scope calleePlace) s r = true :=
+  a_read_after_a_release_of_a_place_is_refused hname hne
+    (by simp [calleeSummaryScope]) hreleased
+    (a_callee_released_member_is_in_place_classes hmem) hp hr hcomparable hprov
+
+/-- **Transitive soundness**: if helper `d1` releases record `t` and `d2` calls
+    `d1`, calling `d2` refuses a matching record read of `q`. -/
+theorem a_callee_released_member_transitively_refuses {c : Classes}
+    {scope : Name → Scope} {s : State} {r : SourceRead}
+    {calleePlace y : Name} {direct helper : List Pointed} {p : Pointed} {t : Tag}
+    (hname : r.name = some y) (hne : calleePlace ≠ y)
+    (hreleased : calleePlace ∈ s.released) (hmem : p ∈ helper)
+    (hp : p.mayBe t) (hr : r.pointee.mayBe t)
+    (hcomparable : r.comparable = false) (hprov : dischargedByProvenance s y = false) :
+    refusesSource (calleeSummaryClasses c calleePlace (calleeTransitiveRecords direct helper))
+      (calleeSummaryScope scope calleePlace) s r = true :=
+  a_callee_released_member_refuses_matching_read hname hne hreleased
+    (by simp [calleeTransitiveRecords, List.mem_append, hmem]) hp hr hcomparable hprov
+
+/-- A callee releasing only record `t1` does not refuse a read of an unrelated
+    record `t2 ≠ t1`. -/
+theorem a_callee_released_member_does_not_refuse_unrelated_record {c : Classes}
+    {scope : Name → Scope} {s : State} {r : SourceRead}
+    {calleePlace : Name} {t1 t2 : Tag}
+    (hnone : c.pointed calleePlace = []) (hrel : s.released = [calleePlace])
+    (hpointee : r.pointee = .record t2) (hne : t2 ≠ t1) :
+    refusesSource (calleeSummaryClasses c calleePlace [.record t1])
+      (calleeSummaryScope scope calleePlace) s r = false := by
+  have hneq : (t2 == t1) = false := beq_false_of_ne hne
+  simp [refusesSource, sourcePeer, hrel, calleeSummaryClasses, hnone, hpointee, related, hneq]
+
+/-- Fresh local provenance on the read target `y` still discharges a callee's
+    released place. -/
+theorem provenance_discharges_a_callee_released_member {c : Classes}
+    {scope : Name → Scope} {s : State} {r : SourceRead}
+    {calleePlace y : Name} {releasedRecords : List Pointed}
+    (hname : r.name = some y) (hprov : dischargedByProvenance s y = true) :
+    refusesSource (calleeSummaryClasses c calleePlace releasedRecords)
+      (calleeSummaryScope scope calleePlace) s r = false :=
+  provenance_discharges_a_released_place hname hprov
+
+/-- **Monotonicity (fail-closed)**: adding callee-released record types only
+    adds refusals and never flips a previously refused read to `false`. -/
+theorem callee_released_member_only_adds_refusals {c : Classes}
+    {scope : Name → Scope} {s : State} {r : SourceRead}
+    {calleePlace : Name} {releasedRecords : List Pointed}
+    (h : refusesSource c scope s r = true) :
+    refusesSource (calleeSummaryClasses c calleePlace releasedRecords)
+      (calleeSummaryScope scope calleePlace) s r = true := by
+  simp only [refusesSource, Bool.and_eq_true, List.any_eq_true] at h ⊢
+  refine ⟨h.1, ?_⟩
+  obtain ⟨x, hx, hpeer⟩ := h.2
+  refine ⟨x, hx, ?_⟩
+  simp only [sourcePeer, Bool.and_eq_true, List.any_eq_true] at hpeer ⊢
+  refine ⟨⟨?_, ?_⟩, hpeer.2⟩
+  · dsimp only [calleeSummaryScope]
+    split
+    · exact a_released_place_obliges r.through
+    · exact hpeer.1.1
+  · obtain ⟨p, hp, hrel⟩ := hpeer.1.2
+    refine ⟨p, ?_, hrel⟩
+    dsimp only [calleeSummaryClasses]
+    split
+    · exact List.mem_append_right _ hp
+    · exact hp
+
+/-- Witness: `d(h); return q->n;` where `d` releases `p->m` (record 2) and `h`
+    has record 1 (`d`'s summary previously recorded nothing of record 2 for
+    callee place 9, so reading `q` of record 2 answered `false`, and now
+    answers `true` while an unrelated record 3 stays `false`). -/
+theorem the_rule_before_callee_release_missed_member_release :
+    let c : Classes := { pointed := fun n => if n = 9 then [] else if n = 1 then [.record 2] else [.record 3] }
+    let s : State := recordRelease State.initial 9
+    let rq : SourceRead := ⟨.own, .record 2, some 1, false⟩
+    let rr : SourceRead := ⟨.own, .record 3, some 2, false⟩
+    refusesSource c (fun _ => .own) s rq = false
+      ∧ refusesSource (calleeSummaryClasses c 9 [.record 2])
+          (calleeSummaryScope (fun _ => .own) 9) s rq = true
+      ∧ refusesSource (calleeSummaryClasses c 9 [.record 2])
+          (calleeSummaryScope (fun _ => .own) 9) s rr = false := by
+  decide
+
 /-! ### A block that ends in `return`
 
 Two statements on one line are told apart by the source. A release in a block

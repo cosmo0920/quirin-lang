@@ -44,7 +44,9 @@ use crate::aggregate_value::{AggregateFacts, ClangPointee};
 use crate::may_alias::{NameScope, ReadThrough, ReleasedThrough, source_release_obliges};
 use crate::typed_access_path::{StatementIndex, a_certificate_is_analysed, definition_ast, offset};
 use crate::typed_c_ast::{children, kind};
-use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract, ResourceParameterMode};
+use qcore_schemas::contract::{
+    ResourceContracts, ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
+};
 
 /// The released place of a call whose argument this reader does not find.
 const UNREAD_PLACE: &str = "an unread argument";
@@ -721,8 +723,15 @@ impl Walk<'_> {
     }
 
     /// The places this body releases, at the nodes that release them: every
-    /// argument at a released position of its callee that is no plain name.
-    fn releases(&mut self, cfg: &mut LegacyCfg, contracts: &ResourceContracts) {
+    /// argument at a released position of its callee that is no plain name,
+    /// and (card MAY-ALIAS-RELEASED-IN-CALLEE) every record type a same-TU
+    /// callee releases through its formals (transitively).
+    fn releases(
+        &mut self,
+        cfg: &mut LegacyCfg,
+        contracts: &ResourceContracts,
+        callee_cache: &mut BTreeMap<String, Vec<ClangPointee>>,
+    ) {
         let mut at: BTreeMap<LegacyNodeId, BTreeSet<String>> = BTreeMap::new();
         for call in &mut self.calls {
             let positions = releases_at(contracts, &call.callee);
@@ -760,6 +769,11 @@ impl Walk<'_> {
                 } else {
                     own
                 };
+            let released_at = match (own.is_empty(), nodes.is_empty()) {
+                (false, _) => own.clone(),
+                (true, false) => nodes.clone(),
+                (true, true) => (0..cfg.nodes.len()).collect(),
+            };
             for position in positions {
                 let (text, records) = match call.arguments.get(position) {
                     Some(argument) if argument.named => continue,
@@ -776,13 +790,25 @@ impl Walk<'_> {
                     }
                 }
                 call.places.insert(text.clone());
-                let released_at = match (own.is_empty(), nodes.is_empty()) {
-                    (false, _) => own.clone(),
-                    (true, false) => nodes.clone(),
-                    (true, true) => (0..cfg.nodes.len()).collect(),
-                };
-                for id in released_at {
+                for &id in &released_at {
                     at.entry(id).or_default().insert(text.clone());
+                }
+            }
+            // Card MAY-ALIAS-RELEASED-IN-CALLEE: a call to a same-TU callee
+            // whose body (transitively) releases objects through its formals is
+            // treated as a release of a place of each such record type.
+            let callee_records = callee_released_records(&call.callee, contracts, callee_cache);
+            if !callee_records.is_empty() {
+                let place = format!("{}()", call.callee);
+                let known = self.places.entry(place.clone()).or_default();
+                for record in callee_records {
+                    if !known.contains(&record) {
+                        known.push(record);
+                    }
+                }
+                call.places.insert(place.clone());
+                for &id in &released_at {
+                    at.entry(id).or_default().insert(place.clone());
                 }
             }
         }
@@ -1011,14 +1037,274 @@ fn is_released(mode: Option<&ResourceParameterMode>) -> bool {
 
 /// The positions some declaration of `callee` in force releases.
 fn releases_at(contracts: &ResourceContracts, callee: &str) -> BTreeSet<usize> {
-    let stated: Vec<&ResourceFunctionContract> =
+    let mut stated: Vec<&ResourceFunctionContract> =
         super::declared_member_fill::stated(contracts, callee);
+    if let Some(summary) = contracts.member_effect(callee) {
+        stated.push(&summary.contract);
+    }
     stated
         .iter()
         .flat_map(|contract| {
             (0..contract.parameters.len()).filter(|&at| is_released(contract.parameters.get(at)))
         })
         .collect()
+}
+
+/// Card **MAY-ALIAS-RELEASED-IN-CALLEE**: the record types (or `Unread` for
+/// `void *` / unreadable bodies) that `callee` releases through its formals or
+/// non-fresh places, transitively across same-TU helpers.
+fn callee_released_records(
+    callee: &str,
+    contracts: &ResourceContracts,
+    memo: &mut BTreeMap<String, Vec<ClangPointee>>,
+) -> Vec<ClangPointee> {
+    if callee.is_empty() {
+        return Vec::new();
+    }
+    if let Some(cached) = memo.get(callee) {
+        return cached.clone();
+    }
+    let mut seen = BTreeSet::new();
+    let mut work = vec![callee.to_owned()];
+    let mut records = Vec::new();
+    while let Some(current) = work.pop() {
+        if !seen.insert(current.clone()) {
+            continue;
+        }
+        let (direct, sub_callees) = direct_callee_releases(&current, contracts);
+        for record in direct {
+            if !records.contains(&record) {
+                records.push(record);
+            }
+        }
+        for sub in sub_callees {
+            if !seen.contains(&sub) {
+                work.push(sub);
+            }
+        }
+    }
+    memo.insert(callee.to_owned(), records.clone());
+    records
+}
+
+/// Whether `expr` (past casts/parens) is a direct call to a contract returning
+/// a freshly owned pointer.
+fn is_fresh_owned_call(expr: &Value, contracts: &ResourceContracts) -> bool {
+    let node = past_casts(expr);
+    if kind(node) != "CallExpr" {
+        return false;
+    }
+    let Some(callee) = children(node)
+        .first()
+        .map(past_casts)
+        .and_then(|c| c["referencedDecl"]["name"].as_str())
+    else {
+        return false;
+    };
+    contracts
+        .contract(callee)
+        .is_some_and(|c| matches!(c.result, ResourceReturnMode::Owned { .. }))
+}
+
+/// Collect local `VarDecl` IDs initialized by a fresh `Owned` call and any
+/// variable IDs that are mutated (reassigned, address-taken, or incremented).
+fn collect_fresh_locals(
+    node: &Value,
+    contracts: &ResourceContracts,
+    candidates: &mut BTreeSet<String>,
+    mutated: &mut BTreeSet<String>,
+) {
+    match kind(node) {
+        "VarDecl" => {
+            let storage = node["storageClass"].as_str();
+            if !matches!(storage, Some("static" | "extern"))
+                && let Some(id) = node["id"].as_str()
+                && let Some(init) = children(node).last()
+                && is_fresh_owned_call(init, contracts)
+            {
+                candidates.insert(id.to_owned());
+            }
+        }
+        "BinaryOperator"
+            if matches!(
+                node["opcode"].as_str(),
+                Some("=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=")
+            ) =>
+        {
+            if let Some(lhs) = children(node).first().map(past_casts)
+                && kind(lhs) == "DeclRefExpr"
+                && let Some(id) = lhs["referencedDecl"]["id"].as_str()
+            {
+                mutated.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("&" | "++" | "--")) => {
+            if let Some(op) = children(node).first().map(past_casts)
+                && kind(op) == "DeclRefExpr"
+                && let Some(id) = op["referencedDecl"]["id"].as_str()
+            {
+                mutated.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in children(node) {
+        collect_fresh_locals(child, contracts, candidates, mutated);
+    }
+}
+
+/// Direct non-formal (or cross-typed formal) releases inside `callee`'s body,
+/// plus the names of functions `callee` directly calls.
+fn direct_callee_releases(
+    callee: &str,
+    contracts: &ResourceContracts,
+) -> (Vec<ClangPointee>, Vec<String>) {
+    let Some(index) = StatementIndex::read(callee) else {
+        // Fail closed when `callee` is known to carry a member-effect summary
+        // in this unit but its AST could not be read.
+        if contracts.member_effect(callee).is_some() {
+            return (vec![ClangPointee::Unread], Vec::new());
+        }
+        return (Vec::new(), Vec::new());
+    };
+    let mut formals: BTreeMap<String, (usize, Option<ClangPointee>, bool)> = BTreeMap::new();
+    let mut param_pos = 0usize;
+    for child in children(&index.function) {
+        if kind(child) == "ParmVarDecl" {
+            if let Some(id) = child["id"].as_str() {
+                formals.insert(
+                    id.to_owned(),
+                    (
+                        param_pos,
+                        index.aggregates.pointed_record(&child["type"]),
+                        index.aggregates.is_void_pointer(&child["type"]),
+                    ),
+                );
+            }
+            param_pos += 1;
+        }
+    }
+    let mut candidates = BTreeSet::new();
+    let mut mutated = BTreeSet::new();
+    for child in children(&index.function) {
+        if kind(child) == "CompoundStmt" {
+            collect_fresh_locals(child, contracts, &mut candidates, &mut mutated);
+        }
+    }
+    let fresh_locals: BTreeSet<String> = candidates.difference(&mutated).cloned().collect();
+    let own_released = releases_at(contracts, callee);
+
+    let mut direct_records = Vec::new();
+    let mut direct_callees = Vec::new();
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk_calls(
+        node: &Value,
+        callee: &str,
+        index: &StatementIndex,
+        contracts: &ResourceContracts,
+        formals: &BTreeMap<String, (usize, Option<ClangPointee>, bool)>,
+        fresh_locals: &BTreeSet<String>,
+        own_released: &BTreeSet<usize>,
+        direct_records: &mut Vec<ClangPointee>,
+        direct_callees: &mut Vec<String>,
+    ) {
+        if kind(node) == "CallExpr" {
+            let inner = children(node);
+            let sub_callee = inner
+                .first()
+                .map(past_casts)
+                .and_then(|c| c["referencedDecl"]["name"].as_str())
+                .unwrap_or_default();
+            if !sub_callee.is_empty()
+                && sub_callee != callee
+                && !direct_callees.iter().any(|c| c == sub_callee)
+            {
+                direct_callees.push(sub_callee.to_owned());
+            }
+            for position in releases_at(contracts, sub_callee) {
+                let Some(argument) = inner.get(1 + position) else {
+                    continue;
+                };
+                let mut records = Vec::new();
+                let mut void_pointer = false;
+                let mut cur = argument;
+                loop {
+                    if let Some(record) = index.aggregates.pointed_record(&cur["type"]) {
+                        if !records.contains(&record) {
+                            records.push(record);
+                        }
+                    } else if index.aggregates.is_void_pointer(&cur["type"]) {
+                        void_pointer = true;
+                    }
+                    cur = match kind(cur) {
+                        "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
+                            match children(cur).last() {
+                                Some(next) => next,
+                                None => break,
+                            }
+                        }
+                        _ => break,
+                    };
+                }
+                let leaf_id = (kind(cur) == "DeclRefExpr")
+                    .then(|| cur["referencedDecl"]["id"].as_str())
+                    .flatten();
+                if let Some(id) = leaf_id {
+                    if let Some((formal_pos, formal_record, _formal_is_void)) = formals.get(id) {
+                        if own_released.contains(formal_pos) {
+                            if let Some(own_rec) = formal_record {
+                                records.retain(|r| r != own_rec);
+                            }
+                        } else if records.is_empty() && void_pointer && !is_zero(argument) {
+                            records.push(ClangPointee::Unread);
+                        }
+                    } else if fresh_locals.contains(id) {
+                        records.clear();
+                    } else if records.is_empty() && void_pointer && !is_zero(argument) {
+                        records.push(ClangPointee::Unread);
+                    }
+                } else if records.is_empty() && void_pointer && !is_zero(argument) {
+                    records.push(ClangPointee::Unread);
+                }
+                for record in records {
+                    if !direct_records.contains(&record) {
+                        direct_records.push(record);
+                    }
+                }
+            }
+        }
+        for child in children(node) {
+            walk_calls(
+                child,
+                callee,
+                index,
+                contracts,
+                formals,
+                fresh_locals,
+                own_released,
+                direct_records,
+                direct_callees,
+            );
+        }
+    }
+
+    for child in children(&index.function) {
+        if kind(child) == "CompoundStmt" {
+            walk_calls(
+                child,
+                callee,
+                &index,
+                contracts,
+                &formals,
+                &fresh_locals,
+                &own_released,
+                &mut direct_records,
+                &mut direct_callees,
+            );
+        }
+    }
+    (direct_records, direct_callees)
 }
 
 /// Whether the call at a node releases a pointer that is no plain name.
@@ -1041,17 +1327,34 @@ fn releases_a_place(instruction: &LegacyInstruction) -> bool {
         })
 }
 
-/// Whether `body` calls a function that releases an argument.
-fn calls_a_release(contracts: &ResourceContracts, body: Option<&[Token]>) -> bool {
-    body.is_none_or(|body| {
-        let callees = body
-            .windows(2)
-            .filter(|pair| pair[1].text == "(")
-            .map(|pair| pair[0].text.as_str())
-            .collect::<BTreeSet<_>>();
-        callees
-            .into_iter()
-            .any(|callee| !releases_at(contracts, callee).is_empty())
+/// Whether `body` or `cfg` calls a function that releases an argument or
+/// (card MAY-ALIAS-RELEASED-IN-CALLEE) releases objects through its formals.
+fn calls_a_release(
+    cfg: &LegacyCfg,
+    contracts: &ResourceContracts,
+    body: Option<&[Token]>,
+    callee_cache: &mut BTreeMap<String, Vec<ClangPointee>>,
+) -> bool {
+    let mut callees: BTreeSet<&str> = cfg
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.instruction {
+            LegacyInstruction::ContractCall { function, .. } => Some(function.as_str()),
+            _ => None,
+        })
+        .collect();
+    if let Some(body) = body {
+        callees.extend(
+            body.windows(2)
+                .filter(|pair| pair[1].text == "(")
+                .map(|pair| pair[0].text.as_str()),
+        );
+    } else if callees.is_empty() {
+        return true;
+    }
+    callees.into_iter().any(|callee| {
+        !releases_at(contracts, callee).is_empty()
+            || !callee_released_records(callee, contracts, callee_cache).is_empty()
     })
 }
 
@@ -1068,7 +1371,11 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
         .nodes
         .iter()
         .any(|node| releases_a_place(&node.instruction));
-    if released.is_empty() && !placed_too && !calls_a_release(contracts, body) {
+    let mut callee_cache = BTreeMap::new();
+    if released.is_empty()
+        && !placed_too
+        && !calls_a_release(cfg, contracts, body, &mut callee_cache)
+    {
         return;
     }
     let Some(index) = StatementIndex::read(&cfg.function) else {
@@ -1117,7 +1424,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
             walk.statement(child);
         }
     }
-    walk.releases(cfg, contracts);
+    walk.releases(cfg, contracts, &mut callee_cache);
     released.extend(walk.places.keys().cloned());
     let mut found: BTreeMap<LegacyNodeId, Vec<SourceRead>> = BTreeMap::new();
     for read in &walk.reads {

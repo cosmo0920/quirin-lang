@@ -55,6 +55,13 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.void_release_only_adds_refusals
 #print axioms QCore.MayAlias.provenance_of_read_still_discharges_a_void_release
 #print axioms QCore.MayAlias.the_rule_before_void_release_missed_a_released_void_pointer
+#print axioms QCore.MayAlias.a_callee_released_member_is_in_place_classes
+#print axioms QCore.MayAlias.a_callee_released_member_refuses_matching_read
+#print axioms QCore.MayAlias.a_callee_released_member_transitively_refuses
+#print axioms QCore.MayAlias.a_callee_released_member_does_not_refuse_unrelated_record
+#print axioms QCore.MayAlias.provenance_discharges_a_callee_released_member
+#print axioms QCore.MayAlias.callee_released_member_only_adds_refusals
+#print axioms QCore.MayAlias.the_rule_before_callee_release_missed_member_release
 #print axioms QCore.MayAlias.a_jump_free_run_does_not_jump
 #print axioms QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return
 #print axioms QCore.MayAlias.a_jump_leaves_the_block_without_returning
