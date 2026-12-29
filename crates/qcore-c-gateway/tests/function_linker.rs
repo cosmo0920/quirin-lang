@@ -1293,7 +1293,7 @@ int ok_fn(int x) {
         .unwrap();
     manifest.unit_identity.dialect = "UnknownDialect".to_owned();
     fragment.unit_identity.dialect = "UnknownDialect".to_owned();
-    let new_frag_id = store.write_function(&fragment).unwrap();
+    let (new_frag_id, _) = store.write_function(&fragment).unwrap();
     manifest.functions[0].fragment_id = new_frag_id;
 
     let report = link_audit(

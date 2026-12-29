@@ -187,7 +187,7 @@ int subject(void) {
         &bounds,
     )
     .expect("windows null analysis succeeds");
-    assert_eq!(win_report.functions[0].verdict, BoundsVerdict::Safe);
+    assert_eq!(win_report.functions[0].verdict, "Safe");
 
     let linux_report = analyze_null_c11(
         &unit_for_target(c_src, LINUX),
@@ -196,7 +196,7 @@ int subject(void) {
         &bounds,
     )
     .expect("linux null analysis succeeds");
-    assert_eq!(linux_report.functions[0].verdict, BoundsVerdict::Unknown);
+    assert_eq!(linux_report.functions[0].verdict, "Unknown");
 }
 
 #[test]
