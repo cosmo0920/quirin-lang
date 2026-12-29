@@ -2255,8 +2255,8 @@ void subject(void) { struct op *o = op_new(); op_destroy(o); }\n";
         "{subject_row}"
     );
     assert_eq!(
-        subject_row["functions"][0]["contract_dependencies"]["state_reads"],
-        json!([{"declaration": "op_new", "member": "op.op_cb"}]),
+        subject_row["functions"][0]["contract_dependencies"]["stated_members"],
+        json!(["op.op_cb"]),
         "{subject_row}"
     );
 
