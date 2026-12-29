@@ -575,7 +575,13 @@ fn reinitialisation_verdict_refuses_an_earlier_init_and_never_weakens() {
         other => panic!("{other:?}"),
     }
     let refused = SyncVerdict::Refused(KeptRefusal::StaticInitializer);
-    assert_eq!(refused.join(reinitialisation_verdict(None)), refused);
+    assert_eq!(
+        refused.clone().join(reinitialisation_verdict(None)),
+        refused
+    );
     let unresolved = SyncVerdict::unresolved("other");
-    assert_eq!(unresolved.join(reinitialisation_verdict(None)), unresolved);
+    assert_eq!(
+        unresolved.clone().join(reinitialisation_verdict(None)),
+        unresolved
+    );
 }
