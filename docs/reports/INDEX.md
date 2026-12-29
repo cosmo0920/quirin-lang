@@ -1479,6 +1479,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [mutex-source-trace-nested-forms](mutex-source-trace-nested-forms/README.md) | MUTEX-SOURCE-TRACE-NESTED-FORMS: ranked nested sections, and what a declaring child may assert |
 
+| [mutex-source-trace-remaining-forms](mutex-source-trace-remaining-forms/README.md) | MUTEX-SOURCE-TRACE-REMAINING-FORMS: waits, growth and nested workers |
+
 | [mutex-source-trace-wider-fragment](mutex-source-trace-wider-fragment/README.md) | MUTEX-SOURCE-TRACE-WIDER-FRAGMENT: payloads, mutexes and facts |
 
 ## N

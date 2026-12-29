@@ -1,0 +1,22 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MUTEX-SOURCE-TRACE-REMAINING-FORMS",
+ "base": "7745d77e0",
+ "measured_tip": "7745d77e0",
+ "increment_paragraph": "**MUTEX-SOURCE-TRACE-REMAINING-FORMS** (2026-12-29; base `7745d77e0`, row R03; [report](../../reports/mutex-source-trace-remaining-forms/README.md)). The mutex route accepted a program that broke its crossing rule: a plain child block inside `thread scope c share p under m` was lowered without the declaration, so it reached any payload under that payload's own mutex. A child now inherits its creator's declaration (`Q600`); the accesses were correctly locked, and no tracked source relied on it. The source-to-trace theorem `QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted` now covers announced acquisitions, protection growth and workers created by workers, and `a_declared_crossing_bounds_its_subtree` proves the crossing rule for every task below a declaring one. The checker model kept no fact intervals and was stricter than the Rust checker on two forms; it is corrected. The route agrees with the Lean lowering on 2,313 vectors. These are theorems about Lean definitions and a measured comparison, not a refinement of the Rust code or the emitted C.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-SOURCE-TRACE-REMAINING-FORMS",
+   "operation": "amend",
+   "source": "docs/reports/mutex-source-trace-remaining-forms/README.md",
+   "text": "AMENDED by card MUTEX-SOURCE-TRACE-REMAINING-FORMS: wait, grow and nested workers are covered. lowered_trace_runs_exactly_when_accepted is kept over the wider fragment (runProgram: step, stepRanked, stepGrowProtection), the vectors grow to 2,313 and the mutations are caught. The model now keeps the interval of each fact, so a write, a growth and a close end the overlapping facts only, as the checker does. WHAT REMAINS: guard-local children (thread scope c under g) against stepGuardLocalJoin, which needs its ledger threaded through runProgram, with the plain child inside a section, always refused, beside them; protected TYPE; and two forms without Lean syntax, a scope-level name bound twice and a statement that names an enclosing section's guard. DISCHARGE: the same theorem over a fragment with guard-local children, with vectors and a mutation caught."
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-MULTI",
+   "operation": "amend",
+   "source": "docs/reports/mutex-source-trace-remaining-forms/README.md",
+   "text": "AMENDED by card MUTEX-SOURCE-TRACE-REMAINING-FORMS: what an inner child without a clause inherits is decided and proved. It is held to the declared payload of the child around it, at any depth (QCore.SourceMutexTrace.a_declared_crossing_bounds_its_subtree); before, it was held to nothing. Still open: a second declared crossing in one child, and a declaring child below a declaring child, which stays refused."
+  }
+ ]
+}

@@ -76,7 +76,6 @@ MUTATIONS = [
     ("model_destroys_a_waited_mutex", "model", MODEL,
      "      r.holder == none && r.waiters.isEmpty && r.creator == task) &&",
      "      r.holder == none && r.creator == task) &&"),
-
     ("route_lifts_the_declared_crossing_in_a_child", "rust", FRONTEND,
      "shared: declared_share.or(frame.shared),", "shared: declared_share,"),
     ("route_nests_a_declared_crossing", "rust", FRONTEND,
@@ -153,6 +152,9 @@ MUTATIONS = [
      "| .write => { g with written := f :: g.written, facts := untouched [f] g.facts }",
      "| .write => { g with written := f :: g.written, facts := [] }"),
 ]
+# A model mutant leaves its own build of `QCore.MutexInvariant` behind, over which no
+# Lean mutant compiles, so the model side runs last; its baseline then rebuilds it.
+MUTATIONS.sort(key=lambda mutation: ("rust", "lean", "model").index(mutation[1]))
 
 
 def main():
