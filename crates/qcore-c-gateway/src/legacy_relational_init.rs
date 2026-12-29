@@ -109,6 +109,7 @@ pub(super) fn split_tested_declarators(
                 text: ";".to_owned(),
                 line: tokens[name].line,
                 separated_sign: false,
+                offset: None,
             });
             window.extend_from_slice(&tokens[name..=if_close]);
             rewrites(&window).then_some(())
@@ -123,6 +124,7 @@ pub(super) fn split_tested_declarators(
             text: ";".to_owned(),
             line: tokens[name].line,
             separated_sign: false,
+            offset: None,
         });
         copied = name;
         start = name + 1;
@@ -142,6 +144,7 @@ mod tests {
                 text: word.to_owned(),
                 line: 1,
                 separated_sign: false,
+                offset: None,
             })
             .collect()
     }

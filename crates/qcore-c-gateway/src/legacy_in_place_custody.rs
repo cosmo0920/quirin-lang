@@ -1154,6 +1154,7 @@ pub(crate) fn verify_mentions(cfg: &mut LegacyCfg, mentions: &BodyMentions) {
         },
         successors: vec![cfg.entry],
         line,
+        source_offset: None,
         is_exit: false,
         loop_exit_edge: None,
     });
@@ -1214,6 +1215,7 @@ mod mention_tests {
                     text: text.to_owned(),
                     line,
                     separated_sign: false,
+                    offset: None,
                 };
                 if text == ";" {
                     line += 1;

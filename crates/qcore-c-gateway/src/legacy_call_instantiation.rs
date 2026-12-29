@@ -464,22 +464,26 @@ impl Parser<'_> {
                 text: name.clone(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
             tokens.push(Token {
                 text: "=".to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
         }
         tokens.push(Token {
             text: callee.clone(),
             line,
             separated_sign: false,
+            offset: None,
         });
         tokens.push(Token {
             text: "(".to_owned(),
             line,
             separated_sign: false,
+            offset: None,
         });
         for (formal, actual) in actuals.iter().enumerate() {
             if formal > 0 {
@@ -487,6 +491,7 @@ impl Parser<'_> {
                     text: ",".to_owned(),
                     line,
                     separated_sign: false,
+                    offset: None,
                 });
             }
             let pointer = crate::typed_access_path::is_pointer(actual);
@@ -499,6 +504,7 @@ impl Parser<'_> {
                     text: "0".to_owned(),
                     line,
                     separated_sign: false,
+                    offset: None,
                 });
             } else if holds_effect(actual) {
                 return Err(format!(
@@ -512,6 +518,7 @@ impl Parser<'_> {
                     text,
                     line,
                     separated_sign: false,
+                    offset: None,
                 }));
             }
         }
@@ -519,6 +526,7 @@ impl Parser<'_> {
             text: ")".to_owned(),
             line,
             separated_sign: false,
+            offset: None,
         });
         if !matches!(elaborated.result, Operand::Void | Operand::Value { .. }) {
             return Ok(None);
@@ -649,6 +657,7 @@ impl Parser<'_> {
                         text: name.clone(),
                         line: at,
                         separated_sign: false,
+                        offset: None,
                     });
                     changed = true;
                 }
@@ -657,6 +666,7 @@ impl Parser<'_> {
                         text: "0".to_owned(),
                         line: at,
                         separated_sign: false,
+                        offset: None,
                     });
                     changed = true;
                 }
@@ -940,6 +950,7 @@ mod ampersand_run_parity_tests {
                 text: text.to_owned(),
                 line: 1,
                 separated_sign: false,
+                offset: None,
             })
             .collect()
     }

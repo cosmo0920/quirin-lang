@@ -277,6 +277,7 @@ fn synthetic(text: &str, line: usize) -> Token {
         text: text.to_owned(),
         line,
         separated_sign: false,
+        offset: None,
     }
 }
 

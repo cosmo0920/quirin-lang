@@ -117,7 +117,7 @@ pub(super) fn split_tail(function: &str, statements: &mut Vec<Statement>) {
     let [.., before, last] = statements.as_mut_slice() else {
         return;
     };
-    let Statement::Return { .. } = last else {
+    let Statement::Return { .. } = last.unlocated() else {
         return;
     };
     let Statement::If {
@@ -126,7 +126,7 @@ pub(super) fn split_tail(function: &str, statements: &mut Vec<Statement>) {
         then_body,
         else_body,
         ..
-    } = before
+    } = before.unlocated_mut()
     else {
         return;
     };

@@ -314,6 +314,7 @@ impl Parser<'_> {
                     text: "=".to_owned(),
                     line,
                     separated_sign: false,
+                    offset: None,
                 });
             }
             statement.extend_from_slice(&condition[test.callee..=test.close]);

@@ -156,7 +156,7 @@ pub(super) fn settle(
     }
     let guarded = statements
         .iter()
-        .filter_map(|statement| match statement {
+        .filter_map(|statement| match statement.unlocated() {
             Statement::If {
                 correlation: Some(span),
                 ..

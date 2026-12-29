@@ -412,6 +412,7 @@ impl Parser<'_> {
                     text: "0".to_owned(),
                     line: tokens[start].line,
                     separated_sign: false,
+                    offset: None,
                 });
             } else {
                 rewritten.extend_from_slice(&tokens[start..end]);

@@ -1621,6 +1621,12 @@ pub struct LegacyCfgNode {
     pub instruction: LegacyInstruction,
     pub successors: Vec<LegacyNodeId>,
     pub line: usize,
+    /// Card **MAY-ALIAS-ONE-LINE-PLACEMENT**: byte offset in the analysed
+    /// source of the statement this node was lowered from, when known. `None`
+    /// on synthetic, exit or fixture nodes (fail-closed: falls back to
+    /// line-based placement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_offset: Option<usize>,
     pub is_exit: bool,
     /// Card **SCALAR-ROUTE-EXIT-EDGE**: the index in [`Self::successors`] that
     /// leaves the loop this node heads, for the three loop headers that have
@@ -6119,6 +6125,12 @@ fn protected_resource_formals_under(
 
 #[derive(Clone, Debug)]
 enum Statement {
+    /// Card **MAY-ALIAS-ONE-LINE-PLACEMENT**: a parsed statement paired with
+    /// the source byte offset of its opening token.
+    Located {
+        offset: usize,
+        inner: Box<Statement>,
+    },
     Instruction(LegacyInstruction, usize),
     /// Card CG21-CALL-EXITS-AND-BOUNDARIES (rule 11o): a call that ends its
     /// path. Compiled to a node with no successor that is not an exit, so
@@ -6385,6 +6397,22 @@ struct PointerDistinctCondition {
     true_is_distinct: bool,
 }
 
+impl Statement {
+    pub(super) fn unlocated(&self) -> &Self {
+        match self {
+            Self::Located { inner, .. } => inner.unlocated(),
+            other => other,
+        }
+    }
+
+    pub(super) fn unlocated_mut(&mut self) -> &mut Self {
+        match self {
+            Self::Located { inner, .. } => inner.unlocated_mut(),
+            other => other,
+        }
+    }
+}
+
 /// Card **FQ-55** (rule 13za): the most arms an `if` / `else if` chain the
 /// token route reads may have. The parser and the CFG builder read a chain
 /// in a loop; the statement tree they build is still nested one level per
@@ -6403,6 +6431,7 @@ pub(crate) const IF_CHAIN_REFUSAL: &str =
 /// read it; [`Parser::if_statement`] completes it with its else-body.
 struct IfArm {
     line: usize,
+    offset: Option<usize>,
     condition: Vec<Token>,
     condition_supported: bool,
     condition_call: Option<Box<LegacyInstruction>>,
@@ -6883,7 +6912,15 @@ impl Parser<'_> {
             if let Some(inner) = statement.take() {
                 else_body = vec![inner];
             }
-            statement = Some(self.if_statement(*arm, std::mem::take(&mut else_body)));
+            let offset = arm.offset;
+            let built = self.if_statement(*arm, std::mem::take(&mut else_body));
+            statement = Some(match (arms.is_empty(), offset) {
+                (false, Some(offset)) => Statement::Located {
+                    offset,
+                    inner: Box::new(built),
+                },
+                _ => built,
+            });
         }
         statement.expect("the chain has its first arm")
     }
@@ -6918,6 +6955,7 @@ impl Parser<'_> {
     #[inline(never)]
     fn parse_if_head(&mut self, line: usize) -> Result<Box<IfArm>, usize> {
         let if_index = self.cursor;
+        let offset = self.tokens.get(if_index).and_then(|token| token.offset);
         self.cursor += 1;
         let condition = self.take_parenthesized()?;
         // Card CB-2 (rule 11qc): the condition's conjuncts, when pure.
@@ -7042,6 +7080,7 @@ impl Parser<'_> {
         };
         Ok(Box::new(IfArm {
             line,
+            offset,
             condition,
             condition_supported,
             condition_call,
@@ -7076,6 +7115,19 @@ impl Parser<'_> {
     }
 
     fn parse_statement(&mut self) -> Result<Statement, usize> {
+        let offset = self.tokens.get(self.cursor).and_then(|token| token.offset);
+        let statement = self.parse_statement_inner()?;
+        match (offset, statement) {
+            (Some(_), inner @ Statement::Block(_)) => Ok(inner),
+            (Some(offset), inner) => Ok(Statement::Located {
+                offset,
+                inner: Box::new(inner),
+            }),
+            (None, inner) => Ok(inner),
+        }
+    }
+
+    fn parse_statement_inner(&mut self) -> Result<Statement, usize> {
         let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
         match self.text() {
             // Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `else if`

@@ -658,6 +658,7 @@ impl Parser<'_> {
                 text: text.clone(),
                 line: at,
                 separated_sign: false,
+                offset: None,
             })
             .collect()
     }

@@ -458,11 +458,13 @@ impl Parser<'_> {
                         text: sub_object_store::STORE_TEMPORARY.to_owned(),
                         line,
                         separated_sign: false,
+                        offset: None,
                     },
                     Token {
                         text: "=".to_owned(),
                         line,
                         separated_sign: false,
+                        offset: None,
                     },
                 ];
                 rewritten.extend(tokens[tokens.len() - length..].iter().cloned());
@@ -687,6 +689,7 @@ impl Parser<'_> {
             text: text.to_owned(),
             line,
             separated_sign: false,
+            offset: None,
         };
         if let Some(((base, index), value)) = crate::indexed_collection::store_statement(&texts) {
             if !self.element_premises(&base, &index) {

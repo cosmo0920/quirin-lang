@@ -615,6 +615,7 @@ pub(crate) fn expand(
         text,
         line: tokens[start + anchor].line,
         separated_sign: false,
+        offset: None,
     }));
     out.extend_from_slice(&tokens[end + 1..]);
     Some(out)

@@ -36,6 +36,12 @@ pub(crate) struct Token {
     /// objects without such a pair keep their bytes.
     #[serde(default, skip_serializing_if = "is_false")]
     pub(crate) separated_sign: bool,
+    /// Card **MAY-ALIAS-ONE-LINE-PLACEMENT**: byte offset of this token in the
+    /// source text that `tokenize_with_directives` scanned. `None` on
+    /// synthetic or rewritten tokens (fail-closed: a node with no offset falls
+    /// back to line-based placement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) offset: Option<usize>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -302,6 +308,7 @@ pub(crate) fn tokenize_with_directives(
         } else if byte == b'"' || byte == b'\'' {
             at_logical_line_start = false;
             let quote = byte;
+            let start = cursor;
             let token_line = line;
             cursor += 1;
             while cursor < bytes.len() {
@@ -321,6 +328,7 @@ pub(crate) fn tokenize_with_directives(
                 text: "__qcore_literal__".to_owned(),
                 line: token_line,
                 separated_sign: false,
+                offset: Some(start),
             });
             gap = false;
         } else if byte.is_ascii_alphabetic() || byte == b'_' {
@@ -336,6 +344,7 @@ pub(crate) fn tokenize_with_directives(
                 text: source[start..cursor].to_owned(),
                 line,
                 separated_sign: false,
+                offset: Some(start),
             });
             gap = false;
         } else if byte.is_ascii_digit() {
@@ -349,6 +358,7 @@ pub(crate) fn tokenize_with_directives(
                 text: source[start..cursor].to_owned(),
                 line,
                 separated_sign: false,
+                offset: Some(start),
             });
             gap = false;
         } else {
@@ -356,6 +366,7 @@ pub(crate) fn tokenize_with_directives(
             // a non-line-initial `#` is a stringification or pasting operator,
             // never a directive introducer.
             at_logical_line_start = false;
+            let start = cursor;
             let text = char::from(byte).to_string();
             let separated_sign = gap
                 && matches!(byte, b'+' | b'-')
@@ -366,6 +377,7 @@ pub(crate) fn tokenize_with_directives(
                 text,
                 line,
                 separated_sign,
+                offset: Some(start),
             });
             gap = false;
             cursor += 1;

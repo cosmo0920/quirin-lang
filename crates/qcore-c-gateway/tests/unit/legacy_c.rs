@@ -2951,6 +2951,7 @@ fn a_separated_sign_pair_is_not_a_step() {
         text: text.to_owned(),
         line: 1,
         separated_sign: false,
+        offset: None,
     });
     assert!(Token::is_step_pair(&synthetic));
     // Only a sign is ever flagged, and only after the same sign.
@@ -3011,6 +3012,7 @@ fn token_step_adjacency_vectors_hold() {
                         text: text.to_owned(),
                         line: 1,
                         separated_sign,
+                        offset: None,
                     }
                 });
             Token::is_step_pair(&pair)

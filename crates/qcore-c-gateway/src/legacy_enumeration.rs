@@ -708,6 +708,7 @@ fn tokenize_marked(source: &str) -> MarkedStream {
                 text: "__qcore_literal__".to_owned(),
                 line: token_line,
                 separated_sign: false,
+                offset: None,
             });
             depths.push(depth);
         } else if byte.is_ascii_alphabetic() || byte == b'_' {
@@ -723,6 +724,7 @@ fn tokenize_marked(source: &str) -> MarkedStream {
                 text: source[start..cursor].to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
             depths.push(depth);
         } else if byte.is_ascii_digit() {
@@ -736,6 +738,7 @@ fn tokenize_marked(source: &str) -> MarkedStream {
                 text: source[start..cursor].to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
             depths.push(depth);
         } else {
@@ -744,6 +747,7 @@ fn tokenize_marked(source: &str) -> MarkedStream {
                 text: char::from(byte).to_string(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
             depths.push(depth);
             cursor += 1;

@@ -361,6 +361,7 @@ impl Parser<'_> {
                 text: text.to_owned(),
                 line: at_line,
                 separated_sign: false,
+                offset: None,
             }])]
         };
         let arm = |arm: &'r Arm<'a>| pieces(tokens, arm.span, &arm.regions);

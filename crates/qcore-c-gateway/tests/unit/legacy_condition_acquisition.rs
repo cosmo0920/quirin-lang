@@ -48,6 +48,7 @@ fn a_type_operand_is_set_apart() {
                 text: text.to_owned(),
                 line: 1,
                 separated_sign: false,
+                offset: None,
             })
             .collect::<Vec<_>>()
     };
@@ -64,6 +65,7 @@ fn cycle_ranges_cover_loops_and_backward_gotos() {
                 text: text.to_owned(),
                 line: 1,
                 separated_sign: false,
+                offset: None,
             })
             .collect::<Vec<_>>()
     };

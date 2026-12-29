@@ -1231,6 +1231,7 @@ pub(super) fn dereferenced_prefixes(place: &str) -> Vec<String> {
 /// every edge into `id` (and the entry) to it.
 fn insert_before(cfg: &mut LegacyCfg, id: usize, instruction: LegacyInstruction, line: usize) {
     let inserted = cfg.nodes.len();
+    let source_offset = cfg.nodes[id].source_offset;
     cfg.nodes.push(LegacyCfgNode {
         lookup: None,
         lookup_read: None,
@@ -1239,6 +1240,7 @@ fn insert_before(cfg: &mut LegacyCfg, id: usize, instruction: LegacyInstruction,
         instruction,
         successors: vec![id],
         line,
+        source_offset,
         is_exit: false,
         loop_exit_edge: None,
     });

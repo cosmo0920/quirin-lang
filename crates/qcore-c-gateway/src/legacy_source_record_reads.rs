@@ -96,6 +96,7 @@ struct Arm {
 #[derive(Clone, Copy, Debug)]
 struct Statement {
     lines: (usize, usize),
+    start: usize,
     end: usize,
     /// The part of the innermost loop around it that runs again.
     repeated: Option<(usize, usize)>,
@@ -107,10 +108,20 @@ impl Statement {
     }
 }
 
+fn in_span(offset: usize, span: (usize, usize)) -> bool {
+    span.0 <= offset && offset < span.1
+}
+
+fn spans_overlap(a: (usize, usize), b: (usize, usize)) -> bool {
+    a.0 < b.1 && b.0 < a.1
+}
+
 /// A call of the body: its callee, its extent and the names it mentions.
 struct Call {
     callee: String,
     span: (usize, usize),
+    /// Byte span of the enclosing statement or controlling expression.
+    stmt_span: (usize, usize),
     line: usize,
     names: BTreeSet<String>,
     /// Its arguments that are a plain name, by position.
@@ -397,13 +408,14 @@ impl Walk<'_> {
     }
 
     fn enter(&mut self, lines: (usize, usize), node: &Value) {
-        let end = if self.nested {
-            self.statement.end
+        let (start, end) = if self.nested {
+            (self.statement.start, self.statement.end)
         } else {
-            self.span(node).1
+            self.span(node)
         };
         self.statement = Statement {
             lines,
+            start,
             end,
             repeated: self.repeated,
         };
@@ -620,6 +632,7 @@ impl Walk<'_> {
                         .unwrap_or_default()
                         .to_owned(),
                     span: self.span(node),
+                    stmt_span: (self.statement.start, self.statement.end),
                     line: self.extent(node).0,
                     names,
                     plain: inner
@@ -729,6 +742,24 @@ impl Walk<'_> {
                         LegacyInstruction::ContractCall { function, .. } if *function == call.callee)
                 })
                 .collect::<Vec<_>>();
+            // Card MAY-ALIAS-ONE-LINE-PLACEMENT: when every candidate call node
+            // on the line carries its source offset, narrow to the statement
+            // span of this call (fail-closed: keep `own` otherwise).
+            let own =
+                if own.len() > 1 && own.iter().all(|&id| cfg.nodes[id].source_offset.is_some()) {
+                    let by_offset = own
+                        .iter()
+                        .copied()
+                        .filter(|&id| {
+                            cfg.nodes[id]
+                                .source_offset
+                                .is_some_and(|off| in_span(off, call.stmt_span))
+                        })
+                        .collect::<Vec<_>>();
+                    if by_offset.is_empty() { own } else { by_offset }
+                } else {
+                    own
+                };
             for position in positions {
                 let (text, records) = match call.arguments.get(position) {
                     Some(argument) if argument.named => continue,
@@ -827,9 +858,20 @@ impl Walk<'_> {
         }
     }
 
-    fn within(&mut self, node: &Value, head: usize) {
+    fn within(&mut self, node: &Value, head: usize, head_start: usize) {
         let (first, last) = self.extent(node);
-        self.enter((head.min(first), last.max(head)), node);
+        let (start, end) = if self.nested {
+            (self.statement.start, self.statement.end)
+        } else {
+            let span = self.span(node);
+            (head_start.min(span.0), span.1)
+        };
+        self.statement = Statement {
+            lines: (head.min(first), last.max(head)),
+            start,
+            end,
+            repeated: self.repeated,
+        };
         self.expression(node);
     }
 
@@ -866,8 +908,9 @@ impl Walk<'_> {
                     1
                 };
                 let split = inner.len().saturating_sub(bodies);
+                let head_start = self.span(node).0;
                 for head in &inner[..split] {
-                    self.within(head, first);
+                    self.within(head, first, head_start);
                 }
                 let names = (kind(node) == "IfStmt" && split == 1)
                     .then(|| compared(&inner[0]))
@@ -895,6 +938,7 @@ impl Walk<'_> {
                     inner.len().saturating_sub(1)
                 };
                 let outer = self.repeated;
+                let head_start = self.span(node).0;
                 for (at, child) in inner.iter().enumerate() {
                     // The first clause of a `for` runs once.
                     self.repeated = if kind(node) == "ForStmt" && at == 0 {
@@ -905,7 +949,7 @@ impl Walk<'_> {
                     if at == body {
                         self.statement(child);
                     } else {
-                        self.within(child, first);
+                        self.within(child, first, head_start);
                     }
                 }
                 self.repeated = outer;
@@ -1054,6 +1098,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
         places: BTreeMap::new(),
         statement: Statement {
             lines: (0, 0),
+            start: 0,
             end: 0,
             repeated: None,
         },
@@ -1206,7 +1251,37 @@ fn nodes_of_call<'a>(
                     .all(|(at, name)| call.plain.get(at) == Some(name))
         })
         .collect::<Vec<_>>();
-    (!nodes.is_empty() && alike.len() <= nodes.len()).then_some((nodes, alike))
+    if nodes.is_empty() || alike.len() > nodes.len() {
+        return None;
+    }
+    // Card MAY-ALIAS-ONE-LINE-PLACEMENT: when two or more alike calls share a
+    // line and every matching CFG node carries its statement's source offset,
+    // distinguish them by statement span. Fail-closed: if any node lacks an
+    // offset or the span-filtered counts do not match, keep the line-wide sets.
+    if alike.len() > 1
+        && nodes
+            .iter()
+            .all(|&id| cfg.nodes[id].source_offset.is_some())
+    {
+        let own_nodes = nodes
+            .iter()
+            .copied()
+            .filter(|&id| {
+                cfg.nodes[id]
+                    .source_offset
+                    .is_some_and(|off| in_span(off, own.stmt_span))
+            })
+            .collect::<BTreeSet<_>>();
+        let own_alike = alike
+            .iter()
+            .copied()
+            .filter(|call| spans_overlap(call.stmt_span, own.stmt_span))
+            .collect::<Vec<_>>();
+        if !own_nodes.is_empty() && own_alike.len() <= own_nodes.len() {
+            return Some((own_nodes, own_alike));
+        }
+    }
+    Some((nodes, alike))
 }
 
 /// The nodes of the innermost call `read` is an operand of: it runs before the
@@ -1412,7 +1487,7 @@ fn read_first(
         }
     };
     let (first, last) = read.statement.lines;
-    let mut seen = calls
+    let matching = calls
         .iter()
         .filter(|call| {
             first <= call.line
@@ -1422,14 +1497,31 @@ fn read_first(
                         || (call.places.contains(peer) && node.source_releases.contains(peer))
                 })
         })
-        .peekable();
-    seen.peek().is_some()
-        && seen.all(|call| {
-            let within = |span: (usize, usize)| span.0 <= read.at && read.at < span.1;
-            read.statement.end <= call.span.0
-                || within(call.span)
-                || call.returns.is_some_and(|block| !within(block))
+        .collect::<Vec<_>>();
+    if matching.is_empty() {
+        return false;
+    }
+    // Card MAY-ALIAS-ONE-LINE-PLACEMENT: when `node` carries its statement
+    // offset and it lands in at least one matching call's statement span, judge
+    // only those calls; otherwise judge every matching call on the line
+    // (fail-closed).
+    let by_offset = node
+        .source_offset
+        .map(|off| {
+            matching
+                .iter()
+                .copied()
+                .filter(|call| in_span(off, call.stmt_span))
+                .collect::<Vec<_>>()
         })
+        .filter(|found| !found.is_empty());
+    let checked = by_offset.as_deref().unwrap_or(&matching);
+    checked.iter().all(|call| {
+        let within = |span: (usize, usize)| span.0 <= read.at && read.at < span.1;
+        read.statement.end <= call.span.0
+            || within(call.span)
+            || call.returns.is_some_and(|block| !within(block))
+    })
 }
 
 /// At the node: refuse each read whose object a released peer may have been.
@@ -1675,6 +1767,7 @@ mod tests {
             callee: "f".to_owned(),
             plain: BTreeMap::from([(0, "p".to_owned())]),
             span: (start, start + 10),
+            stmt_span: (start, start + 10),
             line: 1,
             names: BTreeSet::from(["p".to_owned()]),
             returns: None,
@@ -1690,6 +1783,7 @@ mod tests {
             at: 25,
             statement: Statement {
                 lines: (1, 1),
+                start: 20,
                 end: 30,
                 repeated: None,
             },
@@ -1712,6 +1806,23 @@ mod tests {
         assert_eq!(at_its_call(&graph(1), &read, &calls), None);
         assert_eq!(
             at_its_call(&graph(2), &read, &calls),
+            Some(BTreeSet::from([0, 1]))
+        );
+
+        // Card MAY-ALIAS-ONE-LINE-PLACEMENT: when every matching call node on
+        // the line carries its statement offset, the read is placed at its own
+        // call node alone; if any node lacks an offset, both nodes are kept
+        // (fail-closed).
+        let mut located = graph(2);
+        located.nodes[0].source_offset = Some(0);
+        located.nodes[1].source_offset = Some(20);
+        assert_eq!(
+            at_its_call(&located, &read, &calls),
+            Some(BTreeSet::from([1]))
+        );
+        located.nodes[0].source_offset = None;
+        assert_eq!(
+            at_its_call(&located, &read, &calls),
             Some(BTreeSet::from([0, 1]))
         );
     }

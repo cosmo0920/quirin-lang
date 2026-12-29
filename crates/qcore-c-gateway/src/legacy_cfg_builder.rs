@@ -37,6 +37,9 @@ pub(super) struct CfgBuilder {
     /// Card CB-5 (rule 5h): the scalar observations' decision nodes.
     pub(super) scalar_observations:
         BTreeMap<LegacyNodeId, crate::scalar_accessor_condition::Observation>,
+    /// Card **MAY-ALIAS-ONE-LINE-PLACEMENT**: byte offset of the statement
+    /// currently being compiled, attached to every node pushed for it.
+    pub(super) current_offset: Option<usize>,
 }
 
 #[derive(Default)]
@@ -66,6 +69,7 @@ impl CfgBuilder {
             cell_tests: BTreeMap::new(),
             guard_nodes: BTreeMap::new(),
             scalar_observations: BTreeMap::new(),
+            current_offset: None,
         };
         let exit = builder.push(LegacyInstruction::NoOp, Vec::new(), 0, true);
         let entry = builder.compile_sequence(statements, exit);
@@ -139,11 +143,16 @@ impl CfgBuilder {
         if if_chain_reference::recursive() {
             return self.compile_if_recursively(statement, continuation);
         }
-        let mut arms = vec![statement];
+        let mut arms: Vec<(Option<usize>, &Statement)> = vec![(self.current_offset, statement)];
         let mut tail: &[Statement] = &[];
-        while let Some(Statement::If { else_body, .. }) = arms.last() {
+        while let Some((_, Statement::If { else_body, .. })) = arms.last() {
             match else_body.as_slice() {
-                [next @ Statement::If { .. }] => arms.push(next),
+                [next @ Statement::If { .. }] => arms.push((None, next)),
+                [Statement::Located { offset, inner }]
+                    if matches!(inner.as_ref(), Statement::If { .. }) =>
+                {
+                    arms.push((Some(*offset), inner.as_ref()))
+                }
                 other => {
                     tail = other;
                     break;
@@ -152,14 +161,17 @@ impl CfgBuilder {
         }
         let then_entries = arms
             .iter()
-            .map(|arm| match arm {
+            .map(|(_, arm)| match arm {
                 Statement::If { then_body, .. } => self.compile_sequence(then_body, continuation),
                 _ => unreachable!("every arm is an `if` statement"),
             })
             .collect::<Vec<_>>();
         let mut entry = self.compile_sequence(tail, continuation);
-        for (arm, then_entry) in arms.iter().zip(then_entries).rev() {
+        for ((arm_offset, arm), then_entry) in arms.iter().zip(then_entries).rev() {
+            let previous = self.current_offset;
+            self.current_offset = *arm_offset;
             entry = self.compile_if_node(arm, then_entry, entry);
+            self.current_offset = previous;
         }
         entry
     }
@@ -322,6 +334,13 @@ impl CfgBuilder {
         continuation: LegacyNodeId,
     ) -> LegacyNodeId {
         match statement {
+            Statement::Located { offset, inner } => {
+                let previous = self.current_offset;
+                self.current_offset = Some(*offset);
+                let entry = self.compile(inner, continuation);
+                self.current_offset = previous;
+                entry
+            }
             Statement::Instruction(instruction, line) => {
                 self.push(instruction.clone(), vec![continuation], *line, false)
             }
@@ -732,6 +751,7 @@ impl CfgBuilder {
             instruction,
             successors,
             line,
+            source_offset: self.current_offset,
             is_exit,
             // Set only by the three loop headers, where the successors are
             // assigned after the body is compiled.

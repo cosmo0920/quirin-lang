@@ -284,11 +284,13 @@ impl Parser<'_> {
                         text: rule::VALUE_NAME.to_owned(),
                         line,
                         separated_sign: false,
+                        offset: None,
                     },
                     Token {
                         text: "=".to_owned(),
                         line,
                         separated_sign: false,
+                        offset: None,
                     },
                 ];
                 synthetic.extend_from_slice(&tokens[start..end]);

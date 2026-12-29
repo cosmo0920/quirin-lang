@@ -302,6 +302,7 @@ impl Parser<'_> {
                     text: "0".to_owned(),
                     line: condition[index].line,
                     separated_sign: false,
+                    offset: None,
                 });
                 index = close + 1;
                 continue;

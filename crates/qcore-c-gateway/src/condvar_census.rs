@@ -552,6 +552,7 @@ fn scan(files: &[CensusFile]) -> (Vec<FileScan>, Vec<Definition>) {
                         text,
                         line: raw[index].line,
                         separated_sign: false,
+                        offset: None,
                     });
                     for _ in 1..width {
                         map.push(tokens.len() - 1);

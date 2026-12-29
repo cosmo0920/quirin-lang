@@ -201,6 +201,7 @@ impl Parser<'_> {
             text: text.to_owned(),
             line,
             separated_sign: false,
+            offset: None,
         };
         // The call's tokens with each scalar actual at a `Borrowed` formal (or
         // in a declared data tail) a neutral literal: its reads were lowered
@@ -225,6 +226,7 @@ impl Parser<'_> {
                     text,
                     line,
                     separated_sign: false,
+                    offset: None,
                 }));
             }
         }

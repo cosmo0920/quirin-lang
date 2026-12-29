@@ -179,6 +179,7 @@ impl Parser<'_> {
             text: "0".to_owned(),
             line: condition[start].line,
             separated_sign: false,
+            offset: None,
         });
         residual.extend_from_slice(&condition[end..]);
         // Card FQ-54 (W44-B02-RESIDUAL-DESCRIPTOR-READ): a residual that may

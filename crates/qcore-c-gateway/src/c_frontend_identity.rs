@@ -495,6 +495,7 @@ pub(crate) fn refuse_dialect_differences(
                 text: text.to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             })
             .collect::<Vec<_>>();
         tokens.splice(open..=close, replacement);

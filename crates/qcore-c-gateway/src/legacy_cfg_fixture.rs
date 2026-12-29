@@ -44,6 +44,7 @@ impl LegacyCfgNode {
             instruction,
             successors,
             line,
+            source_offset: None,
             is_exit,
             loop_exit_edge: None,
         }

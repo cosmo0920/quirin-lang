@@ -3287,6 +3287,7 @@ mod tests {
                 text: word.to_owned(),
                 line: 1,
                 separated_sign: false,
+                offset: None,
             })
             .collect()
     }

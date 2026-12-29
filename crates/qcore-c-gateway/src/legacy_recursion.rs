@@ -418,6 +418,7 @@ fn contextual_cfg_unscoped(
                 text: (*text).to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             }));
             index += length;
         } else if descriptor.countdowns.contains(&index) {
@@ -425,6 +426,7 @@ fn contextual_cfg_unscoped(
                 text: "0".to_owned(),
                 line: tokens[index].line,
                 separated_sign: false,
+                offset: None,
             });
             index += 3;
         } else {
@@ -579,6 +581,7 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
         instruction: LegacyInstruction::NoOp,
         successors: entries,
         line: 0,
+        source_offset: None,
         is_exit: false,
         loop_exit_edge: None,
     });

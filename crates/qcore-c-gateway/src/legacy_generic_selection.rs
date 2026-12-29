@@ -336,12 +336,14 @@ fn primary(core: Vec<Token>, line: usize) -> Vec<Token> {
         text: "(".to_owned(),
         line,
         separated_sign: false,
+        offset: None,
     });
     parenthesised.extend(core);
     parenthesised.push(Token {
         text: ")".to_owned(),
         line,
         separated_sign: false,
+        offset: None,
     });
     parenthesised
 }

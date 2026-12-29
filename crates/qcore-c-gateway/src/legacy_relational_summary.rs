@@ -212,6 +212,7 @@ fn desugar_null_cmp_returns(
                 text: text.to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
         }
         copied = end + 1;
@@ -272,6 +273,7 @@ fn diverge_returns(tokens: &[Token], returns: &[(usize, usize, i64)], keep: i64)
                 text: text.to_owned(),
                 line,
                 separated_sign: false,
+                offset: None,
             });
         }
         copied = end + 1;
@@ -418,6 +420,7 @@ mod tests {
                 text: word.to_owned(),
                 line: 1,
                 separated_sign: false,
+                offset: None,
             })
             .collect()
     }

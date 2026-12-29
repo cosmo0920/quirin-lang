@@ -145,6 +145,7 @@ mod tests {
             text: text.to_owned(),
             line: 1,
             separated_sign: false,
+            offset: None,
         })
         .collect()
     }

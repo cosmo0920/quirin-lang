@@ -216,6 +216,7 @@ impl Parser<'_> {
             text: base,
             line: tokens[equal].line,
             separated_sign: false,
+            offset: None,
         });
         let saved = self.probe_state();
         let lowered = self.expression_statement(&synthetic, line, None);
@@ -261,6 +262,7 @@ impl Parser<'_> {
             text: base,
             line: first.line,
             separated_sign: false,
+            offset: None,
         }];
         let saved = self.probe_state();
         let lowered = self.return_statement(respelled, line);
