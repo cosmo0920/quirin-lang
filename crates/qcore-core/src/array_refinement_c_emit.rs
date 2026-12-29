@@ -32,6 +32,34 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
+use crate::c_header_emit::{CHeader, CUnitBuilder};
+
+/// Header-free body of [`ARRAY_REFINEMENT_PRELUDE`] for composable C emission.
+pub const ARRAY_REFINEMENT_PRELUDE_BODY: &str = r#"typedef struct qcore_u8_slice {
+    uint8_t *data;
+    size_t len;
+} qcore_u8_slice_t;
+
+typedef struct qcore_i64_slice {
+    int64_t *data;
+    size_t len;
+} qcore_i64_slice_t;
+
+static inline size_t qcore_array_index_witness(size_t idx, size_t len) {
+    if (idx >= len) {
+        abort();
+    }
+    return idx;
+}
+
+static inline int qcore_array_narrow_index(int64_t raw, size_t len, size_t *out_idx) {
+    if (raw < 0 || (uint64_t)raw >= (uint64_t)len) {
+        return 0;
+    }
+    *out_idx = (size_t)raw;
+    return 1;
+}
+"#;
 
 /// Self-contained C11 runtime support for Quirin refined arrays and slices.
 pub const ARRAY_REFINEMENT_PRELUDE: &str = r#"#include <stddef.h>
@@ -354,44 +382,66 @@ fn check_access(
     }
 }
 
+/// Emit checked [`RefinedArrayProgram`] functions into a composable
+/// [`CUnitBuilder`], deduplicating `<stddef.h>`, `<stdint.h>`, `<stdlib.h>`
+/// and the array-refinement runtime prelude.
+pub fn emit_refined_array_c_into(
+    program: &RefinedArrayProgram,
+    unit: &mut CUnitBuilder,
+) -> Result<(), RefinedArrayError> {
+    check_refined_array_program(program)?;
+    unit.include_all([CHeader::StdDef, CHeader::StdInt, CHeader::StdLib]);
+    let _ = unit.add_prelude("qcore.array_refinement.v1", ARRAY_REFINEMENT_PRELUDE_BODY);
+    let mut body = String::new();
+    for func in &program.functions {
+        emit_array_function_c(func, &mut body);
+    }
+    unit.push_section(body);
+    Ok(())
+}
+
 /// Emit standalone C11 code for a checked [`RefinedArrayProgram`].
 pub fn emit_refined_array_c(program: &RefinedArrayProgram) -> Result<String, RefinedArrayError> {
     check_refined_array_program(program)?;
     let mut out = String::from(ARRAY_REFINEMENT_PRELUDE);
     for func in &program.functions {
-        out.push('\n');
-        let ret_ty = func.return_type.map_or("void", RefinedElemType::c_type);
-        let _ = write!(out, "{ret_ty} {}(", func.name);
-        let mut array_kinds: BTreeMap<String, (RefinedElemType, Option<u64>)> = BTreeMap::new();
-        for (i, param) in func.params.iter().enumerate() {
-            if i > 0 {
-                out.push_str(", ");
-            }
-            match &param.ty {
-                RefinedParamType::FixedArray { elem, len } => {
-                    let _ = write!(out, "{} {}[{len}]", elem.c_type(), param.name);
-                    array_kinds.insert(param.name.clone(), (*elem, Some(*len)));
-                }
-                RefinedParamType::Slice { elem, len_name: _ } => {
-                    let _ = write!(out, "{} {}", elem.c_slice_type(), param.name);
-                    array_kinds.insert(param.name.clone(), (*elem, None));
-                }
-                RefinedParamType::RefinedIndex { .. } | RefinedParamType::Usize => {
-                    let _ = write!(out, "size_t {}", param.name);
-                }
-                RefinedParamType::I64 => {
-                    let _ = write!(out, "int64_t {}", param.name);
-                }
-            }
-        }
-        if func.params.is_empty() {
-            out.push_str("void");
-        }
-        out.push_str(") {\n");
-        emit_stmts(&func.body, 1, &mut array_kinds, &mut out);
-        out.push_str("}\n");
+        emit_array_function_c(func, &mut out);
     }
     Ok(out)
+}
+
+fn emit_array_function_c(func: &RefinedFunction, out: &mut String) {
+    out.push('\n');
+    let ret_ty = func.return_type.map_or("void", RefinedElemType::c_type);
+    let _ = write!(out, "{ret_ty} {}(", func.name);
+    let mut array_kinds: BTreeMap<String, (RefinedElemType, Option<u64>)> = BTreeMap::new();
+    for (i, param) in func.params.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        match &param.ty {
+            RefinedParamType::FixedArray { elem, len } => {
+                let _ = write!(out, "{} {}[{len}]", elem.c_type(), param.name);
+                array_kinds.insert(param.name.clone(), (*elem, Some(*len)));
+            }
+            RefinedParamType::Slice { elem, len_name: _ } => {
+                let _ = write!(out, "{} {}", elem.c_slice_type(), param.name);
+                array_kinds.insert(param.name.clone(), (*elem, None));
+            }
+            RefinedParamType::RefinedIndex { .. } | RefinedParamType::Usize => {
+                let _ = write!(out, "size_t {}", param.name);
+            }
+            RefinedParamType::I64 => {
+                let _ = write!(out, "int64_t {}", param.name);
+            }
+        }
+    }
+    if func.params.is_empty() {
+        out.push_str("void");
+    }
+    out.push_str(") {\n");
+    emit_stmts(&func.body, 1, &mut array_kinds, out);
+    out.push_str("}\n");
 }
 
 fn emit_stmts(

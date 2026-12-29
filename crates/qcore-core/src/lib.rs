@@ -28,6 +28,7 @@ pub mod array_refinement_c_emit;
 pub mod ast;
 pub mod atomic_publication;
 pub mod c_emit;
+pub mod c_header_emit;
 pub mod c_program;
 pub mod callback_task_handoff;
 pub mod capacity_boundary;

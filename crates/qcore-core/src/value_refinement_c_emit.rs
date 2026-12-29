@@ -28,10 +28,43 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use crate::c_header_emit::{CHeader, CUnitBuilder};
 use crate::value_refinement::{
     BaseRefinementType, DerivedRefinementType, IntDomain, OverflowVerdict, ValueInterval,
     ValueRefinementType,
 };
+
+/// Header-free body of [`VALUE_REFINEMENT_PRELUDE`] for composable C emission.
+pub const VALUE_REFINEMENT_PRELUDE_BODY: &str = r#"static inline int64_t qcore_value_witness_i64(int64_t val, int64_t lo, int64_t hi) {
+    if (val < lo || val > hi) {
+        abort();
+    }
+    return val;
+}
+
+static inline uint64_t qcore_value_witness_u64(uint64_t val, uint64_t lo, uint64_t hi) {
+    if (val < lo || val > hi) {
+        abort();
+    }
+    return val;
+}
+
+static inline int qcore_value_narrow_i64(int64_t raw, int64_t lo, int64_t hi, int64_t *out_val) {
+    if (raw < lo || raw > hi) {
+        return 0;
+    }
+    *out_val = raw;
+    return 1;
+}
+
+static inline int qcore_value_narrow_u64(uint64_t raw, uint64_t lo, uint64_t hi, uint64_t *out_val) {
+    if (raw < lo || raw > hi) {
+        return 0;
+    }
+    *out_val = raw;
+    return 1;
+}
+"#;
 
 /// Self-contained C11 runtime support for Quirin refined-value overflow
 /// witnesses and dynamic range narrowing.
@@ -379,17 +412,36 @@ fn check_expr(
     }
 }
 
+/// Emit a checked [`ValueFunction`] into a composable [`CUnitBuilder`],
+/// deduplicating `<stddef.h>`, `<stdint.h>`, `<stdlib.h>` and the
+/// value-refinement runtime prelude.
+pub fn emit_refined_value_c_into(
+    func: &ValueFunction,
+    unit: &mut CUnitBuilder,
+) -> Result<(), ValueCheckResult> {
+    let check = check_refined_value_function(func);
+    if check.verdict != OverflowVerdict::Safe {
+        return Err(check);
+    }
+    unit.include_all([CHeader::StdDef, CHeader::StdInt, CHeader::StdLib]);
+    let _ = unit.add_prelude("qcore.value_refinement.v1", VALUE_REFINEMENT_PRELUDE_BODY);
+    let mut body = String::new();
+    emit_value_function_c(func, &mut body);
+    unit.push_section(body);
+    Ok(())
+}
+
 /// Emit self-contained C11 source for a [`ValueFunction`] after statically
 /// proving every arithmetic operation, shift, division, and cast overflow-free.
 ///
 /// Fails closed (`Err(ValueCheckResult)`) whenever `check.verdict != Safe`.
 pub fn emit_refined_value_c(func: &ValueFunction) -> Result<String, ValueCheckResult> {
-    let check = check_refined_value_function(func);
-    if check.verdict != OverflowVerdict::Safe {
-        return Err(check);
-    }
-    let mut out = String::from(VALUE_REFINEMENT_PRELUDE);
-    out.push('\n');
+    let mut unit = CUnitBuilder::new();
+    emit_refined_value_c_into(func, &mut unit)?;
+    Ok(unit.render())
+}
+
+fn emit_value_function_c(func: &ValueFunction, out: &mut String) {
     let _ = write!(
         out,
         "{} {}(",
@@ -412,7 +464,6 @@ pub fn emit_refined_value_c(func: &ValueFunction) -> Result<String, ValueCheckRe
         }
     }
     out.push_str(") {\n");
-    // Emit entry range witnesses for refined parameters.
     for param in &func.params {
         let iv = param.ty.interval();
         if let (Some(lo), Some(hi)) = (iv.lo, iv.hi) {
@@ -431,9 +482,8 @@ pub fn emit_refined_value_c(func: &ValueFunction) -> Result<String, ValueCheckRe
             }
         }
     }
-    emit_stmts(&func.body, 1, &mut out);
+    emit_stmts(&func.body, 1, out);
     out.push_str("}\n");
-    Ok(out)
 }
 
 fn emit_stmts(stmts: &[ValueStmt], indent: usize, out: &mut String) {
@@ -633,5 +683,80 @@ mod tests {
         };
         let err = emit_refined_value_c(&unknown_func).unwrap_err();
         assert_eq!(err.verdict, OverflowVerdict::Unknown);
+    }
+
+    #[test]
+    fn composing_array_and_value_emitters_deduplicates_stddef_and_preludes() {
+        use crate::array_refinement_c_emit::{
+            RefinedArrayProgram, RefinedBound, RefinedElemType, RefinedExpr, RefinedFunction,
+            RefinedParam, RefinedParamType, RefinedStmt, emit_refined_array_c_into,
+        };
+
+        let array_prog = RefinedArrayProgram {
+            functions: vec![RefinedFunction {
+                name: "read_first".into(),
+                params: vec![
+                    RefinedParam {
+                        name: "buf".into(),
+                        ty: RefinedParamType::FixedArray {
+                            elem: RefinedElemType::U8,
+                            len: 4,
+                        },
+                    },
+                    RefinedParam {
+                        name: "idx".into(),
+                        ty: RefinedParamType::RefinedIndex {
+                            bound: RefinedBound::Const(4),
+                        },
+                    },
+                ],
+                return_type: Some(RefinedElemType::U8),
+                body: vec![
+                    RefinedStmt::ArrayRead {
+                        binding: "v".into(),
+                        array: "buf".into(),
+                        index: RefinedExpr::Var("idx".into()),
+                    },
+                    RefinedStmt::Return(Some(RefinedExpr::Var("v".into()))),
+                ],
+            }],
+        };
+
+        let val_func = ValueFunction {
+            name: "inc_small".into(),
+            params: vec![ValueParam {
+                name: "x".into(),
+                ty: ValueRefinementType::range(IntDomain::U8, 0, 200),
+            }],
+            return_domain: IntDomain::U8,
+            body: vec![ValueStmt::Return(ValueExpr::BinOp {
+                op: ValueBinOp::Add,
+                lhs: Box::new(ValueExpr::Var("x".into())),
+                rhs: Box::new(ValueExpr::Lit {
+                    value: 1,
+                    domain: IntDomain::U8,
+                }),
+                target: IntDomain::U8,
+            })],
+        };
+
+        let mut unit = CUnitBuilder::new();
+        emit_refined_array_c_into(&array_prog, &mut unit).unwrap();
+        emit_refined_value_c_into(&val_func, &mut unit).unwrap();
+        emit_refined_value_c_into(&val_func, &mut unit).unwrap();
+
+        let rendered = unit.render();
+        assert_eq!(rendered.matches("#include <stddef.h>").count(), 1);
+        assert_eq!(rendered.matches("#include <stdint.h>").count(), 1);
+        assert_eq!(rendered.matches("#include <stdlib.h>").count(), 1);
+        assert_eq!(rendered.matches("typedef struct qcore_u8_slice").count(), 1);
+        assert_eq!(
+            rendered
+                .matches("static inline uint64_t qcore_value_witness_u64")
+                .count(),
+            1
+        );
+        assert!(rendered.contains("uint8_t read_first("));
+        assert!(rendered.contains("uint8_t inc_small("));
     }
 }
