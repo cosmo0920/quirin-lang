@@ -892,7 +892,8 @@ theorem the_arrow_reading_missed_an_element :
 
 /-! ## Record reads that start from no parameter or local
 
-Cards **MAY-ALIAS-FILE-SCOPE-NAME** and **MAY-ALIAS-LOADED-POINTER**. Rust
+Cards **MAY-ALIAS-FILE-SCOPE-NAME**, **MAY-ALIAS-LOADED-POINTER** and
+**MAY-ALIAS-POINTER-MEMBER-TEST**. Rust
 `legacy_source_record_reads` and `may_alias::source_read_obliges`, shared vectors
 `tests/vectors/record_access_obligation.vectors.json`. That Clang's tree gives
 each read, its record and its place among the releases is a review premise
@@ -915,14 +916,15 @@ inductive Through where
   deriving DecidableEq, Repr
 
 /-- Whether a release through a name of `peer` can leave the read unresolved
-    here. Two names of the body are the typed rules' own question. -/
+    here. -/
 def sourceReadObliges : Through → Scope → Bool
   -- MAY-ALIAS-FILE-SCOPE-NAME
   | .file, _ => true
   | .own, .file => true
   | .toLoad, .file => true
 
-  | .own, .own => false
+  -- MAY-ALIAS-POINTER-MEMBER-TEST
+  | .own, .own => true
 
   -- MAY-ALIAS-LOADED-POINTER
   | .toLoad, .own => true
@@ -937,9 +939,12 @@ structure SourceRead where
   /-- It is read at that name's own value, and its peers are names of the body. -/
   comparable : Bool
 
-/-- Whether releasing `x` can compromise the read. -/
+/-- Whether releasing `x` can compromise the read. A release through the name
+    that is read is judged by that name's own rule. A name declared both in the
+    body and at file scope is two names here. -/
 def sourcePeer (c : Classes) (scope : Name → Scope) (r : SourceRead) (x : Name) : Bool :=
-  sourceReadObliges r.through (scope x) && (c.pointed x).any (related r.pointee)
+  !(r.name == some x) && sourceReadObliges r.through (scope x)
+    && (c.pointed x).any (related r.pointee)
 
 /-- Whether the read is refused here. -/
 def refusesSource (c : Classes) (scope : Name → Scope) (s : State) (r : SourceRead) : Bool :=
@@ -967,7 +972,7 @@ theorem a_nameless_read_of_a_released_object_is_refused {c : Classes} {scope : N
   have hany : (c.pointed x).any (related r.pointee) = true :=
     List.any_eq_true.mpr ⟨p, hx, classes_of_one_object_are_related hr hp⟩
   have hall : s.released.any (fun x => sourcePeer c scope r x) = true :=
-    List.any_eq_true.mpr ⟨x, hreleased, by simp [sourcePeer, hobliges, hany]⟩
+    List.any_eq_true.mpr ⟨x, hreleased, by simp [sourcePeer, hname, hobliges, hany]⟩
   simpa [refusesSource, hname] using hall
 
 /-- Another record is never refused. -/
@@ -1022,6 +1027,55 @@ theorem the_rule_over_names_missed_a_loaded_read :
     let s : State := recordRelease State.initial 1
     refuses c s 0 = false
       ∧ refusesSource c (fun _ => .own) s ⟨.loaded, .record 2, none, false⟩ = true := by
+  decide
+
+/-- **Fail-closed**: a read through `y`, in a branch as anywhere, is refused
+    when the released `x` may be its object and neither discharge holds. -/
+theorem a_read_through_a_name_of_a_released_object_is_refused {c : Classes}
+    {scope : Name → Scope} {s : State} {r : SourceRead} {x y : Name} {p : Pointed} {t : Tag}
+    (hname : r.name = some y) (hne : x ≠ y)
+    (hreleased : x ∈ s.released) (hx : p ∈ c.pointed x)
+    (hp : p.mayBe t) (hr : r.pointee.mayBe t)
+    (hprov : dischargedByProvenance s y = false)
+    (hguard : r.comparable = true → guardDischarges s y x = false) :
+    refusesSource c scope s r = true := by
+  have hany : (c.pointed x).any (related r.pointee) = true :=
+    List.any_eq_true.mpr ⟨p, hx, classes_of_one_object_are_related hr hp⟩
+  have hobliges : sourceReadObliges r.through (scope x) = true := by
+    cases r.through <;> cases scope x <;> rfl
+  have hall : s.released.any (fun x => sourcePeer c scope r x
+      && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x))) = true := by
+    refine List.any_eq_true.mpr ⟨x, hreleased, ?_⟩
+    have hyx : ¬ y = x := fun h => hne h.symm
+    cases hc : r.comparable with
+    | false => simp [sourcePeer, hname, hyx, hobliges, hany]
+    | true => simp [sourcePeer, hname, hyx, hobliges, hany, hguard hc]
+  rw [refusesSource, hall]
+  simp [hname, hprov]
+
+/-- Between two names of the body the reader of the source refuses exactly what
+    the rule over names does, with the same two discharges. It adds the reads
+    the typed rules ask nothing about, and no other answer. -/
+theorem a_source_read_of_a_name_is_refused_as_the_rule_over_names (c : Classes) (s : State)
+    (y : Name) (p : Pointed) (hy : c.pointed y = [p]) :
+    refusesSource c (fun _ => .own) s ⟨.own, p, some y, true⟩ = refuses c s y := by
+  have hpeer : ∀ x, sourcePeer c (fun _ => .own) ⟨.own, p, some y, true⟩ x = peer c y x := by
+    intro x
+    by_cases h : y = x
+    · subst h; simp [sourcePeer, peer]
+    · have one : (y == x) = false := by simpa using h
+      have other : (x == y) = false := by simpa using fun e : x = y => h e.symm
+      simp [sourcePeer, peer, sameTag, sourceReadObliges, hy, one, other]
+  simp [refusesSource, refuses, hpeer]
+
+/-- `k_free(q); if (p->next)`: the typed rules lower the branch with no question
+    about `p` (0). The read of the source is refused, and `p != q` discharges it. -/
+theorem a_test_of_a_pointer_member_is_refused :
+    let c : Classes := { pointed := fun _ => [.record 2] }
+    let s : State := recordRelease State.initial 1
+    let r : SourceRead := ⟨.own, .record 2, some 0, true⟩
+    refusesSource c (fun _ => .own) s r = true
+      ∧ refusesSource c (fun _ => .own) (assumeDistinct s 0 1) r = false := by
   decide
 
 /-! ### A block that ends in `return`

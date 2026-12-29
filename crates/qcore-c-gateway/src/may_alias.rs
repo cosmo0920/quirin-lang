@@ -182,8 +182,8 @@ pub(crate) enum ReadThrough {
 /// Cards **MAY-ALIAS-FILE-SCOPE-NAME** and **MAY-ALIAS-LOADED-POINTER**,
 /// `QCore.MayAlias.sourceReadObliges`: whether the reader of Clang's tree
 /// (`legacy_source_record_reads`) relates a record read to a release through a
-/// name of `peer`, when the two may be one record. Two names of the body are
-/// the typed rules' own question ([`MayAliasClasses::peers`]).
+/// name of `peer`, when the two may be one record. Card
+/// **MAY-ALIAS-POINTER-MEMBER-TEST** relates two names of the body here too.
 pub(crate) fn source_read_obliges(read: ReadThrough, peer: NameScope) -> bool {
     use NameScope::{File, Own};
     use ReadThrough::{Loaded, Name, NameToLoad};
@@ -191,8 +191,9 @@ pub(crate) fn source_read_obliges(read: ReadThrough, peer: NameScope) -> bool {
         // MAY-ALIAS-FILE-SCOPE-NAME: either name is declared at file scope.
         (Name(File), _) | (Name(Own) | NameToLoad, File) => true,
 
-        // Two names of the body, which the typed rules relate.
-        (Name(Own), Own) => false,
+        // MAY-ALIAS-POINTER-MEMBER-TEST: the typed rules relate two names of
+        // the body too, but ask nothing about a branch on a pointer member.
+        (Name(Own), Own) => true,
 
         // MAY-ALIAS-LOADED-POINTER: the pointer has no name, or the typed
         // rules do not ask about the name.

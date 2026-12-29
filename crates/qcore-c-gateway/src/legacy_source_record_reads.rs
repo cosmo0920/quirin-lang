@@ -23,7 +23,9 @@
 //! call is kept with the released names that may point to it
 //! ([`crate::may_alias::source_read_obliges`]), on the nodes of that
 //! statement. A release through a file-scope name is related to the reads of
-//! parameters and locals the same way.
+//! parameters and locals the same way, and so are two names of the body (card
+//! MAY-ALIAS-POINTER-MEMBER-TEST): the typed rules ask nothing about a branch
+//! on a pointer member.
 //!
 //! It only ever adds an `UnknownAlias`. A name whose record is not read is
 //! related to every record, and a function whose tree is not read is taken to
@@ -68,6 +70,8 @@ struct Read {
 struct Statement {
     lines: (usize, usize),
     end: usize,
+    /// The part of the innermost loop around it that runs again.
+    repeated: Option<(usize, usize)>,
 }
 
 /// A call of the body: its callee, its extent and the names it mentions.
@@ -76,6 +80,8 @@ struct Call {
     span: (usize, usize),
     line: usize,
     names: BTreeSet<String>,
+    /// Its arguments that are a plain name, by position.
+    plain: BTreeMap<usize, String>,
     /// The innermost block around the call that is only left by `return`.
     returns: Option<(usize, usize)>,
 }
@@ -95,6 +101,10 @@ struct Walk<'a> {
     nested: bool,
     /// In an expression that only loads the pointer of an outer read.
     loading: bool,
+    /// The part of the innermost loop around the statement that runs again.
+    repeated: Option<(usize, usize)>,
+    /// The body jumps to a label, so a loop need not be a loop statement.
+    jumps: bool,
     /// The innermost block around the statement that is only left by `return`.
     returns: Option<(usize, usize)>,
 }
@@ -262,7 +272,11 @@ impl Walk<'_> {
         } else {
             self.span(node).1
         };
-        self.statement = Statement { lines, end };
+        self.statement = Statement {
+            lines,
+            end,
+            repeated: self.repeated,
+        };
     }
 
     fn declarations(&mut self, node: &Value) {
@@ -456,6 +470,17 @@ impl Walk<'_> {
                     span: self.span(node),
                     line: self.extent(node).0,
                     names,
+                    plain: inner
+                        .iter()
+                        .skip(1)
+                        .map(past_casts)
+                        .enumerate()
+                        .filter(|(_, argument)| kind(argument) == "DeclRefExpr")
+                        .filter_map(|(at, argument)| {
+                            let name = argument["referencedDecl"]["name"].as_str()?;
+                            Some((at, name.to_owned()))
+                        })
+                        .collect(),
                     returns: self.returns,
                 });
             }
@@ -568,15 +593,24 @@ impl Walk<'_> {
                 } else {
                     inner.len().saturating_sub(1)
                 };
+                let outer = self.repeated;
                 for (at, child) in inner.iter().enumerate() {
+                    // The first clause of a `for` runs once.
+                    self.repeated = if kind(node) == "ForStmt" && at == 0 {
+                        outer
+                    } else {
+                        Some(self.span(node))
+                    };
                     if at == body {
                         self.statement(child);
                     } else {
                         self.within(child, first);
                     }
                 }
+                self.repeated = outer;
             }
             "CaseStmt" | "DefaultStmt" | "LabelStmt" => {
+                self.jumps |= kind(node) == "LabelStmt";
                 if let Some(body) = inner.last() {
                     self.statement(body);
                 }
@@ -655,9 +689,12 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         statement: Statement {
             lines: (0, 0),
             end: 0,
+            repeated: None,
         },
         nested: false,
         loading: false,
+        repeated: None,
+        jumps: false,
         returns: None,
     };
     walk.declarations(&index.function);
@@ -679,20 +716,38 @@ pub(super) fn settle(cfg: &mut LegacyCfg) {
         let bound_name = read.through != ReadThrough::Loaded
             && !walk.file_scope.contains(&read.place)
             && read.through != ReadThrough::Name(NameScope::File);
-        let (nodes, after_own_release) = placed(cfg, read, &peers, &walk.calls);
-        let entry = SourceRead {
-            place: read.place.clone(),
-            comparable: bound_name
-                && read.exact
-                && peers.iter().all(|peer| !walk.file_scope.contains(peer)),
-            peers,
-            bound_name,
-            after_own_release,
+        // An inequality is kept of two names of the body only, so the peers it
+        // cannot tell apart from the read must not withhold it from the others.
+        let (named, others) = if bound_name && read.exact {
+            peers
+                .into_iter()
+                .partition::<Vec<_>, _>(|peer| !walk.file_scope.contains(peer))
+        } else {
+            (Vec::new(), peers)
         };
-        for id in nodes {
-            let known = found.entry(id).or_default();
-            if !known.contains(&entry) {
-                known.push(entry.clone());
+        for (comparable, peers) in [(true, named), (false, others)] {
+            if peers.is_empty() {
+                continue;
+            }
+            // Only the typed rules placed a read through a name of the body
+            // before; they ask at the instruction, so its place is read finer.
+            let finer = comparable && read.through == ReadThrough::Name(NameScope::Own);
+            let (nodes, after_own_release) = finer
+                .then(|| at_its_call(cfg, read, &walk.calls).map(|nodes| (nodes, false)))
+                .flatten()
+                .unwrap_or_else(|| placed(cfg, read, &peers, &walk.calls, finer && !walk.jumps));
+            let entry = SourceRead {
+                place: read.place.clone(),
+                peers,
+                bound_name,
+                comparable,
+                after_own_release,
+            };
+            for id in nodes {
+                let known = found.entry(id).or_default();
+                if !known.contains(&entry) {
+                    known.push(entry.clone());
+                }
             }
         }
     }
@@ -716,13 +771,57 @@ fn unread(cfg: &mut LegacyCfg, released: BTreeSet<String>) {
     }
 }
 
+/// The nodes of the innermost call `read` is an operand of: it runs before the
+/// call does. `None` unless every call spelled like it has a node of its own.
+fn at_its_call(cfg: &LegacyCfg, read: &Read, calls: &[Call]) -> Option<BTreeSet<LegacyNodeId>> {
+    let (first, last) = read.statement.lines;
+    let own = calls
+        .iter()
+        .filter(|call| call.span.0 <= read.at && read.at < call.span.1)
+        .min_by_key(|call| call.span.1 - call.span.0)?;
+    if own.callee.is_empty() || own.plain.is_empty() {
+        return None;
+    }
+    let nodes = cfg
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| {
+            first <= node.line
+                && node.line <= last
+                && matches!(&node.instruction,
+                LegacyInstruction::ContractCall { function, arguments, .. }
+                    if *function == own.callee
+                        && own.plain.iter().all(|(&at, name)| {
+                            arguments.get(at).and_then(Option::as_deref) == Some(name)
+                        }))
+        })
+        .map(|(id, _)| id)
+        .collect::<BTreeSet<_>>();
+    let alike = calls
+        .iter()
+        .filter(|call| {
+            call.callee == own.callee
+                && first <= call.line
+                && call.line <= last
+                && own
+                    .plain
+                    .iter()
+                    .all(|(at, name)| call.plain.get(at) == Some(name))
+        })
+        .count();
+    (!nodes.is_empty() && alike <= nodes.len()).then_some(nodes)
+}
+
 /// The nodes `read` may run at, and whether it may follow, there, a release
-/// of a peer that these same nodes make.
+/// of a peer that these same nodes make. `structured`: no label stands in the
+/// body, so only a loop around both repeats the release before the read.
 fn placed(
     cfg: &LegacyCfg,
     read: &Read,
     peers: &[String],
     calls: &[Call],
+    structured: bool,
 ) -> (BTreeSet<LegacyNodeId>, bool) {
     let (first, last) = read.statement.lines;
     let nodes = cfg
@@ -745,9 +844,10 @@ fn placed(
         })
         .copied()
         .collect::<Vec<_>>();
+    let again = |id| repeats(cfg, &nodes, id) && !(structured && read.statement.repeated.is_none());
     if releases
         .iter()
-        .any(|&id| repeats(cfg, &nodes, id) || !read_first(cfg, id, read, peers, calls))
+        .any(|&id| again(id) || !read_first(cfg, id, read, peers, calls))
     {
         return (nodes, true);
     }

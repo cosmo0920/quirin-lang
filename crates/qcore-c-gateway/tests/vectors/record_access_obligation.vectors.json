@@ -371,7 +371,7 @@
       "output_kind": "bool",
       "vectors": [
         {
-          "expected": false,
+          "expected": true,
           "id": "own_own",
           "input": {
             "peer": "own",

@@ -2136,6 +2136,36 @@
         "126",
         "QCore.PublishedResult"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; int subject(struct ta_s *p, struct ta_s *q) { q_free(q); if (p->next) { return 1; } return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-member-test-released-peer-in-a-condition",
+      "origin": "card MAY-ALIAS-POINTER-MEMBER-TEST",
+      "reason": "A pointer member of a record is tested after a release of another name of the same record type.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ta_s { int n; struct ta_s *next; }; int subject(struct ta_s *p, struct ta_s *q) { q_free(q); return p->next == 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-member-test-released-peer-in-a-return",
+      "origin": "card MAY-ALIAS-POINTER-MEMBER-TEST",
+      "reason": "A pointer member of a record is tested after a release of another name of the same record type.",
+      "rule_refs": [
+        "5f"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

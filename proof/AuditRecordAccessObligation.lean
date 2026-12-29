@@ -33,6 +33,9 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.the_rule_over_names_missed_a_file_scope_read
 #print axioms QCore.MayAlias.a_loaded_read_obliges
 #print axioms QCore.MayAlias.the_rule_over_names_missed_a_loaded_read
+#print axioms QCore.MayAlias.a_read_through_a_name_of_a_released_object_is_refused
+#print axioms QCore.MayAlias.a_source_read_of_a_name_is_refused_as_the_rule_over_names
+#print axioms QCore.MayAlias.a_test_of_a_pointer_member_is_refused
 #print axioms QCore.MayAlias.a_jump_free_run_does_not_jump
 #print axioms QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return
 #print axioms QCore.MayAlias.a_jump_leaves_the_block_without_returning
