@@ -151,7 +151,7 @@ struct Member {
 
 #[derive(Clone, Debug)]
 enum Target {
-    Record(String),
+    Record { id: String, tag: Option<String> },
     Enum,
     Alias(String),
     Type(Value),
@@ -311,7 +311,12 @@ impl AggregateFacts {
             match kind(inner) {
                 "ElaboratedType" | "ParenType" => cursor = children(inner).first(),
                 "RecordType" => match inner["decl"]["id"].as_str() {
-                    Some(record) => break Target::Record(record.to_owned()),
+                    Some(record) => {
+                        break Target::Record {
+                            id: record.to_owned(),
+                            tag: tagged_record_spelling(&inner["type"]),
+                        };
+                    }
                     None => break Target::Type(node["type"].clone()),
                 },
                 "EnumType" => break Target::Enum,
@@ -440,7 +445,7 @@ impl AggregateFacts {
             return TypeClass::Unread;
         }
         match self.typedefs.get(id) {
-            Some(Target::Record(record)) => self.record_class(record, depth + 1),
+            Some(Target::Record { id: record, .. }) => self.record_class(record, depth + 1),
             Some(Target::Enum) => TypeClass::Scalar,
             Some(Target::Alias(alias)) => self.typedef_class(alias, depth + 1),
             Some(Target::Type(ty)) => self.class_of_type(ty, depth + 1),
@@ -824,7 +829,7 @@ impl AggregateFacts {
             return Stored::Unread;
         }
         match self.typedefs.get(id) {
-            Some(Target::Record(record)) => Stored::Record(record),
+            Some(Target::Record { id: record, .. }) => Stored::Record(record),
             Some(Target::Enum) => Stored::Plain,
             Some(Target::Alias(alias)) => self.stored_alias(alias, depth + 1),
             Some(Target::Type(ty)) => self.stored(ty, depth + 1),
@@ -959,7 +964,7 @@ impl AggregateFacts {
             }),
             [name] => match self.typedef_names.get(*name) {
                 Some(Some(id)) => self.alias_record(id, depth),
-                Some(None) => Some(ClangPointee::Unread),
+                Some(None) => self.repeated_alias_record(name, depth),
                 // A builtin's name.
                 None => None,
             },
@@ -967,15 +972,36 @@ impl AggregateFacts {
         }
     }
 
-    /// The record the typedef `id` names, itself no pointer or array.
+    /// Card **MAY-ALIAS-REPEATED-TYPEDEF-UNREAD**: a typedef name declared
+    /// more than once resolves when every declaration resolves to the same
+    /// pointee; any disagreement or missing declaration stays `Unread`.
+    fn repeated_alias_record(&self, name: &str, depth: usize) -> Option<ClangPointee> {
+        let mut every = self
+            .repeated_typedefs
+            .get(name)
+            .into_iter()
+            .flatten()
+            .map(|id| self.alias_record(id, depth));
+        match every.next() {
+            Some(first) if every.all(|other| other == first) => first,
+            _ => Some(ClangPointee::Unread),
+        }
+    }
+
+    /// The object type the typedef `id` names, itself no pointer or array.
     fn alias_record(&self, id: &str, depth: usize) -> Option<ClangPointee> {
         if depth > DEPTH {
             return Some(ClangPointee::Unread);
         }
         match self.typedefs.get(id) {
-            // Which tag a record this unit does not define has is not kept.
-            Some(Target::Record(record)) if self.records.contains_key(record) => {
-                Some(ClangPointee::Record(record.clone()))
+            Some(Target::Record { id: record, tag }) => {
+                if self.records.contains_key(record) {
+                    Some(ClangPointee::Record(record.clone()))
+                } else if let Some(tag) = tag {
+                    self.record_spelled_at(tag, depth + 1)
+                } else {
+                    Some(ClangPointee::Unread)
+                }
             }
             Some(Target::Alias(alias)) => self.alias_record(alias, depth + 1),
             Some(Target::Enum) => None,
@@ -986,8 +1012,29 @@ impl AggregateFacts {
                     .or_else(|| ty["qualType"].as_str())?;
                 self.record_spelled_at(text, depth + 1)
             }
-            Some(Target::Record(_)) | None => Some(ClangPointee::Unread),
+            None => Some(ClangPointee::Unread),
         }
+    }
+}
+
+/// The `struct TAG` or `union TAG` spelling of a Clang `RecordType`, when the
+/// record has a tag (never an unnamed or anonymous record).
+fn tagged_record_spelling(ty: &Value) -> Option<String> {
+    let text = ty["desugaredQualType"]
+        .as_str()
+        .or_else(|| ty["qualType"].as_str())?;
+    let words = text.split_whitespace().collect::<Vec<_>>();
+    match words.as_slice() {
+        [tag @ ("struct" | "union"), name]
+            if !name.is_empty()
+                && !name.starts_with('(')
+                && name
+                    .bytes()
+                    .all(|byte| byte == b'_' || byte.is_ascii_alphanumeric()) =>
+        {
+            Some(format!("{tag} {name}"))
+        }
+        _ => None,
     }
 }
 

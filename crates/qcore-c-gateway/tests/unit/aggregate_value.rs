@@ -250,3 +250,174 @@ fn string_literal_lengths_decode_or_decline() {
     assert_eq!(extent(3, Some(3)).terminated(), Some(false));
     assert_eq!(extent(8, None).terminated(), None);
 }
+
+/// Collect `AggregateFacts` and parameter types of `probe` from Clang's AST.
+fn probe_pointees(source: &str) -> Option<BTreeMap<String, Option<ClangPointee>>> {
+    if crate::clang_command().is_err() {
+        assert!(
+            std::env::var_os("QCORE_CLANG").is_none(),
+            "explicit QCORE_CLANG configuration is invalid"
+        );
+        return None;
+    }
+    let ast = crate::typed_c_ast::translation_unit_ast(
+        source,
+        &crate::legacy_c::C11TranslationUnit::default(),
+    )
+    .unwrap_or_else(|error| panic!("Clang rejected fixture: {error}\n{source}"));
+    let mut facts = AggregateFacts::default();
+    AggregateFacts::collect(&ast, &mut facts);
+    let probe = children(&ast)
+        .iter()
+        .find(|node| kind(node) == "FunctionDecl" && node["name"].as_str() == Some("probe"))
+        .expect("missing function `probe`");
+    let mut out = BTreeMap::new();
+    for child in children(probe) {
+        if kind(child) == "ParmVarDecl"
+            && let Some(name) = child["name"].as_str()
+        {
+            out.insert(name.to_owned(), facts.pointed_record(&child["type"]));
+        }
+    }
+    Some(out)
+}
+
+/// Card **MAY-ALIAS-REPEATED-TYPEDEF-UNREAD**: repeated forward typedefs of
+/// one record resolve to that record (equal to `struct TAG *` and distinct
+/// from other records), not `Unread`.
+#[test]
+fn repeated_forward_typedef_resolves_to_its_record() {
+    let Some(pointees) = probe_pointees(
+        "\
+typedef struct s S;
+typedef struct s S;
+struct s { int n; };
+typedef struct s S3;
+typedef struct s S3;
+typedef struct s S3;
+typedef S AliasS;
+typedef union u U;
+typedef union u U;
+union u { int n; };
+struct t { int m; };
+void probe(S *p, struct s *q, S3 *r, AliasS *a, U *u, union u *u2, struct t *t) {}
+",
+    ) else {
+        return;
+    };
+    let s = pointees["p"].clone().expect("S * is a record pointer");
+    assert!(matches!(s, ClangPointee::Record(_)), "S * was {s:?}");
+    assert_eq!(pointees["q"].as_ref(), Some(&s));
+    assert_eq!(pointees["r"].as_ref(), Some(&s));
+    assert_eq!(pointees["a"].as_ref(), Some(&s));
+    let u = pointees["u"].clone().expect("U * is a record pointer");
+    assert!(matches!(u, ClangPointee::Record(_)), "U * was {u:?}");
+    assert_eq!(pointees["u2"].as_ref(), Some(&u));
+    let t = pointees["t"]
+        .clone()
+        .expect("struct t * is a record pointer");
+    assert!(matches!(t, ClangPointee::Record(_)), "struct t * was {t:?}");
+    assert!(!s.related(&t));
+    assert!(!s.related(&u));
+    assert!(!u.related(&t));
+}
+
+/// Card **MAY-ALIAS-REPEATED-TYPEDEF-UNREAD**: opaque struct/union typedefs
+/// retain their tag so equal tags resolve to one record and different tags
+/// resolve to two distinct records.
+#[test]
+fn opaque_typedefs_keep_their_tags_and_distinguish_different_tags() {
+    let Some(pointees) = probe_pointees(
+        "\
+typedef struct a A;
+typedef struct a A2;
+typedef struct a AR;
+typedef struct a AR;
+typedef A A3;
+typedef const struct a CA;
+typedef struct b B;
+typedef union ua UA;
+typedef union ub UB;
+struct defined { int n; };
+void probe(A *a, A2 *a2, AR *ar, A3 *a3, CA *ca, struct a *sa, B *b, struct b *sb,
+           UA *ua, union ua *uua, UB *ub, struct defined *d) {}
+",
+    ) else {
+        return;
+    };
+    let expected_a = ClangPointee::Record("struct a".to_owned());
+    let expected_b = ClangPointee::Record("struct b".to_owned());
+    let expected_ua = ClangPointee::Record("union ua".to_owned());
+    let expected_ub = ClangPointee::Record("union ub".to_owned());
+
+    for name in ["a", "a2", "ar", "a3", "ca", "sa"] {
+        assert_eq!(pointees[name].as_ref(), Some(&expected_a), "{name}");
+    }
+    for name in ["b", "sb"] {
+        assert_eq!(pointees[name].as_ref(), Some(&expected_b), "{name}");
+    }
+    for name in ["ua", "uua"] {
+        assert_eq!(pointees[name].as_ref(), Some(&expected_ua), "{name}");
+    }
+    assert_eq!(pointees["ub"].as_ref(), Some(&expected_ub));
+
+    let defined = pointees["d"].clone().expect("struct defined *");
+    assert!(matches!(defined, ClangPointee::Record(_)));
+    assert!(!expected_a.related(&expected_b));
+    assert!(!expected_a.related(&defined));
+    assert!(!expected_a.related(&expected_ua));
+    assert!(!expected_ua.related(&expected_ub));
+}
+
+/// Card **MAY-ALIAS-REPEATED-TYPEDEF-UNREAD**: fail-closed controls stay
+/// `Unread` (or `None` for `void *`).
+#[test]
+fn disagreeing_or_untyped_typedefs_stay_fail_closed() {
+    let Some(pointees) = probe_pointees(
+        "\
+struct complete_s { int n; };
+typedef struct a Disagree;
+typedef struct a DisagreeScalar;
+typedef struct dup Dup;
+typedef struct { int n; } Anon1;
+typedef struct { int n; } Anon2;
+typedef __typeof__(struct a) TypeofA;
+void shadow_records(void) {
+    typedef struct b Disagree;
+    typedef int DisagreeScalar;
+    struct dup { int x; };
+    (void)sizeof(Disagree *);
+    (void)sizeof(DisagreeScalar *);
+    (void)sizeof(struct dup);
+}
+void second_dup(void) {
+    struct dup { int y; };
+    (void)sizeof(struct dup);
+}
+void probe(Disagree *d, DisagreeScalar *ds, Dup *dup, TypeofA *ta,
+           _Atomic(struct complete_s) *at, void *v, Anon1 *an1, Anon2 *an2) {}
+",
+    ) else {
+        return;
+    };
+    assert_eq!(pointees["d"], Some(ClangPointee::Unread));
+    assert_eq!(pointees["ds"], Some(ClangPointee::Unread));
+    assert_eq!(pointees["dup"], Some(ClangPointee::Unread));
+    // Clang desugars `typedef __typeof__(struct a) TypeofA;` to `struct a`;
+    // an undesugared `typeof(...)` spelling stays `Unread`.
+    assert_eq!(
+        pointees["ta"],
+        Some(ClangPointee::Record("struct a".to_owned()))
+    );
+    assert_eq!(
+        AggregateFacts::default().record_spelled("typeof(x)"),
+        Some(ClangPointee::Unread)
+    );
+    assert_eq!(pointees["at"], Some(ClangPointee::Unread));
+    assert_eq!(pointees["v"], None);
+    let an1 = pointees["an1"].clone().expect("Anon1 *");
+    let an2 = pointees["an2"].clone().expect("Anon2 *");
+    assert!(matches!(an1, ClangPointee::Record(_)));
+    assert!(matches!(an2, ClangPointee::Record(_)));
+    assert_ne!(an1, an2);
+}

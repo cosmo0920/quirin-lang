@@ -2541,17 +2541,6 @@
       "source_sha256": "e01daa409c46d31a4cabf3ca2e4d02f85c10e92ca4501dd2ab367b85bf8a3e13",
       "verdict": "Unknown"
     },
-    "a_view_as_the_typedef_is_refused_as_the_plain_spelling#12": {
-      "contracts": "typedef_record_alias",
-      "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
-      "diagnostics": [
-        "unsupported:indirect memory access is outside the resource projection"
-      ],
-      "entry": "w",
-      "rule_citation": null,
-      "source_sha256": "7928f16e6b9a1614af52ba2768f6f5c8e1be5341f2ab7550c06b84a5452c3904",
-      "verdict": "Unknown"
-    },
     "an_unrelated_or_discharged_pair_keeps_its_answer#01": {
       "contracts": "typedef_record_alias",
       "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
@@ -2640,6 +2629,15 @@
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "b4fcc7f24d617b2e8bd496c2c7f85dfbefa473660744a226ea9ff9581a244af0",
+      "verdict": "Safe"
+    },
+    "an_unrelated_or_discharged_pair_keeps_its_answer#11": {
+      "contracts": "typedef_record_alias",
+      "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": "5f",
+      "source_sha256": "7928f16e6b9a1614af52ba2768f6f5c8e1be5341f2ab7550c06b84a5452c3904",
       "verdict": "Safe"
     },
     "every_use_of_the_record_keeps_the_obligation#01": {
@@ -2891,6 +2889,12 @@
       "rule_citation": null,
       "source_sha256": "d2ba05e8e68a031b42c6361c0f9fee225b992ee4cc64a6d076b60c6bf80948ef",
       "verdict": "Unknown"
+    }
+  },
+  "retired_cases": {
+    "a_view_as_the_typedef_is_refused_as_the_plain_spelling#12": {
+      "reason": "moved to an_unrelated_or_discharged_pair_keeps_its_answer#11 under MAY-ALIAS-REPEATED-TYPEDEF-UNREAD (opaque struct typedef retains its tag)",
+      "rule_citation": "5f"
     }
   },
   "schema_version": 1,

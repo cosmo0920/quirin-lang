@@ -329,10 +329,9 @@ fn a_view_as_the_typedef_is_refused_as_the_plain_spelling() {
             "typedef S T; int w(void *v, T *q) { int k; k = ((S *) v)->n; return k; }",
             "union u { int n; char c; }; \
              int w(void *v, union u *q) { int k; k = ((union u *) v)->n; return k; }",
-            // `D` has two meanings in the unit, and `O` names no definition.
+            // `D` has two meanings in the unit.
             "typedef struct s D; int w(void *v, D *q) { typedef struct r D; int k; \
              k = ((S *) v)->n; return k; }",
-            "typedef struct o O; int w(void *v, O *q) { int k; k = ((S *) v)->n; return k; }",
         ]),
         |status, _| status == "Unknown",
     );
@@ -357,6 +356,9 @@ fn an_unrelated_or_discharged_pair_keeps_its_answer() {
             "int w(S *p, S *q) { return p->n + q->n; }",
             // A product is no declaration.
             "int w(S *p, int a, int b) { k_look(p); if (a * b) { return 1; } return p->n; }",
+            // Card MAY-ALIAS-REPEATED-TYPEDEF-UNREAD: opaque `O` keeps its tag
+            // `struct o` and is unrelated to `S` (`struct s`).
+            "typedef struct o O; int w(void *v, O *q) { int k; k = ((S *) v)->n; return k; }",
         ]),
         |status, keys| status == "Safe" && keys.is_empty(),
     );
