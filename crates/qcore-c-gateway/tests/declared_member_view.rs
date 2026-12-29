@@ -54,7 +54,15 @@ fn a_kept_view_of_a_counter_is_undecided() {
             "*(struct x_plain *) t = *r;",
             "void *u = t; *(int *) u = 5;",
             "void *u = t; x_fill(u, 0, sizeof(*t));",
-            "const void *u = t; k = *(const int *) u;",
+        ],
+        "Unknown",
+        VIEW,
+    );
+    // Card DECLARED-MEMBER-READING-VIEW: a local `const` pointer conversion
+    // that never casts away `const` or escapes stays admitted (`Safe`).
+    expect_all(&["const void *u = t; k = *(const int *) u;"], "Safe", "");
+    expect_all(
+        &[
             "int *u = (int *) (t + 1); u[-2] = 5;",
             "int *u = k ? (int *) t : &r->off; *u = 5;",
             "int *u = (int *) (k ? t : o); *u = 5;",
@@ -311,4 +319,111 @@ fn verdict_lock_matches() {
     );
     assert_eq!(session.len(), 77);
     session.verify_or_emit(include_str!("locks/declared_member_view.verdicts.lock"));
+}
+
+/// Card **DECLARED-MEMBER-READING-VIEW**: a local `const` pointer conversion
+/// that never casts away `const` or escapes, and a converted pointer handed to
+/// a strictly read-only body in the unit, stay admitted (`Safe`).
+#[test]
+fn a_readonly_const_local_or_in_unit_callee_stays_admitted() {
+    expect_all(
+        &[
+            "const void *u = t; k = *(const int *) u;",
+            "const void *u; u = t; k = *(const int *) u;",
+            "const void *u = t; const struct x_task *s = (const struct x_task *) u; k = s->other;",
+            "const void *u = t; x_read(u);",
+            "const void *u = t; if (u != 0) k = 1;",
+            "const void *u = t; (void) u;",
+            "const void *u = p; k = ((const struct x_chan *) u)->other;",
+            "const void *u = t; const void *v = u; k = *(const int *) v;",
+        ],
+        "Safe",
+        "",
+    );
+    expect(
+        [
+            // Comparator taking `const void *` with its body in the unit (counter).
+            "static int x_cmp(const void *a, const void *b) { \
+             const struct x_task *ta = (const struct x_task *) a; \
+             const struct x_task *tb = (const struct x_task *) b; \
+             return ta->other - tb->other; } \
+             int w(struct x_task *t, struct x_task *o) { return x_cmp(t, o); }",
+            // Comparator taking `const void *` with its body in the unit (cell).
+            "static int x_cmp_chan(const void *a) { \
+             const struct x_chan *ca = (const struct x_chan *) a; \
+             return ca->other; } \
+             int w(struct x_chan *p) { return x_cmp_chan(p); }",
+            // Chained in-unit read-only helpers.
+            "static int x_cmp_inner(const void *a) { return ((const struct x_task *) a)->other; } \
+             static int x_cmp_outer(const void *a) { return x_cmp_inner(a); } \
+             int w(struct x_task *t) { return x_cmp_outer(t); }",
+            // In-unit read-only helper delegating to a modeled `const` callee.
+            "static void x_in_read(const void *a) { x_read(a); } \
+             int w(struct x_task *t) { x_in_read(t); return 0; }",
+            // In-unit helper taking non-const `void *` that only reads through `const`.
+            "static int x_peek_raw(void *a) { return *(const int *) a; } \
+             int w(struct x_task *t) { return x_peek_raw(t); }",
+        ]
+        .into_iter()
+        .map(str::to_owned),
+        "Safe",
+        "",
+    );
+}
+
+/// Card **DECLARED-MEMBER-READING-VIEW** fail-closed controls: casting away
+/// `const`, storing into an escaping field, passing to an unmodeled or
+/// non-`const` callee, or calling a mutating/casting-away-`const` body MUST
+/// stay `Unknown`.
+#[test]
+fn a_mutating_or_escaping_reading_view_stays_refused() {
+    expect_all(
+        &[
+            "const void *u = t; int *m = (int *) u; *m = 5;",
+            "const void *u = t; k = *(int *) u;",
+            "const void *u = t; unsigned long long a = (unsigned long long) u; (void) a;",
+            "const void *u = t; x_look((void *) u);",
+            "const void *u = t; const void **pp = &u; (void) pp;",
+            "static const void *u; u = t; k = *(const int *) u;",
+            "const void *u; void *bad = (void *) (u = t); (void) bad;",
+            "void *u = t; k = *(const int *) u;",
+        ],
+        "Unknown",
+        VIEW,
+    );
+    expect(
+        [
+            // Unmodeled external callee taking `const void *`.
+            "void x_unmodeled(const void *p); \
+             int w(struct x_task *t) { const void *u = t; x_unmodeled(u); return 0; }",
+            // Returning a `const` local escapes the view.
+            "const void *w(struct x_task *t) { const void *u = t; return u; }",
+            // Storing into an opaque struct field escapes.
+            "struct x_queue { const void *opaque; }; \
+             int w(struct x_queue *q, struct x_task *t) { q->opaque = t; return 0; }",
+            "struct x_queue { const void *opaque; }; \
+             int w(struct x_queue *q, struct x_task *t) { const void *u = t; q->opaque = u; return 0; }",
+            // In-unit comparator that casts away `const` and writes.
+            "static int x_bad_cmp(const void *a) { *(int *) a = 5; return 0; } \
+             int w(struct x_task *t) { return x_bad_cmp(t); }",
+            // In-unit comparator that casts away `const` even just to read.
+            "static int x_cast_cmp(const void *a) { return *(int *) a; } \
+             int w(struct x_task *t) { return x_cast_cmp(t); }",
+            // In-unit comparator calling an unmodeled callee.
+            "void x_unmodeled(const void *p); \
+             static int x_unm_cmp(const void *a) { x_unmodeled(a); return 0; } \
+             int w(struct x_task *t) { return x_unm_cmp(t); }",
+            // In-unit comparator stashing the pointer into an escaping struct field.
+            "struct x_queue { const void *opaque; }; \
+             static void x_stash(struct x_queue *q, const void *a) { q->opaque = a; } \
+             int w(struct x_queue *q, struct x_task *t) { x_stash(q, t); return 0; }",
+            // Recursive in-unit helper fails closed.
+            "static int x_rec(const void *a, int n) { return n > 0 ? x_rec(a, n - 1) : 0; } \
+             int w(struct x_task *t) { return x_rec(t, 1); }",
+        ]
+        .into_iter()
+        .map(str::to_owned),
+        "Unknown",
+        VIEW,
+    );
 }
