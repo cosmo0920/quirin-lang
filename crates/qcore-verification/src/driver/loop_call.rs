@@ -197,6 +197,19 @@ fn has_summary_loop(parsed: &SourceProgram, function: &SourceDeclaration) -> boo
     })
 }
 
+/// Whether a summarized loop stands inside a branch of `statements`.
+fn has_summary_loop_in_arm(parsed: &SourceProgram, statements: &[Located<StatementKind>]) -> bool {
+    statements.iter().any(|statement| {
+        statement.value.nested_blocks().iter().any(|block| {
+            block
+                .statements
+                .iter()
+                .any(|inner| loop_summary::is_summary_loop_attribute(parsed, inner))
+                || has_summary_loop_in_arm(parsed, &block.statements)
+        })
+    })
+}
+
 /// Whether `function` writes a call that passes its own parameter to a function
 /// with a summarized loop. Its lowering decides whether that call is admitted.
 fn has_forwarding_call(parsed: &SourceProgram, function: &SourceDeclaration) -> bool {
@@ -266,6 +279,35 @@ impl FunctionLowering<'_> {
             arguments,
             forwards,
         })
+    }
+
+    /// Why a call that would run a parameter-bounded loop is refused, when a
+    /// branch arm is the reason (card `LOOP-SUMMARY-IN-ARM`). `None` leaves the
+    /// statement to its general refusal, at the same code.
+    pub(super) fn refuse_loop_call(
+        &self,
+        span: Span,
+        tokens: &[Token],
+        position: ArmPosition,
+    ) -> Option<SourceDiagnostic> {
+        let (callee, _) = read_arguments(tokens)?;
+        let function = function_with_parameters(self.parsed, &callee)?;
+        let why = if position.conditional()
+            && (has_summary_loop(self.parsed, function)
+                || has_forwarding_call(self.parsed, function))
+        {
+            "a call that passes a loop's count stands at the top level of a body, and this one \
+             is in a branch arm or after a branch one arm of which returns"
+        } else if function
+            .body
+            .as_ref()
+            .is_some_and(|body| has_summary_loop_in_arm(self.parsed, &body.statements))
+        {
+            "it has a summarized loop inside a branch arm, which is checked and has no emitted form"
+        } else {
+            return None;
+        };
+        Some(unemittable(span, &callee, why))
     }
 
     /// Lower the call into every model the route checks.

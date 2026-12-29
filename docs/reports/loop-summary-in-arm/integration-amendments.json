@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LOOP-SUMMARY-IN-ARM",
+ "base": "7745d77e0",
+ "measured_tip": "d0e84c434",
+ "increment_paragraph": "**LOOP-SUMMARY-IN-ARM** (base `7745d77e0`, discharges the follow-up of the same name, row R06; [report](../../reports/loop-summary-in-arm/README.md)). On the sequential route a `[| #summarize |]` loop may stand in a branch arm at any depth, and in the statements after a branch that returns. The branch joins the arms' summarized flows and identity models. The names the loop's body binds end with it (`OwnershipOp::Scope`), because the ownership join compares released names; a name that still holds a resource there is refused, and a release of an outer resource stays visible, so a loop that leaks or releases in one arm only keeps its `Q046`. An acquiring loop in an arm that `&&` or `||` writes more than once is refused at `Q097`. Native runs of admitted programs equal the reference and the trace of a program with no branch and no loop. `QCore.SourceLoopArm` states the scope, the join and the count of copies, bound by 264 vector rows; it is a model, not a refinement of the emitted C. A parameter-bounded loop in an arm is checked and has no emitted form (`Q500` at the call). The C of every tracked program is unchanged.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOP-SUMMARY-IN-ARM",
+   "operation": "retire",
+   "source": "docs/reports/loop-summary-in-arm/README.md",
+   "why": "DISCHARGED: driver/loop_summary.rs lowers a summarized loop in a branch arm and in a hoisted continuation, and qcore_core::ownership::OwnershipOp::Scope ends the body's names with the loop, so the branch joins the arm's summarized flow and its identity models. compiler/tests/source_loop_emission.rs::a_loop_in_an_arm_runs_when_its_arm_is_taken and a_loop_in_a_hoisted_continuation_runs are the native runs; a_loop_that_leaks_or_releases_in_one_arm_is_refused holds the conditional leak and the conditional double release at Q046. Lean: QCore.SourceLoopArm.balanced_loops_join, leaking_loop_arm_refused, release_joins_only_a_release and copies_admitted_iff_identities_once, bound by source_loop_arm.vectors.json."
+  },
+  {
+   "id": "LOOP-SUMMARY-ARM-EMISSION",
+   "operation": "register",
+   "title": "A parameter-bounded loop in a branch arm is checked and never run",
+   "text": "A function whose parameter-bounded summarized loop stands in a branch arm is admitted as a declaration, and a call that passes it a count is refused at Q500 by name (driver/loop_call.rs, refuse_loop_call), as is any call that passes a loop's count inside an arm or after a branch that returns, a forwarded count included. qcore_core::bounded_call::BoundedFunction is a list of steps and has no branch. DISCHARGE: give it a branch step whose condition is decided at check time or emitted, count the events and the identities of the arm that runs, extend QCore.SourceLoopEmission to the branch step, and run a function with a loop in either arm natively at 0, 1, a middle count and a maximum.",
+   "source": "docs/reports/loop-summary-in-arm/README.md",
+   "recorded_by": "LOOP-SUMMARY-IN-ARM"
+  }
+ ],
+ "profiles": []
+}

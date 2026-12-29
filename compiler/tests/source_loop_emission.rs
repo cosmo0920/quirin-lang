@@ -33,6 +33,10 @@
 //! call: a function's own parameter is an argument when the callee's parameter
 //! holds every value of it. The rule and the composed count are bound to
 //! `QCore.SourceLoopEmission` by the same vectors as the argument.
+//!
+//! Card `LOOP-SUMMARY-IN-ARM` lowers a summarized loop inside a branch arm. The
+//! joins and the conditions are bound to `QCore.SourceLoopArm` by
+//! `crates/qcore-core/tests/vectors/source_loop_arm.vectors.json`.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -1814,4 +1818,495 @@ fn a_forwarded_call_keeps_the_gates_of_a_direct_one() {
         )),
         "Q200"
     );
+}
+
+// --- A loop inside a branch arm. ------------------------------------------
+
+/// The statements of a vector row's body, with sites `first` and `first + 1`.
+fn arm_body(statements: &[&str], first: u64) -> String {
+    statements
+        .iter()
+        .map(|statement| match *statement {
+            "acquireFirst" => take("y", first),
+            "dropFirst" => "    drop y;\n".to_owned(),
+            "acquireSecond" => take("z", first + 1),
+            "dropSecond" => "    drop z;\n".to_owned(),
+            "dropOuter" => "    drop x;\n".to_owned(),
+            other => panic!("no statement {other}"),
+        })
+        .collect()
+}
+
+fn branch(condition: &str, then_arm: &str, else_arm: &str) -> String {
+    format!("    if ({condition}) {{\n{then_arm}    }} else {{\n{else_arm}    }}\n")
+}
+
+fn churning(count: u64, site: u64) -> String {
+    exact(count, &format!("{}    drop y;\n", take("y", site)))
+}
+
+/// `x`, then `body`, then `drop x;`.
+fn holding(body: &str) -> String {
+    entry(&format!("{}{body}    drop x;\n", take("x", 1)))
+}
+
+/// The program is admitted, and its native run is its reference trace, which is
+/// the trace of `twin`, a program with neither a branch nor a loop.
+fn runs_as(source: &str, twin: &str) {
+    let module = compile(source).unwrap_or_else(|error| panic!("{error:?}\n{source}"));
+    let reference = module.reference_observation.as_ref().unwrap();
+    let twin = compile(twin).unwrap();
+    assert_eq!(
+        Some(reference),
+        twin.reference_observation.as_ref(),
+        "{source}"
+    );
+    assert_eq!(
+        &native(module.c_source.as_deref().unwrap()),
+        reference,
+        "{source}"
+    );
+}
+
+/// A condition of the vectors as source, over leaves that hold.
+fn condition(tree: decision_vectors::CtorValue<'_>, id: &str) -> String {
+    let operand = |index| condition(tree.arg_ctor(index, id), id);
+    match tree.ctor {
+        "leaf" => "1 < 2".to_owned(),
+        "not" => format!("!({})", operand(0)),
+        "and" => format!("({}) && ({})", operand(0), operand(1)),
+        "or" => format!("({}) || ({})", operand(0), operand(1)),
+        other => panic!("no condition `{other}`"),
+    }
+}
+
+#[test]
+fn the_loops_of_two_arms_match_lean() {
+    let file = decision_vectors::VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_loop_arm.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceLoopArm");
+    let mut harness = file.harness();
+    // A count of zero is an arm without a loop: `0..0` is refused (`Q098`).
+    let arms = harness.assert_table(
+        "arms_admitted",
+        |row| {
+            let arm = |site: &str, body: &str, count: &str| match row.nat(count) {
+                0 => String::new(),
+                count => exact(count, &arm_body(&row.str_list(body), row.nat(site))),
+            };
+            let branch = branch(
+                "1 < 2",
+                &arm("then_site", "then_body", "then_count"),
+                &arm("else_site", "else_body", "else_count"),
+            );
+            let after = if row.bool("drop_after") {
+                "    drop x;\n"
+            } else {
+                ""
+            };
+            compile(&entry(&format!("{}{branch}{after}", take("x", 1)))).is_ok()
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(arms.len(), 198);
+    // The loop is in either arm, and the other is empty or absent.
+    let maxima = harness.assert_table(
+        "maximum_arm_admitted",
+        |row| {
+            let body = arm_body(&row.str_list("body"), 2);
+            let bounded = format!("    [| #summarize |]\n    for i in 0..n {{\n{body}    }}\n");
+            let decisions = [
+                branch("1 < 2", &bounded, ""),
+                branch("1 < 2", "", &bounded),
+                format!("    if (1 < 2) {{\n{bounded}    }}\n"),
+            ]
+            .map(|branch| {
+                let body = format!("{}{branch}    drop x;\n", take("x", 1));
+                compile(&format!(
+                    "module library;\n\n{}",
+                    program("n: u8", &body, "")
+                ))
+                .is_ok()
+            });
+            assert!(decisions.iter().all(|other| *other == decisions[0]));
+            decisions[0]
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(maxima.len(), 10);
+    let copies = harness.assert_table(
+        "copies_admitted",
+        |row| {
+            let arm = |acquires: &str, site| match row.bool(acquires) {
+                true => churning(2, site),
+                false => String::new(),
+            };
+            let source = entry(&branch(
+                &condition(row.ctor("condition"), &row.id),
+                &arm("then_acquires", 2),
+                &arm("else_acquires", 3),
+            ));
+            let admitted = compile(&source);
+            if let Err(refused) = &admitted {
+                assert_eq!(refused[0].code, "Q097", "{}", row.id);
+            }
+            admitted.is_ok()
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(copies.len(), 56);
+    harness.finish();
+}
+
+/// Admitted programs with a loop in an arm, each with either arm taken.
+#[test]
+fn a_loop_in_an_arm_runs_when_its_arm_is_taken() {
+    let straight = |site: u64, count: u64| {
+        (0..count)
+            .map(|k| {
+                format!(
+                    "{}    drop y{site}_{k};\n",
+                    take(&format!("y{site}_{k}"), identity(site, k))
+                )
+            })
+            .collect::<String>()
+    };
+    let release = || exact(1, "    drop x;\n");
+    for (taken, condition) in [(true, "1 < 2"), (false, "2 < 1")] {
+        let one = |first: String, second: String| if taken { first } else { second };
+        // One arm loops and the other does nothing: no iteration runs.
+        runs_as(
+            &holding(&branch(condition, &churning(3, 2), "")),
+            &holding(&one(straight(2, 3), String::new())),
+        );
+        // Different counts and sites, and the same local name.
+        runs_as(
+            &holding(&branch(condition, &churning(3, 2), &churning(2, 4))),
+            &holding(&one(straight(2, 3), straight(4, 2))),
+        );
+        // Both arms release the outer resource, one of them outside a loop.
+        for other in [release(), "    drop x;\n".to_owned()] {
+            runs_as(
+                &entry(&format!(
+                    "{}{}",
+                    take("x", 1),
+                    branch(
+                        condition,
+                        &format!("{}{}", churning(2, 2), release()),
+                        &other
+                    )
+                )),
+                &holding(&one(straight(2, 2), String::new())),
+            );
+        }
+        // An arm of an arm, after an outer release and beside a loop.
+        let inner = branch(condition, &churning(2, 4), &churning(3, 6));
+        runs_as(
+            &entry(&format!(
+                "{}{}",
+                take("x", 1),
+                branch(
+                    condition,
+                    &format!("    drop x;\n{}{inner}", churning(2, 2)),
+                    "    drop x;\n"
+                )
+            )),
+            &entry(&format!(
+                "{}    drop x;\n{}",
+                take("x", 1),
+                one(
+                    format!("{}{}", straight(2, 2), straight(4, 2)),
+                    String::new()
+                )
+            )),
+        );
+        // An `else if` chain.
+        runs_as(
+            &holding(&format!(
+                "    if (2 < 1) {{\n{}    }} else if ({condition}) {{\n{}    }} else {{\n{}    }}\n",
+                churning(2, 2),
+                churning(2, 4),
+                churning(2, 6)
+            )),
+            &holding(&one(straight(4, 2), straight(6, 2))),
+        );
+    }
+}
+
+/// Beside a call that runs a parameter-bounded loop, under `||`, and in a
+/// function called without arguments.
+#[test]
+fn a_loop_in_an_arm_keeps_the_gates_around_it() {
+    // The arm's identities and the call's are one run's.
+    let beside = |site: u64| {
+        program(
+            "n: u8",
+            CHURN,
+            &format!(
+                "{}    helper(2);\n",
+                branch("1 < 2", &churning(2, site), "")
+            ),
+        )
+    };
+    let module = compile(&beside(7)).unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    assert_eq!(acquisitions(&reference.trace), 4);
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+    assert_eq!(refusal(&beside(2)).0, "Q202");
+    // Under `||` a loop that acquires nothing may be written twice.
+    let release = exact(1, "    drop x;\n");
+    runs_as(
+        &entry(&format!(
+            "{}{}",
+            take("x", 1),
+            branch("2 < 1 || 1 < 2", &release, &release)
+        )),
+        &holding(""),
+    );
+    // A called function that acquires keeps its refusal, whichever arm runs.
+    let called = |condition: &str| {
+        format!(
+            "error Failure {{ Failed; }}\n\nfn helper() -> unit {{\n{}    return;\n}}\n\nfn main() -> i32 {{\n    helper();\n    return 0;\n}}\n",
+            branch(condition, &churning(2, 2), "")
+        )
+    };
+    for condition in ["1 < 2", "2 < 1"] {
+        assert_eq!(refusal(&called(condition)).0, "Q200", "{condition}");
+    }
+}
+
+/// An arm that returns after its loop, and the statements after the branch,
+/// which are lowered inside the arm that reaches them.
+#[test]
+fn a_loop_in_a_hoisted_continuation_runs() {
+    let returns = |body: &str| format!("{body}    drop x;\n    return 7;\n");
+    let program = |condition: &str, arm: &str, rest: &str| {
+        entry(&format!(
+            "{}    if ({condition}) {{\n{}    }}\n{rest}    drop x;\n",
+            take("x", 1),
+            returns(arm)
+        ))
+    };
+    let trace = |source: &str| {
+        let module = compile(source).unwrap_or_else(|error| panic!("{error:?}\n{source}"));
+        let reference = module.reference_observation.unwrap();
+        assert_eq!(native(module.c_source.as_deref().unwrap()), reference);
+        reference.trace
+    };
+    use TraceEvent::{Acquire as A, Release as R};
+    let second = identity(4, 1);
+    let source = |condition| program(condition, &churning(1, 2), &churning(2, 4));
+    assert_eq!(trace(&source("1 < 2")), [A(1), A(2), R(2), R(1)]);
+    assert_eq!(
+        trace(&source("2 < 1")),
+        [A(1), A(4), R(4), A(second), R(second), R(1)]
+    );
+    // A branch in the continuation, with a loop in its own arm.
+    let nested = branch("1 < 2", &churning(1, 4), "");
+    assert_eq!(
+        trace(&program("2 < 1", "", &nested)),
+        [A(1), A(4), R(4), R(1)]
+    );
+    // The other gates hold there too.
+    let code = |arm: &str, rest: &str| refusal(&program("1 < 2", arm, rest)).0;
+    assert_eq!(code("", &exact(1, "    drop x;\n")), "Q046");
+    let held = format!("{}{}    drop b;\n", take("b", 6), churning(1, 4));
+    assert_eq!(code("", &held), "Q103");
+    assert_eq!(code("", &exact(1, &take("y", 4))), "Q202");
+    assert_eq!(code("", &exact(2, &take("y", 4))), "Q099");
+    assert_eq!(code(&exact(1, &take("y", 4)), ""), "Q202");
+    assert_eq!(code(&churning(1, 4), &churning(1, 4)), "Q202");
+    // `&&` writes the arm that falls through, and so the continuation, twice.
+    let twice = |condition: &str| program(condition, "", &churning(2, 4));
+    assert_eq!(refusal(&twice("1 < 2 && 2 < 1")).0, "Q097");
+    assert_eq!(trace(&twice("2 < 1 || 2 < 1")).len(), 6);
+}
+
+/// An allocator that refuses in the arm's second iteration: that iteration and
+/// the entry release what they hold.
+#[test]
+fn an_allocation_refused_in_an_arm_releases_that_iteration() {
+    let body = format!("{}{}    drop z;\n    drop y;\n", take("y", 2), take("z", 3));
+    let module = compile(&holding(&branch("1 < 2", &exact(3, &body), ""))).unwrap();
+    let c = module.c_source.as_deref().unwrap();
+    let marker = "static bool q_acquire(";
+    assert_eq!(c.matches("malloc(1)").count(), 1);
+    assert_eq!(c.matches(marker).count(), 1);
+    let refused = c
+        .replace("malloc(1)", "(q_attempts++ < 4 ? malloc(1) : NULL)")
+        .replace(marker, &format!("static int q_attempts;\n\n{marker}"));
+    let run = run(&sequential_observation::instrument(&refused));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let stdout = String::from_utf8(run.stdout).unwrap();
+    let events = stdout
+        .lines()
+        .filter(|line| line.starts_with("A ") || line.starts_with("R "))
+        .collect::<Vec<_>>();
+    let second = identity(2, 1);
+    assert_eq!(
+        events,
+        [
+            "A 1".to_owned(),
+            "A 2".to_owned(),
+            "A 3".to_owned(),
+            "R 3".to_owned(),
+            "R 2".to_owned(),
+            format!("A {second}"),
+            format!("R {second}"),
+            "R 1".to_owned(),
+        ],
+        "{stdout}"
+    );
+    assert_eq!(stdout.lines().last(), Some("ERR 1"), "{stdout}");
+}
+
+#[test]
+fn a_loop_that_leaks_or_releases_in_one_arm_is_refused() {
+    let leak = |site| exact(1, &take("y", site));
+    let release = || exact(1, "    drop x;\n");
+    let both = |first: &str, second: &str| {
+        let forward = refusal(&holding(&branch("1 < 2", first, second)));
+        let backward = refusal(&holding(&branch("1 < 2", second, first)));
+        assert_eq!(forward.0, backward.0);
+        forward
+    };
+    // The conditional leak and the conditional double release, at the join.
+    assert_eq!(both(&leak(2), "").0, "Q046");
+    assert_eq!(both(&release(), "").0, "Q046");
+    assert_eq!(both(&release(), &churning(2, 2)).0, "Q046");
+    // Equal net changes over different resources.
+    assert_eq!(both(&leak(2), &leak(3)).0, "Q046");
+    let swap = exact(1, &format!("    drop x;\n{}", take("y", 2)));
+    assert_eq!(both(&swap, "").0, "Q046");
+    // An acquiring loop that repeats is refused where it stands.
+    assert_eq!(both(&exact(2, &take("y", 2)), "").0, "Q099");
+    let releases_too = format!("    drop x;\n{}    drop y;\n", take("y", 2));
+    let (code, message) = both(&exact(2, &releases_too), "");
+    assert_eq!(code, "Q099");
+    assert!(message.contains("releases `x`"), "{message}");
+    // A name bound in an arm's loop is not one after it, or after the join.
+    for late in [
+        branch("1 < 2", &format!("{}    drop y;\n", churning(1, 2)), ""),
+        format!("{}    drop y;\n", branch("1 < 2", &churning(1, 2), "")),
+    ] {
+        assert_eq!(refusal(&holding(&late)).0, "Q013");
+    }
+    // One identity in two arms is one slot in the emitted C.
+    assert_eq!(both(&churning(1, 2), &churning(1, 2)).0, "Q202");
+    assert_eq!(both(&churning(2, 2), &churning(2, 2)).0, "Q099");
+    // An acquisition outside a loop keeps its refusal.
+    let bare = format!("{}    drop y;\n", take("y", 2));
+    assert_eq!(both(&bare, "").0, "Q103");
+    for beside in [
+        format!("{bare}{}", churning(1, 4)),
+        format!("{}{bare}", churning(1, 4)),
+    ] {
+        assert_eq!(both(&beside, "").0, "Q103");
+    }
+    // A copied arm acquires in a branch of its own too, in either arm of it.
+    for inner in [
+        branch("1 < 2", &churning(1, 4), ""),
+        branch("1 < 2", "", &churning(1, 4)),
+    ] {
+        let copied = holding(&branch("1 < 2 && 2 < 1", "", &inner));
+        assert_eq!(refusal(&copied).0, "Q097");
+        compile(&holding(&branch("1 < 2 && 2 < 1", &inner, ""))).unwrap();
+    }
+    // The bound's own gates.
+    for bound in ["0", "4097"] {
+        let source = entry(&branch(
+            "1 < 2",
+            &format!("    [| #summarize |]\n    for i in 0..{bound} {{ }}\n"),
+            "",
+        ));
+        assert_eq!(refusal(&source).0, "Q098", "{bound}");
+    }
+}
+
+/// A parameter-bounded loop in an arm is checked: the function's flow is the
+/// maximum's summary, joined with the other arm's.
+#[test]
+fn a_maximum_in_an_arm_is_joined_and_never_run() {
+    let library = |body: &str| {
+        format!(
+            "module library;\n\nerror Failure {{ Failed; }}\n\nfn helper(n: u8, m: u16) -> unit {{\n{body}    return;\n}}\n"
+        )
+    };
+    let second = CHURN
+        .replace("0..n", "0..m")
+        .replace("qcore_acquire(2,", "qcore_acquire(3,");
+    for (then_arm, else_arm, total) in [
+        (CHURN, "", 255),
+        ("", CHURN, 255),
+        (CHURN, second.as_str(), 65_535),
+        (CHURN, churning(300, 5).as_str(), 300),
+    ] {
+        let module = compile(&library(&branch("1 < 2", then_arm, else_arm))).unwrap();
+        assert_eq!(summary_total(&module, "helper"), total);
+    }
+    let leak = CHURN.replace("        drop y;\n", "");
+    assert_eq!(refusal(&library(&branch("1 < 2", &leak, ""))).0, "Q200");
+    // Such a function has no emitted form, whatever count a call would pass.
+    for (body, why) in [
+        (branch("1 < 2", CHURN, ""), "inside a branch arm"),
+        (
+            format!("{second}{}", branch("1 < 2", CHURN, "")),
+            "a statement other than",
+        ),
+        (
+            format!("{}{second}", branch("1 < 2", CHURN, "")),
+            "a statement other than",
+        ),
+    ] {
+        compile(&library(&body)).unwrap();
+        for count in [0, 3] {
+            let (code, message) = refusal(&program(
+                "n: u8, m: u16",
+                &body,
+                &format!("    helper({count}, {count});\n"),
+            ));
+            assert_eq!(code, "Q500");
+            assert!(message.contains(why), "{message}");
+        }
+    }
+}
+
+/// A call that passes a count, a forwarded one included, is refused by name in
+/// an arm and after a branch that returns.
+#[test]
+fn a_count_is_not_passed_inside_an_arm() {
+    let why = "stands at the top level of a body";
+    let refused = |source: String| {
+        let (code, message) = refusal(&source);
+        assert_eq!(code, "Q500", "{source}");
+        assert!(message.contains(why), "{message}");
+    };
+    let forward =
+        |body: &str| two_functions(("n: u8", CHURN), ("m: u8", body), "    forward(3);\n");
+    refused(forward(&branch("1 < 2", "    helper(m);\n", "")));
+    refused(forward(&branch("1 < 2", "", "    helper(m);\n")));
+    refused(forward(
+        "    if (2 < 1) {\n    return;\n    }\n    helper(m);\n",
+    ));
+    for body in ["    helper(3);\n", "    helper(0);\n"] {
+        refused(program("n: u8", CHURN, &branch("1 < 2", body, "")));
+    }
+    // The call of a function that forwards.
+    refused(two_functions(
+        ("n: u8", CHURN),
+        ("m: u8", "    helper(m);\n"),
+        &branch("1 < 2", "    forward(3);\n", ""),
+    ));
+    // A forwarding function with a loop in an arm has no emitted form.
+    let (code, message) = refusal(&forward(&format!(
+        "{}    helper(m);\n",
+        branch("1 < 2", &churning(2, 5), "")
+    )));
+    assert_eq!(code, "Q500");
+    assert!(message.contains("a statement other than"), "{message}");
 }

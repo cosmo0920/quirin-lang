@@ -585,12 +585,14 @@ fn the_attribute_is_read_exactly_and_licenses_only_the_next_for() {
         code(&entry("    [| #summarize |]\n    let k = 1;\n")),
         "Q097"
     );
-    assert_eq!(
-        code(&entry(
-            "    if (1 < 2) {\n        [| #summarize |]\n        for i in 0..1 { }\n    } else { }\n"
-        )),
-        "Q097"
-    );
+    // The same in an arm, where the loop itself is admitted (card
+    // `LOOP-SUMMARY-IN-ARM`; its controls are in `source_loop_emission.rs`).
+    let arm = |body: &str| entry(&format!("    if (1 < 2) {{\n{body}    }} else {{ }}\n"));
+    compile(&arm(
+        "        [| #summarize |]\n        for i in 0..1 { }\n",
+    ))
+    .unwrap();
+    assert_eq!(code(&arm("        [| #summarize |]\n")), "Q097");
 }
 
 #[test]

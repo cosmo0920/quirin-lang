@@ -1314,6 +1314,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [loop-summary-emission](loop-summary-emission/README.md) | LOOP-SUMMARY-EMISSION: a parameter-bounded loop is called, emitted and run |
 
+| [loop-summary-in-arm](loop-summary-in-arm/README.md) | LOOP-SUMMARY-IN-ARM: a summarized loop inside a branch arm |
+
 | [loop-summary-iteration-identity](loop-summary-iteration-identity/README.md) | LOOP-SUMMARY-ITERATION-IDENTITY: an exact loop whose body acquires runs more than once |
 
 | [loop-summary-parameter-forwarding](loop-summary-parameter-forwarding/README.md) | LOOP-SUMMARY-PARAMETER-FORWARDING: a count passes through two calls |

@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// A symbolic identity allocated to one tracked resource acquisition.
@@ -436,6 +436,16 @@ pub enum OwnershipOp {
     /// of a record that was dropped or moved is a use after drop or move, like
     /// every other access to it.
     AccessRecord(String),
+    /// **The lexical-scope rule** (card `LOOP-SUMMARY-IN-ARM`). Run the body,
+    /// then forget the names it bound. Each must have been released or moved:
+    /// one that still holds a resource is refused
+    /// ([`OwnershipError::LiveAtScopeEnd`]), so nothing live is forgotten. What
+    /// the body did to a name bound outside stays.
+    ///
+    /// [`Self::Branch`] compares bindings, a released one included, so an arm
+    /// that acquires and releases joins an arm that does neither only when the
+    /// names it bound end with it (`QCore.SourceLoopArm`).
+    Scope(Vec<OwnershipOp>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -597,7 +607,27 @@ impl OwnershipState {
             OwnershipOp::ComposeNested { owner, parts } => self.compose_parts(owner, parts),
             OwnershipOp::RefillField { from, into } => self.refill(from, into),
             OwnershipOp::AccessRecord(base) => self.access_record(base),
+            OwnershipOp::Scope(body) => self.scope(body),
         }
+    }
+
+    /// See [`OwnershipOp::Scope`]. Only a released or moved name may end here.
+    fn scope(&mut self, body: &[OwnershipOp]) -> Result<(), OwnershipError> {
+        let outside = self.bindings.keys().cloned().collect::<BTreeSet<_>>();
+        self.execute(body)?;
+        let live = self
+            .bindings
+            .iter()
+            .filter(|(place, binding)| {
+                !outside.contains(*place) && !matches!(binding, Binding::Moved | Binding::Dropped)
+            })
+            .map(|(place, _)| place.spelling())
+            .collect::<Vec<_>>();
+        if !live.is_empty() {
+            return Err(OwnershipError::LiveAtScopeEnd(live));
+        }
+        self.bindings.retain(|place, _| outside.contains(place));
+        Ok(())
     }
 
     fn acquire(
@@ -1393,6 +1423,9 @@ pub enum OwnershipError {
         else_owned: Vec<String>,
     },
     NormalPathLeak(Vec<String>),
+    /// Names bound in an [`OwnershipOp::Scope`] still hold their resources at
+    /// its end.
+    LiveAtScopeEnd(Vec<String>),
     LedgerInvariantViolation,
     Arithmetic(OwnershipArithmeticError),
 }
@@ -1478,6 +1511,13 @@ impl fmt::Display for OwnershipError {
                 write!(
                     f,
                     "live resources escape normal exit: {}",
+                    owners.join(", ")
+                )
+            }
+            Self::LiveAtScopeEnd(owners) => {
+                write!(
+                    f,
+                    "live resources escape the scope that acquired them: {}",
                     owners.join(", ")
                 )
             }

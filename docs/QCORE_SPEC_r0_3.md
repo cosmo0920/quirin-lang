@@ -1617,8 +1617,8 @@ decides the evidence, and the evidence is never declared:
   call reaches it (below).
 
 A `bool` or float parameter, an `isize` or `usize` parameter with no recorded
-target, a count outside `1 ..= 4096` (`Q098`), any other body statement or exit form, a misplaced or malformed
-attribute and a loop inside a branch arm (`Q097`) are refused. An unattributed
+target, a count outside `1 ..= 4096` (`Q098`), any other body statement or exit form and a misplaced or malformed
+attribute (`Q097`) are refused. An unattributed
 `for` keeps the route's `Q500`.
 
 **Identities of an exact loop that acquires (card
@@ -1633,6 +1633,29 @@ more, or an identity the function already acquired, is refused (`Q099`). A
 later statement that writes an iteration's identity is refused as any duplicate
 (`Q202`). A body's binding names are its own loop's, so two loops of one function
 may bind one name.
+
+**A loop inside a branch arm (card `LOOP-SUMMARY-IN-ARM`).** A summarized loop may
+stand in an arm of `source.branch.v1` at any depth, and in the statements after a
+branch one arm of which returns, which are lowered inside the arm that reaches
+them. It is lowered there as at the top level:
+
+- The arm's flow holds the loop's summary, and the branch joins the two arms'
+  flows. Unequal net changes do not join (`Q046`), so a loop that leaks or
+  releases in one arm only is refused, and two loops of different counts or
+  bodies join when both net changes and both custody states agree.
+- The names the body binds end with the loop (`OwnershipOp::Scope`), because the
+  other arm never bound them and the ownership join compares released names too.
+  A name that still holds its resource there is refused, never forgotten. A
+  release of a resource acquired outside stays visible to the join.
+- `&&` and `||` are eliminated by writing an arm in several places, and an
+  identity has one acquisition in a function. An arm that would be written more
+  than once and holds a summarized loop that acquires is refused (`Q097`). Two
+  arms may not write one identity either (`Q202`, or `Q099` for a repeated body).
+- A parameter-bounded loop in an arm is checked against its maximum, zero
+  iterations included. A function that holds one has no emitted form, so a call
+  that passes it a count is refused (`Q500`), as is such a call in an arm.
+
+An acquisition in an arm outside such a loop keeps its `Q103`.
 
 **Running a parameter-bounded loop (card `LOOP-SUMMARY-EMISSION`).** The entry
 takes no parameter, so such a loop runs only through a call `NAME(ARG, …);` at
@@ -1699,10 +1722,11 @@ Every other argument-passing call on this route keeps its `Q500`.
 > `crates/qcore-frontend/src/whole_program.rs`,
 > `crates/qcore-verification/src/driver/{loop_summary,loop_call}.rs`,
 > `crates/qcore-core/src/iteration_identity.rs`,
-> `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary,SourceLoopEmission,SourceLoopIteration}.lean`;
+> `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary,SourceLoopEmission,SourceLoopIteration,SourceLoopArm}.lean`;
 > review repair `R06`, cards `LOOP-V1`, `CONF-14`, `LOOP-SUMMARY-EMISSION`,
 > `LOOP-SUMMARY-ITERATION-IDENTITY`, `LOOP-CALL-TRACE-IDENTITY`,
-> `LOOP-SUMMARY-TARGET-WIDTH`, `LOOP-SUMMARY-PARAMETER-FORWARDING`.
+> `LOOP-SUMMARY-TARGET-WIDTH`, `LOOP-SUMMARY-PARAMETER-FORWARDING`,
+> `LOOP-SUMMARY-IN-ARM`.
 
 ---
 
@@ -3090,7 +3114,8 @@ enforcing the per-file positional operator gate:
      zero requirements/peaks) so whole-program call-chain composition remains
      exact (`IF-ARM-CALL-FLOW` at `Q044` otherwise). Arm-local `let` bindings
      refuse at `Q044`; arm-local `qcore_acquire` refuses at `Q103`
-     (`IF-ARM-ACQUIRE`).
+     (`IF-ARM-ACQUIRE`), except inside a summarized loop, whose names end with
+     it (`LOOP-SUMMARY-IN-ARM`, §L10).
 2. **Two-sorted decidable condition tier and C11 precedence agreement (`Q045`):**
    - **Boolean sort:** `true`, `false`, prefix `!C`, `A && B`, `A || B`, and
      non-associative comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`) over integer
@@ -4477,7 +4502,7 @@ Governs counted bounded loops `for NAME in 0..BOUND { … }` (using exact check-
     2. **Checked statement licence (`#bound < N`):** Refuses if `BOUND >= N`, if `N > 4097` (checked on the attribute alone before reading `BOUND`), or if `N <= 1` (`#bound < 1` / `< 0` licenses zero valid loops).
     3. **Absolute ceilings (`4096` iterations / `8192` unrolled events):** Single loop `BOUND > 4096` or nested-loop unrolled event product `> 8192`.
 * **`Q099` — Non-identity per-iteration custody:** A single iteration of the loop body leaves the ownership ledger with different live resources, bindings, or footprints than on entry (enforcing custody neutrality even at `BOUND = 1`, complementing multi-iteration `Q054` / `Q078` unrolled checks).
-* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and, for an exact count above one, for a body that acquires and is not that identity, for a literal of `2^32` or more and for an iteration identity the function already acquired (`LOOP-SUMMARY-ITERATION-IDENTITY`); and for a call whose acquisitions have no identity of their own (`LOOP-CALL-TRACE-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape, a forwarded parameter whose type the callee's does not include and a chain of more than two calls among them (`LOOP-SUMMARY-PARAMETER-FORWARDING`).
+* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop that acquires where `&&` or `||` writes its arm more than once (`LOOP-SUMMARY-IN-ARM`), a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and, for an exact count above one, for a body that acquires and is not that identity, for a literal of `2^32` or more and for an iteration identity the function already acquired (`LOOP-SUMMARY-ITERATION-IDENTITY`); and for a call whose acquisitions have no identity of their own (`LOOP-CALL-TRACE-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape, a forwarded parameter whose type the callee's does not include and a chain of more than two calls among them (`LOOP-SUMMARY-PARAMETER-FORWARDING`).
 
 *Provenance:* Cards `PIPE-OPERATOR`, `PIPE-CHAIN`, `PIPE-SCALAR-RESULT`, `PIPE-INTRINSIC-STAGE`, `PIPE-DROP-STAGE`, `IF-STATEMENT`, `IF-ARMS`, `OR-AND-LOWERING`, `BITWISE-CONDITIONS`, `LOOP-V1`, `LOOP-UNROLL-BUDGET`, `W48-QR-SCALAR-TYPES-R5`, `W48-QR-FLOAT-BUFFER-PAYLOADS`, `W48-QR-CLOSURES`.
 
@@ -4591,7 +4616,7 @@ Emitted by `qcore-frontend` and `qcore-verification::driver` for checked HTTP/1.
 
 * **`Usage` (`Q100`) and `Ownership` (`Q103`)** *(emitted by `qcore-frontend`)*:
   * **`Q100` — Quantitative usage-grade violation:** Declared or inferred `[low, high]` usage interval violated (including explicit local usage annotations inside error regions and on `source.resource-calls.v1`; copying an owning record is `CopyOfOwned` at `Q054`/`Q103`, never `Q100`).
-  * **`Q103` — Core sequential ownership/borrowing violation:** Refusal from `qcore_core::ownership` on the sequential whole-program route — including branch-arm resource acquisitions leaving unequal identity ledgers, attributed directly to the acquisition span (`IF-ARMS`). *(Reachability note `OWNED-FIELD-SEQUENTIAL-UNREACHED`: Although `qcore_core::ownership` includes aggregate/path, range-lend, borrow, and `Copy` operations covered by `Q103` in principle, the sequential `whole_program` builder constructs only `Acquire`, `TransferOut`, `Drop`, and `Branch`; source programs exercise the extended vocabulary through `StandardBuffer` `Q054` and `StandardString` `Q078`.)*
+  * **`Q103` — Core sequential ownership/borrowing violation:** Refusal from `qcore_core::ownership` on the sequential whole-program route — including branch-arm resource acquisitions leaving unequal identity ledgers, attributed directly to the acquisition span (`IF-ARMS`). *(Reachability note `OWNED-FIELD-SEQUENTIAL-UNREACHED`: Although `qcore_core::ownership` includes aggregate/path, range-lend, borrow, and `Copy` operations covered by `Q103` in principle, the sequential `whole_program` builder constructs only `Acquire`, `TransferOut`, `Drop`, `Branch`, and `Scope`; source programs exercise the extended vocabulary through `StandardBuffer` `Q054` and `StandardString` `Q078`.)*
 * **`ResourceFlow` (`Q200`) and `CleanupLowering` (`Q202`)** *(emitted by `qcore-frontend`, `qcore-verification::driver`)*:
   * **`Q200` — Resource-flow summary or loop-bound error:** `(Δ, R, P, T)` flow mismatch, branch `Δ` disagreement, `AtMost(n)` loop over a non-zero-`Δ` body (`R06`), or checked `u64`/`i128` flow arithmetic overflow (§L10).
   * **`Q202` — Cleanup lowering and reference interpretation error:** Lowering or reference-execution failure, including `LiveResourcesAtNormalReturn` (attributed to the exact leaking `return` statement inside a branch arm rather than the enclosing function header, `IF-ARMS`).

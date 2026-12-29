@@ -201,6 +201,58 @@ fn branch_states_must_agree() {
     ));
 }
 
+/// Card `LOOP-SUMMARY-IN-ARM`: names bound in a scope end with it, a live one
+/// is refused, and what the body did to an outer name stays.
+#[test]
+fn a_scope_forgets_released_names_and_no_live_one() {
+    let churn = || vec![acquire(2, "y", 1), OwnershipOp::Drop("y".into())];
+    let in_one_arm = |then_ops| {
+        execute_ownership(&[
+            acquire(1, "a", 1),
+            OwnershipOp::Branch {
+                then_ops,
+                else_ops: vec![],
+            },
+        ])
+    };
+    assert!(matches!(
+        in_one_arm(churn()),
+        Err(OwnershipError::BranchOwnershipMismatch { .. })
+    ));
+    let state = in_one_arm(vec![OwnershipOp::Scope(churn())]).unwrap();
+    assert_eq!(state.owner_resource("a"), Some(1));
+    assert_eq!(
+        in_one_arm(vec![OwnershipOp::Scope(vec![acquire(2, "y", 1)])]).unwrap_err(),
+        OwnershipError::LiveAtScopeEnd(vec!["y".into()])
+    );
+    let moved = OwnershipOp::Move {
+        from: "a".into(),
+        to: "y".into(),
+    };
+    assert_eq!(
+        in_one_arm(vec![OwnershipOp::Scope(vec![moved])]).unwrap_err(),
+        OwnershipError::LiveAtScopeEnd(vec!["y".into()])
+    );
+    let release = || OwnershipOp::Scope(vec![OwnershipOp::Drop("a".into())]);
+    assert!(matches!(
+        in_one_arm(vec![release()]),
+        Err(OwnershipError::BranchOwnershipMismatch { .. })
+    ));
+    let state = check_ownership(&[
+        acquire(1, "a", 1),
+        OwnershipOp::Branch {
+            then_ops: vec![release()],
+            else_ops: vec![release()],
+        },
+    ])
+    .unwrap();
+    assert_eq!(state.ledger().count(), 0);
+    assert_eq!(
+        check_ownership(&[acquire(1, "a", 1), release(), release()]).unwrap_err(),
+        OwnershipError::DoubleDrop("a".into())
+    );
+}
+
 #[test]
 fn live_vector_is_componentwise_ledger_sum() {
     let footprint =
