@@ -1479,8 +1479,7 @@ fn extract_source_with_identity(
             };
             SymbolTable::from_callee_names(&function, definition_line, &direct_callees, why)
         });
-        let linkage =
-            resolve_function_linkage(&function, declared_static_in_tokens, &symbol_table);
+        let linkage = resolve_function_linkage(&function, declared_static_in_tokens, &symbol_table);
         let fragment = FunctionFragment {
             unit_identity: unit_identity.clone(),
             function: function.clone(),
@@ -2407,17 +2406,8 @@ int array_param_ext(int n, int v[static 4]) { return n + v[0]; }
             .expect("read manifest");
 
         let has_clang = crate::clang_command().is_ok();
-        let expected_internal = [
-            "prior_static",
-            "prior_static_then_extern",
-            "direct_static",
-        ];
-        let expected_external = [
-            "genuine_ext",
-            "explicit_ext",
-            "bare_ext",
-            "array_param_ext",
-        ];
+        let expected_internal = ["prior_static", "prior_static_then_extern", "direct_static"];
+        let expected_external = ["genuine_ext", "explicit_ext", "bare_ext", "array_param_ext"];
 
         for name in expected_internal {
             let entry = manifest

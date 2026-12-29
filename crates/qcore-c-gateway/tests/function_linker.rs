@@ -1232,21 +1232,11 @@ int pong(int n) {
         let scratch = Scratch::new();
         let store = scratch.store();
         let a = extract_source_unit(
-            &store,
-            "unit_a.c",
-            "unit_a.c",
-            unit_a_src,
-            dialect_a,
-            &contracts,
+            &store, "unit_a.c", "unit_a.c", unit_a_src, dialect_a, &contracts,
         )
         .unwrap();
         let b = extract_source_unit(
-            &store,
-            "unit_b.c",
-            "unit_b.c",
-            unit_b_src,
-            dialect_b,
-            &contracts,
+            &store, "unit_b.c", "unit_b.c", unit_b_src, dialect_b, &contracts,
         )
         .unwrap();
         let manifests = vec![

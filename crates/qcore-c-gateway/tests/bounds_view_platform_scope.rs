@@ -168,11 +168,9 @@ contract {
     ensures normal nonnull_result();
 };
 ";
-    let bounds = load_bounds_contract_sources(&BTreeMap::from([(
-        "win_null.qv".to_owned(),
-        qv.to_owned(),
-    )]))
-    .expect("loads");
+    let bounds =
+        load_bounds_contract_sources(&BTreeMap::from([("win_null.qv".to_owned(), qv.to_owned())]))
+            .expect("loads");
 
     let c_src = "int *win_get(void);
 int subject(void) {
@@ -213,9 +211,8 @@ contract {
     ensures normal resource_return_none();
 };
 ";
-    let table =
-        load_array_bounds_contracts(&BTreeMap::from([("ab.qv".to_owned(), qv.to_owned())]))
-            .expect("loads");
+    let table = load_array_bounds_contracts(&BTreeMap::from([("ab.qv".to_owned(), qv.to_owned())]))
+        .expect("loads");
 
     let c_src = "int win_idx(int x);
 int subject(int x) {
@@ -251,9 +248,8 @@ contract {
     quant #parallel spawn #entry(#arg);
 };
 ";
-    let table =
-        load_parallel_contracts(&BTreeMap::from([("par.qv".to_owned(), qv.to_owned())]))
-            .expect("loads");
+    let table = load_parallel_contracts(&BTreeMap::from([("par.qv".to_owned(), qv.to_owned())]))
+        .expect("loads");
 
     let c_src = "struct S { int x; };
 int win_spawn(void *(*fn)(void *), void *arg);

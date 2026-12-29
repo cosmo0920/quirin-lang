@@ -174,9 +174,7 @@ impl ArrayBoundsContractTable {
 
     /// Every platform-scoped declaration, keyed by function name.
     #[must_use]
-    pub fn platform_functions(
-        &self,
-    ) -> &BTreeMap<String, Vec<PlatformScopedArrayBoundsContract>> {
+    pub fn platform_functions(&self) -> &BTreeMap<String, Vec<PlatformScopedArrayBoundsContract>> {
         &self.platform_functions
     }
 

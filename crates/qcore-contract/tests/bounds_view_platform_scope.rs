@@ -149,10 +149,20 @@ contract {
 };
 ";
     let loaded = load_bounds_contract_sources(&one("win_null.qv", src)).expect("loads");
-    assert!(loaded.specialize_for_target(WINDOWS).contract("win_nonnull").is_some());
+    assert!(
+        loaded
+            .specialize_for_target(WINDOWS)
+            .contract("win_nonnull")
+            .is_some()
+    );
     let bounds_only = loaded.for_bounds();
     assert!(bounds_only.platform_functions().is_empty());
-    assert!(bounds_only.specialize_for_target(WINDOWS).contract("win_nonnull").is_none());
+    assert!(
+        bounds_only
+            .specialize_for_target(WINDOWS)
+            .contract("win_nonnull")
+            .is_none()
+    );
 }
 
 #[test]
