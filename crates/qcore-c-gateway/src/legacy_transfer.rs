@@ -461,6 +461,12 @@ pub(super) struct AbstractState {
     /// of a record.
     pub(super) cell_protocols:
         BTreeMap<super::descriptor_cells_route::FactKey, super::descriptor_cells_route::HostedFact>,
+    /// Card **NEW-RECORD-CELL-GUARD-NOT-CHECKED** (rule 38c): tracked sites
+    /// born from an untyped allocator into a non-record local (`void *p =
+    /// malloc(...)`) in a function returning a protocol record, mapping
+    /// `site -> zeroed`. Empty when `cfg.new_record_guards.untyped_births` is
+    /// empty.
+    pub(super) raw_record_sites: BTreeMap<usize, bool>,
     /// Card **UNTRACKED-BASE-NULL-JOIN-DISCHARGE** (rule 83): the names some
     /// reaching path bound to the null constant since their last rebinding
     /// ([`null_join_route`]). Joined by union; rule 14n never premises them.
@@ -784,6 +790,12 @@ impl AbstractState {
             &mut self.cell_witnesses,
             &incoming.cell_witnesses,
         );
+        for (&site, &rhs) in &incoming.raw_record_sites {
+            self.raw_record_sites
+                .entry(site)
+                .and_modify(|lhs| *lhs &= rhs)
+                .or_insert(rhs);
+        }
         self.derived_out_witnesses
             .retain(|k, v| incoming.derived_out_witnesses.get(k) == Some(v));
         for (key, &rhs) in &incoming.interior_limited {
@@ -2520,6 +2532,7 @@ pub(super) struct TransferContext<'a> {
     /// Card **CELL-PROTOCOL-RELEASE-WINDOW-FRAMES** (rule 38g): the CFG's
     /// callee frame standings; empty (every frame absent) elsewhere.
     pub(super) cell_frames: super::cell_frames_route::CellFrames,
+    pub(super) new_record_guards: super::descriptor_cells_route::NewRecordGuards,
     /// Card **OUT-PARAMETER-SCALAR-FRAME-PREMISE** (rule 11r(7)): the out
     /// slots a typed scalar store through another out formal spares under the
     /// listed `effective-type:` premise; `None` in every analysis rule
@@ -2759,6 +2772,7 @@ fn analyze_cfg_with_entry_collected(
         exact_return_bases: entry_custody.derived_bases.clone(),
         selection: entry_custody.selection.clone(),
         cell_frames: cfg.cell_frames.clone(),
+        new_record_guards: cfg.new_record_guards.clone(),
         effective_type: crate::legacy_summary::effective_type::frame(
             &cfg.function,
             &entry_custody.sanctioned_places(),
@@ -2849,6 +2863,7 @@ fn analyze_cfg_with_entry_collected(
         let before_flags = BeforeScalarFlags::capture(&state);
         let mut output = transfer(
             &cfg.function,
+            node_id,
             node,
             state,
             &acquisition_lines,
@@ -3232,6 +3247,7 @@ fn analyze_cfg_with_entry_collected(
         let before_flags = BeforeScalarFlags::capture(&state);
         let mut output = transfer(
             &cfg.function,
+            node_id,
             node,
             state,
             &acquisition_lines,
@@ -3787,8 +3803,10 @@ pub(super) fn decide_offset_return(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn transfer(
     function: &str,
+    node_id: usize,
     node: &LegacyCfgNode,
     state: AbstractState,
     acquisition_lines: &BTreeMap<usize, usize>,
@@ -4164,19 +4182,44 @@ pub(super) fn transfer(
                     })
                 })
         };
-        super::descriptor_cells_route::touch(
-            function,
-            node.line,
-            |root| unread || named.iter().any(|name| names(root, name)),
-            releases,
-            super::descriptor_cells_route::CallFrames {
-                callee,
-                standing: frame_of,
-                cell_numbers_only,
-            },
-            &mut output,
-            diagnostics,
-        );
+        if context.new_record_guards.newborn_fills.contains(&node_id) {
+            super::descriptor_cells_route::touch_newborn_fill(
+                |root| !releases(root) && (unread || named.iter().any(|name| names(root, name))),
+                &mut output,
+            );
+        } else {
+            super::descriptor_cells_route::touch(
+                function,
+                node.line,
+                |root| unread || named.iter().any(|name| names(root, name)),
+                releases,
+                super::descriptor_cells_route::CallFrames {
+                    callee,
+                    standing: frame_of,
+                    cell_numbers_only,
+                },
+                &mut output,
+                diagnostics,
+            );
+        }
+    }
+    // Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): attach initial
+    // protocol facts to a newly allocated raw record after `touch` on the
+    // allocating call itself.
+    if let LegacyInstruction::ContractCall {
+        destination: Some(dest),
+        ..
+    } = &node.instruction
+        && let Some(pointer) = output.pointers.get(dest)
+        && !pointer.unknown
+        && pointer.targets.len() == 1
+        && let Some(&site) = pointer.targets.iter().next()
+    {
+        if let Some(birth) = context.new_record_guards.births.get(&node_id) {
+            super::descriptor_cells_route::record_new_record(site, birth, &mut output);
+        } else if let Some(&zeroed) = context.new_record_guards.untyped_births.get(&node_id) {
+            output.raw_record_sites.insert(site, zeroed);
+        }
     }
     if context.lookup_tracking {
         lookup_route::after(node, &mut output, lookup_result, lookup_store);
@@ -6056,6 +6099,24 @@ pub(super) fn transfer_base(
                 && !nullable_return
                 && !consumed_return
             {
+                // Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): if this
+                // function returns a protocol record and `source` holds a site
+                // allocated into an untyped local (`void *p = malloc(...)`),
+                // attach any protocol not already established on that site.
+                if !context.new_record_guards.return_protocols.is_empty()
+                    && let Some(pointer) = state.pointers.get(source).cloned()
+                {
+                    for site in pointer.targets {
+                        if let Some(&zeroed) = state.raw_record_sites.get(&site) {
+                            super::descriptor_cells_route::attach_return_protocols(
+                                site,
+                                zeroed,
+                                &context.new_record_guards.return_protocols,
+                                &mut state,
+                            );
+                        }
+                    }
+                }
                 apply_resource_action(
                     function,
                     node.line,
@@ -9538,6 +9599,12 @@ pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
     // Card U1 (§C04.14.2 nullable-result retention): a null result holds no
     // retained pointers on the `result == NULL` branch.
     retained_by_route::holder_released(state, site);
+    // Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): a null allocation
+    // holds no record, so its cell protocol facts end on the null edge.
+    state
+        .cell_protocols
+        .retain(|(root, _), _| *root != super::descriptor_cells_route::ProtocolRoot::Site(site));
+    state.raw_record_sites.remove(&site);
     state.nullable_sites.remove(&site);
     state.conditional_replacements.remove(&site);
     // Card W43-INDEXED-RESOURCE-COLLECTIONS: a null array has no elements.

@@ -1681,6 +1681,14 @@ pub struct LegacyCfg {
     /// Empty (and omitted) in every environment declaring no protocol.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub unread_cell_writes: cell_write_floor::UnreadCellWrites,
+    /// Card **NEW-RECORD-CELL-GUARD-NOT-CHECKED** (rule 38c): new raw records
+    /// with declared cell protocols and their admitted newborn untyped fills.
+    /// Empty (and omitted) in every environment declaring no protocol.
+    #[serde(
+        default,
+        skip_serializing_if = "descriptor_cells_route::NewRecordGuards::is_empty"
+    )]
+    pub new_record_guards: descriptor_cells_route::NewRecordGuards,
     /// Card **THREAD-LOCAL-CUSTODY-FREE-READ** (rule 54): the thread-local
     /// pointer objects whose whole read, and the automatic locals whose copy
     /// of one, is a custody-free value. Empty (and omitted) wherever the
@@ -5350,9 +5358,17 @@ fn build_function_cfg_unscoped(
     // every declared frame of a callee this body calls.
     cell_frames_route::settle_frames(&mut cfg, contracts);
     // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c): the
-    // protocol member writes no step above reads.
+    // protocol member writes no step above reads, and card
+    // NEW-RECORD-CELL-GUARD-NOT-CHECKED: new raw protocol records and their
+    // admitted newborn untyped fills.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
-        cell_write_floor::settle(&mut cfg, tokens, body_start + 1..body_end, contracts);
+        cell_write_floor::settle(
+            &mut cfg,
+            tokens,
+            body_start + 1..body_end,
+            contracts,
+            &parser.typed_types,
+        );
     }
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.

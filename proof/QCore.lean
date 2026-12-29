@@ -464,6 +464,7 @@ import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion
 import QCore.NeutralInitSummary
 import QCore.NeutralPrefixPreservation
+import QCore.NewRecordCellGuard
 import QCore.NoBuildScope
 import QCore.NonNullArgumentPremise
 import QCore.NullConditional

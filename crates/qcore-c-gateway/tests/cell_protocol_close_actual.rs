@@ -485,12 +485,16 @@ fn a_close_after_a_forwarding_call_keeps_the_gate_refusal() {
 /// the gate's refusal (rule 38c reads a close only on a caller's record).
 #[test]
 fn a_close_on_a_tracked_record_keeps_the_gate_refusal() {
+    let broken = format!(
+        "{L}:unsupported:`an object this body tracks` (a `struct pos_chan`) \
+         does not keep its declared cell protocol here (descriptor-cell-protocol-broken)"
+    );
     expect(
         "close on an allocated record",
         "int d(void) { struct pos_chan *c = ev_alloc(sizeof(struct pos_chan)); \
          if (!c) { return 0; } close(c->e[0]); ev_free(c); return 0; }",
         "Unknown",
-        &[&gate(L)],
+        &[&broken, &gate(L)],
     );
 }
 

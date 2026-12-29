@@ -92,7 +92,27 @@ pub(super) fn fills(
     objects: &Objects<'_>,
     states: &dyn Fn(&str, &ResourceFunctionContract, usize) -> bool,
 ) -> Vec<(usize, String)> {
+    fills_with_newborn(index, contracts, objects, states).0
+}
+
+/// Like [`fills`], and also returns the `(line, callee)` pairs of calls that
+/// were admitted solely as newborn untyped fills (card
+/// NEW-RECORD-CELL-GUARD-NOT-CHECKED: these fill raw bytes of a newly
+/// allocated record without reading its protocol, and leave its guard unset).
+pub(super) type FillScanResult = (
+    Vec<(usize, String)>,
+    std::collections::BTreeSet<(usize, String)>,
+);
+
+pub(super) fn fills_with_newborn(
+    index: &StatementIndex,
+    contracts: &ResourceContracts,
+    objects: &Objects<'_>,
+    states: &dyn Fn(&str, &ResourceFunctionContract, usize) -> bool,
+) -> FillScanResult {
     let mut found = Vec::new();
+    let mut refused_calls = std::collections::BTreeSet::new();
+    let mut newborn_fills = std::collections::BTreeSet::new();
     calls(&index.function, &mut |call| {
         let parts = children(call);
         let Some(callee) = parts.first().and_then(callee_name) else {
@@ -134,13 +154,22 @@ pub(super) fn fills(
                 read_only: points_to_const(actual),
                 typed: objects.typed(actual),
             };
+            let line = index.node_line(call).unwrap_or(0);
             if fill_escapes(handed) {
-                let line = index.node_line(call).unwrap_or(0);
                 found.push((line, format!("argument {} of {callee}", position + 1)));
+                refused_calls.insert((line, callee.to_owned()));
+            } else if handed.newborn
+                && !handed.stated
+                && !handed.ended
+                && !handed.read_only
+                && !handed.typed
+            {
+                newborn_fills.insert((line, callee.to_owned()));
             }
         }
     });
-    found
+    newborn_fills.retain(|pair| !refused_calls.contains(pair));
+    (found, newborn_fills)
 }
 
 fn calls(node: &Value, found: &mut dyn FnMut(&Value)) {

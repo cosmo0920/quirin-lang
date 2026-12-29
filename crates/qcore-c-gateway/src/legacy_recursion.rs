@@ -531,6 +531,8 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
         .extend(std::mem::take(&mut nonzero.cell_frames));
     zero.unread_cell_writes
         .append(&mut nonzero.unread_cell_writes);
+    zero.new_record_guards
+        .extend_shifted(std::mem::take(&mut nonzero.new_record_guards), node_offset);
     // Card FQ-28 (rule 11aa): each half's first-pass sites, the nonzero
     // half's under its offset.
     let shifted = std::mem::take(&mut nonzero.pass_guarded_sites)

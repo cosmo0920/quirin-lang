@@ -564,6 +564,7 @@ fn settle(
             let watched = super::owned_unless::watch(&state);
             let mut output = transfer(
                 &cfg.function,
+                node_id,
                 node,
                 state,
                 acquisition_lines,

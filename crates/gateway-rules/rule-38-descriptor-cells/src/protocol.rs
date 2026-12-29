@@ -278,6 +278,15 @@ impl Protocol {
             && groups.next() == Some(self.guard.as_str())
             && groups.next().is_none()
     }
+
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): whether all-bits-zero
+    /// memory leaves the protocol's guard dead (no cell live). `!= -1` says
+    /// live at `0`, so zeroed memory never establishes it; `== 1` says dead at
+    /// `0`; `> 0` says dead at `0` when `0` lies in the protocol's absent set.
+    #[must_use]
+    pub fn zero_is_dead(&self) -> bool {
+        !self.op.says_live(0) && (!self.is_cell(&self.guard) || subset(&[(0, 0)], &self.absent()))
+    }
 }
 
 /// What the guard says on this path.
@@ -364,6 +373,30 @@ impl Fact {
             entry: BTreeMap::new(),
             zero: false,
         }
+    }
+
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): the initial fact of
+    /// a record born in this body from raw (untyped) memory. `touched` is
+    /// `true`, so leaving the body refuses unless a dead (or live) guard is
+    /// established on every path; zeroed memory sets `GuardFact::Dead` only
+    /// when [`Protocol::zero_is_dead`] holds.
+    #[must_use]
+    pub fn new_record(protocol: &Protocol, zeroed: bool) -> Self {
+        Self {
+            protocol: protocol.clone(),
+            guard: (zeroed && protocol.zero_is_dead()).then_some(GuardFact::Dead),
+            touched: true,
+            entry: BTreeMap::new(),
+            zero: false,
+        }
+    }
+
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): after an untyped
+    /// fill of a newborn record, the guard holds unknown bytes and is no
+    /// longer established, even if the record came from zeroed memory.
+    pub fn reset_after_fill(&mut self) {
+        self.guard = None;
+        self.touched = true;
     }
 
     /// Card CELL-PROTOCOL-PER-END-GUARDS (rule 38f): the release of the
@@ -1181,5 +1214,46 @@ mod tests {
         assert!(joined.holds(|_| None));
         joined.touched = true;
         assert!(!joined.holds(|_| Some((7, Status::Stale))));
+    }
+
+    #[test]
+    fn new_record_requires_dead_guard_from_zeroed_memory_or_store() {
+        // `!= -1` sentinel: neither unzeroed nor zeroed memory is dead (0 != -1).
+        let nm1 = vector_protocol();
+        assert!(!nm1.zero_is_dead());
+        assert!(!Fact::new_record(&nm1, false).holds(|_| None));
+        assert!(!Fact::new_record(&nm1, true).holds(|_| None));
+        let mut set_dead = Fact::new_record(&nm1, false);
+        assert!(set_dead.store("r", Some(-1), |_| None).is_ok());
+        assert!(set_dead.holds(|_| None));
+        // Partial initialization join refuses.
+        let partial = set_dead.join(&Fact::new_record(&nm1, false));
+        assert_eq!(partial.guard, Some(GuardFact::Conflict));
+        assert!(!partial.holds(|_| None));
+        // Freeing an uninitialized new record without letting it leave is admitted.
+        assert!(
+            Fact::new_record(&nm1, false)
+                .release_holder(|_| None)
+                .is_ok()
+        );
+
+        // `== 1` flag: zeroed memory is dead; unzeroed is not; fill resets it.
+        let mut flag = vector_protocol();
+        flag.guard = "on".to_owned();
+        flag.op = Guard::EqualOne;
+        assert!(flag.zero_is_dead());
+        assert!(!Fact::new_record(&flag, false).holds(|_| None));
+        let mut zeroed_flag = Fact::new_record(&flag, true);
+        assert!(zeroed_flag.holds(|_| None));
+        zeroed_flag.reset_after_fill();
+        assert!(!zeroed_flag.holds(|_| None));
+
+        // `> 0` sentinel: zeroed memory is dead iff 0 is in absent set.
+        let mut pos = per_end_protocol(Guard::Positive);
+        assert!(pos.zero_is_dead());
+        assert!(Fact::new_record(&pos, true).holds(|_| None));
+        pos.absent_set = Some(vec![(-1, -1)]);
+        assert!(!pos.zero_is_dead());
+        assert!(!Fact::new_record(&pos, true).holds(|_| None));
     }
 }

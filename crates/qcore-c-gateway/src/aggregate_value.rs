@@ -131,6 +131,10 @@ pub(crate) struct AggregateFacts {
     /// Card DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE: a union's
     /// `FieldDecl` id → the union's id.
     unions: BTreeMap<String, String>,
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): a declared
+    /// function's return type text (before `(`), when every declaration of
+    /// that name agrees (`None` on disagreement).
+    function_return_types: BTreeMap<String, Option<String>>,
 }
 
 #[derive(Clone, Debug)]
@@ -232,7 +236,10 @@ impl AggregateFacts {
                 facts.record(node);
             }
             "TypedefDecl" => facts.typedef(node),
-            "FunctionDecl" => facts.allocators.extend(allocator(node)),
+            "FunctionDecl" => {
+                facts.allocators.extend(allocator(node));
+                facts.record_function_return(node);
+            }
             _ => {}
         }
         for child in children(node) {
@@ -483,6 +490,139 @@ impl AggregateFacts {
     /// return new untyped memory.
     pub(crate) fn allocates(&self, name: &str) -> bool {
         self.allocators.contains(name)
+    }
+
+    fn record_function_return(&mut self, function: &Value) {
+        let Some(name) = function["name"].as_str() else {
+            return;
+        };
+        let Some(ret) = Self::function_return_type_text(function) else {
+            return;
+        };
+        match self.function_return_types.get_mut(name) {
+            Some(existing) => {
+                if existing.as_deref() != Some(ret.as_str()) {
+                    *existing = None;
+                }
+            }
+            None => {
+                self.function_return_types
+                    .insert(name.to_owned(), Some(ret));
+            }
+        }
+    }
+
+    fn function_return_type_text(function: &Value) -> Option<String> {
+        let ty = function["type"]["desugaredQualType"]
+            .as_str()
+            .or_else(|| function["type"]["qualType"].as_str())?;
+        let (ret, _) = ty.split_once('(')?;
+        Some(ret.trim().to_owned())
+    }
+
+    fn pointed_tag_from_text(&self, text: &str) -> Option<String> {
+        let (pointee, rest) = text.rsplit_once('*')?;
+        if !rest.split_whitespace().all(|word| {
+            matches!(
+                word,
+                "const" | "restrict" | "volatile" | "_Nonnull" | "_Nullable"
+            )
+        }) {
+            return None;
+        }
+        let pointee = pointee.trim();
+        if let Some(ClangPointee::Record(id)) = self.record_spelled(pointee)
+            && let Some(tag) = self.tags.get(&id)
+        {
+            return Some(tag.clone());
+        }
+        let words: Vec<&str> = pointee
+            .split_whitespace()
+            .filter(|w| !matches!(*w, "const" | "volatile" | "restrict" | "_Atomic"))
+            .collect();
+        match words.as_slice() {
+            ["struct", name] => Some((*name).to_owned()),
+            _ => None,
+        }
+    }
+
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): whether `callee` is
+    /// declared in C to return a pointer to `struct tag`. Raw allocators
+    /// returning `void *` return `false`.
+    pub(crate) fn returns_record_pointer(&self, callee: &str, tag: &str) -> bool {
+        self.function_return_types
+            .get(callee)
+            .and_then(Option::as_deref)
+            .and_then(|ret| self.pointed_tag_from_text(ret))
+            .is_some_and(|ret_tag| ret_tag == tag)
+    }
+
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): the record tag the
+    /// enclosing `FunctionDecl` returns a pointer to, if any.
+    pub(crate) fn return_record_tag(&self, function: &Value) -> Option<String> {
+        let ret = Self::function_return_type_text(function)?;
+        self.pointed_tag_from_text(&ret)
+    }
+
+    /// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): every record tag
+    /// embedded by value inside `struct tag` (excluding `tag` itself) that
+    /// satisfies `predicate`, paired with its member path.
+    pub(crate) fn embedded_record_tags(
+        &self,
+        tag: &str,
+        predicate: &dyn Fn(&str) -> bool,
+    ) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let Some(Some(id)) = self.named.get(&format!("struct {tag}")) else {
+            return out;
+        };
+        self.collect_embedded_tags(id, "", predicate, 0, &mut out);
+        out
+    }
+
+    fn collect_embedded_tags(
+        &self,
+        record_id: &str,
+        prefix: &str,
+        predicate: &dyn Fn(&str) -> bool,
+        depth: usize,
+        out: &mut Vec<(String, String)>,
+    ) {
+        if depth > 8 {
+            return;
+        }
+        let Some(members) = self.records.get(record_id) else {
+            return;
+        };
+        for member in members {
+            let text = member.ty["desugaredQualType"]
+                .as_str()
+                .or_else(|| member.ty["qualType"].as_str())
+                .unwrap_or_default();
+            // Skip pointer members: only value-embedded records live inside
+            // this record's storage.
+            if text.contains('*') {
+                continue;
+            }
+            let base = text.split('[').next().unwrap_or(text).trim();
+            let Stored::Record(child_id) = self.stored_text(base, member.inline.as_deref(), 0)
+            else {
+                continue;
+            };
+            let path = if member.name.is_empty() {
+                prefix.to_owned()
+            } else if prefix.is_empty() {
+                member.name.clone()
+            } else {
+                format!("{prefix}.{}", member.name)
+            };
+            if let Some(child_tag) = self.tags.get(child_id)
+                && predicate(child_tag)
+            {
+                out.push((path.clone(), child_tag.clone()));
+            }
+            self.collect_embedded_tags(child_id, &path, predicate, depth + 1, out);
+        }
     }
 
     /// [`Self::store_reaches`] for the object a pointer of type `ty` points

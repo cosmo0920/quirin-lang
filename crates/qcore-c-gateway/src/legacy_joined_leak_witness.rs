@@ -177,6 +177,7 @@ impl Replay<'_, '_> {
         let before_flags = super::transfer::BeforeScalarFlags::capture(&state);
         let mut output = transfer(
             &cfg.function,
+            node_id,
             node,
             state,
             self.acquisition_lines,

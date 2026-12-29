@@ -47,10 +47,12 @@ use qcore_schemas::descriptor_cell::CellPlace;
 use serde_json::Value;
 
 use super::cell_frames_route::{record_tag, type_of};
-use super::declared_member_fill::fills;
+use super::declared_member_fill::fills_with_newborn;
 use super::declared_member_object::Objects;
 use super::declared_member_view::views;
-use super::descriptor_cells_route::{ProtocolSpec, ProtocolStep, protocol_specs};
+use super::descriptor_cells_route::{
+    NewRecordBirth, NewRecordGuards, ProtocolSpec, ProtocolStep, protocol_specs,
+};
 use super::{LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction, Token};
 use crate::declared_member_write::{member_write, token_addresses, unread};
 use crate::typed_access_path::StatementIndex;
@@ -417,12 +419,15 @@ fn first_names(specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> BTreeMap<&str, bo
 }
 
 /// Hook 1 (after the parser builds a body's CFG): the protocol member writes
-/// of `body` for which `cfg` carries no rule 38c step.
+/// of `body` for which `cfg` carries no rule 38c step, and (card
+/// NEW-RECORD-CELL-GUARD-NOT-CHECKED) the new raw protocol records and their
+/// admitted newborn untyped fills.
 pub(super) fn settle(
     cfg: &mut LegacyCfg,
     tokens: &[Token],
     body: std::ops::Range<usize>,
     contracts: &ResourceContracts,
+    typed_types: &crate::typed_field_access::FunctionTypes,
 ) {
     if !crate::gateway_rules::enabled(rule_38_descriptor_cells::ID) {
         return;
@@ -449,12 +454,14 @@ pub(super) fn settle(
         })
         .collect::<BTreeSet<_>>();
     let mut unread_writes = UnreadCellWrites::new();
-    if let Some(index) = StatementIndex::read(&cfg.function) {
+    let mut newborn_fill_calls = BTreeSet::new();
+    let index = StatementIndex::read(&cfg.function);
+    if let Some(index) = &index {
         let shared = |place: &Value| shared_member(&index.aggregates, place, &specs);
         let reached = |place: &Value| protocol_address(place, &specs).or_else(|| shared(place));
         visit(&index.function, None, &mut |node, place, statement| {
             let Some(write) = protocol_write(place, &specs)
-                .or_else(|| whole_record(&index, place, &specs))
+                .or_else(|| whole_record(index, place, &specs))
                 .or_else(|| {
                     shared(place).map(|member| Write {
                         read_as: None,
@@ -481,7 +488,7 @@ pub(super) fn settle(
             }
         });
         unread_writes.extend(super::declared_member_address::addresses(
-            &index, contracts, &reached, true,
+            index, contracts, &reached, true,
         ));
         let objects = Objects {
             facts: &index.aggregates,
@@ -489,13 +496,13 @@ pub(super) fn settle(
             holds: &|tag, _, _| tag.is_some_and(|tag| specs.contains_key(tag)),
             contents: true,
         };
-        unread_writes.extend(fills(
-            &index,
-            contracts,
-            &objects,
-            &|callee, _, position| states_a_cell(contracts, callee, position),
-        ));
-        unread_writes.extend(views(&index, contracts, &objects));
+        let (fill_refusals, admitted_newborn) =
+            fills_with_newborn(index, contracts, &objects, &|callee, _, position| {
+                states_a_cell(contracts, callee, position)
+            });
+        unread_writes.extend(fill_refusals);
+        newborn_fill_calls = admitted_newborn;
+        unread_writes.extend(views(index, contracts, &objects));
     } else {
         let raw = body.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
         let (fused, origins): (Vec<_>, Vec<_>) =
@@ -526,6 +533,121 @@ pub(super) fn settle(
         }
     }
     cfg.unread_cell_writes = unread_writes;
+    cfg.new_record_guards = settle_new_record_guards(
+        cfg,
+        &specs,
+        typed_types,
+        index.as_ref(),
+        &newborn_fill_calls,
+    );
+}
+
+/// Protocols owned directly by `struct tag` or embedded by value inside it.
+fn protocols_for_record(
+    tag: &str,
+    specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+    index: Option<&StatementIndex>,
+) -> Vec<ProtocolSpec> {
+    let mut out = specs.get(tag).cloned().unwrap_or_default();
+    if let Some(index) = index {
+        for (path, embedded_tag) in index
+            .aggregates
+            .embedded_record_tags(tag, &|t| specs.contains_key(t))
+        {
+            for spec in specs.get(&embedded_tag).into_iter().flatten() {
+                let mut embedded = spec.clone();
+                if !path.is_empty() {
+                    embedded.guard = format!("{path}.{}", spec.guard);
+                }
+                out.push(embedded);
+            }
+        }
+    }
+    out
+}
+
+/// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): collect the `ContractCall`
+/// nodes that allocate a new raw record carrying a declared cell protocol, and
+/// the admitted newborn untyped fills that write raw bytes into one.
+fn settle_new_record_guards(
+    cfg: &LegacyCfg,
+    specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+    typed_types: &crate::typed_field_access::FunctionTypes,
+    index: Option<&StatementIndex>,
+    newborn_fill_calls: &BTreeSet<(usize, String)>,
+) -> NewRecordGuards {
+    use crate::typed_field_access::DeclaredType;
+    use qcore_schemas::contract::ResourceReturnMode;
+
+    let mut guards = NewRecordGuards::default();
+    let ret_tag = index.and_then(|idx| idx.aggregates.return_record_tag(&idx.function));
+    if let Some(tag) = &ret_tag {
+        let protocols = protocols_for_record(tag, specs, index);
+        for spec in &protocols {
+            for host in &spec.hosts {
+                crate::contract_dependencies::relied(host);
+            }
+        }
+        guards.return_protocols = protocols;
+    }
+    let zeroing = crate::constructed_state::zeroing_allocators();
+    for (node_id, node) in cfg.nodes.iter().enumerate() {
+        let LegacyInstruction::ContractCall {
+            function: callee,
+            destination,
+            contract,
+            ..
+        } = &node.instruction
+        else {
+            continue;
+        };
+        if newborn_fill_calls.contains(&(node.line, callee.clone())) {
+            guards.newborn_fills.insert(node_id);
+        }
+        let Some(dest) = destination.as_deref() else {
+            continue;
+        };
+        if !matches!(contract.result, ResourceReturnMode::Owned { .. }) {
+            continue;
+        }
+        let zeroed = zeroing.admits(callee);
+        let dest_tag = if dest == super::return_call::RETURN_RESULT_PLACE {
+            ret_tag.clone()
+        } else {
+            match typed_types.declared_type(dest) {
+                Some(DeclaredType::RecordPointer(tag)) => Some(tag.clone()),
+                _ => None,
+            }
+        };
+        if let Some(tag) = dest_tag {
+            let protocols = protocols_for_record(&tag, specs, index);
+            if !protocols.is_empty() {
+                let typed_ctor =
+                    index.is_some_and(|idx| idx.aggregates.returns_record_pointer(callee, &tag));
+                if !typed_ctor {
+                    for spec in &protocols {
+                        for host in &spec.hosts {
+                            crate::contract_dependencies::relied(host);
+                        }
+                    }
+                    guards
+                        .births
+                        .insert(node_id, NewRecordBirth { protocols, zeroed });
+                }
+                continue;
+            }
+        }
+        if !guards.return_protocols.is_empty() {
+            let typed_ctor = ret_tag
+                .as_deref()
+                .zip(index)
+                .is_some_and(|(tag, idx)| idx.aggregates.returns_record_pointer(callee, tag));
+            if !typed_ctor {
+                guards.untyped_births.insert(node_id, zeroed);
+            }
+        }
+    }
+    guards
 }
 
 /// Hook 2 (the start of a body's analysis): refuse every unread write.

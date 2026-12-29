@@ -700,6 +700,7 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_copy` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -923,6 +924,7 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -935,6 +937,7 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_again` is not decided (descriptor-cell-undecided)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
@@ -950,6 +953,7 @@
       "diagnostics": [
         "unknown_alias:o",
         "unknown_alias:t",
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -962,6 +966,8 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unknown_alias:a",
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -974,6 +980,7 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -988,6 +995,7 @@
       "diagnostics": [
         "unknown_alias:o",
         "unknown_alias:t",
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -1001,6 +1009,7 @@
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
         "unknown_alias:t",
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)",
         "unsupported:store through `*a` without an out-parameter contract",
         "unsupported:unsupported assignment expression"
@@ -1015,6 +1024,7 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -1026,6 +1036,8 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unknown_alias:t",
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
@@ -1038,6 +1050,7 @@
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
         "unknown_alias:t",
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)",
         "unsupported:store through `*a` without an out-parameter contract",
         "unsupported:unsupported assignment expression"
@@ -1064,6 +1077,7 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
+        "unsupported:`an object this body tracks` (a `struct x_chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)",
         "unsupported:descriptor cell `argument 1 of x_fill` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",

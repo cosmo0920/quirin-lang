@@ -1184,6 +1184,122 @@ pub(crate) fn protocol_specs(
         .collect()
 }
 
+/// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): a new raw record
+/// allocated by a `ContractCall` node, with the protocols it must satisfy
+/// before leaving the body and whether the allocator zero-filled its bytes.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct NewRecordBirth {
+    pub protocols: Vec<ProtocolSpec>,
+    pub zeroed: bool,
+}
+
+/// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): per-CFG facts for new
+/// records with declared cell protocols. Empty (and omitted) in every
+/// environment declaring no `quant cell` protocol.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct NewRecordGuards {
+    /// `ContractCall` nodes that allocate a new raw record of a protocol type.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub births: BTreeMap<super::LegacyNodeId, NewRecordBirth>,
+    /// `ContractCall` nodes that are admitted newborn untyped fills
+    /// (e.g. `memset(t, c, sizeof(*t))` or `x_fill(t, c, sizeof(*t))`), keyed
+    /// by node id. These fill raw bytes of a newborn record without reading
+    /// its protocol, and leave its guard unset.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub newborn_fills: BTreeSet<super::LegacyNodeId>,
+    /// Protocols of the enclosing function's return record type, when it
+    /// returns `struct TAG *` for a record with a declared protocol (used to
+    /// catch `void *p = malloc(...); return p;`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub return_protocols: Vec<ProtocolSpec>,
+    /// `ContractCall` nodes that allocate raw untyped memory into a non-record
+    /// variable (e.g. `void *p = malloc(...)`), mapping node id → `zeroed`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub untyped_births: BTreeMap<super::LegacyNodeId, bool>,
+}
+
+impl NewRecordGuards {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.births.is_empty()
+            && self.newborn_fills.is_empty()
+            && self.return_protocols.is_empty()
+            && self.untyped_births.is_empty()
+    }
+
+    pub(crate) fn extend_shifted(&mut self, other: Self, node_offset: usize) {
+        for (node, birth) in other.births {
+            self.births.insert(node + node_offset, birth);
+        }
+        for node in other.newborn_fills {
+            self.newborn_fills.insert(node + node_offset);
+        }
+        if self.return_protocols.is_empty() {
+            self.return_protocols = other.return_protocols;
+        }
+        for (node, zeroed) in other.untyped_births {
+            self.untyped_births.insert(node + node_offset, zeroed);
+        }
+    }
+}
+
+/// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): record the initial
+/// protocol facts of a newly allocated raw record `site`.
+pub(super) fn record_new_record(site: usize, birth: &NewRecordBirth, state: &mut AbstractState) {
+    if !crate::gateway_rules::enabled(rule_38_descriptor_cells::ID) {
+        return;
+    }
+    for spec in &birth.protocols {
+        state.cell_protocols.insert(
+            (ProtocolRoot::Site(site), spec.guard.clone()),
+            HostedFact::new(rule_38_descriptor_cells::protocol::Fact::new_record(
+                &spec.package(),
+                birth.zeroed,
+            )),
+        );
+    }
+}
+
+/// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): an admitted newborn
+/// untyped fill (such as `memset(t, c, sizeof(*t))`) writes raw bytes into a
+/// newly allocated record without reading its protocol, and resets its guard
+/// to unset (`None`) even if the memory was previously zeroed.
+pub(super) fn touch_newborn_fill(
+    may_reach: impl Fn(&ProtocolRoot) -> bool,
+    state: &mut AbstractState,
+) {
+    for ((root, _), hosted) in &mut state.cell_protocols {
+        if may_reach(root) {
+            hosted.fact.reset_after_fill();
+        }
+    }
+}
+
+/// Card NEW-RECORD-CELL-GUARD-NOT-CHECKED (rule 38c): when a function whose
+/// return type carries declared cell protocols returns a tracked site born
+/// from raw untyped memory (e.g. `void *p = malloc(...); return p;`), attach
+/// any protocol not already established on `site`.
+pub(super) fn attach_return_protocols(
+    site: usize,
+    zeroed: bool,
+    protocols: &[ProtocolSpec],
+    state: &mut AbstractState,
+) {
+    if !crate::gateway_rules::enabled(rule_38_descriptor_cells::ID) {
+        return;
+    }
+    for spec in protocols {
+        state
+            .cell_protocols
+            .entry((ProtocolRoot::Site(site), spec.guard.clone()))
+            .or_insert_with(|| {
+                HostedFact::new(rule_38_descriptor_cells::protocol::Fact::new_record(
+                    &spec.package(),
+                    zeroed,
+                ))
+            });
+    }
+}
+
 /// The key a record's fact is held under on a path: the object and the
 /// guard (card CELL-PROTOCOL-PER-END-GUARDS, rule 38f: one fact per guard).
 pub type FactKey = (ProtocolRoot, String);

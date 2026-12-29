@@ -65,6 +65,7 @@ impl LegacyCfg {
             cell_tests: Default::default(),
             cell_frames: Default::default(),
             unread_cell_writes: Default::default(),
+            new_record_guards: Default::default(),
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),
