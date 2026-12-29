@@ -522,6 +522,8 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_arena_or_owned(base.field, n)` | Struct-field arena-conditional return custody ([C04.32](#c0432-struct-field-arena-return)): returns a fresh heap-owned allocation when `base` is proven non-null and `base->field` is proven `NULL`, an arena-borrowed handle (direct `free` is `Unsafe`) when `base` and `base->field` are proven non-null, and refuses fail-closed (`Unknown`) when `base` or `base->field` nullness is undecided or mutated across an intervening call. |
 | `resource_return_borrowed_from_any(p1, p2, ..., n)` | Multi-parent borrowed return custody ([C04.33](#c0433-multi-parent-borrow)): returns a non-owning pointer borrowed from one of the listed candidate parent parameters `p1, p2, ...`; live iff ALL candidate parents are live, invalidated (`UseAfterRelease`) as soon as ANY candidate parent is released or mutated, direct release is `Unsafe` (`InvalidRelease`), and unknown parent liveness fails closed (`Unknown`). |
 
+A nullable owned result that a parameter's member also holds is stated by `resource_result_published(P, TAG.FIELD, CLOSER, ...)` beside `resource_return_owned(nullable)` ([C04.34](#c0434-published-result)).
+
 For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
 A minimal pair of trusted heap allocator/destructor declarations illustrates `resource_contract_v1`:
@@ -3739,6 +3741,34 @@ At every call site carrying `MultiParentBorrowEffect { parent_params, nullable }
 3. **Empty parent list, or no parent `Released` and any parent `Unknown` (`RefuseUnknown`):** fails closed as `Unknown` (`multi-parent-borrow-parent-unknown`). Direct destruction of the view remains `Unsafe` (`InvalidRelease`).
 
 **Implementation & Provenance.** `qcore_schemas::contract::MultiParentBorrowEffect`, `crates/qcore-contract/src/multi_parent_borrow.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`, `crates/qcore-c-gateway/src/null_deref.rs`. Lean model: `QCore.MultiParentBorrow` (`proof/QCore/MultiParentBorrow.lean`, `proof/AuditMultiParentBorrow.lean`, `proof/QCore/Vectors/MultiParentBorrowVectors.lean`). Cards: `U13`, `AA1`.
+
+<a id="c0434-published-result"></a>
+#### C04.34. A result that a parameter's member also holds (`resource_result_published(P, TAG.FIELD, CLOSER, ...)`)
+
+A constructor may store its new object into a member of a parameter before it knows its result (ChunkIO's `cio_file_open` writes `ch->backend` and then opens and maps the file). `resource_return_owned(nullable)` alone would hide that the member holds the object too, and that a failure leaves the member pointing to a released object.
+
+```qcore
+ensures normal resource_borrowed(ch);
+ensures normal resource_return_owned(nullable);
+ensures normal resource_result_published(ch, cio_chunk.backend, cio_file_close, cio_memfs_close);
+```
+
+After a non-null result `P->FIELD` is the result. After a null result `P->FIELD` is **indeterminate**: its value from before the call, or a pointer to an object the callee has released; the caller cannot tell which. The closers are the functions that release the object `P->FIELD` designates while they only borrow `P`. An auditor MUST name every such function; the clause asserts that no other declared function that borrows `P` releases that object.
+
+##### Placement rules (total-or-reject)
+
+* The clause stands at most once per declaration.
+* `P` is a `ptr<mut, u8>` parameter, and the declaration returns `ptr<mut, u8>` with `resource_return_owned(nullable)` and no kind.
+* Every parameter is `resource_borrowed` with no kind. Beside these the declaration may state only `resource_callback_member_invoked`; every other predicate is rejected.
+* `TAG.FIELD` names one direct member. At least one closer is named, each once, and never the declaration itself.
+* The declaration is withheld from the plain function map, so a consumer that does not read the clause sees an uncontracted callee.
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+The gateway applies the declaration only at a direct call that rule 126 admits. On every path of the caller's body the result is tested; on the null edge `P`'s object is released by a flat release and the member is not read before that; on the live edge the caller stores the result into `P->FIELD` itself, and afterwards uses neither the result's name, the member nor a closer. Every other call is `Unknown` (`published-result-undecided`). The rule never accuses.
+
+**Implementation & Provenance.** `qcore_schemas::retained_by::PublishedResult`, `crates/qcore-contract/src/contract_published_result.rs`, `crates/qcore-c-gateway/src/published_result.rs`, `crates/qcore-c-gateway/src/legacy_retained_by.rs`. Lean model: `QCore.PublishedResult` (`proof/QCore/PublishedResult.lean`, `proof/AuditPublishedResult.lean`, `proof/QCore/Vectors/PublishedResultVectors.lean`). Card: `O00-CHUNK-BACKEND-CONSTRUCTORS`.
+
 
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle

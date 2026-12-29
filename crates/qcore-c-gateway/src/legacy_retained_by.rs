@@ -552,7 +552,50 @@ pub(crate) fn derive_holder_frames(
     frames.into_iter().collect()
 }
 
+/// The environment as rule 126 reads it: a declared contract in force, never
+/// an inferred summary.
+struct DeclaredCallees<'a> {
+    contracts: &'a ResourceContracts,
+    declared: BTreeSet<String>,
+}
+
+impl crate::published_result::Callees for DeclaredCallees<'_> {
+    fn declared(&self, name: &str) -> Option<&qcore_schemas::contract::ResourceFunctionContract> {
+        if !self.declared.contains(name) {
+            return None;
+        }
+        self.contracts.contract(name).or_else(|| {
+            self.contracts
+                .retaining_contract(name)
+                .map(|declaration| &declaration.contract)
+        })
+    }
+
+    fn publishes(&self, name: &str) -> bool {
+        self.contracts
+            .retaining_contract(name)
+            .is_some_and(|declaration| declaration.published_result.is_some())
+    }
+}
+
 impl Parser<'_> {
+    /// Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126): why this body's calls
+    /// of `callee` are not admitted, or `None`.
+    fn published_result_undecided(
+        &self,
+        callee: &str,
+        published: &qcore_schemas::retained_by::PublishedResult,
+    ) -> Option<String> {
+        let Some(index) = self.typed_positions_index() else {
+            return Some("the function's typed body is not read".into());
+        };
+        let callees = DeclaredCallees {
+            contracts: self.contracts,
+            declared: super::descriptor_custody::declared_callees(self.contracts),
+        };
+        crate::published_result::undecided(&index.function, callee, published, &callees)
+    }
+
     /// Hook (rule 12t): classify a call to a retaining callee, or `None` when
     /// `function` has no retaining declaration.
     pub(super) fn retaining_call(
@@ -666,6 +709,16 @@ impl Parser<'_> {
         } else {
             self.contracts.retaining_contract(function)?.clone()
         };
+        // Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126): a result a
+        // parameter's member also holds, decided over the whole typed body.
+        if let Some(published) = &declaration.published_result
+            && let Some(reason) = self.published_result_undecided(function, published)
+        {
+            return Some(refuse(
+                self,
+                crate::published_result::undecided_description(function, published, &reason),
+            ));
+        }
         let Some(spans) = super::call_argument_spans(texts, call_index) else {
             return Some(refuse(self, undecided_description(function, "?", "?")));
         };

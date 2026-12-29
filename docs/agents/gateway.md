@@ -20772,4 +20772,50 @@ offset stay refused. `QCore.DerivedMemberReturn.member_offset_classifies_as_memb
      raw-`free` twins keep every re-pinned leak finding;
      [report](../reports/fix-main-tests-3/README.md).
 
+<a id="constraint-126"></a>
+
+126. **A result that a parameter's member also holds is invalid there after
+     null.** Card **O00-CHUNK-BACKEND-CONSTRUCTORS**
+     (`crates/qcore-c-gateway/src/published_result.rs`, called from
+     `retaining_call` in `legacy_retained_by.rs`; contract specification
+     [§C04.34](../QCORE_CONTRACT_SPEC_r0_3.md#c0434-published-result)). A
+     constructor such as ChunkIO's `cio_file_open` stores its new object into
+     `ch->backend` before it can fail, and a later failure releases the object
+     and leaves the member pointing to it.
+     `resource_result_published(P, TAG.FIELD, CLOSER, ...)` states this: after
+     a non-null result `P->FIELD` is the result; after a null one it is
+     indeterminate. The declaration is withheld from the function map, so a
+     consumer that does not know the clause sees an uncontracted callee.
+     The caller's body is read once, on Clang's typed tree, and each path is a
+     sequence of events over the phases before, untested, failed, held,
+     settled and gone (`published_result::step`). The call applies as
+     `resource_return_owned(nullable)` beside its borrowed parameters when:
+     (1) it stands as `r = F(..., p, ...);` or `T *r = F(..., p, ...);`, where
+     `p` and `r` are automatic, non-`volatile` locals, `p` is a `struct TAG *`
+     and no other argument calls a function or names `p` or `r`; (2) the next
+     event is the test of `r`; (3) on the null edge the only events before a
+     flat release of `p` (rule 124's list) are unlinks of `p`'s other members
+     and flat releases, and only other calls and the exit follow it; (4) on
+     the live edge the next event is `p->FIELD = r`, and after it neither `r`,
+     the member, a closer, an undeclared callee given `p`, nor a release of
+     `p` occurs.
+     A `goto`, a label, assembly, a copy of `p`, `&p`, `&r`, the address or
+     the decay of a member outside a direct call, the call inside a loop or a
+     `switch`, and a second publishing call on the same object refuse. The
+     refusal is `Unknown` (`published-result-undecided`), never an accusation.
+     **Do not** admit a `p` that is the caller's own parameter: its caller
+     would then hold the invalid member without a statement of it. **Do not**
+     read the null clear of the member before the call as making the null edge
+     safe: the callee overwrites it.
+     Premises stated, not proved: the declaration says what the callee does; a
+     declared function that borrows `P` and is not a named closer does not
+     release the member's object; no other thread reaches `P`'s object during
+     the body; the typed tree is the body (trust boundary 28). Lean:
+     `QCore.PublishedResult` (`an_admitted_path_never_faults`, for each of the
+     three ways the call can go; `reading_the_member_after_null_faults`,
+     `closing_the_member_after_null_faults`), with the step table shared
+     through `published_result.vectors.json`. Regression
+     `tests/published_result.rs` and `tests/o00_premise_recensus.rs`;
+     [report](../reports/o00-chunk-backend-published-result/README.md).
+
 <!-- generated:rules:end -->

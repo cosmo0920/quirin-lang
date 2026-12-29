@@ -585,5 +585,6 @@ pub(super) fn declaration(
         descriptor_cells: Default::default(),
         lifetime: None,
         registration: None,
+        published_result: None,
     })
 }

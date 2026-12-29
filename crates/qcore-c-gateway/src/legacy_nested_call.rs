@@ -134,6 +134,7 @@ fn is_pure_callback_registry_invocation(
         && retaining.descriptor_cells.is_empty()
         && retaining.lifetime.is_none()
         && retaining.registration.is_none()
+        && retaining.published_result.is_none()
 }
 
 impl Facts for GFacts<'_> {

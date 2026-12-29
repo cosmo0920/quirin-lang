@@ -134,6 +134,9 @@ mod relational_object_type;
 // Card CALLEE-RETENTION-CLASS1 (gateway rule 12t): retained pointers; the
 // decisions are here, the G hooks in `legacy_retained_by.rs`.
 pub mod retained_by;
+// Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126): a result a parameter's
+// member also holds; the G hook is in `legacy_retained_by.rs`.
+pub mod published_result;
 // Card FQ-13 (rule 12t): the declaration a retained `&NAME` names.
 mod retention_static_object;
 // Card FQ-34 (rule 12t): a retained descriptor's actual.

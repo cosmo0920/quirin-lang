@@ -558,7 +558,7 @@
       "sha256": "7e3ef1298a9a0ac5ae61d70cd98dd09da68d0678c6e7155b8654c30f9aa66770"
     },
     "chunkio/cio_file.qv": {
-      "clause_count": 71,
+      "clause_count": 73,
       "declaration_count": 14,
       "declarations": [
         {
@@ -690,17 +690,17 @@
           "resource_table": "retaining"
         },
         {
-          "clauses": 8,
+          "clauses": 10,
           "name": "cio_file_open",
           "resource_mode": null,
-          "resource_table": "pending_review"
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0d18ac693b7cb77328559b40ad4c6807bc4921234bdbf44a45a0ac81a13ee698"
+      "sha256": "956621d08bf3b74c886302de75f4dcc36a5c1860fa73ef097c29e204c5fa692b"
     },
     "chunkio/cio_file_st.qv": {
       "clause_count": 14,

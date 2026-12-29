@@ -1,0 +1,474 @@
+{
+  "cases": {
+    "a-parameters-object": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "19:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: the parameter's object is not named by a local of this function (published-result-undecided)",
+        "21:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "39d09727cc43549789fe5d553087614a2ef07fc0a949e917a1b1718738babe80",
+      "verdict": "Unknown"
+    },
+    "a-static-result": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "22:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: the result is not kept in a local pointer (published-result-undecided)",
+        "24:UnknownAlias { variable: \"p\" }",
+        "25:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4b7d60b494d1ec853630d482af79d45c678eb056610d254ced3d5bb8cc448daf",
+      "verdict": "Unknown"
+    },
+    "a-void-member": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "26:unsupported: indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ca82a1b4d1d35e1ca07aef39fe56d579954fc3eb06790d70aae19cfe7d90a8b3",
+      "verdict": "Unknown"
+    },
+    "another-record": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "22:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: the parameter's object is not named by a `struct chunk *` (published-result-undecided)",
+        "24:UnknownAlias { variable: \"p\" }",
+        "25:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d2f507ef30976ae3c219f120005c2cb044f2011b967751a793d3615fd6a7ade5",
+      "verdict": "Unknown"
+    },
+    "calls-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, a function is called that could reach the object (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a90e72746dff670d30f3780cc41f57abbfe34ebe58934ff1fc5bd9e3fd650d08",
+      "verdict": "Unknown"
+    },
+    "clears-the-member-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, the member is written (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "25:UnknownAlias { variable: \"p\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c373d5a9fb3cee25559293bf4b4efd87749dd0e9bd52ca531d3ff3b3be718307",
+      "verdict": "Unknown"
+    },
+    "closes-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, the object is given to a function that releases the member's object (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aa8ed06124d87a114fdbd9f73bfa386a9807e9533980423ed10454eb38675bbf",
+      "verdict": "Unknown"
+    },
+    "closes-after-the-store": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the live result is stored into the member, the object is given to a function that releases the member's object (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "28:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a8df19c00cfb876765b5e37ddf004e268e7c383caacddc71d78699d0f2e14a45",
+      "verdict": "Unknown"
+    },
+    "constructor": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bc255ba2c904fd464af5c860e9a48366bc3f42ee0aac34412aadd358adaae2e5",
+      "verdict": "Safe"
+    },
+    "constructor-in-a-branch": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "14da8856fcbced535616db0b06f26d64f5aa8c31637b038e224e424255101947",
+      "verdict": "Safe"
+    },
+    "copies-the-object": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "23:unsupported: indirect memory access is outside the resource projection",
+        "25:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the call, the object, its member or the result is copied or its address is taken (published-result-undecided)",
+        "26:UnknownAlias { variable: \"b\" }",
+        "27:unsupported: indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ad3006e6562c3fca620eb9c2b5ec174934a052e510959971ee05a5e1ef2306d8",
+      "verdict": "Unknown"
+    },
+    "discards-the-result": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: a call does not assign its result to a local name in a statement of its own, or does not name the parameter's object plainly (published-result-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ae085b8045e493f011a15ace569b961544ad546a34093a15b38b9aca69d02c7f",
+      "verdict": "Unknown"
+    },
+    "does-not-store-the-live-result": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the live result is stored into the member, the object leaves this function's hands (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2406f762bc3f16972c95aebbabf24b604cb13ba2db817d36680a5994a998ea3c",
+      "verdict": "Unknown"
+    },
+    "gives-the-object-away-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, the object leaves this function's hands (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9c20776c4eec37da12594b7d3a32a982622ef5c7e958fd44e4e252866ec9e5bf",
+      "verdict": "Unknown"
+    },
+    "gives-the-object-to-a-stranger": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the live result is stored into the member, the object is given to a function no declaration in force states (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:unsupported: call to uncontracted function `stranger`",
+        "28:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "57034bacedb425ce6770c67e1c0419b7c59372680ae52084c2c0cfcbc5b60fb0",
+      "verdict": "Unknown"
+    },
+    "jumps": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: the function has a jump or an assembly statement (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "22660c0eeaf1a12b6f1fcc78319985d2ccaddc6b4f2647ffae001d774ec86881",
+      "verdict": "Unknown"
+    },
+    "keeps-an-array-members-address": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: indirect memory access is outside the resource projection",
+        "25:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the call, the object, its member or the result is copied or its address is taken (published-result-undecided)",
+        "26:UnknownAlias { variable: \"b\" }",
+        "27:UnknownAlias { variable: \"p\" }",
+        "28:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fe2666502652d14549b00b584a94983714d3031b2855dd15d3c15e58f38703ee",
+      "verdict": "Unknown"
+    },
+    "live-test-first": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "393cea324cdf3dfa77164932d3b2c6c9060ce444eb5c2bb99d19c7efdfc4e5ab",
+      "verdict": "Safe"
+    },
+    "looks-after-the-store": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "38c97bcb6a4bdad59d5ff3232e3c0047f3abf9143e3a1e61d3207aaf71df263f",
+      "verdict": "Safe"
+    },
+    "loses-the-object-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, the function is left (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "21562eb4d0f3e05b5f440895bcbc196050f08d36c96349ad1fc99fa65a7c14a4",
+      "verdict": "Unknown"
+    },
+    "nests-a-call-in-the-arguments": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: another argument of the call is itself a call or names the object or the result (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b3238ea3f5bc8c21e8cd8a5d6f4d526d3ab5cdfe0d5650d9dfbdcc3b4a8cab13",
+      "verdict": "Unknown"
+    },
+    "opens-in-a-loop": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the call, the object, its member or the result is copied or its address is taken (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4fb61025fb982a650f1d52d378f82b4e0d95ffb5d5d9c3772d0c432ce0d51df2",
+      "verdict": "Unknown"
+    },
+    "opens-twice": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the live result is stored into the member, the function is called again (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the live result is stored into the member, the function is called again (published-result-undecided)",
+        "28:UnknownAlias { variable: \"b\" }",
+        "28:UnknownAlias { variable: \"p\" }",
+        "29:UnknownAlias { variable: \"p\" }",
+        "30:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e5691c42e8a315ae97a69f67bc4a872d115d8dcf9b52c34103d624f8c80d3d2",
+      "verdict": "Unknown"
+    },
+    "reads-the-member-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, the member is used (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "25:UnknownAlias { variable: \"p\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1f8be2485de24fed44d8ec1510eb17d65e0536ba36405441113b139f3ff7aeee",
+      "verdict": "Unknown"
+    },
+    "reads-the-member-before-the-test": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the result is tested, the member is used (published-result-undecided)",
+        "25:UnknownAlias { variable: \"p\" }",
+        "25:UnknownAlias { variable: \"p->backend\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "54f6971951a4f5770b8e6a745335d1f9719facfeeaf332ec45a782001a33e463",
+      "verdict": "Unknown"
+    },
+    "releases-the-object-after-the-store": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the live result is stored into the member, the object is released (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c35dd58d880b19a24ec0efd4d8a8fa85e2d268a4920006cd267ed7959d0fb7bf",
+      "verdict": "Unknown"
+    },
+    "releases-the-object-twice": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the object is released on the null edge, the object is released (published-result-undecided)",
+        "25:DoubleRelease { acquisition_line: 20 }",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "002182e31690aba451f783d449bbd9bd63121e13db765f16f2950e6083c49acc",
+      "verdict": "Unsafe"
+    },
+    "releases-the-result-after-the-store": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after the live result is stored into the member, the result is used (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"b\" }",
+        "29:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "373669dc030633f051dff0444c8cb51034878cf6030ad28c242418e39f64ef27",
+      "verdict": "Unknown"
+    },
+    "releases-the-result-and-keeps-the-member": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the live result is stored into the member, the result is used (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "969bbbc40e5bbe57af11bb9449cb2d20d9b5a1cc6c9bf9ac66ac8c1f35d98c02",
+      "verdict": "Unknown"
+    },
+    "returns-the-object-after-null": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: after a null result, the object leaves this function's hands (published-result-undecided)",
+        "25:UnknownAlias { variable: \"b\" }",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b2e478916fbd631ffe70cfc74042fd22b94379506135b37072208796e1668ef9",
+      "verdict": "Unknown"
+    },
+    "takes-the-members-address": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: indirect memory access is outside the resource projection",
+        "25:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the call, the object, its member or the result is copied or its address is taken (published-result-undecided)",
+        "26:UnknownAlias { variable: \"b\" }",
+        "26:unsupported: indirect memory access is outside the resource projection",
+        "27:UnknownAlias { variable: \"p\" }",
+        "28:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e55ddd2d5222b3a24b5c1dee80ef85ed6096b53a4122c629ac0b7349c3fdae2a",
+      "verdict": "Unknown"
+    },
+    "takes-the-results-address": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: unsupported assignment expression",
+        "25:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the call, the object, its member or the result is copied or its address is taken (published-result-undecided)",
+        "26:UnknownAlias { variable: \"b\" }",
+        "27:UnknownAlias { variable: \"p\" }",
+        "28:unsupported: indirect memory access is outside the resource projection",
+        "29:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8acdc1c2e092e878bd3ec5d32314c8121c0b6ee8ee887574b4405391f8bb29bd",
+      "verdict": "Unknown"
+    },
+    "tests-the-call-itself": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: unmodeled call, aggregate or indirect access in branch condition",
+        "25:UnknownAlias { variable: \"p\" }",
+        "26:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "46feeb0b347437b788b9469aa44dd340f7300f0970c5cfe6625e4687a84e6bde",
+      "verdict": "Unknown"
+    },
+    "unlinks-then-releases": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "27:UnknownAlias { variable: \"p\" }",
+        "28:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a6498f3d2afe6d46937307e30cf9cf79c5b50a885aa52caada9aafb2d98c5e38",
+      "verdict": "Unknown"
+    },
+    "untested": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the result is tested, the member is written (published-result-undecided)",
+        "25:UnknownAlias { variable: \"p\" }",
+        "26:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4eb18baa8e09772c39b30e8966bf25450ba8f2eb7918f168395f8b4526d87b57",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "published_result"
+}

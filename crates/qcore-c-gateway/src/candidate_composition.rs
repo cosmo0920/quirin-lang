@@ -75,6 +75,9 @@ pub fn composable(declared: &RetainingContract) -> bool {
         && declared.arms.is_empty()
         && declared.constructed.is_empty()
         && declared.member_paths.is_empty()
+        // Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126): what a published
+        // result leaves in a parameter's member is decided at a direct call only.
+        && declared.published_result.is_none()
 }
 
 /// Decide `name`'s own invocations under the decision stack: a candidate

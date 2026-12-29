@@ -1,0 +1,1078 @@
+{
+  "lean_audit": "AuditPublishedResult.lean",
+  "lean_module": "QCore.PublishedResult",
+  "module": "published_result",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 102,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Phase",
+          "name": "phase"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Event",
+          "name": "event"
+        }
+      ],
+      "lean_fn": "shown",
+      "lean_output_type": "Shown",
+      "name": "step",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "untested",
+          "id": "before_call",
+          "input": {
+            "event": "call",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_testNull",
+          "input": {
+            "event": "testNull",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_testLive",
+          "input": {
+            "event": "testLive",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_storeBack",
+          "input": {
+            "event": "storeBack",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_clearMember",
+          "input": {
+            "event": "clearMember",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "before_readMember",
+          "input": {
+            "event": "readMember",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_useResult",
+          "input": {
+            "event": "useResult",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_rebindParent",
+          "input": {
+            "event": "rebindParent",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_passParent",
+          "input": {
+            "event": "passParent",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_passUnknown",
+          "input": {
+            "event": "passUnknown",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_unlinkOther",
+          "input": {
+            "event": "unlinkOther",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_releaseOther",
+          "input": {
+            "event": "releaseOther",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_releaseParent",
+          "input": {
+            "event": "releaseParent",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "before_close",
+          "input": {
+            "event": "close",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_otherCall",
+          "input": {
+            "event": "otherCall",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "before",
+          "id": "before_exit",
+          "input": {
+            "event": "exit",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "before_escape",
+          "input": {
+            "event": "escape",
+            "phase": "before"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_call",
+          "input": {
+            "event": "call",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "untested_testNull",
+          "input": {
+            "event": "testNull",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "held",
+          "id": "untested_testLive",
+          "input": {
+            "event": "testLive",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_storeBack",
+          "input": {
+            "event": "storeBack",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_clearMember",
+          "input": {
+            "event": "clearMember",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_readMember",
+          "input": {
+            "event": "readMember",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_useResult",
+          "input": {
+            "event": "useResult",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_rebindParent",
+          "input": {
+            "event": "rebindParent",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_passParent",
+          "input": {
+            "event": "passParent",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_passUnknown",
+          "input": {
+            "event": "passUnknown",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_unlinkOther",
+          "input": {
+            "event": "unlinkOther",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_releaseOther",
+          "input": {
+            "event": "releaseOther",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_releaseParent",
+          "input": {
+            "event": "releaseParent",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_close",
+          "input": {
+            "event": "close",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_otherCall",
+          "input": {
+            "event": "otherCall",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_exit",
+          "input": {
+            "event": "exit",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "untested_escape",
+          "input": {
+            "event": "escape",
+            "phase": "untested"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_call",
+          "input": {
+            "event": "call",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_testNull",
+          "input": {
+            "event": "testNull",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_testLive",
+          "input": {
+            "event": "testLive",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_storeBack",
+          "input": {
+            "event": "storeBack",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_clearMember",
+          "input": {
+            "event": "clearMember",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_readMember",
+          "input": {
+            "event": "readMember",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_useResult",
+          "input": {
+            "event": "useResult",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_rebindParent",
+          "input": {
+            "event": "rebindParent",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_passParent",
+          "input": {
+            "event": "passParent",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_passUnknown",
+          "input": {
+            "event": "passUnknown",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "failed_unlinkOther",
+          "input": {
+            "event": "unlinkOther",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "failed",
+          "id": "failed_releaseOther",
+          "input": {
+            "event": "releaseOther",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "gone",
+          "id": "failed_releaseParent",
+          "input": {
+            "event": "releaseParent",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_close",
+          "input": {
+            "event": "close",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_otherCall",
+          "input": {
+            "event": "otherCall",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_exit",
+          "input": {
+            "event": "exit",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "failed_escape",
+          "input": {
+            "event": "escape",
+            "phase": "failed"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_call",
+          "input": {
+            "event": "call",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_testNull",
+          "input": {
+            "event": "testNull",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_testLive",
+          "input": {
+            "event": "testLive",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "settled",
+          "id": "held_storeBack",
+          "input": {
+            "event": "storeBack",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_clearMember",
+          "input": {
+            "event": "clearMember",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_readMember",
+          "input": {
+            "event": "readMember",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_useResult",
+          "input": {
+            "event": "useResult",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_rebindParent",
+          "input": {
+            "event": "rebindParent",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_passParent",
+          "input": {
+            "event": "passParent",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_passUnknown",
+          "input": {
+            "event": "passUnknown",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_unlinkOther",
+          "input": {
+            "event": "unlinkOther",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_releaseOther",
+          "input": {
+            "event": "releaseOther",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_releaseParent",
+          "input": {
+            "event": "releaseParent",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_close",
+          "input": {
+            "event": "close",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_otherCall",
+          "input": {
+            "event": "otherCall",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_exit",
+          "input": {
+            "event": "exit",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "held_escape",
+          "input": {
+            "event": "escape",
+            "phase": "held"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_call",
+          "input": {
+            "event": "call",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_testNull",
+          "input": {
+            "event": "testNull",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_testLive",
+          "input": {
+            "event": "testLive",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_storeBack",
+          "input": {
+            "event": "storeBack",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_clearMember",
+          "input": {
+            "event": "clearMember",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_readMember",
+          "input": {
+            "event": "readMember",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_useResult",
+          "input": {
+            "event": "useResult",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_rebindParent",
+          "input": {
+            "event": "rebindParent",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "settled",
+          "id": "settled_passParent",
+          "input": {
+            "event": "passParent",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_passUnknown",
+          "input": {
+            "event": "passUnknown",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "settled",
+          "id": "settled_unlinkOther",
+          "input": {
+            "event": "unlinkOther",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "settled",
+          "id": "settled_releaseOther",
+          "input": {
+            "event": "releaseOther",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_releaseParent",
+          "input": {
+            "event": "releaseParent",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_close",
+          "input": {
+            "event": "close",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "settled",
+          "id": "settled_otherCall",
+          "input": {
+            "event": "otherCall",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "settled",
+          "id": "settled_exit",
+          "input": {
+            "event": "exit",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "settled_escape",
+          "input": {
+            "event": "escape",
+            "phase": "settled"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_call",
+          "input": {
+            "event": "call",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_testNull",
+          "input": {
+            "event": "testNull",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_testLive",
+          "input": {
+            "event": "testLive",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_storeBack",
+          "input": {
+            "event": "storeBack",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_clearMember",
+          "input": {
+            "event": "clearMember",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_readMember",
+          "input": {
+            "event": "readMember",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_useResult",
+          "input": {
+            "event": "useResult",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_rebindParent",
+          "input": {
+            "event": "rebindParent",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_passParent",
+          "input": {
+            "event": "passParent",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_passUnknown",
+          "input": {
+            "event": "passUnknown",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_unlinkOther",
+          "input": {
+            "event": "unlinkOther",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_releaseOther",
+          "input": {
+            "event": "releaseOther",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_releaseParent",
+          "input": {
+            "event": "releaseParent",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_close",
+          "input": {
+            "event": "close",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "gone",
+          "id": "gone_otherCall",
+          "input": {
+            "event": "otherCall",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "gone",
+          "id": "gone_exit",
+          "input": {
+            "event": "exit",
+            "phase": "gone"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "gone_escape",
+          "input": {
+            "event": "escape",
+            "phase": "gone"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 18,
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Event",
+          "name": "path"
+        }
+      ],
+      "lean_fn": "admitted",
+      "lean_output_type": "Bool",
+      "name": "path",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "released_on_null",
+          "input": {
+            "path": [
+              "clearMember",
+              "call",
+              "testNull",
+              "unlinkOther",
+              "releaseOther",
+              "releaseParent",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "stored_on_live",
+          "input": {
+            "path": [
+              "clearMember",
+              "call",
+              "testLive",
+              "storeBack",
+              "otherCall",
+              "passParent",
+              "passParent",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "no_call",
+          "input": {
+            "path": [
+              "passParent",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "read_after_null",
+          "input": {
+            "path": [
+              "call",
+              "testNull",
+              "readMember"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "close_after_null",
+          "input": {
+            "path": [
+              "call",
+              "testNull",
+              "close",
+              "releaseParent",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "exit_after_null",
+          "input": {
+            "path": [
+              "call",
+              "testNull",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "pass_after_null",
+          "input": {
+            "path": [
+              "call",
+              "testNull",
+              "passParent",
+              "releaseParent",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_twice",
+          "input": {
+            "path": [
+              "call",
+              "testNull",
+              "releaseParent",
+              "releaseParent"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "read_before_test",
+          "input": {
+            "path": [
+              "call",
+              "readMember"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "exit_untested",
+          "input": {
+            "path": [
+              "call",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "live_not_stored",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "result_after_store",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "storeBack",
+              "useResult"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "close_after_store",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "storeBack",
+              "close"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "unknown_after_store",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "storeBack",
+              "passUnknown"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "parent_released_after_store",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "storeBack",
+              "releaseParent",
+              "exit"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "called_twice",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "storeBack",
+              "call"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "rebound_after_store",
+          "input": {
+            "path": [
+              "call",
+              "testLive",
+              "storeBack",
+              "rebindParent"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "escape_before",
+          "input": {
+            "path": [
+              "escape",
+              "call"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

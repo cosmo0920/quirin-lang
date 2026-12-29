@@ -133,11 +133,14 @@ pub enum ClauseKind {
     /// Card RULE50-CONSUMER-COMPOSITION (rule 51): `resource_member_helper`,
     /// the helper named for a stale path; covered only by rule 50's take.
     MemberHelper,
+    /// Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126):
+    /// `resource_result_published`, a declared assumption no body check reads.
+    PublishedResult,
 }
 
 impl ClauseKind {
     /// Every kind, in declaration order.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Parameter,
         Self::Result,
         Self::BorrowedResult,
@@ -162,6 +165,7 @@ impl ClauseKind {
         Self::Unreadable,
         Self::LifetimeProtocol,
         Self::MemberHelper,
+        Self::PublishedResult,
     ];
 
     /// The spelling the shared vectors use (`QCore.BodyClauseStanding`).
@@ -192,6 +196,7 @@ impl ClauseKind {
             Self::Unreadable => "unreadable",
             Self::LifetimeProtocol => "lifetimeProtocol",
             Self::MemberHelper => "memberHelper",
+            Self::PublishedResult => "publishedResult",
         }
     }
 
@@ -808,6 +813,19 @@ pub fn declaration_clauses(environment: &ResourceContracts, name: &str) -> Vec<C
             ));
         }
     }
+    // Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126).
+    if let Some(published) = &declared.published_result {
+        clauses.push(Clause::new(
+            ClauseKind::PublishedResult,
+            format!(
+                "resource_result_published(#{}, {}.{}, {})",
+                published.parameter,
+                published.tag,
+                published.field,
+                published.closers.join(", ")
+            ),
+        ));
+    }
     clauses
 }
 
@@ -1114,6 +1132,7 @@ mod tests {
                 descriptor_cells: Default::default(),
                 lifetime: None,
                 registration: None,
+                published_result: None,
             },
         );
         let clauses = declaration_clauses(&environment, "keep");

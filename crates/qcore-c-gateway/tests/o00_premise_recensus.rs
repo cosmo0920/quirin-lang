@@ -334,8 +334,8 @@ fn production_list_contracts() -> String {
 
 /// The `production-backends` premise set: `production-lists` with the
 /// production `cio_file_open` and `cio_memfs_open` (card
-/// O00-CHUNK-BACKEND-CONSTRUCTORS). `cio_file_open` is awaiting review, so its
-/// call is held, never applied.
+/// O00-CHUNK-BACKEND-CONSTRUCTORS). `cio_file_open` publishes its result in
+/// `ch->backend` (rule 126), so its call is decided over the caller's body.
 fn production_backend_contracts() -> String {
     let mut text = production_list_contracts();
     for (module, signature) in [
@@ -703,30 +703,26 @@ fn verdict_lock_matches() {
 }
 
 // --------------------------------------------------------------------------
-// B04: what the held `cio_file_open` declaration prevents
+// B04: what the published result of `cio_file_open` prevents
 // --------------------------------------------------------------------------
 
-/// The production declaration with each review marker replaced by the clause it
-/// wraps: the text that would hide B04. Only the controls below load it.
-fn unheld(declaration: &str) -> String {
-    const MARKER: &str = "resource_review_pending(";
-    let mut unwrapped = 0usize;
-    let text = declaration
+/// The production declaration without its published result (and without the
+/// log callback, whose record the controls do not define): the text that would
+/// hide B04. Only the controls below load it.
+fn unpublished(declaration: &str) -> String {
+    let kept = declaration
         .lines()
-        .map(|line| match line.split_once(MARKER) {
-            Some((before, wrapped)) => {
-                let (clause, _) = wrapped
-                    .split_once(", \"")
-                    .expect("a clause marker gives its reason after the clause");
-                unwrapped += 1;
-                format!("{before}{clause};")
-            }
-            None => line.to_owned(),
+        .filter(|line| {
+            !line.contains("resource_result_published(")
+                && !line.contains("resource_callback_member_invoked(")
         })
-        .collect::<Vec<_>>()
-        .join("\n");
-    assert_eq!(unwrapped, 3, "the declaration holds three clauses");
-    text
+        .collect::<Vec<_>>();
+    assert_eq!(
+        kept.len() + 2,
+        declaration.lines().count(),
+        "the declaration states one published result and one callback"
+    );
+    kept.join("\n") + "\n"
 }
 
 const BACKEND_TYPES: &str = "\
@@ -758,12 +754,12 @@ int w(struct cio_ctx *ctx, struct cio_stream *st, struct cio_chunk *ch, int *err
     if (!cf) { return -1; }\n\
     k_free(cf);\n    k_close(ch);\n    return 0;\n}\n";
 
-/// The dangling `ch->backend` is not hidden: with the clauses in force as
-/// written, a caller that reads the freed object through `ch->backend`, and one
-/// that frees the object twice, are both `Safe`. The production declaration
-/// holds the call, so neither is, and the reason names the callee.
+/// The dangling `ch->backend` is not hidden: without the published result, a
+/// caller that reads the freed object through `ch->backend`, and one that frees
+/// the object twice, are both `Safe`. The production declaration refuses the
+/// call, so neither is, and the reason names the callee and the member.
 #[test]
-fn the_held_constructor_does_not_hide_the_dangling_backend() {
+fn the_published_result_does_not_hide_the_dangling_backend() {
     if !clang_available() {
         return;
     }
@@ -774,11 +770,20 @@ fn the_held_constructor_does_not_hide_the_dangling_backend() {
             &format!("module contract;\n\n{open}{BACKEND_RELEASES}"),
         )
     };
-    let held = module(&declaration);
-    assert!(held.pending_review().contains_key("cio_file_open"));
-    assert!(!held.functions().contains_key("cio_file_open"));
-    let accepted = module(&unheld(&declaration));
-    assert!(accepted.pending_review().is_empty());
+    let stated = module(&declaration);
+    assert!(stated.pending_review().is_empty());
+    assert!(!stated.functions().contains_key("cio_file_open"));
+    let published = stated.retaining()["cio_file_open"]
+        .published_result
+        .as_ref()
+        .expect("the declaration states its published result");
+    assert_eq!(published.parameter, 2);
+    assert_eq!(
+        (published.tag.as_str(), published.field.as_str()),
+        ("cio_chunk", "backend")
+    );
+    assert_eq!(published.closers, ["cio_file_close", "cio_memfs_close"]);
+    let hidden = module(&unpublished(&declaration));
     for body in [READS_BACKEND_AFTER_NULL, RELEASES_BACKEND_TWICE] {
         let status = |contracts: &ResourceContracts| {
             let source = format!("{BACKEND_TYPES}{body}");
@@ -796,19 +801,44 @@ fn the_held_constructor_does_not_hide_the_dangling_backend() {
             (row.status, reasons)
         };
         assert_eq!(
-            status(&accepted),
+            status(&hidden),
             (AnalysisStatus::Safe, Vec::new()),
-            "the unheld text no longer hides the violation; re-read the hold: {body}"
+            "the text without the clause no longer hides the violation: {body}"
         );
-        let (verdict, reasons) = status(&held);
+        let (verdict, reasons) = status(&stated);
         assert_ne!(verdict, AnalysisStatus::Safe, "{body}");
         assert_eq!(
             reasons.first().map(String::as_str),
             Some(
-                "unsupported: call to `cio_file_open` whose declared contract awaits human \
-                 review (awaiting-human-review)"
+                "unsupported: call to `cio_file_open`: its result is also held by \
+                 `cio_chunk.backend`, which a null result leaves invalid: the parameter's object \
+                 is not named by a local of this function (published-result-undecided)"
             ),
             "{reasons:?}\n{body}"
         );
     }
+}
+
+/// Rule 126 admits the pinned caller itself. `cio_chunk_open`'s bytes, with the
+/// production declaration less its log callback (whose stores the fixture does
+/// not hold), carry no diagnostic at the call: the null edge releases the chunk
+/// unread, and the live edge stores the result into the member.
+#[test]
+fn the_pinned_caller_handles_the_published_result() {
+    if !clang_available() {
+        return;
+    }
+    let callback = "    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, \
+                    ctx, _, _, _, _);\n";
+    let contracts = production_backend_contracts();
+    assert_eq!(contracts.matches(callback).count(), 1);
+    let result = analyze_real(&real_source(), &contracts.replace(callback, ""));
+    let caller = function(program(&result), "cio_chunk_open");
+    assert_eq!(caller.status, AnalysisStatus::Unknown);
+    let at_the_call = caller
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.line == 170)
+        .collect::<Vec<_>>();
+    assert!(at_the_call.is_empty(), "{at_the_call:?}");
 }

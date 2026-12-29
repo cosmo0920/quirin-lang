@@ -196,21 +196,21 @@ contract {
 //   on success, also on the resource-limit arm where no descriptor and no map
 //   exists, and `NULL` on failure. `ctx`, `st` and `ch` are never freed.
 //
-// HELD FOR REVIEW (contract specification C06.1): `ch->backend = cf` runs
-// before the call decides its result, and v1 has no clause for it.
+// `ch->backend = cf` runs before the call decides its result, so the result
+// is also held by that member (contract specification C04.34, rule 126):
 // - Non-null result: `ch->backend` is the same pointer, so the result is not
-//   sole custody (`cio_file_close(ch, ...)` frees it through `ch`).
+//   sole custody.
 // - NULL result: the four arms after the store (`cio_file_native_open`,
 //   `cio_file_update_size`, `cio_file_native_apply_acl_and_settings`,
 //   `mmap_file`) free `path` and `cf` and leave `ch->backend` pointing to the
 //   freed `cf`; the three arms before it leave `ch->backend` as it was. The
 //   caller cannot tell which ran, so it must not read `ch->backend` after NULL.
+// - The closers: `cio_file_close` (`cio_file.c:1247-1277`) and
+//   `cio_memfs_close` (`cio_memfs.c:71-83`) free the object `ch->backend`
+//   designates while they borrow `ch`; no other function that borrows a chunk
+//   frees its backend.
 // - Log callback: `cio_log_*` calls `cio_options.log_cb` with `ctx`, here and
-//   in `mmap_file`. The loader refuses a review marker beside
-//   `resource_callback_member_invoked`, so the marker on `ctx` names it.
-// The clauses that would hide these facts are wrapped, so every call is held
-// as `awaiting-human-review` and no caller becomes Safe by this declaration.
-// None may be unwrapped as written (`rewrite_before_acceptance`).
+//   in `mmap_file`.
 //
 // NOT CLAIMED: `*err` (the three arms before the store return NULL without
 // writing it, so there is no `resource_written(err)`); that a non-null result
@@ -224,11 +224,13 @@ extern fn cio_file_open(ctx: ptr<mut, u8>,
                         err: ptr<mut, u8>) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
-    ensures normal resource_review_pending(resource_borrowed(ctx), "log-callback-unstated: the call can run cio_options.log_cb with ctx; the accepted text must state resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _), which cannot stand beside a review marker", rewrite_before_acceptance);
+    ensures normal resource_borrowed(ctx);
     ensures normal resource_borrowed(st);
-    ensures normal resource_review_pending(resource_borrowed(ch), "backend-unread-after-null: ch->backend is set to the new cio_file before the call can fail; the four failure arms after that store free the object and leave ch->backend dangling, so a caller must not read ch->backend after a NULL result; v1 has no clause for a member left dangling", rewrite_before_acceptance);
+    ensures normal resource_borrowed(ch);
     ensures normal resource_borrowed(flags);
     ensures normal resource_borrowed(size);
     ensures normal resource_borrowed(err);
-    ensures normal resource_review_pending(resource_return_owned(nullable), "backend-already-published: a non-null result is also stored in ch->backend, so it is not sole custody; v1 has no clause for a result that a parameter's member already holds", rewrite_before_acceptance);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_result_published(ch, cio_chunk.backend, cio_file_close, cio_memfs_close);
 };

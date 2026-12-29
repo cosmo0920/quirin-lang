@@ -3929,7 +3929,8 @@ resource_predicate = param_mode_predicate
                    | reference_predicate
                    | callback_predicate
                    | result_state_predicate
-                   | member_helper_predicate ;
+                   | member_helper_predicate
+                   | published_result_predicate ;
 
 param_mode_predicate  = "resource_borrowed", "(", IDENT, ")"
                       | ( "resource_owned" | "resource_consumed"
@@ -4033,6 +4034,9 @@ arm_predicate         = ( "resource_arm_released", "(", IDENT, ",", member_path,
                         ( "when", member_path, "==", canonical_int | "otherwise" ) ;
 
 member_helper_predicate = "resource_member_helper", "(", IDENT, ",", IDENT, ".", member_path, ",", IDENT, ")" ;
+
+published_result_predicate = "resource_result_published", "(", IDENT, ",", IDENT, ".", IDENT, ",",
+                             IDENT, { ",", IDENT }, ")" ;                  (* §C04.34, rule 126 *)
 
 member_cell_predicate = "resource_member_kind", "(", IDENT, ",", IDENT, ".", member_path, ",", cell_kind, ")"
                       | "resource_member_released", "(", IDENT, ",", IDENT, ".", member_path, ",", "stale", ")"
@@ -4139,6 +4143,7 @@ The contract format enforces strict bans on retired prose and comment carriers a
    - **Constructor Result States (`result_state_clause`, §C04.19.4):** Requires `resource_return_owned(nonnull)`; `#absent` (never bare `absent`) or a non-parameter function designator names the default callback (`quant-live-absent`, `quant-live-value`).
    - **Return-Code Hand-Offs (`handoff_clause`, §C04.19.5):** `#P` names a `resource_owned(P, nonnull)` depth-one pointer over an integer/enum `resource_return_none()` result; constant is `@ENUM` (resolved per unit by Clang) or module `alias #NAME = @ENUM;`.
    - **Member-Path States & Helper Destroyers (`member_path_clause`, §C04.19.6, rules 50–51):** `#P` is `resource_borrowed`, `resource_released`, or the declaration's `handoff_clause` formal (`#released`, `#moved`, `#stale`, `#kept`, or `{#released|#moved|#stale, #kept}`). A `#result` guard must be the exact complement of a same-formal `handoff_clause`; a `#PARAM` guard compares a distinct integer formal against a range-partitioning literal, `@ENUM`, or `#ALIAS`. Under **rule 50** (*helper destroyer*), `resource_callback_member_invoked(P, TAG.FIELD, …)` may stand beside member-path states when all bind the same `resource_released` formal `P` with no hand-off. Under **rule 51**, at most one `resource_member_helper(P, TAG.PATH, H)` may stand beside an unguarded `#stale` state on released `P` with no callbacks or hand-off.
+   - **Published Results (`published_result_predicate`, §C04.34, rule 126):** at most one per declaration, over a `ptr<mut, u8>` parameter and a `ptr<mut, u8>` result; it requires `resource_return_owned(nullable)`, every parameter `resource_borrowed` without a kind, and stands beside `resource_callback_member_invoked` only. The closers are distinct and never the declaration itself.
    - **Descriptor Cells (`descriptor_cell_clause`, §C04.6.2):** `#P` is a depth-one unkinded `resource_borrowed` pointer (`#S: #pointee` on `ptr<mut, u8>` `int *` slot); `#fresh(descriptor)` and `#same(S)` require a `witness_guard` from a single pair (`!= -1`/`== -1` or `== 0`/`!= 0`) over a signed integer `resource_return_none()` result. `guarded_release` (`when #P: TAG.FIELD == #X`) guards an `i32` formal stating `resource_kind(X, descriptor)` and every `#holds` removal of the declaration.
 
 ### Concrete Examples

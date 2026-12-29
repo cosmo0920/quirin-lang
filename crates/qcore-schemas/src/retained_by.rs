@@ -362,6 +362,30 @@ pub struct RetainingContract {
     /// it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registration: Option<Registration>,
+    /// Card **O00-CHUNK-BACKEND-CONSTRUCTORS** (contract specification
+    /// §C04.34, gateway rule 126): the parameter member that also holds a
+    /// non-null result and is invalid after a null one. Omitted when absent,
+    /// so every retaining declaration before the card serializes as it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published_result: Option<PublishedResult>,
+}
+
+/// Card **O00-CHUNK-BACKEND-CONSTRUCTORS** (§C04.34, rule 126):
+/// `resource_result_published(P, TAG.FIELD, CLOSER, ...)`. After a non-null
+/// result `P->FIELD` is that result; after a null result it is indeterminate:
+/// its old value, or a pointer to an object the callee has already released.
+/// `closers` are the functions that release the member's object while they
+/// only borrow `P`; no other declaration may do so.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PublishedResult {
+    /// The parameter `P`.
+    pub parameter: usize,
+    /// The record tag `TAG` of the object `P` designates.
+    pub tag: String,
+    /// The direct member `FIELD` of that record.
+    pub field: String,
+    /// In clause order, distinct, never empty.
+    pub closers: Vec<String>,
 }
 
 /// Card **R130-INSTANCE-TRAIT** (§C04.23): `resource_registered(TRAIT,
@@ -459,6 +483,7 @@ impl RetainingContract {
             descriptor_cells: crate::descriptor_cell::DescriptorCells::default(),
             lifetime: None,
             registration: None,
+            published_result: None,
         }
     }
     /// Whether the declaration retains a pointer or resets a holder (rule

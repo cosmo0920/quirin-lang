@@ -577,6 +577,7 @@ import QCore.ProviderSelection
 import QCore.PtrNullnessHandoff
 import QCore.PublicationCustody
 import QCore.PublicationNestedStoreReader
+import QCore.PublishedResult
 import QCore.QrlibLinkage
 import QCore.Quant
 import QCore.QuantCondition
@@ -926,6 +927,7 @@ import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.ProtectedPointeeStepVectors
 import QCore.Vectors.PtrNullnessHandoffVectors
 import QCore.Vectors.PublicationNestedStoreReaderVectors
+import QCore.Vectors.PublishedResultVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.RefusedRemovalVectors

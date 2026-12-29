@@ -71,14 +71,14 @@ inductive ClauseKind where
   | parameter | result | borrowedResult | referenceResult | container | countedUser
   | retention | guard | holderReset | slotMove | outDerived | reference | exitClass
   | premise | variadicTail | noReturn | nonLocalExit | callback | callbackChecked | arm | memberState
-  | unreadable | lifetimeProtocol | memberHelper
+  | unreadable | lifetimeProtocol | memberHelper | publishedResult
   deriving DecidableEq, Repr
 
 def allKinds : List ClauseKind :=
   [.parameter, .result, .borrowedResult, .referenceResult, .container, .countedUser,
    .retention, .guard, .holderReset, .slotMove, .outDerived, .reference, .exitClass,
    .premise, .variadicTail, .noReturn, .nonLocalExit, .callback, .callbackChecked, .arm,
-   .memberState, .unreadable, .lifetimeProtocol, .memberHelper]
+   .memberState, .unreadable, .lifetimeProtocol, .memberHelper, .publishedResult]
 
 /-- The clauses of the custody projection. -/
 def ClauseKind.custody : ClauseKind → Bool
@@ -381,6 +381,7 @@ def ClauseKind.spelling : ClauseKind → String
   | .unreadable => "unreadable"
   | .lifetimeProtocol => "lifetimeProtocol"
   | .memberHelper => "memberHelper"
+  | .publishedResult => "publishedResult"
 
 def Evidence.spelling : Evidence → String
   | .w4 => "W4"

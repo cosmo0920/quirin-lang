@@ -13,7 +13,7 @@
  "premise_sets": {
   "neighbours": "crates/qcore-c-gateway/tests/neighbours.rs real_contracts(): production text for the logging family, name accessor, routes-mask helpers, hash-table publication, the six residency/helper neighbours and the cio_chunk_open/cio_chunk_close pair; fixture premises (o04_path.qv, o04_b08_callees.qr, hash_contracts_callees.qr) for the rest",
   "production-lists": "the neighbours set with mk_list_add and mk_list_del taken from providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv instead of the borrowed-only fixture text",
-  "production-backends": "the production-lists set with cio_file_open (providers/qcore-provider-chunkio/contracts/chunkio/cio_file.qv) and cio_memfs_open (chunkio/cio_memfs.qv) added; cio_file_open awaits human review, so its call is held and its clauses are never applied (card O00-CHUNK-BACKEND-CONSTRUCTORS)"
+  "production-backends": "the production-lists set with cio_file_open (providers/qcore-provider-chunkio/contracts/chunkio/cio_file.qv) and cio_memfs_open (chunkio/cio_memfs.qv) added; cio_file_open's result is published in ch->backend (rule 126), and its call is refused on the open set of cio_options.log_cb (card O00-CHUNK-BACKEND-CONSTRUCTORS)"
  },
  "measured_on": "the O04 byte-verbatim regions (crates/qcore-c-gateway/tests/fixtures/o04, Fluent Bit 90a010910e5b3328f496cc20fadc937547133439, digest-pinned); gateway_sites lines are the analyzer's preprocessed lines",
  "production_measurement": "not re-measured by this card; production statements cite docs/reports/fb-chunk-lifecycle-contracts (fluent-bit-system route, Fluent Bit 046accf6, measured tree b8470dedb)",
@@ -668,7 +668,7 @@
     "blocker": null
    },
    "class": "not_modeled",
-   "basis": "Both backend constructors are declared now, and the `_state_head` links on the success exit are still refused on an unresolved `ch`. The missing declarations were not the cause: with cio_file_open's clauses put in force as written, lines 185 and 188 refuse the same way. The asymmetry the rollback arm relies on is not decided.",
+   "basis": "Both backend constructors are declared, and the `_state_head` links on the success exit are still refused on an unresolved `ch`. Neither the missing declarations nor the published result is the cause: with rule 126 admitting the cio_file_open call, lines 185 and 188 refuse the same way. The asymmetry the rollback arm relies on is not decided.",
    "evidence": [],
    "gateway_sites": [
     {
@@ -714,20 +714,28 @@
     "blocker": "B04"
    },
    "class": "modeled",
-   "basis": "The declaration of cio_file_open states the invariant in its two review markers on `ch` and on the result: `ch->backend` is set before the call can fail, the four failure arms after that store leave it dangling, and a non-null result is not sole custody. v1 has no clause for either fact, so the markers hold every call (`must-be-rewritten-before-acceptance`): the statement is read by the loader and the gateway, applied at no site and not checked against the body. The hold is what keeps a caller from reading Safe.",
+   "basis": "The declaration of cio_file_open states the invariant in resource_result_published(ch, cio_chunk.backend, ...): a non-null result is also in `ch->backend`, and after a null result the member is invalid (contract specification C04.34). Gateway rule 126 checks the caller: cio_chunk_open's own bytes are admitted, because the null edge frees the chunk without reading the member and the live edge stores the result into it. The call is still refused here for another reason, the open set of functions stored in cio_options.log_cb, so the declaration is not in force at this site; and it is not checked against the constructor's body.",
    "evidence": [
     {
      "kind": "declaration",
      "module": "providers/qcore-provider-chunkio/contracts/chunkio/cio_file.qv",
      "function": "cio_file_open",
      "clauses": [
-      "ensures normal resource_review_pending(resource_borrowed(ch), \"backend-unread-after-null: ch->backend is set to the new cio_file before the call can fail;",
-      "ensures normal resource_review_pending(resource_return_owned(nullable), \"backend-already-published: a non-null result is also stored in ch->backend,"
+      "ensures normal resource_return_owned(nullable);",
+      "ensures normal resource_result_published(ch, cio_chunk.backend, cio_file_close, cio_memfs_close);"
      ]
     },
     {
+     "kind": "rule",
+     "ref": "docs/agents/rules/126.md"
+    },
+    {
      "kind": "test",
-     "ref": "crates/qcore-c-gateway/tests/o00_premise_recensus.rs::the_held_constructor_does_not_hide_the_dangling_backend"
+     "ref": "crates/qcore-c-gateway/tests/o00_premise_recensus.rs::the_published_result_does_not_hide_the_dangling_backend"
+    },
+    {
+     "kind": "test",
+     "ref": "crates/qcore-c-gateway/tests/o00_premise_recensus.rs::the_pinned_caller_handles_the_published_result"
     }
    ],
    "gateway_sites": [
@@ -751,13 +759,11 @@
      ],
      "outcome": "refused",
      "diagnostics": [
-      "unsupported: call to `cio_file_open` whose declared contract awaits human review (awaiting-human-review)"
+      "unsupported: call to `cio_file_open`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)"
      ]
     }
    ],
-   "trackers": [
-    "O00-CHUNK-BACKEND-CONSTRUCTORS"
-   ],
+   "trackers": [],
    "blocker": "B04"
   },
   {
@@ -794,7 +800,7 @@
      ],
      "outcome": "refused",
      "diagnostics": [
-      "unsupported: call to `cio_file_open` whose declared contract awaits human review (awaiting-human-review)"
+      "unsupported: call to `cio_file_open`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)"
      ]
     }
    ],
@@ -1634,16 +1640,16 @@
   },
   {
    "id": "B04",
-   "status": "open",
-   "trackers": [
-    "O00-CHUNK-BACKEND-CONSTRUCTORS"
-   ],
-   "evidence": "cio_file_open is declared with the published, possibly dangling `ch->backend` stated in its review markers; the call is held (awaiting-human-review), so no caller is Safe by it. Open until a clause states the member and a caller is checked against it.",
+   "status": "closed",
+   "trackers": [],
+   "evidence": "resource_result_published states the published, possibly dangling member; rule 126 admits a call only where every path of the caller tests the result, releases the chunk without reading the member on the null edge and stores the live result into the member. cio_chunk_open's bytes pass that check; two callers that read the freed object or release it twice are refused, and are Safe without the clause.",
    "rows": [
     "R16"
    ],
    "title": "ch->backend is published before cio_file_open's own failure arms and left dangling by them",
-   "closed_by": []
+   "closed_by": [
+    "O00-CHUNK-BACKEND-CONSTRUCTORS"
+   ]
   },
   {
    "id": "B05",
@@ -1772,6 +1778,20 @@
     "B04"
    ],
    "note": "`revision` is the tree of the other 34 rows; these four rows and B04 were re-measured at the card's base with its contracts."
+  },
+  {
+   "card": "O00-CHUNK-BACKEND-CONSTRUCTORS",
+   "base": "7745d77e0300377339245c76ac9c80f862780889",
+   "report": "docs/reports/o00-chunk-backend-published-result/README.md",
+   "rows": [
+    "R15",
+    "R16",
+    "R17"
+   ],
+   "blockers": [
+    "B04"
+   ],
+   "note": "The review markers became resource_result_published; the three rows and B04 were re-measured at the card's base with its contracts. No class changed."
   }
  ]
 }

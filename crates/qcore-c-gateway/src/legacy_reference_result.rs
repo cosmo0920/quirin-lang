@@ -391,6 +391,7 @@ pub(super) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
                         descriptor_cells: Default::default(),
                         lifetime: None,
                         registration: None,
+                        published_result: None,
                     },
                 )
             })
@@ -495,6 +496,7 @@ mod tests {
                 descriptor_cells: Default::default(),
                 lifetime: None,
                 registration: None,
+                published_result: None,
             },
         );
         contracts.insert_retaining(
@@ -531,6 +533,7 @@ mod tests {
                 descriptor_cells: Default::default(),
                 lifetime: None,
                 registration: None,
+                published_result: None,
             },
         );
         contracts

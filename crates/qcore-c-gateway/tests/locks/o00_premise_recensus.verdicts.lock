@@ -36,11 +36,11 @@
     },
     "production-backends/cio_chunk_open": {
       "contracts": "conf20-production-backends",
-      "contracts_sha256": "50898465d822bb6bc5d6855f64ba960f146c56e12f187d76723097c681f95a3d",
+      "contracts_sha256": "b6f2478050bd189108c1cb5de31e2028f64d647ceb2d4e82ed7f0236f263ff77",
       "diagnostics": [
         "160:unknown_alias: ctx",
         "161:unknown_alias: st",
-        "170:unsupported: call to `cio_file_open` whose declared contract awaits human review (awaiting-human-review)",
+        "170:unsupported: call to `cio_file_open`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)",
         "176:unknown_alias: backend",
         "178:unsupported: indirect memory access is outside the resource projection",
         "182:unsupported: indirect memory access is outside the resource projection",
@@ -56,7 +56,7 @@
     },
     "production-backends/flb_input_chunk_create": {
       "contracts": "conf20-production-backends",
-      "contracts_sha256": "50898465d822bb6bc5d6855f64ba960f146c56e12f187d76723097c681f95a3d",
+      "contracts_sha256": "b6f2478050bd189108c1cb5de31e2028f64d647ceb2d4e82ed7f0236f263ff77",
       "diagnostics": [
         "214:unsupported: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (no store into `cio_options.log_cb` in this unit names a function) (callback-member-open)",
         "257:unsupported: publication by `mk_list_add` of `ic`, which owns linked objects",

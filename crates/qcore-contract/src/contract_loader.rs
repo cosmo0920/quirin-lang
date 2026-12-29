@@ -425,6 +425,10 @@ mod descriptor_cell;
 mod handoff;
 #[path = "contract_member_path.rs"]
 mod member_path;
+// Card O00-CHUNK-BACKEND-CONSTRUCTORS: a result a parameter's member also
+// holds, invalid there after a null result (§C04.34).
+#[path = "contract_published_result.rs"]
+mod published_result;
 use qcore_schemas::contract::{
     ContractTrust, DerivedExtent, PendingHumanReview, ResourceContracts, ResourceFunctionContract,
     ResourceKind, ResourceParameterMode, ResourceReturnMode, ReviewDeferral, ReviewDisposition,
@@ -3024,6 +3028,9 @@ fn load_function_in(
     // written, in clause order.
     let mut registrations: Vec<[String; 4]> = Vec::new();
     let mut registered_slots: Vec<(String, String)> = Vec::new();
+    // Card O00-CHUNK-BACKEND-CONSTRUCTORS (§C04.34, rule 126): every
+    // `resource_result_published(P, TAG.FIELD, CLOSER, ...)`, as written.
+    let mut published_clauses: Vec<published_result::Written> = Vec::new();
     // Card MK-EVENT-DESCRIPTOR-QUANT (§C04.6.2, rule 38): the descriptor
     // cell clauses (both levels), the guarded releases and the removal
     // guards, as written.
@@ -3396,6 +3403,12 @@ fn load_function_in(
         // identifier-only predicate reader does not read.
         if let Some(written) = member_path::helper_clause(expression)? {
             member_helper_clauses.push(written);
+            continue;
+        }
+        // Card O00-CHUNK-BACKEND-CONSTRUCTORS (§C04.34): a published result,
+        // whose dotted member the identifier-only reader does not read.
+        if let Some(written) = published_result::clause(expression)? {
+            published_clauses.push(written);
             continue;
         }
         if let Some(written) = callback::member_clause(expression)? {
@@ -5068,6 +5081,7 @@ fn load_function_in(
         && removal_guards.is_empty()
         && registrations.is_empty()
         && registered_slots.is_empty()
+        && published_clauses.is_empty()
     {
         None
     } else {
@@ -5624,6 +5638,21 @@ fn load_function_in(
             &parameter_kinds,
             &names,
         )?;
+        // Card O00-CHUNK-BACKEND-CONSTRUCTORS (§C04.34, rule 126): checked
+        // against everything the declaration states beside it.
+        declared.published_result = published_result::declaration(
+            &published_clauses,
+            &declared,
+            &parameter_types,
+            return_type,
+            &names,
+            &decl.name,
+        )?;
+        if declared.published_result.is_some()
+            && (!written.is_empty() || !literal_arguments.is_empty())
+        {
+            return Err(published_result::PLACEMENT.into());
+        }
         Some(declared)
     };
     // Card R130-CFL-ARENA-EXT (§C04.3.7): an owned-unless result names a
