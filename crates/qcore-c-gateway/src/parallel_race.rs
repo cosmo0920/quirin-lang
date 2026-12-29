@@ -2535,7 +2535,7 @@ fn is_local_decl_prefix(slice: &[&str]) -> bool {
     if slice.len() < 2 {
         return false;
     }
-    matches!(
+    if matches!(
         slice[0],
         "int"
             | "long"
@@ -2567,7 +2567,22 @@ fn is_local_decl_prefix(slice: &[&str]) -> bool {
             | "pthread_t"
             | "pthread_mutex_t"
             | "pthread_attr_t"
-    )
+    ) {
+        return true;
+    }
+    // Typedef-named automatic local declaration: `<typedef_name> [*...] <var_name>`
+    // (e.g. `flb_sds_t name = NULL;`, `msgpack_object o;`), excluding control
+    // keywords (`return`, `goto`, `case`, `else`, `sizeof`) and call/member
+    // expressions.
+    is_ident(slice[0])
+        && !C_KEYWORDS.contains(&slice[0])
+        && !slice.contains(&"(")
+        && slice[1..]
+            .iter()
+            .all(|&t| t == "*" || (is_ident(t) && !C_KEYWORDS.contains(&t)))
+        && slice
+            .last()
+            .is_some_and(|&t| is_ident(t) && !C_KEYWORDS.contains(&t))
 }
 
 /// Scan top-level (file-scope) variable declarations in a C translation unit,
@@ -5640,6 +5655,64 @@ void launch(struct plugin_ctx *ctx) {{
             ParallelVerdict::Unknown,
             "uncontracted chained member read must remain Unknown: {:?}",
             uncontracted_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn typedef_local_variable_shadows_file_scope_global_while_unshadowed_global_stays_unsafe() {
+        let contracts = qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let shadowed_src = r#"
+static int name = 0;
+
+static void *worker(void *arg) {
+    str_handle_t name = 0;
+    name = make_str();
+    use_str(name);
+    return arg;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, arg);
+    pthread_create(&t2, 0, worker, arg);
+}
+"#;
+        let safe_report = analyze_c_units_parallel(
+            &[("shadowed_typedef.c".into(), shadowed_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "typedef-declared local variable must shadow file-scope global of same name: {:?}",
+            safe_report.diagnostics
+        );
+
+        let unshadowed_src = r#"
+static int name = 0;
+
+static void *worker(void *arg) {
+    name = 1;
+    return arg;
+}
+
+void launch(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, arg);
+    pthread_create(&t2, 0, worker, arg);
+}
+"#;
+        let unsafe_report = analyze_c_units_parallel(
+            &[("unshadowed_global.c".into(), unshadowed_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            unsafe_report.verdict,
+            ParallelVerdict::Unsafe,
+            "unshadowed file-scope global write must remain Unsafe: {:?}",
+            unsafe_report.diagnostics
         );
     }
 }

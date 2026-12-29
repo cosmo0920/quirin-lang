@@ -687,7 +687,6 @@ impl FlowState {
         }
         for dst in &effects.mem_write_targets {
             self.invalidate_paths_using(dst);
-            self.nul_terminated.remove(dst);
         }
         // `x[i] = v` stores through `x` unless `x` is itself an array.
         let element_through_pointer = effects.elements.iter().any(|name| !self.is_array(name));

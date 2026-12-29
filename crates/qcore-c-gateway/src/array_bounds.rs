@@ -5061,4 +5061,53 @@ void unk_memcpy_pointer_dest_after_out_len(char *dst, const char *src) {
         );
         assert_eq!(report.unsafe_accesses, 0);
     }
+
+    #[test]
+    fn memset_zero_then_guarded_strncpy_preserves_nul_terminated_strlen_loop() {
+        let qv = r#"
+module contract;
+#import std.contract.bounds;
+
+extern fn strlen(s: ptr<const, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_strlen #s;
+};
+"#;
+        let contracts =
+            qcore_contract::array_bounds_contract::load_array_bounds_contracts(&BTreeMap::from([
+                ("strlen.qv".into(), qv.into()),
+            ]))
+            .unwrap();
+        let src = r#"
+void ok_memset_strncpy_strlen_loop(const char *s, size_t n) {
+    char buf[32];
+    size_t i;
+    memset(buf, 0, sizeof(buf));
+    if (n < sizeof(buf)) {
+        strncpy(buf, s, n);
+    } else {
+        strncpy(buf, s, sizeof(buf) - 1);
+    }
+    for (i = 0; i < strlen(buf); i++) {
+        if (buf[i] == '0') {
+            break;
+        }
+    }
+}
+"#;
+        let report = analyze_c_units_array_bounds_with_contracts(
+            &[("memset_strncpy.c".into(), src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            report
+                .function_verdicts
+                .get("ok_memset_strncpy_strlen_loop"),
+            Some(&RefinementVerdict::Safe),
+            "memset(0, sizeof) + bounded strncpy must preserve nul_terminated for strlen loop: {:?}",
+            report.diagnostics
+        );
+        assert_eq!(report.unsafe_accesses, 0);
+    }
 }
