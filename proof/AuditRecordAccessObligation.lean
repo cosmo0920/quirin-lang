@@ -40,6 +40,15 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.a_read_after_a_release_of_a_place_is_refused
 #print axioms QCore.MayAlias.provenance_discharges_a_released_place
 #print axioms QCore.MayAlias.the_rule_over_names_missed_a_released_place
+#print axioms QCore.MayAlias.a_void_release_without_provenance_is_unread
+#print axioms QCore.MayAlias.a_fresh_local_void_release_keeps_its_declared_classes
+#print axioms QCore.MayAlias.a_non_void_release_keeps_its_declared_classes
+#print axioms QCore.MayAlias.a_void_release_without_provenance_refuses_any_record_read
+#print axioms QCore.MayAlias.a_nameless_read_after_a_void_release_is_refused
+#print axioms QCore.MayAlias.a_fresh_local_void_release_does_not_refuse_unrelated_record
+#print axioms QCore.MayAlias.void_release_only_adds_refusals
+#print axioms QCore.MayAlias.provenance_of_read_still_discharges_a_void_release
+#print axioms QCore.MayAlias.the_rule_before_void_release_missed_a_released_void_pointer
 #print axioms QCore.MayAlias.a_jump_free_run_does_not_jump
 #print axioms QCore.MayAlias.a_block_that_ends_in_return_is_left_by_return
 #print axioms QCore.MayAlias.a_jump_leaves_the_block_without_returning

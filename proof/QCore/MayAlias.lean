@@ -1130,6 +1130,126 @@ theorem the_rule_over_names_missed_a_released_place :
       ∧ refusesSource all scope s ⟨.own, .record 2, some 1, false⟩ = true := by
   decide
 
+/-! ### A release through a `void *`
+
+Card **MAY-ALIAS-VOID-RELEASE**. `void *` has no declared pointee class
+(`a_void_pointer_has_no_class`), so `k_free(v); return q->n;` answered `Safe`.
+A released `void *` with no fresh local provenance is treated as `Pointed.unread`
+(related to every classed pointee), while a freshly locally acquired `void *` or
+a non-void typed pointer keeps its declared classes. Rust
+`legacy_source_record_reads::require_void_releases` and
+`legacy_transfer::has_fresh_local_void_provenance`. -/
+
+/-- Effective pointee classes under card **MAY-ALIAS-VOID-RELEASE**: a released
+    `void *` (`isVoid n = true`) with no fresh local provenance
+    (`freshLocalVoid n = false`) gains `Pointed.unread`; a freshly locally
+    acquired `void *` or non-void pointer keeps its declared classes. -/
+def voidReleaseClasses (c : Classes) (isVoid freshLocalVoid : Name → Bool) : Classes where
+  pointed n :=
+    if isVoid n && !freshLocalVoid n then
+      .unread :: c.pointed n
+    else
+      c.pointed n
+
+/-- A released `void *` with no fresh local provenance carries `Pointed.unread`. -/
+theorem a_void_release_without_provenance_is_unread {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {x : Name}
+    (hvoid : isVoid x = true) (hfresh : freshLocalVoid x = false) :
+    .unread ∈ (voidReleaseClasses c isVoid freshLocalVoid).pointed x := by
+  simp [voidReleaseClasses, hvoid, hfresh]
+
+/-- A freshly locally acquired `void *` keeps its declared classes unchanged. -/
+theorem a_fresh_local_void_release_keeps_its_declared_classes {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {x : Name}
+    (hfresh : freshLocalVoid x = true) :
+    (voidReleaseClasses c isVoid freshLocalVoid).pointed x = c.pointed x := by
+  simp [voidReleaseClasses, hfresh]
+
+/-- A non-void pointer keeps its declared classes unchanged. -/
+theorem a_non_void_release_keeps_its_declared_classes {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {x : Name}
+    (hvoid : isVoid x = false) :
+    (voidReleaseClasses c isVoid freshLocalVoid).pointed x = c.pointed x := by
+  simp [voidReleaseClasses, hvoid]
+
+/-- **Fail-closed**: a read through a name `y` after a release of a `void *` `x`
+    with no fresh local provenance is refused when `y` is undischarged. -/
+theorem a_void_release_without_provenance_refuses_any_record_read {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {scope : Name → Scope} {s : State}
+    {r : SourceRead} {x y : Name} {t : Tag}
+    (hname : r.name = some y) (hne : x ≠ y)
+    (hvoid : isVoid x = true) (hfresh : freshLocalVoid x = false)
+    (hreleased : x ∈ s.released) (hr : r.pointee.mayBe t)
+    (hprov : dischargedByProvenance s y = false)
+    (hguard : r.comparable = true → guardDischarges s y x = false) :
+    refusesSource (voidReleaseClasses c isVoid freshLocalVoid) scope s r = true :=
+  a_read_through_a_name_of_a_released_object_is_refused hname hne hreleased
+    (a_void_release_without_provenance_is_unread hvoid hfresh) trivial hr hprov hguard
+
+/-- **Fail-closed**: a nameless read (`g->n`, `h->m->n`) after a release of a
+    `void *` `x` with no fresh local provenance is refused. -/
+theorem a_nameless_read_after_a_void_release_is_refused {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {scope : Name → Scope} {s : State}
+    {r : SourceRead} {x : Name} {t : Tag}
+    (hname : r.name = none) (hobliges : sourceReadObliges r.through (scope x) = true)
+    (hvoid : isVoid x = true) (hfresh : freshLocalVoid x = false)
+    (hreleased : x ∈ s.released) (hr : r.pointee.mayBe t) :
+    refusesSource (voidReleaseClasses c isVoid freshLocalVoid) scope s r = true :=
+  a_nameless_read_of_a_released_object_is_refused hname hobliges hreleased
+    (a_void_release_without_provenance_is_unread hvoid hfresh) trivial hr
+
+/-- A freshly locally acquired `void *` (whose declared class is `[]`) does not
+    refuse an unrelated record read. -/
+theorem a_fresh_local_void_release_does_not_refuse_unrelated_record {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {scope : Name → Scope} {s : State}
+    {r : SourceRead} {x : Name}
+    (hx : c.pointed x = []) (hfresh : freshLocalVoid x = true) (hrel : s.released = [x]) :
+    refusesSource (voidReleaseClasses c isVoid freshLocalVoid) scope s r = false := by
+  simp [refusesSource, sourcePeer, hrel,
+    a_fresh_local_void_release_keeps_its_declared_classes hfresh, hx]
+
+/-- **Monotonicity (fail-closed)**: adding `void *` release handling only adds
+    refusals and never flips a previously refused read to `false`. -/
+theorem void_release_only_adds_refusals {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {scope : Name → Scope} {s : State} {r : SourceRead}
+    (h : refusesSource c scope s r = true) :
+    refusesSource (voidReleaseClasses c isVoid freshLocalVoid) scope s r = true := by
+  simp only [refusesSource, Bool.and_eq_true, List.any_eq_true] at h ⊢
+  refine ⟨h.1, ?_⟩
+  obtain ⟨x, hx, hpeer⟩ := h.2
+  refine ⟨x, hx, ?_⟩
+  simp only [sourcePeer, Bool.and_eq_true, List.any_eq_true] at hpeer ⊢
+  refine ⟨⟨hpeer.1.1, ?_⟩, hpeer.2⟩
+  obtain ⟨p, hp, hrel⟩ := hpeer.1.2
+  refine ⟨p, ?_, hrel⟩
+  dsimp only [voidReleaseClasses]
+  split
+  · exact List.mem_cons_of_mem _ hp
+  · exact hp
+
+/-- Provenance on the read target `y` still discharges a released `void *`. -/
+theorem provenance_of_read_still_discharges_a_void_release {c : Classes}
+    {isVoid freshLocalVoid : Name → Bool} {scope : Name → Scope} {s : State}
+    {r : SourceRead} {y : Name}
+    (hname : r.name = some y) (hprov : dischargedByProvenance s y = true) :
+    refusesSource (voidReleaseClasses c isVoid freshLocalVoid) scope s r = false := by
+  simp [refusesSource, hname, hprov]
+
+/-- `int w(void *v, struct s *q) { k_free(v); return q->n; }`: before this card
+    `v` (0) had class `[]` and `q` (1) was not refused; with `voidReleaseClasses`,
+    `v` without fresh local provenance refuses `q`, while fresh local provenance
+    on `v` preserves silence. -/
+theorem the_rule_before_void_release_missed_a_released_void_pointer :
+    let c : Classes := { pointed := fun n => if n = 0 then [] else [.record 2] }
+    let s : State := recordRelease State.initial 0
+    let r : SourceRead := ⟨.own, .record 2, some 1, true⟩
+    refusesSource c (fun _ => .own) s r = false
+      ∧ refusesSource (voidReleaseClasses c (fun n => n == 0) (fun _ => false))
+          (fun _ => .own) s r = true
+      ∧ refusesSource (voidReleaseClasses c (fun n => n == 0) (fun n => n == 0))
+          (fun _ => .own) s r = false := by
+  decide
+
 /-! ### A block that ends in `return`
 
 Two statements on one line are told apart by the source. A release in a block

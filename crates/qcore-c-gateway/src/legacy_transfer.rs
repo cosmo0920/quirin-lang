@@ -1308,6 +1308,52 @@ pub(super) fn distinct_by_provenance(
     })
 }
 
+/// Card **MAY-ALIAS-VOID-RELEASE**: whether a released plain function-local
+/// `void *` has fresh local provenance here — either definitely null, or bound
+/// exclusively to live body-acquired identities with no unresolved effects and
+/// no other variable, link, container, retention, or publication sharing them.
+pub(super) fn has_fresh_local_void_provenance(
+    state: &AbstractState,
+    caller_sites: &BTreeSet<usize>,
+    name: &str,
+) -> bool {
+    let Some(pointer) = state.pointers.get(name) else {
+        return false;
+    };
+    if pointer.unknown {
+        return false;
+    }
+    if pointer.targets.is_empty() {
+        return pointer.may_be_null;
+    }
+    pointer.targets.iter().all(|site| {
+        !caller_sites.contains(site)
+            && state.resources.get(site) == Some(&LIVE)
+            && !state.unresolved_effect_sites.contains(site)
+            && !state.published_may.contains(site)
+            && !state
+                .pointers
+                .iter()
+                .any(|(other, ptr)| other != name && ptr.targets.contains(site))
+            && !state
+                .contained
+                .values()
+                .any(|children| children.contains(site))
+            && !state
+                .field_links
+                .values()
+                .any(|fields| fields.values().any(|children| children.contains(site)))
+            && !state
+                .partial_links
+                .values()
+                .any(|fields| fields.values().any(|children| children.contains(site)))
+            && !state
+                .retained
+                .iter()
+                .any(|(held, _)| *held == crate::retained_by::HeldObject::Site(*site))
+    })
+}
+
 /// ALIAS-LOCALS: whether the projection's own bindings show these two names
 /// denote one object here. See [`crate::may_alias::definitely_aliased`].
 ///
@@ -3146,6 +3192,16 @@ fn analyze_cfg_with_entry_collected(
         &cfg,
         &incoming,
         &context.collection_owners(),
+        &mut diagnostics,
+    );
+    // Card MAY-ALIAS-VOID-RELEASE: a released plain local `void *` without
+    // fresh local provenance is treated as an unread record, read from the
+    // same settled incoming states so it never perturbs the custody work list.
+    super::source_record_reads::require_void_releases(
+        &cfg,
+        &incoming,
+        &context.caller_sites,
+        &alias,
         &mut diagnostics,
     );
     // Card FORGET-MARK-BORROWED-USE (rule 43): a borrowed use of an identity

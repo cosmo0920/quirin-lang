@@ -62,6 +62,12 @@ pub struct SourceRead {
     pub comparable: bool,
     /// The node may release a peer before it reads: its own release counts.
     pub after_own_release: bool,
+    /// Card **MAY-ALIAS-VOID-RELEASE**: every peer in `peers` is a plain
+    /// function-local `void *` name (not file-scope, not a place). Checked
+    /// against the settled incoming states so a freshly locally acquired
+    /// `void *` keeps its existing behavior.
+    #[serde(default)]
+    pub void_release: bool,
 }
 
 struct Read {
@@ -133,6 +139,8 @@ struct Walk<'a> {
     own_ids: BTreeSet<String>,
     file_scope: BTreeSet<String>,
     classes: BTreeMap<String, Vec<ClangPointee>>,
+    /// Card **MAY-ALIAS-VOID-RELEASE**: plain names declared as `void *`.
+    void_names: BTreeSet<String>,
     reads: Vec<Read>,
     calls: Vec<Call>,
     /// The places this body releases, with the records each may be.
@@ -335,7 +343,19 @@ impl Walk<'_> {
             if !known.contains(&class) {
                 known.push(class);
             }
+        } else if self.aggregates.is_void_pointer(&node["type"]) {
+            self.void_names.insert(name.to_owned());
         }
+    }
+
+    /// Whether `name` is a plain function-local `void *` name (not also
+    /// declared as a classed pointer, not file-scope, and not a released
+    /// place), so fresh local provenance at its release can discharge it.
+    fn is_void_only_own(&self, name: &str) -> bool {
+        self.void_names.contains(name)
+            && !self.classes.contains_key(name)
+            && !self.file_scope.contains(name)
+            && !self.places.contains_key(name)
     }
 
     /// Whether a release through `name` leaves `read` unresolved.
@@ -355,12 +375,18 @@ impl Walk<'_> {
         let itself = read.through != ReadThrough::Loaded
             && read.place == name
             && !(self.own.contains(name) && self.file_scope.contains(name));
+        let class_matches = self
+            .classes
+            .get(name)
+            .is_some_and(|known| known.iter().any(|one| may_be_one(one, &read.pointee)));
+        // Card MAY-ALIAS-VOID-RELEASE: a released `void *` is treated as an
+        // unread record (related to every classed pointee) unless discharged by
+        // fresh local provenance at its release.
+        let void_matches =
+            self.void_names.contains(name) && may_be_one(&ClangPointee::Unread, &read.pointee);
         !itself
             && source_release_obliges(read.through, ReleasedThrough::Name(scope))
-            && self
-                .classes
-                .get(name)
-                .is_some_and(|known| known.iter().any(|one| may_be_one(one, &read.pointee)))
+            && (class_matches || void_matches)
     }
 
     fn scope(&self, decl: &Value) -> NameScope {
@@ -631,12 +657,15 @@ impl Walk<'_> {
     /// What a release of `argument` releases.
     fn released_argument(&self, argument: &Value) -> Argument {
         let mut records = Vec::new();
+        let mut void_pointer = false;
         let mut node = argument;
         loop {
-            if let Some(record) = self.aggregates.pointed_record(&node["type"])
-                && !records.contains(&record)
-            {
-                records.push(record);
+            if let Some(record) = self.aggregates.pointed_record(&node["type"]) {
+                if !records.contains(&record) {
+                    records.push(record);
+                }
+            } else if self.aggregates.is_void_pointer(&node["type"]) {
+                void_pointer = true;
             }
             node = match kind(node) {
                 "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
@@ -656,6 +685,12 @@ impl Walk<'_> {
                     .as_ref()
                     == Some(record)
             });
+        // Card MAY-ALIAS-VOID-RELEASE: a non-null `void *` place (e.g. `h->v`,
+        // `*vp`, `get_void()`) with no non-void typed pointer inside its casts
+        // is treated as an unread record.
+        if !named && records.is_empty() && void_pointer && !is_zero(argument) {
+            records.push(ClangPointee::Unread);
+        }
         Argument {
             text: self.text(if kind(node) == "DeclRefExpr" {
                 argument
@@ -1008,6 +1043,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
         own_ids: BTreeSet::new(),
         file_scope: BTreeSet::new(),
         classes: BTreeMap::new(),
+        void_names: BTreeSet::new(),
         reads: Vec::new(),
         calls: Vec::new(),
         places: BTreeMap::new(),
@@ -1056,7 +1092,18 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
         } else {
             (Vec::new(), peers)
         };
-        for (comparable, peers) in [(true, named), (false, others)] {
+        let (named_void, named_regular): (Vec<_>, Vec<_>) = named
+            .into_iter()
+            .partition(|peer| walk.is_void_only_own(peer));
+        let (other_void, other_regular): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|peer| walk.is_void_only_own(peer));
+        for (comparable, void_release, peers) in [
+            (true, false, named_regular),
+            (true, true, named_void),
+            (false, false, other_regular),
+            (false, true, other_void),
+        ] {
             if peers.is_empty() {
                 continue;
             }
@@ -1082,6 +1129,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
                 bound_name,
                 comparable,
                 after_own_release,
+                void_release,
             };
             for id in nodes {
                 let known = found.entry(id).or_default();
@@ -1105,6 +1153,7 @@ fn unread(cfg: &mut LegacyCfg, released: BTreeSet<String>) {
         bound_name: false,
         comparable: false,
         after_own_release: true,
+        void_release: false,
     };
     for node in &mut cfg.nodes {
         node.source_reads = vec![read.clone()];
@@ -1388,6 +1437,9 @@ pub(super) fn require(
     }
     let own = super::released_by(node).collect::<Vec<_>>();
     for read in &node.source_reads {
+        if read.void_release {
+            continue;
+        }
         if read.bound_name && super::distinct_by_provenance(state, caller_sites, &read.place) {
             continue;
         }
@@ -1407,6 +1459,87 @@ pub(super) fn require(
                         variable: format!("{}/{peer}", read.place),
                     },
                 });
+            }
+        }
+    }
+}
+
+/// Card **MAY-ALIAS-VOID-RELEASE**: refuse each record read after a release of
+/// a plain function-local `void *` that lacks fresh local provenance at any
+/// reachable release node. Read-only over the settled incoming states so it
+/// never perturbs the custody work list.
+pub(super) fn require_void_releases(
+    cfg: &LegacyCfg,
+    incoming: &[Option<super::AbstractState>],
+    caller_sites: &BTreeSet<usize>,
+    alias: &[super::NodeAliasFacts],
+    diagnostics: &mut BTreeSet<super::LegacyDiagnostic>,
+) {
+    let void_peers = cfg
+        .nodes
+        .iter()
+        .flat_map(|node| node.source_reads.iter())
+        .filter(|read| read.void_release)
+        .flat_map(|read| read.peers.iter().cloned())
+        .collect::<BTreeSet<_>>();
+    if void_peers.is_empty() {
+        return;
+    }
+    let mut discharged = BTreeSet::new();
+    for peer in &void_peers {
+        let mut saw_reachable_release = false;
+        let mut all_fresh = true;
+        for (id, node) in cfg.nodes.iter().enumerate() {
+            if !super::released_by(node).any(|name| name == peer) {
+                continue;
+            }
+            let Some(state) = &incoming[id] else {
+                continue;
+            };
+            saw_reachable_release = true;
+            if !super::has_fresh_local_void_provenance(state, caller_sites, peer) {
+                all_fresh = false;
+                break;
+            }
+        }
+        if saw_reachable_release && all_fresh {
+            discharged.insert(peer.clone());
+        }
+    }
+    for (id, node) in cfg.nodes.iter().enumerate() {
+        let Some(state) = &incoming[id] else {
+            continue;
+        };
+        if node.source_reads.is_empty() {
+            continue;
+        }
+        let own = super::released_by(node).collect::<Vec<_>>();
+        for read in &node.source_reads {
+            if !read.void_release {
+                continue;
+            }
+            if read.bound_name && super::distinct_by_provenance(state, caller_sites, &read.place) {
+                continue;
+            }
+            for peer in &read.peers {
+                if discharged.contains(peer) {
+                    continue;
+                }
+                if read.comparable && super::distinct_by_guard(state, &alias[id], &read.place, peer)
+                {
+                    continue;
+                }
+                if alias[id].released.contains(peer)
+                    || (read.after_own_release && own.iter().any(|name| *name == peer))
+                {
+                    diagnostics.insert(super::LegacyDiagnostic {
+                        function: cfg.function.clone(),
+                        line: node.line,
+                        kind: super::LegacyDiagnosticKind::UnknownAlias {
+                            variable: format!("{}/{peer}", read.place),
+                        },
+                    });
+                }
             }
         }
     }

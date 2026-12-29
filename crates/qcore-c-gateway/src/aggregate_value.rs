@@ -865,6 +865,67 @@ impl AggregateFacts {
         self.record_spelled(pointee.trim())
     }
 
+    /// Card **MAY-ALIAS-VOID-RELEASE**: whether `ty` is exactly one pointer to
+    /// `void` (possibly qualified or spelled through a typedef, including a
+    /// typedef of `void` itself such as `typedef void V; V *v;`).
+    pub(crate) fn is_void_pointer(&self, ty: &Value) -> bool {
+        let Some(text) = ty["desugaredQualType"]
+            .as_str()
+            .or_else(|| ty["qualType"].as_str())
+        else {
+            return false;
+        };
+        let Some((pointee, rest)) = text.rsplit_once('*') else {
+            return false;
+        };
+        if !rest.split_whitespace().all(|word| {
+            matches!(
+                word,
+                "const" | "restrict" | "volatile" | "_Nonnull" | "_Nullable"
+            )
+        }) {
+            return false;
+        }
+        self.is_void_spelled_at(pointee.trim(), 0)
+    }
+
+    fn is_void_spelled_at(&self, text: &str, depth: usize) -> bool {
+        if depth > DEPTH || text.contains(['*', '(', '[']) {
+            return false;
+        }
+        let words = text
+            .split_whitespace()
+            .filter(|word| !matches!(*word, "const" | "volatile" | "restrict" | "_Atomic"))
+            .collect::<Vec<_>>();
+        match words.as_slice() {
+            ["void"] => true,
+            [name] => match self.typedef_names.get(*name) {
+                Some(Some(id)) => self.is_void_alias(id, depth),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    fn is_void_alias(&self, id: &str, depth: usize) -> bool {
+        if depth > DEPTH {
+            return false;
+        }
+        match self.typedefs.get(id) {
+            Some(Target::Alias(alias)) => self.is_void_alias(alias, depth + 1),
+            Some(Target::Type(ty)) => {
+                let Some(text) = ty["desugaredQualType"]
+                    .as_str()
+                    .or_else(|| ty["qualType"].as_str())
+                else {
+                    return false;
+                };
+                self.is_void_spelled_at(text, depth + 1)
+            }
+            _ => false,
+        }
+    }
+
     /// The record the type `text` itself is.
     pub(crate) fn record_spelled(&self, text: &str) -> Option<ClangPointee> {
         self.record_spelled_at(text, 0)
