@@ -3955,9 +3955,44 @@ impl Review<'_> {
     }
 
     /// Flag storing an unchecked `snprintf`/`vsnprintf` return value into a
-    /// struct length/offset member (`c->header_len = ret`) when `ret < cap`
-    /// has not been proved on the current path.
+    /// struct length/offset member (`c->header_len = ret`) or using it directly
+    /// as a fixed-array write index (`buf[ret] = '\0'`) when `ret < cap` /
+    /// `ret < extent` has not been proved on the current path.
     fn check_snprintf_truncation_store(&mut self, lhs: &Value, right: &Value, state: &State) {
+        if kind(lhs) == "ArraySubscriptExpr"
+            && let [arr_expr, idx_expr] = crate::typed_c_ast::children(lhs)
+            && let Some((arr_id, _, arr_name)) = decl_ref(operand(arr_expr))
+            && let Some(&ext) = self.array_extents.get(arr_id)
+            && let Some((var_id, _, _)) = decl_ref(operand(idx_expr))
+            && let Some(info) = state.snprintf_unbounded_ret.get(var_id)
+        {
+            let bounded_by_ext = state
+                .refinements
+                .get(var_id)
+                .and_then(|r| r.hi)
+                .is_some_and(|hi| hi < i128::from(ext));
+            let bounded_by_cap = info.cap_const.is_some_and(|cap| {
+                cap <= i128::from(ext)
+                    && state
+                        .refinements
+                        .get(var_id)
+                        .and_then(|r| r.hi)
+                        .is_some_and(|hi| hi < cap)
+            });
+            if !(bounded_by_ext || bounded_by_cap)
+                && let Some(offset) = offset_of(lhs)
+            {
+                self.unsafe_observations.insert((
+                    offset,
+                    ObservationKind::UncheckedSnprintfTruncation,
+                    format!(
+                        "write to fixed array `{arr_name}[{}]` using unchecked snprintf/vsnprintf return without verifying `< {ext}`",
+                        info.var_name
+                    ),
+                ));
+            }
+            return;
+        }
         if kind(lhs) != "MemberExpr" {
             return;
         }
@@ -13019,17 +13054,35 @@ int patched_clamp(struct client *c, const char *uri) {
     c->header_len = ret;
     return 0;
 }
+
+void unpatched_array_write(const char *s) {
+    char buf[256];
+    int ret = snprintf(buf, 255, "%s", s);
+    if (ret >= 0) {
+        buf[ret] = '\0';
+    }
+}
+
+void patched_array_write(const char *s) {
+    char buf[256];
+    int ret = snprintf(buf, 255, "%s", s);
+    if (ret >= 0 && ret < 256) {
+        buf[ret] = '\0';
+    }
+}
 "#;
         let obs = observe(source, &ResourceContracts::default());
-        let unpatched_rows = obs.get("unpatched").expect("unpatched must report Unsafe");
-        assert!(
-            unpatched_rows.iter().any(|r| {
-                r.status == qcore_schemas::verdict::Verdict::Unsafe
-                    && r.kind == ObservationKind::UncheckedSnprintfTruncation
-            }),
-            "expected Unsafe UncheckedSnprintfTruncation, got {unpatched_rows:?}"
-        );
-        for ok_fn in ["patched_reject", "patched_clamp"] {
+        for bad_fn in ["unpatched", "unpatched_array_write"] {
+            let rows = obs.get(bad_fn).expect("unpatched must report Unsafe");
+            assert!(
+                rows.iter().any(|r| {
+                    r.status == qcore_schemas::verdict::Verdict::Unsafe
+                        && r.kind == ObservationKind::UncheckedSnprintfTruncation
+                }),
+                "expected Unsafe UncheckedSnprintfTruncation on {bad_fn}, got {rows:?}"
+            );
+        }
+        for ok_fn in ["patched_reject", "patched_clamp", "patched_array_write"] {
             let has_trunc = obs.get(ok_fn).is_some_and(|rows| {
                 rows.iter()
                     .any(|r| r.kind == ObservationKind::UncheckedSnprintfTruncation)

@@ -228,4 +228,16 @@ theorem error_only_snprintf_check_is_unsafe :
 theorem truncation_guarded_snprintf_store_is_safe :
     snprintfLengthStoreVerdict true = .safe := by decide
 
+/-- Writing `buf[ret] = '\0'` with an `snprintf`/`vsnprintf` return value
+without proving `ret < extent` (or `ret < cap <= extent`) is `Unsafe`. -/
+def snprintfArrayWriteVerdict (boundedByExtent : Bool) (boundedByCap : Bool) : Verdict :=
+  if boundedByExtent || boundedByCap then .safe else .«unsafe»
+
+theorem unchecked_snprintf_array_write_is_unsafe :
+    snprintfArrayWriteVerdict false false = .«unsafe» := by decide
+
+theorem extent_checked_snprintf_array_write_is_safe (boundedByCap : Bool) :
+    snprintfArrayWriteVerdict true boundedByCap = .safe := by
+  cases boundedByCap <;> decide
+
 end QCore.SourceReviewObservations
