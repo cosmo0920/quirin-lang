@@ -69,6 +69,9 @@ use crate::legacy_c::{Token, is_identifier};
 /// The name a returned object has until its caller names it.
 const RETURNED: &str = "return";
 
+/// Sentinel field key for a local `pthread_cond_t` variable.
+const LOCAL_COND: &str = "<local>";
+
 /// The condvars an object may hold: one field key, or any (`void *`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Held {
@@ -128,8 +131,15 @@ struct State {
     raw: BTreeMap<Id, Raw>,
     /// Raw objects any pointer may name, by field key.
     lost: BTreeMap<String, String>,
-    /// By the variable that holds the result, or `@` and the call's token.
+    /// By the variable that holds the result, or `@` and the call's token, or
+    /// `base.field` for a tracked scalar field flag.
     results: BTreeMap<String, Vec<Outcome>>,
+    /// Pointer-to-condvar field `(base, key)` linked to a local `pthread_cond_t`
+    /// variable before its `init`.
+    cond_links: BTreeMap<Place, String>,
+    /// `(base, flag)` known to hold zero on this path (for cross-function guard
+    /// flag validation).
+    zeroed_flags: BTreeSet<(String, String)>,
 }
 
 impl State {
@@ -151,6 +161,10 @@ impl State {
     /// `name` no longer stands for what it did.
     fn forget(&mut self, name: &str) {
         self.ready.retain(|(of, _)| of != name);
+        self.cond_links.retain(|(of, _), _| of != name);
+        self.zeroed_flags.retain(|(of, _)| of != name);
+        self.results
+            .retain(|k, _| k.split_once('.').is_none_or(|(of, _)| of != name));
         for outcome in self.results.values_mut().flatten() {
             outcome.ready.retain(|(of, _)| of != name);
             outcome.undo.retain(|(of, _)| of != name);
@@ -196,6 +210,17 @@ impl State {
             // A variable is always itself.
             if let Some(variable) = &raw.variable {
                 self.ready.insert((variable.clone(), key.clone()));
+            }
+        }
+        if key == LOCAL_COND {
+            let linked: Vec<Place> = self
+                .cond_links
+                .iter()
+                .filter(|(_, target)| target.as_str() == name.as_str())
+                .map(|(p, _)| p.clone())
+                .collect();
+            for target_place in linked {
+                ended.extend(self.init(&target_place));
             }
         }
         ended
@@ -251,6 +276,9 @@ impl State {
         for outcome in &left {
             for place in &outcome.undo {
                 self.ready.remove(place);
+                if place.1 == LOCAL_COND {
+                    continue;
+                }
                 if !outcome
                     .back
                     .values()
@@ -280,6 +308,10 @@ impl State {
     /// Both paths: what may be raw on either, and what is ready on each.
     fn join(&mut self, other: &Self) {
         self.ready.retain(|place| other.ready.contains(place));
+        self.cond_links
+            .retain(|k, v| other.cond_links.get(k) == Some(v));
+        self.zeroed_flags
+            .retain(|pair| other.zeroed_flags.contains(pair));
         for (key, site) in &other.lost {
             self.lose(Held::Key(key.clone()), site);
         }
@@ -354,20 +386,73 @@ struct Variable {
     at: usize,
     /// The fields a static initialiser makes condvars of.
     ready: BTreeSet<String>,
+    /// Whether the declaration zero-initialises its non-condvar fields (`static`,
+    /// `= {0}`, etc.).
+    zeroed: bool,
     /// Its name stands for it alone in the whole body.
     single: bool,
     /// Made at each run of its declaration.
     automatic: bool,
 }
 
+/// One declared local `pthread_cond_t` variable of a function.
+struct LocalCondvar {
+    name: String,
+    at: usize,
+    /// Statically initialised with `= PTHREAD_COND_INITIALIZER`.
+    ready: bool,
+    single: bool,
+    automatic: bool,
+}
+
+/// Statement tree supporting forward-only `goto` to labels in enclosing blocks
+/// (used by this reader when `parse_body` refuses a body for `goto` / labels).
+#[derive(Clone, Debug)]
+enum GStmt {
+    Block(Vec<GStmt>),
+    If {
+        cond: (usize, usize),
+        then: Box<GStmt>,
+        els: Option<Box<GStmt>>,
+    },
+    Loop {
+        cond: Option<(usize, usize)>,
+        init: Option<(usize, usize)>,
+        step: Option<(usize, usize)>,
+        body: Box<GStmt>,
+        plain: bool,
+    },
+    Return(usize, usize),
+    Break,
+    Continue,
+    Goto(String, usize),
+    Label(String, usize),
+    Expr(usize, usize),
+    Maybe(Box<GStmt>),
+    Empty,
+}
+
+#[derive(Default)]
+struct GFlow {
+    normal: Option<State>,
+    breaks: Option<State>,
+    continues: Option<State>,
+    returns: Option<State>,
+    gotos: BTreeMap<String, State>,
+}
+
 /// How one body names its objects.
 struct Names {
     frame: Frame,
     variables: Vec<Variable>,
+    condvars: Vec<LocalCondvar>,
     /// Pointers (no arrays) that only assignments to them change.
     pointers: BTreeSet<String>,
     /// Other variables that only assignments to them change.
     values: BTreeSet<String>,
+    /// Field names whose address (`&base.field` / `&base->field`) is taken in
+    /// this function.
+    taken_fields: BTreeSet<String>,
     /// The names of the parameters, by position.
     parameters: Vec<String>,
     /// The tag of the `struct` it returns, or an empty one for `void *`.
@@ -415,11 +500,25 @@ struct Leaves {
 struct Reader<'a> {
     program: Program<'a>,
     trees: &'a BTreeMap<usize, Result<Vec<Stmt>, String>>,
+    /// Bodies with forward-only `goto` parsed for this reader.
+    forward_gotos: BTreeMap<usize, Vec<GStmt>>,
     /// The token of a static condvar initialiser.
     initialiser: Option<&'static str>,
     /// Functions that use a condvar, or call one that does.
     relevant: BTreeSet<usize>,
     keys: BTreeSet<String>,
+    /// Field keys used as pointer-to-condvar (`v->cond` without `&`).
+    pointer_keys: BTreeSet<String>,
+    /// Pointer-to-condvar keys assigned a ready local condvar on some path.
+    pointer_begun: RefCell<BTreeSet<String>>,
+    /// Read functions derived to deallocate parameter 0 on every non-null path.
+    deallocators: BTreeSet<usize>,
+    /// Candidate struct field flags (`tag` -> `flag` names) tested in `relevant`.
+    guard_candidates: BTreeMap<String, BTreeSet<String>>,
+    /// `(cond_key, flag)` pairs that failed a guard invariant during summarisation.
+    invalid_guards: RefCell<BTreeSet<(String, String)>>,
+    /// Validated cross-function guard flags: `(tag, flag)` -> `cond_key`s.
+    guard_flags: BTreeMap<(String, String), Vec<String>>,
     names: RefCell<BTreeMap<usize, Rc<Names>>>,
     /// Definition and parameter -> where it leaves the address.
     publishes: RefCell<BTreeMap<(usize, usize), Reach>>,
@@ -605,6 +704,48 @@ pub(super) fn initialised(
     ready
 }
 
+/// Whether the declaration at `name` zero-initialises all scalar fields (`static`
+/// without an initialiser, or `= {0}`).
+fn zero_initialised(scan: &FileScan, name: usize, automatic: bool) -> bool {
+    let tokens = scan.tokens.as_slice();
+    let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+    if at(name + 1) != "=" {
+        return !automatic;
+    }
+    if at(name + 2) != "{" {
+        return false;
+    }
+    let Some(close) = matching(tokens, name + 2, "{", "}") else {
+        return false;
+    };
+    let words = texts(tokens, (name + 3, close));
+    words.is_empty() || words.as_slice() == ["0"]
+}
+
+/// Whether a local `pthread_cond_t` variable at `name` is statically initialised
+/// with `= PTHREAD_COND_INITIALIZER`.
+fn local_cond_initialised(
+    scan: &FileScan,
+    name: usize,
+    initialiser: Option<&str>,
+    unseen: &Unseen<'_>,
+) -> bool {
+    let tokens = scan.tokens.as_slice();
+    let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+    let Some(initialiser) = initialiser.filter(|token| !unseen.macros.contains_key(*token)) else {
+        return false;
+    };
+    if at(name + 1) != "=" || at(name + 2) != initialiser {
+        return false;
+    }
+    let end = name + 3;
+    !(scan.groups.iter().any(|(s, e)| *s < end && name < *e)
+        && !scan
+            .groups
+            .iter()
+            .all(|(s, e)| (*s <= name && end <= *e) || *e <= name || end <= *s))
+}
+
 impl Names {
     fn new(
         (scans, definitions, _, unseen): Program<'_>,
@@ -628,6 +769,7 @@ impl Names {
         // that is taken.
         let mut adjacent: BTreeMap<&str, usize> = BTreeMap::new();
         let mut taken = BTreeSet::new();
+        let mut taken_fields = BTreeSet::new();
         for index in definition.body.0 + 1..definition.body.1 {
             if is_identifier(at(index))
                 && is_identifier(at(index - 1))
@@ -641,6 +783,12 @@ impl Names {
                     name += 1;
                 }
                 taken.insert(at(name));
+                if is_identifier(at(name))
+                    && matches!(at(name + 1), "." | "->")
+                    && is_identifier(at(name + 2))
+                {
+                    taken_fields.insert(at(name + 2).to_owned());
+                }
             }
         }
         let single = |name: &str| {
@@ -649,6 +797,7 @@ impl Names {
                 && !unseen.macros.contains_key(name)
         };
         let mut variables = Vec::new();
+        let mut condvars = Vec::new();
         let mut arrays = BTreeSet::new();
         let mut held = BTreeSet::new();
         for found in &declared {
@@ -660,15 +809,26 @@ impl Names {
             if found.pointer {
                 continue;
             }
-            match tag_of(&texts(tokens, found.words)) {
+            let words = texts(tokens, found.words);
+            match tag_of(&words) {
                 Some(tag) => variables.push(Variable {
                     ready: initialised(scans, scan, found.name, &tag, initialiser, unseen),
+                    zeroed: zero_initialised(scan, found.name, found.plain),
                     name: name.to_owned(),
                     tag,
                     at: found.name,
                     single: single(name) && !array,
                     automatic: found.plain,
                 }),
+                None if !array && words.contains(&"pthread_cond_t") => {
+                    condvars.push(LocalCondvar {
+                        name: name.to_owned(),
+                        at: found.name,
+                        ready: local_cond_initialised(scan, found.name, initialiser, unseen),
+                        single: single(name),
+                        automatic: found.plain,
+                    });
+                }
                 None if found.plain && !array && single(name) && !taken.contains(name) => {
                     held.insert(name.to_owned());
                 }
@@ -693,6 +853,7 @@ impl Names {
                 // A copy of a condvar is none.
                 Some(tag) => variables.push(Variable {
                     ready: BTreeSet::new(),
+                    zeroed: false,
                     name: name.clone(),
                     tag,
                     at: definition.body.0,
@@ -712,6 +873,7 @@ impl Names {
                 !arrays.contains(name.as_str())
                     && !held.contains(*name)
                     && !variables.iter().any(|variable| variable.name == **name)
+                    && !condvars.iter().any(|cv| cv.name == **name)
             })
             .cloned()
             .collect();
@@ -719,8 +881,10 @@ impl Names {
         Self {
             frame,
             variables,
+            condvars,
             pointers,
             values: held,
+            taken_fields,
             parameters: definition
                 .parameters
                 .iter()
@@ -732,6 +896,10 @@ impl Names {
 
     fn variable(&self, name: &str) -> Option<&Variable> {
         self.variables.iter().find(|variable| variable.name == name)
+    }
+
+    fn condvar_var(&self, name: &str) -> Option<&LocalCondvar> {
+        self.condvars.iter().find(|cv| cv.name == name)
     }
 
     /// Whether only its own assignments change what `name` stands for.
@@ -756,6 +924,30 @@ impl Names {
         let key = object_key(tokens, range, &self.frame.types)?;
         match texts(tokens, range).as_slice() {
             ["&", name, _, _, rest @ ..] => Some((((*name).to_owned(), key), !rest.is_empty())),
+            _ => None,
+        }
+    }
+
+    /// A pointer-typed condvar field (`base->field` or `base.field`, without `&`),
+    /// and whether it is indexed.
+    fn pointer_condvar(&self, tokens: &[Token], range: (usize, usize)) -> Option<(Place, bool)> {
+        let range = uncast(tokens, range);
+        let key = object_key(tokens, range, &self.frame.types)?;
+        match texts(tokens, range).as_slice() {
+            [name, "." | "->", _, rest @ ..] if is_identifier(name) => {
+                Some((((*name).to_owned(), key), !rest.is_empty()))
+            }
+            _ => None,
+        }
+    }
+
+    /// `&c` where `c` is a single local `pthread_cond_t` variable.
+    fn local_condvar_arg(&self, tokens: &[Token], range: (usize, usize)) -> Option<Place> {
+        let range = uncast(tokens, range);
+        match texts(tokens, range).as_slice() {
+            ["&", name] if self.condvar_var(name).is_some_and(|cv| cv.single) => {
+                Some(((*name).to_owned(), LOCAL_COND.to_owned()))
+            }
             _ => None,
         }
     }
@@ -1035,14 +1227,21 @@ impl<'a> Reader<'a> {
 
     fn deallocates(&self, call: &Call, text: &str) -> bool {
         let (_, _, tables, unseen) = self.program;
-        call.callees.is_empty()
-            && tables.deallocators.contains(&text)
-            && !unseen.macros.contains_key(text)
+        if unseen.macros.contains_key(text) {
+            return false;
+        }
+        if call.callees.is_empty() {
+            tables.deallocators.contains(&text)
+        } else {
+            call.callees
+                .iter()
+                .all(|callee| self.deallocators.contains(callee))
+        }
     }
 
     /// Whether a call leaves the address in its argument nowhere.
     fn keeps(&self, tokens: &[Token], call: &Call, at: usize, names: &Names) -> bool {
-        let (_, _, _, unseen) = self.program;
+        let (_, _, tables, unseen) = self.program;
         let text = tokens[call.name].text.as_str();
         if unseen.macros.contains_key(text) || call.spawned.is_some() {
             return false;
@@ -1055,7 +1254,9 @@ impl<'a> Reader<'a> {
                     "&" => index == 0,
                     word => is_identifier(word) || matches!(word, "." | "->" | "[" | "]"),
                 });
-            return plain && (unseen.has_role(text) || self.deallocates(call, text));
+            let overwrites_dst = at == 0 && tables.overwriters.contains(&text);
+            return plain
+                && (unseen.has_role(text) || self.deallocates(call, text) || overwrites_dst);
         }
         names.pointed(tokens, call.arguments[at]).is_some()
             && call
@@ -1290,6 +1491,17 @@ impl Reader<'_> {
         for variable in &names.variables {
             self.declare(id, variable, state);
         }
+        for cv in &names.condvars {
+            self.declare_condvar(cv, state);
+        }
+    }
+
+    fn declare_condvar(&self, cv: &LocalCondvar, state: &mut State) {
+        let place = (cv.name.clone(), LOCAL_COND.to_owned());
+        state.ready.remove(&place);
+        if cv.ready && cv.single {
+            state.ready.insert(place);
+        }
     }
 
     fn declare(&self, id: usize, variable: &Variable, state: &mut State) {
@@ -1299,6 +1511,13 @@ impl Reader<'_> {
             .retain(|(_, _, at), raw| raw.variable.as_ref() != Some(name) || *at != variable.at);
         if variable.single {
             state.forget(name);
+            if variable.zeroed
+                && let Some(flags) = self.guard_candidates.get(&variable.tag)
+            {
+                for flag in flags {
+                    state.zeroed_flags.insert((name.clone(), flag.clone()));
+                }
+            }
         }
         let site = format!("the object declared at {}", self.site(id, variable.at));
         for held in self.keys_of(&variable.tag) {
@@ -1524,7 +1743,12 @@ impl Reader<'_> {
         let Some(range) = call.arguments.first() else {
             return;
         };
-        let Some(((name, key), indexed)) = names.condvar(tokens, *range) else {
+        let found = names.condvar(tokens, *range).or_else(|| {
+            names
+                .pointer_condvar(tokens, *range)
+                .filter(|((_, key), _)| self.pointer_keys.contains(key))
+        });
+        let Some(((name, key), indexed)) = found else {
             // `x->cond`, a pointer to a condvar somewhere else. Any other form
             // has no field key, and is undecided already.
             let words = texts(tokens, uncast(tokens, *range)).concat();
@@ -1579,12 +1803,14 @@ impl Reader<'_> {
             return Vec::new();
         }
         if text == tables.roles.cond_init && call.callees.is_empty() {
-            let place = call
-                .arguments
-                .first()
-                .and_then(|range| names.condvar(tokens, *range))
-                .filter(|((name, _), indexed)| names.single(name) && !indexed);
-            return place.map_or_else(Vec::new, |(place, _)| {
+            let place = call.arguments.first().and_then(|range| {
+                names
+                    .condvar(tokens, *range)
+                    .filter(|((name, _), indexed)| names.single(name) && !indexed)
+                    .map(|(place, _)| place)
+                    .or_else(|| names.local_condvar_arg(tokens, *range))
+            });
+            return place.map_or_else(Vec::new, |place| {
                 let place = BTreeSet::from([place]);
                 vec![
                     outcome(Value::Is(0), place.clone(), BTreeSet::new()),
@@ -1657,6 +1883,12 @@ impl Reader<'_> {
         for variable in &names.variables {
             if variable.automatic && range.0 <= variable.at && variable.at < range.1 {
                 self.declare(id, variable, &mut state);
+                self.declare_pointer_inits(id, &names, variable, &mut state);
+            }
+        }
+        for cv in &names.condvars {
+            if cv.automatic && range.0 <= cv.at && cv.at < range.1 {
+                self.declare_condvar(cv, &mut state);
             }
         }
         let bare = calls_in(tokens, range.0, range.1);
@@ -1721,12 +1953,21 @@ impl Reader<'_> {
             // `memset(&b, …)`, and of its condvar alone.
             if call.callees.is_empty()
                 && tables.overwriters.contains(&text)
-                && let Some(range) = call.arguments.first()
-                && let Some(name) = names
-                    .pointed(tokens, *range)
-                    .or_else(|| Some(names.condvar(tokens, *range)?.0.0))
+                && let Some(arg0) = call.arguments.first()
             {
-                self.overwrite(id, &names, &name, call.name, &mut state);
+                if let Some(place) = names.local_condvar_arg(tokens, *arg0) {
+                    self.invalidate_local_cond(id, &names, &place.0, call.name, &mut state);
+                } else if let Some(name) = names.pointed(tokens, *arg0) {
+                    let zeros_whole = text == "bzero"
+                        || (text == "memset"
+                            && call
+                                .arguments
+                                .get(1)
+                                .is_some_and(|arg1| texts(tokens, uncast(tokens, *arg1)) == ["0"]));
+                    self.overwrite(id, &names, &name, call.name, zeros_whole, &mut state);
+                } else if let Some(((name, _), _)) = names.condvar(tokens, *arg0) {
+                    self.overwrite(id, &names, &name, call.name, false, &mut state);
+                }
             }
             for callee in &call.callees {
                 let Some(leaves) = self.leaves.get(callee).cloned() else {
@@ -1800,9 +2041,202 @@ impl Reader<'_> {
         for (index, value) in &written {
             self.write(id, range, (*index, *value), &mut consumed, &mut state);
         }
+        self.field_writes(id, range, &mut state);
         state.results.extend(results);
         self.leftovers(id, range, &calls, &consumed, &mut state, role);
         live.then_some(state)
+    }
+
+    /// Designated initialisers for pointer-to-condvar fields (`struct view v = { .cond = &c };`).
+    fn declare_pointer_inits(
+        &self,
+        id: usize,
+        names: &Names,
+        variable: &Variable,
+        state: &mut State,
+    ) {
+        if !variable.single {
+            return;
+        }
+        let tokens = self.tokens(id);
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        if at(variable.at + 1) != "=" || at(variable.at + 2) != "{" {
+            return;
+        }
+        let Some(close) = matching(tokens, variable.at + 2, "{", "}") else {
+            return;
+        };
+        for item in arguments(tokens, variable.at + 2, close) {
+            let words = texts(tokens, item);
+            if let [".", field, "=", "&", cv_name] = words.as_slice() {
+                let key = format!("{}.{field}", variable.tag);
+                if self.pointer_keys.contains(&key)
+                    && names.condvar_var(cv_name).is_some_and(|cv| cv.single)
+                {
+                    let place = (variable.name.clone(), key.clone());
+                    state
+                        .cond_links
+                        .insert(place.clone(), (*cv_name).to_owned());
+                    if state
+                        .ready
+                        .contains(&((*cv_name).to_owned(), LOCAL_COND.to_owned()))
+                    {
+                        state.init(&place);
+                    }
+                    self.pointer_begun.borrow_mut().insert(key);
+                }
+            }
+        }
+    }
+
+    /// Field assignments: pointer-to-condvar fields (`v.cond = &c`) and scalar
+    /// flag fields (`b->started = 1` / `b->started = 0`).
+    fn field_writes(&self, id: usize, range: (usize, usize), state: &mut State) {
+        let tokens = self.tokens(id);
+        let names = self.names(id);
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        for index in range.0..range.1 {
+            if index < range.0 + 2
+                || !is_identifier(at(index))
+                || !matches!(at(index - 1), "." | "->")
+                || !is_identifier(at(index - 2))
+                || (index >= range.0 + 3 && matches!(at(index - 3), "." | "->"))
+            {
+                continue;
+            }
+            let Some(rhs_start) = write_of(tokens, index) else {
+                continue;
+            };
+            let base = at(index - 2);
+            let field = at(index);
+            let Some(tag) = names.frame.types.get(base) else {
+                continue;
+            };
+            let key = format!("{tag}.{field}");
+            let guarded = (range.0..index).any(|i| evaluated::is_guard(at(i)));
+            let rhs =
+                rhs_start.map(|s| uncast(tokens, (s, initializer_end(tokens, s - 1, range.1))));
+
+            if self.pointer_keys.contains(&key) {
+                let before = guarded.then(|| state.clone());
+                let place = (base.to_owned(), key.clone());
+                if names.single(base)
+                    && let Some(rhs_range) = rhs
+                    && let Some((cv_name, _)) = names.local_condvar_arg(tokens, rhs_range)
+                {
+                    state.cond_links.insert(place.clone(), cv_name.clone());
+                    if state.ready.contains(&(cv_name, LOCAL_COND.to_owned())) {
+                        state.init(&place);
+                    } else {
+                        state.ready.remove(&place);
+                    }
+                    self.pointer_begun.borrow_mut().insert(key.clone());
+                } else {
+                    state.ready.remove(&place);
+                    state.cond_links.remove(&place);
+                    let site = format!("the assignment at {}", self.site(id, index));
+                    let object = Raw {
+                        variable: names.variable(base).map(|_| base.to_owned()),
+                        ..raw(base, !names.single(base))
+                    };
+                    state
+                        .raw
+                        .insert((Held::Key(key.clone()), site, index), object);
+                }
+                if let Some(before) = before {
+                    state.join(&before);
+                }
+                continue;
+            }
+
+            // Intra-procedural scalar field flag tracking.
+            if names.single(base) && !names.taken_fields.contains(field) {
+                let result_key = format!("{base}.{field}");
+                let before = guarded.then(|| state.clone());
+                state.results.remove(&result_key);
+                if let Some(rhs_range) = rhs
+                    && let Some(c) = constant(&texts(tokens, rhs_range))
+                {
+                    state.results.insert(
+                        result_key,
+                        vec![Outcome {
+                            value: Value::Is(c),
+                            ready: state.ready.clone(),
+                            undo: BTreeSet::new(),
+                            back: BTreeMap::new(),
+                            site: String::new(),
+                        }],
+                    );
+                }
+                if let Some(before) = before {
+                    state.join(&before);
+                }
+            }
+
+            // Cross-function guard flag validation.
+            if self
+                .guard_candidates
+                .get(tag)
+                .is_some_and(|flags| flags.contains(field))
+            {
+                let is_zero = !guarded
+                    && rhs.is_some_and(|rhs_range| constant(&texts(tokens, rhs_range)) == Some(0));
+                if is_zero {
+                    state
+                        .zeroed_flags
+                        .insert((base.to_owned(), field.to_owned()));
+                } else {
+                    state
+                        .zeroed_flags
+                        .remove(&(base.to_owned(), field.to_owned()));
+                    for held in self.keys_of(tag) {
+                        if let Held::Key(cond_key) = held
+                            && !(names.single(base)
+                                && state.ready.contains(&(base.to_owned(), cond_key.clone())))
+                        {
+                            self.invalid_guards
+                                .borrow_mut()
+                                .insert((cond_key, field.to_owned()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Record a guard flag as invalid if an object of its struct may escape
+    /// without being zero-initialised (and without its condvar being ready).
+    fn check_escape_guards(&self, names: &Names, name: &str, state: &State) {
+        let Some(tag) = names.frame.types.get(name) else {
+            return;
+        };
+        let Some(flags) = self.guard_candidates.get(tag) else {
+            return;
+        };
+        // Only invalidate if this function owns a raw object under `name` (not
+        // an already-initialised parameter passed through).
+        let is_raw = state.raw.values().any(|raw| raw.names.contains(name));
+        if !is_raw {
+            return;
+        }
+        for held in self.keys_of(tag) {
+            let Held::Key(cond_key) = held else {
+                continue;
+            };
+            if state.ready.contains(&(name.to_owned(), cond_key.clone())) {
+                continue;
+            }
+            for flag in flags {
+                if !state
+                    .zeroed_flags
+                    .contains(&(name.to_owned(), flag.clone()))
+                {
+                    self.invalid_guards
+                        .borrow_mut()
+                        .insert((cond_key.clone(), flag.clone()));
+                }
+            }
+        }
     }
 
     /// Every name whose address the expression puts where others find it.
@@ -1861,6 +2295,7 @@ impl Reader<'_> {
                     }
                 }
             }
+            self.check_escape_guards(&names, text(index), state);
             state.escape(text(index));
         }
     }
@@ -1882,7 +2317,11 @@ impl Reader<'_> {
         let through = !declares && index > range.0 && at(index - 1) == "*";
         // A copy over a whole object holds no condvar.
         if through || (names.variable(name).is_some() && !declares) {
-            return self.overwrite(id, &names, name, index, state);
+            return self.overwrite(id, &names, name, index, false, state);
+        }
+        if names.condvar_var(name).is_some() && !declares {
+            self.invalidate_local_cond(id, &names, name, index, state);
+            return;
         }
         // The write may stand where it is not made.
         let guarded = (range.0..index).any(|index| evaluated::is_guard(at(index)));
@@ -1902,6 +2341,15 @@ impl Reader<'_> {
                 index,
                 true,
             );
+            let copied_zeroed: Vec<String> = match &origin {
+                Some(Origin::Named(source)) => state
+                    .zeroed_flags
+                    .iter()
+                    .filter(|(of, _)| of == source)
+                    .map(|(_, flag)| flag.clone())
+                    .collect(),
+                _ => Vec::new(),
+            };
             self.assign(
                 &names,
                 name,
@@ -1909,6 +2357,23 @@ impl Reader<'_> {
                 &held,
                 state,
             );
+            for flag in copied_zeroed {
+                state.zeroed_flags.insert((name.to_owned(), flag));
+            }
+            if let Some(val_range) = value
+                && let Some(tag) = names.frame.types.get(name)
+                && let Some(flags) = self.guard_candidates.get(tag)
+            {
+                let bare = uncast(tokens, val_range);
+                let callee = at(bare.0);
+                if matches!(callee, "calloc" | "flb_calloc")
+                    && !self.program.3.macros.contains_key(callee)
+                {
+                    for flag in flags {
+                        state.zeroed_flags.insert((name.to_owned(), flag.clone()));
+                    }
+                }
+            }
             // `x->f = p = …` and `f(p = …)`.
             let end = value.map_or(index + 1, |(_, end)| end);
             let (mut first, mut last) = (index, end);
@@ -1918,7 +2383,23 @@ impl Reader<'_> {
             }
             let stored = first > range.0 && matches!(at(first - 1), "=" | "(" | "," | "return");
             if stored && !declares {
+                self.check_escape_guards(&names, name, state);
                 state.escape(name);
+            }
+        } else if names.values.contains(name) {
+            if let Some(val_range) = value
+                && let Some(c) = constant(&texts(tokens, uncast(tokens, val_range)))
+            {
+                state.results.insert(
+                    name.to_owned(),
+                    vec![Outcome {
+                        value: Value::Is(c),
+                        ready: state.ready.clone(),
+                        undo: BTreeSet::new(),
+                        back: BTreeMap::new(),
+                        site: String::new(),
+                    }],
+                );
             }
         } else if let Some(tag) = names.frame.types.get(name)
             && names.variable(name).is_none()
@@ -1934,16 +2415,89 @@ impl Reader<'_> {
         }
     }
 
-    /// What `name` stands for, or points at, is written over at `index`.
-    fn overwrite(&self, id: usize, names: &Names, name: &str, index: usize, state: &mut State) {
+    /// Invalidate a local `pthread_cond_t` variable and any pointer-to-condvar
+    /// fields linked to it (e.g. after `memset(&c, 0, ...)` or `c = other`).
+    fn invalidate_local_cond(
+        &self,
+        id: usize,
+        names: &Names,
+        cv_name: &str,
+        index: usize,
+        state: &mut State,
+    ) {
+        state
+            .ready
+            .remove(&(cv_name.to_owned(), LOCAL_COND.to_owned()));
+        let linked: Vec<Place> = state
+            .cond_links
+            .iter()
+            .filter(|(_, target)| target.as_str() == cv_name)
+            .map(|(place, _)| place.clone())
+            .collect();
         let site = format!("the copy at {}", self.site(id, index));
+        for (base, key) in linked {
+            state.ready.remove(&(base.clone(), key.clone()));
+            for outcome in state.results.values_mut().flatten() {
+                outcome.ready.retain(|(_, other)| other != &key);
+            }
+            let object = Raw {
+                variable: names.variable(&base).map(|_| base.clone()),
+                ..raw(&base, true)
+            };
+            state
+                .raw
+                .insert((Held::Key(key), site.clone(), index), object);
+        }
+    }
+
+    /// What `name` stands for, or points at, is written over at `index`.
+    fn overwrite(
+        &self,
+        id: usize,
+        names: &Names,
+        name: &str,
+        index: usize,
+        zeros_whole: bool,
+        state: &mut State,
+    ) {
+        let site = format!("the copy at {}", self.site(id, index));
+        state
+            .results
+            .retain(|k, _| k.split_once('.').is_none_or(|(of, _)| of != name));
+        if zeros_whole
+            && let Some(tag) = names.frame.types.get(name)
+            && let Some(flags) = self.guard_candidates.get(tag)
+        {
+            for flag in flags {
+                state.zeroed_flags.insert((name.to_owned(), flag.clone()));
+            }
+        }
         for held in self.held_by(names, name) {
             let Held::Key(key) = &held else { continue };
+            if !zeros_whole
+                && let Some((tag, _)) = key.split_once('.')
+                && let Some(flags) = self.guard_candidates.get(tag)
+            {
+                for flag in flags {
+                    self.invalid_guards
+                        .borrow_mut()
+                        .insert((key.clone(), flag.clone()));
+                }
+            }
+            let unescaped_raw = state
+                .raw
+                .iter()
+                .any(|((h, ..), raw)| h == &held && raw.names.contains(name) && !raw.escaped)
+                && !state.ready.iter().any(|(_, other)| other == key);
             // By whatever name it is known.
             state.ready.retain(|(_, other)| other != key);
+            state.cond_links.retain(|(_, other), _| other != key);
+            for outcome in state.results.values_mut().flatten() {
+                outcome.ready.retain(|(_, other)| other != key);
+            }
             let object = Raw {
                 variable: names.variable(name).map(|_| name.to_owned()),
-                ..raw(name, true)
+                ..raw(name, !unescaped_raw)
             };
             state.raw.insert((held, site.clone(), index), object);
         }
@@ -2020,10 +2574,16 @@ impl Reader<'_> {
                 .filter(|((_, _, at), raw)| *at == call.name && raw.names.contains(RETURNED))
                 .map(|(id, _)| id.clone())
                 .collect();
-            for id in left {
-                state.raw.remove(&id);
+            for left_id in left {
+                state.raw.remove(&left_id);
                 if !dropped {
-                    state.lose(id.0, &id.1);
+                    if left_id.0 == Held::Any {
+                        for held in self.held_in(tokens, (call.name, call.close)) {
+                            state.lose(held, &left_id.1);
+                        }
+                    } else {
+                        state.lose(left_id.0, &left_id.1);
+                    }
                 }
             }
         }
@@ -2122,6 +2682,28 @@ impl Reader<'_> {
         }
         if first + 1 < last && matching(tokens, first + 1, "(", ")") == Some(last - 1) {
             state.settle(&format!("@{first}"), |value| admits(value, test, taken));
+        }
+        // A field flag test: `base->field` or `base.field`.
+        if let [base, "." | "->", field] = texts(tokens, (first, last)).as_slice()
+            && is_identifier(base)
+            && is_identifier(field)
+            && names.single(base)
+        {
+            state.settle(&format!("{base}.{field}"), |value| {
+                admits(value, test, taken)
+            });
+            if !self.summarising
+                && !admits(Value::Is(0), test, taken)
+                && let Some(tag) = names.frame.types.get(*base)
+                && let Some(cond_keys) = self
+                    .guard_flags
+                    .get(&(tag.clone(), (*field).to_owned()))
+                    .cloned()
+            {
+                for cond_key in cond_keys {
+                    state.init(&((*base).to_owned(), cond_key));
+                }
+            }
         }
     }
 
@@ -2328,16 +2910,193 @@ impl Reader<'_> {
         };
         self.returning.clear();
         self.begin(id, &mut state);
-        match tree {
-            Ok(tree) if unseen.included_code(id).is_none() => {
+        if unseen.included_code(id).is_none() {
+            if let Ok(tree) = tree {
                 let flow = self.block(id, tree, state);
                 if let Some(end) = &flow.normal {
                     let returns = self.returned(id, (0, 0), end);
                     self.returning.insert(usize::MAX, returns);
                 }
-                join(flow.normal, flow.returns)
+                return join(flow.normal, flow.returns);
             }
-            _ => Some(self.unread_body(id, state)),
+            if let Some(gtree) = self.forward_gotos.get(&id).cloned() {
+                let flow = self.gblock(id, &gtree, state.clone());
+                if flow.gotos.is_empty() {
+                    if let Some(end) = &flow.normal {
+                        let returns = self.returned(id, (0, 0), end);
+                        self.returning.insert(usize::MAX, returns);
+                    }
+                    return join(flow.normal, flow.returns);
+                }
+            }
+        }
+        if self.summarising {
+            // An unread body may write any guard flag without initialising.
+            for (tag, flags) in &self.guard_candidates {
+                for held in self.keys_of(tag) {
+                    if let Held::Key(cond_key) = held {
+                        for flag in flags {
+                            self.invalid_guards
+                                .borrow_mut()
+                                .insert((cond_key.clone(), flag.clone()));
+                        }
+                    }
+                }
+            }
+        }
+        Some(self.unread_body(id, state))
+    }
+
+    fn join_gotos(into: &mut BTreeMap<String, State>, from: BTreeMap<String, State>) {
+        for (label, state) in from {
+            match into.get_mut(&label) {
+                Some(existing) => existing.join(&state),
+                None => {
+                    into.insert(label, state);
+                }
+            }
+        }
+    }
+
+    fn gblock(&mut self, id: usize, list: &[GStmt], state: State) -> GFlow {
+        let mut flow = GFlow {
+            normal: Some(state),
+            ..GFlow::default()
+        };
+        for stmt in list {
+            if let GStmt::Label(label, _) = stmt {
+                let incoming = flow.gotos.remove(label);
+                flow.normal = join(flow.normal, incoming);
+                continue;
+            }
+            let Some(current) = flow.normal.take() else {
+                continue;
+            };
+            let inner = self.gstatement(id, stmt, current);
+            flow.normal = inner.normal;
+            flow.breaks = join(flow.breaks, inner.breaks);
+            flow.continues = join(flow.continues, inner.continues);
+            flow.returns = join(flow.returns, inner.returns);
+            Self::join_gotos(&mut flow.gotos, inner.gotos);
+        }
+        flow
+    }
+
+    fn gstatement(&mut self, id: usize, stmt: &GStmt, state: State) -> GFlow {
+        let normal = |normal| GFlow {
+            normal,
+            ..GFlow::default()
+        };
+        match stmt {
+            GStmt::Empty | GStmt::Label(..) => normal(Some(state)),
+            GStmt::Break => GFlow {
+                breaks: Some(state),
+                ..GFlow::default()
+            },
+            GStmt::Continue => GFlow {
+                continues: Some(state),
+                ..GFlow::default()
+            },
+            GStmt::Goto(label, _) => GFlow {
+                gotos: BTreeMap::from([(label.clone(), state)]),
+                ..GFlow::default()
+            },
+            GStmt::Expr(start, end) => {
+                normal(self.expression(id, (*start, *end), state, Role::Statement))
+            }
+            GStmt::Return(start, end) => {
+                let state = self.expression(id, (*start, *end), state, Role::Return);
+                if let Some(state) = &state {
+                    let returns = self.returned(id, (*start, *end), state);
+                    self.returning.insert(*start, returns);
+                }
+                GFlow {
+                    returns: state,
+                    ..GFlow::default()
+                }
+            }
+            GStmt::Block(list) => self.gblock(id, list, state),
+            GStmt::Maybe(inner) => {
+                let mut flow = self.gstatement(id, inner, state.clone());
+                flow.normal = join(flow.normal, Some(state));
+                flow
+            }
+            GStmt::If { cond, then, els } => {
+                let (yes, no) = self.test(id, Some(*cond), Some(state));
+                let mut left =
+                    yes.map_or_else(GFlow::default, |state| self.gstatement(id, then, state));
+                let right = match (els, no) {
+                    (Some(els), Some(state)) => self.gstatement(id, els, state),
+                    (_, no) => normal(no),
+                };
+                Self::join_gotos(&mut left.gotos, right.gotos);
+                GFlow {
+                    normal: join(left.normal, right.normal),
+                    breaks: join(left.breaks, right.breaks),
+                    continues: join(left.continues, right.continues),
+                    returns: join(left.returns, right.returns),
+                    gotos: left.gotos,
+                }
+            }
+            GStmt::Loop {
+                cond,
+                init,
+                step,
+                body,
+                plain,
+            } => {
+                let macro_loop = *plain && cond.is_none();
+                let mut state = Some(state);
+                if let (Some(init), false) = (init, macro_loop) {
+                    state =
+                        state.and_then(|state| self.expression(id, *init, state, Role::Statement));
+                }
+                let Some(mut entry) = state else {
+                    return GFlow::default();
+                };
+                let once =
+                    *plain && cond.is_some_and(|range| texts(self.tokens(id), range) == ["0"]);
+                let last = *plain && !macro_loop;
+                let mut returns = None;
+                let mut gotos = BTreeMap::new();
+                loop {
+                    let (head, mut exit) = if last {
+                        (Some(entry.clone()), None)
+                    } else if macro_loop {
+                        let head = init.map_or(Some(entry.clone()), |init| {
+                            self.expression(id, init, entry.clone(), Role::Statement)
+                        });
+                        (head.clone(), head)
+                    } else {
+                        self.test(id, *cond, Some(entry.clone()))
+                    };
+                    let flow =
+                        head.map_or_else(GFlow::default, |head| self.gstatement(id, body, head));
+                    returns = join(returns, flow.returns);
+                    Self::join_gotos(&mut gotos, flow.gotos);
+                    let mut back = join(flow.normal, flow.continues);
+                    if let Some(step) = step {
+                        back = back
+                            .and_then(|state| self.expression(id, *step, state, Role::Statement));
+                    }
+                    if last {
+                        (back, exit) = self.test(id, *cond, back);
+                    }
+                    let exit = join(exit, flow.breaks);
+                    let next = join(Some(entry.clone()), back.filter(|_| !once));
+                    match next {
+                        Some(next) if next != entry => entry = next,
+                        _ => {
+                            return GFlow {
+                                normal: exit,
+                                returns,
+                                gotos,
+                                ..GFlow::default()
+                            };
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2407,6 +3166,22 @@ impl Reader<'_> {
         for ((held, site, _), raw) in &exit.raw {
             if raw.names.contains(RETURNED) {
                 leaves.returned.insert(held.clone(), site.clone());
+                if let Held::Key(cond_key) = held
+                    && let Some((tag, _)) = cond_key.split_once('.')
+                    && let Some(flags) = self.guard_candidates.get(tag)
+                {
+                    for flag in flags {
+                        let zeroed = raw
+                            .names
+                            .iter()
+                            .any(|n| exit.zeroed_flags.contains(&(n.clone(), flag.clone())));
+                        if !zeroed {
+                            self.invalid_guards
+                                .borrow_mut()
+                                .insert((cond_key.clone(), flag.clone()));
+                        }
+                    }
+                }
             }
             // What a parameter points at is its caller's to follow.
             let handed = raw
@@ -2421,12 +3196,579 @@ impl Reader<'_> {
                     .lost
                     .entry(key.clone())
                     .or_insert_with(|| site.clone());
+                if let Some((tag, _)) = key.split_once('.')
+                    && let Some(flags) = self.guard_candidates.get(tag)
+                {
+                    for flag in flags {
+                        let zeroed = raw
+                            .names
+                            .iter()
+                            .any(|n| exit.zeroed_flags.contains(&(n.clone(), flag.clone())));
+                        if !zeroed {
+                            self.invalid_guards
+                                .borrow_mut()
+                                .insert((key.clone(), flag.clone()));
+                        }
+                    }
+                }
             }
         }
         for (key, site) in exit.lost {
             leaves.lost.entry(key).or_insert(site);
         }
         leaves
+    }
+}
+
+/// Forward-only `goto` statement parser (used only by `initialised.rs` when
+/// `parse_body` refuses a function for `goto` / labels).
+struct GotoParser<'a> {
+    tokens: &'a [Token],
+    groups: Vec<(usize, usize)>,
+    failed: bool,
+}
+
+impl GotoParser<'_> {
+    fn expr_end(&self, start: usize, limit: usize) -> usize {
+        let mut depth = 0usize;
+        for (index, token) in self.tokens.iter().enumerate().take(limit).skip(start) {
+            match token.text.as_str() {
+                "(" | "[" | "{" => depth += 1,
+                ")" | "]" | "}" => depth = depth.saturating_sub(1),
+                ";" if depth == 0 => return index,
+                _ => {}
+            }
+        }
+        limit
+    }
+
+    fn paren(&mut self, open: usize) -> Option<usize> {
+        if self.tokens.get(open).is_none_or(|t| t.text != "(") {
+            self.failed = true;
+            return None;
+        }
+        let close = matching(self.tokens, open, "(", ")");
+        if close.is_none() {
+            self.failed = true;
+        }
+        close
+    }
+
+    fn grouped(&mut self, stmt: GStmt, start: usize, end: usize) -> GStmt {
+        let mut maybe = false;
+        for (gs, ge) in self.groups.clone() {
+            if gs <= start && end < ge {
+                maybe = true;
+            } else if (gs < end + 1 && ge > start && !(start <= gs && ge <= end + 1))
+                || (start < gs
+                    && ge <= end + 1
+                    && matches!(stmt, GStmt::Expr(..) | GStmt::Return(..)))
+            {
+                self.failed = true;
+            }
+        }
+        if maybe {
+            GStmt::Maybe(Box::new(stmt))
+        } else {
+            stmt
+        }
+    }
+
+    fn block(&mut self, open: usize, close: usize) -> Vec<GStmt> {
+        let mut out = Vec::new();
+        let mut index = open + 1;
+        while index < close && !self.failed {
+            let (stmt, next) = self.statement(index, close);
+            out.push(stmt);
+            if next <= index {
+                self.failed = true;
+                break;
+            }
+            index = next;
+        }
+        out
+    }
+
+    fn statement(&mut self, index: usize, limit: usize) -> (GStmt, usize) {
+        let (stmt, end) = self.statement_inner(index, limit);
+        let stmt = self.grouped(stmt, index, end.saturating_sub(1));
+        (stmt, end)
+    }
+
+    fn statement_inner(&mut self, index: usize, limit: usize) -> (GStmt, usize) {
+        let tokens = self.tokens;
+        let text = tokens[index].text.as_str();
+        match text {
+            "{" => {
+                let Some(close) = matching(tokens, index, "{", "}") else {
+                    self.failed = true;
+                    return (GStmt::Empty, limit);
+                };
+                (GStmt::Block(self.block(index, close)), close + 1)
+            }
+            ";" => (GStmt::Empty, index + 1),
+            "if" => {
+                let Some(close) = self.paren(index + 1) else {
+                    return (GStmt::Empty, limit);
+                };
+                let (then, next) = self.statement(close + 1, limit);
+                if tokens.get(next).is_some_and(|t| t.text == "else") {
+                    let (els, after) = self.statement(next + 1, limit);
+                    (
+                        GStmt::If {
+                            cond: (index + 2, close),
+                            then: Box::new(then),
+                            els: Some(Box::new(els)),
+                        },
+                        after,
+                    )
+                } else {
+                    (
+                        GStmt::If {
+                            cond: (index + 2, close),
+                            then: Box::new(then),
+                            els: None,
+                        },
+                        next,
+                    )
+                }
+            }
+            "while" => {
+                let Some(close) = self.paren(index + 1) else {
+                    return (GStmt::Empty, limit);
+                };
+                let (body, next) = self.statement(close + 1, limit);
+                (
+                    GStmt::Loop {
+                        cond: Some((index + 2, close)),
+                        init: None,
+                        step: None,
+                        body: Box::new(body),
+                        plain: false,
+                    },
+                    next,
+                )
+            }
+            "for" => {
+                let Some(close) = self.paren(index + 1) else {
+                    return (GStmt::Empty, limit);
+                };
+                let mut parts = Vec::new();
+                let mut start = index + 2;
+                let mut depth = 0usize;
+                for cursor in index + 2..close {
+                    match tokens[cursor].text.as_str() {
+                        "(" | "[" | "{" => depth += 1,
+                        ")" | "]" | "}" => depth = depth.saturating_sub(1),
+                        ";" if depth == 0 => {
+                            parts.push((start, cursor));
+                            start = cursor + 1;
+                        }
+                        _ => {}
+                    }
+                }
+                parts.push((start, close));
+                if parts.len() != 3 {
+                    self.failed = true;
+                    return (GStmt::Empty, limit);
+                }
+                let (body, next) = self.statement(close + 1, limit);
+                let nonempty = |(s, e): (usize, usize)| (s < e).then_some((s, e));
+                (
+                    GStmt::Loop {
+                        cond: nonempty(parts[1]),
+                        init: nonempty(parts[0]),
+                        step: nonempty(parts[2]),
+                        body: Box::new(body),
+                        plain: false,
+                    },
+                    next,
+                )
+            }
+            "do" => {
+                let (body, next) = self.statement(index + 1, limit);
+                if tokens.get(next).is_none_or(|t| t.text != "while") {
+                    self.failed = true;
+                    return (GStmt::Empty, limit);
+                }
+                let Some(close) = self.paren(next + 1) else {
+                    return (GStmt::Empty, limit);
+                };
+                (
+                    GStmt::Loop {
+                        cond: Some((next + 2, close)),
+                        init: None,
+                        step: None,
+                        body: Box::new(body),
+                        plain: true,
+                    },
+                    close + 2,
+                )
+            }
+            "return" => {
+                let end = self.expr_end(index + 1, limit);
+                (GStmt::Return(index + 1, end), end + 1)
+            }
+            "break" => (GStmt::Break, index + 2),
+            "continue" => (GStmt::Continue, index + 2),
+            "goto" => {
+                if tokens
+                    .get(index + 1)
+                    .is_some_and(|t| is_identifier(&t.text))
+                    && tokens.get(index + 2).is_some_and(|t| t.text == ";")
+                {
+                    (
+                        GStmt::Goto(tokens[index + 1].text.clone(), index),
+                        index + 3,
+                    )
+                } else {
+                    self.failed = true;
+                    (GStmt::Empty, limit)
+                }
+            }
+            "switch" | "case" | "default" | "asm" | "__asm__" => {
+                self.failed = true;
+                (GStmt::Empty, limit)
+            }
+            _ if is_identifier(text)
+                && tokens.get(index + 1).is_some_and(|t| t.text == ":")
+                && tokens.get(index + 2).is_none_or(|t| t.text != ":") =>
+            {
+                (GStmt::Label(text.to_owned(), index), index + 2)
+            }
+            _ if is_identifier(text)
+                && tokens.get(index + 1).is_some_and(|t| t.text == "(")
+                && let Some(close) = matching(tokens, index + 1, "(", ")")
+                && tokens.get(close + 1).is_some_and(|t| t.text == "{") =>
+            {
+                let (body, next) = self.statement(close + 1, limit);
+                (
+                    GStmt::Loop {
+                        cond: None,
+                        init: Some((index, close + 1)),
+                        step: None,
+                        body: Box::new(body),
+                        plain: true,
+                    },
+                    next,
+                )
+            }
+            _ => {
+                let end = self.expr_end(index, limit);
+                (GStmt::Expr(index, end), end + 1)
+            }
+        }
+    }
+}
+
+fn collect_labels(stmts: &[GStmt], out: &mut BTreeMap<String, usize>) -> bool {
+    for stmt in stmts {
+        match stmt {
+            GStmt::Label(name, at) => {
+                if out.insert(name.clone(), *at).is_some() {
+                    return false;
+                }
+            }
+            GStmt::Block(list) => {
+                if !collect_labels(list, out) {
+                    return false;
+                }
+            }
+            GStmt::If { then, els, .. } => {
+                if !collect_labels(std::slice::from_ref(then), out) {
+                    return false;
+                }
+                if let Some(els) = els
+                    && !collect_labels(std::slice::from_ref(els), out)
+                {
+                    return false;
+                }
+            }
+            GStmt::Loop { body, .. } | GStmt::Maybe(body)
+                if !collect_labels(std::slice::from_ref(body), out) =>
+            {
+                return false;
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
+/// Validate that every `goto` jumps strictly forward to a label in the same or
+/// an enclosing block, never into a branch/loop and never over a statically
+/// initialised automatic condvar.
+fn validate_gblock(
+    stmts: &[GStmt],
+    labels: &BTreeMap<String, usize>,
+    static_init_ats: &[usize],
+) -> Option<BTreeSet<String>> {
+    let mut pending = BTreeSet::new();
+    for stmt in stmts {
+        match stmt {
+            GStmt::Label(name, _) => {
+                pending.remove(name);
+            }
+            GStmt::Goto(name, at) => {
+                let label_at = *labels.get(name)?;
+                if *at >= label_at {
+                    return None;
+                }
+                if static_init_ats
+                    .iter()
+                    .any(|decl_at| *at < *decl_at && *decl_at < label_at)
+                {
+                    return None;
+                }
+                pending.insert(name.clone());
+            }
+            GStmt::Block(list) => {
+                pending.extend(validate_gblock(list, labels, static_init_ats)?);
+            }
+            GStmt::If { then, els, .. } => {
+                pending.extend(validate_gstmt(then, labels, static_init_ats)?);
+                if let Some(els) = els {
+                    pending.extend(validate_gstmt(els, labels, static_init_ats)?);
+                }
+            }
+            GStmt::Loop { body, .. } | GStmt::Maybe(body) => {
+                pending.extend(validate_gstmt(body, labels, static_init_ats)?);
+            }
+            _ => {}
+        }
+    }
+    Some(pending)
+}
+
+fn validate_gstmt(
+    stmt: &GStmt,
+    labels: &BTreeMap<String, usize>,
+    static_init_ats: &[usize],
+) -> Option<BTreeSet<String>> {
+    match stmt {
+        // A label directly under `if`/`loop`/`maybe` (not in a block) is refused.
+        GStmt::Label(..) => None,
+        _ => validate_gblock(std::slice::from_ref(stmt), labels, static_init_ats),
+    }
+}
+
+fn parse_forward_goto(
+    scan: &FileScan,
+    definition: &Definition,
+    names: &Names,
+) -> Option<Vec<GStmt>> {
+    let (open, close) = definition.body;
+    let groups = scan
+        .groups
+        .iter()
+        .copied()
+        .filter(|(s, e)| *s > open && *e <= close)
+        .collect();
+    let mut parser = GotoParser {
+        tokens: &scan.tokens,
+        groups,
+        failed: false,
+    };
+    let stmts = parser.block(open, close);
+    if parser.failed {
+        return None;
+    }
+    let mut labels = BTreeMap::new();
+    if !collect_labels(&stmts, &mut labels) {
+        return None;
+    }
+    let mut static_init_ats: Vec<usize> = names
+        .variables
+        .iter()
+        .filter(|v| v.automatic && !v.ready.is_empty())
+        .map(|v| v.at)
+        .collect();
+    static_init_ats.extend(
+        names
+            .condvars
+            .iter()
+            .filter(|cv| cv.automatic && cv.ready)
+            .map(|cv| cv.at),
+    );
+    let pending = validate_gblock(&stmts, &labels, &static_init_ats)?;
+    pending.is_empty().then_some(stmts)
+}
+
+/// Whether `stmts` definitely calls a deallocator on `param` on every path
+/// where `param` is non-null.
+fn block_deallocates_param(
+    program: Program<'_>,
+    id: usize,
+    stmts: &[Stmt],
+    param: &str,
+    known_deallocators: &BTreeSet<usize>,
+) -> bool {
+    let (scans, definitions, tables, unseen) = program;
+    let tokens = &scans[definitions[id].file].tokens;
+    let is_null_test = |cond: (usize, usize), want_nonnull: bool| -> bool {
+        let words = texts(tokens, uncast(tokens, cond));
+        if want_nonnull {
+            matches!(
+                words.as_slice(),
+                [p] | [p, "!=", "NULL" | "0"] | ["NULL" | "0", "!=", p] if *p == param
+            )
+        } else {
+            matches!(
+                words.as_slice(),
+                ["!", p] | [p, "==", "NULL" | "0"] | ["NULL" | "0", "==", p] if *p == param
+            )
+        }
+    };
+    let expr_frees = |range: (usize, usize)| -> bool {
+        let bare = calls_in(tokens, range.0, range.1);
+        let skipped = evaluated::may_be_skipped(tokens, range, &bare, &unseen.macros);
+        let calls = program_calls(program, id, range);
+        let loose = loose_calls(tokens, range, &calls, unseen);
+        calls.iter().any(|call| {
+            let text = tokens[call.name].text.as_str();
+            if skipped.contains(&call.name)
+                || loose.contains(&call.name)
+                || unseen.macros.contains_key(text)
+            {
+                return false;
+            }
+            let is_dealloc = if call.callees.is_empty() {
+                tables.deallocators.contains(&text)
+            } else {
+                call.callees
+                    .iter()
+                    .all(|callee| known_deallocators.contains(callee))
+            };
+            is_dealloc
+                && call
+                    .arguments
+                    .first()
+                    .is_some_and(|arg| texts(tokens, uncast(tokens, *arg)) == [param])
+        })
+    };
+    let always_returns = |stmt: &Stmt| -> bool {
+        match stmt {
+            Stmt::Return(..) => true,
+            Stmt::Block(list) => list.iter().any(|s| matches!(s, Stmt::Return(..))),
+            _ => false,
+        }
+    };
+    for stmt in stmts {
+        match stmt {
+            Stmt::Expr(s, e) => {
+                if expr_frees((*s, *e)) {
+                    return true;
+                }
+            }
+            Stmt::Block(list) => {
+                if block_deallocates_param(program, id, list, param, known_deallocators) {
+                    return true;
+                }
+            }
+            Stmt::If { cond, then, els } => {
+                if is_null_test(*cond, true)
+                    && block_deallocates_param(
+                        program,
+                        id,
+                        std::slice::from_ref(then),
+                        param,
+                        known_deallocators,
+                    )
+                {
+                    return true;
+                }
+                if is_null_test(*cond, false) && always_returns(then) {
+                    // `if (!p) { return; }` — non-null continues below.
+                    continue;
+                }
+                if let Some(els) = els
+                    && block_deallocates_param(
+                        program,
+                        id,
+                        std::slice::from_ref(then),
+                        param,
+                        known_deallocators,
+                    )
+                    && block_deallocates_param(
+                        program,
+                        id,
+                        std::slice::from_ref(els),
+                        param,
+                        known_deallocators,
+                    )
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Collect candidate struct field flags `(tag, field)` tested in `if` conditions.
+fn collect_cond_field_flags(
+    tokens: &[Token],
+    names: &Names,
+    stmts: &[Stmt],
+    tags: &BTreeSet<String>,
+    cond_keys: &BTreeSet<String>,
+    out: &mut BTreeMap<String, BTreeSet<String>>,
+) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::If { cond, then, els } => {
+                let (s, e) = *cond;
+                for index in s..e {
+                    if index + 2 < e
+                        && is_identifier(&tokens[index].text)
+                        && matches!(tokens[index + 1].text.as_str(), "." | "->")
+                        && is_identifier(&tokens[index + 2].text)
+                    {
+                        let base = tokens[index].text.as_str();
+                        let field = tokens[index + 2].text.as_str();
+                        if let Some(tag) = names.frame.types.get(base)
+                            && tags.contains(tag)
+                            && !cond_keys.contains(&format!("{tag}.{field}"))
+                        {
+                            out.entry(tag.clone()).or_default().insert(field.to_owned());
+                        }
+                    }
+                }
+                collect_cond_field_flags(
+                    tokens,
+                    names,
+                    std::slice::from_ref(then),
+                    tags,
+                    cond_keys,
+                    out,
+                );
+                if let Some(els) = els {
+                    collect_cond_field_flags(
+                        tokens,
+                        names,
+                        std::slice::from_ref(els),
+                        tags,
+                        cond_keys,
+                        out,
+                    );
+                }
+            }
+            Stmt::Block(list) => {
+                collect_cond_field_flags(tokens, names, list, tags, cond_keys, out);
+            }
+            Stmt::Loop { body, .. } | Stmt::Maybe(body) => {
+                collect_cond_field_flags(
+                    tokens,
+                    names,
+                    std::slice::from_ref(body),
+                    tags,
+                    cond_keys,
+                    out,
+                );
+            }
+            _ => {}
+        }
     }
 }
 
@@ -2453,9 +3795,16 @@ pub(super) fn read(
     let mut reader = Reader {
         program,
         trees,
+        forward_gotos: BTreeMap::new(),
         initialiser,
         relevant: graph.relevant.clone(),
         keys: BTreeSet::new(),
+        pointer_keys: BTreeSet::new(),
+        pointer_begun: RefCell::default(),
+        deallocators: BTreeSet::new(),
+        guard_candidates: BTreeMap::new(),
+        invalid_guards: RefCell::default(),
+        guard_flags: BTreeMap::new(),
         names: RefCell::default(),
         publishes: RefCell::default(),
         variables: scans.iter().flat_map(file_variables).collect(),
@@ -2487,6 +3836,14 @@ pub(super) fn read(
                     begun.insert(key.clone());
                 }
                 reader.keys.insert(key);
+            } else if reader.is_use(text)
+                && let Some(((_, key), _)) = call
+                    .arguments
+                    .first()
+                    .and_then(|range| names.pointer_condvar(tokens, *range))
+            {
+                reader.pointer_keys.insert(key.clone());
+                reader.keys.insert(key);
             }
         }
     }
@@ -2515,6 +3872,95 @@ pub(super) fn read(
             domain.insert(id);
         }
     }
+    // Derive read deallocator wrappers (e.g. `mk_mem_free(void *p) { if (p) free(p); }`).
+    loop {
+        let before = reader.deallocators.len();
+        for (id, definition) in definitions.iter().enumerate() {
+            if reader.deallocators.contains(&id) || unseen.included_code(id).is_some() {
+                continue;
+            }
+            let names = reader.names(id);
+            let Some(param) = names.parameters.first() else {
+                continue;
+            };
+            if !names.pointers.contains(param) || reader.publishes(id, 0) != Reach::Kept {
+                continue;
+            }
+            let parsed;
+            let tree = match trees.get(&id) {
+                Some(tree) => tree,
+                None => {
+                    parsed = parse_body(&scans[definition.file], definition);
+                    &parsed
+                }
+            };
+            if let Ok(stmts) = tree
+                && block_deallocates_param(program, id, stmts, param, &reader.deallocators)
+            {
+                reader.deallocators.insert(id);
+            }
+        }
+        if reader.deallocators.len() == before {
+            break;
+        }
+    }
+    // Parse forward-only `goto` bodies in `domain` where `parse_body` failed on `goto`/`label`.
+    for id in domain.iter().copied() {
+        if unseen.included_code(id).is_some() {
+            continue;
+        }
+        let definition = &definitions[id];
+        let parsed;
+        let tree = match trees.get(&id) {
+            Some(tree) => tree,
+            None => {
+                parsed = parse_body(&scans[definition.file], definition);
+                &parsed
+            }
+        };
+        if let Err(err) = tree
+            && (err.contains("`goto`") || err.contains("a label"))
+        {
+            let names = reader.names(id);
+            if let Some(gtree) = parse_forward_goto(&scans[definition.file], definition, &names) {
+                reader.forward_gotos.insert(id, gtree);
+            }
+        }
+    }
+    // Collect candidate cross-function struct field guard flags.
+    let mut taken_fields_anywhere: BTreeSet<String> = BTreeSet::new();
+    for scan in scans {
+        let tokens = scan.tokens.as_slice();
+        for index in 0..tokens.len().saturating_sub(3) {
+            if tokens[index].text == "&"
+                && is_identifier(&tokens[index + 1].text)
+                && matches!(tokens[index + 2].text.as_str(), "." | "->")
+                && is_identifier(&tokens[index + 3].text)
+            {
+                taken_fields_anywhere.insert(tokens[index + 3].text.clone());
+            }
+        }
+    }
+    for id in graph.relevant.iter().copied() {
+        if let Some(Ok(stmts)) = trees.get(&id) {
+            let names = reader.names(id);
+            collect_cond_field_flags(
+                reader.tokens(id),
+                &names,
+                stmts,
+                &tags,
+                &reader.keys,
+                &mut reader.guard_candidates,
+            );
+        }
+    }
+    for flags in reader.guard_candidates.values_mut() {
+        flags.retain(|flag| {
+            !taken_fields_anywhere.contains(flag) && !unseen.macros.contains_key(flag.as_str())
+        });
+    }
+    reader.guard_candidates.retain(|_, flags| !flags.is_empty());
+
     for id in domain.iter().copied() {
         for variable in &reader.names(id).variables {
             let ready = variable.ready.iter();
@@ -2538,6 +3984,7 @@ pub(super) fn read(
         }
     }
     reader.met.borrow_mut().clear();
+    reader.invalid_guards.borrow_mut().clear();
     // The raw objects each function leaves, from none up.
     let mut work = domain.clone();
     while let Some(id) = work.pop_first() {
@@ -2560,6 +4007,20 @@ pub(super) fn read(
             if !tags.contains(&tag) {
                 continue;
             }
+            if !zero_initialised(scan, at, false)
+                && let Some(flags) = reader.guard_candidates.get(&tag)
+            {
+                for held in reader.keys_of(&tag) {
+                    if let Held::Key(cond_key) = held {
+                        for flag in flags {
+                            reader
+                                .invalid_guards
+                                .borrow_mut()
+                                .insert((cond_key.clone(), flag.clone()));
+                        }
+                    }
+                }
+            }
             let ready = initialised(scans, scan, at, &tag, initialiser, unseen);
             begun.extend(ready.iter().map(|field| format!("{tag}.{field}")));
             let name = scan.tokens[at].text.as_str();
@@ -2581,6 +4042,30 @@ pub(super) fn read(
                     let line = scan.tokens[at].line;
                     let site = format!("the object declared at {}:{line}", scan.path);
                     anywhere.entry(key).or_insert(site);
+                }
+            }
+        }
+    }
+    begun.extend(reader.pointer_begun.borrow().iter().cloned());
+    // Promote validated cross-function guard flags.
+    {
+        let invalid = reader.invalid_guards.borrow();
+        for (tag, flags) in &reader.guard_candidates {
+            for held in reader.keys_of(tag) {
+                let Held::Key(cond_key) = held else {
+                    continue;
+                };
+                if !begun.contains(&cond_key) {
+                    continue;
+                }
+                for flag in flags {
+                    if !invalid.contains(&(cond_key.clone(), flag.clone())) {
+                        reader
+                            .guard_flags
+                            .entry((tag.clone(), flag.clone()))
+                            .or_default()
+                            .push(cond_key.clone());
+                    }
                 }
             }
         }

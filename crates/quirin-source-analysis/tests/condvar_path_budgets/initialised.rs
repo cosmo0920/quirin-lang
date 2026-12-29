@@ -111,8 +111,10 @@ fn program(code: &str, body: &str) -> String {
             text.push_str(helper);
         }
     }
-    signalled(&format!("{helpers}{code}"), SECTION, body)
-        .replace("    int done;\n", "    int done;\n    struct box *next;\n")
+    signalled(&format!("{helpers}{code}"), SECTION, body).replace(
+        "    int done;\n",
+        "    int done;\n    int started;\n    struct box *next;\n",
+    )
 }
 
 fn census(code: &str, body: &str) -> Census {
@@ -626,9 +628,10 @@ fn an_object_from_code_that_is_not_read_is_refused() {
     assert!(!found(
         "struct box b; struct box a; INIT close_a(&b); close_a(&a);"
     ));
-    // Bodies that are not read.
+    // Bodies that are not read (backward `goto`, `switch`, `#include`, macro).
     for code in [
-        "static void begin_box(struct box *b) { goto out; out: make(b); }\n",
+        "static void begin_box(struct box *b) { out: if (0) { goto out; } make(b); }\n",
+        "static void begin_box(struct box *b) { switch (0) { default: make(b); } }\n",
         "static void begin_box(struct box *b) {\n#include \"make.inc\"\n}\n",
         "#define begin_box(b) make(b)\n",
     ] {
@@ -637,11 +640,11 @@ fn an_object_from_code_that_is_not_read_is_refused() {
             "{code}"
         );
     }
-    let jumps = "static void jump(struct box *b) { make(b); goto out; out: pthread_cond_destroy(&b->cond); }\n";
+    let back = "static void jump(struct box *b) { make(b); out: if (0) { goto out; } pthread_cond_destroy(&b->cond); }\n";
     let over = "static void jump(struct box *b) { struct box a; goto out; out: *b = a; \
                 pthread_cond_destroy(&b->cond); }\n";
     for (code, body) in [
-        (jumps, "struct box b; jump(&b);"),
+        (back, "struct box b; jump(&b);"),
         (over, "struct box b; INIT jump(&b);"),
     ] {
         assert!(
@@ -734,4 +737,235 @@ fn a_second_init_is_refused() {
         .map(|site| verdict_name(&site.verdict))
         .collect();
     assert_eq!(inits, ["discharged", "unresolved"]);
+}
+
+/// Card CONDVAR-INIT-LOST-PRECISION (1): a pointer-typed condvar field
+/// (`thread->cond`) pointing to a local `pthread_cond_t` variable that is
+/// initialised on every path is admitted; an uninitialised or unassigned
+/// pointer stays refused.
+#[test]
+fn a_pointer_to_a_local_condvar_is_followed() {
+    for actuals in [
+        "v->cond, v->mutex",
+        "(v->cond), (v->mutex)",
+        "(v)->cond, (v)->mutex",
+        "(*v).cond, (*v).mutex",
+    ] {
+        let view = VIEW.replace("v->cond, v->mutex", actuals);
+        let found = census(
+            &view,
+            "pthread_cond_t c; pthread_cond_init(&c, NULL); struct view v; v.cond = &c; see(&v);",
+        );
+        assert_eq!(sites(&found, "wait", "see"), [ADMITTED], "{actuals}");
+    }
+    for body in [
+        "pthread_cond_t c = PTHREAD_COND_INITIALIZER; struct view v; v.cond = &c; see(&v);",
+        "pthread_cond_t c; struct view v; v.cond = &c; pthread_cond_init(&c, NULL); see(&v);",
+        "pthread_cond_t c; pthread_cond_init(&c, NULL); struct view v = { .cond = &c }; see(&v);",
+        "pthread_cond_t c; if (pthread_cond_init(&c, NULL) != 0) { return; } \
+         struct view v; v.cond = &c; see(&v);",
+    ] {
+        let found = census(VIEW, body);
+        assert_eq!(sites(&found, "wait", "see"), [ADMITTED], "{body}");
+    }
+    // Fail-closed controls: uninitialised local condvar, one-arm init, one-arm
+    // assignment, overwrite after init, failed init, unassigned pointer.
+    for body in [
+        "pthread_cond_t c; struct view v; v.cond = &c; see(&v);",
+        "pthread_cond_t c; if (i) { pthread_cond_init(&c, NULL); } \
+         struct view v; v.cond = &c; see(&v);",
+        "pthread_cond_t c; pthread_cond_init(&c, NULL); \
+         struct view v; if (i) { v.cond = &c; } see(&v);",
+        "pthread_cond_t c; pthread_cond_init(&c, NULL); \
+         struct view v; v.cond = &c; memset(&c, 0, sizeof(c)); see(&v);",
+        "pthread_cond_t c; if (pthread_cond_init(&c, NULL) != 0) { i = 1; } \
+         struct view v; v.cond = &c; see(&v);",
+        "pthread_cond_t c; pthread_cond_init(&c, NULL); \
+         struct view v; v.cond = &c; struct view u; see(&u);",
+        "struct view v; pthread_cond_init(v.cond, NULL); see(&v);",
+    ] {
+        let found = census(VIEW, body);
+        assert_eq!(sites(&found, "wait", "see"), [REFUSED], "{body}");
+    }
+}
+
+/// Card CONDVAR-INIT-LOST-PRECISION (2): bodies with forward-only `goto` to
+/// labels in enclosing blocks are read; conditional skips, backward `goto`s,
+/// and overwrites stay refused.
+#[test]
+fn a_forward_goto_body_is_read() {
+    let begin = "static void begin_box(struct box *b) { goto out; out: make(b); }\n";
+    assert!(last(begin, "struct box b; begin_box(&b); DESTROY").0);
+    let jump = "static void jump(struct box *b) { make(b); goto out; out: pthread_cond_destroy(&b->cond); }\n";
+    assert!(sites(&census(jump, "struct box b; jump(&b);"), "destroy", "jump")[0].0);
+    // Downstream-worker style: a function with a cleanup `goto` that declares a
+    // local `struct box` and initialises it before publishing does not poison
+    // other waits.
+    let cleanup = "static void with_cleanup(void) { struct box b; \
+                   if (checked(&b) != 0) { goto out; } e.data = &b; out: return; }\n";
+    let found = census(
+        cleanup,
+        "with_cleanup(); struct box a; pthread_cond_init(&a.cond, NULL); e.data = &a; waiter(e.data);",
+    );
+    assert_eq!(sites(&found, "wait", "waiter"), [ADMITTED]);
+
+    // Fail-closed controls: conditional skip, unconditional skip, backward goto,
+    // goto over static initialiser, goto into overwrite.
+    let skip_cond = "static void skip(struct box *b, int f) { if (f) { goto out; } make(b); \
+                     out: pthread_cond_destroy(&b->cond); }\n";
+    assert!(
+        !sites(
+            &census(skip_cond, "struct box b; skip(&b, i);"),
+            "destroy",
+            "skip"
+        )[0]
+        .0
+    );
+    let skip_all = "static void skip(struct box *b) { goto out; make(b); \
+                    out: pthread_cond_destroy(&b->cond); }\n";
+    assert!(
+        !sites(
+            &census(skip_all, "struct box b; skip(&b);"),
+            "destroy",
+            "skip"
+        )[0]
+        .0
+    );
+    let over_static = "static void over_s(void) { goto out; \
+                       struct box b = { .cond = PTHREAD_COND_INITIALIZER }; \
+                       out: pthread_cond_destroy(&b.cond); }\n";
+    assert!(!sites(&census(over_static, "over_s();"), "destroy", "over_s")[0].0);
+    let raw_escape = "static void bad_cleanup(void) { struct box b; \
+                      if (i) { e.data = &b; goto out; } make(&b); out: return; }\n";
+    let found = census(
+        raw_escape,
+        "bad_cleanup(); struct box a; pthread_cond_init(&a.cond, NULL); e.data = &a; waiter(e.data);",
+    );
+    assert_eq!(sites(&found, "wait", "waiter"), [REFUSED]);
+}
+
+/// Card CONDVAR-INIT-LOST-PRECISION (3): read allocator and deallocator
+/// wrappers (`mk_mem_alloc` / `mk_mem_free` style) are followed; an
+/// uninitialised object from one stays refused.
+#[test]
+fn a_read_allocator_wrapper_is_followed() {
+    // Use `__SIZE_TYPE__` so the fixture reads identically on Linux LP64 and Windows LLP64.
+    let wrappers = "\
+static void *my_alloc(__SIZE_TYPE__ size) { void *aux = malloc(size); if (!aux) { return NULL; } return aux; }
+static void *my_alloc_z(__SIZE_TYPE__ size) { void *buf = calloc(1, size); if (!buf) { return NULL; } return buf; }
+static void my_free(void *ptr) { if (ptr) { free(ptr); } }
+static void maybe_free(void *ptr, int f) { if (f) { free(ptr); } }
+static void list_only(void) { struct box *tmp = my_alloc(sizeof(struct box)); if (!tmp) { return; } memset(tmp, 0, sizeof(*tmp)); my_free(tmp); }
+";
+    assert_made(
+        true,
+        wrappers,
+        &[
+            "p = my_alloc(sizeof(struct box)); if (!p) { return; } make(p);",
+            "p = my_alloc_z(sizeof(struct box)); if (!p) { return; } make(p);",
+            "struct box *q = my_alloc(sizeof(struct box)); e.data = q; \
+             if (i) { my_free(q); return; } make(q); p = e.data;",
+            "list_only(); struct box b; INIT e.data = &b; p = e.data;",
+        ],
+    );
+    // Fail-closed controls: no init, zeroed without init, unconsumed direct
+    // store, conditional free wrapper.
+    assert_made(
+        false,
+        wrappers,
+        &[
+            "p = my_alloc(sizeof(struct box)); if (!p) { return; }",
+            "p = my_alloc_z(sizeof(struct box)); if (!p) { return; }",
+            "struct box b; INIT e.data = my_alloc(sizeof(struct box)); p = e.data;",
+            "struct box *q = my_alloc(sizeof(struct box)); e.data = q; \
+             if (i) { maybe_free(q, ret); return; } make(q); p = e.data;",
+        ],
+    );
+}
+
+/// Card CONDVAR-INIT-LOST-PRECISION (4): correlated init and use flags (both
+/// local and cross-function struct fields) are followed; uninitialised or
+/// mis-ordered flags stay refused.
+#[test]
+fn correlated_init_and_use_flags_are_followed() {
+    // Local flag and intra-procedural struct field flag.
+    for body in [
+        "struct box b; int ok = 0; if (i) { INIT ok = 1; } if (ok) { DESTROY }",
+        "struct box b; b.done = 0; if (i) { INIT b.done = 1; } if (b.done) { DESTROY }",
+    ] {
+        assert!(last("", body).0, "{body}");
+    }
+    for body in [
+        "struct box b; int ok; if (i) { INIT ok = 1; } if (ok) { DESTROY }",
+        "struct box b; int ok = 0; if (i) { ok = 1; } if (ok) { DESTROY }",
+        "struct box b; int ok = 0; if (i) { INIT ok = 1; } if (!ok) { DESTROY }",
+        "struct box b; int ok = 0; if (i) { ok = 1; INIT } if (ok) { DESTROY }",
+        "struct box b; b.done = 0; if (i) { b.done = 1; } if (b.done) { DESTROY }",
+        "struct box b; b.done = 0; if (i) { INIT b.done = 1; } if (!b.done) { DESTROY }",
+    ] {
+        assert!(!last("", body).0, "{body}");
+    }
+
+    // Cross-function struct field flag (`cb_kube_init` / `cb_kube_exit` pattern).
+    let cb_exit = "\
+static void cb_init(struct box *p, int enabled) { \
+    if (enabled) { pthread_cond_init(&p->cond, NULL); p->started = 1; } \
+}
+static void cb_exit(struct box *p) { \
+    if (p->started) { pthread_mutex_lock(&p->mutex); p->done = 1; pthread_cond_signal(&p->cond); pthread_mutex_unlock(&p->mutex); } \
+}
+";
+    let ok = census(
+        cb_exit,
+        "struct box *p = calloc(1, sizeof(struct box)); if (!p) { return; } \
+         cb_init(p, i); e.data = p; cb_exit(e.data);",
+    );
+    assert_eq!(sites(&ok, "signal", "cb_exit"), [ADMITTED]);
+
+    // Fail-closed controls for cross-function guard flags:
+    // 1. Flag set before init.
+    let before_init = cb_exit.replace(
+        "pthread_cond_init(&p->cond, NULL); p->started = 1;",
+        "p->started = 1; pthread_cond_init(&p->cond, NULL);",
+    );
+    let bad1 = census(
+        &before_init,
+        "struct box *p = calloc(1, sizeof(struct box)); if (!p) { return; } \
+         cb_init(p, i); e.data = p; cb_exit(e.data);",
+    );
+    assert_eq!(sites(&bad1, "signal", "cb_exit"), [REFUSED]);
+
+    // 2. Flag set without init.
+    let no_init = cb_exit.replace("pthread_cond_init(&p->cond, NULL); ", "");
+    let bad2 = census(
+        &no_init,
+        "struct box *p = calloc(1, sizeof(struct box)); if (!p) { return; } \
+         cb_init(p, i); e.data = p; cb_exit(e.data);",
+    );
+    assert_eq!(sites(&bad2, "signal", "cb_exit"), [REFUSED]);
+
+    // 3. Allocated with `malloc` (flag indeterminate, not zeroed).
+    let bad3 = census(
+        cb_exit,
+        "struct box *p = malloc(sizeof(struct box)); if (!p) { return; } \
+         cb_init(p, i); e.data = p; cb_exit(e.data);",
+    );
+    assert_eq!(sites(&bad3, "signal", "cb_exit"), [REFUSED]);
+
+    // 4. Signal on the negated `!p->started` arm.
+    let wrong_arm = cb_exit.replace("if (p->started)", "if (!p->started)");
+    let bad4 = census(
+        &wrong_arm,
+        "struct box *p = calloc(1, sizeof(struct box)); if (!p) { return; } \
+         cb_init(p, i); e.data = p; cb_exit(e.data);",
+    );
+    assert_eq!(sites(&bad4, "signal", "cb_exit"), [REFUSED]);
+
+    // 5. Address of flag taken (`&p->started`).
+    let bad5 = census(
+        &format!("{cb_exit}static void poke(int *x) {{ *x = 1; }}\n"),
+        "struct box *p = calloc(1, sizeof(struct box)); if (!p) { return; } \
+         cb_init(p, i); poke(&p->started); e.data = p; cb_exit(e.data);",
+    );
+    assert_eq!(sites(&bad5, "signal", "cb_exit"), [REFUSED]);
 }
