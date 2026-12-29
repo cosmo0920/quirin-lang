@@ -1,0 +1,47 @@
+caught   a_nan_is_compared_by_its_bits: exit 101; 48 of 1060 rows differ, first add_f32_infinity_minus_infinity
+caught   a_nan_equals_itself: exit 101; 3 of 1060 rows differ, first eq_f32_nan_nan
+caught   a_nan_converts_to_zero: exit 101; 11 of 1060 rows differ, first f32_i32_nan
+caught   negation_subtracts_from_zero: exit 101; 1 of 1054 rows differ, first text_f64_closed_2; 2 of 1060 rows differ, first text_f64_closed_2
+caught   conversion_rounds_to_nearest: exit 101; 2 of 1054 rows differ, first constant_conversion; 30 of 1060 rows differ, first f32_i8_0
+caught   f32_quotient_is_rounded_twice: exit 101; 4 of 1060 rows differ, first div_f32_largest_largest
+caught   integers_go_to_f32_through_f64: exit 101; 1 of 1060 rows differ, first u64_f32_9223372586610589697
+caught   literal_is_rounded_twice: exit 101; 3 of 1054 rows differ, first literal_11_f32; 4 of 1060 rows differ, first literal_11_f32
+caught   literal_overflow_is_infinity: exit 101; 19 of 1054 rows differ, first literal_13_f32; 20 of 1060 rows differ, first literal_13_f32
+caught   literal_underflow_is_zero: exit 101; 14 of 1054 rows differ, first literal_20_f32; 14 of 1060 rows differ, first literal_20_f32
+caught   literals_default_to_i32: exit 101; 72 of 1054 rows differ, first literal_convert_0; 79 of 1060 rows differ, first literal_convert_0
+caught   converted_literal_is_an_f64_first: exit 101; 5 of 1054 rows differ, first literal_convert_2; 5 of 1060 rows differ, first literal_convert_2
+caught   remainder_is_admitted: exit 101; 3 of 1054 rows differ, first remainder; 3 of 1060 rows differ, first remainder
+caught   own_comparison_needs_no_effect: exit 101; 21 of 1054 rows differ, first effect_eq_absent; 21 of 1060 rows differ, first effect_eq_absent
+caught   callee_comparison_needs_no_effect: exit 101; 17 of 1054 rows differ, first effect_eq_absent_eq; 17 of 1060 rows differ, first effect_eq_absent_eq
+caught   effects_stop_at_a_cycle: exit 101; 1 of 1054 rows differ, first effect_in_a_cycle; 1 of 1060 rows differ, first effect_in_a_cycle
+caught   declared_effect_is_not_newer: exit 101; 1 of 1054 rows differ, first print_beside_a_declared_effect; 1 of 1060 rows differ, first print_beside_a_declared_effect
+caught   reader_drops_an_effect: exit 101; 476 of 1054 rows differ, first eq_f32_nan_nan
+caught   hex_keeps_trailing_zeros: exit 101; 2 of 1054 rows differ, first text_f32_closed_0; 23 of 1060 rows differ, first text_f32_least
+caught   hex_of_an_f32_is_not_aligned: exit 101; 11 of 1060 rows differ, first text_f32_greatest_subnormal; 2 of 1054 rows differ, first text_f32_closed_0
+caught   hex_of_a_subnormal_is_not_normalised: exit 101; 6 of 1060 rows differ, first text_f32_least
+caught   lean_compares_a_nan_by_its_bits: exit 1; 7 vector theorems false
+caught   lean_effects_are_not_checked: exit 1; 6 vector theorems false
+caught   lean_absent_row_permits_comparisons: exit 1; 3 vector theorems false
+caught   lean_partial_ord_permits_equality: exit 1; 4 vector theorems false
+caught   lean_declared_effect_is_not_newer: exit 1; 1 vector theorems false
+caught   lean_converted_literal_is_an_f64_first: exit 1; 2 vector theorems false
+caught   lean_ordering_needs_partial_eq: exit 1; 6 vector theorems false
+caught   lean_integer_literal_is_a_float: exit 1; 6 vector theorems false
+caught   lean_dec_of_a_float_is_refused: exit 1; 2 vector theorems false
+caught   lean_underflow_is_zero: exit 1; 3 vector theorems false
+caught   lean_remainder_is_admitted: exit 1; 3 vector theorems false
+caught   lean_negation_subtracts_from_zero: exit 1; 5 vector theorems false
+caught   lean_hex_is_a_digit_short: exit 1; 3 vector theorems false
+caught   soundness_without_the_effect_rows: exit 1; fails in check_sound
+caught   soundness_with_a_dec_line: exit 1; fails in check_rows, check_sound
+caught   soundness_with_a_remainder: exit 1; fails in arith_fault
+caught   soundness_with_an_unchecked_literal: exit 1; fails in defective_programs_are_refused, elabExpr_sound
+caught   nan_payload_is_observed: exit 1; fails in convert_fits, nan_is_not_observed
+caught   a_float_is_a_measure: exit 1; fails in ownRange_some
+caught   literal_reads_a_digit_late: exit 1; fails in literal_examples, readLiteral_spelled
+caught   hex_is_a_digit_short: exit 1; fails in hexFraction_value, hexText_examples
+baseline lean: exit 0
+baseline proof: exit 0
+baseline rust: exit 0
+
+The Rust counts are of mismatches: a row can give two, for its run and for its output.

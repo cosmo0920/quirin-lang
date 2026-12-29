@@ -592,7 +592,6 @@ fn text(e: &Expr) -> String {
             };
             format!("{base}.{}", path.join("."))
         }
-        other => panic!("outside the fragment: {other:?}"),
     }
 }
 
