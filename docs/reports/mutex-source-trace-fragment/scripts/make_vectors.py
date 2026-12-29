@@ -34,7 +34,9 @@ accepted program. The same with declared lock ranks and nested sections:
 `nested_*` one nested section with a statement or two before, in and after it,
 drawn from every such combination; `ranked_*` random accepted programs up to three
 sections deep; `reranked_*` one edit away from one. `waits_*` such programs with one
-to three announcements put in anywhere. `named` hand-picked boundaries.
+to three announcements put in anywhere. `grows_*` random programs whose entry grows
+a mutex over further payloads, most statements accepted. `named` hand-picked
+boundaries.
 
 Usage: python3 make_vectors.py > <vectors.json>   (deterministic)
 """
@@ -82,7 +84,8 @@ class Lowering:
 
     def __init__(self, sizes, ranks):
         self.sizes, self.payloads, self.ranks = sizes, 0, ranks
-        self.guards = {}      # mutex -> payload
+        self.guards = {}      # mutex -> its payloads, the declared one first
+        self.predicate, self.minted = {}, 0  # mutex -> its invariant, latest
         self.about, self.current = {}, {}
         self.trace, self.ok = [], True
         self.guard = self.borrow = self.task = self.fact = 1
@@ -96,6 +99,15 @@ class Lowering:
             raise Refused
         return self.cell(r)
 
+    def guarded(self, r):
+        return any(r in own for own in self.guards.values())
+
+    def state(self, mutex):
+        """The next invariant identity, now the one `mutex` closes with."""
+        self.minted += 1
+        self.predicate[mutex] = self.minted
+        return self.minted
+
     def mint(self):
         self.fact += 1
         return self.fact - 1
@@ -108,7 +120,7 @@ class Lowering:
         for line in body:
             if line[0] == "nested":
                 self.names_resolve(line[1], line[2], visible | here)
-            elif line[0] == "touch":
+            elif line[0] in ("touch", "grow"):
                 self.resolve(line[1], None)
             elif line[0] == "borrow":
                 if line[1] in here:
@@ -140,19 +152,19 @@ class Lowering:
         self.guard += 1
         self.waiting.discard((task, mutex))
         self.trace.append(("lock", task, mutex, guard))
-        region, wrote, bound, live, known = None, False, set(), {}, set()
+        region, wrote, bound, live, known = None, set(), set(), {}, set()
         for at, act in enumerate(body):
             op = act[0]
             if op in ("closeRegion", "closeUnchanged"):
                 if op == "closeRegion":
                     self.ok &= region is not None
-                    self.trace.append(("closeInvariant", task, guard, mutex))
+                    self.trace.append(("closeInvariant", task, guard, self.predicate[mutex]))
                 else:
                     if region is not True:
                         raise Refused
                     self.trace.append(("closeUnwritten", task, guard))
-                known = set() if wrote else known
-                region, wrote = None, False
+                known = {f for f in known if self.about[f] not in wrote}
+                region, wrote = None, set()
                 continue
             if op == "useFact":
                 if act[1] not in self.current:
@@ -162,7 +174,7 @@ class Lowering:
                 continue
             if op == "touch" and act[2] == "read":
                 cell = self.resolve(act[1], reach)
-                self.ok &= act[1] == own
+                self.ok &= act[1] in own
                 self.trace.append(("access", task, cell, "read", ("some", guard)))
                 continue
             if op == "openRegion":
@@ -183,14 +195,15 @@ class Lowering:
                     self.trace.append(("unsupportedConstruct", task))
             elif op == "touch":
                 cell = self.resolve(act[1], reach)
-                self.ok &= act[1] == own and region is not None
-                wrote, known = True, set()
+                self.ok &= act[1] in own and region is not None
+                wrote.add(act[1])
+                known = {f for f in known if self.about[f] != act[1]}
                 self.trace.append(("access", task, cell, "write", ("some", guard)))
             elif op == "borrow":
                 if act[1] in bound:
                     raise Refused
                 cell = self.resolve(act[2], reach)
-                self.ok &= act[2] == own
+                self.ok &= act[2] in own
                 bound.add(act[1])
                 live[act[1]] = self.borrow
                 self.trace.append(("borrowUnderGuard", task, guard, cell, self.borrow))
@@ -199,6 +212,13 @@ class Lowering:
                 if act[1] not in live:
                     raise Refused
                 self.trace.append(("endBorrow", task, live.pop(act[1])))
+            elif op == "grow":
+                cell = self.resolve(act[1], reach)
+                self.ok &= task == 0 and region is not None and not self.guarded(act[1])
+                own.append(act[1])
+                wrote.add(act[1])
+                known = {f for f in known if self.about[f] != act[1]}
+                self.trace.append(("growProtection", task, guard, cell, self.state(mutex)))
             elif op == "wait":
                 self.wait(task, act[1])
             elif op == "waitWith":
@@ -211,7 +231,7 @@ class Lowering:
                 if act[1] not in self.about:
                     raise Refused
                 cell = self.resolve(self.about[act[1]], reach)
-                self.ok &= self.about[act[1]] == own
+                self.ok &= self.about[act[1]] in own
                 self.current[act[1]] = self.mint()
                 known.add(act[1])
                 self.trace.append(("assertFact", task, guard, cell, self.current[act[1]]))
@@ -229,7 +249,7 @@ class Lowering:
     def item(self, task, reach, item):
         if item[0] == "bare":
             cell = self.resolve(item[1], reach)
-            self.ok &= task == 0 and item[1] not in self.guards.values()
+            self.ok &= task == 0 and not self.guarded(item[1])
             self.trace.append(("access", task, cell, item[2], "none"))
         elif item[0] == "useFact":
             if item[1] not in self.current:
@@ -247,11 +267,11 @@ class Lowering:
                 self.payloads += 1
             elif stmt[0] == "mutex":
                 cell = self.resolve(stmt[1], None)
-                self.ok &= stmt[1] not in self.guards.values()
+                self.ok &= not self.guarded(stmt[1])
                 mutex = len(self.guards) + 1
                 self.ok &= not self.ranks or mutex in self.ranks
-                self.guards[mutex] = stmt[1]
-                self.trace.append(("createMutex", 0, mutex, [cell], mutex))
+                self.guards[mutex] = [stmt[1]]
+                self.trace.append(("createMutex", 0, mutex, [cell], self.state(mutex)))
             elif stmt[0] == "fact":
                 self.resolve(stmt[1], None)
                 name = len(self.about) + 1
@@ -264,7 +284,7 @@ class Lowering:
                 reach = None
                 if stmt[1] != "plain":
                     _, reach, mutex = stmt[1]
-                    if self.guards.get(mutex) != reach:
+                    if self.guards.get(mutex, [None])[0] != reach:
                         raise Refused
                 child = self.task
                 self.task += 1
@@ -704,6 +724,62 @@ def with_waits(rng, body):
     return result
 
 
+def random_growing(rng):
+    """Two mutexes, or one, and more payloads than they are declared over. Statements
+    are proposed at random and nearly always kept only where the fragment accepts
+    the program so far; the ones about growth and the facts are proposed most."""
+    payloads, mutexes = rng.randrange(2, 5), rng.randrange(1, 3)
+    mutexes = min(mutexes, payloads - 1)
+    ranked = rng.random() < 0.6
+    front = [("payload", rng.randrange(1, 65)) for _ in range(payloads)]
+    front += [("mutex", r, r) if ranked else ("mutex", r) for r in range(1, mutexes + 1)]
+    front += [("fact", r) for r in range(1, payloads + 1)]
+
+    def act():
+        r = rng.randrange(1, payloads + 1)
+        return rng.choice([OPEN, OPEN, CLOSE, UNCHANGED, read(r), write(r), ("grow", r),
+                           ("grow", r), ("assertFact", r), ("assertFact", r), ("useFact", r),
+                           ("useFact", r), ("borrow", rng.randrange(9), r),
+                           ("drop", rng.randrange(9))])
+
+    def tidy(body):
+        """The section with its region closed and its borrows dropped."""
+        region = [a for a in body if a in (OPEN, CLOSE, UNCHANGED)][-1:] == [OPEN]
+        dropped = {a[1] for a in body if a[0] == "drop"}
+        return body + [CLOSE] * region + [("drop", a[1]) for a in body
+                                          if a[0] == "borrow" and a[1] not in dropped]
+
+    def section(tag, mutex, wrap, size):
+        body = []
+        for _ in range(size):
+            new = act()
+            if tag == "locked" and mutex < mutexes and rng.random() < 0.15:
+                new = section("nested", mutex + 1, lambda x, b=tuple(body): wrap(
+                    ("locked", mutex, tidy([*b, x]), False)), 6)
+            result = lower(wrap((tag, mutex, tidy([*body, new]), False)))
+            if result and result[0] or rng.random() < 0.004:
+                body.append(new)
+        return tag, mutex, tidy(body), False
+
+    out = list(front)
+    for _ in range(rng.randrange(1, 4)):
+        mutex = rng.randrange(1, mutexes + 1)
+        if rng.random() < 0.7:
+            out.append(("own", section("locked", mutex, lambda x: [*out, ("own", x)], 24)))
+        else:
+            crossing = rng.choice(["plain", "plain", ("share", mutex, mutex)])
+            out.append(("worker", crossing, [section(
+                "locked", mutex, lambda x: [*out, ("worker", crossing, [x])], 10)]))
+    return out
+
+
+def grows(program):
+    def inside(x):
+        return x[0] == "grow" or x[0] in ("locked", "nested") and any(map(inside, x[2]))
+    return any(inside(x) for s in program if s[0] in ("own", "worker")
+               for x in ([s[1]] if s[0] == "own" else s[2]))
+
+
 def main():
     rng = random.Random(20261227)
     tables = []
@@ -796,6 +872,23 @@ def main():
             waits.append(p)
     chunked("waits", waits)
 
+    # And again.
+    rng = random.Random(20261230)
+    growing, quota = [], {True: 104, False: 104, None: 26}
+    grown = []
+    while any(quota.values()):
+        p = random_growing(rng)
+        if grown and rng.random() < 0.7:
+            p = nested_edit(rng, rng.choice(grown))
+        result = lower(p)
+        outcome = result and result[0]
+        if grows(p) and quota[outcome] and fresh(p):
+            quota[outcome] -= 1
+            growing.append(p)
+        if outcome and grows(p):
+            grown.append(p)
+    chunked("grows", growing)
+
     def nest(mutex, *body, raises=False):
         return "nested", mutex, list(body), raises
 
@@ -826,6 +919,9 @@ def main():
     flat = [*two, ("fact", 1), ("fact", 2)]
     known = ("assertFact", 1)
     use = ("useFact", 1)
+    order2 = [*[("payload", 4)] * 3, ("mutex", 1, 1), ("mutex", 2, 2),
+              *[("fact", i) for i in (1, 2, 3)]]
+    grow, about3, use3 = ("grow", 3), ("assertFact", 3), ("useFact", 3)
     guarded = lock(1, OPEN, write(1), CLOSE)
     named = [
         ("guarded_write_then_read", [*one, own(OPEN, write(1), CLOSE, read(1))]),
@@ -1084,6 +1180,68 @@ def main():
         ("condition_wait_spoils_the_region", [*one, own(OPEN, ("waitWith", 1), UNCHANGED)]),
         ("condition_wait_in_a_nested_section_without_a_rank",
          [*two, own(nest(2, ("waitWith", 1)), ("waitWith", 1))]),
+        # Growth. Mutexes 1 and 2 guard payloads 1 and 2; payload 3 is free.
+        ("growth_keeps_a_fact_about_the_declared_payload",
+         [*order2, own(known, OPEN, grow, use, CLOSE, use)]),
+        ("growth_then_a_write_of_the_declared_payload",
+         [*order2, own(known, OPEN, grow, write(1), use, CLOSE)]),
+        ("growth_write_of_the_grown_payload_keeps_the_other_fact",
+         [*order2, own(known, OPEN, grow, write(3), use, CLOSE, use)]),
+        ("growth_then_a_fact_about_the_grown_payload",
+         [*order2, own(OPEN, grow, about3, use3, CLOSE)]),
+        ("growth_fact_ends_at_the_close", [*order2, own(OPEN, grow, about3, CLOSE, use3)]),
+        ("growth_fact_ends_at_a_write", [*order2, own(OPEN, grow, about3, write(3), use3, CLOSE)]),
+        ("growth_fact_outlives_a_later_write_of_the_other_payload",
+         [*order2, own(OPEN, grow, CLOSE, about3, OPEN, write(1), use3, CLOSE, use3)]),
+        ("growth_fact_before_the_growth", [*order2, own(about3, OPEN, grow, CLOSE)]),
+        ("growth_in_a_closed_region", [*order2, own(grow)]),
+        ("growth_after_the_close", [*order2, own(OPEN, CLOSE, grow)]),
+        ("growth_without_a_close", [*order2, own(OPEN, grow)]),
+        ("growth_is_no_read", [*order2, own(OPEN, grow, UNCHANGED)]),
+        ("growth_over_the_own_payload", [*order2, own(OPEN, ("grow", 1), CLOSE)]),
+        ("growth_over_another_mutex_payload", [*order2, own(OPEN, ("grow", 2), CLOSE)]),
+        ("growth_twice", [*order2, own(OPEN, grow, grow, CLOSE)]),
+        ("growth_again_in_a_later_section", [*order2, own(OPEN, grow, CLOSE),
+                                             own(OPEN, grow, CLOSE)]),
+        ("growth_over_no_payload", [*order2, own(OPEN, ("grow", 4), CLOSE)]),
+        ("growth_over_a_payload_declared_later",
+         [*one, own(OPEN, ("grow", 2), CLOSE), ("payload", 4)]),
+        ("growth_by_a_worker", [*order2, worker(lock(1, OPEN, grow, CLOSE), declared=False)]),
+        ("growth_by_a_worker_with_a_crossing", [*order2, worker(lock(1, OPEN, grow, CLOSE))]),
+        ("growth_then_a_later_section_reads", [*order2, own(OPEN, grow, CLOSE), own(read(3))]),
+        ("growth_then_a_worker_writes",
+         [*order2, own(OPEN, grow, CLOSE),
+          worker(lock(1, OPEN, write(3), CLOSE), declared=False)]),
+        ("growth_then_the_other_mutex_reads",
+         [*order2, own(OPEN, grow, CLOSE), own(read(3), mutex=2)]),
+        ("growth_then_a_bare_read", [*order2, own(OPEN, grow, CLOSE), ("own", bare(3, "read"))]),
+        ("growth_after_a_bare_write", [*order2, ("own", bare(3, "write")), own(OPEN, grow, CLOSE)]),
+        ("growth_then_a_mutex_over_the_grown_payload",
+         [*two, ("payload", 4), own(OPEN, grow, CLOSE), ("mutex", 3)]),
+        ("growth_then_a_later_mutex",
+         [*two, ("payload", 4), ("payload", 4), own(OPEN, grow, CLOSE), ("mutex", 4),
+          own(OPEN, CLOSE, mutex=3), own(OPEN, CLOSE)]),
+        ("growth_then_a_crossing_for_the_declared_payload",
+         [*order2, own(OPEN, grow, CLOSE), worker(lock(1, read(1)))]),
+        ("growth_then_a_crossing_for_the_grown_payload",
+         [*order2, own(OPEN, grow, CLOSE), share(3, 1, lock(1, read(3)))]),
+        ("growth_then_a_crossing_that_reads_the_grown_payload",
+         [*order2, own(OPEN, grow, CLOSE), worker(lock(1, read(3)))]),
+        ("growth_borrow_of_the_grown_payload",
+         [*order2, own(OPEN, grow, ("borrow", 0, 3), CLOSE, ("drop", 0))]),
+        ("growth_under_a_live_borrow",
+         [*order2, own(("borrow", 0, 1), OPEN, grow, CLOSE, ("drop", 0))]),
+        ("growth_then_a_raise", [*order2, own(OPEN, grow, CLOSE, raises=True)]),
+        ("growth_in_a_nested_section",
+         [*order2, own(OPEN, nest(2, OPEN, grow, CLOSE), CLOSE), own(read(3), mutex=2)]),
+        ("growth_in_a_nested_section_then_the_outer_reads",
+         [*order2, own(nest(2, OPEN, grow, CLOSE), read(3))]),
+        ("growth_before_a_nested_section",
+         [*order2, own(OPEN, grow, about3, nest(2, use3), use3, CLOSE)]),
+        ("growth_in_a_nested_section_without_a_rank",
+         [*two, own(nest(2, OPEN, ("grow", 2), CLOSE))]),
+        ("growth_in_a_nested_section_without_a_rank_over_no_payload",
+         [*two, own(nest(2, OPEN, grow, CLOSE))]),
     ]
     table("named", [row(i, p) for i, p in named])
 
@@ -1102,7 +1260,7 @@ def main():
     json.loads(text)
     sys.stdout.write(text)
     programs = short + facts + accepted + edited + nested + ranked + reranked + \
-        waits + [p for _, p in named]
+        waits + growing + [p for _, p in named]
     results = [lower(p) for p in programs]
     print(f"{len(results)} rows: {sum(r is not None and r[0] for r in results)} accepted, "
           f"{sum(r is not None and not r[0] for r in results)} lowered and refused, "

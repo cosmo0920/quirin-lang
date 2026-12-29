@@ -88,6 +88,7 @@ fn render_section(section: CtorValue<'_>, id: &str) -> String {
             "drop" => write!(text, "drop b{}; ", name(0)).unwrap(),
             "assertFact" => write!(text, "assert f{} with g; ", name(0)).unwrap(),
             "useFact" => write!(text, "use f{}; ", name(0)).unwrap(),
+            "grow" => write!(text, "grow g guards p{}; ", name(0)).unwrap(),
             "wait" => write!(text, "wait m{}; ", name(0)).unwrap(),
             "waitWith" => write!(text, "wait m{} with g; ", name(0)).unwrap(),
             other => panic!("{id}: unknown section statement {other}"),
@@ -347,6 +348,12 @@ fn expected_event(
             footprint: expected_footprint(event.arg_ctor(2, id), id),
             fact: nat(3),
         },
+        "growProtection" => Event::GrowProtection {
+            task: nat(0),
+            guard: nat(1),
+            footprint: expected_footprint(event.arg_ctor(2, id), id),
+            invariant: nat(3),
+        },
         "registerWaiter" => Event::RegisterWaiter {
             task: nat(0),
             mutex: nat(1),
@@ -467,7 +474,7 @@ fn compiled_mutex_route_matches_the_lean_lowering() {
         accepted + refused + unlowered + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((accepted, refused, unlowered), (522, 749, 536));
+    assert_eq!((accepted, refused, unlowered), (640, 870, 569));
     assert_eq!(unrouted, 2);
     assert_eq!(codes, LOWERING_REFUSALS.map(str::to_owned).into());
 }
