@@ -87,7 +87,6 @@
       "contracts": "fb_chunk_lifecycle_tip",
       "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
-        "UnknownAlias { variable: \"n/ins\" }",
         "use of `n` after its object moved or its parent changed (interior-borrow-ended)"
       ],
       "entry": "caller",

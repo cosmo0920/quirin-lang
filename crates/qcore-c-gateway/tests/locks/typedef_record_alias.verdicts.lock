@@ -571,7 +571,7 @@
       "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
       "diagnostics": [],
       "entry": "w",
-      "rule_citation": "MAY-ALIAS-RELEASED-HERE",
+      "rule_citation": "QCore.MayAlias",
       "source_sha256": "53302dfc6a85b7306472e4c12758398dc4bfc197c63a7df2b7f132ba195e92ea",
       "verdict": "Safe"
     },
@@ -580,7 +580,7 @@
       "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
       "diagnostics": [],
       "entry": "w",
-      "rule_citation": "MAY-ALIAS-RELEASED-HERE",
+      "rule_citation": "QCore.MayAlias",
       "source_sha256": "5dfc4ed427cb0baecc71470b44d47d5b0501fc02ce3232c55f2059a6fc3d642d",
       "verdict": "Safe"
     },
@@ -2579,7 +2579,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "8f48f28cb8fd57707c57ac641ad4d5edb936438a0b03e55db86d743a12b920c9",
+      "source_sha256": "0bbd31b1a8f81d485e3e89fa57e06de7100714e6af6d6127f0952f8fd4b1e5c8",
       "verdict": "Safe"
     },
     "an_unrelated_or_discharged_pair_keeps_its_answer#06": {
@@ -2588,7 +2588,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "0bbd31b1a8f81d485e3e89fa57e06de7100714e6af6d6127f0952f8fd4b1e5c8",
+      "source_sha256": "82895bdc74e0e793c663396e3bc8912f77f16bf478fbd49a6571612f22346807",
       "verdict": "Safe"
     },
     "an_unrelated_or_discharged_pair_keeps_its_answer#07": {
@@ -2597,7 +2597,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "82895bdc74e0e793c663396e3bc8912f77f16bf478fbd49a6571612f22346807",
+      "source_sha256": "a31a1e14bacf6832f1227b8802ada35971133babcfda695a3191cfc38d34c308",
       "verdict": "Safe"
     },
     "an_unrelated_or_discharged_pair_keeps_its_answer#08": {
@@ -2606,7 +2606,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "a31a1e14bacf6832f1227b8802ada35971133babcfda695a3191cfc38d34c308",
+      "source_sha256": "460aa4812954f90e6f717c3e0410983c39a85e36440a8f10ff049ca75d016d5a",
       "verdict": "Safe"
     },
     "an_unrelated_or_discharged_pair_keeps_its_answer#09": {
@@ -2615,7 +2615,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "460aa4812954f90e6f717c3e0410983c39a85e36440a8f10ff049ca75d016d5a",
+      "source_sha256": "b4fcc7f24d617b2e8bd496c2c7f85dfbefa473660744a226ea9ff9581a244af0",
       "verdict": "Safe"
     },
     "an_unrelated_or_discharged_pair_keeps_its_answer#10": {
@@ -2624,15 +2624,6 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "b4fcc7f24d617b2e8bd496c2c7f85dfbefa473660744a226ea9ff9581a244af0",
-      "verdict": "Safe"
-    },
-    "an_unrelated_or_discharged_pair_keeps_its_answer#11": {
-      "contracts": "typedef_record_alias",
-      "contracts_sha256": "d08697afc284bbc292cc6bd67c1109bdb2aad8a80117469a7bd6f55371d861fe",
-      "diagnostics": [],
-      "entry": "w",
-      "rule_citation": "5f",
       "source_sha256": "7928f16e6b9a1614af52ba2768f6f5c8e1be5341f2ab7550c06b84a5452c3904",
       "verdict": "Safe"
     },
@@ -2891,6 +2882,10 @@
     "a_view_as_the_typedef_is_refused_as_the_plain_spelling#12": {
       "reason": "moved to an_unrelated_or_discharged_pair_keeps_its_answer#11 under MAY-ALIAS-REPEATED-TYPEDEF-UNREAD (opaque struct typedef retains its tag)",
       "rule_citation": "5f"
+    },
+    "an_unrelated_or_discharged_pair_keeps_its_answer#11": {
+      "reason": "void* release without provenance is now refused by MAY-ALIAS-VOID-RELEASE and covered in void_release_alias.rs",
+      "rule_citation": "QCore.MayAlias"
     }
   },
   "schema_version": 1,

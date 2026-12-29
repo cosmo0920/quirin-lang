@@ -155,6 +155,7 @@
       "contracts_sha256": "4cd422c016507cb1efc14f77b7ae83bee037fc214202e175ab7b9b23f07bab5e",
       "diagnostics": [
         "unknown_alias:q/(struct s*)v",
+        "unknown_alias:q/v",
         "unknown_alias:v"
       ],
       "entry": "w",
@@ -167,6 +168,7 @@
       "contracts_sha256": "4cd422c016507cb1efc14f77b7ae83bee037fc214202e175ab7b9b23f07bab5e",
       "diagnostics": [
         "unknown_alias:q/(struct s*)v",
+        "unknown_alias:q/v",
         "unknown_alias:v"
       ],
       "entry": "w",
@@ -179,6 +181,7 @@
       "contracts_sha256": "4cd422c016507cb1efc14f77b7ae83bee037fc214202e175ab7b9b23f07bab5e",
       "diagnostics": [
         "unknown_alias:q/(struct s*)v",
+        "unknown_alias:q/v",
         "unknown_alias:v"
       ],
       "entry": "w",
@@ -191,6 +194,7 @@
       "contracts_sha256": "4cd422c016507cb1efc14f77b7ae83bee037fc214202e175ab7b9b23f07bab5e",
       "diagnostics": [
         "unknown_alias:q/(S*)v",
+        "unknown_alias:q/v",
         "unknown_alias:v"
       ],
       "entry": "w",
@@ -203,6 +207,7 @@
       "contracts_sha256": "4cd422c016507cb1efc14f77b7ae83bee037fc214202e175ab7b9b23f07bab5e",
       "diagnostics": [
         "unknown_alias:q/(S*)v",
+        "unknown_alias:q/v",
         "unknown_alias:v"
       ],
       "entry": "w",
@@ -215,6 +220,7 @@
       "contracts_sha256": "4cd422c016507cb1efc14f77b7ae83bee037fc214202e175ab7b9b23f07bab5e",
       "diagnostics": [
         "unknown_alias:q/(S*)v",
+        "unknown_alias:q/v",
         "unknown_alias:v"
       ],
       "entry": "w",

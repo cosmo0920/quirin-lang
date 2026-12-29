@@ -438,6 +438,11 @@ impl Walk<'_> {
     fn note(&mut self, pointer: &Value, exact: bool) {
         if let Some(pointee) = self.aggregates.pointed_record(&pointer["type"]) {
             self.note_as(pointer, &pointee, exact);
+        } else if !self.void_names.is_empty()
+            && !self.aggregates.is_void_pointer(&pointer["type"])
+            && type_of(pointer).contains('*')
+        {
+            self.note_as(pointer, &ClangPointee::Unread, exact);
         }
     }
 

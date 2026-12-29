@@ -348,7 +348,8 @@ fn an_unrelated_or_discharged_pair_keeps_its_answer() {
             "typedef int I; int w(S *p, I *q) { k_free(q); return p->n; }",
             "typedef struct { int n; } A; typedef struct { int n; } B; \
              int w(A *p, B *q) { k_free(q); return p->n; }",
-            "int w(S *p, void *q) { k_free(q); return p->n; }",
+            // Note: `int w(S *p, void *q) { k_free(q); return p->n; }` is now
+            // refused by card MAY-ALIAS-VOID-RELEASE (tested in `void_release_alias.rs`).
             "int w(S p, S *q) { k_free(q); return p.n; }",
             "int w(void *v, R *q) { int k; k = ((S *) v)->n; return k; }",
             "struct o; int w(void *v, struct o *q) { int k; k = ((S *) v)->n; return k; }",
@@ -475,6 +476,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 258);
+    assert_eq!(session.len(), 257);
     session.verify_or_emit(include_str!("locks/typedef_record_alias.verdicts.lock"));
 }
