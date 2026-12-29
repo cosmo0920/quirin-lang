@@ -33,5 +33,11 @@ import QCore.Vectors.CustodyFreeCopyVectors
 #print axioms QCore.CustodyFreeCopy.handing_the_copy_out_escapes_nothing
 #print axioms QCore.CustodyFreeCopy.step_keeps_other_bindings
 #print axioms QCore.CustodyFreeCopy.a_never_written_name_stays_unbound
+#print axioms QCore.CustodyFreeCopy.paren_preserves_use
+#print axioms QCore.CustodyFreeCopy.parens_preserve_use
+#print axioms QCore.CustodyFreeCopy.parens_preserve_decide
+#print axioms QCore.CustodyFreeCopy.parens_preserve_admits
+#print axioms QCore.CustodyFreeCopy.parens_preserve_alias
+#print axioms QCore.CustodyFreeCopy.grouped_custody_use_of_a_copy_withholds
 
 #print axioms QCore.Vectors.CustodyFreeCopyVectors.decision_vectors_hold

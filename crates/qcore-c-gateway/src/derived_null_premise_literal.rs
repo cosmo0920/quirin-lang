@@ -153,12 +153,10 @@ fn classify_fallback_use(
     let (used, _) = classify(visit, copies_into);
     match used {
         Use::Rebind => {
-            let is_literal_rhs = visit
-                .ancestors
-                .last()
-                .copied()
-                .and_then(|parent| children(parent).get(1))
-                .is_some_and(is_string_literal_expr);
+            let is_literal_rhs =
+                crate::custody_free_copy::unwrap_parens(visit.node, &visit.ancestors)
+                    .and_then(|(_, parent, _)| children(parent).get(1))
+                    .is_some_and(is_string_literal_expr);
             if is_literal_rhs {
                 LiteralFallbackUse::LiteralRebind
             } else {

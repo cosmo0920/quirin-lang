@@ -396,13 +396,51 @@ fn consumer<'a>(mut value: &'a Value, ancestors: &[&'a Value]) -> Option<(&'a Va
     None
 }
 
+/// Peel enclosing `ParenExpr` ancestors around a reference, returning the
+/// outermost parenthesised expression (or `node` itself), its immediate
+/// non-`ParenExpr` parent, and the remaining ancestors strictly above that
+/// parent (`QCore.CustodyFreeCopy.classifyAncestors`).
+///
+/// In C11 6.5.1p5 a parenthesised expression is identical in value, type, and
+/// lvalue-ness to its operand; Clang wraps `DeclRefExpr` in `ParenExpr` inside
+/// `ImplicitCastExpr(LValueToRValue)` or directly under lvalue operators
+/// (`&`, `++`, `--`, `=`, `+=`). Peeling `ParenExpr` here ensures `(p)->n`,
+/// `((p))->n`, `*(p)`, `(p)[0]`, `&(p)`, `(p) = f`, etc. classify identically
+/// to their unparenthesised spellings.
+pub(crate) fn unwrap_parens<'a, 'b>(
+    mut node: &'a Value,
+    ancestors: &'b [&'a Value],
+) -> Option<(&'a Value, &'a Value, &'b [&'a Value])> {
+    let mut len = ancestors.len();
+    while len > 0 {
+        let parent = ancestors[len - 1];
+        if kind(parent) == "ParenExpr" {
+            node = parent;
+            len -= 1;
+        } else {
+            return Some((node, parent, &ancestors[..len - 1]));
+        }
+    }
+    None
+}
+
+/// Peel enclosing `ParenExpr` wrappers downwards from an expression node.
+pub(crate) fn strip_paren_expr(mut node: &Value) -> &Value {
+    while kind(node) == "ParenExpr" {
+        let Some(inner) = children(node).first() else {
+            break;
+        };
+        node = inner;
+    }
+    node
+}
+
 /// The use one reference makes, with the automatic local it copies into.
 pub(crate) fn classify(
     visit: &Visit<'_>,
     copies_into: &dyn Fn(&Value) -> Option<String>,
 ) -> (Use, Option<String>) {
-    let reference = visit.node;
-    let Some(parent) = visit.ancestors.last().copied() else {
+    let Some((reference, parent, ancestors)) = unwrap_parens(visit.node, &visit.ancestors) else {
         return (Use::Other, None);
     };
     match (kind(parent), parent["opcode"].as_str()) {
@@ -430,7 +468,6 @@ pub(crate) fn classify(
     {
         return (Use::Other, None);
     }
-    let ancestors = &visit.ancestors[..visit.ancestors.len() - 1];
     let Some((user, value)) = consumer(parent, ancestors) else {
         return (Use::Other, None);
     };
@@ -565,6 +602,7 @@ pub(crate) fn read(
                 .all(|declaration| type_of(declaration).is_some_and(object_pointer))
     };
     let copies_into = |node: &Value| -> Option<String> {
+        let node = strip_paren_expr(node);
         let name = match kind(node) {
             "DeclRefExpr" if node["referencedDecl"]["kind"].as_str() == Some("VarDecl") => {
                 node["referencedDecl"]["name"].as_str()?
@@ -696,7 +734,7 @@ fn is_borrowed_call_argument(
     visit: &Visit<'_>,
     contracts: &qcore_schemas::contract::ResourceContracts,
 ) -> bool {
-    let Some(parent) = visit.ancestors.last().copied() else {
+    let Some((_, parent, ancestors)) = unwrap_parens(visit.node, &visit.ancestors) else {
         return false;
     };
     if !(kind(parent) == "ImplicitCastExpr"
@@ -704,7 +742,6 @@ fn is_borrowed_call_argument(
     {
         return false;
     }
-    let ancestors = &visit.ancestors[..visit.ancestors.len() - 1];
     let Some((user, value)) = consumer(parent, ancestors) else {
         return false;
     };
@@ -767,8 +804,7 @@ fn cursor_use_admitted(
         Use::Address => return (false, None),
         _ => {}
     }
-    let reference = visit.node;
-    let Some(parent) = visit.ancestors.last().copied() else {
+    let Some((reference, parent, ancestors)) = unwrap_parens(visit.node, &visit.ancestors) else {
         return (false, None);
     };
     // Local cursor stepping: `p++`, `p--`, `p += n`, `p -= n`.
@@ -786,7 +822,6 @@ fn cursor_use_admitted(
     {
         return (false, None);
     }
-    let ancestors = &visit.ancestors[..visit.ancestors.len() - 1];
     let Some((user, _)) = consumer(parent, ancestors) else {
         return (false, None);
     };
@@ -825,6 +860,7 @@ fn read_const_scalar_cursors(
     formal_root: &dyn Fn(&str) -> bool,
 ) -> BTreeSet<(String, String)> {
     let const_cursor_local = |node: &Value| -> Option<String> {
+        let node = strip_paren_expr(node);
         let name = match kind(node) {
             "DeclRefExpr" if node["referencedDecl"]["kind"].as_str() == Some("VarDecl") => {
                 node["referencedDecl"]["name"].as_str()?
@@ -908,10 +944,11 @@ fn read_const_scalar_cursors(
                     break;
                 }
                 // If this reference is the LHS of `=`, refuse any call on the RHS.
-                if let Some(parent) = visits[reference.at].ancestors.last().copied()
+                if let Some((lhs, parent, _)) =
+                    unwrap_parens(visits[reference.at].node, &visits[reference.at].ancestors)
                     && kind(parent) == "BinaryOperator"
                     && parent["opcode"].as_str() == Some("=")
-                    && first_child(parent, visits[reference.at].node)
+                    && first_child(parent, lhs)
                     && children(parent).last().is_some_and(contains_call_expr)
                 {
                     ok = false;

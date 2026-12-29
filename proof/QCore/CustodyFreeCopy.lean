@@ -326,4 +326,76 @@ theorem a_never_written_name_stays_unbound (admitted : Nat → Nat → Bool) (pr
       · rw [step_keeps_other_bindings admitted st i c (hw i (List.mem_cons_self))]
         exact h
 
+/-! ## Parenthesised references (card GROUPED-READ-INFERS-NONNULL-FORMAL) -/
+
+/-- Minimal AST ancestor chain above a `DeclRefExpr`: either a transparent
+`ParenExpr` wrapper (`C11 6.5.1p5`) or a non-parenthesis parent carrying its
+classified `Use`. -/
+inductive Ancestor where
+  | paren
+  | consumer (u : Use)
+  deriving DecidableEq, Repr
+
+/-- Peel enclosing `ParenExpr` ancestors before reading the first
+non-parenthesis parent (`custody_free_copy::unwrap_parens`). -/
+def classifyAncestors : List Ancestor → Use
+  | [] => .other
+  | .paren :: rest => classifyAncestors rest
+  | .consumer u :: _ => u
+
+/-- Adding one enclosing `ParenExpr` preserves the classified use. -/
+theorem paren_preserves_use (rest : List Ancestor) :
+    classifyAncestors (.paren :: rest) = classifyAncestors rest := rfl
+
+/-- Adding any number of enclosing `ParenExpr` wrappers preserves the
+classified use. -/
+theorem parens_preserve_use (n : Nat) (rest : List Ancestor) :
+    classifyAncestors (List.replicate n .paren ++ rest) = classifyAncestors rest := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simpa [List.replicate_succ, classifyAncestors] using ih
+
+/-- Grouping a reference in any number of parentheses preserves `decide`. -/
+theorem parens_preserve_decide (s : Subject) (n : Nat) (rest : List Ancestor) :
+    decide s (classifyAncestors (List.replicate n .paren ++ rest)) =
+      decide s (classifyAncestors rest) := by
+  rw [parens_preserve_use]
+
+/-- Grouping any subset of references in a function preserves `admits`, so a
+grouped read `(p)->n` and its plain spelling `p->n` admit (and protect) the
+exact same formals. -/
+theorem parens_preserve_admits (nb : Bool)
+    (refs : List (Subject × Nat × List Ancestor)) :
+    admits nb (refs.map (fun (s, n, a) => (s, classifyAncestors (List.replicate n .paren ++ a)))) =
+      admits nb (refs.map (fun (s, _, a) => (s, classifyAncestors a))) := by
+  unfold admits
+  congr 1
+  induction refs with
+  | nil => rfl
+  | cons hd tl ih =>
+      rcases hd with ⟨s, n, a⟩
+      simp only [List.map_cons, List.all_cons, parens_preserve_use]
+
+/-- Consequently, grouping references never changes the alias transfer or its
+unresolved-identity report on an unbound formal. -/
+theorem parens_preserve_alias (nb : Bool)
+    (refs : List (Subject × Nat × List Ancestor)) (st : State) (d src : Nat) :
+    alias (admits nb (refs.map (fun (s, n, a) => (s, classifyAncestors (List.replicate n .paren ++ a))))) st d src =
+      alias (admits nb (refs.map (fun (s, _, a) => (s, classifyAncestors a)))) st d src := by
+  rw [parens_preserve_admits]
+
+/-- A grouped custody use of a copy (`return (p)`, `(p)++`, `&(p)`, or any
+other withheld use) still withholds the reading. -/
+theorem grouped_custody_use_of_a_copy_withholds (nb : Bool)
+    (refs : List (Subject × List Ancestor)) (n : Nat) (u : Use) (tail : List Ancestor)
+    (hu : u = .return ∨ u = .write ∨ u = .address ∨ u = .other)
+    (h : (Subject.copy, List.replicate n .paren ++ (.consumer u :: tail)) ∈ refs) :
+    admits nb (refs.map (fun (s, a) => (s, classifyAncestors a))) = false := by
+  apply a_custody_use_of_a_copy_withholds nb _ u hu
+  have hm :
+      (Subject.copy, classifyAncestors (List.replicate n .paren ++ (.consumer u :: tail))) ∈
+        refs.map (fun (s, a) => (s, classifyAncestors a)) :=
+    List.mem_map_of_mem (f := fun (s, a) => (s, classifyAncestors a)) h
+  simpa [parens_preserve_use, classifyAncestors] using hm
+
 end QCore.CustodyFreeCopy

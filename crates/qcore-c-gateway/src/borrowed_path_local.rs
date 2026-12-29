@@ -492,7 +492,9 @@ pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> Bor
                             return false;
                         }
                         // The rebinding's assigned value.
-                        let Some(assignment) = at.ancestors.last() else {
+                        let Some((_, assignment, _)) =
+                            crate::custody_free_copy::unwrap_parens(at.node, &at.ancestors)
+                        else {
                             return true;
                         };
                         !children(assignment)

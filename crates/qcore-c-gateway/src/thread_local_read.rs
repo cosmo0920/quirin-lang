@@ -293,8 +293,9 @@ fn classify(
     visit: &Visit<'_>,
     copies_into: &dyn Fn(&Value) -> Option<String>,
 ) -> (Use, Option<String>) {
-    let reference = visit.node;
-    let Some(parent) = visit.ancestors.last().copied() else {
+    let Some((reference, parent, ancestors)) =
+        crate::custody_free_copy::unwrap_parens(visit.node, &visit.ancestors)
+    else {
         return (Use::Other, None);
     };
     match (kind(parent), parent["opcode"].as_str()) {
@@ -317,7 +318,6 @@ fn classify(
     {
         return (Use::Other, None);
     }
-    let ancestors = &visit.ancestors[..visit.ancestors.len() - 1];
     let Some((user, value)) = consumer(parent, ancestors) else {
         return (Use::Other, None);
     };

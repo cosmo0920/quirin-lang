@@ -400,3 +400,101 @@ fn near_misses_are_refused() {
     }
     rows.check();
 }
+
+/// Card **GROUPED-READ-INFERS-NONNULL-FORMAL**: a grouped read of a
+/// null-joined local (`(p)->n`, `((p))->n`, `*(p)`, `(p)[0]`, etc.) must not
+/// withhold `custody_free_copy` and thereby make W4 infer a non-null
+/// precondition on the formal `f`. Plain and grouped spellings must protect
+/// the exact same formals.
+#[test]
+fn grouped_reads_of_null_joined_locals_do_not_infer_nonnull_formal() {
+    if !clang_available() {
+        return;
+    }
+    let mut rows = Rows::new();
+    let head = "long w(const struct s *f) { const struct s *p = 0; if (f) p = f;";
+    // Positive controls (fail-closed): every grouped read of the null-joined
+    // local is refused as `Unknown` (`unknown_alias:p`), matching `p->n`.
+    for (label, body) in [
+        (
+            "grouped bare member read",
+            format!("{head} return (p)->n; }}"),
+        ),
+        (
+            "double-grouped bare member read",
+            format!("{head} return ((p))->n; }}"),
+        ),
+        (
+            "grouped family S read",
+            format!("{head} return (p)->n + 1; }}"),
+        ),
+        (
+            "grouped whole member read",
+            format!("{head} return ((p)->n); }}"),
+        ),
+        (
+            "grouped declaration read",
+            format!("{head} long x = (p)->n; return x; }}"),
+        ),
+        (
+            "grouped lhs copy and grouped read",
+            "long w(const struct s *f) { const struct s *p = 0; if (f) (p) = f; return (p)->n; }"
+                .to_owned(),
+        ),
+        (
+            "grouped star",
+            "long w(const long *f) { const long *p = 0; if (f) p = f; return 1 + *(p); }"
+                .to_owned(),
+        ),
+        (
+            "grouped subscript",
+            "long w(const long *f) { const long *p = 0; if (f) p = f; return (p)[0] + 1; }"
+                .to_owned(),
+        ),
+    ] {
+        rows.expect(label, &body, "Unknown", &["unknown_alias:p"], &[]);
+    }
+
+    // Negative controls: null-free copies and dominating null guards keep
+    // `Safe` under grouped spellings.
+    for (label, body) in [
+        (
+            "null-free copy with grouped read",
+            "long w(const struct s *f) { const struct s *p = f; return (p)->n + 1; }",
+        ),
+        (
+            "dominating null guard on grouped joined binding",
+            "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; if ((p)) return (p)->n + 1; return 0; }",
+        ),
+    ] {
+        rows.expect(label, body, "Safe", &[], &[]);
+    }
+    rows.check();
+
+    // Parity negative control: a body that also releases `f` gets the exact
+    // same verdict and diagnostics in the plain and grouped spellings.
+    let plain_release = "long w(struct s *f) { const struct s *p = 0; if (f) p = f; long r = p->n; k_free(f); return r; }";
+    let grouped_release = "long w(struct s *f) { const struct s *p = 0; if (f) p = f; long r = (p)->n; k_free(f); return r; }";
+    assert_eq!(
+        outcome(plain_release),
+        outcome(grouped_release),
+        "releasing body must decide identically for plain and grouped reads"
+    );
+
+    // Fail-closed negative control: a grouped address of the copy (`&(p)`)
+    // still withholds custody-free copy (`unknown_alias:f`) just like `&p`.
+    let plain_addr = "long w(const struct s *f) { const struct s *p = f; const struct s **pp = &p; (void)pp; return p->n; }";
+    let grouped_addr = "long w(const struct s *f) { const struct s *p = f; const struct s **pp = &(p); (void)pp; return p->n; }";
+    assert_eq!(
+        outcome(plain_addr),
+        outcome(grouped_addr),
+        "address-of-copy must decide identically for plain and grouped spellings"
+    );
+    assert!(
+        outcome(grouped_addr)
+            .1
+            .iter()
+            .any(|k| k == "unknown_alias:f"),
+        "address-of-copy must withhold custody-free copy and report unknown_alias:f"
+    );
+}

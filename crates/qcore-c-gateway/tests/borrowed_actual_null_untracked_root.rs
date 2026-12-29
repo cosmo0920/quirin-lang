@@ -513,3 +513,44 @@ fn verdict_lock_matches() {
         "locks/borrowed_actual_null_untracked_root.verdicts.lock"
     ));
 }
+
+/// Card **GROUPED-READ-INFERS-NONNULL-FORMAL**: a grouped borrowed call actual
+/// (`k_read((p)->n, 0, 0)`) over a null-joined local must be refused as
+/// `Unknown` (`unknown_alias:p`), not promoted to `Safe` under an inferred
+/// non-null formal `f`.
+#[test]
+fn grouped_read_of_null_joined_borrowed_actual_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let mut rows = Rows::new();
+    for (label, body) in [
+        (
+            "grouped statement borrowed actual over null-joined local",
+            "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; k_read((p)->n, 0, 0); return 0; }",
+        ),
+        (
+            "double-grouped statement borrowed actual over null-joined local",
+            "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; k_read(((p))->n, 0, 0); return 0; }",
+        ),
+        (
+            "grouped return borrowed actual over null-joined local",
+            "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; return k_read((p)->n, 0, 0); }",
+        ),
+    ] {
+        rows.expect(label, body, "Unknown", &["unknown_alias:p"]);
+    }
+    rows.expect(
+        "null-free copy with grouped borrowed actual stays Safe",
+        "long w(const struct s *f) { const struct s *p = f; return k_read((p)->n, 0, 0); }",
+        "Safe",
+        &[],
+    );
+    rows.check();
+
+    // Parity negative control: releasing `f` gives the exact same outcome for
+    // plain and grouped borrowed actuals.
+    let plain_release = "long w(struct s *f) { const struct s *p = 0; if (f) p = f; long r = k_read(p->n, 0, 0); k_free(f); return r; }";
+    let grouped_release = "long w(struct s *f) { const struct s *p = 0; if (f) p = f; long r = k_read((p)->n, 0, 0); k_free(f); return r; }";
+    assert_eq!(outcome(plain_release), outcome(grouped_release));
+}

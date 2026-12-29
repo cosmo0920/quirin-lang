@@ -242,3 +242,103 @@ fn decision_vectors_harness_rejects_unexercised_table() {
     // Deliberately omit `cursor_admitted`: must fail closed.
     harness.finish();
 }
+
+/// Card **GROUPED-READ-INFERS-NONNULL-FORMAL**: `classify` peels enclosing
+/// `ParenExpr` wrappers around a `DeclRefExpr` before reading its immediate
+/// parent, so `(p)->n`, `((p))->n`, `&(p)`, `(p)++`, `(p) = f`, and
+/// `return (p)` classify identically to their unparenthesised spellings.
+#[test]
+fn classify_peels_enclosing_paren_exprs() {
+    use serde_json::json;
+
+    let decl_ref = |name: &str| {
+        json!({
+            "kind": "DeclRefExpr",
+            "referencedDecl": { "kind": "VarDecl", "name": name }
+        })
+    };
+    let paren = |inner: Value| json!({ "kind": "ParenExpr", "inner": [inner] });
+    let l2r = |inner: Value| {
+        json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "LValueToRValue",
+            "inner": [inner]
+        })
+    };
+    let copies_into = |node: &Value| -> Option<String> {
+        let node = strip_paren_expr(node);
+        (kind(node) == "DeclRefExpr")
+            .then(|| node["referencedDecl"]["name"].as_str().map(str::to_owned))
+            .flatten()
+    };
+
+    let classify_ref = |tree: &Value, name: &str| -> (Use, Option<String>) {
+        let mut visits = Vec::new();
+        visit(tree, &mut Vec::new(), &mut visits);
+        let at = visits
+            .iter()
+            .find(|v| {
+                kind(v.node) == "DeclRefExpr"
+                    && v.node["referencedDecl"]["name"].as_str() == Some(name)
+            })
+            .expect("DeclRefExpr present");
+        classify(at, &copies_into)
+    };
+
+    // `(p)->n` and `((p))->n` classify as `Use::Dereference`.
+    let single_paren_arrow = json!({
+        "kind": "MemberExpr",
+        "isArrow": true,
+        "inner": [l2r(paren(decl_ref("p")))]
+    });
+    assert_eq!(
+        classify_ref(&single_paren_arrow, "p"),
+        (Use::Dereference, None)
+    );
+    let double_paren_arrow = json!({
+        "kind": "MemberExpr",
+        "isArrow": true,
+        "inner": [l2r(paren(paren(decl_ref("p"))))]
+    });
+    assert_eq!(
+        classify_ref(&double_paren_arrow, "p"),
+        (Use::Dereference, None)
+    );
+
+    // Fail-closed negative controls: grouped address, write, and return still
+    // classify to their withheld `Use` variants.
+    let grouped_addr = json!({
+        "kind": "UnaryOperator",
+        "opcode": "&",
+        "inner": [paren(decl_ref("p"))]
+    });
+    assert_eq!(classify_ref(&grouped_addr, "p"), (Use::Address, None));
+    assert_eq!(decide(Subject::Copy, Use::Address), Decision::Withhold);
+
+    let grouped_inc = json!({
+        "kind": "UnaryOperator",
+        "opcode": "++",
+        "inner": [paren(decl_ref("p"))]
+    });
+    assert_eq!(classify_ref(&grouped_inc, "p"), (Use::Write, None));
+    assert_eq!(decide(Subject::Copy, Use::Write), Decision::Withhold);
+
+    let grouped_return = json!({
+        "kind": "ReturnStmt",
+        "inner": [l2r(paren(decl_ref("p")))]
+    });
+    assert_eq!(classify_ref(&grouped_return, "p"), (Use::Return, None));
+    assert_eq!(decide(Subject::Copy, Use::Return), Decision::Withhold);
+
+    // Grouped LHS rebind `(p) = f`: `p` is `Rebind`, `f` is `CopyToLocal("p")`.
+    let grouped_assign = json!({
+        "kind": "BinaryOperator",
+        "opcode": "=",
+        "inner": [paren(decl_ref("p")), l2r(decl_ref("f"))]
+    });
+    assert_eq!(classify_ref(&grouped_assign, "p"), (Use::Rebind, None));
+    assert_eq!(
+        classify_ref(&grouped_assign, "f"),
+        (Use::CopyToLocal, Some("p".to_owned()))
+    );
+}
