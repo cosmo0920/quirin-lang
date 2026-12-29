@@ -1,0 +1,30 @@
+1. the call hook is not asked: caught by `every_case_is_decided_as_named`
+2. a static result is accepted: caught by `every_case_is_decided_as_named`
+3. a caller's parameter is the function's own object: caught by `every_case_is_decided_as_named`
+4. any record is accepted: caught by `every_case_is_decided_as_named`
+5. an integer result is accepted: caught by `every_case_is_decided_as_named`
+6. jumps are accepted: caught by `every_case_is_decided_as_named`
+7. an unbound call is accepted: caught by `every_case_is_decided_as_named`
+8. an argument's own call is accepted: caught by `every_case_is_decided_as_named`
+9. an array member's decay is no escape: caught by `every_case_is_decided_as_named`
+10. an address is no escape: caught by `every_case_is_decided_as_named`
+11. a copy of the object is no escape: caught by `every_case_is_decided_as_named`
+12. a closer is an ordinary callee: caught by `every_case_is_decided_as_named`
+13. an undeclared callee is a declared one: caught by `every_case_is_decided_as_named`
+14. the member is another member: caught by `every_case_is_decided_as_named`
+15. the null test is read the wrong way round: caught by `every_case_is_decided_as_named`
+16. a narrowed test is a test: caught by `every_case_is_decided_as_named`
+17. a return is no exit: caught by `every_case_is_decided_as_named`
+18. events in no order are not checked: caught by `every_case_is_decided_as_named`
+19. the member may be read: caught by `every_case_is_decided_as_named`
+20. the result may be used after the store: caught by `published_result::tests::decision_vectors_hold`
+21. the null edge may leave: caught by `published_result::tests::decision_vectors_hold`
+22. a review marker's text without the clause: caught by `the_published_result_does_not_hide_the_dangling_backend`
+23. the clause stands beside anything: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+24. a repeated closer loads: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+25. the declaration is its own closer: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+26. a second clause loads: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+27. any parameter type loads: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+28. any result type loads: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+29. no closer loads: caught by `contract_loader::published_result::tests::every_other_shape_is_refused`
+30. a candidate is composed: caught by `the_published_result_does_not_hide_the_dangling_backend`

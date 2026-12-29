@@ -783,6 +783,13 @@ fn the_published_result_does_not_hide_the_dangling_backend() {
         ("cio_chunk", "backend")
     );
     assert_eq!(published.closers, ["cio_file_close", "cio_memfs_close"]);
+    // As a callback candidate the declaration is not composed: rule 126 reads
+    // a direct call's own function only.
+    let composable = qcore_c_gateway::candidate_composition::composable;
+    let mut declared = stated.retaining()["cio_file_open"].clone();
+    assert!(!composable(&declared));
+    declared.published_result = None;
+    assert!(composable(&declared));
     let hidden = module(&unpublished(&declaration));
     for body in [READS_BACKEND_AFTER_NULL, RELEASES_BACKEND_TWICE] {
         let status = |contracts: &ResourceContracts| {

@@ -195,6 +195,8 @@ pub fn undecided(
     }) {
         return Some("the function has a jump or an assembly statement".into());
     }
+    // A thread-local one is `static` or `extern`; a `volatile` pointer fails
+    // both type tests below.
     let mut locals = Vec::new();
     collect(body, &|node| kind(node) == "VarDecl", &mut locals);
     let mut calls = Vec::new();
@@ -219,8 +221,6 @@ pub fn undecided(
             locals.iter().copied().find(|declaration| {
                 declaration["id"].as_str() == Some(id)
                     && declaration["storageClass"].as_str().is_none()
-                    && declaration["tls"].as_str().is_none()
-                    && !type_of(declaration).contains("volatile")
             })
         };
         let Some(object) = own(parent) else {

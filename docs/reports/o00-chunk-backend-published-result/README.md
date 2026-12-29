@@ -45,8 +45,8 @@ object; no other thread reaches the object during the body.
 
 ## 3. Controls
 
-`crates/qcore-c-gateway/tests/published_result.rs` holds @CASES@ callers. Four
-constructor shapes are `Safe`. Twelve refused callers are `Safe` when the clause is
+`crates/qcore-c-gateway/tests/published_result.rs` holds 41 callers. Four
+constructor shapes are `Safe`. Thirteen refused callers are `Safe` when the clause is
 taken out of the same declaration, among them the ones that read the member after
 null, close it after null, and release the result while the member keeps it.
 
@@ -54,7 +54,10 @@ null, close it after null, and release the result while the member keeps it.
 reads the freed object and the one that releases it twice are `Safe` without the
 clause and refused with it. `cio_chunk_open`'s own bytes are admitted.
 
-@MUTATIONS@
+Each check was removed in turn; all 30 mutations are caught
+([list](mutations.txt)). Two more checks survived their removal and were deleted as
+redundant: a separate `volatile` test (the exact pointer-type tests refuse it) and a
+loader test for a literal premise (refused already).
 
 ## 4. The contract and the census
 

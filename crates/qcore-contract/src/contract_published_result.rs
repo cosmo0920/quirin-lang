@@ -46,7 +46,7 @@ use qcore_schemas::retained_by::{PublishedResult, RetainingContract};
 pub(super) const RESULT_PUBLISHED: &str = "resource_result_published";
 
 /// The refusal of a clause beside anything it does not stand beside.
-pub(super) const PLACEMENT: &str = "a published result stands only beside `resource_borrowed` \
+const PLACEMENT: &str = "a published result stands only beside `resource_borrowed` \
      parameters without a kind, `resource_return_owned(nullable)` and member invocations of a \
      callback";
 
@@ -223,6 +223,10 @@ mod tests {
             format!("{PLAIN} {CLAUSE} {CLAUSE}"),
             format!("{PLAIN} ensures normal resource_retained_by(c, p); {CLAUSE}"),
             format!("{PLAIN} ensures normal resource_written(c); {CLAUSE}"),
+            format!(
+                "{PLAIN} ensures normal resource_on_return(ne, 0, resource_written(c)); {CLAUSE}"
+            ),
+            format!("{PLAIN} ensures normal resource_no_return(); {CLAUSE}"),
             published("p, rec.member"),
             published("p, member, closes"),
             published("p, rec.a.b, closes"),
@@ -242,5 +246,21 @@ mod tests {
                 "{signature}"
             );
         }
+    }
+
+    /// A literal precondition and a review marker are kept outside the retaining
+    /// declaration, so each is refused on its own; the same text without it loads.
+    #[test]
+    fn a_literal_premise_and_a_review_marker_are_refused_beside_it() {
+        const COUNTED: &str = "c: ptr<mut, u8>, p: ptr<mut, u8>, n: i32) -> ptr<mut, u8>";
+        let counted = format!("{PLAIN} ensures normal resource_borrowed(n); {CLAUSE}");
+        assert!(load(COUNTED, &counted).is_ok());
+        let literal = format!("requires resource_literal_argument(n, 0); {counted}");
+        assert!(load(COUNTED, &literal).is_err());
+        let held = counted.replace(
+            "resource_borrowed(c)",
+            "resource_review_pending(resource_borrowed(c), \"why\", rewrite_before_acceptance)",
+        );
+        assert!(load(COUNTED, &held).is_err());
     }
 }

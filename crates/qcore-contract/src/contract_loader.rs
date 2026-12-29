@@ -5648,11 +5648,6 @@ fn load_function_in(
             &names,
             &decl.name,
         )?;
-        if declared.published_result.is_some()
-            && (!written.is_empty() || !literal_arguments.is_empty())
-        {
-            return Err(published_result::PLACEMENT.into());
-        }
         Some(declared)
     };
     // Card R130-CFL-ARENA-EXT (§C04.3.7): an owned-unless result names a
