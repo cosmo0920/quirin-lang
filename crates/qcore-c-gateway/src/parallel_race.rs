@@ -5442,4 +5442,78 @@ void launch(void *arg) {
             unknown_report.diagnostics
         );
     }
+
+    #[test]
+    fn detached_helper_disjoint_param_type_is_safe_while_shared_param_type_stays_unsafe() {
+        let contracts = qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let safe_src = r#"
+struct detached_ctx {
+    int mode;
+};
+struct local_arena {
+    int used;
+};
+
+static void bump_local_arena(struct local_arena *a) {
+    a->used = a->used + 1;
+}
+
+static void *detached_worker(void *arg) {
+    struct detached_ctx *ctx = arg;
+    struct local_arena local;
+    bump_local_arena(&local);
+    return ctx;
+}
+
+void spawn_detached(struct detached_ctx *ctx) {
+    pthread_t tid;
+    pthread_attr_t attr;
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_create(&tid, &attr, detached_worker, ctx);
+}
+"#;
+        let safe_report = analyze_c_units_parallel(
+            &[("detached_disjoint.c".into(), safe_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            safe_report.verdict,
+            ParallelVerdict::Safe,
+            "detached helper writing a disjoint struct parameter must be Safe: {:?}",
+            safe_report.diagnostics
+        );
+
+        let unsafe_src = r#"
+struct detached_ctx {
+    int mode;
+};
+
+static void mutate_shared_ctx(struct detached_ctx *ctx) {
+    ctx->mode = 1;
+}
+
+static void *detached_worker(void *arg) {
+    struct detached_ctx *ctx = arg;
+    mutate_shared_ctx(ctx);
+    return ctx;
+}
+
+void spawn_detached(struct detached_ctx *ctx) {
+    pthread_t tid;
+    pthread_attr_t attr;
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_create(&tid, &attr, detached_worker, ctx);
+}
+"#;
+        let unsafe_report = analyze_c_units_parallel(
+            &[("detached_shared.c".into(), unsafe_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            unsafe_report.verdict,
+            ParallelVerdict::Unsafe,
+            "detached helper writing the shared detached context type must remain Unsafe: {:?}",
+            unsafe_report.diagnostics
+        );
+    }
 }

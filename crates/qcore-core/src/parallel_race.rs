@@ -1026,6 +1026,21 @@ pub fn check_parallel_program(
             .collect();
         let several = entries.iter().any(|entry| entry_multi.contains(entry));
         let detached_spawner = entries.iter().find_map(|e| detached_entries.get(e));
+        let detached_shared_types: BTreeSet<&String> = entries
+            .iter()
+            .filter(|entry| detached_entries.contains_key(*entry))
+            .filter_map(|entry| summaries.get(entry))
+            .flat_map(|entry| &entry.shared_param_types)
+            .collect();
+        let detached_unread_may_be_shared = |unread: &UnreadAccess| {
+            unread.may_be_shared
+                && (is_worker_entry
+                    || unread.owner_types.is_empty()
+                    || unread
+                        .owner_types
+                        .iter()
+                        .any(|ty| detached_shared_types.contains(ty)))
+        };
         if let Some(spawner) = detached_spawner {
             for unread in &summary.unread_accesses {
                 let mut effective_locks = unread.must_held_locks.clone();
@@ -1035,7 +1050,7 @@ pub fn check_parallel_program(
                 if detached_unlocked_write_unsafe(
                     true,
                     unread.kind == AccessKind::Write,
-                    unread.may_be_shared,
+                    detached_unread_may_be_shared(unread),
                     !effective_locks.is_empty(),
                 ) {
                     verdict = verdict.join(ParallelVerdict::Unsafe);
@@ -1062,7 +1077,7 @@ pub fn check_parallel_program(
                 && detached_unlocked_write_unsafe(
                     true,
                     unread.kind == AccessKind::Write,
-                    unread.may_be_shared,
+                    detached_unread_may_be_shared(unread),
                     !effective_locks.is_empty(),
                 )
             {
@@ -1157,11 +1172,19 @@ pub fn check_parallel_program(
                 if let Some(caller_locks) = propagated_locks.get(func) {
                     effective_locks.extend(caller_locks.iter().cloned());
                 }
+                let is_file_global = access.owner_type.as_deref() == Some("__global__");
+                let detached_access_may_be_shared = access.is_shared_root
+                    && (is_worker_entry
+                        || is_file_global
+                        || match access.owner_type.as_ref() {
+                            Some(ot) => detached_shared_types.contains(ot),
+                            None => true,
+                        });
                 if let Some(spawner) = detached_spawner
                     && detached_unlocked_write_unsafe(
                         true,
                         access.kind == AccessKind::Write,
-                        access.is_shared_root,
+                        detached_access_may_be_shared,
                         !effective_locks.is_empty(),
                     )
                 {
@@ -1178,7 +1201,6 @@ pub fn check_parallel_program(
                         },
                     });
                 }
-                let is_file_global = access.owner_type.as_deref() == Some("__global__");
                 let helper_touches_shared_context = !is_worker_entry
                     && entries.iter().any(|e| entry_multi.contains(e))
                     && access.owner_type.as_deref().is_some_and(|ot| {
