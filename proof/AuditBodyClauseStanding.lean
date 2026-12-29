@@ -19,6 +19,7 @@ import QCore.BodyClauseStanding
 #print axioms QCore.BodyClauseStanding.a_structural_check_covers_only_what_it_reads
 #print axioms QCore.BodyClauseStanding.a_structural_check_never_covers_a_formal
 #print axioms QCore.BodyClauseStanding.nothing_covers_these_clauses
+#print axioms QCore.BodyClauseStanding.nothing_covers_a_published_result
 #print axioms QCore.BodyClauseStanding.a_held_declaration_is_never_validated
 #print axioms QCore.BodyClauseStanding.standing_eq_validated
 #print axioms QCore.BodyClauseStanding.standing_eq_partly

@@ -1,5 +1,18 @@
 {
   "cases": {
+    "a-narrowed-test": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: before the result is tested, the result is used (published-result-undecided)",
+        "26:UnknownAlias { variable: \"p\" }",
+        "27:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "16000b3a2f4d95fe1c6128427a26d7fd2e9953f649c8da197801bf6c7d5f29bb",
+      "verdict": "Unknown"
+    },
     "a-parameters-object": {
       "contracts": "published-result",
       "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
@@ -34,6 +47,33 @@
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "ca82a1b4d1d35e1ca07aef39fe56d579954fc3eb06790d70aae19cfe7d90a8b3",
+      "verdict": "Unknown"
+    },
+    "a-volatile-result": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "22:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: the result is not kept in a local pointer (published-result-undecided)",
+        "23:UnknownAlias { variable: \"p\" }",
+        "23:unsupported: custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)",
+        "24:unsupported: indirect memory access is outside the resource projection",
+        "25:UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e116549589a06a1c747fd8d2703385420c3bb777d2bb136ffc77ccdec20981e4",
+      "verdict": "Unknown"
+    },
+    "an-integer-result": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "25:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: the result is not kept in a local pointer (published-result-undecided)",
+        "27:unsupported: indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e53860a444ebc5733feefcefe6ef49dedc16c20bd051b281e9887bb301fee783",
       "verdict": "Unknown"
     },
     "another-record": {
@@ -159,6 +199,17 @@
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "2406f762bc3f16972c95aebbabf24b604cb13ba2db817d36680a5994a998ea3c",
+      "verdict": "Unknown"
+    },
+    "gives-the-call-to-a-release": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: nested call `opens` inside a modeled call is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fe7bc63c9a0109cd0fc3d8fd20eb0a2e39bbdd958f6993f63dbf8a7214463a53",
       "verdict": "Unknown"
     },
     "gives-the-object-away-after-null": {
@@ -384,6 +435,17 @@
       "source_sha256": "969bbbc40e5bbe57af11bb9449cb2d20d9b5a1cc6c9bf9ac66ac8c1f35d98c02",
       "verdict": "Unknown"
     },
+    "returns-the-call": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "18:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: a call does not assign its result to a local name in a statement of its own, or does not name the parameter's object plainly (published-result-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c82f249dc9833e14b886ce9ac9e5597b45a75f9dc677a745ea40396952567b99",
+      "verdict": "Unknown"
+    },
     "returns-the-object-after-null": {
       "contracts": "published-result",
       "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
@@ -396,6 +458,19 @@
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "b2e478916fbd631ffe70cfc74042fd22b94379506135b37072208796e1668ef9",
+      "verdict": "Unknown"
+    },
+    "stores-the-call-into-the-member": {
+      "contracts": "published-result",
+      "contracts_sha256": "aac7810fcef7653d410d846bb1d28486cd90b3250c62993c527d5831bd6fc148",
+      "diagnostics": [
+        "24:unsupported: call to `opens`: its result is also held by `chunk.backend`, which a null result leaves invalid: a call does not assign its result to a local name in a statement of its own, or does not name the parameter's object plainly (published-result-undecided)",
+        "25:UnknownAlias { variable: \"p\" }",
+        "25:UnknownAlias { variable: \"p->backend\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e8d0f9e73924d543b285cca32bda396c0bcff82565e9a32e20c9a6fcc9fede6",
       "verdict": "Unknown"
     },
     "takes-the-members-address": {

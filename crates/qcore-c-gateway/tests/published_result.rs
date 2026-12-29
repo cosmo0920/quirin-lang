@@ -83,7 +83,7 @@ fn body(text: &str) -> String {
 /// The refused cases that are `Safe` without the clause. Not each is a
 /// violation: `calls-after-null` and `untested`, for example, are refused
 /// because the rule does not decide them.
-const HIDDEN: [&str; 12] = [
+const HIDDEN: [&str; 13] = [
     "reads-the-member-after-null",
     "closes-after-null",
     "gives-the-object-away-after-null",
@@ -95,6 +95,7 @@ const HIDDEN: [&str; 12] = [
     "releases-the-result-after-the-store",
     "closes-after-the-store",
     "jumps",
+    "stores-the-call-into-the-member",
     "a-parameters-object",
 ];
 
@@ -331,6 +332,52 @@ fn cases() -> Vec<(&'static str, String, Expected)> {
                 "    b = opens(looks(p) ? c : c, p);\n{FAILS}{KEEPS}"
             )),
             Refused("another argument of the call is itself a call"),
+        ),
+        (
+            "an-integer-result",
+            body(
+                "    __SIZE_TYPE__ v;\n    v = (__SIZE_TYPE__)opens(c, p);\n    \
+                 if (!v) { free(p); return NULL; }\n    p->backend = (struct file *)v;\n    \
+                 return p;\n",
+            ),
+            Refused("the result is not kept in a local pointer"),
+        ),
+        (
+            "a-narrowed-test",
+            body(&format!(
+                "{call}    if (!(char)(__SIZE_TYPE__)b) {{ free(p); return NULL; }}\n{KEEPS}"
+            )),
+            Refused("before the result is tested, the result is used"),
+        ),
+        (
+            "a-volatile-result",
+            format!(
+                "struct chunk *w(struct ctx *c, int k) {{\n    struct file *volatile b;\n    \
+                 struct chunk *p;\n    p = malloc(sizeof(struct chunk));\n    \
+                 if (!p) {{ return NULL; }}\n{call}{FAILS}{KEEPS}}}\n"
+            ),
+            Refused("the result is not kept in a local pointer"),
+        ),
+        (
+            "stores-the-call-into-the-member",
+            body(
+                "    p->backend = opens(c, p);\n    if (!p->backend) { free(p); return NULL; }\n    \
+                 return p;\n",
+            ),
+            Refused("a call does not assign its result to a local name"),
+        ),
+        (
+            "gives-the-call-to-a-release",
+            body("    free(opens(c, p));\n    free(p);\n    return NULL;\n"),
+            NotLowered(
+                "nested call `opens` inside a modeled call is outside the resource projection",
+            ),
+        ),
+        (
+            "returns-the-call",
+            "struct file *w(struct ctx *c, struct chunk *p) {\n    return opens(c, p);\n}\n"
+                .to_owned(),
+            Refused("a call does not assign its result to a local name"),
         ),
         (
             "a-parameters-object",

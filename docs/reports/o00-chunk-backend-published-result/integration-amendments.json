@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "O00-CHUNK-BACKEND-CONSTRUCTORS",
+  "base": "7745d77e0",
+  "measured_tip": "TIP",
+  "increment_paragraph": "PARA",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "O00-CHUNK-BACKEND-CONSTRUCTORS",
+      "operation": "amend",
+      "source": "docs/reports/o00-chunk-backend-published-result/README.md",
+      "text": "Second slice done: OPEN item (1) is discharged. resource_result_published (contract specification C04.34, gateway rule 126, QCore.PublishedResult) states a parameter's member that holds the non-null result and is invalid after a null one; cio_file_open states it in place of its three review markers, with resource_callback_member_invoked for cio_options.log_cb; B04 is closed and R16 stays modeled, because the call at cio_chunk.c:82 is still refused on the functions stored in cio_options.log_cb. REMAINING: items (2) R15 and (3) R17 as written above, and (4) the store of the owned result into cio_chunk.backend, a void * member, which is refused as an indirect access with or without the clause (a typed member is admitted), and (5) contracts for the log_cb functions of flb_storage.c and flb_fstore.c, which that call needs."
+    },
+    {
+      "id": "O00-BACKEND-CLOSER-CUSTODY",
+      "operation": "register",
+      "title": "cio_file_close and cio_memfs_close do not state that they release the chunk's backend",
+      "source": "docs/reports/o00-chunk-backend-published-result/README.md",
+      "recorded_by": "O00-CHUNK-BACKEND-CONSTRUCTORS",
+      "text": "Both bodies free the object ch->backend designates (cio_file.c:1247-1277, cio_memfs.c:71-83 at Fluent Bit 1a9b0d532) and neither clears the member, while their contracts state resource_borrowed(ch) only. A caller that closes a chunk's backend twice, or reads ch->backend after a close, is not told by the contract. Rule 126 names both as closers, so the case is refused after a cio_file_open call; at every other site nothing states it. DISCHARGE: state the release of the member's object in both contracts (or hold them), with two callers as controls: one that closes twice and one that reads the member after the close."
+    }
+  ]
+}

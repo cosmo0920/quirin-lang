@@ -153,6 +153,12 @@ theorem legacy_evidence_never_validates_a_lifetime_protocol (e : Evidence) :
     covers e .lifetimeProtocol = false := by
   cases e <;> rfl
 
+/-- Card O00-CHUNK-BACKEND-CONSTRUCTORS (rule 126): a published result is a
+declared assumption that no body check reads. -/
+theorem nothing_covers_a_published_result (e : Evidence) :
+    covers e .publishedResult = false := by
+  cases e <;> rfl
+
 theorem nothing_covers_these_clauses (e : Evidence) :
     covers e .container = false ∧ covers e .countedUser = false ∧
       covers e .retention = false ∧ covers e .holderReset = false ∧
