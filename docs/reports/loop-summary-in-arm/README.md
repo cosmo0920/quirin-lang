@@ -168,4 +168,23 @@ generated `proof/QCore.lean`, `docs/reports/INDEX.md` and `docs/reports/README.m
 
 ## Gate
 
-The gate result is recorded in the next commit.
+`scripts/gate_scope.py --base 7745d77e0` on `54053580a`: 8 steps passed, exit 0.
+The later commit changes this file only.
+
+| step | exit | count |
+|---|---|---|
+| submodules, fmt, clippy (host, all targets) | 0 | |
+| Lean, all audits | 0 | 777 |
+| Python suite | 0 | 939 |
+| Rust suite | 0 | 13186 passed, 0 failed, 28 ignored, 895 units |
+| two re-evaluation probes | 0 | |
+| the new Lean modules and audit on Lean 4.37.1 | 0 | 1 audit, 21 theorems |
+| clippy 1.100.0, host and `x86_64-pc-windows-msvc`, the three changed crates and `qcore-compiler` | 0 | |
+| LLP64 scan of the changed tests | 0 | 0 found |
+| `gen_decision_vectors.py --check` | 0 | 127 files |
+
+The Windows tests were linted and not run. The scoped gate leaves the provider
+workspace to the landing gate, although `qcore-provider-conformance` depends on
+`qcore-core`. A full Lean build needs more than 12 GB:
+`proof/QCore/ExecutionCoverage.lean`, which this card does not touch, peaks at
+12.8 GB alone.
