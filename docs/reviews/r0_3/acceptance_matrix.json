@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1210
+  "named_followups": 1212
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -855,7 +855,7 @@
    "prior_evidence": [
     "docs/reports/w4-indirect-access/README.md"
    ],
-   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); keeping or handing on the address of one for anything but a declared position, and storing a whole record over one, are undecided (UNREAD-MEMBER-SPELLINGS); so are a callee that may fill the record, a kept conversion of its pointer and a store to a union member beside one (DECLARED-MEMBER-INDIRECT-WRITES); the extent of a write and the guard of a new record are not read. Two names whose types point to one record are related however the type is spelled (MAY-ALIAS-TYPEDEF-RECORD), and so are a file-scope name and a pointer with no name (MAY-ALIAS-FILE-SCOPE-NAME, MAY-ALIAS-LOADED-POINTER); a test of a pointer member and a release of a loaded pointer are not (MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE).",
+   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); keeping or handing on the address of one for anything but a declared position, and storing a whole record over one, are undecided (UNREAD-MEMBER-SPELLINGS); so are a callee that may fill the record, a kept conversion of its pointer and a store to a union member beside one (DECLARED-MEMBER-INDIRECT-WRITES); the extent of a write and the guard of a new record are not read. Two names whose types point to one record are related however the type is spelled (MAY-ALIAS-TYPEDEF-RECORD), and so are a file-scope name, a pointer with no name, a test of a pointer member and a release of a pointer with no name (MAY-ALIAS-FILE-SCOPE-NAME, MAY-ALIAS-LOADED-POINTER, MAY-ALIAS-POINTER-MEMBER-TEST, MAY-ALIAS-RELEASED-PLACE); a release of a `void *` and one inside a callee of the unit are not (MAY-ALIAS-VOID-RELEASE, MAY-ALIAS-RELEASED-IN-CALLEE).",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -1164,7 +1164,7 @@
    "prior_evidence": [
     "docs/reports/cycle19-file-descriptor-failures/README.md"
    ],
-   "remaining_boundary": "CONF-20 re-censused the 38-row inventory at ee7b6e8ae (docs/reports/conf-20-conf-o00-recensus/premises-recensus.json: 15 assumed, 8 checked, 3 modeled, 12 not modeled; B01, B03, B08, B10 closed; B02, B04-B07, B09, B11 open under named trackers, two new: O00-CHUNK-BACKEND-CONSTRUCTORS, O00-CALLER-SUCCESS-EXIT-RESIDUALS). O04 and its successors exceeded the recommendation: O04 discharged the early-return arms on the real bodies, O04-ARMS and O04-TRACE extended it, and O04-ARMS-O records the constructor discharged on production in wave 20 while the unit reach stands; docs/STATUS.md last records flb_input_chunk_create function-level Unknown at W45-FB-RETRY-LIFETIME. The archived 185-unit artifacts were re-pinned. The re-census is a test-held record, not a mechanized inventory. O00-CHUNK-BACKEND-CONSTRUCTORS re-measured R15-R18 with both backend constructors declared: 16 assumed, 8 checked, 4 modeled, 10 not modeled. `cio_file_open` is held for review, because it can leave `ch->backend` dangling, and B04 stays open.",
+   "remaining_boundary": "CONF-20 re-censused the 38-row inventory at ee7b6e8ae (docs/reports/conf-20-conf-o00-recensus/premises-recensus.json: 15 assumed, 8 checked, 3 modeled, 12 not modeled; B01, B03, B08, B10 closed; B02, B04-B07, B09, B11 open under named trackers, two new: O00-CHUNK-BACKEND-CONSTRUCTORS, O00-CALLER-SUCCESS-EXIT-RESIDUALS). O04 and its successors exceeded the recommendation: O04 discharged the early-return arms on the real bodies, O04-ARMS and O04-TRACE extended it, and O04-ARMS-O records the constructor discharged on production in wave 20 while the unit reach stands; docs/STATUS.md last records flb_input_chunk_create function-level Unknown at W45-FB-RETRY-LIFETIME. The archived 185-unit artifacts were re-pinned. The re-census is a test-held record, not a mechanized inventory. O00-CHUNK-BACKEND-CONSTRUCTORS re-measured R15-R18 with both backend constructors declared: 16 assumed, 8 checked, 4 modeled, 10 not modeled. Its second slice states `cio_file_open`'s published result (contract specification C04.34, gateway rule 126) and checks `cio_chunk_open` against it, which closes B04. R16 stays modeled, because the call is still refused on the functions stored in `cio_options.log_cb`; R15 and R17 stay not modeled.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -7116,7 +7116,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 778,
+  "lean_audits": 779,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7634,6 +7634,7 @@
    "AuditPtrNullnessHandoff.lean",
    "AuditPublicationCustody.lean",
    "AuditPublicationNestedStoreReader.lean",
+   "AuditPublishedResult.lean",
    "AuditQrlibLinkage.lean",
    "AuditQuantCondition.lean",
    "AuditQuantEffect.lean",
@@ -15713,8 +15714,8 @@
   {
    "id": "O00-CHUNK-BACKEND-CONSTRUCTORS",
    "title": "cio_chunk_open's backend constructors and state links are undeclared or refused (O00 B04, R15-R18)",
-   "why": "CONF-20's re-census measures, on the O04 byte-verbatim cio_chunk_open under NEIGHBOURS' premise set and with the production intrusive-list declarations: the backend calls cio_file_open (preprocessed line 170) and cio_memfs_open (174) are refused as uncontracted (no provider module declares either), so `backend` is unresolved (176), the rollback's `free(ch->name)` is refused as an indirect access (178), and the success exit's `_state_head` links (185, 188) and `return ch` (190) refuse on an unresolved `ch`. O00 rows R15-R18 and blocker B04 (cio_file_open publishes cf into ch->backend before its own failure arms free cf) stay not modeled. DISCHARGE: declare cio_file_open and cio_memfs_open against their pinned bodies (the parent-published backend child stated, B04's cross-function invariant either stated as a premise or checked), re-run o00_premise_recensus and re-class R15-R18, with any verdict move measured. First slice done: cio_file_open is declared (chunkio/cio_file.qv, pinned at Fluent Bit 1a9b0d532) and held for review, because it stores its object in ch->backend before four failure arms that free the object; cio_memfs_open was declared by card Z7. R16 is modeled, R18 assumed. OPEN: (1) B04 and R16: a resource-v1 clause for a member of a parameter that holds the non-null result and is invalid after a NULL result, with its gateway rule, Lean parity and a check that the caller does not read the member after NULL or release the object twice; then rewrite the held clauses (the marker is must-be-rewritten-before-acceptance) and state resource_callback_member_invoked for cio_options.log_cb, which cannot stand beside a marker. (2) R15, measured with every clause in force: in cio_chunk_open `backend` is unresolved at `if (!backend)` because two constructors assign it (it resolves when one does), `ch->name` and `ch->backend` are refused as indirect accesses after ch is linked into st->chunks, and the _state_head links and `return ch` refuse on `ch`. (3) R17: the hand-off of `path` into cf->path in cio_file_open's body, refused on `path`. DISCHARGE: each of the three soundly, then re-run o00_premise_recensus.",
-   "source": "docs/reports/conf-20-conf-o00-recensus/README.md, docs/reports/o00-chunk-backend-constructors/README.md",
+   "why": "CONF-20's re-census measures, on the O04 byte-verbatim cio_chunk_open under NEIGHBOURS' premise set and with the production intrusive-list declarations: the backend calls cio_file_open (preprocessed line 170) and cio_memfs_open (174) are refused as uncontracted (no provider module declares either), so `backend` is unresolved (176), the rollback's `free(ch->name)` is refused as an indirect access (178), and the success exit's `_state_head` links (185, 188) and `return ch` (190) refuse on an unresolved `ch`. O00 rows R15-R18 and blocker B04 (cio_file_open publishes cf into ch->backend before its own failure arms free cf) stay not modeled. DISCHARGE: declare cio_file_open and cio_memfs_open against their pinned bodies (the parent-published backend child stated, B04's cross-function invariant either stated as a premise or checked), re-run o00_premise_recensus and re-class R15-R18, with any verdict move measured. First slice done: cio_file_open is declared (chunkio/cio_file.qv, pinned at Fluent Bit 1a9b0d532) and held for review, because it stores its object in ch->backend before four failure arms that free the object; cio_memfs_open was declared by card Z7. R16 is modeled, R18 assumed. OPEN: (1) B04 and R16: a resource-v1 clause for a member of a parameter that holds the non-null result and is invalid after a NULL result, with its gateway rule, Lean parity and a check that the caller does not read the member after NULL or release the object twice; then rewrite the held clauses (the marker is must-be-rewritten-before-acceptance) and state resource_callback_member_invoked for cio_options.log_cb, which cannot stand beside a marker. (2) R15, measured with every clause in force: in cio_chunk_open `backend` is unresolved at `if (!backend)` because two constructors assign it (it resolves when one does), `ch->name` and `ch->backend` are refused as indirect accesses after ch is linked into st->chunks, and the _state_head links and `return ch` refuse on `ch`. (3) R17: the hand-off of `path` into cf->path in cio_file_open's body, refused on `path`. DISCHARGE: each of the three soundly, then re-run o00_premise_recensus. Second slice done: OPEN item (1) is discharged. resource_result_published (contract specification C04.34, gateway rule 126, QCore.PublishedResult) states a parameter's member that holds the non-null result and is invalid after a null one; cio_file_open states it in place of its three review markers, with resource_callback_member_invoked for cio_options.log_cb; B04 is closed and R16 stays modeled, because the call at cio_chunk.c:82 is still refused on the functions stored in cio_options.log_cb. REMAINING: items (2) R15 and (3) R17 as written above, and (4) the store of the owned result into cio_chunk.backend, a void * member, which is refused as an indirect access with or without the clause (a typed member is admitted), and (5) contracts for the log_cb functions of flb_storage.c and flb_fstore.c, which that call needs.",
+   "source": "docs/reports/conf-20-conf-o00-recensus/README.md, docs/reports/o00-chunk-backend-constructors/README.md, docs/reports/o00-chunk-backend-published-result/README.md",
    "recorded_by": "CONF-20"
   },
   {
@@ -16238,20 +16239,6 @@
    "source": "docs/reports/array-bounds-index-invalidation/README.md"
   },
   {
-   "id": "MAY-ALIAS-POINTER-MEMBER-TEST",
-   "title": "A test of a pointer member of a released name's peer is Safe",
-   "why": "SOUNDNESS, measured, pre-existing (one part of C02-P-ALIAS-USES). `int w(struct s *p, struct s *q) { k_free(q); if (p->next) { return 1; } return 0; }` and `return p->next == 0;` are Safe, while the same reads of an integer member are Unknown: the typed rules put no obligation on that branch. legacy_source_record_reads sees the read and leaves two names of the body to the typed rules. Measured on Fluent Bit 1a9b0d532 with a prototype that relates every such read: 97 functions gain a diagnostic, 60 of them from this alone, and none leaves Safe. DISCHARGE: source_read_obliges answers true for two names of the body, with the two discharges `require` already applies.",
-   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md",
-   "recorded_by": "MAY-ALIAS-LOADED-POINTER"
-  },
-  {
-   "id": "MAY-ALIAS-RELEASED-PLACE",
-   "title": "A read after a release of a loaded pointer is Safe",
-   "why": "SOUNDNESS, measured, pre-existing. `int w(struct h *h, struct s *q) { k_free(h->m); return q->n; }` is Safe: legacy_transfer::released_names keeps only plain names, so a release of `h->m` is related to no read of its record. DISCHARGE: a released place has the record of its expression and is related as a loaded pointer is, measured on Fluent Bit first.",
-   "source": "docs/reports/may-alias-file-scope-and-loaded/README.md",
-   "recorded_by": "MAY-ALIAS-LOADED-POINTER"
-  },
-  {
    "id": "MAY-ALIAS-REPEATED-TYPEDEF-UNREAD",
    "title": "A typedef of a record declared twice before its record, and one of a record with no definition, are related to every record",
    "why": "PRECISION, pre-existing. AggregateFacts::pointed_record answers `unread` for `typedef struct s S; typedef struct s S; struct s {…};` and for `typedef struct o O;` with no definition of `struct o`, so a pointer to either is related to every record pointer. It only adds refusals; on Fluent Bit 1a9b0d532 it relates `stderr` to librdkafka's records and OpenSSL's opaque types to each other, in functions that are Unknown already. DISCHARGE: the tag a typedef names is kept, so equal tags are one record and different tags are two.",
@@ -16271,6 +16258,34 @@
    "why": "Row R07. Found by the sweep of SOURCE-STATEMENT-HEAD-TOKENS-UNREAD. In a contract file `module contract; extern fn f(p: 7 7) -> unit;`, `extern fn f(p: ptr< 7 const, u8>) -> unit;` and `extern fn f() -> 7 unit;` compile; a .qr source refuses such a parameter type (Q020). DISCHARGE: the parameter and result types of an extern function are read to their end in .qv files too, any other token is refused at its own span; census of the provider and Fluent Bit contracts; Lean table and vectors, controls and a mutation caught.",
    "source": "docs/reports/source-statement-head-tokens/README.md",
    "recorded_by": "SOURCE-STATEMENT-HEAD-TOKENS-UNREAD"
+  },
+  {
+   "id": "O00-BACKEND-CLOSER-CUSTODY",
+   "title": "cio_file_close and cio_memfs_close do not state that they release the chunk's backend",
+   "why": "Both bodies free the object ch->backend designates (cio_file.c:1247-1277, cio_memfs.c:71-83 at Fluent Bit 1a9b0d532) and neither clears the member, while their contracts state resource_borrowed(ch) only. A caller that closes a chunk's backend twice, or reads ch->backend after a close, is not told by the contract. Rule 126 names both as closers, so the case is refused after a cio_file_open call; at every other site nothing states it. DISCHARGE: state the release of the member's object in both contracts (or hold them), with two callers as controls: one that closes twice and one that reads the member after the close.",
+   "source": "docs/reports/o00-chunk-backend-published-result/README.md",
+   "recorded_by": "O00-CHUNK-BACKEND-CONSTRUCTORS"
+  },
+  {
+   "id": "MAY-ALIAS-VOID-RELEASE",
+   "title": "A read after a release of a void pointer is Safe",
+   "why": "SOUNDNESS, measured, pre-existing. `int w(void *v, struct s *q) { k_free(v); return q->n; }` is Safe: a `void *` names no record, so its release is related to no read. DISCHARGE: a released `void *` with no provenance is of an unread record and is related to every record, measured on Fluent Bit first, because wrappers of free take one.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
+   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
+  },
+  {
+   "id": "MAY-ALIAS-RELEASED-IN-CALLEE",
+   "title": "A read after a call that releases a member of its formal is Safe",
+   "why": "SOUNDNESS, measured, pre-existing. With `static void d(struct h *p) { k_free(p->m); }` in the unit, `int w(struct h *h, struct s *q) { d(h); return q->n; }` is Safe: the summary of `d` states nothing of the member it releases, so the caller relates that release to no read. DISCHARGE: a summary carries the records its body releases through its formals, and a call of it is a release of a place of each; measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
+   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
+  },
+  {
+   "id": "MAY-ALIAS-ONE-LINE-PLACEMENT",
+   "title": "A read between two equal calls on one line is placed at both",
+   "why": "PRECISION. The nodes of a CFG know their lines only. In `struct s *p = k_new(); if (!p) { k_free(q); return 0; } k_free(q); k = p->n;` on one line the two calls are not told apart, so the read of `p` is asked at the node of `return 0`, where `p` is null, and is refused although provenance covers it. The same body on several lines is Safe. DISCHARGE: a node keeps the source offset of its statement.",
+   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
+   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
