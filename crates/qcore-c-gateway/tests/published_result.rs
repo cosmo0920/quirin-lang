@@ -398,12 +398,11 @@ fn cases() -> Vec<(&'static str, String, Expected)> {
         ),
         (
             "another-record",
-            format!(
-                "int w(struct ctx *c, int k) {{\n    struct other *p;\n    struct file *b;\n    \
-                 p = malloc(sizeof(struct other));\n    if (!p) {{ return -1; }}\n    \
-                 b = opens(c, (struct chunk *)p);\n    if (!b) {{ free(p); return -1; }}\n    \
-                 p->backend = b;\n    free(p);\n    return 0;\n}}\n"
-            ),
+            "int w(struct ctx *c, int k) {\n    struct other *p;\n    struct file *b;\n    \
+                 p = malloc(sizeof(struct other));\n    if (!p) { return -1; }\n    \
+                 b = opens(c, (struct chunk *)p);\n    if (!b) { free(p); return -1; }\n    \
+                 p->backend = b;\n    free(p);\n    return 0;\n}\n"
+                .to_owned(),
             Refused("the parameter's object is not named by a `struct chunk *`"),
         ),
     ]
