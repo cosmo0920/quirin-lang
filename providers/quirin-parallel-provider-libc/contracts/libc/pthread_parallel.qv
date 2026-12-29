@@ -51,6 +51,21 @@ contract {
     quant #parallel async_signal_unsafe;
 };
 
+// C11 `<threads.h>` / tinycthread mutex operations (ISO/IEC 9899:2011 §7.26.4).
+extern fn mtx_lock(mtx: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel lock #mtx;
+    quant #parallel async_signal_unsafe;
+};
+
+extern fn mtx_unlock(mtx: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel unlock #mtx;
+    quant #parallel async_signal_unsafe;
+};
+
 // POSIX signal registration and async-signal-safety (`signal-safety(7)`).
 extern fn signal(signum: i32, handler: fnptr) -> fnptr
 contract {

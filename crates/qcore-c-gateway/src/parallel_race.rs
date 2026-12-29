@@ -2483,11 +2483,20 @@ fn extract_file_scope_globals(tokens: &[Token]) -> (BTreeSet<String>, BTreeSet<S
                 let tail = &decl[after_brace..];
                 let is_mutex = decl.iter().any(|t| t.text == "pthread_mutex_t");
                 let is_const = decl.iter().any(|t| t.text == "const");
-                if let Some(name) = tail
-                    .iter()
-                    .rev()
-                    .find(|t| is_ident(&t.text))
-                    .map(|t| t.text.as_str())
+                // C11 §6.2.4p4: `_Thread_local` / `__thread` / `thread_local`
+                // objects have thread storage duration (private per thread).
+                let is_thread_local = decl.iter().any(|t| {
+                    matches!(
+                        t.text.as_str(),
+                        "__thread" | "_Thread_local" | "thread_local"
+                    )
+                });
+                if !is_thread_local
+                    && let Some(name) = tail
+                        .iter()
+                        .rev()
+                        .find(|t| is_ident(&t.text))
+                        .map(|t| t.text.as_str())
                 {
                     // Guard against `struct Tag;` forward declarations (`tail` has `struct Tag`).
                     let is_bare_tag = tail.len() >= 2
@@ -5012,6 +5021,40 @@ void launch(void *arg) {
                     )
             }),
             "expected unconditional UnsynchronizedRace on g_hits, got {:?}",
+            report.diagnostics
+        );
+    }
+
+    #[test]
+    fn thread_local_globals_and_c11_mtx_lock_are_race_free() {
+        let contracts = qcore_contract::parallel_contract::builtin_parallel_contracts().unwrap();
+        let src = r#"
+static __thread int tls_flag = 0;
+static _Thread_local void *tls_arg = 0;
+static int g_locked_cnt = 0;
+static int g_mtx;
+
+static void *worker(void *arg) {
+    tls_flag = 1;
+    tls_arg = arg;
+    mtx_lock(&g_mtx);
+    g_locked_cnt = g_locked_cnt + 1;
+    mtx_unlock(&g_mtx);
+    return 0;
+}
+
+void spawn_two(void *arg) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker, arg);
+    pthread_create(&t2, 0, worker, arg);
+}
+"#;
+        let report = analyze_c_units_parallel(&[("tls_mtx.c".into(), src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Safe,
+            "TLS globals and C11 mtx_lock-protected global must be Safe: {:?}",
             report.diagnostics
         );
     }
