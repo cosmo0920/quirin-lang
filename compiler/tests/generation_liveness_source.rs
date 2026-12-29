@@ -795,7 +795,8 @@ fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
         liveness(&carrying),
         GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
-    // A worker that creates a Buffer of another payload type.
+    // A worker that creates a Buffer of a typed scalar payload is now admitted
+    // (slice 4 of CONF-LIFETIME-SOURCE-SHAPES).
     let typed = compile(
         "#import std.concurrency; concurrency checked;
 fn worker(n: u64) -> u64 effects { alloc, throws<AllocError> } {
@@ -813,8 +814,76 @@ fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn,
 }",
     )
     .unwrap();
+    assert!(matches!(liveness(&typed), GenerationLiveness::Checked(_)));
+    // A worker returning a record stays outside the shape (NotClaimed).
+    let record_worker = compile(
+        "#import std.concurrency; concurrency checked;
+type Pair { a: u8, b: u16 }
+fn worker(a: u8, b: u16) -> Pair {
+    let out = Pair { a: a, b: b };
+    return out;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let seed: u8 = 1;
+    let buf = qcore_buffer_new(seed)?;
+    let x: u8 = 2;
+    let y: u16 = 3;
+    thread scope s {
+        match spawn s worker(copy x, copy y) {
+            Result::Ok { value: child } => {
+                let p = join move child?;
+                drop buf;
+                return 0;
+            }
+            Result::Err { error: refused } => {
+                drop buf;
+                return 1;
+            }
+        }
+    }
+}",
+    )
+    .unwrap();
     assert!(matches!(
-        liveness(&typed),
+        liveness(&record_worker),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
+    ));
+    // A nested worker stays outside the shape (NotClaimed).
+    let nested_worker = compile(
+        "#import std.concurrency; concurrency checked;
+fn leaf(n: u32) -> u32 {
+    return n;
+}
+fn outer(n: u32) -> u32 effects { spawn, join, may_block } {
+    thread scope inner {
+        match spawn inner leaf(copy n) {
+            Result::Ok { value: h } => { let v = join move h?; return v; }
+            Result::Err { error: e } => { return 0; }
+        }
+    }
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let seed: u32 = 9;
+    let buf = qcore_buffer_new(seed)?;
+    let n: u32 = 1;
+    thread scope s {
+        match spawn s outer(copy n) {
+            Result::Ok { value: child } => {
+                let v = join move child?;
+                drop buf;
+                return 0;
+            }
+            Result::Err { error: refused } => {
+                drop buf;
+                return 1;
+            }
+        }
+    }
+}",
+    )
+    .unwrap();
+    assert!(matches!(
+        liveness(&nested_worker),
         GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
     // No Buffer at all.
@@ -880,12 +949,35 @@ mod native {
         run_over(REUSED_SLOT, c_source, extra, sanitize)
     }
 
+    fn run_typed(c_source: &str, extra: &str, sanitize: bool) -> Output {
+        run_over_instrumented(
+            REUSED_SLOT,
+            &diagnostic_sink::instrument_typed(c_source, true),
+            extra,
+            sanitize,
+        )
+    }
+
     /// The ordinary allocator, one cell per generation.
     fn run_apart(c_source: &str) -> Output {
         run_over("", c_source, "", true)
     }
 
     fn run_over(allocator: &str, c_source: &str, extra: &str, sanitize: bool) -> Output {
+        run_over_instrumented(
+            allocator,
+            &diagnostic_sink::instrument(c_source),
+            extra,
+            sanitize,
+        )
+    }
+
+    fn run_over_instrumented(
+        allocator: &str,
+        instrumented_c: &str,
+        extra: &str,
+        sanitize: bool,
+    ) -> Output {
         let directory = std::env::temp_dir().join(format!(
             "qcore-generation-liveness-{}-{}",
             std::process::id(),
@@ -895,7 +987,7 @@ mod native {
         let c = directory.join("module.c");
         let header = directory.join("harness.h");
         let executable = directory.join("module");
-        fs::write(&c, diagnostic_sink::instrument(c_source)).unwrap();
+        fs::write(&c, instrumented_c).unwrap();
         fs::write(&header, format!("{allocator}\n{extra}")).unwrap();
         let mut compiler =
             Command::new(std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into()));
@@ -1944,4 +2036,207 @@ static void *refuse_one(size_t size) {{
             );
         }
     }
+
+    #[test]
+    fn typed_scalar_payloads_native_run_is_a_checked_path_over_reused_address() {
+        use qcore_core::generation_liveness::facts_of_rendered_trace;
+
+        let module = compile(TYPED_SCALAR_PAYLOADS).unwrap();
+        let output = run_typed(module.c_source.as_ref().unwrap(), "", true);
+        assert!(output.status.success(), "{output:?}");
+
+        let stdout = String::from_utf8(output.stdout.clone()).unwrap();
+        let facts = facts_of_rendered_trace(&stdout).unwrap();
+        let certificate = check_facts(&facts).unwrap();
+        let path = evidence(&module).path_of(&facts).expect("a checked path");
+        assert_eq!(path.certificate, certificate);
+    }
+}
+
+/* ------------------------------------------- slice 4: typed scalar payloads */
+
+const TYPED_SCALAR_PAYLOADS: &str = r#"#import std.concurrency;
+concurrency checked;
+
+fn reader_u64(b: borrow<Buffer<u64>>) -> u64 {
+    let v = qcore_buffer_read(b);
+    return v;
+}
+
+fn writer_bool(b: own<Buffer<bool>> use one) -> own<Buffer<bool>> {
+    let next: bool = false;
+    let u = qcore_buffer_write(b, next);
+    let v = qcore_buffer_read(b);
+    return move b;
+}
+
+fn maker_u8(seed: u8) -> own<Buffer<u8>> effects { alloc, throws<AllocError> } {
+    let cell = qcore_buffer_new(seed)?;
+    let next: u8 = 99;
+    let u = qcore_buffer_write(cell, next);
+    return move cell;
+}
+
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let seed64: u64 = 42;
+    let b64 = qcore_buffer_new(seed64)?;
+    let next64: u64 = 100;
+    let w64 = qcore_buffer_write(b64, next64);
+    thread scope s {
+        match spawn s reader_u64(read b64 share 512) {
+            Result::Ok { value: h1 } => {
+                let r1 = join move h1?;
+                drop b64;
+                let seedb: bool = true;
+                let bb = qcore_buffer_new(seedb)?;
+                match spawn s writer_bool(move bb) {
+                    Result::Ok { value: h2 } => {
+                        let bb_back = join move h2?;
+                        let vb = qcore_buffer_read(bb_back);
+                        drop bb_back;
+                        let seed8: u8 = 7;
+                        let h3 = spawn s maker_u8(copy seed8)?;
+                        let b8 = join move h3?;
+                        let v8 = qcore_buffer_read(b8);
+                        drop b8;
+                        return 0;
+                    }
+                    Result::Err { error: e2 } => {
+                        drop bb;
+                        return 2;
+                    }
+                }
+            }
+            Result::Err { error: e1 } => {
+                drop b64;
+                return 1;
+            }
+        }
+    }
+}
+"#;
+
+#[test]
+fn typed_scalar_payloads_are_checked_on_every_path() {
+    let module = compile(TYPED_SCALAR_PAYLOADS).unwrap();
+    let ev = evidence(&module);
+    assert!(!ev.paths().is_empty());
+    for checked in ev.paths() {
+        assert_eq!(
+            check_facts(&checked.path.facts).unwrap(),
+            checked.certificate
+        );
+    }
+
+    // Also verify u16, u32, i64, and f64 payloads are admitted.
+    for (ty, literal) in [("u16", "1"), ("u32", "2"), ("i64", "3"), ("f64", "1.5")] {
+        let source = format!(
+            "#import std.concurrency; concurrency checked;
+fn read_val(b: borrow<Buffer<{ty}>>) -> {ty} {{ let v = qcore_buffer_read(b); return v; }}
+fn main() -> i32 effects {{ alloc, throws<AllocError>, spawn, join, may_block }} {{
+    let seed: {ty} = {literal};
+    let buf = qcore_buffer_new(seed)?;
+    thread scope s {{
+        match spawn s read_val(read buf share 512) {{
+            Result::Ok {{ value: h }} => {{ let r = join move h?; drop buf; return 0; }}
+            Result::Err {{ error: e }} => {{ drop buf; return 1; }}
+        }}
+    }}
+}}"
+        );
+        let compiled = compile(&source).unwrap();
+        let ev_ty = evidence(&compiled);
+        assert!(!ev_ty.paths().is_empty(), "expected paths for {ty}");
+        for checked in ev_ty.paths() {
+            assert_eq!(
+                check_facts(&checked.path.facts).unwrap(),
+                checked.certificate
+            );
+        }
+    }
+}
+
+#[test]
+fn typed_scalar_payload_negative_controls_are_refused_by_both_checkers() {
+    // 1. Typed u64 read after destroy -> DeadResource.
+    let u64_uaf = "#import std.concurrency; concurrency checked;
+fn main() -> i32 effects { alloc, throws<AllocError> } {
+    let seed: u64 = 7;
+    let b = qcore_buffer_new(seed)?;
+    drop b;
+    let stale = qcore_buffer_read(b);
+    return 0;
+}";
+    assert!(
+        compile(u64_uaf)
+            .unwrap_err()
+            .iter()
+            .any(|(c, _)| c == "Q600")
+    );
+    let ref_uaf = refused(u64_uaf);
+    assert!(matches!(
+        diagnostics(&ref_uaf),
+        [Diagnostic::DeadResource { resource: 1, .. }]
+    ));
+
+    // 2. Typed u8 destroy without quiescence while lent -> NonquiescentDestruction.
+    let u8_nonquiescent = "#import std.concurrency; concurrency checked;
+fn reader(r: borrow<Buffer<u8>>) -> u8 {
+    let v = qcore_buffer_read(r);
+    return v;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let seed: u8 = 5;
+    let b = qcore_buffer_new(seed)?;
+    thread scope s {
+        match spawn s reader(read b share 512) {
+            Result::Ok { value: h } => {
+                drop b;
+                let v = join move h?;
+                return 0;
+            }
+            Result::Err { error: e } => {
+                drop b;
+                return 1;
+            }
+        }
+    }
+}";
+    assert!(
+        compile(u8_nonquiescent)
+            .unwrap_err()
+            .iter()
+            .any(|(c, _)| c == "Q600")
+    );
+    let ref_nq = refused(u8_nonquiescent);
+    assert!(matches!(
+        diagnostics(&ref_nq),
+        [Diagnostic::NonquiescentDestruction { resource: 1, .. }]
+    ));
+
+    // 3. Typed bool worker creates a Buffer and never drops or returns it -> UndestroyedGeneration.
+    let bool_leak = "#import std.concurrency; concurrency checked;
+fn leaker(seed: bool) -> bool effects { alloc, throws<AllocError> } {
+    let cell = qcore_buffer_new(seed)?;
+    return seed;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let seed: bool = true;
+    thread scope s {
+        let h = spawn s leaker(copy seed)?;
+        let r = join move h?;
+        return 0;
+    }
+}";
+    assert!(
+        compile(bool_leak)
+            .unwrap_err()
+            .iter()
+            .any(|(c, _)| c == "Q600")
+    );
+    let ref_leak = refused(bool_leak);
+    assert!(matches!(
+        ref_leak.refusal,
+        LivenessRefusal::UndestroyedGeneration(_)
+    ));
 }

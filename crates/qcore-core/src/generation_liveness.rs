@@ -709,16 +709,18 @@ struct WorkerPath {
     allocations: Vec<bool>,
     made: u64,
     buffers: BTreeMap<SlotId, WorkerBuffer>,
-    /// The slots known to hold an `i32`, which is what makes an allocated
-    /// Buffer an `i32` one.
-    integers: BTreeSet<SlotId>,
+    /// The slots known to hold a non-unit scalar payload (`i32` or a
+    /// fixed-width scalar type), which is what makes an allocated Buffer a
+    /// typed scalar Buffer.
+    payload_scalars: BTreeSet<SlotId>,
     uses: Vec<(WorkerUse, WorkerBuffer)>,
 }
 
-/// Every path of a worker inside the shape: scalar parameters, `i32` read loans
-/// and owned `i32` Buffers; blocks without a cycle that allocate `i32` Buffers,
-/// read, write and drop them and the parameters, and return a scalar or an
-/// owned one, or raise an error that carries nothing. The first path is the one
+/// Every path of a worker inside the shape: scalar parameters, typed scalar
+/// read loans and owned typed scalar Buffers (`i32` and any §G02t scalar
+/// payload); blocks without a cycle that allocate typed scalar Buffers, read,
+/// write and drop them and the parameters, and return a scalar or an owned
+/// Buffer, or raise an error that carries nothing. The first path is the one
 /// on which every allocation succeeds.
 fn worker_paths(
     id: FunctionId,
@@ -731,8 +733,9 @@ fn worker_paths(
             ScalarType::Unit | ScalarType::I32 | ScalarType::Fixed(_)
         )
     };
-    let owned = |ty: &ScalarType| *ty == ScalarType::OWNED_BUFFER;
-    let held = |ty: &ScalarType| owned(ty) || *ty == ScalarType::READ_LOAN;
+    let payload_scalar = |ty: &ScalarType| matches!(ty, ScalarType::I32 | ScalarType::Fixed(_));
+    let owned = |ty: &ScalarType| matches!(ty, ScalarType::OwnedBuffer(_));
+    let held = |ty: &ScalarType| matches!(ty, ScalarType::OwnedBuffer(_) | ScalarType::ReadLoan(_));
     if !(scalar(&function.result) || owned(&function.result))
         || !function
             .parameters
@@ -753,8 +756,8 @@ fn worker_paths(
             .filter(|(_, (_, ty))| held(ty))
             .map(|(position, (slot, _))| (*slot, WorkerBuffer::Given(position)))
             .collect(),
-        integers: parameters
-            .filter(|(_, (_, ty))| *ty == ScalarType::I32)
+        payload_scalars: parameters
+            .filter(|(_, (_, ty))| payload_scalar(ty))
             .map(|(_, (slot, _))| *slot)
             .collect(),
         uses: Vec::new(),
@@ -781,7 +784,7 @@ fn worker_paths(
                 value_slot,
                 success,
                 allocation_error,
-            } if path.is_integer(initial) => {
+            } if path.is_payload_scalar(initial) => {
                 let mut failed = path.clone();
                 failed.block = *allocation_error;
                 failed.allocations.push(false);
@@ -816,10 +819,10 @@ fn worker_paths(
 }
 
 impl WorkerPath {
-    fn is_integer(&self, value: &ScalarOperand) -> bool {
+    fn is_payload_scalar(&self, value: &ScalarOperand) -> bool {
         match value {
-            ScalarOperand::I32(_) => true,
-            ScalarOperand::Slot(slot) => self.integers.contains(slot),
+            ScalarOperand::I32(_) | ScalarOperand::Fixed { .. } => true,
+            ScalarOperand::Slot(slot) => self.payload_scalars.contains(slot),
             _ => false,
         }
     }
@@ -829,7 +832,7 @@ impl WorkerPath {
         let buffers = |slot: SlotId| self.buffers.get(&slot).copied();
         self.uses.push(match instruction {
             TaskInstructionKind::ReadBuffer { buffer, value_slot } => {
-                self.integers.insert(*value_slot);
+                self.payload_scalars.insert(*value_slot);
                 (WorkerUse::Read, buffers(*buffer)?)
             }
             TaskInstructionKind::WriteBuffer { buffer, value }
@@ -839,8 +842,8 @@ impl WorkerPath {
             }
             TaskInstructionKind::DropBuffer { buffer } => (WorkerUse::Drop, buffers(*buffer)?),
             TaskInstructionKind::BindScalar { slot, value } if copies_scalar(value, &buffers) => {
-                if self.is_integer(value) {
-                    self.integers.insert(*slot);
+                if self.is_payload_scalar(value) {
+                    self.payload_scalars.insert(*slot);
                 }
                 return Some(());
             }
@@ -862,6 +865,17 @@ fn buffer_identity(task: TaskId, ordinal: u64) -> Option<ResourceId> {
 fn copies_scalar<T>(value: &ScalarOperand, buffer: &impl Fn(SlotId) -> Option<T>) -> bool {
     match value {
         ScalarOperand::Unit | ScalarOperand::I32(_) | ScalarOperand::Fixed { .. } => true,
+        ScalarOperand::Slot(slot) => buffer(*slot).is_none(),
+        _ => false,
+    }
+}
+
+/// A non-unit scalar operand that does not name a Buffer binding: a valid
+/// Buffer payload initializer (`i32`, any fixed-width scalar literal, or a
+/// non-buffer scalar slot).
+fn copies_payload_scalar<T>(value: &ScalarOperand, buffer: &impl Fn(SlotId) -> Option<T>) -> bool {
+    match value {
+        ScalarOperand::I32(_) | ScalarOperand::Fixed { .. } => true,
         ScalarOperand::Slot(slot) => buffer(*slot).is_none(),
         _ => false,
     }
@@ -951,11 +965,18 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
             }
             TaskTerminatorKind::Raise { payload: None, .. } => finished.push(walk.path),
             TaskTerminatorKind::TryAllocateBuffer {
-                initial: ScalarOperand::I32(_),
+                initial,
                 value_slot,
                 success,
                 allocation_error,
-            } => {
+            } if copies_payload_scalar(initial, &buffers)
+                && match initial {
+                    ScalarOperand::Slot(slot) => {
+                        !walk.handles.contains_key(slot) && !walk.outcomes.contains_key(slot)
+                    }
+                    _ => true,
+                } =>
+            {
                 let mut failed = walk.clone();
                 failed.block = *allocation_error;
                 failed.path.choices.push(PathChoice::Allocation(false));
@@ -1307,6 +1328,286 @@ pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, Sha
                 return Err(ShapeBoundary::ObservedEvent(index));
             }
         });
+    }
+    Ok(facts)
+}
+
+fn is_typed_scalar_label(label: &str) -> bool {
+    matches!(
+        label,
+        "BOOL"
+            | "I8"
+            | "I16"
+            | "I64"
+            | "ISIZE"
+            | "U8"
+            | "U16"
+            | "U32"
+            | "U64"
+            | "USIZE"
+            | "F32"
+            | "F64"
+    )
+}
+
+fn is_valid_typed_scalar_value(label: &str, value: &str) -> bool {
+    match label {
+        "BOOL" => matches!(value, "true" | "false"),
+        "U8" | "U16" | "U32" | "U64" | "USIZE" => value.parse::<u64>().is_ok(),
+        "I8" | "I16" | "I64" | "ISIZE" => value.parse::<i64>().is_ok(),
+        "F32" | "F64" => value == "nan" || value.parse::<u64>().is_ok(),
+        _ => false,
+    }
+}
+
+/// Read a rendered native trace (including typed scalar Buffer payload lines
+/// `QCORE_BUFFER_{ALLOC,READ,WRITE} <task> <gen> <TYPE> <value>`) into the
+/// liveness fact alphabet. Any line outside the shape (leases, byte accesses,
+/// join failures, error-carrying Buffers, records, or malformed lines) refuses
+/// the whole trace at its non-empty line index.
+pub fn facts_of_rendered_trace(text: &str) -> Result<Vec<LivenessFact>, ShapeBoundary> {
+    enum LineEvent {
+        Create {
+            task: TaskId,
+            buffer: ResourceId,
+        },
+        Read {
+            task: TaskId,
+            buffer: ResourceId,
+        },
+        Write {
+            task: TaskId,
+            buffer: ResourceId,
+        },
+        Drop {
+            task: TaskId,
+            buffer: ResourceId,
+        },
+        Loan {
+            borrower: TaskId,
+            buffer: ResourceId,
+        },
+        Return {
+            borrower: TaskId,
+            buffer: ResourceId,
+        },
+        Spawn {
+            child: TaskId,
+        },
+        Join {
+            child: TaskId,
+        },
+        MoveBack {
+            child: TaskId,
+            buffer: ResourceId,
+        },
+        Skip,
+    }
+
+    let parse_u64 = |word: Option<&str>| word.and_then(|s| s.parse::<u64>().ok());
+    let parse_i32 = |word: Option<&str>| word.and_then(|s| s.parse::<i32>().ok());
+    let parse_payload_tail = |mut rest: std::str::Split<'_, char>| -> bool {
+        match (rest.next(), rest.next(), rest.next()) {
+            (Some(v), None, None) => parse_i32(Some(v)).is_some(),
+            (Some(label), Some(v), None) => {
+                is_typed_scalar_label(label) && is_valid_typed_scalar_value(label, v)
+            }
+            _ => false,
+        }
+    };
+
+    let mut parsed = Vec::new();
+    let mut non_empty_index = 0usize;
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if line.is_empty() {
+            continue;
+        }
+        let index = non_empty_index;
+        non_empty_index += 1;
+        let mut words = line.split(' ');
+        let tag = words.next().unwrap_or_default();
+        let event = match tag {
+            "QCORE_BUFFER_ALLOC" => match (parse_u64(words.next()), parse_u64(words.next())) {
+                (Some(task), Some(buffer)) if parse_payload_tail(words) => {
+                    LineEvent::Create { task, buffer }
+                }
+                _ => return Err(ShapeBoundary::ObservedEvent(index)),
+            },
+            "QCORE_BUFFER_ALLOC_FAILED" => match (parse_u64(words.next()), words.next()) {
+                (Some(_), None) => LineEvent::Skip,
+                _ => return Err(ShapeBoundary::ObservedEvent(index)),
+            },
+            "QCORE_BUFFER_READ" => match (parse_u64(words.next()), parse_u64(words.next())) {
+                (Some(task), Some(buffer)) if parse_payload_tail(words) => {
+                    LineEvent::Read { task, buffer }
+                }
+                _ => return Err(ShapeBoundary::ObservedEvent(index)),
+            },
+            "QCORE_BUFFER_WRITE" => match (parse_u64(words.next()), parse_u64(words.next())) {
+                (Some(task), Some(buffer)) if parse_payload_tail(words) => {
+                    LineEvent::Write { task, buffer }
+                }
+                _ => return Err(ShapeBoundary::ObservedEvent(index)),
+            },
+            "QCORE_BUFFER_DROP" => {
+                match (
+                    parse_u64(words.next()),
+                    parse_u64(words.next()),
+                    words.next(),
+                ) {
+                    (Some(task), Some(buffer), None) => LineEvent::Drop { task, buffer },
+                    _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                }
+            }
+            "QCORE_BUFFER_LOAN" => {
+                match (
+                    parse_u64(words.next()),
+                    parse_u64(words.next()),
+                    words.next(),
+                ) {
+                    (Some(borrower), Some(buffer), None) => LineEvent::Loan { borrower, buffer },
+                    _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                }
+            }
+            "QCORE_BUFFER_RETURN" => {
+                match (
+                    parse_u64(words.next()),
+                    parse_u64(words.next()),
+                    words.next(),
+                ) {
+                    (Some(borrower), Some(buffer), None) => LineEvent::Return { borrower, buffer },
+                    _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                }
+            }
+            "QCORE_TASK_SPAWN" => {
+                match (
+                    parse_u64(words.next()),
+                    parse_u64(words.next()),
+                    words.next(),
+                ) {
+                    (Some(child), Some(_), None) => LineEvent::Spawn { child },
+                    _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                }
+            }
+            "QCORE_TASK_CREATE_FAILED" => match (parse_u64(words.next()), words.next()) {
+                (Some(_), None) => LineEvent::Skip,
+                _ => return Err(ShapeBoundary::ObservedEvent(index)),
+            },
+            "QCORE_TASK_JOIN" => match (parse_u64(words.next()), words.next()) {
+                (Some(child), None) => LineEvent::Join { child },
+                _ => return Err(ShapeBoundary::ObservedEvent(index)),
+            },
+            "QCORE_TASK_RESULT" => {
+                let Some(task) = parse_u64(words.next()) else {
+                    return Err(ShapeBoundary::ObservedEvent(index));
+                };
+                match words.next() {
+                    Some("UNIT") if words.next().is_none() => LineEvent::Skip,
+                    Some("I32") if parse_i32(words.next()).is_some() && words.next().is_none() => {
+                        LineEvent::Skip
+                    }
+                    Some("ERROR")
+                        if words.next().is_some_and(|t| !t.is_empty())
+                            && words.next().is_none() =>
+                    {
+                        LineEvent::Skip
+                    }
+                    Some("BUFFER") if task != ROOT_TASK => {
+                        match (parse_u64(words.next()), words.next()) {
+                            (Some(buffer), None) => LineEvent::MoveBack {
+                                child: task,
+                                buffer,
+                            },
+                            _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                        }
+                    }
+                    Some(label)
+                        if is_typed_scalar_label(label)
+                            && words
+                                .next()
+                                .is_some_and(|v| is_valid_typed_scalar_value(label, v))
+                            && words.next().is_none() =>
+                    {
+                        LineEvent::Skip
+                    }
+                    _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                }
+            }
+            _ => return Err(ShapeBoundary::ObservedEvent(index)),
+        };
+        parsed.push(event);
+    }
+
+    let moved_into_child = |child: TaskId| -> BTreeSet<ResourceId> {
+        let mut moved = BTreeSet::new();
+        let mut otherwise = BTreeSet::new();
+        for event in &parsed {
+            match *event {
+                LineEvent::Drop { task, buffer }
+                | LineEvent::MoveBack {
+                    child: task,
+                    buffer,
+                } if task == child => {
+                    moved.insert(buffer);
+                }
+                LineEvent::Loan {
+                    borrower: task,
+                    buffer,
+                }
+                | LineEvent::Create { task, buffer }
+                    if task == child =>
+                {
+                    otherwise.insert(buffer);
+                }
+                _ => {}
+            }
+        }
+        moved.difference(&otherwise).copied().collect()
+    };
+
+    let mut facts = Vec::new();
+    for event in &parsed {
+        match *event {
+            LineEvent::Create { task, buffer } => facts.push(LivenessFact::Create {
+                task,
+                generation: buffer,
+            }),
+            LineEvent::Read { task, buffer } => facts.push(LivenessFact::Access {
+                task,
+                generation: buffer,
+            }),
+            LineEvent::Write { task, buffer } => facts.push(LivenessFact::Write {
+                task,
+                generation: buffer,
+            }),
+            LineEvent::Drop { task, buffer } => facts.push(LivenessFact::Destroy {
+                task,
+                generation: buffer,
+            }),
+            LineEvent::Loan { borrower, buffer } => facts.push(LivenessFact::Lend {
+                borrower,
+                generation: buffer,
+            }),
+            LineEvent::Return { borrower, buffer } => facts.push(LivenessFact::Return {
+                borrower,
+                generation: buffer,
+            }),
+            LineEvent::Spawn { child } => {
+                facts.push(LivenessFact::Spawn { child });
+                facts.extend(
+                    moved_into_child(child)
+                        .into_iter()
+                        .map(|generation| LivenessFact::Move { child, generation }),
+                );
+            }
+            LineEvent::Join { child } => facts.push(LivenessFact::Join { child }),
+            LineEvent::MoveBack { child, buffer } => facts.push(LivenessFact::MoveBack {
+                child,
+                generation: buffer,
+            }),
+            LineEvent::Skip => {}
+        }
     }
     Ok(facts)
 }

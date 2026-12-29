@@ -67,6 +67,22 @@ import QCore.Vectors.GenerationLivenessVectors
 #print axioms QCore.GenerationLiveness.creator_use_of_a_workers_generation_waits_for_the_return
 #print axioms QCore.GenerationLiveness.admitted_worker_generations_are_destroyed
 
+-- Typed scalar payloads (the same card's fourth slice): positive byte extent,
+-- surface-type admission/refusal boundaries, payload-type invariance, and
+-- lifetime soundness across all scalar payload types.
+#print axioms QCore.GenerationLiveness.PayloadType.extent_pos
+#print axioms QCore.GenerationLiveness.ownedBuffer_admitted_for_all_payloads
+#print axioms QCore.GenerationLiveness.readLoan_admitted_only_as_param
+#print axioms QCore.GenerationLiveness.writeLease_refused_for_all_payloads
+#print axioms QCore.GenerationLiveness.non_scalar_surface_shapes_refused
+#print axioms QCore.GenerationLiveness.TypedFact.erase_retype
+#print axioms QCore.GenerationLiveness.typed_retype_preserves_verdict
+#print axioms QCore.GenerationLiveness.typed_use_after_destroy_is_never_admitted
+#print axioms QCore.GenerationLiveness.typed_destroy_waits_for_every_borrower
+#print axioms QCore.GenerationLiveness.typed_creator_use_of_a_workers_generation_waits_for_the_return
+#print axioms QCore.GenerationLiveness.typed_admitted_generations_are_destroyed
+#print axioms QCore.GenerationLiveness.typed_admitted_worker_generations_are_destroyed
+
 -- The single-source decision vectors shared with Rust.
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_hold
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_count

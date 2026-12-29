@@ -1602,4 +1602,184 @@ def Symbol.fact : Symbol → Fact
 def decideSymbols (symbols : List Symbol) : Verdict :=
   decideFacts (symbols.map Symbol.fact)
 
+/-! ## Typed scalar payloads (card CONF-LIFETIME-SOURCE-SHAPES, slice 4) -/
+
+/-- Every scalar payload type admitted in `own<Buffer<T>>` and
+`borrow<Buffer<T>>`: `i32` plus the §G02t fixed-width scalar types (`bool`,
+signed/unsigned fixed-width integers, pointer-width integers, and IEEE 754
+`f32`/`f64`). Each is an immutable copy scalar that carries no custody and no
+generation identity. -/
+inductive PayloadType where
+  | bool
+  | i8 | i16 | i32 | i64 | isize
+  | u8 | u16 | u32 | u64 | usize
+  | f32 | f64
+  deriving DecidableEq, Repr
+
+/-- The byte extent of one payload value for a target with pointer width
+`ptrBytes` (4 on 32-bit targets, 8 on 64-bit targets). -/
+def PayloadType.extent (ptrBytes : Nat) : PayloadType → Nat
+  | .bool | .i8 | .u8 => 1
+  | .i16 | .u16 => 2
+  | .i32 | .u32 | .f32 => 4
+  | .i64 | .u64 | .f64 => 8
+  | .isize | .usize => ptrBytes
+
+/-- Every admitted scalar payload type has a strictly positive byte extent on
+any target with a positive pointer width (in particular 4-byte and 8-byte
+targets). -/
+theorem PayloadType.extent_pos (ty : PayloadType) {ptrBytes : Nat} (h : 0 < ptrBytes) :
+    0 < ty.extent ptrBytes := by
+  cases ty <;> simp [PayloadType.extent, h]
+
+/-- Surface types of `qcore_core::task_execution::ScalarType`, mirrored for the
+generation-liveness shape filter (`worker_paths`). -/
+inductive SurfaceType where
+  | unit
+  | scalar (ty : PayloadType)
+  | ownedBuffer (ty : PayloadType)
+  | readLoan (ty : PayloadType)
+  | writeLease (ty : PayloadType)
+  | record
+  | stackLocal
+  | stackBorrow
+  | rawPointer
+  deriving DecidableEq, Repr
+
+/-- Whether `worker_paths` admits `ty` as a worker parameter type. -/
+def SurfaceType.admittedParam : SurfaceType → Bool
+  | .unit | .scalar _ | .ownedBuffer _ | .readLoan _ => true
+  | .writeLease _ | .record | .stackLocal | .stackBorrow | .rawPointer => false
+
+/-- Whether `worker_paths` admits `ty` as a worker result type. -/
+def SurfaceType.admittedResult : SurfaceType → Bool
+  | .unit | .scalar _ | .ownedBuffer _ => true
+  | .readLoan _ | .writeLease _ | .record | .stackLocal | .stackBorrow | .rawPointer => false
+
+theorem ownedBuffer_admitted_for_all_payloads (ty : PayloadType) :
+    (SurfaceType.ownedBuffer ty).admittedParam = true ∧
+      (SurfaceType.ownedBuffer ty).admittedResult = true :=
+  ⟨rfl, rfl⟩
+
+theorem readLoan_admitted_only_as_param (ty : PayloadType) :
+    (SurfaceType.readLoan ty).admittedParam = true ∧
+      (SurfaceType.readLoan ty).admittedResult = false :=
+  ⟨rfl, rfl⟩
+
+theorem writeLease_refused_for_all_payloads (ty : PayloadType) :
+    (SurfaceType.writeLease ty).admittedParam = false ∧
+      (SurfaceType.writeLease ty).admittedResult = false :=
+  ⟨rfl, rfl⟩
+
+theorem non_scalar_surface_shapes_refused :
+    SurfaceType.record.admittedParam = false ∧
+      SurfaceType.record.admittedResult = false ∧
+      SurfaceType.stackLocal.admittedParam = false ∧
+      SurfaceType.stackLocal.admittedResult = false ∧
+      SurfaceType.stackBorrow.admittedParam = false ∧
+      SurfaceType.stackBorrow.admittedResult = false ∧
+      SurfaceType.rawPointer.admittedParam = false ∧
+      SurfaceType.rawPointer.admittedResult = false :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- A generation-liveness fact whose creations carry their `PayloadType`.
+Because scalar payloads carry no custody and every whole-Buffer access covers
+the full positive extent `[0, extent)`, payload erasure is sound and exact. -/
+inductive TypedFact where
+  | create (ty : PayloadType) (generation : Nat)
+  | workerCreate (ty : PayloadType) (task generation : Nat)
+  | plain (fact : Fact)
+  deriving DecidableEq, Repr
+
+/-- Erase the scalar payload type of a typed fact, yielding the underlying
+lifetime/authority/custody fact. -/
+def TypedFact.erase : TypedFact → Fact
+  | .create _ g => .create g
+  | .workerCreate _ t g => .workerCreate t g
+  | .plain f => f
+
+/-- Retype every creation in a typed fact by `f`. -/
+def TypedFact.retype (f : PayloadType → PayloadType) : TypedFact → TypedFact
+  | .create ty g => .create (f ty) g
+  | .workerCreate ty t g => .workerCreate (f ty) t g
+  | .plain fact => .plain fact
+
+theorem TypedFact.erase_retype (f : PayloadType → PayloadType) (tf : TypedFact) :
+    (tf.retype f).erase = tf.erase := by
+  cases tf <;> rfl
+
+/-- Decide a typed-payload fact list by erasing its scalar payload types and
+running `decideFacts`. -/
+def decideTypedFacts (facts : List TypedFact) : Verdict :=
+  decideFacts (facts.map TypedFact.erase)
+
+/-- **Payload-type invariance.** Changing the scalar payload type of any
+creation in a typed fact list leaves its liveness verdict unchanged. -/
+theorem typed_retype_preserves_verdict (f : PayloadType → PayloadType) (facts : List TypedFact) :
+    decideTypedFacts (facts.map (TypedFact.retype f)) = decideTypedFacts facts := by
+  unfold decideTypedFacts
+  rw [List.map_map]
+  have h : (TypedFact.erase ∘ TypedFact.retype f) = TypedFact.erase := by
+    funext tf
+    exact TypedFact.erase_retype f tf
+  rw [h]
+
+/-- **Typed access after destroy.** No admitted typed run uses a generation
+after destroying it, regardless of payload type. -/
+theorem typed_use_after_destroy_is_never_admitted (before between after : List TypedFact)
+    (t g : Nat) {use : TypedFact} (used : use.erase.uses = some g) :
+    decideTypedFacts (before ++ .plain (.destroy t g) :: (between ++ use :: after)) ≠ .admitted := by
+  unfold decideTypedFacts
+  simp only [List.map_append, List.map_cons, TypedFact.erase]
+  exact use_after_destroy_is_never_admitted (before.map TypedFact.erase)
+    (between.map TypedFact.erase) (after.map TypedFact.erase) t g used
+
+/-- **Typed destroy waits for every borrower.** An admitted typed run destroys
+a generation only after every borrower it was lent to has been joined. -/
+theorem typed_destroy_waits_for_every_borrower (before after : List TypedFact) (g b : Nat)
+    (borrower : b ≠ 0)
+    (lent : TypedFact.plain (.lend b g) ∈ before ++ .plain (.destroy 0 g) :: after)
+    (ok : decideTypedFacts (before ++ .plain (.destroy 0 g) :: after) = .admitted) :
+    Fact.join b ∈ before.map TypedFact.erase := by
+  unfold decideTypedFacts at ok
+  simp only [List.map_append, List.map_cons, TypedFact.erase] at ok
+  have lent' :
+      Fact.lend b g ∈ before.map TypedFact.erase ++ .destroy 0 g :: after.map TypedFact.erase := by
+    have h := List.mem_map_of_mem (f := TypedFact.erase) lent
+    simpa [List.map_append, List.map_cons, TypedFact.erase] using h
+  exact destroy_waits_for_every_borrower (before.map TypedFact.erase)
+    (after.map TypedFact.erase) g b borrower lent' ok
+
+/-- **Typed creator use of a worker's generation waits for the return.** -/
+theorem typed_creator_use_of_a_workers_generation_waits_for_the_return
+    (before between after : List TypedFact) (ty : PayloadType) (c g : Nat) {use : TypedFact}
+    (creator : use.erase.creatorUses g)
+    (ok : decideTypedFacts (before ++ .workerCreate ty c g :: (between ++ use :: after)) = .admitted) :
+    Fact.moveBack c g ∈ between.map TypedFact.erase ∧ Fact.join c ∈ between.map TypedFact.erase := by
+  unfold decideTypedFacts at ok
+  simp only [List.map_append, List.map_cons, TypedFact.erase] at ok
+  exact creator_use_of_a_workers_generation_waits_for_the_return (before.map TypedFact.erase)
+    (between.map TypedFact.erase) (after.map TypedFact.erase) c g creator ok
+
+/-- **Every typed generation an admitted run creates is destroyed.** -/
+theorem typed_admitted_generations_are_destroyed {facts : List TypedFact} {ty : PayloadType} {g : Nat}
+    (ok : decideTypedFacts facts = .admitted) (made : TypedFact.create ty g ∈ facts) :
+    ∃ m, run { life := initial (facts.map TypedFact.erase) } (facts.map TypedFact.erase) = some m ∧
+      g ∈ m.life.destroyedResources := by
+  have made' : Fact.create g ∈ facts.map TypedFact.erase := by
+    have h := List.mem_map_of_mem (f := TypedFact.erase) made
+    simpa [TypedFact.erase] using h
+  exact admitted_generations_are_destroyed ok made'
+
+/-- **Every worker-created typed generation in an admitted run is destroyed.** -/
+theorem typed_admitted_worker_generations_are_destroyed {facts : List TypedFact}
+    {ty : PayloadType} {c g : Nat}
+    (ok : decideTypedFacts facts = .admitted) (made : TypedFact.workerCreate ty c g ∈ facts) :
+    ∃ m, run { life := initial (facts.map TypedFact.erase) } (facts.map TypedFact.erase) = some m ∧
+      g ∈ m.life.destroyedResources := by
+  have made' : Fact.workerCreate c g ∈ facts.map TypedFact.erase := by
+    have h := List.mem_map_of_mem (f := TypedFact.erase) made
+    simpa [TypedFact.erase] using h
+  exact admitted_worker_generations_are_destroyed ok made'
+
 end QCore.GenerationLiveness

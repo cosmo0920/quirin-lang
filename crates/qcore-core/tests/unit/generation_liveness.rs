@@ -554,3 +554,73 @@ fn a_task_counts_its_own_buffers() {
     assert_eq!(buffer_identity(2, 1), Some((2 << 32) + 1));
     assert_eq!(buffer_identity(1 << 32, 1), None);
 }
+
+#[test]
+fn rendered_trace_admits_typed_scalar_payloads_and_checks_out() {
+    let trace = "\
+QCORE_BUFFER_ALLOC 0 1 U64 18446744073709551615
+QCORE_BUFFER_WRITE 0 1 U64 42
+QCORE_TASK_SPAWN 1 1
+QCORE_BUFFER_LOAN 1 1
+QCORE_BUFFER_READ 1 1 U64 42
+QCORE_TASK_RESULT 1 U64 42
+QCORE_TASK_JOIN 1
+QCORE_BUFFER_RETURN 1 1
+QCORE_BUFFER_DROP 0 1
+QCORE_BUFFER_ALLOC 0 2 BOOL true
+QCORE_TASK_SPAWN 2 2
+QCORE_BUFFER_WRITE 2 2 BOOL false
+QCORE_BUFFER_READ 2 2 BOOL false
+QCORE_TASK_RESULT 2 BUFFER 2
+QCORE_TASK_JOIN 2
+QCORE_BUFFER_DROP 0 2
+QCORE_TASK_SPAWN 3 3
+QCORE_BUFFER_ALLOC 3 12884901889 F64 nan
+QCORE_BUFFER_READ 3 12884901889 F64 nan
+QCORE_BUFFER_DROP 3 12884901889
+QCORE_TASK_RESULT 3 UNIT
+QCORE_TASK_JOIN 3
+QCORE_TASK_RESULT 0 I32 0
+";
+    let facts = facts_of_rendered_trace(trace).unwrap();
+    let certificate = check_facts(&facts).unwrap();
+    assert_eq!(certificate.completed_tasks, [1, 2, 3]);
+    assert!(facts.contains(&F::Create {
+        task: 0,
+        generation: 1
+    }));
+    assert!(facts.contains(&F::Move {
+        child: 2,
+        generation: 2
+    }));
+    assert!(facts.contains(&F::MoveBack {
+        child: 2,
+        generation: 2
+    }));
+    assert!(facts.contains(&F::Create {
+        task: 3,
+        generation: (3 << 32) + 1
+    }));
+}
+
+#[test]
+fn rendered_trace_fails_closed_on_unsupported_or_malformed_lines() {
+    let prefix = "QCORE_BUFFER_ALLOC 0 1 U8 7\n";
+    for bad in [
+        "QCORE_BUFFER_LEASE 1 1 0 1",
+        "QCORE_BUFFER_BYTE_WRITE 1 1 0 9",
+        "QCORE_TASK_JOIN_FAILED 1",
+        "QCORE_TASK_RESULT 0 BUFFER 1",
+        "QCORE_TASK_RESULT 1 ERROR_BUFFER E 1",
+        "QCORE_TASK_RESULT 1 RECORD 2",
+        "QCORE_BUFFER_ALLOC 0 2 U64 not_a_number",
+        "QCORE_BUFFER_READ 0 1 BOOL maybe",
+        "QCORE_BUFFER_WRITE 0 1 UNKNOWN 1",
+    ] {
+        assert_eq!(
+            facts_of_rendered_trace(&format!("{prefix}{bad}\n")),
+            Err(ShapeBoundary::ObservedEvent(1)),
+            "{bad}"
+        );
+    }
+}
