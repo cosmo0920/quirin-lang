@@ -608,3 +608,450 @@ int w_undeclared_acquire(struct w_task *t, int fail)
         row.refutations
     );
 }
+
+// ---- card REFUTATION-MODE-REFINEMENT ----
+
+mod mode_refinement_refutation {
+    use super::*;
+    use qcore_schemas::contract::{
+        DerivedExtent, ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
+    };
+
+    const REFINEMENT_CONTRACTS: &str = r#"module contract;
+
+extern fn r_malloc(size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn r_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn r_free_nn(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn r_use_owned(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(p, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn r_take_consumed(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(p, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn r_touch(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+
+extern fn r_sink(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn r_rel_nullable(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+"#;
+
+    const REFINEMENT_PRELUDE: &str = concat!(
+        host_abi::size_t_declaration!(),
+        r#"
+
+struct r_obj { int value; };
+void *r_malloc(size_t size);
+void r_free(void *p);
+void r_free_nn(void *p);
+void r_use_owned(struct r_obj *p);
+void r_take_consumed(struct r_obj *p);
+void r_touch(struct r_obj *p);
+void r_sink(struct r_obj *p);
+void r_rel_nullable(struct r_obj *p);
+"#
+    );
+
+    const REFINEMENT_BODIES: &str = r#"
+void r_touch(struct r_obj *p)
+{
+    r_use_owned(p);
+}
+
+void r_sink(struct r_obj *p)
+{
+    r_take_consumed(p);
+}
+
+void r_rel_nullable(struct r_obj *p)
+{
+    r_free_nn(p);
+}
+"#;
+
+    const REFINEMENT_CALLERS: &str = r#"
+void c_touch(void)
+{
+    struct r_obj *o;
+
+    o = r_malloc(sizeof(struct r_obj));
+    if (!o) {
+        return;
+    }
+    r_touch(o);
+    r_free(o);
+}
+
+void c_sink(void)
+{
+    struct r_obj *o;
+
+    o = r_malloc(sizeof(struct r_obj));
+    if (!o) {
+        return;
+    }
+    r_sink(o);
+}
+
+void c_rel_nullable(void)
+{
+    struct r_obj *o;
+
+    o = r_malloc(sizeof(struct r_obj));
+    if (!o) {
+        return;
+    }
+    r_rel_nullable(o);
+}
+"#;
+
+    fn refinement_contracts() -> ResourceContracts {
+        load_resource_contract_sources(&BTreeMap::from([(
+            "refinement_refuted.qcore".to_owned(),
+            REFINEMENT_CONTRACTS.to_owned(),
+        )]))
+        .expect("the refinement fixture contracts load")
+    }
+
+    fn analyse_refinement(
+        source: &str,
+        entry: &str,
+        contracts: &ResourceContracts,
+    ) -> LegacyProgramSummary {
+        analyze_legacy_c_translation_unit(
+            &format!("{REFINEMENT_PRELUDE}\n{source}"),
+            entry,
+            contracts,
+        )
+        .expect("the refinement fixture analyses")
+    }
+
+    fn refinement_defining_table() -> RefutationTable {
+        let summary = analyse_refinement(REFINEMENT_BODIES, "r_touch", &refinement_contracts());
+        let mut table = RefutationTable::new();
+        for function in summary.functions.values() {
+            for refutation in &function.refutations {
+                insert_refutation(
+                    &mut table,
+                    &function.function,
+                    ContractRefutation {
+                        unit: "refinement_bodies.c".into(),
+                        kind: refutation.kind,
+                        clause: refutation.clause.clone(),
+                        origin: None,
+                        reason: refutation.reason.clone(),
+                    },
+                );
+            }
+        }
+        table
+    }
+
+    fn refinement_with_table(table: &RefutationTable) -> ResourceContracts {
+        let mut contracts = refinement_contracts();
+        contracts.set_refuted_by_body(table);
+        contracts
+    }
+
+    #[test]
+    fn non_nullability_refinements_enter_the_cross_unit_table_and_nullability_only_stays_out() {
+        let table = refinement_defining_table();
+        assert_eq!(
+            table.keys().cloned().collect::<Vec<_>>(),
+            vec!["r_sink".to_owned(), "r_touch".to_owned()],
+            "{table:#?}"
+        );
+        for name in ["r_touch", "r_sink"] {
+            assert!(
+                table[name].iter().any(|refutation| {
+                    refutation.kind == RefutationKind::CustodyDuty
+                        && refutation.clause == "mode-refinement-contradiction"
+                }),
+                "{name}: {table:#?}"
+            );
+        }
+        assert!(
+            !table.contains_key("r_rel_nullable"),
+            "nullability-only refinement must stay unrefuted: {table:#?}"
+        );
+    }
+
+    #[test]
+    fn cross_unit_callers_of_non_nullability_refinements_are_held_through_the_table() {
+        // Without the table, another unit trusts `r_touch` and `r_sink` and
+        // certifies their callers.
+        let before = analyse_refinement(REFINEMENT_CALLERS, "c_touch", &refinement_contracts());
+        for caller in ["c_touch", "c_sink", "c_rel_nullable"] {
+            let row = function(&before, caller);
+            assert_eq!(
+                row.status,
+                AnalysisStatus::Safe,
+                "before table {caller}: {:?}",
+                descriptions(row)
+            );
+        }
+
+        // With the defining unit's refutation table, callers of `r_touch`
+        // (Borrowed vs Owned{nonnull}) and `r_sink` (Released vs Consumed) are
+        // held Unknown (`contract-refuted-by-body`), while the nullability-only
+        // refinement `r_rel_nullable` stays Safe.
+        let table = refinement_defining_table();
+        let after = analyse_refinement(
+            REFINEMENT_CALLERS,
+            "c_touch",
+            &refinement_with_table(&table),
+        );
+        for (caller, callee) in [("c_touch", "r_touch"), ("c_sink", "r_sink")] {
+            let row = function(&after, caller);
+            assert_eq!(
+                row.status,
+                AnalysisStatus::Unknown,
+                "after table {caller}: {:?}",
+                descriptions(row)
+            );
+            assert!(held(row, callee), "{caller}: {:?}", descriptions(row));
+        }
+        let rel = function(&after, "c_rel_nullable");
+        assert_eq!(
+            rel.status,
+            AnalysisStatus::Safe,
+            "nullability-only caller must remain Safe: {:?}",
+            descriptions(rel)
+        );
+        assert!(!held(rel, "r_rel_nullable"));
+    }
+
+    #[test]
+    fn in_unit_caller_of_non_nullability_refinement_keeps_mode_gate_key() {
+        let combined = format!("{REFINEMENT_BODIES}\n{REFINEMENT_CALLERS}");
+        let summary = analyse_refinement(&combined, "c_touch", &refinement_contracts());
+        for (caller, callee) in [("c_touch", "r_touch"), ("c_sink", "r_sink")] {
+            let row = function(&summary, caller);
+            assert_eq!(
+                row.status,
+                AnalysisStatus::Unknown,
+                "{caller}: {:?}",
+                descriptions(row)
+            );
+            assert!(!held(row, callee));
+            assert!(
+                descriptions(row)
+                    .iter()
+                    .any(|description| description.contains("mode-refinement-contradiction")),
+                "{caller}: {:?}",
+                descriptions(row)
+            );
+        }
+    }
+
+    #[test]
+    fn refutations_function_files_mode_withdrawals_and_skips_nullability_only() {
+        use qcore_c_gateway::legacy_c::LegacyDiagnostic;
+
+        let template = analyze_legacy_c_translation_unit(
+            "void base_fn(void) {}",
+            "base_fn",
+            &ResourceContracts::default(),
+        )
+        .expect("empty function analyses")
+        .functions
+        .remove("base_fn")
+        .expect("base_fn summary present");
+
+        let make_summary = |name: &str,
+                            declared: ResourceFunctionContract,
+                            inferred: ResourceFunctionContract|
+         -> (LegacyFunctionSummary, ResourceContracts) {
+            let mut contracts = ResourceContracts::default();
+            contracts.insert_contract(name.to_owned(), declared.clone());
+            let mut summary = template.clone();
+            summary.function = name.to_owned();
+            summary.diagnostics.clear();
+            summary.counted_users.clear();
+            summary.refutations.clear();
+            summary.diagnostics.push(LegacyDiagnostic {
+                function: name.to_owned(),
+                line: 10,
+                kind: LegacyDiagnosticKind::SummaryConflict {
+                    inferred: Box::new(inferred),
+                    declared: Box::new(declared),
+                },
+            });
+            (summary, contracts)
+        };
+
+        let contract = |parameters: Vec<ResourceParameterMode>, result: ResourceReturnMode| {
+            ResourceFunctionContract {
+                parameters,
+                result,
+                ..ResourceFunctionContract::default()
+            }
+        };
+
+        // Positive: non-nullability refinements -> `mode-refinement-contradiction`.
+        let positive_cases = [
+            (
+                "borrowed_vs_owned",
+                contract(
+                    vec![ResourceParameterMode::Borrowed],
+                    ResourceReturnMode::None,
+                ),
+                contract(
+                    vec![ResourceParameterMode::Owned { nullable: false }],
+                    ResourceReturnMode::None,
+                ),
+            ),
+            (
+                "stored_owner_index",
+                contract(
+                    vec![
+                        ResourceParameterMode::Borrowed,
+                        ResourceParameterMode::Stored {
+                            owner_parameter: 0,
+                            nullable: false,
+                        },
+                    ],
+                    ResourceReturnMode::None,
+                ),
+                contract(
+                    vec![
+                        ResourceParameterMode::Borrowed,
+                        ResourceParameterMode::Stored {
+                            owner_parameter: 1,
+                            nullable: false,
+                        },
+                    ],
+                    ResourceReturnMode::None,
+                ),
+            ),
+            (
+                "derived_vs_none",
+                contract(
+                    vec![ResourceParameterMode::Borrowed],
+                    ResourceReturnMode::Derived {
+                        parameter: 0,
+                        extent: DerivedExtent::Borrowed,
+                        nullable: true,
+                        const_dropped: false,
+                    },
+                ),
+                contract(
+                    vec![ResourceParameterMode::Borrowed],
+                    ResourceReturnMode::None,
+                ),
+            ),
+        ];
+        for (name, declared, inferred) in positive_cases {
+            let (summary, contracts) = make_summary(name, declared, inferred);
+            let found = refuted_contract::refutations(&summary, &contracts);
+            assert_eq!(found.len(), 1, "{name}: {found:?}");
+            assert_eq!(found[0].kind, RefutationKind::CustodyDuty, "{name}");
+            assert_eq!(found[0].clause, "mode-refinement-contradiction", "{name}");
+        }
+
+        // Positive: duty contradiction keeps its duty key in preference.
+        let (summary, contracts) = make_summary(
+            "duty_contradiction",
+            contract(
+                vec![ResourceParameterMode::Borrowed],
+                ResourceReturnMode::None,
+            ),
+            contract(
+                vec![ResourceParameterMode::Released { nullable: false }],
+                ResourceReturnMode::None,
+            ),
+        );
+        let found = refuted_contract::refutations(&summary, &contracts);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].clause, "mode-parameter-contradiction");
+
+        // Negative: nullability-only refinements stay unrefuted.
+        let negative_cases = [
+            (
+                "released_nullability",
+                contract(
+                    vec![ResourceParameterMode::Released { nullable: true }],
+                    ResourceReturnMode::None,
+                ),
+                contract(
+                    vec![ResourceParameterMode::Released { nullable: false }],
+                    ResourceReturnMode::None,
+                ),
+            ),
+            (
+                "owned_result_nullability",
+                contract(vec![], ResourceReturnMode::Owned { nullable: true }),
+                contract(vec![], ResourceReturnMode::Owned { nullable: false }),
+            ),
+            (
+                "derived_result_nullability",
+                contract(
+                    vec![ResourceParameterMode::Borrowed],
+                    ResourceReturnMode::Derived {
+                        parameter: 0,
+                        extent: DerivedExtent::Borrowed,
+                        nullable: true,
+                        const_dropped: false,
+                    },
+                ),
+                contract(
+                    vec![ResourceParameterMode::Borrowed],
+                    ResourceReturnMode::Derived {
+                        parameter: 0,
+                        extent: DerivedExtent::Borrowed,
+                        nullable: false,
+                        const_dropped: false,
+                    },
+                ),
+            ),
+        ];
+        for (name, declared, inferred) in negative_cases {
+            let (summary, contracts) = make_summary(name, declared, inferred);
+            let found = refuted_contract::refutations(&summary, &contracts);
+            assert!(
+                found.is_empty(),
+                "nullability-only `{name}` must not be refuted: {found:?}"
+            );
+        }
+    }
+}

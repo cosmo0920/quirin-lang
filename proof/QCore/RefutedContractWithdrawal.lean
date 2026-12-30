@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.VerdictSemigroup
+import QCore.DeclaredModeAgreement
 
 /-!
 # A declared contract its own body refutes serves no caller
@@ -57,11 +58,20 @@ first pass finds in unit `u`, and `analyse T u` is the second pass under table
   `a_phase_refuting_less_is_settled`): a route publishes a phase only when
   every refutation its rows record is in the table it applied, so no published
   refutation serves a caller; otherwise it refuses the run.
-* **Two phases compose** (`two_phases_over_groups_equal_the_whole_run`,
-  `the_table_is_independent_of_unit_order`): the table folded over groups of
-  units is the table of the whole run, so a grouped second phase equals the
-  whole run's; under the premise that the second pass reads its table only by
-  membership, any order of the units (any `--jobs`) gives the same results.
+* **Mode-refinement parity with the in-unit gate** (card
+  **REFUTATION-MODE-REFINEMENT**; `modeRefuted_iff_withdrawal`,
+  `every_mode_withdrawal_enters_the_refutation_table`,
+  `mode_refutation_refines_duty_refutation`,
+  `a_non_nullability_refinement_is_mode_refuted`,
+  `a_nullability_only_refinement_is_not_mode_refuted`,
+  `an_unchecked_declaration_is_not_mode_refuted`): any non-nullability mode
+  withdrawal (`QCore.DeclaredModeAgreement.withdrawal`) in a defining unit is
+  filed in the cross-unit refutation table, holding callers in every other
+  unit, while nullability-only refinements and unchecked declarations stay
+  unrefuted.
+* **Non-vacuity** (`a_borrowed_over_owned_refinement_is_refuted_cross_unit`,
+  `a_nullability_only_refinement_stays_unrefuted_and_serves`,
+  `a_derived_nullability_only_refinement_stays_unrefuted`).
 
 ## What this is not
 
@@ -331,6 +341,159 @@ theorem a_refuted_caller_moves_from_safe_to_unknown :
 /-- A caller with an independent violation stays provisional `Unsafe`. -/
 theorem an_independent_violation_stays :
     verdict [7] [.call 7 .safe, .other .provisionalUnsafe] = .provisionalUnsafe := by
+  decide
+
+/-! ## Mode-refinement parity with the in-unit gate
+
+Card **REFUTATION-MODE-REFINEMENT**. Card FQ-56 extended the in-unit mode gate
+(`QCore.DeclaredModeAgreement.withdrawal`) to withdraw on any non-nullability
+mode refinement (`mode-refinement-contradiction`), while keeping nullability-only
+refinements admitted and comparing a declared `derived` result over an ordinary
+`absent` result against the validated derived-result route (`compared`). The
+cross-unit refutation table (`legacy_refuted_contract::refutations_against`) now
+files the same `mode_withdrawal` decision (`modeRefuted`), so every declaration
+withdrawn by the mode gate in its defining unit is also held in every other
+translation unit. -/
+
+/-- Whether a defining unit's mode gate files `f` into the cross-unit
+refutation table (Rust: `legacy_refuted_contract::refutations_against` reading
+`declared_modes::mode_withdrawal` over `compared_summary`). -/
+def modeRefuted (e : DeclaredModeAgreement.Environment) (f : Nat) : Bool :=
+  (DeclaredModeAgreement.withdrawal e f).isSome
+
+/-- The pre-card duty-only refutation predicate, kept to state monotonicity. -/
+def dutyOnlyRefuted (e : DeclaredModeAgreement.Environment) (f : Nat) : Bool :=
+  match e.contracts f, e.derived f with
+  | some d, some s => (DeclaredModeAgreement.contradiction d s).isSome
+  | _, _ => false
+
+/-- Exact parity: the cross-unit mode-refutation predicate agrees with the
+in-unit mode gate (`DeclaredModeAgreement.withdrawal`). -/
+theorem modeRefuted_iff_withdrawal (e : DeclaredModeAgreement.Environment) (f : Nat) :
+    modeRefuted e f = true ↔ (DeclaredModeAgreement.withdrawal e f).isSome = true := by
+  rfl
+
+/-- Monotonicity over the pre-card duty-only table: every duty contradiction
+is still filed as a mode refutation, whatever the derived-result alternative. -/
+theorem mode_refutation_refines_duty_refutation (e : DeclaredModeAgreement.Environment) (f : Nat)
+    (h : dutyOnlyRefuted e f = true) : modeRefuted e f = true := by
+  unfold dutyOnlyRefuted at h
+  unfold modeRefuted DeclaredModeAgreement.withdrawal
+  cases hc : e.contracts f with
+  | none => simp [hc] at h
+  | some d =>
+    cases hd : e.derived f with
+    | none => simp [hc, hd] at h
+    | some s =>
+      simp only [hc, hd] at h ⊢
+      cases hcontra : DeclaredModeAgreement.contradiction d s with
+      | none => simp [hcontra] at h
+      | some r =>
+        rw [DeclaredModeAgreement.decision_compared_of_contradiction hcontra]
+        rfl
+
+/-- Any mode withdrawal in a defining unit enters the cross-unit refutation
+table, so every caller in every unit is neither `Safe` nor `Pending`. -/
+theorem every_mode_withdrawal_enters_the_refutation_table
+    (env : U → DeclaredModeAgreement.Environment) (refutes : U → List Nat)
+    (filesMode : ∀ u f, modeRefuted (env u) f = true → f ∈ refutes u)
+    (units : List U) (u : U) (inUnits : u ∈ units)
+    (f : Nat) (r : DeclaredModeAgreement.Refusal)
+    (withdrawn : DeclaredModeAgreement.withdrawal (env u) f = some r)
+    (items : List Item) (v : V) (calls : Item.call f v ∈ items) :
+    f ∈ table refutes units ∧ 2 ≤ (verdict (table refutes units) items).rank := by
+  have hmode : modeRefuted (env u) f = true := by
+    simp [modeRefuted, withdrawn]
+  have inTable : f ∈ table refutes units :=
+    (mem_table_iff refutes units f).mpr ⟨u, inUnits, filesMode u f hmode⟩
+  exact ⟨inTable, never_rests_on_a_refuted_specification (table refutes units) items f v calls inTable⟩
+
+/-- A non-nullability parameter refinement in a defining unit is always filed
+in the cross-unit refutation table, regardless of the derived-result
+alternative. -/
+theorem a_non_nullability_refinement_is_mode_refuted
+    (e : DeclaredModeAgreement.Environment) (f : Nat)
+    (d s : DeclaredModeAgreement.Contract)
+    (hc : e.contracts f = some d) (hd : e.derived f = some s)
+    (hlen : d.parameters.length = s.parameters.length)
+    (hdiff : d.parameters.map DeclaredModeAgreement.eraseParameter ≠
+             s.parameters.map DeclaredModeAgreement.eraseParameter) :
+    modeRefuted e f = true := by
+  unfold modeRefuted DeclaredModeAgreement.withdrawal
+  simp only [hc, hd]
+  have hne := DeclaredModeAgreement.a_parameter_refinement_still_withdraws d s (e.alternative f) hlen hdiff
+  cases hdec : DeclaredModeAgreement.decision d (DeclaredModeAgreement.compared d s (e.alternative f)) with
+  | none => exact absurd hdec hne
+  | some _ => rfl
+
+/-- A nullability-only refinement (whether ordinary, like `rd_kafka_mem_free`,
+or on the narrowed `derived`-over-`absent` arm) is never filed as a mode
+refutation. -/
+theorem a_nullability_only_refinement_is_not_mode_refuted
+    (e : DeclaredModeAgreement.Environment) (f : Nat)
+    (d s : DeclaredModeAgreement.Contract)
+    (hc : e.contracts f = some d) (hd : e.derived f = some s)
+    (hpar : d.parameters.map DeclaredModeAgreement.eraseParameter =
+            (DeclaredModeAgreement.compared d s (e.alternative f)).parameters.map
+              DeclaredModeAgreement.eraseParameter)
+    (hres : DeclaredModeAgreement.eraseResult d.result =
+            DeclaredModeAgreement.eraseResult
+              (DeclaredModeAgreement.compared d s (e.alternative f)).result) :
+    modeRefuted e f = false := by
+  unfold modeRefuted DeclaredModeAgreement.withdrawal
+  simp only [hc, hd]
+  rw [DeclaredModeAgreement.a_nullability_only_difference_never_withdraws
+        d (DeclaredModeAgreement.compared d s (e.alternative f)) hpar hres]
+  rfl
+
+/-- An unchecked declaration (no defining body or no validated summary) or an
+undeclared function is never mode-refuted. -/
+theorem an_unchecked_declaration_is_not_mode_refuted
+    (e : DeclaredModeAgreement.Environment) (f : Nat)
+    (h : e.contracts f = none ∨ e.derived f = none) :
+    modeRefuted e f = false := by
+  unfold modeRefuted DeclaredModeAgreement.withdrawal
+  rcases h with hc | hd
+  · simp [hc]
+  · cases e.contracts f <;> simp [hd]
+
+/-- Non-vacuity (the FQ-56 census shape: `cio_chunk_unlock`,
+`flb_oauth2_invalidate_token`, declared `borrowed`, derived `owned false`):
+the old duty-only predicate missed it, `modeRefuted` files it, and its
+cross-unit caller moves from `Safe` to `Unknown`. -/
+theorem a_borrowed_over_owned_refinement_is_refuted_cross_unit :
+    let e : DeclaredModeAgreement.Environment :=
+      { contracts := fun _ => some ⟨[.borrowed], .absent⟩,
+        derived := fun _ => some ⟨[.owned false], .absent⟩ }
+    dutyOnlyRefuted e 7 = false ∧
+      modeRefuted e 7 = true ∧
+      verdict [] [.call 7 .safe, .other .safe] = .safe ∧
+      verdict [7] [.call 7 .safe, .other .safe] = .unknown := by
+  decide
+
+/-- Non-vacuity (the `rd_kafka_mem_free` / `w_rel` nullability-only shape):
+stays unrefuted and its cross-unit caller stays `Safe`. -/
+theorem a_nullability_only_refinement_stays_unrefuted_and_serves :
+    let e : DeclaredModeAgreement.Environment :=
+      { contracts := fun _ => some ⟨[.released true], .absent⟩,
+        derived := fun _ => some ⟨[.released false], .absent⟩ }
+    modeRefuted e 7 = false ∧
+      verdict [] [.call 7 .safe, .other .safe] = .safe := by
+  decide
+
+/-- Non-vacuity (the narrowed `derived`-over-`absent` arm): a nullability-only
+difference against the validated derived-result route stays unrefuted, while
+the same declaration without a validating route result is mode-refuted. -/
+theorem a_derived_nullability_only_refinement_stays_unrefuted :
+    let withAlt : DeclaredModeAgreement.Environment :=
+      { contracts := fun _ => some ⟨[.borrowed], .derived 0 2 true false⟩,
+        derived := fun _ => some ⟨[.borrowed], .absent⟩,
+        alternative := fun _ => some (.derived 0 2 false false) }
+    let withoutAlt : DeclaredModeAgreement.Environment :=
+      { contracts := fun _ => some ⟨[.borrowed], .derived 0 2 true false⟩,
+        derived := fun _ => some ⟨[.borrowed], .absent⟩,
+        alternative := fun _ => none }
+    modeRefuted withAlt 7 = false ∧ modeRefuted withoutAlt 7 = true := by
   decide
 
 end QCore.RefutedContractWithdrawal

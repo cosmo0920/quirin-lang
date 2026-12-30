@@ -42,10 +42,10 @@ pub enum RefutationKind {
     /// A counted-user clause of the function's own row, declared or implicit,
     /// is refuted on a path of its body (§C04.7).
     CountedUserClause,
-    /// The validated summary of the body contradicts a declared custody duty
-    /// (§C04.1; constraint 8's `mode-parameter-contradiction` /
-    /// `mode-result-contradiction`). A refinement inside one duty is not a
-    /// refutation.
+    /// The validated summary of the body is withdrawn by the mode gate
+    /// (§C04.1; constraint 8's `mode-parameter-contradiction`,
+    /// `mode-result-contradiction`, or `mode-refinement-contradiction`). A
+    /// nullability-only refinement is not a refutation.
     CustodyDuty,
 }
 

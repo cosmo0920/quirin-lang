@@ -75,3 +75,14 @@ the table's call sites outside their own bodies are Rust boundaries pinned by
 #print axioms QCore.RefutedContractWithdrawal.a_refuted_caller_moves_from_safe_to_unknown
 #print axioms QCore.RefutedContractWithdrawal.an_independent_violation_stays
 #print axioms QCore.RefutedContractWithdrawal.an_unsettled_phase_would_have_certified_its_caller
+
+-- Mode-refinement parity with the in-unit gate (card REFUTATION-MODE-REFINEMENT).
+#print axioms QCore.RefutedContractWithdrawal.modeRefuted_iff_withdrawal
+#print axioms QCore.RefutedContractWithdrawal.mode_refutation_refines_duty_refutation
+#print axioms QCore.RefutedContractWithdrawal.every_mode_withdrawal_enters_the_refutation_table
+#print axioms QCore.RefutedContractWithdrawal.a_non_nullability_refinement_is_mode_refuted
+#print axioms QCore.RefutedContractWithdrawal.a_nullability_only_refinement_is_not_mode_refuted
+#print axioms QCore.RefutedContractWithdrawal.an_unchecked_declaration_is_not_mode_refuted
+#print axioms QCore.RefutedContractWithdrawal.a_borrowed_over_owned_refinement_is_refuted_cross_unit
+#print axioms QCore.RefutedContractWithdrawal.a_nullability_only_refinement_stays_unrefuted_and_serves
+#print axioms QCore.RefutedContractWithdrawal.a_derived_nullability_only_refinement_stays_unrefuted

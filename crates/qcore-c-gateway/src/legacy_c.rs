@@ -4286,11 +4286,8 @@ fn analyze_translation_unit_under_holds_scoped(
     obligations.carry_declarations(specification_obligations);
     // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g): what the final
     // derivation's bodies made of the declarations they define.
-    let mode_withdrawn = gate
-        .agreement
-        .withdrawn_names()
-        .cloned()
-        .collect::<Vec<_>>();
+    let agreement = gate.agreement;
+    let mode_withdrawn = agreement.withdrawn_names().cloned().collect::<Vec<_>>();
     let tokens = gate.tokens.unwrap_or(tokens);
     let mut derivation = gate.derivation;
     // The settled caller environment has handed all later call-site duties to
@@ -4367,7 +4364,11 @@ fn analyze_translation_unit_under_holds_scoped(
                 // summaries inserted into `derivation.environment()` are not
                 // declarations (contract spec §C06.4).
                 summary.refutations = if input.functions().contains_key(&name) {
-                    refuted_contract::refutations(&summary, derivation.environment())
+                    refuted_contract::refutations_against(
+                        &summary,
+                        derivation.environment(),
+                        agreement.refined(&name),
+                    )
                 } else {
                     Vec::new()
                 };

@@ -34,14 +34,18 @@
 //! * a counted-user clause of the function's own row — declared, or the
 //!   implicit obligation of every uncovered exit (§C04.7 rules 2 and 4) — is
 //!   refuted, or
-//! * the validated W4 summary of the body contradicts a declared custody duty
-//!   ([`super::declared_modes::mode_contradiction`]).
+//! * the validated W4 summary of the body (compared through
+//!   [`super::declared_modes::compared_summary`] on the narrowed
+//!   `Derived`-over-`None` arm) is withdrawn by the mode gate
+//!   ([`super::declared_modes::mode_withdrawal`]): either a declared custody
+//!   duty contradiction (`mode-parameter-contradiction` /
+//!   `mode-result-contradiction`) or a non-nullability mode refinement
+//!   (`mode-refinement-contradiction`, card **REFUTATION-MODE-REFINEMENT**).
 //!
-//! A `SummaryConflict` that is a refinement inside one duty (nullability, an
-//! owner index, a replaced parameter) is **not** a refutation: the inference
-//! chose a narrower reading the body also satisfies, and the measured case
-//! (`rd_kafka_mem_free`, `Released{nullable}` declared, `Released{nonnull}`
-//! derived) is a faithful declaration (constraint 8). An undecided clause, a
+//! A `SummaryConflict` that differs in **nullability only** (such as the
+//! measured case `rd_kafka_mem_free`, `Released{nullable}` declared against
+//! `Released{nonnull}` derived) or only in auxiliary clauses outside the mode
+//! vectors is **not** a refutation (constraint 8). An undecided clause, a
 //! body that does not validate, or no body at all is **unchecked**, never
 //! refuted: absence of evidence is not evidence.
 //!
@@ -68,7 +72,7 @@
 
 use std::collections::BTreeSet;
 
-use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract};
 use qcore_schemas::contract_refutation::RefutationKind;
 
 use super::checked_spec::{self, Settled};
@@ -126,12 +130,25 @@ pub struct BodyRefutation {
 
 /// The refutations of `summary`'s declaration by its own body, read from what
 /// the row already records: its own refuted counted-user clauses and a
-/// `SummaryConflict` that contradicts a custody duty. Empty for a function
-/// with no declaration in `contracts`, and for every refinement.
+/// `SummaryConflict` that the mode gate withdraws
+/// ([`super::declared_modes::mode_withdrawal`]: a custody duty contradiction
+/// or a non-nullability mode refinement). Empty for a function with no
+/// declaration in `contracts`, and for every nullability-only refinement.
 #[must_use]
 pub fn refutations(
     summary: &LegacyFunctionSummary,
     contracts: &ResourceContracts,
+) -> Vec<BodyRefutation> {
+    refutations_against(summary, contracts, None)
+}
+
+/// Like [`refutations`], comparing a `SummaryConflict`'s declared contract
+/// against `compared` when the mode gate already resolved the narrowed
+/// `Derived`-over-`None` summary (`ModeAgreement::refined`).
+pub(crate) fn refutations_against(
+    summary: &LegacyFunctionSummary,
+    contracts: &ResourceContracts,
+    compared: Option<&ResourceFunctionContract>,
 ) -> Vec<BodyRefutation> {
     if contracts.contract(&summary.function).is_none() {
         return Vec::new();
@@ -150,7 +167,8 @@ pub fn refutations(
         .collect::<Vec<_>>();
     for diagnostic in &summary.diagnostics {
         if let LegacyDiagnosticKind::SummaryConflict { inferred, declared } = &diagnostic.kind
-            && let Some(refusal) = declared_modes::mode_contradiction(declared, inferred)
+            && let Some(refusal) =
+                declared_modes::mode_withdrawal(declared, compared.unwrap_or(inferred))
         {
             found.push(BodyRefutation {
                 kind: RefutationKind::CustodyDuty,
@@ -257,4 +275,97 @@ pub(crate) fn settle(
         second.gate.tokens = Some(rewritten);
     }
     second
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qcore_schemas::contract::{DerivedExtent, ResourceParameterMode, ResourceReturnMode};
+
+    use super::super::{LegacyDiagnostic, analyze_legacy_c_translation_unit};
+
+    fn make_conflict_summary(
+        name: &str,
+        declared: ResourceFunctionContract,
+        inferred: ResourceFunctionContract,
+    ) -> (LegacyFunctionSummary, ResourceContracts) {
+        let mut contracts = ResourceContracts::default();
+        contracts.insert_contract(name.to_owned(), declared.clone());
+        let mut summary = analyze_legacy_c_translation_unit(
+            "void base_fn(void) {}",
+            "base_fn",
+            &ResourceContracts::default(),
+        )
+        .expect("empty function analyses")
+        .functions
+        .remove("base_fn")
+        .expect("base_fn summary present");
+        summary.function = name.to_owned();
+        summary.diagnostics.clear();
+        summary.counted_users.clear();
+        summary.refutations.clear();
+        summary.diagnostics.push(LegacyDiagnostic {
+            function: name.to_owned(),
+            line: 1,
+            kind: LegacyDiagnosticKind::SummaryConflict {
+                inferred: Box::new(inferred),
+                declared: Box::new(declared),
+            },
+        });
+        (summary, contracts)
+    }
+
+    #[test]
+    fn refutations_against_respects_compared_summary_for_derived_nullability() {
+        let declared = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::Derived {
+                parameter: 0,
+                extent: DerivedExtent::Borrowed,
+                nullable: true,
+                const_dropped: false,
+            },
+            ..ResourceFunctionContract::default()
+        };
+        let ordinary = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::None,
+            ..ResourceFunctionContract::default()
+        };
+        let compared_nullability_only = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::Derived {
+                parameter: 0,
+                extent: DerivedExtent::Borrowed,
+                nullable: false,
+                const_dropped: false,
+            },
+            ..ResourceFunctionContract::default()
+        };
+        let compared_mismatched_extent = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::Derived {
+                parameter: 0,
+                extent: DerivedExtent::Interior,
+                nullable: true,
+                const_dropped: false,
+            },
+            ..ResourceFunctionContract::default()
+        };
+
+        let (summary, contracts) = make_conflict_summary("f_derived", declared, ordinary);
+        // Without a validated derived-result alternative, Derived over None is refuted.
+        let without_alt = refutations_against(&summary, &contracts, None);
+        assert_eq!(without_alt.len(), 1);
+        assert_eq!(without_alt[0].clause, "mode-refinement-contradiction");
+        // With a compared summary differing only in nullability, stays unrefuted.
+        let with_null_alt =
+            refutations_against(&summary, &contracts, Some(&compared_nullability_only));
+        assert!(with_null_alt.is_empty(), "{with_null_alt:?}");
+        // With a compared summary differing in extent, stays refuted.
+        let with_bad_alt =
+            refutations_against(&summary, &contracts, Some(&compared_mismatched_extent));
+        assert_eq!(with_bad_alt.len(), 1);
+        assert_eq!(with_bad_alt[0].clause, "mode-refinement-contradiction");
+    }
 }
