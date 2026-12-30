@@ -50,6 +50,9 @@ pub mod fragment_link_standing;
 pub mod fragment_link_target;
 pub mod fragment_partial_link;
 pub mod pointer_place_identity;
+// Card CROSS-MODULE-POINTER-USE-SUMMARY: per-unit pointer-place use summaries
+// with fail-closed open causes and SHA-256 replay verification.
+pub mod pointer_place_summary;
 // Card FRAGMENT-SYMBOL-TABLE: what each `.qc` fragment defines and uses.
 pub mod fragment_symbol_link;
 mod fragment_symbol_reader;
