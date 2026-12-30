@@ -431,7 +431,7 @@ impl<'a> Unseen<'a> {
 
 /// Whether the parenthesis that closes just before `open` is a cast's: a
 /// pointer type, or type words alone. A lone name may be a function's.
-fn is_cast(tokens: &[Token], start: usize, open: usize) -> bool {
+pub(super) fn is_cast(tokens: &[Token], start: usize, open: usize) -> bool {
     let Some(first) = (start..open - 1).rev().find(|index| {
         tokens[*index].text == "(" && matching(tokens, *index, "(", ")") == Some(open - 1)
     }) else {

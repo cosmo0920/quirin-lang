@@ -715,14 +715,78 @@ fn a_wait_or_a_signal_needs_an_init_too() {
     );
 }
 
-/// Confirmed, and not closed here: what unread code stores in a field may be an
-/// object nothing initialised (`CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE`).
+/// Card CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE: what unread code stores in an
+/// aggregate, field, void pointer, or global may be an object nothing
+/// initialised, so a use through a pointer loaded from it is refused until an
+/// `init`.
 #[test]
 fn an_object_unread_code_stores_is_not_seen_yet() {
-    assert!(made(
+    assert_made(
+        false,
         "",
-        "struct box b; INIT start_something(&e); p = e.data;"
-    ));
+        &[
+            "struct box b; INIT start_something(&e); p = e.data;",
+            "struct box b; INIT struct engine *ep = &e; start_something(ep); p = e.data;",
+            "struct box b; INIT start_something(&e.data); p = e.data;",
+            "struct box b; INIT void *v = &b; start_something(&v); p = v;",
+        ],
+    );
+    // Transitive unread call through a read helper.
+    assert_made(
+        false,
+        "static void wrap(struct engine *o) { start_something(o); }\n",
+        &["struct box b; INIT wrap(&e); p = e.data;"],
+    );
+    // Unread call with no arguments reaching a global aggregate or void pointer.
+    assert_made(
+        false,
+        "static struct engine g_eng;\n",
+        &["struct box b; INIT start_something(); p = g_eng.data;"],
+    );
+    assert_made(
+        false,
+        "static void *g_ptr;\n",
+        &["struct box b; INIT start_something(); p = g_ptr;"],
+    );
+    // Indirect calls through a function pointer or struct field.
+    assert_made(
+        false,
+        "void (*fn)(struct engine *);\n",
+        &[
+            "struct box b; INIT fn(&e); p = e.data;",
+            "struct box b; INIT (*fn)(&e); p = e.data;",
+        ],
+    );
+    assert_made(
+        false,
+        "struct ops { void (*start)(struct engine *); };\n",
+        &["struct box b; INIT struct ops *o = e.data; o->start(&e); p = e.data;"],
+    );
+    // Wait through `e.data` after an unread call is also refused.
+    let found = census(
+        "",
+        "struct box b; INIT start_something(&e); waiter(e.data);",
+    );
+    assert_eq!(sites(&found, "wait", "waiter"), [REFUSED]);
+
+    // Precision and recovery controls:
+    // 1. A read callee that does not overwrite `e.data` stays admitted.
+    assert_made(
+        true,
+        "static void look_engine(struct engine *o) { (void) o; }\n",
+        &["struct box b; INIT e.data = &b; look_engine(&e); p = e.data;"],
+    );
+    // 2. A subsequent `pthread_cond_init(&p->cond, NULL)` recovers admission.
+    // 3. A known-ready local object or untaken local `void *` stays admitted.
+    assert_made(
+        true,
+        "",
+        &[
+            "struct box b; INIT start_something(&e); p = e.data; pthread_cond_init(&p->cond, NULL);",
+            "struct box b; INIT start_something(&e); p = &b;",
+            "struct box b; INIT void *v = &b; start_something(&e); p = v;",
+        ],
+    );
 }
 
 /// Card CONDVAR-REPEATED-INIT: a second `init` of a condvar that is already

@@ -36,8 +36,9 @@
 //!   arms where the result is zero. One whose result nothing tests is taken to
 //!   have succeeded. A function counts as an `init` of what its parameter points
 //!   at on the return values with which every path through it made one.
-//! - A call that is not read initialises nothing, and what it returns, or leaves
-//!   in a pointer it is given the address of, is raw. So is an object whose
+//! - A call that is not read initialises nothing, and what it returns, leaves
+//!   in a pointer it is given the address of, or may store into an aggregate,
+//!   field, void pointer, or global it can reach is raw. So is an object whose
 //!   address is taken in a form this reader does not name (`&o.inner`, `&a[i]`, a
 //!   `typedef`), and what a function gets from a caller that is not read.
 //! - `= { … }` initialises a condvar only by a `.FIELD = PTHREAD_COND_INITIALIZER`,
@@ -48,9 +49,7 @@
 //! a field key; that an `init` whose result nothing tests succeeds; that a
 //! deallocated object is not used; that another thread meets no object before
 //! the `init` that follows its publication (that `init`'s own phase answers for
-//! it); that a macro given a `struct` type finds an object and makes none; and
-//! that an object kept in a place whose type is not read was not made raw by
-//! code that is not read.
+//! it); and that a macro given a `struct` type finds an object and makes none.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -524,6 +523,9 @@ struct Reader<'a> {
     publishes: RefCell<BTreeMap<(usize, usize), Reach>>,
     /// Names a call may go through a pointer by: variables of a file.
     variables: BTreeSet<String>,
+    /// Whether any file declares file-scope storage (other than `TEST_LIST`)
+    /// that an unread call could store a raw object into.
+    has_globals: bool,
     /// Field key -> a raw object that a call through a pointer, or one given a
     /// function to call, was handed.
     met: RefCell<BTreeMap<String, String>>,
@@ -1425,6 +1427,46 @@ fn file_variables(scan: &FileScan) -> Vec<String> {
     found
 }
 
+/// Whether any file declares a file-scope variable (excluding `typedef`s and
+/// acutest's `TEST_LIST`) that unread code could store a pointer or aggregate
+/// into.
+fn has_global_storage(scans: &[FileScan]) -> bool {
+    for scan in scans {
+        let tokens = scan.tokens.as_slice();
+        let mut depth = 0usize;
+        let mut stmt_start = 0usize;
+        for index in 0..tokens.len() {
+            let at = |ahead: usize| {
+                tokens
+                    .get(index + ahead)
+                    .map_or("", |token| token.text.as_str())
+            };
+            match at(0) {
+                "{" | "(" => depth += 1,
+                "}" | ")" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && at(0) == "}" && !matches!(at(1), ";" | ",") {
+                        stmt_start = index + 1;
+                    }
+                }
+                ";" if depth == 0 => stmt_start = index + 1,
+                name if depth == 0
+                    && is_identifier(name)
+                    && name != "TEST_LIST"
+                    && matches!(at(1), ";" | "=" | "[") =>
+                {
+                    let head = texts(tokens, (stmt_start, index));
+                    if !head.contains(&"typedef") {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    false
+}
+
 /// The objects of a `struct` type a file declares outside every function, by
 /// the token of the name, with the tag. A declaration that starts no storage
 /// (`extern`) is left out.
@@ -1868,6 +1910,159 @@ impl Reader<'_> {
         Received::Elsewhere
     }
 
+    /// Whether an argument to an unread call may pass a pointer, address, or
+    /// aggregate through which unread code could store an uninitialised object.
+    fn argument_may_carry_storage(
+        &self,
+        tokens: &[Token],
+        names: &Names,
+        range: (usize, usize),
+    ) -> bool {
+        let range = uncast(tokens, range);
+        let words = texts(tokens, range);
+        if words.is_empty() {
+            return false;
+        }
+        if constant(&words).is_some()
+            || (words.len() == 1 && words[0].starts_with('"'))
+            || matches!(words.first(), Some(&("sizeof" | "typeof" | "__typeof__")))
+        {
+            return false;
+        }
+        if let [name] = words.as_slice()
+            && names.values.contains(*name)
+        {
+            return false;
+        }
+        // Passing `&b` of a declared condvar-holding struct variable itself
+        // (rather than a container aggregate, field, or pointer/void-pointer)
+        // is tracked on `b` directly.
+        if let ["&", name] = words.as_slice()
+            && let Some(var) = names.variable(name)
+            && !self.keys_of(&var.tag).is_empty()
+        {
+            return false;
+        }
+        true
+    }
+
+    /// Mark every tracked condvar key as possibly stored raw in memory by
+    /// unread code, and invalidate cross-function guard flags during
+    /// summarisation.
+    fn lose_all_keys(&self, site: &str, state: &mut State) {
+        for key in &self.keys {
+            state.lose(Held::Key(key.clone()), site);
+            if self.summarising
+                && let Some((tag, _)) = key.split_once('.')
+                && let Some(flags) = self.guard_candidates.get(tag)
+            {
+                for flag in flags {
+                    self.invalid_guards
+                        .borrow_mut()
+                        .insert((key.clone(), flag.clone()));
+                }
+            }
+        }
+    }
+
+    /// Whether `call` is an unread or indirect call that may store an
+    /// uninitialised object into an aggregate, field, void pointer, or global
+    /// it can reach.
+    fn record_unseen_store(
+        &self,
+        id: usize,
+        range: (usize, usize),
+        names: &Names,
+        call: &Call,
+        state: &mut State,
+    ) {
+        let (_, _, tables, unseen) = self.program;
+        let tokens = self.tokens(id);
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        let text = at(call.name);
+        let through_member = call.name > range.0 && matches!(at(call.name - 1), "." | "->");
+        let through_value = self.variables.contains(text)
+            || names.parameters.iter().any(|parameter| parameter == text)
+            || names
+                .frame
+                .declared
+                .iter()
+                .any(|decl| tokens[*decl].text == text);
+        let unread = through_member
+            || through_value
+            || (call.callees.is_empty()
+                && !unseen.has_role(text)
+                && !self.deallocates(call, text)
+                && !tables.overwriters.contains(&text));
+        if !unread {
+            return;
+        }
+        // `container_of(p, struct box, member)` and the like find an object
+        // without storing into memory.
+        let finds_container = call
+            .arguments
+            .iter()
+            .any(|arg| texts(tokens, *arg).first() == Some(&"struct"));
+        if finds_container {
+            return;
+        }
+        if self.has_globals
+            || call
+                .arguments
+                .iter()
+                .any(|arg| self.argument_may_carry_storage(tokens, names, *arg))
+        {
+            let site = format!(
+                "the object stored by the call, which is not read, at {}",
+                self.site(id, call.name)
+            );
+            self.lose_all_keys(&site, state);
+        }
+    }
+
+    /// Record indirect and member calls not in `calls_in` (`(*fn)(&e)`,
+    /// `f[i](&e)`, `o->start(&e)`) that may store an uninitialised object into
+    /// an aggregate, field, void pointer, or global.
+    fn record_indirect_unseen_stores(
+        &self,
+        id: usize,
+        range: (usize, usize),
+        names: &Names,
+        state: &mut State,
+    ) {
+        let tokens = self.tokens(id);
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        for open in range.0 + 1..range.1 {
+            if at(open) != "(" {
+                continue;
+            }
+            let before = at(open - 1);
+            let indirect = before == "]"
+                || (before == ")" && !unseen::is_cast(tokens, range.0, open))
+                || (is_identifier(before)
+                    && open >= range.0 + 2
+                    && matches!(at(open - 2), "." | "->"));
+            if !indirect {
+                continue;
+            }
+            let Some(close) = matching(tokens, open, "(", ")") else {
+                continue;
+            };
+            let args = arguments(tokens, open, close);
+            if self.has_globals
+                || args
+                    .iter()
+                    .any(|arg| self.argument_may_carry_storage(tokens, names, *arg))
+            {
+                let site = format!(
+                    "the object stored by the call through a pointer at {}",
+                    self.site(id, open)
+                );
+                self.lose_all_keys(&site, state);
+            }
+        }
+    }
+
     fn expression(
         &mut self,
         id: usize,
@@ -1941,6 +2136,7 @@ impl Reader<'_> {
                     }
                 }
             }
+            self.record_unseen_store(id, range, &names, call, &mut state);
             if sure
                 && self.deallocates(call, text)
                 && let Some(name) = call
@@ -2037,6 +2233,7 @@ impl Reader<'_> {
             }
             live &= !(sure && tables.exits.contains(&text));
         }
+        self.record_indirect_unseen_stores(id, range, &names, &mut state);
         self.escapes(id, (range, role), &calls, &written, kept, &mut state);
         for (index, value) in &written {
             self.write(id, range, (*index, *value), &mut consumed, &mut state);
@@ -3138,7 +3335,9 @@ impl Reader<'_> {
                     state.lose(held.clone(), site);
                 }
             }
+            self.record_unseen_store(id, body, &names, call, &mut state);
         }
+        self.record_indirect_unseen_stores(id, body, &names, &mut state);
         for raw in state.raw.values_mut() {
             raw.escaped = true;
         }
@@ -3808,6 +4007,7 @@ pub(super) fn read(
         names: RefCell::default(),
         publishes: RefCell::default(),
         variables: scans.iter().flat_map(file_variables).collect(),
+        has_globals: has_global_storage(scans),
         met: RefCell::default(),
         returns: BTreeMap::new(),
         leaves: BTreeMap::new(),
@@ -3870,6 +4070,18 @@ pub(super) fn read(
         } else if returned_pointer(tokens, definition).is_some_and(|tag| tag.is_empty()) {
             // `void *new_object(…)`.
             domain.insert(id);
+        }
+    }
+    // Functions called by functions in `domain` may also invoke unread code
+    // that stores a raw object into an aggregate, field, void pointer, or global.
+    let mut expand: Vec<usize> = domain.iter().copied().collect();
+    while let Some(id) = expand.pop() {
+        for call in program_calls(program, id, definitions[id].body) {
+            for callee in call.callees {
+                if domain.insert(callee) {
+                    expand.push(callee);
+                }
+            }
         }
     }
     // Derive read deallocator wrappers (e.g. `mk_mem_free(void *p) { if (p) free(p); }`).
