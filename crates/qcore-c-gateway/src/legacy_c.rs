@@ -1374,11 +1374,15 @@ pub enum RefusedWrites {
     /// another is undefined, not a modelled effect.
     Sparing(BTreeSet<String>),
     /// [`Self::Sparing`], for a refused text that calls a declared removal
-    /// (card REFUSED-REMOVED-RESULT-STORE-ACCUSATION, rule 5l (7)): the
-    /// removals whose effect the refusal skips.
+    /// (card REFUSED-REMOVED-RESULT-STORE-ACCUSATION, rule 5l (7)) or an
+    /// uncontracted function (card UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION):
+    /// the removals whose effect the refusal skips and the places handed to
+    /// uncontracted calls whose containments may have ended.
     Removing {
         spared: BTreeSet<String>,
         removals: Vec<refused_removal::RefusedRemoval>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        uncontracted_owners: Vec<String>,
     },
 }
 
@@ -6865,10 +6869,15 @@ impl Parser<'_> {
             .cloned()
             .collect();
         let removals = refused_removal::named_removals(texts, self.contracts);
-        if removals.is_empty() {
+        let uncontracted_owners = refused_removal::uncontracted_owners(texts, self.contracts);
+        if removals.is_empty() && uncontracted_owners.is_empty() {
             RefusedWrites::Sparing(spared)
         } else {
-            RefusedWrites::Removing { spared, removals }
+            RefusedWrites::Removing {
+                spared,
+                removals,
+                uncontracted_owners,
+            }
         }
     }
 

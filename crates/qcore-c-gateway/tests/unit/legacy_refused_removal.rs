@@ -74,3 +74,39 @@ fn a_refused_text_names_the_removals_it_evaluates() {
         [(place("a"), place("b"))]
     );
 }
+
+#[test]
+fn a_refused_text_names_uncontracted_call_owners() {
+    let contracts = load_resource_contract_sources(
+        &[(
+            "z_detach.qcore".to_owned(),
+            include_str!("../fixtures/contracts/z_detach.qv").to_owned(),
+        )]
+        .into_iter()
+        .collect(),
+    )
+    .unwrap();
+    let owners = |text: &str| {
+        uncontracted_owners(&text.split_whitespace().collect::<Vec<_>>(), &contracts)
+    };
+    assert_eq!(owners("foreign ( owner , item )"), ["owner", "item"]);
+    assert_eq!(
+        owners("o - > h = foreign ( owner , item )"),
+        ["owner", "item"]
+    );
+    assert_eq!(
+        owners("foreign ( ( void * ) owner , & owner2 - > head )"),
+        ["owner", "owner2"]
+    );
+    assert_eq!(owners("foreign ( owner , 0 )"), ["owner"]);
+    assert_eq!(owners("foreign ( owner , NULL )"), ["owner"]);
+    assert!(owners("x = sizeof ( foreign ( owner , item ) )").is_empty());
+    assert!(owners("x = sizeof foreign ( owner , item )").is_empty());
+    assert!(owners("return ( owner )").is_empty());
+    assert!(owners("o - > h = z_detach ( owner , item )").is_empty());
+    assert_eq!(
+        owners("foreign ( z_detach ( owner , item ) , other )"),
+        ["other"]
+    );
+    assert_eq!(owners("outer ( inner ( owner ) , item )"), ["item", "owner"]);
+}

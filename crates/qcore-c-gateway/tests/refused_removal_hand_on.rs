@@ -657,3 +657,226 @@ fn unresolved_site_direct_release_vs_owner_cascade() {
         cascade.diagnostics
     );
 }
+
+/// Card UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION: an uncontracted call handed
+/// a container may have detached its members, so later correct releases are
+/// `Unknown` rather than `Unsafe`, while conflicts before the call and on
+/// containers never handed to the call remain `Unsafe`.
+#[test]
+fn uncontracted_call_containment_accusation() {
+    if !clang_available() {
+        return;
+    }
+    let declarations = format!(
+        "{DECLARATIONS} void *foreign(void *owner, void *item); void foreign_one(void *arg);"
+    );
+
+    let withdrawn_cases: &[(&str, &str)] = &[
+        (
+            "uncontracted_item_released_withdrawn",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+foreign(owner, item);
+q_free(item);
+q_free(owner);
+}",
+        ),
+        (
+            "uncontracted_owner_released_first_withdrawn",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+other->head = foreign(owner, item);
+q_free(owner);
+q_free(item);
+}",
+        ),
+        (
+            "uncontracted_container_only_withdrawn",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+foreign_one(owner);
+q_free(item);
+q_free(owner);
+}",
+        ),
+        (
+            "uncontracted_condition_withdrawn",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+if (foreign(owner, item)) {
+other->kind = 1;
+}
+q_free(item);
+q_free(owner);
+}",
+        ),
+    ];
+
+    for (id, body) in withdrawn_cases {
+        let measured = run_with_declarations(&declarations, body);
+        assert_eq!(
+            measured.status,
+            AnalysisStatus::Unknown,
+            "{id}: {:?}",
+            measured.diagnostics
+        );
+        assert!(
+            !measured.diagnostics.iter().any(|kind| matches!(
+                kind,
+                LegacyDiagnosticKind::CustodyConflict { .. }
+                    | LegacyDiagnosticKind::DoubleRelease { .. }
+            )),
+            "{id}: unexpected containment accusation: {:?}",
+            measured.diagnostics
+        );
+    }
+
+    // Regression control (1): a conflict BEFORE the uncontracted call stays Unsafe.
+    let before = run_with_declarations(
+        &declarations,
+        "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+q_free(item);
+foreign(owner, item);
+q_free(owner);
+}",
+    );
+    assert_eq!(
+        before.status,
+        AnalysisStatus::Unsafe,
+        "conflict before uncontracted call must stay Unsafe: {:?}",
+        before.diagnostics
+    );
+    assert!(
+        before
+            .diagnostics
+            .iter()
+            .any(|kind| matches!(kind, LegacyDiagnosticKind::CustodyConflict { .. })),
+        "conflict before uncontracted call must report CustodyConflict: {:?}",
+        before.diagnostics
+    );
+
+    // Regression control (2): a conflict on a container NEVER handed to the
+    // uncontracted call stays Unsafe.
+    let never_handed_cases: &[(&str, &str)] = &[
+        (
+            "uncontracted_other_container_conflict_validated",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+void *other_owner = q_alloc();
+void *other_item = q_alloc();
+q_store(owner, item);
+q_store(other_owner, other_item);
+foreign(owner, item);
+q_free(other_item);
+q_free(other_owner);
+q_free(item);
+q_free(owner);
+}",
+        ),
+        (
+            "uncontracted_wrong_owner_conflict_validated",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+void *wrong = q_alloc();
+q_store(owner, item);
+foreign(wrong, item);
+q_free(item);
+q_free(owner);
+q_free(wrong);
+}",
+        ),
+        (
+            "uncontracted_formal_arg_conflict_validated",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+foreign_one(other);
+q_free(item);
+q_free(owner);
+}",
+        ),
+        (
+            "uncontracted_unevaluated_conflict_validated",
+            "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+if (other->head == q_look(owner, other->head) && sizeof(foreign(owner, item)) > 1) {
+other->kind = 1;
+}
+q_free(item);
+q_free(owner);
+}",
+        ),
+    ];
+
+    for (id, body) in never_handed_cases {
+        let measured = run_with_declarations(&declarations, body);
+        assert_eq!(
+            measured.status,
+            AnalysisStatus::Unsafe,
+            "{id}: {:?}",
+            measured.diagnostics
+        );
+        assert!(
+            measured
+                .diagnostics
+                .iter()
+                .any(|kind| matches!(kind, LegacyDiagnosticKind::CustodyConflict { .. })),
+            "{id}: expected CustodyConflict: {:?}",
+            measured.diagnostics
+        );
+    }
+
+    // Genuine double release after the uncontracted call stays Unsafe.
+    let double_release = run_with_declarations(
+        &declarations,
+        "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+foreign(owner, item);
+q_free(item);
+q_free(item);
+q_free(owner);
+}",
+    );
+    assert_eq!(
+        double_release.status,
+        AnalysisStatus::Unsafe,
+        "double release after uncontracted call must stay Unsafe: {:?}",
+        double_release.diagnostics
+    );
+    assert!(
+        double_release
+            .diagnostics
+            .iter()
+            .any(|kind| matches!(kind, LegacyDiagnosticKind::DoubleRelease { .. })),
+        "double release after uncontracted call must report DoubleRelease: {:?}",
+        double_release.diagnostics
+    );
+}

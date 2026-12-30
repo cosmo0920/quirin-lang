@@ -6821,14 +6821,24 @@ pub(super) fn transfer_base(
             // `Sparing` refusal preserves only plain automatic names of this
             // body, never address-taken, that the refused text cannot write; see [`RefusedWrites`].
             // Rule 5l (7): a declared removal the refused text calls, read
-            // from the bindings the statement ran in.
-            if let super::RefusedWrites::Removing { removals, .. } = writes {
+            // from the bindings the statement ran in, and (card
+            // UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION) any tracked container
+            // handed to an uncontracted call in the refused text.
+            if let super::RefusedWrites::Removing {
+                removals,
+                uncontracted_owners,
+                ..
+            } = writes
+            {
                 for removal in removals {
                     refused_removal::apply(
                         &mut state,
                         removal.owner.as_deref(),
                         removal.item.as_deref(),
                     );
+                }
+                for owner in uncontracted_owners {
+                    refused_removal::apply_uncontracted_owner(&mut state, owner);
                 }
             }
             for (place, pointer) in state.pointers.iter_mut() {

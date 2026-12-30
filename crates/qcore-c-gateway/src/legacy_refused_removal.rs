@@ -48,7 +48,8 @@ use std::collections::BTreeSet;
 
 use super::{
     AbstractState, CONTAINED, LIVE, ResourceContracts, ResourceParameterMode, TYPE_OPERATORS,
-    call_arguments, canonical_place, is_identifier, is_null_constant, refused_operands,
+    call_arguments, canonical_place, cast_place, is_identifier, is_null_constant,
+    refused_operands, strip_parentheses,
 };
 
 /// One declared removal a refused statement's text names: the places of its
@@ -152,6 +153,99 @@ pub(super) fn apply(state: &mut AbstractState, owner: Option<&str>, item: Option
         }
     }
     refused_operands::withdraw(state, &children);
+}
+
+/// C keywords and non-call constructs that may be followed by `(`.
+fn is_non_call_keyword(name: &str) -> bool {
+    matches!(
+        name,
+        "if" | "else"
+            | "for"
+            | "while"
+            | "do"
+            | "switch"
+            | "case"
+            | "return"
+            | "goto"
+            | "_Generic"
+            | "_Static_assert"
+            | "static_assert"
+            | "__attribute__"
+            | "__extension__"
+            | "__asm__"
+            | "__asm"
+            | "asm"
+    )
+}
+
+/// The place an uncontracted call's argument hands to the callee: a plain or
+/// cast place, or the base place of an address-of expression (`&owner`,
+/// `&owner->head`). Null constants and unreadable expressions return `None`.
+fn uncontracted_argument_place(argument: &[&str]) -> Option<String> {
+    let argument = strip_parentheses(argument);
+    if is_null_constant(argument) {
+        return None;
+    }
+    if let Some(rest) = argument.strip_prefix(&["&"]) {
+        let rest = strip_parentheses(rest);
+        let place = canonical_place(rest).or_else(|| cast_place(rest))?;
+        let base = place
+            .split_once("->")
+            .or_else(|| place.split_once('.'))
+            .map_or(place.as_str(), |(base, _)| base);
+        return Some(base.to_owned());
+    }
+    canonical_place(argument).or_else(|| cast_place(argument))
+}
+
+/// Card **UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION**: every place handed as an
+/// argument to an uncontracted call that the complete text of one refused
+/// statement evaluates. Calls inside a type operator's operand are not
+/// evaluated, contracted calls follow their declared contract (never this
+/// list), and C keywords followed by `(` are not calls.
+pub(super) fn uncontracted_owners(texts: &[&str], contracts: &ResourceContracts) -> Vec<String> {
+    let mut owners = Vec::new();
+    let mut index = 0;
+    while index + 1 < texts.len() {
+        if TYPE_OPERATORS.contains(&texts[index]) {
+            index = if texts[index + 1] == "(" {
+                crate::member_handoff::matching(texts, index + 1, "(", ")").unwrap_or(texts.len())
+            } else {
+                index + 1
+            } + 1;
+            continue;
+        }
+        if is_identifier(texts[index])
+            && texts[index + 1] == "("
+            && !is_non_call_keyword(texts[index])
+            && contracts.contract(texts[index]).is_none()
+        {
+            for argument in call_arguments(texts, index).unwrap_or_default() {
+                if let Some(place) = uncontracted_argument_place(argument)
+                    && !owners.contains(&place)
+                {
+                    owners.push(place);
+                }
+            }
+        }
+        index += 1;
+    }
+    owners
+}
+
+/// Card **UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION**: an uncontracted call
+/// handed a place that denotes a tracked object may have detached any child
+/// contained in it. A place that is unbound or carries no tracked targets
+/// (such as a caller-held formal or scalar) does not denote a container
+/// handed to the call, so it leaves unrelated containers untouched.
+pub(super) fn apply_uncontracted_owner(state: &mut AbstractState, owner: &str) {
+    let Some(pointer) = state.pointers.get(owner) else {
+        return;
+    };
+    if pointer.targets.is_empty() {
+        return;
+    }
+    apply(state, Some(owner), None);
 }
 
 #[cfg(test)]
