@@ -428,45 +428,40 @@ fn verdict_lock_helper_self_checks() {
     let mut flipped = exact.clone();
     flipped.get_mut("case_a").unwrap().verdict = "Safe".to_owned();
     let errs = compare_against_lock("demo", &base_lock, &flipped).unwrap_err();
-    assert!(
-        errs.iter()
-            .any(|e| e.contains("case_a") && e.contains("verdict mismatch"))
-    );
+    assert!(errs
+        .iter()
+        .any(|e| e.contains("case_a") && e.contains("verdict mismatch")));
 
     // 5. Diagnostics mismatch fails closed.
     let mut diag_drift = exact.clone();
     diag_drift.get_mut("case_a").unwrap().diagnostics = vec![];
     let errs = compare_against_lock("demo", &base_lock, &diag_drift).unwrap_err();
-    assert!(
-        errs.iter()
-            .any(|e| e.contains("case_a") && e.contains("diagnostics mismatch"))
-    );
+    assert!(errs
+        .iter()
+        .any(|e| e.contains("case_a") && e.contains("diagnostics mismatch")));
 
     // 6. Source SHA-256 mismatch fails closed.
     let mut src_drift = exact.clone();
     src_drift.get_mut("case_a").unwrap().source_sha256 =
         canonical_lf_sha256("void subject(int x) {}");
     let errs = compare_against_lock("demo", &base_lock, &src_drift).unwrap_err();
-    assert!(
-        errs.iter()
-            .any(|e| e.contains("case_a") && e.contains("source_sha256 mismatch"))
-    );
+    assert!(errs
+        .iter()
+        .any(|e| e.contains("case_a") && e.contains("source_sha256 mismatch")));
 
     // 7. Orphaned locked case fails closed.
     let errs = compare_against_lock("demo", &base_lock, &BTreeMap::new()).unwrap_err();
-    assert!(
-        errs.iter()
-            .any(|e| e.contains("case_a") && e.contains("orphaned"))
-    );
+    assert!(errs
+        .iter()
+        .any(|e| e.contains("case_a") && e.contains("orphaned")));
 
     // 8. Missing locked case fails closed.
     let mut extra = exact.clone();
     extra.insert("case_b".to_owned(), base_obs);
     let errs = compare_against_lock("demo", &base_lock, &extra).unwrap_err();
-    assert!(
-        errs.iter()
-            .any(|e| e.contains("case_b") && e.contains("missing"))
-    );
+    assert!(errs
+        .iter()
+        .any(|e| e.contains("case_b") && e.contains("missing")));
 
     // 9. Unknown JSON field fails closed (deny_unknown_fields).
     let bad_json = r#"{"schema_version":1,"suite":"demo","cases":{},"extra":true}"#;

@@ -1855,6 +1855,198 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_unique_node"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "actual_pointer_cast"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "cast_place_reads"
+        }
+      ],
+      "lean_fn": "firstClassificationNoNodeKeeps",
+      "lean_output_type": "Bool",
+      "name": "first_classification_no_node_keeps",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "a0_u0_p0_r0",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": false,
+            "cast_place_reads": false,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u0_p0_r1",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": false,
+            "cast_place_reads": true,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u0_p1_r0",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": false,
+            "cast_place_reads": false,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u0_p1_r1",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": false,
+            "cast_place_reads": true,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u1_p0_r0",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": false,
+            "cast_place_reads": false,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u1_p0_r1",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": false,
+            "cast_place_reads": true,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u1_p1_r0",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": false,
+            "cast_place_reads": false,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_u1_p1_r1",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": false,
+            "cast_place_reads": true,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u0_p0_r0",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": true,
+            "cast_place_reads": false,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u0_p0_r1",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": true,
+            "cast_place_reads": true,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "a1_u0_p1_r0",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": true,
+            "cast_place_reads": false,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u0_p1_r1",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": true,
+            "cast_place_reads": true,
+            "has_unique_node": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u1_p0_r0",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": true,
+            "cast_place_reads": false,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u1_p0_r1",
+          "input": {
+            "actual_pointer_cast": false,
+            "admitted": true,
+            "cast_place_reads": true,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u1_p1_r0",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": true,
+            "cast_place_reads": false,
+            "has_unique_node": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_u1_p1_r1",
+          "input": {
+            "actual_pointer_cast": true,
+            "admitted": true,
+            "cast_place_reads": true,
+            "has_unique_node": true
+          }
+        }
+      ]
     }
   ]
 }

@@ -227,4 +227,29 @@ theorem plain_name_actual_view_keeps_vectors_hold :
 
 theorem plain_name_actual_view_keeps_vectors_count : plainNameActualViewKeepsVectors.length = 8 := by decide
 
+def firstClassificationNoNodeKeepsVectors : List (Bool × Bool × Bool × Bool × Bool) :=
+  [ (false, false, false, false, true)
+  , (false, false, false, true, true)
+  , (false, false, true, false, true)
+  , (false, false, true, true, true)
+  , (false, true, false, false, true)
+  , (false, true, false, true, true)
+  , (false, true, true, false, true)
+  , (false, true, true, true, true)
+  , (true, false, false, false, true)
+  , (true, false, false, true, true)
+  , (true, false, true, false, false)
+  , (true, false, true, true, true)
+  , (true, true, false, false, true)
+  , (true, true, false, true, true)
+  , (true, true, true, false, true)
+  , (true, true, true, true, true)
+  ]
+
+theorem first_classification_no_node_keeps_vectors_hold :
+    firstClassificationNoNodeKeepsVectors.all (fun (a0, a1, a2, a3, expected) => firstClassificationNoNodeKeeps a0 a1 a2 a3 == expected) = true := by
+  decide
+
+theorem first_classification_no_node_keeps_vectors_count : firstClassificationNoNodeKeepsVectors.length = 16 := by decide
+
 end QCore.Vectors.UncastLaterLoweringsVectors

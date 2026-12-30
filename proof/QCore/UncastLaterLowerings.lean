@@ -393,4 +393,51 @@ theorem non_call_actual_or_non_plain_view_kept (ca pv aa : Bool) :
       plainNameActualViewKeeps ca false aa = true := by
   constructor <;> cases ca <;> cases pv <;> cases aa <;> rfl
 
+/-! ## First classification without a unique Clang node
+(card FQ70-FIRST-CLASSIFICATION-NO-NODE, gateway rule 12h amended) -/
+
+/-- Rust `first_classification_no_node_keeps`: when hook H-U0 is asked of a
+statement's or returned call's first classification and no unique Clang node
+is available (`hasUniqueNode = false`), an admission (`admitted = true`) is
+refused fail-closed whenever an actual spells a pointer cast
+(`actualPointerCast = true`) that rule 12y's `cast_place` does not read as a
+plain object name (`castPlaceReads = false`). -/
+def firstClassificationNoNodeKeeps
+    (admitted hasUniqueNode actualPointerCast castPlaceReads : Bool) : Bool :=
+  !admitted || hasUniqueNode || !actualPointerCast || castPlaceReads
+
+/-- First classification's answer after hook H-U0's no-node guard. -/
+def guardedFirstClassificationNoNode
+    (hasUniqueNode actualPointerCast castPlaceReads : Bool) (a : Answer) : Answer :=
+  if firstClassificationNoNodeKeeps (a == .admit) hasUniqueNode actualPointerCast castPlaceReads
+  then a
+  else .refuse
+
+theorem first_classification_no_node_refuses_unread_cast (a : Answer) :
+    guardedFirstClassificationNoNode false true false a ≠ .admit := by
+  cases a <;> simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+
+theorem first_classification_no_node_keeps_refusal (u p r : Bool) :
+    guardedFirstClassificationNoNode u p r .refuse = .refuse := by
+  simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+
+theorem first_classification_no_node_only_removes_admissions (u p r : Bool) (a : Answer) :
+    guardedFirstClassificationNoNode u p r a = a ∨
+      (a = .admit ∧ guardedFirstClassificationNoNode u p r a = .refuse) := by
+  cases a <;> cases u <;> cases p <;> cases r <;>
+    simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+
+theorem first_classification_no_node_unique_node_unchanged (p r : Bool) (a : Answer) :
+    guardedFirstClassificationNoNode true p r a = a := by
+  simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+
+theorem first_classification_no_node_readable_cast_kept (u : Bool) (a : Answer) :
+    guardedFirstClassificationNoNode u true true a = a := by
+  cases a <;> cases u <;> simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+
+theorem first_classification_no_node_no_cast_kept (u r : Bool) (a : Answer) :
+    guardedFirstClassificationNoNode u false r a = a := by
+  cases a <;> cases u <;> cases r <;>
+    simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+
 end QCore.UncastLaterLowerings

@@ -42,10 +42,10 @@
 //!   widening (rule 11w's T7/T8 statement fallback) is applied here with the
 //!   original statement's Clang node for the promoted-type check.
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::{LegacyInstruction, Parser, Statement, Token};
-use crate::cast_semantics::{CastSite, ConversionClass, Position, explicit_casts};
+use crate::cast_semantics::{explicit_casts, CastSite, ConversionClass, Position};
 use crate::typed_access_path::{qual, record_row};
 use crate::typed_c_ast::{children, kind};
 
@@ -364,6 +364,60 @@ pub(crate) fn later_route_keeps(uncast_route: bool, admitted: bool, hides: bool)
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn return_fallback_keeps(admitted: bool, hides: bool) -> bool {
     later_route_keeps(false, admitted, hides)
+}
+
+/// Card FQ70-FIRST-CLASSIFICATION-NO-NODE: the decision hook H-U0 takes when
+/// no unique Clang node is available for a statement's or returned call's
+/// first classification (`QCore.UncastLaterLowerings.firstClassificationNoNodeKeeps`,
+/// bound by `tests/vectors/uncast_later_lowerings.vectors.json`). An admitted
+/// first classification (`admitted == true`) with no unique Clang node
+/// (`has_unique_node == false`) is refused fail-closed when an actual spells a
+/// pointer cast (`actual_pointer_cast == true`) that rule 12y's `cast_place`
+/// does not read as a plain object name (`cast_place_reads == false`).
+pub(crate) fn first_classification_no_node_keeps(
+    admitted: bool,
+    has_unique_node: bool,
+    actual_pointer_cast: bool,
+    cast_place_reads: bool,
+) -> bool {
+    !admitted || has_unique_node || !actual_pointer_cast || cast_place_reads
+}
+
+/// Card FQ70-FIRST-CLASSIFICATION-NO-NODE: inspects the call actuals in
+/// `tokens` when `elaboration_node` found no unique Clang node. Returns
+/// `(actual_pointer_cast, cast_place_reads)`:
+/// - `(false, false)` when no actual spells a pointer cast;
+/// - `(true, true)` when every actual spelling a pointer cast is read by rule
+///   12y's `cast_place` as a plain object name (no `.`, `[`, `*`, `->`);
+/// - `(true, false)` when any actual spells a pointer cast that `cast_place`
+///   does not read as a plain object name, or when `tokens` may hold a pointer
+///   cast and the call's argument spans cannot be extracted (fail-closed).
+fn actual_pointer_cast_reading(tokens: &[Token], texts: &[&str]) -> (bool, bool) {
+    if !may_hold_a_pointer_cast(tokens) {
+        return (false, false);
+    }
+    let Some((call_index, _)) = super::find_call(texts) else {
+        return (true, false);
+    };
+    let Some(spans) = super::call_argument_spans(texts, call_index) else {
+        return (true, false);
+    };
+    let mut saw_pointer_cast = false;
+    let mut all_read_by_cast_place = true;
+    for (start, end) in spans {
+        let arg_tokens = &tokens[start..end];
+        if !may_hold_a_pointer_cast(arg_tokens) {
+            continue;
+        }
+        saw_pointer_cast = true;
+        let reads_plain_place = super::token_shapes::cast_place(&texts[start..end])
+            .is_some_and(|place| !place.contains(['.', '[', '*']) && !place.contains("->"));
+        if !reads_plain_place {
+            all_read_by_cast_place = false;
+            break;
+        }
+    }
+    (saw_pointer_cast, saw_pointer_cast && all_read_by_cast_place)
 }
 
 /// Round 3's amendment of H-U (rule 12h), narrowed by card R12H-NARROW to
@@ -687,11 +741,43 @@ impl Parser<'_> {
         {
             return None;
         }
-        let index = self.typed_positions_index().cloned()?;
+        let index = self.typed_positions_index().cloned();
         let wanted = texts(tokens);
-        let statement = Self::elaboration_node(&index, tokens.first()?.line, &wanted, &|node| {
-            matches!(kind(node), "DeclStmt" | "BinaryOperator" | "CallExpr")
-        })?;
+        let statement = index.as_ref().and_then(|index| {
+            Self::elaboration_node(index, tokens.first()?.line, &wanted, &|node| {
+                matches!(kind(node), "DeclStmt" | "BinaryOperator" | "CallExpr")
+            })
+        });
+        let Some((index, statement)) = index.as_ref().zip(statement) else {
+            // Inside hook H-U's own uncast lowering, the original statement's
+            // unique Clang node was already checked and every unread hidden
+            // place removed.
+            if self.uncast_lowering {
+                return None;
+            }
+            // Card FQ70-FIRST-CLASSIFICATION-NO-NODE: without a unique Clang
+            // node, refuse an admitted first classification whose actual spells
+            // a pointer cast that `cast_place` does not read as a plain place.
+            let (actual_pointer_cast, cast_place_reads) =
+                actual_pointer_cast_reading(tokens, &wanted);
+            if !first_classification_no_node_keeps(
+                true,
+                false,
+                actual_pointer_cast,
+                cast_place_reads,
+            ) {
+                self.restore_probe_state(before);
+                let line = tokens.first().map_or(0, |token| token.line);
+                self.record_uncast(line, tokens, "uncast-actuals-no-node-refused", &[]);
+                return Some(LegacyInstruction::Unknown {
+                    description:
+                        "call actual pointer cast without unique Clang node refused fail-closed"
+                            .to_owned(),
+                    writes: super::RefusedWrites::Unbounded,
+                });
+            }
+            return None;
+        };
         // Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: a punned, unclassified-pointee,
         // or volatile/_Atomic view of a plain name at a call actual is refused
         // fail-closed, agreeing with rule 10k's FL-05 table.
@@ -709,7 +795,7 @@ impl Parser<'_> {
             });
         }
         let (synthetic, removed) =
-            uncast_tokens(&index, statement, tokens, &|site| hides_a_place(site))?;
+            uncast_tokens(index, statement, tokens, &|site| hides_a_place(site))?;
         self.restore_probe_state(before);
         let repaired = self.classify_simple(&synthetic);
         let answer = if matches!(repaired, LegacyInstruction::ContractCall { .. }) {
@@ -744,11 +830,36 @@ impl Parser<'_> {
         {
             return None;
         }
-        let index = self.typed_positions_index().cloned()?;
+        let index = self.typed_positions_index().cloned();
         let wanted = texts(call);
-        let node = Self::elaboration_node(&index, call.first()?.line, &wanted, &|node| {
-            kind(node) == "CallExpr"
-        })?;
+        let node = index.as_ref().and_then(|index| {
+            Self::elaboration_node(index, call.first()?.line, &wanted, &|node| {
+                kind(node) == "CallExpr"
+            })
+        });
+        let Some((index, node)) = index.as_ref().zip(node) else {
+            // Card FQ70-FIRST-CLASSIFICATION-NO-NODE: without a unique Clang
+            // node, refuse an admitted returned call whose actual spells a
+            // pointer cast that `cast_place` does not read as a plain place.
+            let (actual_pointer_cast, cast_place_reads) =
+                actual_pointer_cast_reading(call, &wanted);
+            if !first_classification_no_node_keeps(
+                true,
+                false,
+                actual_pointer_cast,
+                cast_place_reads,
+            ) {
+                self.restore_probe_state(before);
+                let line = call.first().map_or(0, |token| token.line);
+                self.record_uncast(line, call, "uncast-return-actuals-no-node-refused", &[]);
+                return Some(LegacyInstruction::Unknown {
+                    description: "returned call actual pointer cast without unique Clang node refused fail-closed"
+                        .to_owned(),
+                    writes: super::RefusedWrites::Unbounded,
+                });
+            }
+            return None;
+        };
         // Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: refuse a punned,
         // unclassified-pointee, or volatile/_Atomic view of a plain name
         // at a returned call actual fail-closed, agreeing with rule 10k.
@@ -766,7 +877,7 @@ impl Parser<'_> {
                 writes: super::RefusedWrites::Unbounded,
             });
         }
-        let (uncast, removed) = uncast_tokens(&index, node, call, &|site| hides_a_place(site))?;
+        let (uncast, removed) = uncast_tokens(index, node, call, &|site| hides_a_place(site))?;
         let mut synthetic = prefix.to_vec();
         synthetic.extend(uncast);
         self.restore_probe_state(before);
@@ -1281,6 +1392,81 @@ mod uncast_later_lowerings_tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(plain_actual_keeps.len(), 8);
+        let first_no_node_keeps = harness.assert_table(
+            "first_classification_no_node_keeps",
+            |row| {
+                super::first_classification_no_node_keeps(
+                    row.bool("admitted"),
+                    row.bool("has_unique_node"),
+                    row.bool("actual_pointer_cast"),
+                    row.bool("cast_place_reads"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(first_no_node_keeps.len(), 16);
         harness.finish();
+    }
+
+    fn lex(texts: &[&str]) -> Vec<crate::legacy_c::Token> {
+        texts
+            .iter()
+            .enumerate()
+            .map(|(offset, text)| crate::legacy_c::Token {
+                text: (*text).to_owned(),
+                line: 1,
+                offset,
+                separated_sign: false,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fq70_actual_pointer_cast_reading_unit_cases() {
+        // Negative cases: pointer casts that `cast_place` does not read as a plain name.
+        for texts in [
+            &[
+                "cg_pair", "(", "(", "char", "*", "const", ")", "t", ",", "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "char", "*", ")", "(", "void", "*", ")", "t", ",", "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "char", "*", ")", "(", "(", "void", "*", ")", "t", ")", ",",
+                "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "void", "*", ")", "r", "-", ">", "t", ",", "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "void", "*", ")", "t", ",", "(", "char", "*", "const", ")",
+                "u", ")",
+            ][..],
+            // Unparseable call with a pointer cast fails closed.
+            &["(", "char", "*", "const", ")", "t"][..],
+        ] {
+            let tokens = lex(texts);
+            let (actual_cast, cast_reads) = super::actual_pointer_cast_reading(&tokens, texts);
+            assert!(
+                !super::first_classification_no_node_keeps(true, false, actual_cast, cast_reads),
+                "expected refusal for {texts:?}, got ({actual_cast}, {cast_reads})"
+            );
+        }
+
+        // Positive cases: readable single cast or no cast in actuals.
+        for texts in [
+            &["cg_pair", "(", "(", "void", "*", ")", "t", ",", "1", ")"][..],
+            &["cg_pair", "(", "t", ",", "1", ")"][..],
+            &[
+                "void", "*", "p", "=", "(", "void", "*", ")", "q_alloc", "(", ")",
+            ][..],
+        ] {
+            let tokens = lex(texts);
+            let (actual_cast, cast_reads) = super::actual_pointer_cast_reading(&tokens, texts);
+            assert!(
+                super::first_classification_no_node_keeps(true, false, actual_cast, cast_reads),
+                "expected keep for {texts:?}, got ({actual_cast}, {cast_reads})"
+            );
+        }
     }
 }

@@ -32,12 +32,12 @@
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyInstruction,
-    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    analyze_unrestricted_c11, check_legacy_safety_certificate, AnalysisStatus, C11TranslationUnit,
+    LegacyDiagnosticKind, LegacyInstruction, LegacyProgramSummary, ResourceContracts,
+    UnrestrictedLegacyResult,
 };
 use qcore_c_gateway::typed_source::{
-    SourceImportProfile, SourceResult, SourceSummary, import_source_functions,
+    import_source_functions, SourceImportProfile, SourceResult, SourceSummary,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 

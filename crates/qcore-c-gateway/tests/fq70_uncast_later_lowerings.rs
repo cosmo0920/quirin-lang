@@ -29,7 +29,7 @@ mod clang_gap;
 #[path = "support/verdict_lock.rs"]
 mod verdict_lock;
 
-use clang_gap::{DECLARATIONS, clang_available, contract_sources, g_function};
+use clang_gap::{clang_available, contract_sources, g_function, DECLARATIONS};
 
 const RECORDS: &str = "struct T { int x; char *name; };\n\
                        struct R { int code; struct T *t; };\n";
@@ -309,6 +309,136 @@ fn return_fallbacks_readable_or_uncast_live_stay_safe() {
             "return_11g_stmt_expr_no_cast_live",
             format!(
                 "{RECORDS}int subject(struct T *t) {{ return ({{ int v = r_borrow_code(t); v; }}); }}\n"
+            ),
+        ),
+    ];
+    for (id, src) in live_cases {
+        let run = g_function(&src, "subject");
+        assert!(run.safe(), "{id}: {run:?}");
+    }
+}
+
+/// Card FQ70-FIRST-CLASSIFICATION-NO-NODE negative tests: when a statement or
+/// returned call has no unique Clang node (e.g. a macro expansion or identical
+/// call repeated on one line) and an actual spells a pointer cast that
+/// `cast_place` does not read (`(char * const) t`, `(char *)(void *) t`,
+/// `(char *)((void *) t)`), hook H-U0 must refuse the admitted first
+/// classification fail-closed so a use after release is never `Safe`.
+#[test]
+fn first_classification_no_node_refuses_unread_pointer_cast() {
+    if !clang_available() {
+        return;
+    }
+    let released_cases = [
+        (
+            "macro_repeated_one_line_qualified_cast_released",
+            format!(
+                "{RECORDS}\
+                 #define CALL_QUAL(p) cg_pair((char * const) (p), 1)\n\
+                 void subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 CALL_QUAL(t); CALL_QUAL(t); }}\n"
+            ),
+        ),
+        (
+            "macro_repeated_one_line_chained_cast_released",
+            format!(
+                "{RECORDS}\
+                 #define CALL_CHAIN(p) cg_pair((char *)(void *) (p), 1)\n\
+                 void subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 CALL_CHAIN(t); CALL_CHAIN(t); }}\n"
+            ),
+        ),
+        (
+            "macro_repeated_one_line_parenthesised_chain_released",
+            format!(
+                "{RECORDS}\
+                 #define CALL_PCHAIN(p) cg_pair((char *)((void *) (p)), 1)\n\
+                 void subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 CALL_PCHAIN(t); CALL_PCHAIN(t); }}\n"
+            ),
+        ),
+        (
+            "repeated_statement_one_line_qualified_cast_released",
+            format!(
+                "{RECORDS}\
+                 void subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 cg_pair((char * const) t, 1); cg_pair((char * const) t, 1); }}\n"
+            ),
+        ),
+        (
+            "repeated_return_one_line_qualified_cast_released",
+            format!(
+                "{RECORDS}\
+                 int subject(int cond) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 if (cond) return r_borrow_code((char * const) t); return r_borrow_code((char * const) t); }}\n"
+            ),
+        ),
+        (
+            "repeated_return_one_line_chained_cast_released",
+            format!(
+                "{RECORDS}\
+                 int subject(int cond) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 if (cond) return r_borrow_code((char *)(void *) t); return r_borrow_code((char *)(void *) t); }}\n"
+            ),
+        ),
+        (
+            "macro_repeated_one_line_readable_cast_released",
+            format!(
+                "{RECORDS}\
+                 #define CALL_VOID(p) cg_pair((void *) (p), 1)\n\
+                 void subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 CALL_VOID(t); CALL_VOID(t); }}\n"
+            ),
+        ),
+    ];
+    for (id, src) in released_cases {
+        let run = g_function(&src, "subject");
+        assert!(!run.safe(), "{id}: {run:?}");
+    }
+}
+
+/// Card FQ70-FIRST-CLASSIFICATION-NO-NODE positive controls: repeated macros
+/// or statements on one line whose actuals either carry no pointer cast or
+/// carry a single `cast_place`-readable cast (`(void *) t`) over a live place
+/// stay `Safe`, and a unique-node `(char * const) t` over a live place stays
+/// `Safe`.
+#[test]
+fn first_classification_no_node_clean_controls_stay_safe() {
+    if !clang_available() {
+        return;
+    }
+    let live_cases = [
+        (
+            "macro_repeated_one_line_readable_cast_live",
+            format!(
+                "{RECORDS}\
+                 #define CALL_VOID(p) cg_pair((void *) (p), 1)\n\
+                 void subject(void) {{ struct T *t = q_alloc(); \
+                 CALL_VOID(t); CALL_VOID(t); q_free(t); }}\n"
+            ),
+        ),
+        (
+            "repeated_statement_one_line_no_cast_live",
+            format!(
+                "{RECORDS}\
+                 void subject(void) {{ struct T *t = q_alloc(); \
+                 cg_pair(t, 1); cg_pair(t, 1); q_free(t); }}\n"
+            ),
+        ),
+        (
+            "repeated_return_one_line_readable_cast_live",
+            format!(
+                "{RECORDS}\
+                 int subject(struct T *t, int cond) {{ \
+                 if (cond) return r_borrow_code((void *) t); return r_borrow_code((void *) t); }}\n"
+            ),
+        ),
+        (
+            "unique_node_qualified_cast_live",
+            format!(
+                "{RECORDS}\
+                 void subject(void) {{ struct T *t = q_alloc(); \
+                 cg_pair((char * const) t, 1); q_free(t); }}\n"
             ),
         ),
     ];
