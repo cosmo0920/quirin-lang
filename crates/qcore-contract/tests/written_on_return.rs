@@ -76,6 +76,7 @@ fn a_written_clause_loads_beside_the_plain_entry() {
             &[WrittenOnReturn {
                 parameter: 1,
                 relation: ReturnRelation::new(RelationOp::Eq, 0),
+                byte_count_parameter: None,
             }][..]
         )
     );
@@ -308,6 +309,7 @@ contract {
             &[WrittenOnReturn {
                 parameter: 1,
                 relation: ReturnRelation::new(RelationOp::Eq, 0),
+                byte_count_parameter: None,
             }][..]
         )
     );
@@ -325,5 +327,74 @@ contract {
         );
         let error = load(&declaration("i32", &clauses)).expect_err("same parameter rejects");
         assert!(error.contains("written both"), "{error}");
+    }
+}
+
+/// Card **RETURN-CORRELATED-WRITE-BYTE-COUNT**: the counted written form
+/// `resource_on_return(OP, VALUE, resource_written(buf, count))` records
+/// `byte_count_parameter` and rejects invalid count parameters.
+#[test]
+fn a_counted_written_clause_loads_and_rejects_malformed() {
+    let valid = "extern fn pipe_read_all(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, -1, resource_written(buf, count));
+    ensures normal resource_return_none();
+};
+";
+    let loaded = load(valid).expect("counted written clause loads");
+    assert_eq!(
+        loaded.written_on_return("pipe_read_all"),
+        Some(
+            &[WrittenOnReturn {
+                parameter: 1,
+                relation: ReturnRelation::new(RelationOp::Ne, -1),
+                byte_count_parameter: Some(2),
+            }][..]
+        )
+    );
+
+    for (label, text) in [
+        (
+            "unknown count parameter",
+            "extern fn bad(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, -1, resource_written(buf, missing));
+    ensures normal resource_return_none();
+};",
+        ),
+        (
+            "count same as buf",
+            "extern fn bad(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, -1, resource_written(buf, buf));
+    ensures normal resource_return_none();
+};",
+        ),
+        (
+            "pointer count parameter",
+            "extern fn bad(other: ptr<mut, u8>, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(other);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, -1, resource_written(buf, other));
+    ensures normal resource_return_none();
+};",
+        ),
+    ] {
+        assert!(load(text).is_err(), "{label} must reject");
     }
 }

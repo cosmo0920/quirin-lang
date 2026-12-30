@@ -31,6 +31,14 @@ import QCore.Vectors.ReturnCorrelatedWriteVectors
 #print axioms QCore.ReturnCorrelatedWrite.the_rule_only_removes
 #print axioms QCore.ReturnCorrelatedWrite.the_measured_shapes_discharge
 #print axioms QCore.ReturnCorrelatedWrite.dischargesArgs_sound
+#print axioms QCore.ReturnCorrelatedWrite.narrowed_fact_admitted_sound
+#print axioms QCore.ReturnCorrelatedWrite.discharged_counted_use_is_written
+#print axioms QCore.ReturnCorrelatedWrite.narrowed_eq_keeps_missing
+#print axioms QCore.ReturnCorrelatedWrite.narrowed_out_of_range_keeps_missing
+#print axioms QCore.ReturnCorrelatedWrite.partial_or_mismatched_count_keeps_missing
+#print axioms QCore.ReturnCorrelatedWrite.byte_count_measured_shapes_discharge
 
 #print axioms QCore.Vectors.ReturnCorrelatedWriteVectors.discharges_vectors_hold
 #print axioms QCore.Vectors.ReturnCorrelatedWriteVectors.implies_vectors_hold
+#print axioms QCore.Vectors.ReturnCorrelatedWriteVectors.narrowed_fact_admitted_vectors_hold
+#print axioms QCore.Vectors.ReturnCorrelatedWriteVectors.discharges_counted_vectors_hold

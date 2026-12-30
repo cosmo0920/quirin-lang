@@ -3024,11 +3024,16 @@ fn load_function_in(
     let mut quant_variant_block: Option<
         qcore_frontend::quant_variant_block::ParsedQuantVariantBlock,
     > = None;
-    // Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3): every return-correlated
-    // write, `resource_on_return(OP, VALUE, resource_written(p))`, in clause
+    // Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3) and
+    // RETURN-CORRELATED-WRITE-BYTE-COUNT: every return-correlated write,
+    // `resource_on_return(OP, VALUE, resource_written(p))` or
+    // `resource_on_return(OP, VALUE, resource_written(buf, count))`, in clause
     // order; validated once every mode is read.
-    let mut written_clauses: Vec<(qcore_schemas::relational_post::ReturnRelation, String)> =
-        Vec::new();
+    let mut written_clauses: Vec<(
+        qcore_schemas::relational_post::ReturnRelation,
+        String,
+        Option<String>,
+    )> = Vec::new();
     // Card CALLEE-RETENTION-CLASS1: every `resource_retained_by(p, h)` and
     // `resource_holder_reset(h)`, as written, in clause order.
     let mut retentions: Vec<(String, String, bool, Option<retained_by::WrittenGuard>)> = Vec::new();
@@ -4393,7 +4398,7 @@ fn load_function_in(
     // `resource_borrowed`, at most once, over a signed integer result read
     // by `resource_return_none()`. It states initialization, never custody.
     let mut written = Vec::with_capacity(written_clauses.len());
-    for (relation, name) in &written_clauses {
+    for (relation, name, count_name) in &written_clauses {
         let position = index(name)?;
         if !parameter_types[position].starts_with("ptr<mut,") {
             return Err(format!(
@@ -4418,6 +4423,35 @@ fn load_function_in(
                     .into(),
             );
         }
+        let byte_count_parameter = if let Some(count_name) = count_name {
+            let count_position = index(count_name)?;
+            if count_position == position {
+                return Err(format!(
+                    "a counted return-correlated write requires a distinct count parameter, \
+                     not `{count_name}`"
+                ));
+            }
+            let count_type = parameter_types[count_position].as_str();
+            if !relational::SIGNED_RESULTS.contains(&count_type)
+                && !relational::UNSIGNED_RESULTS.contains(&count_type)
+            {
+                return Err(format!(
+                    "a counted return-correlated write requires an integer count parameter, \
+                     not `{count_name}` ({count_type})"
+                ));
+            }
+            if parameters[count_position] != Some(ResourceParameterMode::Borrowed)
+                || parameter_kinds[count_position].is_some()
+            {
+                return Err(format!(
+                    "a counted return-correlated write requires an unconditional, unkinded \
+                     `resource_borrowed({count_name})`"
+                ));
+            }
+            Some(count_position)
+        } else {
+            None
+        };
         if written
             .iter()
             .any(|w: &qcore_schemas::relational_post::WrittenOnReturn| w.parameter == position)
@@ -4439,6 +4473,7 @@ fn load_function_in(
         written.push(qcore_schemas::relational_post::WrittenOnReturn {
             parameter: position,
             relation: *relation,
+            byte_count_parameter,
         });
     }
     // Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):

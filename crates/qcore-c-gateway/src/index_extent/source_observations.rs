@@ -1120,6 +1120,10 @@ struct CallStatus {
     /// Proven lower bound `ret >= lo` from the callee's same-TU body
     /// (`QCore.GuardedCallStatusJoin`).
     return_lower_bound: Option<i64>,
+    /// Card **RETURN-CORRELATED-WRITE-BYTE-COUNT**: when the call's return
+    /// value passed through a narrowing integer conversion, the representable
+    /// range `[lo, hi]` of the narrowed type.
+    narrowed_bounds: Option<(i64, i64)>,
 }
 
 /// Narrow a proven lower bound `lo` (`ret >= lo`) by branch edge `edge`
@@ -1405,6 +1409,14 @@ impl State {
                                     _ => None,
                                 };
                             if !shared.is_empty() {
+                                let narrowed_bounds =
+                                    match (left.narrowed_bounds, right.narrowed_bounds) {
+                                        (Some((l1, h1)), Some((l2, h2))) => {
+                                            Some((l1.max(l2), h1.min(h2)))
+                                        }
+                                        (Some(b), None) | (None, Some(b)) => Some(b),
+                                        (None, None) => None,
+                                    };
                                 next_statuses.insert(
                                     id,
                                     CallStatus {
@@ -1414,6 +1426,7 @@ impl State {
                                         written: shared,
                                         possible_returns,
                                         return_lower_bound,
+                                        narrowed_bounds,
                                     },
                                 );
                             }
@@ -1441,6 +1454,7 @@ impl State {
                                     written: kept,
                                     possible_returns: None,
                                     return_lower_bound: None,
+                                    narrowed_bounds: left.narrowed_bounds,
                                 },
                             );
                         }
@@ -1468,6 +1482,7 @@ impl State {
                                     written: kept,
                                     possible_returns: None,
                                     return_lower_bound: None,
+                                    narrowed_bounds: right.narrowed_bounds,
                                 },
                             );
                         }
@@ -6159,8 +6174,7 @@ impl Review<'_> {
 
     fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
         let mut node = strip(node);
-        let mut narrowed_int = false;
-        let mut unsigned_narrowed = false;
+        let mut narrowed_bounds: Option<(i64, i64)> = None;
         loop {
             if kind(node) == "GenericSelectionExpr" {
                 node = strip(crate::generic_association::selected(node)?);
@@ -6170,21 +6184,16 @@ impl Review<'_> {
                 let inner = strip(kids(node).next()?);
                 // `_Bool` (`{0, 1}`) widening to any integer type is strictly
                 // value-preserving, so all return relations (`!= 0`, `== 0`, ...)
-                // remain exact. Unsigned-to-unsigned narrowing (C11 §6.3.1.3(2))
-                // is strictly well-defined (`x mod 2^N`), preserving `!= 0`.
-                // Signed/mixed integer conversions may narrow or be impl-defined.
+                // remain exact. Any other integer conversion (C11 §6.3.1.3p1)
+                // is value-preserving on every constant representable by the
+                // destination type, so `narrow(v) != k` implies `v != k` iff
+                // `k` lies in the destination type's representable range `[lo, hi]`.
                 if !matches!(normalize_c_type(&qual(inner)), "_Bool" | "bool") {
-                    if is_unsigned_int_type(&qual(node)) && is_unsigned_int_type(&qual(inner)) {
-                        unsigned_narrowed = true;
-                    } else {
-                        // The one relation kept below is on `-1`, which only a
-                        // signed type holds: `-1` read as unsigned is above
-                        // every constant.
-                        if IntType::of_spelling(&qual(node))?.signed != Some(true) {
-                            return None;
-                        }
-                        narrowed_int = true;
-                    }
+                    let dst_bounds = int_type_bounds(IntType::of_spelling(&qual(node))?)?;
+                    narrowed_bounds = Some(match narrowed_bounds {
+                        None => dst_bounds,
+                        Some((lo, hi)) => (lo.max(dst_bounds.0), hi.min(dst_bounds.1)),
+                    });
                 }
                 node = inner;
                 continue;
@@ -6218,9 +6227,11 @@ impl Review<'_> {
         {
             return None;
         }
-        // Card OUT-PARAM-ON-RETURN-INIT (rule 123): a return-correlated write
-        // counts only while its declaration stands at this arity, and only
-        // at an actual that is exactly `&x`.
+        // Card OUT-PARAM-ON-RETURN-INIT (rule 123) and
+        // RETURN-CORRELATED-WRITE-BYTE-COUNT: a return-correlated write
+        // counts only while its declaration stands at this arity, at an actual
+        // that is exactly `&x`, and — for the counted form `resource_written(buf, count)` —
+        // only when the `count` actual equals `sizeof(x)` (or `sizeof(T)` for `x`'s type).
         let mut written = self
             .contracts
             .standing_written_on_return(&name, arguments.len())
@@ -6228,6 +6239,17 @@ impl Review<'_> {
             .iter()
             .filter_map(|fact| {
                 let id = exact_address_actual(arguments.get(fact.parameter)?)?;
+                if let Some(count_param) = fact.byte_count_parameter {
+                    let count_arg = arguments.get(count_param)?;
+                    if !exact_sizeof_arg(
+                        count_arg,
+                        id,
+                        self.local_types.get(id).map(String::as_str),
+                        self.decl_desugared_types.get(id).map(String::as_str),
+                    ) {
+                        return None;
+                    }
+                }
                 Some((id.to_owned(), fact.relation))
             })
             .collect::<Vec<_>>();
@@ -6343,20 +6365,13 @@ impl Review<'_> {
             }
             written.extend(extra_written);
         }
-        // Under an implicit signed/mixed integer conversion (e.g. `int ret = ssize_fn(...)`),
-        // `(int)x != -1` still implies `x != -1` in two's complement, while other relations
-        // could be affected by narrowing truncation.
-        // Under an unsigned-to-unsigned narrowing conversion (e.g. `uint32_t off = u64_fn(...)`),
-        // C11 §6.3.1.3(2) defines `x mod 2^N`, so `(uint32_t)x != 0` strictly implies `x != 0`
-        // (while `== 0` does not, since `1ULL << 32` truncates to 0).
-        if narrowed_int || unsigned_narrowed {
+        // Card RETURN-CORRELATED-WRITE-BYTE-COUNT: under an implicit integer
+        // conversion to a type representing `[lo, hi]`, only a `!= k` relation
+        // whose constant `k` lies in `[lo, hi]` remains sound (`narrow(v) != k`
+        // implies `v != k`). `==` and non-representable constants are refused.
+        if let Some((lo, hi)) = narrowed_bounds {
             written.retain(|(_, rel)| {
-                (narrowed_int
-                    && !unsigned_narrowed
-                    && *rel == ReturnRelation::new(RelationOp::Ne, -1))
-                    || (unsigned_narrowed
-                        && !narrowed_int
-                        && *rel == ReturnRelation::new(RelationOp::Ne, 0))
+                crate::return_correlated_write::narrowed_fact_admitted(*rel, lo, hi)
             });
             if written.is_empty() {
                 return None;
@@ -6368,6 +6383,7 @@ impl Review<'_> {
                 written,
                 possible_returns: None,
                 return_lower_bound: None,
+                narrowed_bounds: Some((lo, hi)),
             });
         }
         if relational.is_none() && written.is_empty() {
@@ -6388,6 +6404,7 @@ impl Review<'_> {
             written,
             possible_returns,
             return_lower_bound,
+            narrowed_bounds: None,
         })
     }
 
@@ -8079,8 +8096,13 @@ impl Review<'_> {
                         exact_actual: true,
                         witness: true,
                     };
-                    if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact)
-                        || g_singleton.is_some_and(|v| fact.holds(i128::from(v)))
+                    if crate::return_correlated_write::discharges_counted(
+                        site,
+                        true,
+                        gst.narrowed_bounds,
+                        Some(edge),
+                        *fact,
+                    ) || g_singleton.is_some_and(|v| fact.holds(i128::from(v)))
                         || g_lo.is_some_and(|lo| lower_bound_implies(lo, *fact))
                     {
                         discharged.push(id.clone());
@@ -8141,8 +8163,13 @@ impl Review<'_> {
                 exact_actual: true,
                 witness: true,
             };
-            if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact)
-                || narrowed_singleton.is_some_and(|v| fact.holds(i128::from(v)))
+            if crate::return_correlated_write::discharges_counted(
+                site,
+                true,
+                status.narrowed_bounds,
+                Some(edge),
+                *fact,
+            ) || narrowed_singleton.is_some_and(|v| fact.holds(i128::from(v)))
                 || narrowed_lo.is_some_and(|lo| lower_bound_implies(lo, *fact))
             {
                 state.missing.remove(id);
@@ -10125,6 +10152,65 @@ fn walk_intra_tu_writes(
     }
 }
 
+/// Card **RETURN-CORRELATED-WRITE-BYTE-COUNT**: representable range `[lo, hi]`
+/// of an integer type on every supported target (LLP64-safe: `long` uses its
+/// 32-bit minimum width; plain `char` with target-defined signedness returns
+/// `None` fail-closed).
+fn int_type_bounds(ty: IntType) -> Option<(i64, i64)> {
+    match ty.signed? {
+        true => {
+            if ty.min_bits >= 64 {
+                Some((i64::MIN, i64::MAX))
+            } else {
+                let half = 1i64 << (ty.min_bits - 1);
+                Some((-half, half - 1))
+            }
+        }
+        false => {
+            if ty.min_bits >= 63 {
+                Some((0, i64::MAX))
+            } else {
+                Some((0, (1i64 << ty.min_bits) - 1))
+            }
+        }
+    }
+}
+
+/// Card **RETURN-CORRELATED-WRITE-BYTE-COUNT**: whether `size_arg` is an exact
+/// `sizeof(target)` or `sizeof(T)` where `T` matches `target`'s written or
+/// desugared C type. Partial counts (e.g. `sizeof(x) - 1`, `4`) and mismatched
+/// types (`sizeof(int)` for a pointer) return `false` fail-closed.
+fn exact_sizeof_arg(
+    size_arg: &Value,
+    target_id: &str,
+    target_written_type: Option<&str>,
+    target_desugared_type: Option<&str>,
+) -> bool {
+    let arg = operand(size_arg);
+    if kind(arg) == "UnaryExprOrTypeTraitExpr" && arg["name"].as_str() == Some("sizeof") {
+        if let Some(inner) = kids(arg).next()
+            && let Some((id, _, _)) = decl_ref(operand(inner))
+            && id == target_id
+        {
+            return true;
+        }
+        let arg_written = arg["argType"]["qualType"].as_str().map(normalize_c_type);
+        let arg_desugared = arg["argType"]["desugaredQualType"]
+            .as_str()
+            .map(normalize_c_type);
+        let var_written = target_written_type.map(normalize_c_type);
+        let var_desugared = target_desugared_type.map(normalize_c_type);
+        if (arg_written.is_some() && arg_written == var_written)
+            || (arg_desugared.is_some() && arg_desugared == var_desugared)
+            || (arg_written.is_some() && arg_written == var_desugared)
+            || (arg_desugared.is_some() && arg_desugared == var_written)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn full_object_size_arg(size_arg: &Value, target_id: &str, target_type: Option<&str>) -> bool {
     let arg = operand(size_arg);
     if kind(arg) == "UnaryExprOrTypeTraitExpr" && arg["name"].as_str() == Some("sizeof") {
@@ -10225,6 +10311,7 @@ fn install_sentinel_invariants(state: &mut State, invariants: &BTreeSet<(String,
                 written: Vec::new(),
                 possible_returns: None,
                 return_lower_bound: None,
+                narrowed_bounds: None,
             });
         let entry = (v_id.clone(), rel);
         if !status.written.contains(&entry) {

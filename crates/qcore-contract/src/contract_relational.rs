@@ -129,14 +129,19 @@ pub(super) fn clause(source: &str) -> Result<Option<(ReturnRelation, String)>, S
 /// return-correlated write, `resource_written(p)`.
 pub(super) const WRITTEN: &str = "resource_written";
 
-/// Read `resource_on_return(OP, VALUE, resource_written(p))`: the relation and
-/// the parameter name, `None` for every other clause (a custody disposition
-/// included), an error for a malformed one. Outside `resource_on_return`, a
-/// `resource_written` predicate loads only as the bare unconditional
+/// Read `resource_on_return(OP, VALUE, resource_written(p))` or the counted
+/// form `resource_on_return(OP, VALUE, resource_written(buf, count))` (card
+/// **RETURN-CORRELATED-WRITE-BYTE-COUNT**): the relation, the written
+/// parameter name, and the optional byte-count parameter name; `None` for
+/// every other clause (a custody disposition included), an error for a
+/// malformed one. Outside `resource_on_return`, a `resource_written`
+/// predicate loads only as the bare unconditional
 /// `ensures normal resource_written(p)` of §C04.2 (card
 /// OUT-PARAM-UNCONDITIONAL-WRITERS), never on the same parameter as a
 /// return-correlated write; the loader rejects every other spelling.
-pub(super) fn written_clause(source: &str) -> Result<Option<(ReturnRelation, String)>, String> {
+pub(super) fn written_clause(
+    source: &str,
+) -> Result<Option<(ReturnRelation, String, Option<String>)>, String> {
     let Some((relation, inner)) = clause(source)? else {
         return Ok(None);
     };
@@ -153,10 +158,18 @@ pub(super) fn written_clause(source: &str) -> Result<Option<(ReturnRelation, Str
             TokenKind::Symbol(Symbol::LeftParen),
             TokenKind::Word(parameter),
             TokenKind::Symbol(Symbol::RightParen),
-        ] => Ok(Some((relation, parameter.clone()))),
+        ] => Ok(Some((relation, parameter.clone(), None))),
+        [
+            TokenKind::Word(_),
+            TokenKind::Symbol(Symbol::LeftParen),
+            TokenKind::Word(parameter),
+            TokenKind::Symbol(Symbol::Comma),
+            TokenKind::Word(count),
+            TokenKind::Symbol(Symbol::RightParen),
+        ] => Ok(Some((relation, parameter.clone(), Some(count.clone())))),
         _ => Err(format!(
             "malformed return-correlated write `{source}`: write `{CLAUSE}(OP, VALUE, \
-             {WRITTEN}(p))` with one parameter name"
+             {WRITTEN}(p))` or `{CLAUSE}(OP, VALUE, {WRITTEN}(buf, count))`"
         )),
     }
 }
@@ -197,12 +210,20 @@ mod tests {
 
     #[test]
     fn reads_the_written_clause() {
-        let (relation, parameter) =
+        let (relation, parameter, count) =
             written_clause("resource_on_return(eq, 0, resource_written(out))")
                 .unwrap()
                 .unwrap();
         assert_eq!(relation, ReturnRelation::new(RelationOp::Eq, 0));
         assert_eq!(parameter, "out");
+        assert_eq!(count, None);
+        let (relation, parameter, count) =
+            written_clause("resource_on_return(ne, -1, resource_written(buf, count))")
+                .unwrap()
+                .unwrap();
+        assert_eq!(relation, ReturnRelation::new(RelationOp::Ne, -1));
+        assert_eq!(parameter, "buf");
+        assert_eq!(count.as_deref(), Some("count"));
         assert_eq!(
             written_clause("resource_on_return(eq, 0, resource_out(out, nonnull))").unwrap(),
             None
@@ -210,8 +231,8 @@ mod tests {
         assert_eq!(written_clause("resource_borrowed(out)").unwrap(), None);
         for text in [
             "resource_on_return(eq, 0, resource_written())",
-            "resource_on_return(eq, 0, resource_written(a, b))",
-            "resource_on_return(eq, 0, resource_written(out, nonnull))",
+            "resource_on_return(eq, 0, resource_written(a, b, c))",
+            "resource_on_return(eq, 0, resource_written(out, 8))",
             "resource_on_return(eq, 0, resource_written)",
         ] {
             assert!(written_clause(text).is_err(), "{text}");

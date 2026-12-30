@@ -216,4 +216,107 @@ theorem dischargesArgs_sound (stands exactActual witness tested : Bool) (eop : O
   · simp [dischargesArgs, discharges] at h
   · exact discharged_use_is_written _ ⟨eop, ek⟩ ⟨fop, fk⟩ (by simpa [dischargesArgs] using h) v hv
 
+/-! ## Byte-count whole-object check and narrowing (card RETURN-CORRELATED-WRITE-BYTE-COUNT) -/
+
+/-- `return_correlated_write::narrowed_fact_admitted`: under a narrowing integer
+conversion to a type whose representable range is `[lo, hi]`, only a `ne k`
+relation with `lo ≤ k ≤ hi` remains sound. -/
+def narrowedFactAdmitted (fact : Rel) (lo hi : Int) : Bool :=
+  (fact.op == .ne) && decide (lo ≤ fact.k) && decide (fact.k ≤ hi)
+
+/-- `return_correlated_write::discharges_counted`: full rule 123 decision
+including the caller-side whole-object `sizeof` check (`countOk`) and optional
+narrowing bounds (`narrowed`). -/
+def dischargesCounted (s : Site) (countOk : Bool) (narrowed : Option (Int × Int))
+    (edge : Option Rel) (fact : Rel) : Bool :=
+  let narrowingOk := match narrowed with
+    | none => true
+    | some (lo, hi) => narrowedFactAdmitted fact lo hi
+  countOk && narrowingOk && discharges s edge fact
+
+/-- C11 §6.3.1.3p1: an integer conversion `narrow : Int → Int` to a type
+representing `[lo, hi]` leaves every representable value unchanged. -/
+def NarrowingFaithful (lo hi : Int) (narrow : Int → Int) : Prop :=
+  ∀ v, lo ≤ v → v ≤ hi → narrow v = v
+
+/-- **Narrowing soundness.** When `narrow` is faithful on `[lo, hi]`,
+`narrowedFactAdmitted fact lo hi` holds, and the edge relation `e` on the
+narrowed result implies `fact`, every pre-narrowing return value `v` reaching
+the edge lies in the written class. -/
+theorem narrowed_fact_admitted_sound (fact e : Rel) (lo hi : Int) (narrow : Int → Int)
+    (hfaith : NarrowingFaithful lo hi narrow)
+    (hadm : narrowedFactAdmitted fact lo hi = true)
+    (himp : implies e fact = true)
+    (v : Int) (he : e.sat (narrow v) = true) : Written fact v := by
+  have hnv : fact.sat (narrow v) = true := implies_sound e fact himp (narrow v) he
+  simp only [narrowedFactAdmitted, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hadm
+  obtain ⟨⟨hop, hlo⟩, hhi⟩ := hadm
+  cases fact with | mk op k =>
+  simp only at hop hlo hhi
+  subst hop
+  simp only [Written, Rel.sat, holds, decide_eq_true_eq] at hnv ⊢
+  intro hvk
+  subst hvk
+  exact hnv (hfaith v hlo hhi)
+
+/-- **Counted + narrowed discharge soundness.** On a discharging edge under a
+faithful narrowing, `countOk = true` and every reaching pre-narrowing return
+value `v` satisfies `Written fact v`. -/
+theorem discharged_counted_use_is_written (s : Site) (countOk : Bool) (lo hi : Int)
+    (narrow : Int → Int) (e fact : Rel)
+    (hfaith : NarrowingFaithful lo hi narrow)
+    (h : dischargesCounted s countOk (some (lo, hi)) (some e) fact = true)
+    (v : Int) (he : e.sat (narrow v) = true) : countOk = true ∧ Written fact v := by
+  simp only [dischargesCounted, Bool.and_eq_true] at h
+  obtain ⟨⟨hcount, hadm⟩, hdis⟩ := h
+  simp only [discharges, Bool.and_eq_true] at hdis
+  exact ⟨hcount, narrowed_fact_admitted_sound fact e lo hi narrow hfaith hadm hdis.2 v he⟩
+
+/-- **Fail-closed on `==` across narrowing.** An equality relation is never
+admitted across a narrowing conversion (distinct pre-narrowing values may
+collide onto `k`). -/
+theorem narrowed_eq_keeps_missing (s : Site) (countOk : Bool) (lo hi k : Int)
+    (edge : Option Rel) :
+    dischargesCounted s countOk (some (lo, hi)) edge ⟨.eq, k⟩ = false := by
+  simp [dischargesCounted, narrowedFactAdmitted]
+
+/-- **Fail-closed on a non-representable constant.** Even a `!=` relation is
+refused when its constant lies outside `[lo, hi]`. -/
+theorem narrowed_out_of_range_keeps_missing (s : Site) (countOk : Bool) (lo hi : Int)
+    (edge : Option Rel) (fact : Rel) (hout : fact.k < lo ∨ hi < fact.k) :
+    dischargesCounted s countOk (some (lo, hi)) edge fact = false := by
+  simp only [dischargesCounted, narrowedFactAdmitted]
+  rcases hout with hlt | hgt
+  · have : decide (lo ≤ fact.k) = false := by simp only [decide_eq_false_iff_not]; omega
+    simp [this]
+  · have : decide (fact.k ≤ hi) = false := by simp only [decide_eq_false_iff_not]; omega
+    simp [this]
+
+/-- **Fail-closed on partial or mismatched byte count.** -/
+theorem partial_or_mismatched_count_keeps_missing (s : Site) (narrowed : Option (Int × Int))
+    (edge : Option Rel) (fact : Rel) :
+    dischargesCounted s false narrowed edge fact = false := by
+  simp [dischargesCounted]
+
+/-- **Non-vacuity on the `flb_engine.c` byte-count shape:** `int ret =
+flb_pipe_read_all(fd, &dispatch, sizeof(dispatch)); if (ret != sizeof(dispatch))
+return -1;` yields `Ge 1` through `int` narrowing `[-2^31, 2^31 - 1]` against
+`Ne (-1)`, and `ssize_t n; n == 8` yields `Eq 8` unnarrowed against `Ne (-1)`. -/
+theorem byte_count_measured_shapes_discharge :
+    dischargesCounted admitted true (some (-2147483648, 2147483647)) (some ⟨.ge, 1⟩) ⟨.ne, -1⟩ = true ∧
+    dischargesCounted admitted true none (some ⟨.eq, 8⟩) ⟨.ne, -1⟩ = true := by
+  decide
+
+/-- Flattened `narrowedFactAdmitted` for the vector table. -/
+def narrowedFactAdmittedArgs (fop : Op) (fk lo hi : Int) : Bool :=
+  narrowedFactAdmitted ⟨fop, fk⟩ lo hi
+
+/-- Flattened `dischargesCounted` for the vector table. -/
+def dischargesCountedArgs (stands exactActual witness countOk isNarrowed : Bool)
+    (lo hi : Int) (tested : Bool) (eop : Op) (ek : Int) (fop : Op) (fk : Int) : Bool :=
+  dischargesCounted ⟨stands, exactActual, witness⟩ countOk
+    (if isNarrowed then some (lo, hi) else none)
+    (if tested then some ⟨eop, ek⟩ else none)
+    ⟨fop, fk⟩
+
 end QCore.ReturnCorrelatedWrite

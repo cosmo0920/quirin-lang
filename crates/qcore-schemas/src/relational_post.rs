@@ -183,16 +183,25 @@ impl ReturnRelation {
 }
 
 /// Card **OUT-PARAM-ON-RETURN-INIT** (contract specification §C04.13.3,
-/// gateway rule 123): `resource_on_return(OP, VALUE, resource_written(p))`.
+/// gateway rule 123): `resource_on_return(OP, VALUE, resource_written(p))`
+/// or the counted form `resource_on_return(OP, VALUE, resource_written(buf, count))`
+/// (card **RETURN-CORRELATED-WRITE-BYTE-COUNT**).
 /// On every normal return whose value satisfies `relation`, the callee has
 /// stored a value into the whole object the pointer at `parameter`
-/// designates. It states initialization only, never custody: the slot's mode
-/// stays the declaration's own (always `resource_borrowed`), and a consumer
-/// that knows nothing of it reads the declaration as before.
+/// designates (or, when `byte_count_parameter` is `Some(count)`, `count`
+/// bytes through `parameter`, which covers a caller object `x` only when the
+/// `count` actual equals `sizeof(x)`). It states initialization only, never
+/// custody: the slot's mode stays the declaration's own (always
+/// `resource_borrowed`), and a consumer that knows nothing of it reads the
+/// declaration as before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct WrittenOnReturn {
     pub parameter: usize,
     pub relation: ReturnRelation,
+    /// Optional byte-count parameter (`resource_written(buf, count)`). Omitted
+    /// from serialization when `None` so uncounted contracts keep their digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub byte_count_parameter: Option<usize>,
 }
 
 /// One exit class: its returned values and the contract every return in it

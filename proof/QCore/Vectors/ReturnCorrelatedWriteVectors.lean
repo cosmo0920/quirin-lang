@@ -158,4 +158,32 @@ theorem implies_vectors_hold :
     impliesVectors.all (fun (a0, a1, a2, a3, expected) => impliesArgs a0 a1 a2 a3 == expected) = true := by
   decide
 
+def narrowedFactAdmittedVectors : List (Op × Int × Int × Int × Bool) :=
+  [ (.ne, (-1), (-2147483648), 2147483647, true)
+  , (.ne, 0, 0, 4294967295, true)
+  , (.ne, (-1), 0, 4294967295, false)
+  , (.ne, 200, (-128), 127, false)
+  , (.eq, 0, (-2147483648), 2147483647, false)
+  , (.ge, 0, (-2147483648), 2147483647, false)
+  , (.ne, 127, (-128), 127, true)
+  , (.ne, 128, (-128), 127, false)
+  ]
+
+theorem narrowed_fact_admitted_vectors_hold :
+    narrowedFactAdmittedVectors.all (fun (a0, a1, a2, a3, expected) => narrowedFactAdmittedArgs a0 a1 a2 a3 == expected) = true := by
+  decide
+
+def dischargesCountedVectors : List (Bool × Bool × Bool × Bool × Bool × Int × Int × Bool × Op × Int × Op × Int × Bool) :=
+  [ (true, true, true, true, true, (-2147483648), 2147483647, true, .ge, 1, .ne, (-1), true)
+  , (true, true, true, false, true, (-2147483648), 2147483647, true, .ge, 1, .ne, (-1), false)
+  , (true, true, true, true, true, (-2147483648), 2147483647, true, .eq, 0, .eq, 0, false)
+  , (true, true, true, true, true, (-32768), 32767, true, .ge, 1, .ne, 40000, false)
+  , (true, true, true, true, false, 0, 0, true, .eq, 8, .ne, (-1), true)
+  , (true, true, true, true, false, 0, 0, true, .eq, 0, .eq, 0, true)
+  ]
+
+theorem discharges_counted_vectors_hold :
+    dischargesCountedVectors.all (fun (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, expected) => dischargesCountedArgs a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 == expected) = true := by
+  decide
+
 end QCore.Vectors.ReturnCorrelatedWriteVectors

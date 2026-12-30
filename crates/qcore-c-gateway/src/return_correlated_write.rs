@@ -40,7 +40,7 @@
 //! Model: `QCore.ReturnCorrelatedWrite`, bound by
 //! `tests/vectors/return_correlated_write.vectors.json`.
 
-use qcore_schemas::relational_post::ReturnRelation;
+use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 
 /// The facts about one written position at one call site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +62,36 @@ pub fn discharges(site: WriteSite, edge: Option<ReturnRelation>, fact: ReturnRel
         Some(edge) => site.stands && site.exact_actual && site.witness && edge.implies(fact),
         None => false,
     }
+}
+
+/// Card **RETURN-CORRELATED-WRITE-BYTE-COUNT**: whether a written-on-return
+/// relation `fact` remains sound when the call's return value is read through
+/// a narrowing integer conversion to a type representing `[lo, hi]`.
+///
+/// Under C11 §6.3.1.3p1, every value in `[lo, hi]` maps to itself under the
+/// conversion, so `narrow(v) != k` implies `v != k` whenever `lo <= k <= hi`.
+/// Every other operator (in particular `==`, `<`, `<=`, `>`, `>=`) and any
+/// constant outside `[lo, hi]` is refused fail-closed.
+#[must_use]
+pub fn narrowed_fact_admitted(fact: ReturnRelation, lo: i64, hi: i64) -> bool {
+    fact.op == RelationOp::Ne && lo <= fact.constant && fact.constant <= hi
+}
+
+/// Full rule 123 decision including optional byte-count whole-object check
+/// (`count_ok`) and optional narrowing bounds (`narrowed: Option<(i64, i64)>`).
+#[must_use]
+pub fn discharges_counted(
+    site: WriteSite,
+    count_ok: bool,
+    narrowed: Option<(i64, i64)>,
+    edge: Option<ReturnRelation>,
+    fact: ReturnRelation,
+) -> bool {
+    let narrowing_ok = match narrowed {
+        None => true,
+        Some((lo, hi)) => narrowed_fact_admitted(fact, lo, hi),
+    };
+    count_ok && narrowing_ok && discharges(site, edge, fact)
 }
 
 /// The possibly-missing bit of `x` after the edge: the rule only removes.
@@ -130,6 +160,37 @@ mod tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(rows.len(), 108);
+        let rows = harness.assert_table(
+            "narrowed_fact_admitted",
+            |row| {
+                let lo = i64::try_from(row.int("lo")).expect("lo fits i64");
+                let hi = i64::try_from(row.int("hi")).expect("hi fits i64");
+                narrowed_fact_admitted(relation(row, "fact"), lo, hi)
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 8);
+        let rows = harness.assert_table(
+            "discharges_counted",
+            |row| {
+                let site = WriteSite {
+                    stands: row.bool("stands"),
+                    exact_actual: row.bool("exact_actual"),
+                    witness: row.bool("witness"),
+                };
+                let count_ok = row.bool("count_ok");
+                let narrowed = row.bool("is_narrowed").then(|| {
+                    (
+                        i64::try_from(row.int("lo")).expect("lo fits i64"),
+                        i64::try_from(row.int("hi")).expect("hi fits i64"),
+                    )
+                });
+                let edge = row.bool("tested").then(|| relation(row, "edge"));
+                discharges_counted(site, count_ok, narrowed, edge, relation(row, "fact"))
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 6);
         harness.finish();
     }
 

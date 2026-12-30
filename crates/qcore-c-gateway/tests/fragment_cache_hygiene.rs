@@ -416,6 +416,7 @@ fn side_table_contract_edits_change_function_and_unit_digests() {
         vec![WrittenOnReturn {
             parameter: 0,
             relation: ReturnRelation::new(RelationOp::Eq, 0),
+            byte_count_parameter: None,
         }],
     );
     let wor_a_fn_digest = function_contracts_digest("caller_side", &callees, &contracts_wor_a);
@@ -435,6 +436,7 @@ fn side_table_contract_edits_change_function_and_unit_digests() {
         vec![WrittenOnReturn {
             parameter: 0,
             relation: ReturnRelation::new(RelationOp::Ge, 0),
+            byte_count_parameter: None,
         }],
     );
     let wor_b_fn_digest = function_contracts_digest("caller_side", &callees, &contracts_wor_b);

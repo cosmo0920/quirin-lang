@@ -467,3 +467,207 @@ fn verdict_lock_matches() {
     assert_eq!(session.len(), 23);
     session.verify_or_emit(include_str!("locks/out_param_on_return_init.verdicts.lock"));
 }
+
+/// Card **RETURN-CORRELATED-WRITE-BYTE-COUNT**: counted written form
+/// `resource_written(buf, count)` with caller-side `sizeof` check, sound
+/// narrowed-status `!=` reading (refusing `==` and non-representable constants),
+/// `sizeof` comparand, and Clang-widened integer literal comparison
+/// (`ssize_t n; n == 8`). LLP64-clean (uses `__SIZE_TYPE__` / `__PTRDIFF_TYPE__`).
+#[test]
+fn counted_byte_write_narrowing_sizeof_and_widened_literal() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = BTreeMap::from([(
+        "byte_count.qcore".to_owned(),
+        "module contract;
+extern fn byte_read_all(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, -1, resource_written(buf, count));
+    ensures normal resource_return_none();
+};
+extern fn byte_read_eq0(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(eq, 0, resource_written(buf, count));
+    ensures normal resource_return_none();
+};
+extern fn byte_read_nz(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, 0, resource_written(buf, count));
+    ensures normal resource_return_none();
+};
+extern fn byte_read_ne_40000(fd: i32, buf: ptr<mut, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_on_return(ne, 40000, resource_written(buf, count));
+    ensures normal resource_return_none();
+};
+"
+        .to_owned(),
+    )]);
+
+    // LLP64-clean prototypes: sizes and signed sizes spelled via compiler macros.
+    let header = r#"
+struct dispatch_s { int tag; };
+struct other_s { int tag; };
+typedef struct dispatch_s *dispatch_p;
+__PTRDIFF_TYPE__ byte_read_all(int fd, void *buf, __SIZE_TYPE__ count);
+__PTRDIFF_TYPE__ byte_read_eq0(int fd, void *buf, __SIZE_TYPE__ count);
+__PTRDIFF_TYPE__ byte_read_nz(int fd, void *buf, __SIZE_TYPE__ count);
+__PTRDIFF_TYPE__ byte_read_ne_40000(int fd, void *buf, __SIZE_TYPE__ count);
+void sink_ptr(const void *p);
+void sink_u64(unsigned long long v);
+"#;
+
+    let cases: &[(&str, &str, &str)] = &[
+        // Positive: exact `flb_engine.c:1725-1731` idiom (narrowed `int ret`, `sizeof(type)`).
+        (
+            "flb_engine_narrowed_sizeof_type",
+            "int subject(int fd) { struct dispatch_s *dispatch; int ret; \
+             ret = byte_read_all(fd, &dispatch, sizeof(struct dispatch_s *)); \
+             if (ret != sizeof(struct dispatch_s *)) { return -1; } \
+             sink_ptr(dispatch); return 0; }",
+            "Safe",
+        ),
+        // Positive: exact `sizeof(var)` with narrowed `int ret`.
+        (
+            "narrowed_sizeof_var",
+            "int subject(int fd) { struct dispatch_s *dispatch; int ret; \
+             ret = byte_read_all(fd, &dispatch, sizeof(dispatch)); \
+             if (ret != sizeof(dispatch)) { return -1; } \
+             sink_ptr(dispatch); return 0; }",
+            "Safe",
+        ),
+        // Positive: typedef-matched `sizeof(dispatch_p)`.
+        (
+            "narrowed_sizeof_typedef",
+            "int subject(int fd) { struct dispatch_s *dispatch; int ret; \
+             ret = byte_read_all(fd, &dispatch, sizeof(dispatch_p)); \
+             if (ret != sizeof(dispatch_p)) { return -1; } \
+             sink_ptr(dispatch); return 0; }",
+            "Safe",
+        ),
+        // Positive: mirrored `sizeof(v) == ret`.
+        (
+            "mirrored_sizeof_comparand",
+            "void subject(int fd) { unsigned long long v; int ret; \
+             ret = byte_read_all(fd, &v, sizeof(v)); \
+             if (sizeof(v) == ret) { sink_u64(v); } }",
+            "Safe",
+        ),
+        // Positive: Clang-widened integer literal (`ssize_t n; n == 8`).
+        (
+            "widened_literal_eq_8",
+            "void subject(int fd) { unsigned long long v; \
+             __PTRDIFF_TYPE__ n = byte_read_all(fd, &v, sizeof(v)); \
+             if (n == 8) { sink_u64(v); } }",
+            "Safe",
+        ),
+        // Positive: mirrored Clang-widened integer literal (`8 == n`).
+        (
+            "widened_literal_8_eq_n",
+            "void subject(int fd) { unsigned long long v; \
+             __PTRDIFF_TYPE__ n = byte_read_all(fd, &v, sizeof(v)); \
+             if (8 == n) { sink_u64(v); } }",
+            "Safe",
+        ),
+        // Positive: narrowed `unsigned int` against `ne 0` (0 fits in `unsigned int`).
+        (
+            "narrowed_u32_ne_0",
+            "void subject(int fd) { unsigned long long v; \
+             unsigned int ret = byte_read_nz(fd, &v, sizeof(v)); \
+             if (ret != 0) { sink_u64(v); } }",
+            "Safe",
+        ),
+        // Negative: partial count `sizeof(v) - 1`.
+        (
+            "control_partial_count_sub_1",
+            "void subject(int fd) { unsigned long long v; \
+             __PTRDIFF_TYPE__ ret = byte_read_all(fd, &v, sizeof(v) - 1); \
+             if (ret != -1) { sink_u64(v); } }",
+            "Unknown",
+        ),
+        // Negative: literal partial count `4` for 8-byte `unsigned long long`.
+        (
+            "control_partial_count_literal",
+            "void subject(int fd) { unsigned long long v; \
+             __PTRDIFF_TYPE__ ret = byte_read_all(fd, &v, 4); \
+             if (ret != -1) { sink_u64(v); } }",
+            "Unknown",
+        ),
+        // Negative: mismatched scalar type `sizeof(int)` for `unsigned long long`.
+        (
+            "control_mismatched_scalar_type",
+            "void subject(int fd) { unsigned long long v; \
+             int ret = byte_read_all(fd, &v, sizeof(int)); \
+             if (ret != sizeof(int)) { return; } \
+             sink_u64(v); }",
+            "Unknown",
+        ),
+        // Negative: mismatched struct pointer type `sizeof(struct other_s *)`.
+        (
+            "control_mismatched_struct_ptr_type",
+            "int subject(int fd) { struct dispatch_s *dispatch; int ret; \
+             ret = byte_read_all(fd, &dispatch, sizeof(struct other_s *)); \
+             if (ret != sizeof(struct other_s *)) { return -1; } \
+             sink_ptr(dispatch); return 0; }",
+            "Unknown",
+        ),
+        // Negative: `==` relation across narrowing (`isize` -> `int` with `eq 0`) MUST refuse.
+        (
+            "control_eq_across_narrowing",
+            "void subject(int fd) { unsigned long long v; \
+             int ret = byte_read_eq0(fd, &v, sizeof(v)); \
+             if (ret == 0) { sink_u64(v); } }",
+            "Unknown",
+        ),
+        // Negative: non-representable constant across narrowing (`ne 40000` into `short`).
+        (
+            "control_non_representable_constant_short",
+            "int subject(int fd) { unsigned long long v; \
+             short ret = byte_read_ne_40000(fd, &v, sizeof(v)); \
+             if (ret != sizeof(v)) { return -1; } \
+             sink_u64(v); return 0; }",
+            "Unknown",
+        ),
+        // Negative: non-representable `-1` across narrowing to `unsigned int`.
+        (
+            "control_non_representable_minus_one_u32",
+            "int subject(int fd) { unsigned long long v; \
+             unsigned int ret = byte_read_all(fd, &v, sizeof(v)); \
+             if (ret != sizeof(v)) { return -1; } \
+             sink_u64(v); return 0; }",
+            "Unknown",
+        ),
+        // Negative: use on the `!= sizeof(...)` failure branch.
+        (
+            "control_sizeof_failure_branch",
+            "int subject(int fd) { struct dispatch_s *dispatch; int ret; \
+             ret = byte_read_all(fd, &dispatch, sizeof(struct dispatch_s *)); \
+             if (ret != sizeof(struct dispatch_s *)) { sink_ptr(dispatch); return -1; } \
+             return 0; }",
+            "Unknown",
+        ),
+    ];
+
+    for &(id, body, expected) in cases {
+        let source = format!("{header}\n{body}\n");
+        let (row, messages) = review_under(&source, &contracts);
+        assert_eq!(row, expected, "{id}: {messages:?}");
+    }
+}

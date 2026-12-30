@@ -2428,6 +2428,7 @@ int public_api(void) { return helper(); }
                     op: RelationOp::Eq,
                     constant: 0,
                 },
+                byte_count_parameter: None,
             }],
         );
         let fn_after_add = function_contracts_digest("caller", &callees, &contracts);
@@ -2444,6 +2445,7 @@ int public_api(void) { return helper(); }
                     op: RelationOp::Ge,
                     constant: 0,
                 },
+                byte_count_parameter: None,
             }],
         );
         let fn_after_mutate = function_contracts_digest("caller", &callees, &contracts);
@@ -2460,6 +2462,7 @@ int public_api(void) { return helper(); }
                     op: RelationOp::Eq,
                     constant: 0,
                 },
+                byte_count_parameter: None,
             }],
         );
         assert_eq!(
