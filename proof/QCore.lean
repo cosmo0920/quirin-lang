@@ -806,6 +806,7 @@ import QCore.TaskTraceLeaseBoundary
 import QCore.TaskTraceModuleModel
 import QCore.TaskTraceMonitor
 import QCore.TaskTraceRelation
+import QCore.TaskTraceSourceGrammar
 import QCore.TaskTraceWrites
 import QCore.TeardownAdmission
 import QCore.TeardownTraversal
@@ -988,6 +989,7 @@ import QCore.Vectors.TaskLedgerVectors
 import QCore.Vectors.TaskMutexAdmissionVectors
 import QCore.Vectors.TaskMutexShareVectors
 import QCore.Vectors.TaskTraceModuleModelVectors
+import QCore.Vectors.TaskTraceSourceGrammarVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeGroupNestedDeclaratorVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
