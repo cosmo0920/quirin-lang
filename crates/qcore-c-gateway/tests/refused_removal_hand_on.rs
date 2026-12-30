@@ -29,9 +29,9 @@
 //! * `*_withdrawn`: correct C beside a refused effect; `Unknown`.
 //! * `*_validated`: a violation that holds whatever the refused call did;
 //!   `Unsafe` without the withdrawn accusation.
-//! * `*_undecided`: a use of a released object that already carried an
-//!   unresolved effect; `Unknown`, the projection's standing answer
-//!   (`report_indirect_scalar_violations`), not this rule's.
+//! * `*_undecided`: a use of an object released only by its owner's cascade
+//!   after an unresolved mark; `Unknown`, never false-positive `Unsafe`
+//!   (card `UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED`).
 //! * `*_admitted`: the same shape with the effect applied; the rule is silent.
 #[path = "support/verdict_lock.rs"]
 mod verdict_lock;
@@ -355,9 +355,10 @@ q_free(item);
 q_free(owner);
 }",
     ),
-    // A read of the detached item after its release.
+    // A read of the detached item after its direct release (card
+    // UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED).
     (
-        "item_use_after_release_undecided",
+        "item_use_after_release_validated",
         "\
 void subject(struct z_view *other) {
 void *owner = q_alloc();
@@ -369,10 +370,11 @@ int kind = item->kind;
 q_free(owner);
 }",
     ),
-    // The boundary the row above meets, with no removal and no containment: an
-    // object a refused statement names keeps its unresolved effect.
+    // An object a refused statement names, then ended by a direct release of
+    // that settled identity, is accused as UseAfterRelease (card
+    // UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED).
     (
-        "named_object_use_after_release_undecided",
+        "named_object_use_after_release_validated",
         "\
 void subject(struct z_view *other) {
 struct z_view *p = q_alloc();
@@ -381,6 +383,39 @@ other->kind = 1;
 }
 q_free(p);
 int kind = p->kind;
+}",
+    ),
+    // Fail-closed control (card UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED):
+    // a child marked unresolved and released only by its owner's cascade stays
+    // Unknown (never false-positive Unsafe).
+    (
+        "owner_cascade_use_after_release_undecided",
+        "\
+void subject(struct z_view *other) {
+void *owner = q_alloc();
+struct z_view *item = q_alloc();
+q_store(owner, item);
+if (other->head == q_look(owner, item) && sizeof(q_alloc()) > 1) {
+other->kind = 1;
+}
+q_free(owner);
+int kind = item->kind;
+}",
+    ),
+    // Direct-release counterpart to the cascade control: reading the directly
+    // released owner itself is a validated UseAfterRelease.
+    (
+        "owner_direct_use_after_release_validated",
+        "\
+void subject(struct z_view *other) {
+struct z_view *owner = q_alloc();
+struct z_view *item = q_alloc();
+q_store(owner, item);
+if (other->head == q_look(owner, item) && sizeof(q_alloc()) > 1) {
+other->kind = 1;
+}
+q_free(owner);
+int kind = owner->kind;
 }",
     ),
     // The item was released while contained, before the refused call.
@@ -577,4 +612,48 @@ fn families_hold() {
             measured.diagnostics
         );
     }
+}
+
+/// Card UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED: direct release of a
+/// settled unresolved identity accuses `UseAfterRelease`, while a child
+/// released only by its owner's cascade stays `Unknown` with no
+/// `UseAfterRelease`.
+#[test]
+fn unresolved_site_direct_release_vs_owner_cascade() {
+    if !clang_available() {
+        return;
+    }
+    let find = |target: &str| {
+        CASES
+            .iter()
+            .find(|(id, _)| *id == target)
+            .map(|(_, body)| run(body))
+            .unwrap_or_else(|| panic!("missing case {target}"))
+    };
+    for id in [
+        "item_use_after_release_validated",
+        "named_object_use_after_release_validated",
+        "owner_direct_use_after_release_validated",
+    ] {
+        let measured = find(id);
+        assert_eq!(measured.status, AnalysisStatus::Unsafe, "{id}");
+        assert!(
+            measured
+                .diagnostics
+                .iter()
+                .any(|d| matches!(d, LegacyDiagnosticKind::UseAfterRelease { .. })),
+            "{id}: expected UseAfterRelease, got {:?}",
+            measured.diagnostics
+        );
+    }
+    let cascade = find("owner_cascade_use_after_release_undecided");
+    assert_eq!(cascade.status, AnalysisStatus::Unknown);
+    assert!(
+        !cascade
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d, LegacyDiagnosticKind::UseAfterRelease { .. })),
+        "cascade control must not accuse UseAfterRelease: {:?}",
+        cascade.diagnostics
+    );
 }

@@ -726,6 +726,7 @@ pub(super) fn finish_release(
     }
     state.resources.insert(site, RELEASED);
     state.unresolved_effect_sites.remove(&site);
+    state.directly_released_unresolved_sites.remove(&site);
 }
 
 #[cfg(test)]

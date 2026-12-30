@@ -266,6 +266,13 @@ pub(super) struct AbstractState {
     /// refused release, which keeps the join, and with it the work-list
     /// schedule, as it was there (constraint 6).
     pub(super) refused_release_sites: BTreeSet<usize>,
+    /// Card **UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED**: identities that
+    /// already carried an unresolved effect and were then ended by a direct
+    /// release of that settled identity (not an owner's cascade). A subset of
+    /// `unresolved_effect_sites`, joined by union; empty in every function
+    /// where no unresolved site is directly released, keeping the work-list
+    /// schedule (constraint 6) and rule 36b's default frames untouched.
+    pub(super) directly_released_unresolved_sites: BTreeSet<usize>,
     /// Source lines where a resource release (`apply_resource_action(..., escape: false)`)
     /// emitted `UnknownAlias`. Joined by union (empty when no release-site alias
     /// refusal occurs, preserving work-list schedules everywhere else).
@@ -717,6 +724,8 @@ impl AbstractState {
             .extend(incoming.unresolved_effect_sites.iter().copied());
         self.refused_release_sites
             .extend(incoming.refused_release_sites.iter().copied());
+        self.directly_released_unresolved_sites
+            .extend(incoming.directly_released_unresolved_sites.iter().copied());
         self.release_unknown_alias_lines
             .extend(incoming.release_unknown_alias_lines.iter().copied());
         for pointer in self.pointers.values() {
@@ -2480,7 +2489,9 @@ pub(super) fn report_indirect_scalar_violations(
             let Some(site) = pointer.targets.first().copied() else {
                 continue;
             };
-            if state.unresolved_effect_sites.contains(&site) {
+            if state.unresolved_effect_sites.contains(&site)
+                && !state.directly_released_unresolved_sites.contains(&site)
+            {
                 continue;
             }
             let Some(status) = state.resources.get(&site).copied() else {
@@ -7678,6 +7689,14 @@ fn resource_action(
             state
                 .resources
                 .insert(site, (status & !(LIVE | CONTAINED)) | RELEASED);
+            // Card UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED: a direct
+            // release of a settled identity that already carried an unresolved
+            // mark ended the object itself (not an owner's cascade), so a
+            // later scalar access through that identity is a validated
+            // `UseAfterRelease`.
+            if state.unresolved_effect_sites.contains(&site) {
+                state.directly_released_unresolved_sites.insert(site);
+            }
             // Card CALLEE-RETENTION-CLASS1 (rule 12t): a released holder
             // holds nothing any more.
             retained_by_route::holder_released(state, site);

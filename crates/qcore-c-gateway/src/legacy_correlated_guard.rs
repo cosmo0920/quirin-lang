@@ -277,6 +277,7 @@ pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
             .any(|((owner, _, _), child)| *owner == site || *child == Some(site))
         && !mentions_set(&state.unresolved_effect_sites)
         && !mentions_set(&state.refused_release_sites)
+        && !mentions_set(&state.directly_released_unresolved_sites)
         && !state.collections.contains_key(&site)
         && !mentions_set(&state.published)
         && !state.published_members.contains_key(&site)

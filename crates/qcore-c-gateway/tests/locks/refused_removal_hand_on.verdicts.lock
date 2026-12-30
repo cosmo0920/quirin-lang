@@ -47,6 +47,7 @@
       "contracts_sha256": "9f6161beceaa27c8c782f55e9ad4b394c1af9a06f5a773ef4601b3e6c9a1f34f",
       "diagnostics": [
         "CustodyConflict { acquisition_line: 4 }",
+        "UnknownAlias { variable: \"other/item\" }",
         "UnknownAlias { variable: \"owner\" }",
         "indirect memory access is outside the resource projection"
       ],
@@ -112,17 +113,18 @@
       "source_sha256": "4e1a91fe2e2f5a0b3cc239f234329fcf2f2a33d955540799c8ed440aac9d70ba",
       "verdict": "Unknown"
     },
-    "item_use_after_release_undecided": {
+    "item_use_after_release_validated": {
       "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
       "contracts_sha256": "9f6161beceaa27c8c782f55e9ad4b394c1af9a06f5a773ef4601b3e6c9a1f34f",
       "diagnostics": [
         "UnknownAlias { variable: \"item\" }",
+        "UseAfterRelease { acquisition_line: 4 }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "740f1b6e49a37135e0545fdbccafd74e05f488ec8ee22baf87a6231ba9a0e6be",
-      "verdict": "Unknown"
+      "verdict": "Unsafe"
     },
     "leak_beside_validated": {
       "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
@@ -136,17 +138,18 @@
       "source_sha256": "30e274c4a9b59410871e2d339c0d0654605efc6a4025e3b8e91da2e63ed4d383",
       "verdict": "Unsafe"
     },
-    "named_object_use_after_release_undecided": {
+    "named_object_use_after_release_validated": {
       "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
       "contracts_sha256": "9f6161beceaa27c8c782f55e9ad4b394c1af9a06f5a773ef4601b3e6c9a1f34f",
       "diagnostics": [
         "UnknownAlias { variable: \"p\" }",
+        "UseAfterRelease { acquisition_line: 3 }",
         "unmodeled call, aggregate or indirect access in branch condition"
       ],
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "b42a7a1b84315be19aa5fab13d9af62aaf04026730cd35a4c99c63cac2bd73a2",
-      "verdict": "Unknown"
+      "verdict": "Unsafe"
     },
     "other_member_conflict_validated": {
       "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
@@ -184,6 +187,32 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "aa0c24bd8450b0250c097c5d4fed364bede0c8b04e392520b61fa26822897ea5",
+      "verdict": "Unsafe"
+    },
+    "owner_cascade_use_after_release_undecided": {
+      "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
+      "contracts_sha256": "9f6161beceaa27c8c782f55e9ad4b394c1af9a06f5a773ef4601b3e6c9a1f34f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"item\" }",
+        "UnknownAlias { variable: \"item/owner\" }",
+        "unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a83c20288d95288019096a8f3b2a0dc1190b4c27e4c585ef9173d698c6e5ebe7",
+      "verdict": "Unknown"
+    },
+    "owner_direct_use_after_release_validated": {
+      "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
+      "contracts_sha256": "9f6161beceaa27c8c782f55e9ad4b394c1af9a06f5a773ef4601b3e6c9a1f34f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"owner\" }",
+        "UseAfterRelease { acquisition_line: 3 }",
+        "unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "97ce782c70c360a71780ffc0df4149ee7585f62ef9c7fbac3ecc59f35da98f57",
       "verdict": "Unsafe"
     },
     "owner_released_first_withdrawn": {
@@ -317,6 +346,14 @@
       "rule_citation": null,
       "source_sha256": "05e5412223837b4b5bfb430ff50a2d672b55c0a7b93b5172dc91b05cd75c7017",
       "verdict": "Unsafe"
+    }
+  },
+  "retired_cases": {
+    "item_use_after_release_undecided": {
+      "reason": "discharged by UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED: direct release after unresolved mark accuses UseAfterRelease; renamed to *_validated"
+    },
+    "named_object_use_after_release_undecided": {
+      "reason": "discharged by UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED: direct release after unresolved mark accuses UseAfterRelease; renamed to *_validated"
     }
   },
   "schema_version": 1,
