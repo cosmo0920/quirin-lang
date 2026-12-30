@@ -4755,4 +4755,39 @@ mod tests {
             );
         }
     }
+
+    /// Card OPENSSL-X509-GET-SUBJECT-NAME: `X509_get_subject_name` is checked
+    /// as `BorrowedResult(0, Nullable)` (`resource_return_borrowed_from(a,
+    /// nullable)`). Dropping the clause or drifting to `nonnull` or an owned
+    /// result is refused.
+    #[test]
+    fn x509_get_subject_name_is_checked_as_nullable_borrowed_result() {
+        let (path, text) = module_of("X509_get_subject_name");
+        check_function(path, text, "X509_get_subject_name").expect("the declaration is documented");
+        let start = text
+            .find("extern fn X509_get_subject_name(")
+            .expect("X509_get_subject_name declaration");
+        let end = start + text[start..].find("};").unwrap();
+        let block = &text[start..end];
+        let clause = "    ensures normal resource_return_borrowed_from(a, nullable);\n";
+        assert!(block.contains(clause));
+        for (index, replacement) in [
+            "",
+            "    ensures normal resource_return_borrowed_from(a, nonnull);\n",
+            "    ensures normal resource_return_owned(nullable);\n",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let drifted = format!(
+                "{}{}{}",
+                &text[..start],
+                block.replacen(clause, replacement, 1),
+                &text[end..]
+            );
+            assert_ne!(drifted, *text, "drift {index}");
+            let outcome = check_function(path, &drifted, "X509_get_subject_name");
+            assert!(outcome.is_err(), "drift {index}: {outcome:?}");
+        }
+    }
 }
