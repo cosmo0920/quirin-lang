@@ -465,6 +465,202 @@ fn a_baseline_is_published_once_and_reused_only_after_identity_verification() {
     );
 }
 
+/// Card CONNECT-BASELINE-SIDE-IDENTITY: a `baseline:` side copies the verified
+/// baseline manifest's `binary` (`sha256`), `bundles`, `build_commit` and
+/// `inputs` into `sides`, so `measure chain` joins cleanly through a published
+/// baseline while missing or mismatched manifest identities still fail closed.
+#[test]
+fn a_baseline_side_carries_manifest_identity_and_joins_in_measure_chain() {
+    let directory = scratch("baseline-chain");
+    let repository = directory.join("repo");
+    std::fs::create_dir_all(&repository).unwrap();
+    inputs(&repository);
+    write_route(
+        &directory.join("fixture"),
+        "report",
+        &after_units(),
+        Some("stub@1"),
+    );
+    let report = directory.join("fixture/report/resource-diagnostics.json");
+    let binary = stub_checkout(&repository, &report, false);
+    let revision = commit_all(&repository);
+    let manifest_path = manifest(&directory).display().to_string();
+    let repository_text = repository.display().to_string();
+
+    // Step 1: measure `a -> b` and publish `b` as a baseline at `revision`.
+    let side_a = format!("a={}", binary.display());
+    let side_b = format!("b={}", binary.display());
+    let mut step1_args = compare_args(&manifest_path, &side_a, &side_b);
+    step1_args.extend([
+        "--repository",
+        &repository_text,
+        "--mount-root",
+        "/tmp/quirin-measure-test",
+    ]);
+    let step1_out = directory.join("step1");
+    let (step1_inv, _) = run(&step1_args, &directory, &step1_out);
+    assert!(step1_inv.status.success(), "{}", step1_inv.stderr);
+    let step1_record = record(&step1_out);
+
+    let baselines = directory.join("baselines");
+    let target = baselines.join(&revision);
+    let from = step1_out.join("sides/b").display().to_string();
+    let (published, _) = run(&["publish", "--from", &from], &directory, &target);
+    assert!(published.status.success(), "{}", published.stderr);
+    let baseline_manifest_path = target.join("fixture-profile/baseline.json");
+    let original_manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&baseline_manifest_path).unwrap()).unwrap();
+
+    // Step 2: measure `base=baseline:<revision> -> tip=<binary>`.
+    let baselines_text = baselines.display().to_string();
+    let base = format!("base=baseline:{revision}");
+    let tip = format!("tip={}", binary.display());
+    let mut step2_args = compare_args(&manifest_path, &base, &tip);
+    step2_args.extend([
+        "--repository",
+        &repository_text,
+        "--baselines",
+        &baselines_text,
+        "--mount-root",
+        "/tmp/quirin-measure-test",
+    ]);
+    let step2_out = directory.join("step2");
+    let (step2_inv, _) = run(&step2_args, &directory, &step2_out);
+    assert!(step2_inv.status.success(), "{}", step2_inv.stderr);
+    let step2_record = record(&step2_out);
+    let base_side = &step2_record["sides"]["base"];
+    assert_eq!(base_side["kind"], "baseline");
+    assert_eq!(
+        base_side["binary"],
+        json!({"sha256": original_manifest["binary_sha256"]})
+    );
+    assert_eq!(base_side["bundles"], original_manifest["bundles"]);
+    assert_eq!(base_side["build_commit"], original_manifest["build_commit"]);
+    assert_eq!(
+        base_side["binary"]["sha256"],
+        step1_record["sides"]["b"]["binary"]["sha256"]
+    );
+    assert_eq!(base_side["bundles"], step1_record["sides"]["b"]["bundles"]);
+    assert_eq!(base_side["inputs"]["slice"], original_manifest["inputs"]);
+
+    // Chaining step 1 -> step 2 joins cleanly through the `baseline:` side.
+    let step1_json = step1_out.join("record.json").display().to_string();
+    let step2_json = step2_out.join("record.json").display().to_string();
+    let chain_ok_out = directory.join("chain-ok");
+    let (chain_ok, _) = run(
+        &["chain", "--step", &step1_json, "--step", &step2_json],
+        &directory,
+        &chain_ok_out,
+    );
+    assert!(chain_ok.status.success(), "{}", chain_ok.stderr);
+    let chain_ok_record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(chain_ok_out.join("chain.json")).unwrap()).unwrap();
+    assert_eq!(chain_ok_record["status"], "complete", "{chain_ok_record:#}");
+    assert_eq!(chain_ok_record["links"][0]["joined"], true);
+    assert_eq!(chain_ok_record["links"][0]["refused_because"], json!([]));
+
+    // Helper to extract refusal formula ids from link 0.
+    let refusal_ids = |chain_record: &serde_json::Value| -> Vec<String> {
+        chain_record["links"][0]["refused_because"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["formula"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    // Mismatched binary_sha256 in the baseline manifest: `measure chain`
+    // refuses the link with `cx_refuse_analyzer`.
+    let mut different_binary = original_manifest.clone();
+    different_binary["binary_sha256"] = json!("0".repeat(64));
+    std::fs::write(
+        &baseline_manifest_path,
+        serde_json::to_string_pretty(&different_binary).unwrap(),
+    )
+    .unwrap();
+    let step2_mismatch_out = directory.join("step2-mismatch");
+    let (step2_mismatch_inv, _) = run(&step2_args, &directory, &step2_mismatch_out);
+    assert!(
+        step2_mismatch_inv.status.success(),
+        "{}",
+        step2_mismatch_inv.stderr
+    );
+    let step2_mismatch_json = step2_mismatch_out.join("record.json").display().to_string();
+    let chain_mismatch_out = directory.join("chain-mismatch");
+    let (chain_mismatch, _) = run(
+        &[
+            "chain",
+            "--step",
+            &step1_json,
+            "--step",
+            &step2_mismatch_json,
+        ],
+        &directory,
+        &chain_mismatch_out,
+    );
+    assert!(!chain_mismatch.status.success());
+    let chain_mismatch_record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(chain_mismatch_out.join("chain.json")).unwrap())
+            .unwrap();
+    assert_eq!(chain_mismatch_record["status"], "refused");
+    assert_eq!(
+        refusal_ids(&chain_mismatch_record),
+        vec!["cx_refuse_analyzer".to_owned()]
+    );
+
+    // Missing `binary_sha256` or missing `bundles` in the baseline manifest:
+    // `measure` refuses the baseline and leaves `binary`/`bundles` null, and
+    // `measure chain` refuses the link with `cx_refuse_unrecorded`.
+    for (case, field, expected_failure) in [
+        ("missing-binary", "binary_sha256", "no binary digest"),
+        (
+            "missing-bundles",
+            "bundles",
+            "contract-bundle digests differ",
+        ),
+    ] {
+        let mut broken = original_manifest.clone();
+        broken[field] = serde_json::Value::Null;
+        std::fs::write(
+            &baseline_manifest_path,
+            serde_json::to_string_pretty(&broken).unwrap(),
+        )
+        .unwrap();
+        let bad_out = directory.join(format!("step2-{case}"));
+        let (bad_inv, _) = run(&step2_args, &directory, &bad_out);
+        assert_eq!(bad_inv.status.code(), Some(1), "{case}");
+        let bad_record = record(&bad_out);
+        let failures = bad_record["failures"].to_string();
+        assert!(failures.contains(expected_failure), "{case}: {failures}");
+        assert_eq!(
+            bad_record["sides"]["base"]["binary"],
+            serde_json::Value::Null
+        );
+        assert_eq!(
+            bad_record["sides"]["base"]["bundles"],
+            serde_json::Value::Null
+        );
+
+        let bad_json = bad_out.join("record.json").display().to_string();
+        let chain_bad_out = directory.join(format!("chain-{case}"));
+        let (chain_bad, _) = run(
+            &["chain", "--step", &step1_json, "--step", &bad_json],
+            &directory,
+            &chain_bad_out,
+        );
+        assert!(!chain_bad.status.success(), "{case}");
+        let chain_bad_record: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(chain_bad_out.join("chain.json")).unwrap())
+                .unwrap();
+        assert_eq!(chain_bad_record["status"], "refused");
+        assert!(
+            refusal_ids(&chain_bad_record).contains(&"cx_refuse_unrecorded".to_owned()),
+            "{case}: {:?}",
+            refusal_ids(&chain_bad_record)
+        );
+    }
+}
+
 /// Card MEASURE-CONTRACT-ONLY-SIDE-WIRING: a measurement that cannot take the
 /// reuse path (here recorded sides and no pinned route) measures and
 /// compares exactly as without the option, and its record says why.

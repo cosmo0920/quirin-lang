@@ -20,7 +20,7 @@
 
 mod support;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -337,6 +337,144 @@ fn bundle_digests_of_a_snapshot_equal_those_read_from_its_git_tree() {
             .any(|bundle| bundle.starts_with("providers/"))
     );
     assert_eq!(from_files, from_git);
+}
+
+#[test]
+fn baseline_side_identity_copies_verified_fields_and_fails_closed() {
+    let sha_a = "a".repeat(64);
+    let sha_b = "b".repeat(64);
+    let bundle_a = "c".repeat(64);
+    let bundle_b = "d".repeat(64);
+    let manifest = |binary: Value, bundles: Value, build_commit: Value| {
+        json!({
+            "schema": baseline::BASELINE_SCHEMA,
+            "binary_sha256": binary,
+            "bundles": bundles,
+            "build_commit": build_commit,
+        })
+    };
+
+    // Single verified manifest with string build_commit.
+    let mut manifests = BTreeMap::new();
+    manifests.insert(
+        "corpus".into(),
+        manifest(
+            json!(sha_a),
+            json!({"contract": bundle_a}),
+            json!("1111111111111111111111111111111111111111"),
+        ),
+    );
+    let id = baseline::side_identity(&manifests).unwrap();
+    assert_eq!(id.binary, json!({"sha256": sha_a}));
+    assert_eq!(id.bundles, json!({"contract": bundle_a}));
+    assert_eq!(
+        id.build_commit,
+        json!("1111111111111111111111111111111111111111")
+    );
+
+    // Two routes agreeing on identity succeed.
+    manifests.insert(
+        "system".into(),
+        manifest(
+            json!(sha_a),
+            json!({"contract": bundle_a}),
+            json!("1111111111111111111111111111111111111111"),
+        ),
+    );
+    assert_eq!(baseline::side_identity(&manifests).unwrap(), id);
+
+    // Null build_commit (e.g. published from a bare binary side) is valid.
+    let mut null_commit = BTreeMap::new();
+    null_commit.insert(
+        "slice".into(),
+        manifest(json!(sha_a), json!({}), Value::Null),
+    );
+    let id_null = baseline::side_identity(&null_commit).unwrap();
+    assert_eq!(id_null.binary, json!({"sha256": sha_a}));
+    assert_eq!(id_null.bundles, json!({}));
+    assert_eq!(id_null.build_commit, Value::Null);
+
+    // Empty manifests fail closed.
+    assert!(baseline::side_identity(&BTreeMap::new()).is_err());
+
+    // Missing or invalid binary_sha256, bundles, or build_commit fail closed.
+    for (label, bad) in [
+        (
+            "null binary",
+            manifest(Value::Null, json!({"contract": bundle_a}), json!(null)),
+        ),
+        (
+            "non-sha binary",
+            manifest(
+                json!("not-a-sha"),
+                json!({"contract": bundle_a}),
+                json!(null),
+            ),
+        ),
+        (
+            "null bundles",
+            manifest(json!(sha_a), Value::Null, json!(null)),
+        ),
+        (
+            "bad bundle digest",
+            manifest(json!(sha_a), json!({"contract": "short"}), json!(null)),
+        ),
+        (
+            "non-string build_commit",
+            manifest(json!(sha_a), json!({"contract": bundle_a}), json!(42)),
+        ),
+    ] {
+        let mut map = BTreeMap::new();
+        map.insert("slice".into(), bad);
+        assert!(
+            baseline::side_identity(&map).is_err(),
+            "{label} must fail closed"
+        );
+    }
+
+    // Multi-route manifests disagreeing on binary_sha256, bundles, or
+    // build_commit fail closed.
+    for (label, other) in [
+        (
+            "binary",
+            manifest(
+                json!(sha_b),
+                json!({"contract": bundle_a}),
+                json!("1111111111111111111111111111111111111111"),
+            ),
+        ),
+        (
+            "bundles",
+            manifest(
+                json!(sha_a),
+                json!({"contract": bundle_b}),
+                json!("1111111111111111111111111111111111111111"),
+            ),
+        ),
+        (
+            "build_commit",
+            manifest(
+                json!(sha_a),
+                json!({"contract": bundle_a}),
+                json!("2222222222222222222222222222222222222222"),
+            ),
+        ),
+    ] {
+        let mut disagree = BTreeMap::new();
+        disagree.insert(
+            "corpus".into(),
+            manifest(
+                json!(sha_a),
+                json!({"contract": bundle_a}),
+                json!("1111111111111111111111111111111111111111"),
+            ),
+        );
+        disagree.insert("system".into(), other);
+        assert!(
+            baseline::side_identity(&disagree).is_err(),
+            "disagreeing {label} must fail closed"
+        );
+    }
 }
 
 // ---- the shared composition vectors ----------------------------------------

@@ -1053,6 +1053,7 @@ fn measure(request: &Request, options: &Options) -> Result<Response, String> {
                             let mut route_record = run["routes"][&route.name].clone();
                             route_record["baseline_directory"] =
                                 json!(directory.display().to_string());
+                            route_record["inputs"] = manifest["inputs"].clone();
                             route_records.insert(route.name.clone(), route_record);
                             manifests.insert(route.name.clone(), manifest);
                         }
@@ -1063,9 +1064,35 @@ fn measure(request: &Request, options: &Options) -> Result<Response, String> {
                         }
                     }
                 }
-                let record = json!({"schema": RUN_SCHEMA, "side": name, "kind": "baseline",
-                    "revision": full, "baselines": baselines_root.display().to_string(),
-                    "manifests": manifests, "routes": route_records, "tool": tool()});
+                let identity = if !routes.is_empty() && manifests.len() == routes.len() {
+                    match baseline::side_identity(&manifests) {
+                        Ok(identity) => Some(identity),
+                        Err(error) => {
+                            failures.push(format!("baseline side {name}: {error}"));
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
+                let (binary, bundles, build_commit, link_resolution) = match identity {
+                    Some(id) => (id.binary, id.bundles, id.build_commit, json!(false)),
+                    None => (Value::Null, Value::Null, Value::Null, Value::Null),
+                };
+                let record = json!({
+                    "schema": RUN_SCHEMA,
+                    "side": name,
+                    "kind": "baseline",
+                    "revision": full,
+                    "build_commit": build_commit,
+                    "link_resolution": link_resolution,
+                    "binary": binary,
+                    "bundles": bundles,
+                    "baselines": baselines_root.display().to_string(),
+                    "manifests": manifests,
+                    "routes": route_records,
+                    "tool": tool(),
+                });
                 write_json(&staging.join("run.json"), &record)?;
                 resolved.insert(
                     name.clone(),

@@ -325,6 +325,9 @@ pub fn verify(
     if !manifest["binary_sha256"].as_str().is_some_and(is_sha256) {
         return refuse("no binary digest".into());
     }
+    if !manifest["build_commit"].is_null() && !manifest["build_commit"].is_string() {
+        return refuse("invalid build_commit".into());
+    }
     for field in [
         "route_digest",
         "spelling",
@@ -347,4 +350,82 @@ pub fn verify(
         ));
     }
     Ok((directory, manifest))
+}
+
+/// Side-level identity extracted from verified baseline manifests
+/// (card `CONNECT-BASELINE-SIDE-IDENTITY`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SideIdentity {
+    /// Analyzer binary identity (`{"sha256": "<64-hex>"}`).
+    pub binary: Value,
+    /// Contract-bundle digests map.
+    pub bundles: Value,
+    /// Build commit recorded by the published side (string or `null`).
+    pub build_commit: Value,
+}
+
+/// Extract and cross-check the side-level identity (`binary`, `bundles`,
+/// `build_commit`) from a baseline side's verified route manifests.
+///
+/// Fails closed if there are no manifests, if any manifest lacks a valid
+/// `binary_sha256` or `bundles` map, if `build_commit` is neither null nor a
+/// string, or if manifests across routes disagree on any of those fields.
+///
+/// # Errors
+///
+/// Missing, invalid, or disagreeing identity fields across the manifests.
+pub fn side_identity(manifests: &BTreeMap<String, Value>) -> Result<SideIdentity, String> {
+    let mut first: Option<(&String, &str, &Value, &Value)> = None;
+    for (route, manifest) in manifests {
+        let binary_sha256 = manifest["binary_sha256"]
+            .as_str()
+            .filter(|sha| is_sha256(sha))
+            .ok_or_else(|| {
+                format!("route {route}: baseline manifest has no valid binary_sha256")
+            })?;
+        let bundles = manifest
+            .get("bundles")
+            .filter(|value| {
+                value
+                    .as_object()
+                    .is_some_and(|map| map.values().all(|v| v.as_str().is_some_and(is_sha256)))
+            })
+            .ok_or_else(|| format!("route {route}: baseline manifest has no valid bundles"))?;
+        let build_commit = &manifest["build_commit"];
+        if !build_commit.is_null() && !build_commit.is_string() {
+            return Err(format!(
+                "route {route}: baseline manifest has invalid build_commit"
+            ));
+        }
+        match first {
+            None => first = Some((route, binary_sha256, bundles, build_commit)),
+            Some((first_route, first_binary, first_bundles, first_build_commit)) => {
+                if binary_sha256 != first_binary {
+                    return Err(format!(
+                        "baseline manifests disagree on binary_sha256 ({first_route}: \
+                         {first_binary}, {route}: {binary_sha256})"
+                    ));
+                }
+                if bundles != first_bundles {
+                    return Err(format!(
+                        "baseline manifests disagree on bundles ({first_route} vs {route})"
+                    ));
+                }
+                if build_commit != first_build_commit {
+                    return Err(format!(
+                        "baseline manifests disagree on build_commit ({first_route}: \
+                         {first_build_commit}, {route}: {build_commit})"
+                    ));
+                }
+            }
+        }
+    }
+    let Some((_, binary_sha256, bundles, build_commit)) = first else {
+        return Err("no verified baseline manifest".into());
+    };
+    Ok(SideIdentity {
+        binary: json!({"sha256": binary_sha256}),
+        bundles: bundles.clone(),
+        build_commit: build_commit.clone(),
+    })
 }
