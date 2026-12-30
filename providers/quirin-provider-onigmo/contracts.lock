@@ -295,8 +295,8 @@
     {
       "function": "onig_region_free",
       "module": "onigmo/region.qv",
-      "contract_sha256": "14c7ee5fcd576c25b9ecdc09b02de8254a2767b32b96db08401f6734db17f3e7",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "18dec9d1a7cd3e42b473dc8ce35114fd757554946b22f421b6951d256cd5cccc",
+      "pinned_at": "2026-12-30T13:01:11Z",
       "identities": [
         {
           "reviewed_at": [
@@ -464,7 +464,7 @@
   "library_versions": {
     "onigmo": {
       "version": "6.2.0",
-      "header": "/media/Data/GitHub/quirin-lang/build/cycle19/clang/da48bebbd878116853252914d9766491449e770f/fluent-bit-clang-source/fluent-bit-clang-source/lib/onigmo/onigmo.h",
+      "header": "/tmp/claude-1000/s/936794243905/scratchpad/onig/da48bebbd878116853252914d9766491449e770f/lib/onigmo/onigmo.h",
       "header_sha256": "7ea127b78d6dfbfb6ec45a31b4989325d1a59e5e0bfb5872a4abfe35408c3afd"
     }
   }

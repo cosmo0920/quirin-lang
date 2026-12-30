@@ -416,11 +416,12 @@ fn emission_moves_the_payload_and_clears_each_stale_copy() {
         "exactly one take consumes the bound error's payload:\n{source}"
     );
     // The typed completion retains its generation and error name, distinctly
-    // from a payload-free error, even with the ordinary quiet sink.
+    // from a payload-free error, even with the ordinary quiet sink. An error that
+    // carries a Buffer takes the handle runtime (card CONF-LIFETIME-SOURCE-SHAPES,
+    // slice 5), so the generation is the value's own and not the object's.
     assert!(
-        source.contains(
-            "result.value.buffer->generation, result.error, qcore_task_error_name(result.error)"
-        ),
+        source
+            .contains("result.value.generation, result.error, qcore_task_error_name(result.error)"),
         "{source}"
     );
     assert!(

@@ -906,13 +906,17 @@ fn production_contracts_preserve_the_previous_resource_modes() {
         "rd_kafka_error_new",
         "rd_kafka_AclBinding_new0",
         "rd_kafka_ConsumerGroupDescription_new",
-        "rd_kafka_anyconf_dump",
     ] {
         old.insert_contract(
             name,
             ResourceFunctionContract::new([], R::Owned { nullable: true }),
         );
     }
+    // Commit 39da0e02b: the element count is stored through `cntp` on every
+    // return (`resource_written`); the mode is otherwise the previous one.
+    let mut anyconf_dump = ResourceFunctionContract::new([], R::Owned { nullable: true });
+    anyconf_dump.written.insert(2);
+    old.insert_contract("rd_kafka_anyconf_dump", anyconf_dump);
     old.insert_contract(
         "rd_flags2str",
         ResourceFunctionContract::new(

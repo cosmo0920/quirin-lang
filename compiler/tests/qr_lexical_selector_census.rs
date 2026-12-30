@@ -651,6 +651,7 @@ fn every_tracked_selector_word_stands_where_pinned() {
             "join @ contract-clause: providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv",
             "join @ contract-clause: providers/quirin-parallel-provider-zstd/contracts/zstd/zstd_parallel.qv",
             "join @ contract-clause: providers/quirin-provider-libc/contracts/libc/pthread_sync.qv",
+            "join @ contract-clause: providers/quirin-provider-libc/contracts/libc/threads.qv",
             "print ( @ declaration:ExternFunction: docs/reports/premise-decomposition-cycle1/proposed-cjson.qv",
             "print ( @ declaration:ExternFunction: providers/qcore-provider-librdkafka/contracts/librdkafka/cjson.qv",
             "spawn @ contract-clause: providers/qcore-provider-libevent/contracts/monkey/callback_task_handoff.qv",
