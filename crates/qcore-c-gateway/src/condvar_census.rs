@@ -506,6 +506,8 @@ struct Definition {
     body: (usize, usize),
     /// Parameter names with their `struct` type, when declared one.
     parameters: Vec<(String, Option<String>)>,
+    /// Declared with both `static` and `inline` (or compiler spelling).
+    static_inline: bool,
 }
 
 struct FileScan {
@@ -613,9 +615,14 @@ fn scan(files: &[CensusFile]) -> (Vec<FileScan>, Vec<Definition>) {
                         && tokens.get(close + 1).is_some_and(|t| t.text == "{")
                         && let Some(end) = matching(&tokens, close + 1, "{", "}")
                     {
-                        let is_static = tokens[statement_start..index]
-                            .iter()
-                            .any(|token| token.text == "static");
+                        let specifiers = &tokens[statement_start..index];
+                        let is_static = specifiers.iter().any(|token| token.text == "static");
+                        let is_inline = specifiers.iter().any(|token| {
+                            matches!(
+                                token.text.as_str(),
+                                "inline" | "__inline__" | "__inline" | "__forceinline"
+                            )
+                        });
                         let census = if is_static {
                             format!("{}::{text}", source.path)
                         } else {
@@ -626,6 +633,7 @@ fn scan(files: &[CensusFile]) -> (Vec<FileScan>, Vec<Definition>) {
                             census,
                             body: (close + 1, end),
                             parameters: parameters(&tokens, index + 1, close),
+                            static_inline: is_static && is_inline,
                         });
                         index = end + 1;
                         statement_start = index;

@@ -22,8 +22,10 @@
 //!   call by a name the body also uses as a value, since a parameter or a local
 //!   may hide the function;
 //! - a call of a function with no read body, unless the census's tables give
-//!   that function a role (a lock, a join, an allocator, …). No declaration
-//!   states today that a function starts no thread, so none is consulted;
+//!   that function a role (a lock, a join, an allocator, …), or it is provably
+//!   thread-free (card **CONDVAR-THREAD-FREE-DECLARATIONS**: either every read
+//!   header `static inline` definition of its name is derived thread-free, or
+//!   it is in the reviewed non-spawning, non-callback libc/utility set);
 //! - a macro a read file defines, unless its replacement names nothing,
 //!   writes nothing and takes no address, and it does not rename a function
 //!   with a role;
@@ -77,6 +79,135 @@ const SHARED_STORAGE: &[&str] = &[
     "_Thread_local",
     "__thread",
 ];
+
+/// Reviewed standard libc/POSIX utility functions that start, join and signal
+/// no thread and invoke no caller callback (card
+/// **CONDVAR-THREAD-FREE-DECLARATIONS**, gateway rule 10q).
+///
+/// Strictly excludes every thread/process creation function (`pthread_create`,
+/// `thrd_create`, `fork`, `vfork`, `clone`, `posix_spawn`, `system`, `popen`),
+/// every callback-taking function (`qsort`, `bsearch`, `atexit`, `on_exit`,
+/// `signal`, `sigaction`, `pthread_once`, `pthread_atfork`, `twalk`, `nftw`,
+/// …), and every synchronization primitive.
+const THREAD_FREE_DECLARATIONS: &[&str] = &[
+    // Memory and byte operations.
+    "memset",
+    "memcpy",
+    "memmove",
+    "memcmp",
+    "memchr",
+    "bzero",
+    // String operations.
+    "strlen",
+    "strnlen",
+    "strcmp",
+    "strncmp",
+    "strcasecmp",
+    "strncasecmp",
+    "strcpy",
+    "strncpy",
+    "strcat",
+    "strncat",
+    "strchr",
+    "strrchr",
+    "strstr",
+    "strspn",
+    "strcspn",
+    "strdup",
+    "strndup",
+    "strerror",
+    "strerror_r",
+    // Stdio (non-callback, non-spawning).
+    "snprintf",
+    "vsnprintf",
+    "sprintf",
+    "printf",
+    "fprintf",
+    "vfprintf",
+    "puts",
+    "fputs",
+    "fputc",
+    "putchar",
+    "fgets",
+    "fgetc",
+    "fread",
+    "fwrite",
+    "freopen",
+    "fopen",
+    "fdopen",
+    "fclose",
+    "fflush",
+    "fseek",
+    "ftell",
+    "rewind",
+    "feof",
+    "ferror",
+    "clearerr",
+    "fileno",
+    "perror",
+    "remove",
+    "rename",
+    "sscanf",
+    // POSIX file descriptor and socket I/O (non-callback, non-spawning).
+    "open",
+    "close",
+    "read",
+    "write",
+    "pread",
+    "pwrite",
+    "lseek",
+    "fstat",
+    "stat",
+    "lstat",
+    "access",
+    "dup",
+    "dup2",
+    "pipe",
+    "fcntl",
+    "setsockopt",
+    "getsockopt",
+    "getsockname",
+    "getpeername",
+    "socket",
+    "bind",
+    "listen",
+    "accept",
+    "connect",
+    "shutdown",
+    "send",
+    "recv",
+    "sendto",
+    "recvfrom",
+    "select",
+    "poll",
+    // Numeric conversion, time, and network byte order.
+    "atoi",
+    "atol",
+    "atoll",
+    "strtol",
+    "strtoul",
+    "strtoll",
+    "strtoull",
+    "strtod",
+    "time",
+    "clock_gettime",
+    "gettimeofday",
+    "nanosleep",
+    "usleep",
+    "sleep",
+    "getpid",
+    "getenv",
+    "htons",
+    "htonl",
+    "ntohs",
+    "ntohl",
+    "inet_pton",
+    "inet_ntop",
+];
+
+fn is_thread_free_declaration(name: &str) -> bool {
+    THREAD_FREE_DECLARATIONS.contains(&name)
+}
 
 /// What the readers know of a macro a read file defines, over all its
 /// definitions.
@@ -202,6 +333,11 @@ pub(super) struct Unseen<'a> {
     pub(super) replacements: BTreeSet<String>,
     /// Census name -> every definition of it.
     by_census: BTreeMap<&'a str, Vec<usize>>,
+    /// Plain name -> every `static inline` definition of it in a read header.
+    header_inlines: BTreeMap<&'a str, Vec<usize>>,
+    /// Plain names whose read header `static inline` definitions are all
+    /// derived thread-free (card CONDVAR-THREAD-FREE-DECLARATIONS).
+    thread_free_inlines: BTreeSet<&'a str>,
     /// Per definition: the names its parameters and body use as a value.
     values: Vec<BTreeSet<&'a str>>,
     /// Per definition: the line of an `#include` in its body.
@@ -224,11 +360,19 @@ impl<'a> Unseen<'a> {
     ) -> Self {
         let (macros, includes, replacements) = directives(files);
         let mut by_census: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        let mut header_inlines: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for (id, definition) in definitions.iter().enumerate() {
             by_census
                 .entry(definition.census.as_str())
                 .or_default()
                 .push(id);
+            if definition.static_inline && scans[definition.file].path.ends_with(".h") {
+                let plain = definition
+                    .census
+                    .rsplit_once("::")
+                    .map_or(definition.census.as_str(), |(_, name)| name);
+                header_inlines.entry(plain).or_default().push(id);
+            }
         }
         let values = definitions
             .iter()
@@ -252,12 +396,15 @@ impl<'a> Unseen<'a> {
             macros,
             replacements,
             by_census,
+            header_inlines,
+            thread_free_inlines: BTreeSet::new(),
             values,
             included,
             threading: threading.clone(),
             own: BTreeMap::new(),
             closure: BTreeMap::new(),
         };
+        unseen.thread_free_inlines = unseen.derive_thread_free_inlines();
         unseen.own = (0..definitions.len())
             .filter_map(|id| {
                 let (open, close) = definitions[id].body;
@@ -304,6 +451,120 @@ impl<'a> Unseen<'a> {
             .spawns
             .iter()
             .any(|(spawn, _, _)| *spawn == name)
+    }
+
+    /// Derive which read header `static inline` function names are provably
+    /// thread-free (card CONDVAR-THREAD-FREE-DECLARATIONS): every definition
+    /// of the name in a header makes no thread-start/join/signal/sync calls,
+    /// no indirect calls, no `#include` or statement expression, no non-inert
+    /// macro, and no calls to non-thread-free unread or read functions.
+    fn derive_thread_free_inlines(&self) -> BTreeSet<&'a str> {
+        if self.header_inlines.is_empty() {
+            return BTreeSet::new();
+        }
+        let deps_of: Vec<Option<Vec<usize>>> = (0..self.definitions.len())
+            .map(|id| self.thread_free_deps(id))
+            .collect();
+        let mut known = BTreeSet::new();
+        loop {
+            let mut changed = false;
+            for (id, deps) in deps_of.iter().enumerate() {
+                if !known.contains(&id)
+                    && let Some(deps) = deps
+                    && deps.iter().all(|callee| known.contains(callee))
+                {
+                    known.insert(id);
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        self.header_inlines
+            .iter()
+            .filter(|(_, ids)| !ids.is_empty() && ids.iter().all(|id| known.contains(id)))
+            .map(|(name, _)| *name)
+            .collect()
+    }
+
+    /// Direct callee definitions that must be thread-free for `id` to be
+    /// thread-free, or `None` if `id`'s own body has a thread/sync/indirect/
+    /// unread-call hazard.
+    fn thread_free_deps(&self, id: usize) -> Option<Vec<usize>> {
+        if self.included[id].is_some() || self.threading.contains(&id) {
+            return None;
+        }
+        let file = self.definitions[id].file;
+        let tokens = self.scans[file].tokens.as_slice();
+        let (open, close) = self.definitions[id].body;
+        let start = open + 1;
+        let mut deps = Vec::new();
+        for index in start..close {
+            let text = tokens[index].text.as_str();
+            let before = index.checked_sub(1).map_or("", |i| tokens[i].text.as_str());
+            let after = tokens.get(index + 1).map_or("", |t| t.text.as_str());
+            if text == "(" && after == "{" {
+                return None;
+            }
+            if text == "(" && index > start {
+                if before == "]" || (before == ")" && !is_cast(tokens, start, index)) {
+                    return None;
+                }
+                continue;
+            }
+            if self.tables.refused_tokens.iter().any(|(t, _)| *t == text) {
+                return None;
+            }
+            if !is_identifier(text) || KEYWORDS.contains(&text) {
+                continue;
+            }
+            if let Some(reading) = self.macros.get(text) {
+                if !reading.inert
+                    || self.has_role(text)
+                    || is_thread_free_declaration(text)
+                    || self.header_inlines.contains_key(text)
+                {
+                    return None;
+                }
+                continue;
+            }
+            if after != "(" {
+                continue;
+            }
+            if matches!(before, "." | "->") || self.values[id].contains(text) {
+                return None;
+            }
+            if self.has_role(text) {
+                if !self.tables.truth_macros.contains(&text) {
+                    return None;
+                }
+                continue;
+            }
+            let candidates = self.candidates(file, text);
+            if !candidates.is_empty() {
+                deps.extend_from_slice(candidates);
+            } else if let Some(inlines) = self.header_inlines.get(text) {
+                deps.extend_from_slice(inlines);
+            } else if is_thread_free_declaration(text) {
+                // Reviewed non-spawning, non-callback libc/utility function.
+            } else {
+                return None;
+            }
+        }
+        Some(deps)
+    }
+
+    /// Whether `name` is provably thread-free: either every read header
+    /// `static inline` definition of `name` is derived thread-free, or (when
+    /// no header `static inline` defines `name`) `name` is in the reviewed
+    /// [`THREAD_FREE_DECLARATIONS`] table.
+    pub(super) fn is_thread_free(&self, name: &str) -> bool {
+        if self.header_inlines.contains_key(name) {
+            self.thread_free_inlines.contains(name)
+        } else {
+            is_thread_free_declaration(name)
+        }
     }
 
     /// Whether the census's tables or bound declarations give the function a
@@ -398,9 +659,9 @@ impl<'a> Unseen<'a> {
                 continue;
             }
             if let Some(reading) = self.macros.get(text) {
-                // A macro that renames a function with a role is not that
-                // function.
-                if !reading.inert || self.has_role(text) {
+                // A macro that renames a function with a role or a thread-free
+                // function is not that function.
+                if !reading.inert || self.has_role(text) || self.is_thread_free(text) {
                     return may(index, format!("the macro `{text}`"));
                 }
                 continue;
@@ -418,7 +679,7 @@ impl<'a> Unseen<'a> {
                 );
             }
             match self.candidates(file, text) {
-                [] if self.has_role(text) => {}
+                [] if self.has_role(text) || self.is_thread_free(text) => {}
                 [] => return may(index, format!("the call of `{text}`, which is not read,")),
                 [_] => {}
                 several => {

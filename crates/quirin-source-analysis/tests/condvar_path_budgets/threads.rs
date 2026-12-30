@@ -387,3 +387,144 @@ fn a_call_of_a_name_two_files_define_is_not_read_as_the_first() {
     assert_eq!(read("b->done = 0;"), "discharged");
     assert_eq!(read("mk_utils_worker_spawn(late, b, &t);"), "unresolved");
 }
+
+// ------------------------------------ thread-free declarations & header inlines
+
+/// Card CONDVAR-THREAD-FREE-DECLARATIONS: reviewed non-spawning, non-callback
+/// libc/utility calls (`memset`, `freopen`, …) and provably thread-free header
+/// `static inline` helpers do not withhold a thread-free release.
+#[test]
+fn thread_free_declarations_and_header_inlines_do_not_withhold_releases() {
+    let header = r#"
+static inline int flb_stream_get_flag_status(int flags, int mask)
+{
+    return (flags & mask) != 0;
+}
+
+static inline int stream_flag_with_memset(int flags, int mask)
+{
+    char scratch[8];
+
+    memset(scratch, 0, sizeof(scratch));
+    return flb_stream_get_flag_status(flags, mask);
+}
+"#;
+    for body in [
+        "char buf[16]; memset(buf, 0, sizeof(buf));",
+        "freopen(\"/dev/null\", \"w\", 0);",
+        "char a[8]; char c[8]; memcpy(a, c, sizeof(a)); memmove(a, c, sizeof(a)); \
+         ret = memcmp(a, c, sizeof(a));",
+        "char s[32]; __SIZE_TYPE__ n = strlen(s); n += strnlen(s, sizeof(s)); \
+         ret = strcmp(s, \"x\") + strncmp(s, \"x\", 1); snprintf(s, sizeof(s), \"%d\", ret);",
+        "fopen(\"/dev/null\", \"r\"); fclose(0); fflush(0); fprintf(0, \"%s\", strerror(0));",
+        "close(0); read(0, &ret, sizeof(ret)); write(0, &ret, sizeof(ret)); \
+         fcntl(0, 0, 0); setsockopt(0, 0, 0, &ret, sizeof(ret)); \
+         getsockopt(0, 0, 0, &ret, sizeof(ret));",
+        "ret = flb_stream_get_flag_status(b.done, 1);",
+        "ret = stream_flag_with_memset(b.done, 1);",
+    ] {
+        let (got, reasons) = verdict_in(&[
+            ("/a/stream.h", header.to_owned()),
+            ("/a/one.c", root("", body)),
+        ]);
+        assert_eq!(got, "discharged", "{body}: {reasons}");
+    }
+}
+
+/// Card CONDVAR-THREAD-FREE-DECLARATIONS (fail-closed controls): an undeclared
+/// function, a callback-taking function (`qsort`, `bsearch`, `atexit`,
+/// `signal`), `thrd_create`, and a header `static inline` helper that calls
+/// `pthread_create`, `unknown_ext()`, a condvar signal, or an indirect call
+/// MUST still block.
+#[test]
+fn undeclared_callbacks_and_non_thread_free_inlines_still_block() {
+    let header = r#"
+static inline void inline_spawns_pthread(void *(*entry)(void *), void *arg)
+{
+    pthread_t t;
+
+    pthread_create(&t, NULL, entry, arg);
+}
+
+static inline void inline_calls_unknown(struct box *b)
+{
+    unknown_ext(b);
+}
+
+static inline void inline_calls_bad_inline(struct box *b)
+{
+    inline_calls_unknown(b);
+}
+
+static inline void inline_calls_indirect(struct ops *o, struct box *b)
+{
+    o->go(b);
+}
+
+static inline void inline_signals(struct box *b)
+{
+    pthread_cond_signal(&b->cond);
+}
+"#;
+    let cmp = "static int cmp(const void *a, const void *b) { return a != b; }\n\
+               static void on_exit_cb(void) {}\n\
+               static void on_sig(int s) { (void) s; }\n";
+    for (code, body) in [
+        ("", "unknown_ext();"),
+        (cmp, "int xs[2]; qsort(xs, 2, sizeof(xs[0]), cmp);"),
+        (
+            cmp,
+            "int xs[2]; int k = 0; bsearch(&k, xs, 2, sizeof(xs[0]), cmp);",
+        ),
+        (cmp, "atexit(on_exit_cb);"),
+        (cmp, "signal(1, on_sig);"),
+        ("", "thrd_create(&tid, worker, &b);"),
+        ("", "inline_spawns_pthread(worker, &b);"),
+        ("", "inline_calls_unknown(&b);"),
+        ("", "inline_calls_bad_inline(&b);"),
+        ("", "inline_calls_indirect(&o, &b);"),
+        ("", "inline_signals(&b);"),
+        // A macro shadowing a thread-free libc name must still block.
+        (
+            "#define memset(p, v, n) begin(p)\n",
+            "memset(&b, 0, sizeof(b));",
+        ),
+    ] {
+        let (got, reasons) = verdict_in(&[
+            ("/a/bad.h", header.to_owned()),
+            ("/a/one.c", root(code, body)),
+        ]);
+        assert_eq!(got, "unresolved", "{code}{body}: {reasons}");
+    }
+
+    // Two headers defining the same `static inline` name where one is
+    // thread-free and the other calls an undeclared function: fail-closed.
+    let (got, reasons) = verdict_in(&[
+        (
+            "/a/good.h",
+            "static inline int shared_inline(int x) { return x + 1; }\n".to_owned(),
+        ),
+        (
+            "/a/bad.h",
+            "static inline int shared_inline(int x) { unknown_ext(x); return x; }\n".to_owned(),
+        ),
+        ("/a/one.c", root("", "ret = shared_inline(1);")),
+    ]);
+    assert_eq!(got, "unresolved", "ambiguous header inline: {reasons}");
+
+    // A header `static inline` shadowing `memset` that calls `unknown_ext`:
+    // must not fall back to the libc whitelist.
+    let (got, reasons) = verdict_in(&[
+        (
+            "/a/shadow.h",
+            "static inline void *memset(void *p, int v, __SIZE_TYPE__ n) \
+             { unknown_ext(p, v, n); return p; }\n"
+                .to_owned(),
+        ),
+        (
+            "/a/one.c",
+            root("", "char buf[8]; memset(buf, 0, sizeof(buf));"),
+        ),
+    ]);
+    assert_eq!(got, "unresolved", "shadowed memset inline: {reasons}");
+}
