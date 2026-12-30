@@ -1186,12 +1186,24 @@ pub fn check_parallel_program(
     #[allow(clippy::type_complexity)]
     let mut resolved_worker_by_path: BTreeMap<
         String,
-        Vec<(&str, &UnreadAccess, BTreeSet<String>, BTreeSet<String>, bool)>,
+        Vec<(
+            &str,
+            &UnreadAccess,
+            BTreeSet<String>,
+            BTreeSet<String>,
+            bool,
+        )>,
     > = BTreeMap::new();
     #[allow(clippy::type_complexity)]
     let mut resolved_master_by_path: BTreeMap<
         String,
-        Vec<(&str, &UnreadAccess, BTreeSet<String>, BTreeSet<String>, bool)>,
+        Vec<(
+            &str,
+            &UnreadAccess,
+            BTreeSet<String>,
+            BTreeSet<String>,
+            bool,
+        )>,
     > = BTreeMap::new();
 
     // Determine which master functions spawn a thread_confined worker.

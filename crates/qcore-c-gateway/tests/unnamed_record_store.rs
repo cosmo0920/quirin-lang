@@ -412,7 +412,9 @@ struct x_bad_broker {\n\
         let source = format!("{DECLARATIONS}\n{EXTRA}\n{body}");
         let (status, keys) = outcome_custom(&source);
         if status != "Unknown" || !mentions(&keys, expected_diag) {
-            wrong.push(format!("{body}: {status} {keys:?} (expected `{expected_diag}`)"));
+            wrong.push(format!(
+                "{body}: {status} {keys:?} (expected `{expected_diag}`)"
+            ));
         }
     }
 
@@ -444,7 +446,9 @@ struct x_bad_broker {\n\
     for (source, expected_diag) in standalone_refused {
         let (status, keys) = outcome_custom(source);
         if status != "Unknown" || !mentions(&keys, expected_diag) {
-            wrong.push(format!("{source}: {status} {keys:?} (expected `{expected_diag}`)"));
+            wrong.push(format!(
+                "{source}: {status} {keys:?} (expected `{expected_diag}`)"
+            ));
         }
     }
 

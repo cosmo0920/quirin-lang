@@ -763,13 +763,13 @@ impl Unit<'_> {
             let mut incomplete_counter_tags = BTreeSet::new();
             let mut untyped_counter_param = false;
             for (callee, contract) in self.contracts.functions() {
-                for position in contract
-                    .counted_users
-                    .effects
-                    .keys()
-                    .copied()
-                    .chain(contract.counted_users.exits.iter().map(|exit| exit.parameter))
-                {
+                for position in contract.counted_users.effects.keys().copied().chain(
+                    contract
+                        .counted_users
+                        .exits
+                        .iter()
+                        .map(|exit| exit.parameter),
+                ) {
                     if index.aggregates.param_has_void_pointer(callee, position) {
                         untyped_counter_param = true;
                     }
