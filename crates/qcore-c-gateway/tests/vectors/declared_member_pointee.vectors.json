@@ -1,0 +1,174 @@
+{
+  "lean_audit": "AuditDeclaredMemberPointee.lean",
+  "lean_module": "QCore.DeclaredMemberPointee",
+  "module": "declared_member_pointee",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 18,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "holds_declared"
+        }
+      ],
+      "lean_fn": "pointeeReaches",
+      "lean_output_type": "Bool",
+      "name": "pointee",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "plain_no_declared",
+          "input": {
+            "holds_declared": false,
+            "kind": "plain"
+          }
+        },
+        {
+          "expected": false,
+          "id": "plain_ignores_flag",
+          "input": {
+            "holds_declared": true,
+            "kind": "plain"
+          }
+        },
+        {
+          "expected": false,
+          "id": "complete_named_clean",
+          "input": {
+            "holds_declared": false,
+            "kind": "completeNamed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "complete_named_holds",
+          "input": {
+            "holds_declared": true,
+            "kind": "completeNamed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "complete_unnamed_unique_clean",
+          "input": {
+            "holds_declared": false,
+            "kind": "completeUnnamedUnique"
+          }
+        },
+        {
+          "expected": true,
+          "id": "complete_unnamed_unique_holds",
+          "input": {
+            "holds_declared": true,
+            "kind": "completeUnnamedUnique"
+          }
+        },
+        {
+          "expected": false,
+          "id": "complete_unnamed_field_clean",
+          "input": {
+            "holds_declared": false,
+            "kind": "completeUnnamedField"
+          }
+        },
+        {
+          "expected": true,
+          "id": "complete_unnamed_field_holds",
+          "input": {
+            "holds_declared": true,
+            "kind": "completeUnnamedField"
+          }
+        },
+        {
+          "expected": true,
+          "id": "ambiguous_unnamed_false",
+          "input": {
+            "holds_declared": false,
+            "kind": "ambiguousUnnamed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "ambiguous_unnamed_true",
+          "input": {
+            "holds_declared": true,
+            "kind": "ambiguousUnnamed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "opaque_forward_decl_false",
+          "input": {
+            "holds_declared": false,
+            "kind": "opaqueForwardDecl"
+          }
+        },
+        {
+          "expected": true,
+          "id": "opaque_forward_decl_true",
+          "input": {
+            "holds_declared": true,
+            "kind": "opaqueForwardDecl"
+          }
+        },
+        {
+          "expected": true,
+          "id": "opaque_typedef_false",
+          "input": {
+            "holds_declared": false,
+            "kind": "opaqueTypedef"
+          }
+        },
+        {
+          "expected": true,
+          "id": "opaque_typedef_true",
+          "input": {
+            "holds_declared": true,
+            "kind": "opaqueTypedef"
+          }
+        },
+        {
+          "expected": true,
+          "id": "doubly_defined_false",
+          "input": {
+            "holds_declared": false,
+            "kind": "doublyDefined"
+          }
+        },
+        {
+          "expected": true,
+          "id": "doubly_defined_true",
+          "input": {
+            "holds_declared": true,
+            "kind": "doublyDefined"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unread_false",
+          "input": {
+            "holds_declared": false,
+            "kind": "unread"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unread_true",
+          "input": {
+            "holds_declared": true,
+            "kind": "unread"
+          }
+        }
+      ]
+    }
+  ]
+}

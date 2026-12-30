@@ -110,6 +110,26 @@ fn split_unnamed_tag(text: &str) -> Option<(&str, &str)> {
     Some((&tail[..=close], &tail[close + 1..]))
 }
 
+/// Card **DECLARED-MEMBER-UNREAD-POINTEE**: extract `(tag_kind, place)` from
+/// a Clang unnamed/anonymous record spelling such as
+/// `struct (unnamed struct at foo.c:12:3)` or
+/// `struct S::(unnamed at foo.c:12:3)`, returning `("struct", "foo.c:12:3")`.
+/// Returns `None` for non-record tags (such as `enum`) or malformed spellings.
+fn extract_unnamed_place(text: &str) -> Option<(&str, &str)> {
+    let (tag, rest) = split_unnamed_tag(text)?;
+    let prefix = &text[..text.len() - tag.len() - rest.len()];
+    let tag_kind = prefix
+        .split_whitespace()
+        .find(|word| !matches!(*word, "const" | "volatile" | "restrict" | "_Atomic"))?;
+    if !matches!(tag_kind, "struct" | "union") {
+        return None;
+    }
+    let inner = tag.strip_prefix('(')?.strip_suffix(')')?;
+    let (_, place) = inner.split_once(" at ")?;
+    let place = place.trim();
+    (!place.is_empty()).then_some((tag_kind, place))
+}
+
 // ---------------------------------------------------------------------------
 // Record facts
 // ---------------------------------------------------------------------------
@@ -148,6 +168,16 @@ pub(crate) struct AggregateFacts {
     /// member type is an inline unnamed record (by value or array of values,
     /// not a pointer) → that complete `RecordDecl`'s id.
     field_inline: BTreeMap<String, String>,
+    /// Card DECLARED-MEMBER-UNREAD-POINTEE: a `FieldDecl` id whose member
+    /// type is a single pointer to an inline unnamed record (`struct { ... }
+    /// *p;`) → that complete `RecordDecl`'s id.
+    field_pointee_inline: BTreeMap<String, String>,
+    /// Card DECLARED-MEMBER-UNREAD-POINTEE: `(tag_kind, place)` from Clang's
+    /// `(unnamed ... at FILE:LINE:COL)` / `(anonymous ... at FILE:LINE:COL)`
+    /// spelling → its one complete unnamed `RecordDecl` id (`None` when two
+    /// distinct unnamed definitions share the same printed place, such as
+    /// two unnamed structs expanded from one macro invocation).
+    unnamed_places: BTreeMap<(String, String), Option<String>>,
 }
 
 #[derive(Clone, Debug)]
@@ -255,8 +285,68 @@ impl AggregateFacts {
             }
             _ => {}
         }
+        // Card DECLARED-MEMBER-UNREAD-POINTEE: pair any complete unnamed
+        // `RecordDecl` with its immediately following `FieldDecl`, `VarDecl`,
+        // or `ParmVarDecl` sibling(s) to record Clang's printed `(tag_kind,
+        // place)` for that definition. Collisions across distinct definitions
+        // (e.g. two unnamed structs expanded from one macro) mark the place
+        // ambiguous (`None`) so callers fail closed.
+        let mut pending: Option<(&str, &str, Option<String>)> = None;
         for child in children(node) {
+            match kind(child) {
+                "RecordDecl"
+                    if child["completeDefinition"].as_bool() == Some(true)
+                        && child["name"].as_str().unwrap_or_default().is_empty() =>
+                {
+                    pending = child["id"]
+                        .as_str()
+                        .zip(child["tagUsed"].as_str())
+                        .and_then(|(id, tag)| {
+                            matches!(tag, "struct" | "union").then_some((id, tag, None))
+                        });
+                }
+                "FieldDecl" | "VarDecl" | "ParmVarDecl" => {
+                    if let Some((rec_id, rec_tag, pinned_place)) = &mut pending {
+                        let text = child["type"]["qualType"]
+                            .as_str()
+                            .or_else(|| child["type"]["desugaredQualType"].as_str())
+                            .unwrap_or("");
+                        if let Some((tag_kind, place)) = extract_unnamed_place(text)
+                            && tag_kind == *rec_tag
+                        {
+                            let matches_place = match pinned_place {
+                                Some(expected) => expected == place,
+                                None => {
+                                    *pinned_place = Some(place.to_owned());
+                                    true
+                                }
+                            };
+                            if matches_place {
+                                facts.record_unnamed_place(tag_kind, place, rec_id);
+                            } else {
+                                pending = None;
+                            }
+                        } else {
+                            pending = None;
+                        }
+                    }
+                }
+                _ => pending = None,
+            }
             Self::collect(child, facts);
+        }
+    }
+
+    fn record_unnamed_place(&mut self, tag_kind: &str, place: &str, id: &str) {
+        let key = (tag_kind.to_owned(), place.to_owned());
+        match self.unnamed_places.get(&key) {
+            None => {
+                self.unnamed_places.insert(key, Some(id.to_owned()));
+            }
+            Some(Some(existing)) if existing == id => {}
+            Some(_) => {
+                self.unnamed_places.insert(key, None);
+            }
         }
     }
 
@@ -281,28 +371,38 @@ impl AggregateFacts {
                 }
                 "FieldDecl" => {
                     let text = child["type"]["qualType"].as_str().unwrap_or("");
-                    let inline = if let (Some((rec_id, pinned_tag)), Some((tag, rest))) =
-                        (&mut previous, split_unnamed_tag(text))
-                    {
-                        let matches_tag = match pinned_tag {
-                            Some(expected) => *expected == tag,
-                            None => {
-                                *pinned_tag = Some(tag);
-                                true
+                    let (inline, pointee_inline) =
+                        if let (Some((rec_id, pinned_tag)), Some((tag, rest))) =
+                            (&mut previous, split_unnamed_tag(text))
+                        {
+                            let matches_tag = match pinned_tag {
+                                Some(expected) => *expected == tag,
+                                None => {
+                                    *pinned_tag = Some(tag);
+                                    true
+                                }
+                            };
+                            let prefix = &text[..text.len() - tag.len() - rest.len()];
+                            let is_pointer =
+                                prefix.contains(['*', '(']) || rest.contains(['*', '(']);
+                            if matches_tag {
+                                let by_value = (!is_pointer).then(|| (*rec_id).to_owned());
+                                let single_pointer = (is_pointer
+                                    && !prefix.contains(['*', '('])
+                                    && rest
+                                        .trim()
+                                        .strip_prefix('*')
+                                        .is_some_and(|after| !after.contains(['*', '('])))
+                                .then(|| (*rec_id).to_owned());
+                                (by_value, single_pointer)
+                            } else {
+                                previous = None;
+                                (None, None)
                             }
-                        };
-                        let prefix = &text[..text.len() - tag.len() - rest.len()];
-                        let is_pointer = prefix.contains(['*', '(']) || rest.contains(['*', '(']);
-                        if matches_tag {
-                            (!is_pointer).then(|| (*rec_id).to_owned())
                         } else {
                             previous = None;
-                            None
-                        }
-                    } else {
-                        previous = None;
-                        None
-                    };
+                            (None, None)
+                        };
                     let field = child["id"].as_str().unwrap_or_default();
                     if record["tagUsed"].as_str() == Some("union") {
                         self.unions.insert(field.to_owned(), id.to_owned());
@@ -312,6 +412,12 @@ impl AggregateFacts {
                     {
                         self.field_inline
                             .insert(field.to_owned(), inline_id.clone());
+                    }
+                    if let Some(pointee_id) = pointee_inline
+                        && !field.is_empty()
+                    {
+                        self.field_pointee_inline
+                            .insert(field.to_owned(), pointee_id);
                     }
                     members.push(Member {
                         id: field.to_owned(),
@@ -568,10 +674,11 @@ impl AggregateFacts {
         }
     }
 
-    /// Card **DECLARED-MEMBER-STORE-UNNAMED-RECORD**: resolve the inline
-    /// unnamed `RecordDecl` id for a `MemberExpr` (through parentheses and
-    /// array subscripts on an inline array member) using Clang's
-    /// `referencedMemberDecl`.
+    /// Card **DECLARED-MEMBER-STORE-UNNAMED-RECORD** and
+    /// **DECLARED-MEMBER-UNREAD-POINTEE**: resolve the inline unnamed
+    /// `RecordDecl` id for a `MemberExpr` (through parentheses, array
+    /// subscripts on an inline array or pointer member, and dereferences of
+    /// an inline pointer member) using Clang's `referencedMemberDecl`.
     fn inline_record_of(&self, node: &Value) -> Option<&str> {
         let mut cursor = node;
         for _ in 0..DEPTH {
@@ -587,15 +694,50 @@ impl AggregateFacts {
                 {
                     cursor = children(cursor).first()?;
                 }
+                "UnaryOperator" if cursor["opcode"].as_str() == Some("*") => {
+                    let base = children(cursor).first()?;
+                    return self.inline_pointee_record_of(base);
+                }
                 "ArraySubscriptExpr" => {
-                    cursor = children(cursor).iter().find(|child| {
+                    if let Some(decayed) = children(cursor).iter().find(|child| {
                         kind(child) == "ImplicitCastExpr"
                             && child["castKind"].as_str() == Some("ArrayToPointerDecay")
-                    })?;
+                    }) {
+                        cursor = decayed;
+                    } else {
+                        return children(cursor)
+                            .iter()
+                            .find_map(|child| self.inline_pointee_record_of(child));
+                    }
                 }
                 "MemberExpr" => {
                     let field = cursor["referencedMemberDecl"].as_str()?;
                     return self.field_inline.get(field).map(String::as_str);
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    /// Card **DECLARED-MEMBER-UNREAD-POINTEE**: resolve the inline unnamed
+    /// pointee `RecordDecl` id for a `MemberExpr` whose field is declared as
+    /// a single pointer to an inline unnamed record (`struct { ... } *p;`).
+    fn inline_pointee_record_of(&self, node: &Value) -> Option<&str> {
+        let mut cursor = node;
+        for _ in 0..DEPTH {
+            match kind(cursor) {
+                "ParenExpr" => {
+                    cursor = children(cursor).first()?;
+                }
+                "ImplicitCastExpr"
+                    if matches!(cursor["castKind"].as_str(), Some("LValueToRValue" | "NoOp")) =>
+                {
+                    cursor = children(cursor).first()?;
+                }
+                "MemberExpr" => {
+                    let field = cursor["referencedMemberDecl"].as_str()?;
+                    return self.field_pointee_inline.get(field).map(String::as_str);
                 }
                 _ => return None,
             }
@@ -742,42 +884,64 @@ impl AggregateFacts {
         }
     }
 
-    /// [`Self::store_reaches`] for the object a pointer of type `ty` points
-    /// to. A type that is no pointer, and a pointer to `void`, a scalar, a
-    /// function or another pointer, reaches nothing.
+    /// Card **DECLARED-MEMBER-UNREAD-POINTEE** (`QCore.DeclaredMemberPointee`):
+    /// [`Self::store_reaches`] for the object a pointer expression `node`
+    /// points to.
+    ///
+    /// Stated rule:
+    /// - A non-pointer, or a pointer to `void`, a scalar, a function, or
+    ///   another pointer, reaches nothing (`false`).
+    /// - A complete record defined in this unit (named with a unique tag,
+    ///   typedef'd to one, unnamed and uniquely identified by Clang's printed
+    ///   `(tag_kind, place)`, or an inline unnamed pointer member resolved via
+    ///   its `FieldDecl`) reaches iff `record_reaches` holds.
+    /// - An ambiguous unnamed record (distinct definitions sharing one printed
+    ///   place, e.g. from one macro expansion, with no `FieldDecl`), a
+    ///   doubly-defined tag, or an **opaque record the unit does not define**
+    ///   (forward-declared `struct cfl_arena *`, `OPENSSL_STACK *`, etc.) stays
+    ///   **fail-closed (`true`)**: without the record's definition in this
+    ///   unit, another unit may define it with a declared counter or an
+    ///   embedded protocol record.
     pub(crate) fn pointee_reaches(
         &self,
-        ty: &Value,
+        node: &Value,
         declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
     ) -> bool {
+        match self.pointee_stored(&node["type"]) {
+            Stored::Plain => false,
+            Stored::Record(id) => self.record_reaches(id, declared, 1),
+            Stored::Unread => match self.inline_pointee_record_of(node) {
+                Some(id) => self.record_reaches(id, declared, 1),
+                None => true,
+            },
+        }
+    }
+
+    fn pointee_stored(&self, ty: &Value) -> Stored<'_> {
         let Some(text) = ty["desugaredQualType"]
             .as_str()
             .or_else(|| ty["qualType"].as_str())
         else {
-            return false;
+            return Stored::Plain;
         };
         // `struct s (*)[2]`: the elements of the array.
         let pointee = match text.split_once("(*") {
             Some((element, rest)) if rest.trim_start_matches(')').starts_with('[') => element,
-            Some(_) => return false,
+            Some(_) => return Stored::Plain,
             None => {
                 let Some((pointee, qualifiers)) = text.rsplit_once('*') else {
-                    return false;
+                    return Stored::Plain;
                 };
                 if qualifiers.contains(')') {
-                    return false;
+                    return Stored::Plain;
                 }
                 pointee
             }
         };
         if pointee.contains('*') {
-            return false;
+            return Stored::Plain;
         }
-        match self.stored_text(pointee.trim(), None, 0) {
-            Stored::Plain => false,
-            Stored::Unread => true,
-            Stored::Record(id) => self.record_reaches(id, declared, 1),
-        }
+        self.stored_text(pointee.trim(), None, 0)
     }
 
     fn type_reaches(
@@ -896,6 +1060,15 @@ impl AggregateFacts {
                 let prefix = &element[..element.len() - tag.len() - rest.len()];
                 if prefix.contains(['*', '(']) || rest.contains(['*', '(']) {
                     return Stored::Plain;
+                }
+                if let Some((tag_kind, place)) = extract_unnamed_place(element) {
+                    return match self
+                        .unnamed_places
+                        .get(&(tag_kind.to_owned(), place.to_owned()))
+                    {
+                        Some(Some(record)) => Stored::Record(record),
+                        _ => Stored::Unread,
+                    };
                 }
                 ""
             }

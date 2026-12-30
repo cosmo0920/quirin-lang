@@ -410,6 +410,52 @@ pub(crate) fn view_escapes(used: View) -> bool {
     used == View::Kept
 }
 
+/// How `AggregateFacts::pointee_reaches` / `pointee_reaches_node` resolves the
+/// pointee type of a pointer (`QCore.DeclaredMemberPointee.PointeeKind`).
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PointeeKind {
+    /// Non-pointer, or pointer to `void`, scalar, function, or another pointer.
+    Plain,
+    /// Uniquely defined named `struct`/`union` in this unit (or typedef to one).
+    CompleteNamed,
+    /// Complete unnamed `struct`/`union` uniquely identified by Clang's printed place.
+    CompleteUnnamedUnique,
+    /// Complete inline unnamed `struct`/`union` resolved via its `FieldDecl`.
+    CompleteUnnamedField,
+    /// Distinct unnamed definitions sharing one printed place (e.g. macro collision).
+    AmbiguousUnnamed,
+    /// Forward-declared record not defined in this unit (`struct cfl_arena *`).
+    OpaqueForwardDecl,
+    /// Typedef to an incomplete record not defined in this unit (`OPENSSL_STACK *`).
+    OpaqueTypedef,
+    /// Record tag defined more than once in this unit.
+    DoublyDefined,
+    /// Any other unread type (depth bound, unindexed unnamed cast, etc.).
+    Unread,
+}
+
+/// Card **DECLARED-MEMBER-UNREAD-POINTEE**,
+/// `QCore.DeclaredMemberPointee.pointeeReaches`: whether a pointer whose
+/// pointee resolves to `kind` (and whose complete definition, when known,
+/// transitively holds a declared member iff `holds_declared`) may reach a
+/// declared member. Opaque, ambiguous, doubly-defined, and unread pointees
+/// always fail closed (`true`).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn pointee_reaches_kind(kind: PointeeKind, holds_declared: bool) -> bool {
+    match kind {
+        PointeeKind::Plain => false,
+        PointeeKind::CompleteNamed
+        | PointeeKind::CompleteUnnamedUnique
+        | PointeeKind::CompleteUnnamedField => holds_declared,
+        PointeeKind::AmbiguousUnnamed
+        | PointeeKind::OpaqueForwardDecl
+        | PointeeKind::OpaqueTypedef
+        | PointeeKind::DoublyDefined
+        | PointeeKind::Unread => true,
+    }
+}
+
 /// [`address_escapes`] over tokens alone, for a body Clang's tree is not
 /// available for: the first token and the member of each address taken of a
 /// place through a declared member, and of each declared array member named
@@ -624,6 +670,33 @@ mod tests {
                     "kept" => View::Kept,
                     other => panic!("unknown view `{other}`"),
                 })
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+    }
+
+    /// Card **DECLARED-MEMBER-UNREAD-POINTEE**: `QCore.DeclaredMemberPointee`.
+    #[test]
+    fn the_shared_pointee_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/declared_member_pointee.vectors.json"
+        ));
+        vf.assert_table(
+            "pointee",
+            |row| {
+                let kind = match row.str("kind") {
+                    "plain" => PointeeKind::Plain,
+                    "completeNamed" => PointeeKind::CompleteNamed,
+                    "completeUnnamedUnique" => PointeeKind::CompleteUnnamedUnique,
+                    "completeUnnamedField" => PointeeKind::CompleteUnnamedField,
+                    "ambiguousUnnamed" => PointeeKind::AmbiguousUnnamed,
+                    "opaqueForwardDecl" => PointeeKind::OpaqueForwardDecl,
+                    "opaqueTypedef" => PointeeKind::OpaqueTypedef,
+                    "doublyDefined" => PointeeKind::DoublyDefined,
+                    "unread" => PointeeKind::Unread,
+                    other => panic!("unknown pointee kind `{other}`"),
+                };
+                pointee_reaches_kind(kind, row.bool("holds_declared"))
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );

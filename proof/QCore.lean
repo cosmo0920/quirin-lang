@@ -234,6 +234,7 @@ import QCore.DeclaredBodyUnreadBase
 import QCore.DeclaredEntryCheck
 import QCore.DeclaredMemberAddress
 import QCore.DeclaredMemberFill
+import QCore.DeclaredMemberPointee
 import QCore.DeclaredMemberReleaseAndRegistryNested
 import QCore.DeclaredMemberView
 import QCore.DeclaredMemberWrite
@@ -910,6 +911,7 @@ import QCore.Vectors.DeclarationBodyVectors
 import QCore.Vectors.DeclarationHeadVectors
 import QCore.Vectors.DeclaredMemberAddressVectors
 import QCore.Vectors.DeclaredMemberFillVectors
+import QCore.Vectors.DeclaredMemberPointeeVectors
 import QCore.Vectors.DeclaredMemberViewVectors
 import QCore.Vectors.DeclaredMemberWriteVectors
 import QCore.Vectors.DefinedAliasMemberVectors

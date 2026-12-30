@@ -534,10 +534,136 @@ void probe(struct holder *dst, struct holder *src) {
         (true, false),  // dst->union_counter
         (true, false),  // dst->arr_counter[0]
         (false, false), // dst->ptr (pointer store, not record)
-        (true, true),   // *dst->ptr (deref of unnamed record pointer: fail-closed)
+        (true, false),  // *dst->ptr (resolved inline unnamed pointer: holds users, not x_chan)
         (false, false), // dst->after_ptr (value after pointer declarator)
         (true, false),  // dst->after_ptr_bad
         (false, true),  // dst->nested_chan.inner
+    ];
+    assert_eq!(results, expected);
+}
+
+/// Collect the argument of each `sink(...)` call in `probe` (before the
+/// implicit conversion to `void *`) and evaluate `pointee_reaches_node` for
+/// both a `users` counter predicate and an `x_chan` protocol-tag predicate.
+fn probe_pointee_reaches(source: &str) -> Option<Vec<(bool, bool)>> {
+    if crate::clang_command().is_err() {
+        assert!(
+            std::env::var_os("QCORE_CLANG").is_none(),
+            "explicit QCORE_CLANG configuration is invalid"
+        );
+        return None;
+    }
+    let ast = crate::typed_c_ast::translation_unit_ast(
+        source,
+        &crate::legacy_c::C11TranslationUnit::default(),
+    )
+    .unwrap_or_else(|error| panic!("Clang rejected fixture: {error}\n{source}"));
+    let mut facts = AggregateFacts::default();
+    AggregateFacts::collect(&ast, &mut facts);
+    let probe = children(&ast)
+        .iter()
+        .find(|node| kind(node) == "FunctionDecl" && node["name"].as_str() == Some("probe"))
+        .expect("missing function `probe`");
+    let mut out = Vec::new();
+    fn walk(node: &Value, facts: &AggregateFacts, out: &mut Vec<(bool, bool)>) {
+        if kind(node) == "CallExpr"
+            && let Some(arg) = children(node).get(1)
+        {
+            // Strip the outer implicit BitCast to `void *` so we inspect the
+            // pointer expression handed to `sink`.
+            let inner =
+                if kind(arg) == "ImplicitCastExpr" && arg["castKind"].as_str() == Some("BitCast") {
+                    children(arg).last().unwrap_or(arg)
+                } else {
+                    arg
+                };
+            let reaches_counter = facts.pointee_reaches(inner, &|_, name, ty| {
+                name == "users"
+                    && ty["desugaredQualType"]
+                        .as_str()
+                        .or_else(|| ty["qualType"].as_str())
+                        .is_none_or(|t| !t.contains(['*', '[', '(']))
+            });
+            let reaches_chan = facts.pointee_reaches(inner, &|tag, _, _| tag == Some("x_chan"));
+            out.push((reaches_counter, reaches_chan));
+        }
+        for child in children(node) {
+            walk(child, facts, out);
+        }
+    }
+    walk(probe, &facts, &mut out);
+    Some(out)
+}
+
+/// Card **DECLARED-MEMBER-UNREAD-POINTEE**: `pointee_reaches_node` resolves
+/// complete unnamed records from Clang's printed place or the member's own
+/// `FieldDecl`, and stays fail-closed (`true`) for opaque (undefined-in-unit)
+/// records and colliding macro-expanded unnamed records without a member decl.
+#[test]
+fn pointee_reaches_resolves_unnamed_and_fails_closed_on_opaque_and_ambiguous() {
+    let Some(results) = probe_pointee_reaches(
+        "\
+#define TWO_LOCAL struct { int a; } *loc_a = 0; struct { int users; } *loc_b = 0;
+#define TWO_FIELDS struct { int a; } *mf_a; struct { int users; } *mf_b;
+void sink(void *p);
+struct x_task { int users; int other; };
+struct x_chan { int n[2]; int on; };
+struct cfl_arena;
+typedef struct stack_st OPENSSL_STACK;
+struct holder {
+    struct { int fd; int events; } *handlers;
+    struct { int users; } *bad_handlers;
+    struct { struct x_chan ch; } *chan_handlers;
+    struct { int err; } plain_val;
+    union { int a; int b; } *plain_union;
+    union { int users; int raw; } *bad_union;
+    TWO_FIELDS
+};
+void probe(struct holder *h, struct cfl_arena *arena, OPENSSL_STACK *st,
+           struct { int p; } *param_clean, struct { int users; } *param_bad) {
+    struct { int d; } loc_clean;
+    struct { int users; } loc_bad;
+    TWO_LOCAL
+    sink(h->handlers);
+    sink(&h->handlers[0]);
+    sink(h->bad_handlers);
+    sink(h->chan_handlers);
+    sink(&h->plain_val);
+    sink(h->plain_union);
+    sink(h->bad_union);
+    sink(param_clean);
+    sink(param_bad);
+    sink(&loc_clean);
+    sink(&loc_bad);
+    sink(h->mf_a);
+    sink(h->mf_b);
+    sink(loc_a);
+    sink(loc_b);
+    sink(arena);
+    sink(st);
+}
+",
+    ) else {
+        return;
+    };
+    let expected = vec![
+        (false, false), // h->handlers (clean unnamed struct pointer)
+        (false, false), // &h->handlers[0] (clean unnamed struct element address)
+        (true, false),  // h->bad_handlers (unnamed struct holding users)
+        (false, true),  // h->chan_handlers (unnamed struct holding x_chan)
+        (false, false), // &h->plain_val (clean unnamed struct member)
+        (false, false), // h->plain_union (clean unnamed union pointer)
+        (true, false),  // h->bad_union (unnamed union holding users)
+        (false, false), // param_clean (clean unnamed struct param)
+        (true, false),  // param_bad (unnamed struct param holding users)
+        (false, false), // &loc_clean (clean local unnamed struct)
+        (true, false),  // &loc_bad (local unnamed struct holding users)
+        (false, false), // h->mf_a (colliding macro place, resolved via FieldDecl)
+        (true, false),  // h->mf_b (colliding macro place, resolved via FieldDecl)
+        (true, true),   // loc_a (colliding macro place, no FieldDecl -> fail-closed)
+        (true, true),   // loc_b (colliding macro place, no FieldDecl -> fail-closed)
+        (true, true),   // arena (opaque forward-declared struct -> fail-closed)
+        (true, true),   // st (opaque typedef struct -> fail-closed)
     ];
     assert_eq!(results, expected);
 }

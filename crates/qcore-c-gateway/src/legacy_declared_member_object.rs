@@ -78,7 +78,7 @@ impl Objects<'_> {
 
     /// Whether `node` is of a type that points to a record with one.
     pub(super) fn typed(&self, node: &Value) -> bool {
-        self.facts.pointee_reaches(&node["type"], self.holds)
+        self.facts.pointee_reaches(node, self.holds)
     }
 
     /// Whether the pointer `node` designates an object whose storage holds a

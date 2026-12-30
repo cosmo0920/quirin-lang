@@ -62,6 +62,7 @@ struct x_cfg { \
     struct { union { struct x_chan ch; } inner; } bad_nested_chan; \
     struct { int *p; } ptr_bearing; \
     struct { int x; } *ptr; \
+    struct { int users; } *bad_ptr; \
 };";
 
 fn contracts() -> ResourceContracts {
@@ -161,6 +162,7 @@ fn unnamed_member_record_without_declared_field_stays_safe() {
         "dst->rko_u = src->rko_u;",
         "dst->arr[0] = src->arr[1];",
         "dst->u = src->u;",
+        "*dst->ptr = *src->ptr;",
         "t->users++; dst->a = src->a; t->users--;",
         "t->users++; dst->rko_u.offset_commit = src->rko_u.offset_commit; t->users--;",
     ];
@@ -186,7 +188,7 @@ fn unnamed_member_record_holding_declared_counter_stays_unknown() {
         "dst->bad_task = src->bad_task;",
         "dst->bad_union = src->bad_union;",
         "dst->bad_arr[0] = src->bad_arr[1];",
-        "*dst->ptr = *src->ptr;",
+        "*dst->bad_ptr = *src->bad_ptr;",
     ];
     let wrong: Vec<String> = cases
         .iter()
