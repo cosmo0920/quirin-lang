@@ -364,6 +364,659 @@ pub(crate) fn default_values<T: DeserializeOwned>(
         .collect()
 }
 
+/// Card **MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT**: fail-closed resource bounds
+/// for the iterative deep Clang AST JSON parser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DeepParseLimits {
+    /// Maximum total input bytes read from the stream.
+    pub(crate) max_bytes: usize,
+    /// Maximum total JSON values (containers + scalars) parsed.
+    pub(crate) max_nodes: usize,
+    /// Maximum container nesting depth (`[` and `{`).
+    pub(crate) max_depth: usize,
+}
+
+impl DeepParseLimits {
+    /// Default limits for whole-unit Clang AST JSON streams: 512 MiB,
+    /// 16 million JSON values, and 4096 nesting levels (far beyond real C
+    /// units such as `wasm_loader.c` at ~275 and `sfparse.c` at ~345 while
+    /// still failing closed on pathological inputs).
+    pub(crate) const DEFAULT: Self = Self {
+        max_bytes: 512 * 1024 * 1024,
+        max_nodes: 16_000_000,
+        max_depth: 4096,
+    };
+}
+
+const DEEP_BYTE_LIMIT_REFUSAL: &str = "Clang AST JSON exceeds maximum byte limit";
+const DEEP_NODE_LIMIT_REFUSAL: &str = "Clang AST JSON exceeds maximum node limit";
+const DEEP_DEPTH_LIMIT_REFUSAL: &str = "Clang AST JSON exceeds maximum depth limit";
+
+/// Iteratively drops a `serde_json::Value` tree using an explicit heap stack so
+/// deeply nested AST values cannot overflow the thread stack during `Drop`.
+pub(crate) fn drop_value(value: serde_json::Value) {
+    let mut stack = vec![value];
+    while let Some(node) = stack.pop() {
+        match node {
+            serde_json::Value::Array(elems) => stack.extend(elems),
+            serde_json::Value::Object(map) => {
+                for (_, child) in map {
+                    stack.push(child);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A `serde_json::Value` whose `Drop` implementation is iterative (non-recursive).
+#[derive(Debug, PartialEq)]
+pub(crate) struct DeepValue(Option<serde_json::Value>);
+
+impl DeepValue {
+    pub(crate) fn new(value: serde_json::Value) -> Self {
+        Self(Some(value))
+    }
+
+    pub(crate) fn as_value(&self) -> &serde_json::Value {
+        self.0.as_ref().expect("DeepValue is populated until Drop")
+    }
+}
+
+impl std::ops::Deref for DeepValue {
+    type Target = serde_json::Value;
+
+    fn deref(&self) -> &Self::Target {
+        self.as_value()
+    }
+}
+
+impl Drop for DeepValue {
+    fn drop(&mut self) {
+        if let Some(value) = self.0.take() {
+            drop_value(value);
+        }
+    }
+}
+
+enum ParseFrame {
+    Array(Vec<serde_json::Value>),
+    Object {
+        map: serde_json::Map<String, serde_json::Value>,
+        pending_key: String,
+    },
+}
+
+/// Heap stack of open containers whose `Drop` iteratively frees any partial
+/// `serde_json::Value` subtrees so error/unwind paths never overflow the stack.
+struct FrameStack(Vec<ParseFrame>);
+
+impl Drop for FrameStack {
+    fn drop(&mut self) {
+        let mut values = Vec::new();
+        for frame in self.0.drain(..) {
+            match frame {
+                ParseFrame::Array(elems) => values.extend(elems),
+                ParseFrame::Object { map, .. } => {
+                    for (_, child) in map {
+                        values.push(child);
+                    }
+                }
+            }
+        }
+        while let Some(node) = values.pop() {
+            match node {
+                serde_json::Value::Array(elems) => values.extend(elems),
+                serde_json::Value::Object(map) => {
+                    for (_, child) in map {
+                        values.push(child);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+enum SkipFrame {
+    Array,
+    Object,
+}
+
+struct ByteScanner<R> {
+    reader: R,
+    bytes_read: usize,
+    nodes: usize,
+    limits: DeepParseLimits,
+}
+
+impl<R: std::io::BufRead> ByteScanner<R> {
+    fn new(reader: R, limits: DeepParseLimits) -> Self {
+        Self {
+            reader,
+            bytes_read: 0,
+            nodes: 0,
+            limits,
+        }
+    }
+
+    fn peek(&mut self) -> Result<Option<u8>, serde_json::Error> {
+        let buf = self.reader.fill_buf().map_err(serde_json::Error::io)?;
+        Ok(buf.first().copied())
+    }
+
+    fn bump(&mut self) -> Result<Option<u8>, serde_json::Error> {
+        use serde::de::Error as _;
+        let buf = self.reader.fill_buf().map_err(serde_json::Error::io)?;
+        let Some(&byte) = buf.first() else {
+            return Ok(None);
+        };
+        if self.bytes_read >= self.limits.max_bytes {
+            return Err(serde_json::Error::custom(DEEP_BYTE_LIMIT_REFUSAL));
+        }
+        self.bytes_read += 1;
+        self.reader.consume(1);
+        Ok(Some(byte))
+    }
+
+    fn expect_byte(&mut self, expected: u8) -> Result<(), serde_json::Error> {
+        use serde::de::Error as _;
+        match self.bump()? {
+            Some(byte) if byte == expected => Ok(()),
+            Some(other) => Err(serde_json::Error::custom(format!(
+                "expected '{}', found byte 0x{other:02x}",
+                expected as char
+            ))),
+            None => Err(serde_json::Error::custom(format!(
+                "EOF while expecting '{}'",
+                expected as char
+            ))),
+        }
+    }
+
+    fn skip_ws(&mut self) -> Result<(), serde_json::Error> {
+        use serde::de::Error as _;
+        loop {
+            let buf = self.reader.fill_buf().map_err(serde_json::Error::io)?;
+            if buf.is_empty() {
+                return Ok(());
+            }
+            let buf_len = buf.len();
+            let ws_len = buf
+                .iter()
+                .take_while(|&&b| matches!(b, b' ' | b'\t' | b'\n' | b'\r'))
+                .count();
+            if ws_len == 0 {
+                return Ok(());
+            }
+            let remaining = self.limits.max_bytes.saturating_sub(self.bytes_read);
+            if ws_len > remaining {
+                self.bytes_read = self.limits.max_bytes;
+                return Err(serde_json::Error::custom(DEEP_BYTE_LIMIT_REFUSAL));
+            }
+            self.bytes_read += ws_len;
+            self.reader.consume(ws_len);
+            if ws_len < buf_len {
+                return Ok(());
+            }
+        }
+    }
+
+    fn count_node(&mut self) -> Result<(), serde_json::Error> {
+        use serde::de::Error as _;
+        self.nodes += 1;
+        if self.nodes > self.limits.max_nodes {
+            return Err(serde_json::Error::custom(DEEP_NODE_LIMIT_REFUSAL));
+        }
+        Ok(())
+    }
+
+    fn check_depth(&self, depth: usize) -> Result<(), serde_json::Error> {
+        use serde::de::Error as _;
+        if depth > self.limits.max_depth {
+            return Err(serde_json::Error::custom(DEEP_DEPTH_LIMIT_REFUSAL));
+        }
+        Ok(())
+    }
+
+    fn parse_string(&mut self) -> Result<String, serde_json::Error> {
+        use serde::de::Error as _;
+        self.expect_byte(b'"')?;
+        let mut buf = vec![b'"'];
+        loop {
+            match self.bump()? {
+                Some(b'\\') => {
+                    buf.push(b'\\');
+                    match self.bump()? {
+                        Some(escaped) => buf.push(escaped),
+                        None => {
+                            return Err(serde_json::Error::custom(
+                                "EOF while parsing a string escape",
+                            ));
+                        }
+                    }
+                }
+                Some(b'"') => {
+                    buf.push(b'"');
+                    break;
+                }
+                Some(byte) => buf.push(byte),
+                None => return Err(serde_json::Error::custom("EOF while parsing a string")),
+            }
+        }
+        serde_json::from_slice(&buf)
+    }
+
+    fn parse_number(&mut self) -> Result<serde_json::Number, serde_json::Error> {
+        let mut buf = Vec::with_capacity(24);
+        while let Some(byte) = self.peek()? {
+            if matches!(byte, b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E') {
+                self.bump()?;
+                buf.push(byte);
+            } else {
+                break;
+            }
+        }
+        serde_json::from_slice(&buf)
+    }
+
+    fn parse_literal(&mut self, expected: &[u8]) -> Result<(), serde_json::Error> {
+        use serde::de::Error as _;
+        for &want in expected {
+            match self.bump()? {
+                Some(byte) if byte == want => {}
+                Some(_) => return Err(serde_json::Error::custom("expected JSON literal")),
+                None => return Err(serde_json::Error::custom("EOF while parsing JSON literal")),
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_value(&mut self, base_depth: usize) -> Result<DeepValue, serde_json::Error> {
+        use serde::de::Error as _;
+        let mut stack = FrameStack(Vec::new());
+        loop {
+            self.skip_ws()?;
+            let mut completed = match self.peek()? {
+                Some(b'[') => {
+                    self.bump()?;
+                    self.count_node()?;
+                    self.check_depth(base_depth + stack.0.len() + 1)?;
+                    self.skip_ws()?;
+                    if self.peek()? == Some(b']') {
+                        self.bump()?;
+                        serde_json::Value::Array(Vec::new())
+                    } else {
+                        stack.0.push(ParseFrame::Array(Vec::new()));
+                        continue;
+                    }
+                }
+                Some(b'{') => {
+                    self.bump()?;
+                    self.count_node()?;
+                    self.check_depth(base_depth + stack.0.len() + 1)?;
+                    self.skip_ws()?;
+                    if self.peek()? == Some(b'}') {
+                        self.bump()?;
+                        serde_json::Value::Object(serde_json::Map::new())
+                    } else {
+                        let key = self.parse_string()?;
+                        self.skip_ws()?;
+                        self.expect_byte(b':')?;
+                        stack.0.push(ParseFrame::Object {
+                            map: serde_json::Map::new(),
+                            pending_key: key,
+                        });
+                        continue;
+                    }
+                }
+                Some(b'"') => {
+                    self.count_node()?;
+                    serde_json::Value::String(self.parse_string()?)
+                }
+                Some(b't') => {
+                    self.count_node()?;
+                    self.parse_literal(b"true")?;
+                    serde_json::Value::Bool(true)
+                }
+                Some(b'f') => {
+                    self.count_node()?;
+                    self.parse_literal(b"false")?;
+                    serde_json::Value::Bool(false)
+                }
+                Some(b'n') => {
+                    self.count_node()?;
+                    self.parse_literal(b"null")?;
+                    serde_json::Value::Null
+                }
+                Some(b'-' | b'0'..=b'9') => {
+                    self.count_node()?;
+                    serde_json::Value::Number(self.parse_number()?)
+                }
+                Some(other) => {
+                    return Err(serde_json::Error::custom(format!(
+                        "unexpected byte 0x{other:02x} while expecting JSON value"
+                    )));
+                }
+                None => {
+                    return Err(serde_json::Error::custom("EOF while expecting JSON value"));
+                }
+            };
+
+            loop {
+                match stack.0.last_mut() {
+                    None => return Ok(DeepValue::new(completed)),
+                    Some(ParseFrame::Array(elems)) => {
+                        elems.push(completed);
+                        self.skip_ws()?;
+                        match self.bump()? {
+                            Some(b',') => break,
+                            Some(b']') => {
+                                let Some(ParseFrame::Array(elems)) = stack.0.pop() else {
+                                    unreachable!();
+                                };
+                                completed = serde_json::Value::Array(elems);
+                            }
+                            Some(_) => {
+                                return Err(serde_json::Error::custom(
+                                    "expected ',' or ']' in array",
+                                ));
+                            }
+                            None => {
+                                return Err(serde_json::Error::custom("EOF while parsing array"));
+                            }
+                        }
+                    }
+                    Some(ParseFrame::Object { map, pending_key }) => {
+                        let key = std::mem::take(pending_key);
+                        map.insert(key, completed);
+                        self.skip_ws()?;
+                        match self.bump()? {
+                            Some(b',') => {
+                                self.skip_ws()?;
+                                let next_key = self.parse_string()?;
+                                self.skip_ws()?;
+                                self.expect_byte(b':')?;
+                                *pending_key = next_key;
+                                break;
+                            }
+                            Some(b'}') => {
+                                let Some(ParseFrame::Object { map, .. }) = stack.0.pop() else {
+                                    unreachable!();
+                                };
+                                completed = serde_json::Value::Object(map);
+                            }
+                            Some(_) => {
+                                return Err(serde_json::Error::custom(
+                                    "expected ',' or '}' in object",
+                                ));
+                            }
+                            None => {
+                                return Err(serde_json::Error::custom("EOF while parsing object"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn skip_value(&mut self, base_depth: usize) -> Result<(), serde_json::Error> {
+        use serde::de::Error as _;
+        let mut stack: Vec<SkipFrame> = Vec::new();
+        loop {
+            self.skip_ws()?;
+            match self.peek()? {
+                Some(b'[') => {
+                    self.bump()?;
+                    self.count_node()?;
+                    self.check_depth(base_depth + stack.len() + 1)?;
+                    self.skip_ws()?;
+                    if self.peek()? == Some(b']') {
+                        self.bump()?;
+                    } else {
+                        stack.push(SkipFrame::Array);
+                        continue;
+                    }
+                }
+                Some(b'{') => {
+                    self.bump()?;
+                    self.count_node()?;
+                    self.check_depth(base_depth + stack.len() + 1)?;
+                    self.skip_ws()?;
+                    if self.peek()? == Some(b'}') {
+                        self.bump()?;
+                    } else {
+                        let _ = self.parse_string()?;
+                        self.skip_ws()?;
+                        self.expect_byte(b':')?;
+                        stack.push(SkipFrame::Object);
+                        continue;
+                    }
+                }
+                Some(b'"') => {
+                    self.count_node()?;
+                    let _ = self.parse_string()?;
+                }
+                Some(b't') => {
+                    self.count_node()?;
+                    self.parse_literal(b"true")?;
+                }
+                Some(b'f') => {
+                    self.count_node()?;
+                    self.parse_literal(b"false")?;
+                }
+                Some(b'n') => {
+                    self.count_node()?;
+                    self.parse_literal(b"null")?;
+                }
+                Some(b'-' | b'0'..=b'9') => {
+                    self.count_node()?;
+                    let _ = self.parse_number()?;
+                }
+                Some(other) => {
+                    return Err(serde_json::Error::custom(format!(
+                        "unexpected byte 0x{other:02x} while expecting JSON value"
+                    )));
+                }
+                None => {
+                    return Err(serde_json::Error::custom("EOF while expecting JSON value"));
+                }
+            }
+
+            loop {
+                match stack.last() {
+                    None => return Ok(()),
+                    Some(SkipFrame::Array) => {
+                        self.skip_ws()?;
+                        match self.bump()? {
+                            Some(b',') => break,
+                            Some(b']') => {
+                                stack.pop();
+                            }
+                            Some(_) => {
+                                return Err(serde_json::Error::custom(
+                                    "expected ',' or ']' in array",
+                                ));
+                            }
+                            None => {
+                                return Err(serde_json::Error::custom("EOF while parsing array"));
+                            }
+                        }
+                    }
+                    Some(SkipFrame::Object) => {
+                        self.skip_ws()?;
+                        match self.bump()? {
+                            Some(b',') => {
+                                self.skip_ws()?;
+                                let _ = self.parse_string()?;
+                                self.skip_ws()?;
+                                self.expect_byte(b':')?;
+                                break;
+                            }
+                            Some(b'}') => {
+                                stack.pop();
+                            }
+                            Some(_) => {
+                                return Err(serde_json::Error::custom(
+                                    "expected ',' or '}' in object",
+                                ));
+                            }
+                            None => {
+                                return Err(serde_json::Error::custom("EOF while parsing object"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Card **MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT**: iteratively parse any JSON
+/// value from `reader` using an explicit heap stack, enforcing `limits` and
+/// rejecting malformed JSON or trailing tokens. The returned [`DeepValue`]
+/// drops iteratively.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "iterative whole-value parser for deep JSON tests")
+)]
+pub(crate) fn parse_value_deep(
+    reader: impl std::io::Read,
+    limits: DeepParseLimits,
+) -> Result<DeepValue, serde_json::Error> {
+    use serde::de::Error as _;
+    let mut scanner = ByteScanner::new(std::io::BufReader::new(reader), limits);
+    let value = scanner.parse_value(0)?;
+    scanner.skip_ws()?;
+    if scanner.peek()?.is_some() {
+        return Err(serde_json::Error::custom(
+            "trailing characters after JSON value",
+        ));
+    }
+    Ok(value)
+}
+
+/// Card **MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT**: iteratively stream each
+/// top-level declaration of a Clang `TranslationUnitDecl` JSON document to
+/// `visit`, dropping each declaration iteratively before reading the next.
+///
+/// Unlike [`from_reader`] and [`for_each_declaration`] (which enforce rule
+/// 13o/13r's 256-level bound), this parser uses an explicit heap stack for
+/// both parsing and dropping so deeply nested Clang ASTs (e.g., 400+ levels)
+/// never hit `serde_json`'s recursion limit or overflow the thread stack.
+/// Malformed JSON, non-`TranslationUnitDecl` roots, missing/non-array
+/// `"inner"`, trailing tokens, and inputs exceeding `limits` all fail closed.
+pub(crate) fn for_each_translation_unit_declaration_deep<S>(
+    reader: impl std::io::Read,
+    limits: DeepParseLimits,
+    state: &mut S,
+    mut reset: impl FnMut(&mut S),
+    mut visit: impl FnMut(&mut S, &serde_json::Value),
+) -> Result<(), serde_json::Error> {
+    use serde::de::Error as _;
+    let mut scanner = ByteScanner::new(std::io::BufReader::new(reader), limits);
+    scanner.skip_ws()?;
+    scanner.expect_byte(b'{')?;
+    scanner.count_node()?;
+    scanner.check_depth(1)?;
+
+    let mut seen_inner = false;
+    let mut root_kind: Option<String> = None;
+
+    scanner.skip_ws()?;
+    if scanner.peek()? == Some(b'}') {
+        scanner.bump()?;
+    } else {
+        loop {
+            scanner.skip_ws()?;
+            let key = scanner.parse_string()?;
+            scanner.skip_ws()?;
+            scanner.expect_byte(b':')?;
+            scanner.skip_ws()?;
+
+            match key.as_str() {
+                "kind" => {
+                    let val = scanner.parse_value(1)?;
+                    root_kind = val.as_str().map(str::to_owned);
+                }
+                "inner" => {
+                    // A duplicate `"inner"` key replaces earlier declarations,
+                    // matching `serde_json::Value` map semantics.
+                    if seen_inner {
+                        reset(state);
+                    }
+                    seen_inner = true;
+                    scanner.expect_byte(b'[')?;
+                    scanner.count_node()?;
+                    scanner.check_depth(2)?;
+                    scanner.skip_ws()?;
+                    if scanner.peek()? == Some(b']') {
+                        scanner.bump()?;
+                    } else {
+                        loop {
+                            let decl = scanner.parse_value(2)?;
+                            visit(state, &decl);
+                            drop(decl);
+                            scanner.skip_ws()?;
+                            match scanner.bump()? {
+                                Some(b',') => continue,
+                                Some(b']') => break,
+                                Some(_) => {
+                                    return Err(serde_json::Error::custom(
+                                        "expected ',' or ']' in translation unit declarations",
+                                    ));
+                                }
+                                None => {
+                                    return Err(serde_json::Error::custom(
+                                        "EOF while parsing translation unit declarations",
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    scanner.skip_value(1)?;
+                }
+            }
+
+            scanner.skip_ws()?;
+            match scanner.bump()? {
+                Some(b',') => continue,
+                Some(b'}') => break,
+                Some(_) => {
+                    return Err(serde_json::Error::custom(
+                        "expected ',' or '}' in translation unit object",
+                    ));
+                }
+                None => {
+                    return Err(serde_json::Error::custom(
+                        "EOF while parsing translation unit object",
+                    ));
+                }
+            }
+        }
+    }
+
+    scanner.skip_ws()?;
+    if scanner.peek()?.is_some() {
+        return Err(serde_json::Error::custom(
+            "trailing characters after translation unit JSON",
+        ));
+    }
+
+    if root_kind.as_deref() != Some("TranslationUnitDecl") {
+        return Err(serde_json::Error::custom(
+            "expected Clang TranslationUnitDecl",
+        ));
+    }
+    if !seen_inner {
+        return Err(serde_json::Error::custom("no declaration array"));
+    }
+    Ok(())
+}
+
 /// Shared vectors with `QCore.DeepUnitAst.depthVectors`: a text, its depth,
 /// whether the default parse reads it, and whether rule 13o reads it.
 #[cfg(test)]
@@ -538,5 +1191,221 @@ mod tests {
             from_slice::<Value>(shallow.as_bytes()).expect("shallow"),
             serde_json::from_str::<Value>(shallow).expect("default")
         );
+    }
+
+    /// Card MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT: the iterative parser handles
+    /// 512+ nesting levels (well past 256 and 345) on a modest thread stack,
+    /// and its `DeepValue` / `drop_value` drops without stack overflow.
+    #[test]
+    fn iterative_deep_parser_handles_deep_nesting_and_iterative_drop() {
+        let handle = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(|| {
+                for levels in [0, 1, 128, 256, 345, 400, 600, 1024] {
+                    let text = if levels == 0 {
+                        "42".to_owned()
+                    } else {
+                        nested(levels)
+                    };
+                    assert_eq!(depth(text.as_bytes()), levels);
+                    let parsed = parse_value_deep(text.as_bytes(), DeepParseLimits::DEFAULT)
+                        .expect("deep parse succeeds");
+                    // Walk iteratively to verify exact depth.
+                    let mut cur = parsed.as_value();
+                    let mut seen = 0;
+                    while let Some(arr) = cur.as_array() {
+                        seen += 1;
+                        if let Some(first) = arr.first() {
+                            cur = first;
+                        } else {
+                            break;
+                        }
+                    }
+                    assert_eq!(seen, levels);
+                    drop(parsed);
+                }
+            })
+            .expect("spawn small-stack thread");
+        handle.join().expect("no stack overflow on parse or drop");
+    }
+
+    /// Parity with `serde_json` on diverse JSON shapes (strings, escapes,
+    /// surrogates, numbers, booleans, nulls, empty/nested objects and arrays,
+    /// duplicate keys).
+    #[test]
+    fn iterative_deep_parser_matches_serde_json_on_valid_documents() {
+        let cases = [
+            "null",
+            "true",
+            "false",
+            "0",
+            "-42",
+            "18446744073709551615",
+            "3.25e-2",
+            "\"hello\\n\\\"world\\\"\\\\\\u0041\\uD83D\\uDE00\"",
+            "[]",
+            "{}",
+            "[1, true, false, null, \"x\", [], {}]",
+            "{\"a\":1,\"a\":2,\"b\":[{\"c\":[]}]}",
+        ];
+        for case in cases {
+            let expected: Value = serde_json::from_str(case).expect("serde_json");
+            let actual = parse_value_deep(case.as_bytes(), DeepParseLimits::DEFAULT).expect("deep");
+            assert_eq!(actual.as_value(), &expected, "{case}");
+        }
+    }
+
+    /// Malformed JSON and over-cap inputs fail closed cleanly without stack
+    /// overflow (even when an error occurs deep inside a partial tree).
+    #[test]
+    fn iterative_deep_parser_fails_closed_on_malformed_and_over_cap_inputs() {
+        let malformed = [
+            "",
+            "   ",
+            "{",
+            "[",
+            "[1,]",
+            "{\"a\":1,}",
+            "{\"a\" 1}",
+            "[}",
+            "{]",
+            "{1:2}",
+            "{\"a\":}",
+            "tru",
+            "true1",
+            "01",
+            "1.",
+            "\"unterminated",
+            "\"bad\\qescape\"",
+            "\"raw\nnewline\"",
+            "{} trailing",
+            "[] []",
+        ];
+        for bad in malformed {
+            assert!(
+                parse_value_deep(bad.as_bytes(), DeepParseLimits::DEFAULT).is_err(),
+                "must fail closed: {bad:?}"
+            );
+        }
+
+        // Deeply nested malformed input (mismatched closing delimiter and
+        // unclosed nesting) must fail closed and drop its partial FrameStack
+        // iteratively without overflowing a small stack.
+        let deep_mismatched = format!("{}{}}}", "[".repeat(600), "]".repeat(599));
+        let deep_unclosed = "[".repeat(600);
+        let handle = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(move || {
+                assert!(
+                    parse_value_deep(deep_mismatched.as_bytes(), DeepParseLimits::DEFAULT).is_err()
+                );
+                assert!(
+                    parse_value_deep(deep_unclosed.as_bytes(), DeepParseLimits::DEFAULT).is_err()
+                );
+            })
+            .expect("spawn");
+        handle.join().expect("no stack overflow on malformed drop");
+
+        // Byte cap: exact boundary succeeds, +1 fails closed.
+        let doc = "[1,2,3]";
+        let at_byte_cap = DeepParseLimits {
+            max_bytes: doc.len(),
+            ..DeepParseLimits::DEFAULT
+        };
+        assert!(parse_value_deep(doc.as_bytes(), at_byte_cap).is_ok());
+        let under_byte_cap = DeepParseLimits {
+            max_bytes: doc.len() - 1,
+            ..DeepParseLimits::DEFAULT
+        };
+        let err = parse_value_deep(doc.as_bytes(), under_byte_cap).expect_err("byte cap");
+        assert!(err.to_string().contains(DEEP_BYTE_LIMIT_REFUSAL), "{err}");
+
+        // Node cap: `[1,2,3]` has 4 nodes (1 array + 3 numbers).
+        let at_node_cap = DeepParseLimits {
+            max_nodes: 4,
+            ..DeepParseLimits::DEFAULT
+        };
+        assert!(parse_value_deep(doc.as_bytes(), at_node_cap).is_ok());
+        let under_node_cap = DeepParseLimits {
+            max_nodes: 3,
+            ..DeepParseLimits::DEFAULT
+        };
+        let err = parse_value_deep(doc.as_bytes(), under_node_cap).expect_err("node cap");
+        assert!(err.to_string().contains(DEEP_NODE_LIMIT_REFUSAL), "{err}");
+
+        // Depth cap: exact boundary succeeds, +1 fails closed.
+        let deep_10 = nested(10);
+        let at_depth_cap = DeepParseLimits {
+            max_depth: 10,
+            ..DeepParseLimits::DEFAULT
+        };
+        assert!(parse_value_deep(deep_10.as_bytes(), at_depth_cap).is_ok());
+        let under_depth_cap = DeepParseLimits {
+            max_depth: 9,
+            ..DeepParseLimits::DEFAULT
+        };
+        let err = parse_value_deep(deep_10.as_bytes(), under_depth_cap).expect_err("depth cap");
+        assert!(err.to_string().contains(DEEP_DEPTH_LIMIT_REFUSAL), "{err}");
+    }
+
+    /// `for_each_translation_unit_declaration_deep` enforces `TranslationUnitDecl`,
+    /// array `"inner"`, duplicate `"inner"` reset, skipped extra fields, and
+    /// fails closed on malformed or over-cap inputs.
+    #[test]
+    fn deep_translation_unit_streamer_validates_root_and_streams_declarations() {
+        let valid = r#"{"id":"0x1","extra":{"nested":[1,2,3]},"kind":"TranslationUnitDecl","inner":[{"kind":"EmptyDecl"},{"kind":"FunctionDecl","name":"f"}]}"#;
+        let mut kinds = Vec::new();
+        for_each_translation_unit_declaration_deep(
+            valid.as_bytes(),
+            DeepParseLimits::DEFAULT,
+            &mut kinds,
+            Vec::clear,
+            |kinds, decl| {
+                if let Some(k) = decl["kind"].as_str() {
+                    kinds.push(k.to_owned());
+                }
+            },
+        )
+        .expect("valid TU");
+        assert_eq!(kinds, vec!["EmptyDecl", "FunctionDecl"]);
+
+        // Duplicate `"inner"` resets earlier declarations.
+        let dup =
+            r#"{"kind":"TranslationUnitDecl","inner":[{"kind":"Old"}],"inner":[{"kind":"New"}]}"#;
+        let mut kinds = Vec::new();
+        for_each_translation_unit_declaration_deep(
+            dup.as_bytes(),
+            DeepParseLimits::DEFAULT,
+            &mut kinds,
+            Vec::clear,
+            |kinds, decl| kinds.push(decl["kind"].as_str().unwrap_or("").to_owned()),
+        )
+        .expect("duplicate inner");
+        assert_eq!(kinds, vec!["New"]);
+
+        // Wrong kind, missing inner, non-array inner, trailing data all fail closed.
+        for bad in [
+            r#"{"kind":"OtherDecl","inner":[]}"#,
+            r#"{"kind":123,"inner":[]}"#,
+            r#"{"inner":[]}"#,
+            r#"{"kind":"TranslationUnitDecl"}"#,
+            r#"{"kind":"TranslationUnitDecl","inner":null}"#,
+            r#"{"kind":"TranslationUnitDecl","inner":{}}"#,
+            r#"{"kind":"TranslationUnitDecl","inner":[]} extra"#,
+            r#"[]"#,
+        ] {
+            let mut unit = ();
+            assert!(
+                for_each_translation_unit_declaration_deep(
+                    bad.as_bytes(),
+                    DeepParseLimits::DEFAULT,
+                    &mut unit,
+                    |_| {},
+                    |_, _| {},
+                )
+                .is_err(),
+                "must refuse: {bad}"
+            );
+        }
     }
 }

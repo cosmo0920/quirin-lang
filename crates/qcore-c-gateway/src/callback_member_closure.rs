@@ -1786,243 +1786,235 @@ impl MemberFacts {
         }
     }
 
-    fn walk(&mut self, node: &Value, enclosing: Option<&Enclosing<'_>>) {
-        if let Some(enclosing) = enclosing {
-            crate::member_erased_formal::note_write(
-                self,
-                node,
-                enclosing.name,
-                &enclosing.parameters,
-            );
-        }
-        match kind(node) {
-            "BinaryOperator" if node["opcode"].as_str() == Some("=") => {
-                let [left, right] = children(node) else {
-                    return;
-                };
-                let place = strip(left);
-                if kind(place) == "MemberExpr" && self.function_pointer(place) {
-                    let key = self.callback_key(place);
-                    let flows = self.flows(right, enclosing);
-                    self.stores.entry(key).or_default().extend(flows);
-                } else if anonymous_record(place)
-                    && let Some(key) = self.union_place(place)
-                {
-                    // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: an anonymous
-                    // record inside a union (an arm) assigned whole writes
-                    // exactly its own bytes. A copy of the same type keeps
-                    // every byte where it was (values already counted at
-                    // their positions); anything else writes those bytes
-                    // opaquely. (It was read as a write of the holder's
-                    // whole record.)
-                    let source = strip(right);
-                    if type_text(source) != type_text(place) || kind(source) == "CallExpr" {
-                        self.stores.entry(key).or_default().insert(Flow::Open {
-                            why: "a whole-object assignment into the union".to_owned(),
-                        });
-                    }
-                } else if let Some(record) = self.record_of_node(place, false) {
-                    // A whole-object assignment copies members of the same
-                    // record (values already counted); anything else writes
-                    // them opaquely.
-                    let source = strip(right);
-                    if self.record_of_node(source, false).as_deref() != Some(record.as_str())
-                        || kind(source) == "CallExpr"
-                    {
-                        // Card UNION-OPAQUE-RECORD-WRITES-BY-TYPE: keyed by
-                        // its target too; a place a union holds is also an
-                        // open store there, so its own bytes decide.
-                        let target = self.opaque_target(place);
-                        if let OpaqueTarget::Union { key } = &target {
-                            self.stores
-                                .entry(key.clone())
-                                .or_default()
-                                .insert(Flow::Open {
-                                    why: "a whole-object assignment into the union".to_owned(),
-                                });
-                        }
-                        self.open_opaquely(record, "a whole-object assignment".to_owned(), target);
-                    }
-                }
-                self.walk(left, enclosing);
-                self.walk(right, enclosing);
+    fn walk(&mut self, root: &Value, enclosing: Option<&Enclosing<'_>>) {
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            if let Some(enclosing) = enclosing {
+                crate::member_erased_formal::note_write(
+                    self,
+                    node,
+                    enclosing.name,
+                    &enclosing.parameters,
+                );
             }
-            "UnaryOperator" if node["opcode"].as_str() == Some("&") => {
-                if let Some(operand) = children(node).first() {
-                    let operand = strip(operand);
-                    if kind(operand) == "MemberExpr" && self.function_pointer(operand) {
-                        let key = self.callback_key(operand);
-                        self.stores.entry(key).or_default().insert(Flow::Open {
-                            why: "its address is taken".to_owned(),
-                        });
-                    }
-                }
-                for child in children(node) {
-                    self.walk(child, enclosing);
-                }
-            }
-            "CallExpr" => {
-                let arguments = children(node);
-                if let Some(callee) = direct_callee(node) {
-                    for (index, argument) in arguments.iter().skip(1).enumerate() {
-                        if self.function_pointer(argument) || designator(argument).is_some() {
-                            let flows = self.flows(argument, enclosing);
-                            self.calls
-                                .entry(callee.to_owned())
-                                .or_default()
-                                .entry(index)
-                                .or_default()
-                                .extend(flows);
-                        }
-                    }
-                    crate::member_erased_formal::record_actuals(self, node, callee);
-                    if COPIERS.contains(&callee)
-                        && let Some(destination) = arguments.get(1)
-                        && let Some(record) = self.record_of_node(strip(destination), true)
-                    {
-                        // Card UNION-OPAQUE-RECORD-WRITES-BY-TYPE: the copy's
-                        // destination place, when it names one (`&P`, an
-                        // array); a pointer is untargeted. A place a union
-                        // holds writes the whole union opaquely (below).
-                        let target = Self::addressed(destination)
-                            .map_or(OpaqueTarget::Untargeted, |place| self.opaque_target(place));
-                        self.open_opaquely(record, format!("a `{callee}` into it"), target);
-                    }
-                    // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: a copy into
-                    // a place a union holds may write past the place: the
-                    // whole union is written opaquely.
-                    if COPIERS.contains(&callee)
-                        && let Some(place) = arguments.get(1).and_then(Self::addressed)
+            match kind(node) {
+                "BinaryOperator" if node["opcode"].as_str() == Some("=") => {
+                    let [left, right] = children(node) else {
+                        continue;
+                    };
+                    let place = strip(left);
+                    if kind(place) == "MemberExpr" && self.function_pointer(place) {
+                        let key = self.callback_key(place);
+                        let flows = self.flows(right, enclosing);
+                        self.stores.entry(key).or_default().extend(flows);
+                    } else if anonymous_record(place)
                         && let Some(key) = self.union_place(place)
                     {
-                        self.open_union(&key, &format!("a `{callee}` into the union"));
-                    }
-                    // The callee designator is not an address taken.
-                    for (index, argument) in arguments.iter().skip(1).enumerate() {
-                        // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: a
-                        // filler's destination converted to `void *` writes
-                        // one byte value only: no escape (its operand is
-                        // still read).
-                        if index == 0
-                            && FILLERS.contains(&callee)
-                            && kind(argument) == "ImplicitCastExpr"
-                            && argument["castKind"].as_str() == Some("BitCast")
-                        {
-                            for child in children(argument) {
-                                self.walk(child, enclosing);
-                            }
-                            continue;
+                        // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: an anonymous
+                        // record inside a union (an arm) assigned whole writes
+                        // exactly its own bytes. A copy of the same type keeps
+                        // every byte where it was (values already counted at
+                        // their positions); anything else writes those bytes
+                        // opaquely. (It was read as a write of the holder's
+                        // whole record.)
+                        let source = strip(right);
+                        if type_text(source) != type_text(place) || kind(source) == "CallExpr" {
+                            self.stores.entry(key).or_default().insert(Flow::Open {
+                                why: "a whole-object assignment into the union".to_owned(),
+                            });
                         }
-                        self.walk(argument, enclosing);
+                    } else if let Some(record) = self.record_of_node(place, false) {
+                        // A whole-object assignment copies members of the same
+                        // record (values already counted); anything else writes
+                        // them opaquely.
+                        let source = strip(right);
+                        if self.record_of_node(source, false).as_deref() != Some(record.as_str())
+                            || kind(source) == "CallExpr"
+                        {
+                            // Card UNION-OPAQUE-RECORD-WRITES-BY-TYPE: keyed by
+                            // its target too; a place a union holds is also an
+                            // open store there, so its own bytes decide.
+                            let target = self.opaque_target(place);
+                            if let OpaqueTarget::Union { key } = &target {
+                                self.stores
+                                    .entry(key.clone())
+                                    .or_default()
+                                    .insert(Flow::Open {
+                                        why: "a whole-object assignment into the union".to_owned(),
+                                    });
+                            }
+                            self.open_opaquely(
+                                record,
+                                "a whole-object assignment".to_owned(),
+                                target,
+                            );
+                        }
                     }
-                } else {
-                    for child in arguments {
-                        self.walk(child, enclosing);
+                    stack.push(right);
+                    stack.push(left);
+                }
+                "UnaryOperator" if node["opcode"].as_str() == Some("&") => {
+                    if let Some(operand) = children(node).first() {
+                        let operand = strip(operand);
+                        if kind(operand) == "MemberExpr" && self.function_pointer(operand) {
+                            let key = self.callback_key(operand);
+                            self.stores.entry(key).or_default().insert(Flow::Open {
+                                why: "its address is taken".to_owned(),
+                            });
+                        }
+                    }
+                    stack.extend(children(node).iter().rev());
+                }
+                "CallExpr" => {
+                    let arguments = children(node);
+                    if let Some(callee) = direct_callee(node) {
+                        for (index, argument) in arguments.iter().skip(1).enumerate() {
+                            if self.function_pointer(argument) || designator(argument).is_some() {
+                                let flows = self.flows(argument, enclosing);
+                                self.calls
+                                    .entry(callee.to_owned())
+                                    .or_default()
+                                    .entry(index)
+                                    .or_default()
+                                    .extend(flows);
+                            }
+                        }
+                        crate::member_erased_formal::record_actuals(self, node, callee);
+                        if COPIERS.contains(&callee)
+                            && let Some(destination) = arguments.get(1)
+                            && let Some(record) = self.record_of_node(strip(destination), true)
+                        {
+                            // Card UNION-OPAQUE-RECORD-WRITES-BY-TYPE: the copy's
+                            // destination place, when it names one (`&P`, an
+                            // array); a pointer is untargeted. A place a union
+                            // holds writes the whole union opaquely (below).
+                            let target = Self::addressed(destination)
+                                .map_or(OpaqueTarget::Untargeted, |place| {
+                                    self.opaque_target(place)
+                                });
+                            self.open_opaquely(record, format!("a `{callee}` into it"), target);
+                        }
+                        // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: a copy into
+                        // a place a union holds may write past the place: the
+                        // whole union is written opaquely.
+                        if COPIERS.contains(&callee)
+                            && let Some(place) = arguments.get(1).and_then(Self::addressed)
+                            && let Some(key) = self.union_place(place)
+                        {
+                            self.open_union(&key, &format!("a `{callee}` into the union"));
+                        }
+                        // The callee designator is not an address taken.
+                        for (index, argument) in arguments.iter().skip(1).enumerate().rev() {
+                            // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: a
+                            // filler's destination converted to `void *` writes
+                            // one byte value only: no escape (its operand is
+                            // still read).
+                            if index == 0
+                                && FILLERS.contains(&callee)
+                                && kind(argument) == "ImplicitCastExpr"
+                                && argument["castKind"].as_str() == Some("BitCast")
+                            {
+                                stack.extend(children(argument).iter().rev());
+                                continue;
+                            }
+                            stack.push(argument);
+                        }
+                    } else {
+                        stack.extend(arguments.iter().rev());
                     }
                 }
-            }
-            // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: the address of a
-            // place a union holds converted to another pointer type may be
-            // written through as any type (type punning): the whole union is
-            // written opaquely.
-            "CStyleCastExpr" | "ImplicitCastExpr"
-                if node["castKind"].as_str() == Some("BitCast") =>
-            {
-                let mut operand = children(node).first();
-                while let Some(inner) = operand
-                    && kind(inner) == "ParenExpr"
+                // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: the address of a
+                // place a union holds converted to another pointer type may be
+                // written through as any type (type punning): the whole union is
+                // written opaquely.
+                "CStyleCastExpr" | "ImplicitCastExpr"
+                    if node["castKind"].as_str() == Some("BitCast") =>
                 {
-                    operand = children(inner).first();
+                    let mut operand = children(node).first();
+                    while let Some(inner) = operand
+                        && kind(inner) == "ParenExpr"
+                    {
+                        operand = children(inner).first();
+                    }
+                    if let Some(inner) = operand
+                        && kind(inner) == "UnaryOperator"
+                        && inner["opcode"].as_str() == Some("&")
+                        && let Some(place) = children(inner).first()
+                        && let Some(key) = self.union_place(place)
+                    {
+                        self.open_union(
+                            &key,
+                            "an address into the union converted to another pointer type",
+                        );
+                    }
+                    stack.extend(children(node).iter().rev());
                 }
-                if let Some(inner) = operand
-                    && kind(inner) == "UnaryOperator"
-                    && inner["opcode"].as_str() == Some("&")
-                    && let Some(place) = children(inner).first()
-                    && let Some(key) = self.union_place(place)
-                {
-                    self.open_union(
-                        &key,
-                        "an address into the union converted to another pointer type",
-                    );
+                "FunctionDecl" => {
+                    self.note_function_decl(node);
+                    stack.extend(children(node).iter().rev());
                 }
-                for child in children(node) {
-                    self.walk(child, enclosing);
+                "DeclRefExpr" => {
+                    if node["referencedDecl"]["kind"].as_str() == Some("FunctionDecl")
+                        && let Some(name) = node["referencedDecl"]["name"].as_str()
+                    {
+                        self.address_taken.insert(name.to_owned());
+                    }
                 }
-            }
-            "FunctionDecl" => {
-                self.note_function_decl(node);
-                for child in children(node) {
-                    self.walk(child, enclosing);
+                // Card CALLBACK-MEMBER-DATA-ONLY-UNITS: a record defined inside a
+                // function may reuse a file-scope tag, so no list of that tag is
+                // mapped onto fields.
+                "RecordDecl" if enclosing.is_some() => {
+                    if let Some(name) = node["name"].as_str().filter(|name| !name.is_empty()) {
+                        self.record_fields.insert(name.to_owned(), None);
+                    }
+                    stack.extend(children(node).iter().rev());
                 }
-            }
-            "DeclRefExpr" => {
-                if node["referencedDecl"]["kind"].as_str() == Some("FunctionDecl")
-                    && let Some(name) = node["referencedDecl"]["name"].as_str()
-                {
-                    self.address_taken.insert(name.to_owned());
+                "InitListExpr" => {
+                    // Card CALLBACK-MEMBER-DATA-ONLY-UNITS: a list mapped onto its
+                    // record's fields stores each function-pointer entry;
+                    // otherwise the record is open, as before.
+                    if let Some(record) = self.record_of_node(node, false)
+                        && self.initializes_function_pointer(node)
+                        && !self.map_initializer(&record, node, enclosing)
+                    {
+                        // Card UNION-OPAQUE-RECORD-WRITES-BY-TYPE: an initializer
+                        // list is not read for its target: untargeted.
+                        self.opened_targets
+                            .entry(record.clone())
+                            .or_default()
+                            .insert(OpaqueTarget::Untargeted);
+                        self.opened
+                            .entry(record)
+                            .or_insert_with(|| "an initializer list".to_owned());
+                    }
+                    stack.extend(children(node).iter().rev());
                 }
-            }
-            // Card CALLBACK-MEMBER-DATA-ONLY-UNITS: a record defined inside a
-            // function may reuse a file-scope tag, so no list of that tag is
-            // mapped onto fields.
-            "RecordDecl" if enclosing.is_some() => {
-                if let Some(name) = node["name"].as_str().filter(|name| !name.is_empty()) {
-                    self.record_fields.insert(name.to_owned(), None);
-                }
-                for child in children(node) {
-                    self.walk(child, enclosing);
-                }
-            }
-            "InitListExpr" => {
-                // Card CALLBACK-MEMBER-DATA-ONLY-UNITS: a list mapped onto its
-                // record's fields stores each function-pointer entry;
-                // otherwise the record is open, as before.
-                if let Some(record) = self.record_of_node(node, false)
-                    && self.initializes_function_pointer(node)
-                    && !self.map_initializer(&record, node, enclosing)
-                {
-                    // Card UNION-OPAQUE-RECORD-WRITES-BY-TYPE: an initializer
-                    // list is not read for its target: untargeted.
-                    self.opened_targets
-                        .entry(record.clone())
-                        .or_default()
-                        .insert(OpaqueTarget::Untargeted);
-                    self.opened
-                        .entry(record)
-                        .or_insert_with(|| "an initializer list".to_owned());
-                }
-                for child in children(node) {
-                    self.walk(child, enclosing);
-                }
-            }
-            _ => {
-                for child in children(node) {
-                    self.walk(child, enclosing);
+                _ => {
+                    stack.extend(children(node).iter().rev());
                 }
             }
         }
     }
 }
 
-/// Card **CALLBACK-MEMBER-DATA-ONLY-UNITS** (rule 12n): one unit's facts
-/// read from its whole Clang AST, for a unit the gateway does not otherwise
-/// analyse (a data-only unit). `source` is the unit's preprocessed text and
-/// `unit` gives its dialect and frontend flags: the input an analysed unit's
-/// index is read from. Every top-level declaration is read with
-/// [`MemberFacts::collect`], so a unit with no store into a member contributes
-/// an empty set read from its AST. `Err` when Clang or the JSON fails, or the
-/// document is not a translation unit with a declaration array; the caller
-/// then records no facts, which opens every member.
+/// Card **CALLBACK-MEMBER-DATA-ONLY-UNITS** (rule 12n) and
+/// **MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT**: one unit's facts read from its
+/// whole Clang AST, for a unit the gateway does not otherwise analyse (a
+/// data-only unit). `source` is the unit's preprocessed text and `unit` gives
+/// its dialect and frontend flags: the input an analysed unit's index is read
+/// from. Every top-level declaration is read iteratively with
+/// [`MemberFacts::collect`] via [`crate::deep_unit_ast::for_each_translation_unit_declaration_deep`],
+/// so deeply nested C units (exceeding `serde_json`'s 128-level limit and rule
+/// 13o's 256-level bound) still contribute facts instead of opening every
+/// member. `Err` when Clang or the JSON fails, or the document is not a
+/// translation unit with a declaration array; the caller then records no
+/// facts, which opens every member.
 pub fn read_unit(
     source: &str,
     unit: &crate::legacy_c::C11TranslationUnit<'_>,
 ) -> Result<MemberFacts, String> {
-    let mut facts = crate::typed_c_ast::translation_unit_ast_read(
-        source,
-        unit,
-        crate::deep_unit_ast::from_reader::<FactsRoot>,
-    )
-    .map(|FactsRoot(facts)| facts)?;
+    let mut facts =
+        crate::typed_c_ast::translation_unit_ast_read(source, unit, read_facts_from_reader)?;
     // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: Clang's layout of the
     // unions the unit's keys name (a failed probe leaves them unplaced).
     facts.probe_layouts(source, unit);
@@ -2030,78 +2022,28 @@ pub fn read_unit(
     Ok(facts)
 }
 
-/// The translation unit, read for its member facts alone.
-struct FactsRoot(MemberFacts);
-
-/// The translation unit's declaration array.
-struct FactsDeclarations(MemberFacts);
-
-impl<'de> Deserialize<'de> for FactsDeclarations {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Declarations;
-        impl<'de> serde::de::Visitor<'de> for Declarations {
-            type Value = FactsDeclarations;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("a Clang translation-unit declaration array")
-            }
-
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                mut seq: A,
-            ) -> Result<Self::Value, A::Error> {
-                let mut facts = MemberFacts::default();
-                while let Some(node) = seq.next_element::<Value>()? {
-                    facts.collect(&node);
-                }
-                Ok(FactsDeclarations(facts))
-            }
-        }
-        // Anything but an array is refused (serde's default for the other
-        // shapes): a unit whose declarations are not read records no facts.
-        deserializer.deserialize_seq(Declarations)
-    }
+/// Card **MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT**: iteratively stream a Clang
+/// `TranslationUnitDecl` JSON document into [`MemberFacts`], without
+/// `serde_json`'s recursion limit or recursive `Drop`.
+pub(crate) fn read_facts_from_reader(
+    reader: &mut (impl std::io::Read + std::io::Seek),
+) -> Result<MemberFacts, serde_json::Error> {
+    read_facts_from_reader_with_limits(reader, crate::deep_unit_ast::DeepParseLimits::DEFAULT)
 }
 
-impl<'de> Deserialize<'de> for FactsRoot {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Root;
-        impl<'de> serde::de::Visitor<'de> for Root {
-            type Value = FactsRoot;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
-                formatter.write_str("a Clang translation-unit AST object")
-            }
-
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<Self::Value, A::Error> {
-                let mut facts = None;
-                let mut root_kind = Value::Null;
-                while let Some(key) = map.next_key::<String>()? {
-                    match key.as_str() {
-                        // A duplicate key replaces every earlier set, as the
-                        // analysed unit's index reads it.
-                        "inner" => facts = Some(map.next_value::<FactsDeclarations>()?.0),
-                        "kind" => root_kind = map.next_value::<Value>()?,
-                        _ => {
-                            map.next_value::<serde::de::IgnoredAny>()?;
-                        }
-                    }
-                }
-                if root_kind.as_str() != Some("TranslationUnitDecl") {
-                    return Err(serde::de::Error::custom(
-                        "expected Clang TranslationUnitDecl",
-                    ));
-                }
-                facts
-                    .map(FactsRoot)
-                    .ok_or_else(|| serde::de::Error::custom("no declaration array"))
-            }
-        }
-        deserializer.deserialize_map(Root)
-    }
+pub(crate) fn read_facts_from_reader_with_limits(
+    reader: impl std::io::Read,
+    limits: crate::deep_unit_ast::DeepParseLimits,
+) -> Result<MemberFacts, serde_json::Error> {
+    let mut facts = MemberFacts::default();
+    crate::deep_unit_ast::for_each_translation_unit_declaration_deep(
+        reader,
+        limits,
+        &mut facts,
+        |facts| *facts = MemberFacts::default(),
+        |facts, node| facts.collect(node),
+    )?;
+    Ok(facts)
 }
 
 /// The candidates of a member over a set of units: `Ok` the closed set of
@@ -3373,5 +3315,138 @@ mod tests {
             r#"{"id":"0x23","kind":"FunctionDecl","name":"blk","previousDecl":"0x22","inner":[{"kind":"CompoundStmt"}]}"#,
         ));
         assert!(facts.internal.contains("blk"));
+    }
+
+    /// Card MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT: synthetically generated
+    /// Clang AST JSON nesting 400+ JSON levels deep (past both rule 13o's 256
+    /// and `sfparse.c`'s 345) parses and extracts record stores and function
+    /// addresses cleanly via `read_facts_from_reader` without hitting
+    /// `serde_json`'s recursion limit or overflowing the thread stack.
+    #[test]
+    fn deeply_nested_clang_ast_extracts_member_stores_and_addresses() {
+        // Each `IfStmt` adds 2 JSON nesting levels (`{` + `"inner":[`), so 210
+        // nested `IfStmt`s yield >420 JSON nesting levels.
+        const IF_DEPTH: usize = 210;
+        let leaf_store = r#"{"kind":"BinaryOperator","opcode":"=","inner":[
+            {"kind":"MemberExpr","name":"op_cb","isArrow":true,"type":{"qualType":"int (*)(void *)"},"inner":[
+                {"kind":"DeclRefExpr","type":{"qualType":"struct op_s *"}}]},
+            {"kind":"ImplicitCastExpr","castKind":"FunctionToPointerDecay","type":{"qualType":"int (*)(void *)"},"inner":[
+                {"kind":"DeclRefExpr","referencedDecl":{"kind":"FunctionDecl","name":"deep_handler"}}]}]}"#;
+        let mut body = String::new();
+        for _ in 0..IF_DEPTH {
+            body.push_str(r#"{"kind":"IfStmt","inner":["#);
+        }
+        body.push_str(leaf_store);
+        for _ in 0..IF_DEPTH {
+            body.push_str("]}");
+        }
+        let tu_json = format!(
+            r#"{{"kind":"TranslationUnitDecl","inner":[{{"kind":"FunctionDecl","name":"deep_installer","inner":[{{"kind":"CompoundStmt","inner":[{body}]}}]}}]}}"#
+        );
+
+        let json_depth = crate::deep_unit_ast::depth(tu_json.as_bytes());
+        assert!(
+            json_depth > 400,
+            "expected >400 JSON nesting levels, got {json_depth}"
+        );
+        // Rule 13o's bounded `from_reader` still refuses it (>256).
+        assert!(
+            crate::deep_unit_ast::from_reader::<Value>(&mut std::io::Cursor::new(
+                tu_json.as_bytes()
+            ))
+            .is_err()
+        );
+
+        // Run on a modest 512 KiB stack to prove both parsing, walking, and
+        // dropping are stack-safe.
+        let tu_bytes = tu_json.into_bytes();
+        let facts = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(move || {
+                let mut cursor = std::io::Cursor::new(tu_bytes);
+                read_facts_from_reader(&mut cursor).expect("deep member pre-pass parse")
+            })
+            .expect("spawn")
+            .join()
+            .expect("no stack overflow");
+
+        assert_eq!(
+            facts.stores.get("op_s.op_cb"),
+            Some(&BTreeSet::from([Flow::Function {
+                name: "deep_handler".into(),
+            }]))
+        );
+        assert!(facts.address_taken.contains("deep_handler"));
+        assert_eq!(
+            closure(&[&facts], "op_s.op_cb"),
+            Ok(BTreeSet::from(["deep_handler".to_owned()]))
+        );
+    }
+
+    /// Card MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT: malformed JSON and over-cap
+    /// inputs still fail closed in `read_facts_from_reader_with_limits`.
+    #[test]
+    fn deep_member_reader_fails_closed_on_malformed_and_over_cap() {
+        let valid = r#"{"kind":"TranslationUnitDecl","inner":[]}"#;
+        assert!(
+            read_facts_from_reader_with_limits(
+                valid.as_bytes(),
+                crate::deep_unit_ast::DeepParseLimits::DEFAULT
+            )
+            .is_ok()
+        );
+
+        // Over byte cap -> Err.
+        assert!(
+            read_facts_from_reader_with_limits(
+                valid.as_bytes(),
+                crate::deep_unit_ast::DeepParseLimits {
+                    max_bytes: 10,
+                    ..crate::deep_unit_ast::DeepParseLimits::DEFAULT
+                }
+            )
+            .is_err()
+        );
+
+        // Over node cap -> Err.
+        assert!(
+            read_facts_from_reader_with_limits(
+                valid.as_bytes(),
+                crate::deep_unit_ast::DeepParseLimits {
+                    max_nodes: 2,
+                    ..crate::deep_unit_ast::DeepParseLimits::DEFAULT
+                }
+            )
+            .is_err()
+        );
+
+        // Over depth cap -> Err.
+        assert!(
+            read_facts_from_reader_with_limits(
+                valid.as_bytes(),
+                crate::deep_unit_ast::DeepParseLimits {
+                    max_depth: 1,
+                    ..crate::deep_unit_ast::DeepParseLimits::DEFAULT
+                }
+            )
+            .is_err()
+        );
+
+        // Malformed / wrong root -> Err.
+        for bad in [
+            r#"{"kind":"TranslationUnitDecl","inner":[{"kind":"FunctionDecl""#,
+            r#"{"kind":"NotATranslationUnit","inner":[]}"#,
+            r#"{"kind":"TranslationUnitDecl"}"#,
+            r#"{"kind":"TranslationUnitDecl","inner":"not-an-array"}"#,
+        ] {
+            assert!(
+                read_facts_from_reader_with_limits(
+                    bad.as_bytes(),
+                    crate::deep_unit_ast::DeepParseLimits::DEFAULT
+                )
+                .is_err(),
+                "must fail closed: {bad}"
+            );
+        }
     }
 }
