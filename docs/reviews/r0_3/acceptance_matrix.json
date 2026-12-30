@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1120
+  "named_followups": 1113
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15229,13 +15229,6 @@
    "recorded_by": "FQ-30"
   },
   {
-   "id": "OUT-SLOT-CONST-POINTEE-DEEP-REACH",
-   "title": "Rule 11r(8)'s const exclusion does not cover a pointer loaded from the const pointee",
-   "why": "Found by FQ-30 by reading (not probed): rule 11r(8) excludes an actual whose pointee Clang types const, on the stated premise that the callee does not write through it. A callee handed `const struct s *p` may still load a non-const pointer member (`p->buf`) and write through it, and that member may designate the caller's out slot. Rule 11ra's global-free body reading inherits the exclusion. DISCHARGE: probe the shape (a callee writing through a pointer member read from a const actual after the slot store); then either restrict the exclusion to pointees whose type holds no pointer, or state the deeper premise in rule 11r(8) with the rows' assumptions, with Lean parity in QCore.OutSlotCallWrite.",
-   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
-   "recorded_by": "FQ-30"
-  },
-  {
    "id": "OPENSSL-VERIFY-PATHS-WRITTEN-BUILTIN-LOOKUP-TABLES",
    "title": "The verify-path calls run lookup functions an application can write into the built-in tables, which no clause states",
    "why": "Found by FQ-31 (OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS). SSL_CTX_load_verify_locations and SSL_CTX_set_default_verify_paths add the built-in lookups (X509_STORE_add_lookup with X509_LOOKUP_file(), X509_LOOKUP_hash_dir(), X509_LOOKUP_store()) and run their new_item (X509_LOOKUP_new), ctrl (X509_LOOKUP_ctrl_ex, which runs ctrl when the table has no ctrl_ex: the hash_dir table) and, on a failed push, free functions (x509_lu.c, x509_d2.c, by_dir.c at 3.5.5). Those three functions return non-const static tables, so an application can write their slots with X509_LOOKUP_meth_set_new_item, _set_ctrl or _set_free; such a table is then no longer #builtin (a table handed to a setter), so the read statement of openssl_builtin_lookup_methods does not cover it, and the two calls state no lookup slot. DISCHARGE: state x509_lookup_method_st.lookup_meth_new_item, .lookup_meth_ctrl and .lookup_meth_free on the two calls (each handed the library's X509_LOOKUP), citing ctrl's NULL argc (X509_LOOKUP_add_dir(lookup, NULL, X509_FILETYPE_DEFAULT) in X509_STORE_set_default_paths_ex) and NULL ret (the X509_LOOKUP_load_file_ex and add_dir macros) as source-derived supplied_nullable actuals (SOURCE_NULLABLE_ARGUMENTS), or measure that no run can write a built-in table. Fluent Bit calls no X509_LOOKUP_meth_set_*, so no measured row moves either way.",
@@ -15304,19 +15297,6 @@
    "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
   },
   {
-   "id": "BORROW-NESTED-CHILD-CALL",
-   "title": "A borrowed-result call whose parent actual is itself a live borrow ends that borrow, and a whole-call return of a borrowed result is unmodelled",
-   "why": "Measured by FQ-48 on route G (verdict lock slot_move_interior_borrow, cases external_metadata_chain_tip and external_metadata_owned_root_released_last) over the production get_or_create_external_metadata_kvlist and cfl_kvlist_fetch declarations: `metrics = get_or_create_external_metadata_kvlist(otlp, \"metrics\")` and `cfl_kvlist_fetch(otlp, \"k\")` end the borrow `otlp` at the call (interior-borrow-ended at its next use), and `return get_or_create_external_metadata_kvlist(metrics, name);` reads as an unmodelled call in the return expression. get_or_create_metric_metadata_context and get_or_create_data_point_metadata_context (cmt_decode_opentelemetry.c) and their flb_opentelemetry_metrics.c twins have this shape. DISCHARGE: rule 12y reads a borrowed-result call on a borrow b as a sub-borrow in b's family (C04.3.4 rule 3: b stays valid, siblings end), and a whole-call return of a borrowed result forwards the Borrowed extent (C04.3.4 rule 5), with Lean parity in QCore.InteriorBorrow and controls; then measure these rows.",
-   "source": "docs/reports/fq-48-borrow-created-inserted-child/README.md",
-   "recorded_by": "FQ-48"
-  },
-  {
-   "id": "PIN-RECORDS-ABI-DISAGREEING-DECLARATION",
-   "title": "quirin-audit pin records an identity for a declaration the declared-ABI check withdraws at the pinned revision",
-   "why": "FQ-49 found flb_output_thread_pool_flush pinned at 26af7778 with a three-formal contract over a one-formal prototype: pin hashes the source sites and the contract text independently and never compares the declared arity or types with the prototype it hashes. This is fail-closed at audit time (the declared-ABI check withdraws the declaration, abi-arity-disagreement), but the lock records a review that could not have passed, and a stale declaration can sit in force-by-pin indefinitely. Whether other lock entries drift the same way was not measured. DISCHARGE: pin (and pin --check) runs the declared-ABI comparison of each pinned declaration against the header/definition prototype at the reviewed revision and refuses or flags a disagreement, with a census of the current locks and a negative control.",
-   "source": "docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md"
-  },
-  {
    "id": "VENDORED-UNITS-BEYOND-ADMITTED-DEPTH",
    "title": "Three vendored Fluent Bit units nest their Clang JSON beyond the admitted depth and would be refused by every transport",
    "why": "FQ-52's depth census of the 046accf6 production build found lib/nghttp2-1.65.0/lib/sfparse.c (345 levels), lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c (277) and lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c (275) beyond rule 13o's ADMITTED_DEPTH (256). No route selection or census path reads them today; if one is selected, every Clang JSON transport refuses it (no unit index, census failure, bounds Unknown): fail-closed but no reading. DISCHARGE: when a selection adds one of them, either raise the admitted bound for the transports with their readers re-measured at the new bound (rule 13q's stack high-water method, Lean admittedDepth and vectors updated together), or record the unit as a measured boundary in the selection's report.",
@@ -15335,25 +15315,11 @@
    "source": "docs/reports/fq-60-w45-sr5-pending-inventory-arm-undriven/README.md"
   },
   {
-   "id": "CB2-PLANNED-NEGATED-DECIDER",
-   "title": "A planned CB-2 first test whose true exit is a leaf's edge 1 (a negated last group) declines",
-   "why": "CB2-PLANNED-GUARD-NODES admits a plan as a rule 11qc guard only when its unique true-exit edge is edge 0 of its node (correlated_guard::planned_guard), because LegacyCfg::correlated_guards and prunable_sites cut the first test's edge 0. A last conjunct spelled as a negated group, `if (flag == 1 && !(nb != 0)) { nb = alloc(); ... } if (flag == 1) { free(nb); }`, lowers to a node whose edge 1 reaches the true exit, so the pair declines and the leak accusation stays (locked control correlated_guard_planned neg_06, Unsafe [leak]). Sound (fail-closed) but imprecise. Census (Fluent Bit 11b1abf9c, lexical, src/ and plugins/): 0 planned-first pairs with a negated-group conjunct. DISCHARGE: carry the first test's true-edge index through correlated_guards (serialised only when non-zero so existing certificates are unchanged) and prunable_sites, with QCore.CorrelatedGuard's guardedBy generalised to either edge, neg_06 moved to a positive control, and CB-2's and this card's locks otherwise unchanged; or a measured statement that the shape does not occur.",
-   "source": "docs/reports/cb2-planned-guard-nodes/README.md",
-   "recorded_by": "CB2-PLANNED-GUARD-NODES"
-  },
-  {
    "id": "SOURCE-REVIEW-FOR-INCREMENT-PRECISION",
    "title": "The source review keeps two conservative joins around a for statement",
    "why": "Found by SOURCE-REVIEW-FOR-INCREMENT-ORDER. To stay narrowing-only, rule 11rc reads a for statement's increment once from the condition-test state (so for (;; use(x)) { x = 1; } stays Unknown although every path to the increment writes x) and joins the post-loop state with the state before the initializer (so for (x = 0; c; ) {} use(x); stays Unknown). DISCHARGE: read the increment only from the body's end joined with every continue, and exit from the condition-test states only, with Lean parity (a precision gain, Unknown -> Safe), controls and the measured review rows it moves.",
    "source": "docs/reports/source-review-for-increment-order/README.md",
    "recorded_by": "SOURCE-REVIEW-FOR-INCREMENT-ORDER"
-  },
-  {
-   "id": "REFUTATION-MODE-REFINEMENT",
-   "title": "The cross-unit refutation table still reads only the duty relation, so a declaration the mode gate withdraws on a non-nullability refinement in its defining unit stays applied in other units",
-   "why": "FQ-56 made the in-unit mode gate withdraw on any mode difference other than nullability (mode_withdrawal, mode-refinement-contradiction), but legacy_refuted_contract::refutations still files only mode_contradiction (the duty inequality) as a custody_duty refutation (C06.4), so callers in other translation units keep applying the declaration. Measured shapes: cio_chunk_unlock, cio_file_native_resize and flb_oauth2_invalidate_token (declared Borrowed, derived Owned{nonnull}) all have callers only in other units. DISCHARGE: decide whether a non-nullability refinement is a refutation (C06.4 text, QCore.RefutedContractWithdrawal parity), implement it fail-closed, and measure the phase-2 movement.",
-   "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md",
-   "recorded_by": "FQ-56"
   },
   {
    "id": "LOADER-ABI-MODES-REFINEMENT-ORDERING",
@@ -15387,13 +15353,6 @@
    "id": "UNINIT-ARG-LOCAL-POINTER-ALIAS",
    "title": "Writes through a local pointer alias of an automatic variable are not read: 202 UninitializedCallArgument sites",
    "why": "UNINIT-ARG-CENSUS found 202 UninitializedCallArgument sites (librdkafka production code) where `rd_kafka_buf_read_i32(rkbuf, &x)` and its siblings expand to `int32_t *_vp = &x; rd_kafka_buf_read(..., &_v, ...); *_vp = be32toh(_v);`, so x is written only through the block-local alias `_vp`. Every one also carries UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION's guard. DISCHARGE: a sound must-alias step for a block-local pointer initialised to `&x` and not reassigned before a store `*p = e`, refusing every other alias shape, with Lean parity and controls; it moves sites only together with UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION.",
-   "source": "docs/reports/uninit-arg-census/README.md",
-   "recorded_by": "UNINIT-ARG-CENSUS"
-  },
-  {
-   "id": "UNINIT-ARG-CONDITION-ASSIGNMENT",
-   "title": "Assignments in a loop or if condition, or a for-init, are lost by the must-initialize walk: 36 sites",
-   "why": "UNINIT-ARG-CENSUS found 36 class-C UninitializedCallArgument sites whose only write is an assignment that every path to the use executes. The shapes are the right side of `&&` in a `while`/`if` condition read under the true edge (`while (a && (rkbuf = TAILQ_FIRST(...)))`, `if (x && (n = f()) >= (o = g()))`), a `for` init (`for (j = 0; ...)` then `j` after the loop) and a `for` condition (`RD_LIST_FOREACH`). The `&&` arm joins the skipped state and on_edge does not restore the right side's writes on the true edge; the For/While arms join the pre-loop state after walking init and condition. A further 8 C sites test the same predicate twice (`cmt_filter.c:531,549`, `rdkafka_mock_handlers.c` Heartbeat/LeaveGroup), which guarded_init does not read. DISCHARGE: walk a loop's init and first condition before the join, and keep a `&&` right side's writes on the true edge, with Lean parity and controls (including a `||` and a zero-trip control that stay unproved); measure the moved sites.",
    "source": "docs/reports/uninit-arg-census/README.md",
    "recorded_by": "UNINIT-ARG-CENSUS"
   },
@@ -15519,13 +15478,6 @@
    "id": "LEAK-WITNESS-CENSUS-REPLAY-DRIFT",
    "title": "The leak-witness census replay lacks the work list's newer hooks",
    "why": "crates/qcore-c-gateway/src/legacy_leak_witness.rs (W44-LEAK-PIN-AUDIT census, behind the off-by-default indirect-census feature) says it re-runs each node's transfer and edge refinement exactly as the work list does, but it lacks update_nonzero_scalar_flags and refine_nonzero_flag_edge (fa88eb594), refused_operands::apply_interior (bf3bc6e91) and descriptor_cells_route::refine_protocol, so its witnesses can be computed over states the work list never reached. It decides no verdict. DISCHARGE: mirror the hooks (or share one step function with legacy_joined_leak_witness::Replay::step) and assert agreement with the settled states as rule 84's replay does.",
-   "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
-   "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
-  },
-  {
-   "id": "SCALAR-FLAG-ACQUIRE-BEFORE-FLAG-WRITE",
-   "title": "A flag written after the acquisition on the same path is not correlated with the site",
-   "why": "update_nonzero_scalar_flags (crates/qcore-c-gateway/src/legacy_transfer.rs, fa88eb594) records a site's guaranteed non-zero flags from the state before its acquiring node, so `void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h);` (k_* surface of resource_kinds_generic.qv) reads Unsafe with Leak@0 although every path that acquires h sets found and releases it: a provisional Unsafe, observed by card FIX-SCALAR-FLAG-LOOP-REPLAY with and without its fix; its status at bf3bc6e91 was not measured. DISCHARGE: extend the correlation soundly to a non-zero write that follows the acquisition on every path where the site is live (with a Lean model of the site-flag invariant), or record the shape as an accepted precision boundary with a pinned control.",
    "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
    "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
   },

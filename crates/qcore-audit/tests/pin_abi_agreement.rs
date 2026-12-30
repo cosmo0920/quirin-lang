@@ -202,9 +202,7 @@ fn pin_check_flags_existing_lock_with_abi_disagreement() {
     let declared = declared_texts(loaded.source_assumptions()).unwrap();
     assert_eq!(declared.len(), 1);
     let tree = SourceTree::read(&ws.0.join("src")).unwrap();
-    let sites = tree.sites(&BTreeSet::from([
-        "flb_output_thread_pool_flush".to_owned(),
-    ]));
+    let sites = tree.sites(&BTreeSet::from(["flb_output_thread_pool_flush".to_owned()]));
     let lock = ContractLock {
         lock_version: LOCK_VERSION,
         generated_by: "quirin-audit pin".into(),
@@ -272,7 +270,10 @@ fn pin_refuses_return_type_parameter_type_and_variadic_disagreements() {
 
     // 2. Parameter type disagreement: swapped `(int, struct item *)` vs `(ptr, i32)`.
     let ws = Workspace::new("param-type");
-    ws.write_src("b.h", "struct item;\nvoid take_item(int n, struct item *p);\n");
+    ws.write_src(
+        "b.h",
+        "struct item;\nvoid take_item(int n, struct item *p);\n",
+    );
     ws.write_contract(
         "b.qv",
         "module contract;\n\n\
@@ -302,7 +303,7 @@ fn pin_refuses_return_type_parameter_type_and_variadic_disagreements() {
          extern fn log_msg(fmt: ptr<const, u8>) -> i32\n\
          contract {\n\
              requires resource_contract_v1;\n\
-             requires resource_variadic_data_tail();\n\
+             ensures normal resource_variadic_data_tail();\n\
              ensures normal resource_borrowed(fmt);\n\
              ensures normal resource_return_none();\n\
          };\n",

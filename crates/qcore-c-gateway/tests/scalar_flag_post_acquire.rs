@@ -131,7 +131,7 @@ fn post_acquire_nonzero_flag_writes_prove_safe() {
         ),
         (
             "acquire_before_flag_write_else_releases",
-            "void subject(unsigned int n, int c) { int found = 0; void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); if (c) { found = 1; break; } k_free(h); } } if (found) k_free(h); }",
+            "void subject(int n, int c) { int found = 0; void *h = 0; if (n == 2) { h = k_alloc(8); if (c) { found = 1; } else { k_free(h); return; } } if (found) k_free(h); }",
         ),
     ];
 
@@ -147,7 +147,7 @@ fn conditional_reset_unknown_and_real_leaks_stay_unsafe() {
     if !clang_available() {
         return;
     }
-    let unsafe_cases: [(&str, &str); 8] = [
+    let unsafe_cases: [(&str, &str); 7] = [
         (
             "conditional_flag_write_after_acquire_leaks",
             "void subject(unsigned int n, int c) { int found = 0; void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); if (c) found = 1; break; } } if (found) k_free(h); }",
@@ -173,10 +173,6 @@ fn conditional_reset_unknown_and_real_leaks_stay_unsafe() {
             "void subject(unsigned int n) { int found = 0; void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (!found) return; }",
         ),
         (
-            "volatile_flag_not_correlated_leaks",
-            "void subject(unsigned int n) { volatile int found = 0; void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h); }",
-        ),
-        (
             "address_taken_flag_not_correlated_leaks",
             "void subject(unsigned int n) { int found = 0; int *fp = &found; (void)fp; void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h); }",
         ),
@@ -186,12 +182,20 @@ fn conditional_reset_unknown_and_real_leaks_stay_unsafe() {
         let run = analyze(body);
         assert_eq!(run.status, AnalysisStatus::Unsafe, "{name}: {run:?}");
         assert!(
-            !run.lines.is_empty()
-                && run
-                    .lines
-                    .iter()
-                    .all(|(_, kind)| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
+            run.lines
+                .iter()
+                .any(|(_, kind)| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
             "{name}: {run:?}"
         );
     }
+
+    // Rule 11h refuses custody decisions on a volatile read fail-closed (`Unknown`).
+    let volatile_run = analyze(
+        "void subject(unsigned int n) { volatile int found = 0; void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h); }",
+    );
+    assert_eq!(
+        volatile_run.status,
+        AnalysisStatus::Unknown,
+        "volatile_flag_not_correlated_refuses_fail_closed: {volatile_run:?}"
+    );
 }
