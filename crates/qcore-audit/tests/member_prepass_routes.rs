@@ -556,3 +556,53 @@ fn an_exclusion_whose_unit_cannot_be_read_opens_every_member() {
         "{prepass}"
     );
 }
+
+#[test]
+fn function_linker_route_discharges_closed_run_member_facts() {
+    let Some(clang) = clang() else { return };
+    let fixture = Fixture::new(&clang, PLAIN_ASIDE, Aside::Unscoped);
+    let fragments = fixture.0.join("linker-closed/fragments");
+    let run = fixture.current(
+        "linker-closed",
+        &["--function-linker", fragments.to_str().unwrap()],
+    );
+    succeeded(&run);
+    let report = fixture.json("linker-closed/report.json");
+    let use_err = report["functions"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(name, _)| name.ends_with("::use_err"))
+        .map(|(_, row)| row["verdict"].as_str().unwrap().to_owned())
+        .expect("use_err present in function-linker report");
+    assert_eq!(
+        use_err, "Safe",
+        "closed run member facts must discharge member-callback invocation on --function-linker: {report}"
+    );
+}
+
+#[test]
+fn function_linker_route_fails_closed_when_member_facts_are_open() {
+    let Some(clang) = clang() else { return };
+    // An unread unit in the compile database opens every member in RunMemberFacts.
+    let open_aside = format!("#include \"absent_generated.h\"\n{RECORDS}int aside_counter;\n");
+    let fixture = Fixture::new(&clang, &open_aside, Aside::Unscoped);
+    let fragments = fixture.0.join("linker-open/fragments");
+    let run = fixture.current(
+        "linker-open",
+        &["--function-linker", fragments.to_str().unwrap()],
+    );
+    succeeded(&run);
+    let report = fixture.json("linker-open/report.json");
+    let use_err = report["functions"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(name, _)| name.ends_with("::use_err"))
+        .map(|(_, row)| row["verdict"].as_str().unwrap().to_owned())
+        .expect("use_err present in function-linker report");
+    assert_eq!(
+        use_err, "Unknown",
+        "open run member facts must fail closed to Unknown on --function-linker: {report}"
+    );
+}

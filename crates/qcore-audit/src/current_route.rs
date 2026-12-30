@@ -546,41 +546,54 @@ pub fn run_current_route_with_options(
             Ok::<_, String>((source_root, selected, unresolved))
         })
         .transpose()?;
-    // Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n; user decisions R1, F1):
-    // before any unit is analysed, read the member facts of every unit of the
-    // route's compile database and of the Monkey units it analyses, so each
-    // unit decides a member invocation over the run's set, as the pinned
-    // route does. A selection chooses the units analysed, not the program:
-    // the pre-pass reads the whole database.
-    // In `--function-linker` mode we skip this whole-database prepass to avoid
-    // preprocessing every TU twice and spiking RAM on 8 GiB hosts.
-    if function_linker_dir.is_none() {
+    // Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n; user decisions R1, F1) and
+    // Card LINKER-RUN-MEMBER-FACTS: before any unit is analysed, read the
+    // member facts of every unit of the route's compile database and of the
+    // Monkey units it analyses, so each unit (including isolated
+    // `--function-linker` workers) decides a member invocation over the run's
+    // set, as the pinned route does. A selection chooses the units analysed,
+    // not the program: the pre-pass reads the whole database. In
+    // `--function-linker` mode we cap pre-pass concurrency with
+    // `safe_isolated_worker_jobs` to stay within the linker's memory bound,
+    // and still skip `sync_prepass` (`SYNC-PREPASS-WALL-TIME`) and
+    // `outer_selection::compute_reach`.
+    if function_linker_dir.is_some() {
+        crate::linker_parity::refuse_unsupported_opt_ins()?;
+    }
+    {
         let mut prepass_entries = entries.clone();
         if let Some((_, monkey_entries, _)) = &monkey {
             prepass_entries.extend(monkey_entries.iter().cloned());
         }
         let scope = crate::member_prepass::load_scope(profile.directory())?;
-        // Card OUTER-CONTRACT (rule 31): what each loader's binders reach.
-        crate::outer_selection::compute_reach(&prepass_entries)?;
+        if function_linker_dir.is_none() {
+            // Card OUTER-CONTRACT (rule 31): what each loader's binders reach.
+            crate::outer_selection::compute_reach(&prepass_entries)?;
+        }
+        let prepass_jobs = if function_linker_dir.is_some() {
+            safe_isolated_worker_jobs(route.jobs)
+        } else {
+            route.jobs
+        };
         let prepass_started = std::time::Instant::now();
         if verbose {
             eprintln!(
                 "[current-audit] member facts pre-pass: {} unit(s), {} worker(s)",
                 prepass_entries.len(),
-                route.jobs
+                prepass_jobs
             );
         }
         let prepass_phase = crate::route_progress::Phase::begin(
             "member facts pre-pass",
             prepass_entries.len(),
-            route.jobs,
+            prepass_jobs,
         );
         let prepass = crate::member_prepass::run(
             &prepass_entries,
             audit.contracts(),
             &scope,
             Some(&root),
-            route.jobs,
+            prepass_jobs,
         );
         prepass_phase.end(if prepass.is_some() { "read" } else { "not run" });
         if verbose {
@@ -597,33 +610,38 @@ pub fn run_current_route_with_options(
             )?);
             audit.set_member_prepass(prepass);
         }
-        let sync_started = std::time::Instant::now();
-        if verbose {
-            eprintln!(
-                "[current-audit] sync pre-pass: {} unit(s)",
-                prepass_entries.len()
-            );
-        }
-        let sync_phase =
-            crate::route_progress::Phase::begin("sync pre-pass", prepass_entries.len(), route.jobs);
-        let sync_prepass =
-            crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts());
-        sync_phase.end(if sync_prepass.is_some() {
-            "read"
-        } else {
-            "not run"
-        });
-        if verbose {
-            eprintln!(
-                "[current-audit] sync pre-pass complete in {} ms",
-                sync_started.elapsed().as_millis()
-            );
-            if let Some(prepass) = &sync_prepass {
-                eprintln!("[current-audit] sync pre-pass: {}", prepass.path_cuts);
+        if function_linker_dir.is_none() {
+            let sync_started = std::time::Instant::now();
+            if verbose {
+                eprintln!(
+                    "[current-audit] sync pre-pass: {} unit(s)",
+                    prepass_entries.len()
+                );
             }
-        }
-        if let Some(sync_prepass) = sync_prepass {
-            audit.set_sync_prepass(sync_prepass);
+            let sync_phase = crate::route_progress::Phase::begin(
+                "sync pre-pass",
+                prepass_entries.len(),
+                route.jobs,
+            );
+            let sync_prepass =
+                crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts());
+            sync_phase.end(if sync_prepass.is_some() {
+                "read"
+            } else {
+                "not run"
+            });
+            if verbose {
+                eprintln!(
+                    "[current-audit] sync pre-pass complete in {} ms",
+                    sync_started.elapsed().as_millis()
+                );
+                if let Some(prepass) = &sync_prepass {
+                    eprintln!("[current-audit] sync pre-pass: {}", prepass.path_cuts);
+                }
+            }
+            if let Some(sync_prepass) = sync_prepass {
+                audit.set_sync_prepass(sync_prepass);
+            }
         }
         drop(prepass_entries);
     }
@@ -1539,6 +1557,11 @@ fn run_function_linker_route(
         .as_ref()
         .map(|links| links.digest())
         .transpose()?;
+    let run_member_facts = audit.member_prepass().map(|prepass| prepass.facts.clone());
+    let member_facts_sha256 = run_member_facts
+        .as_deref()
+        .map(crate::member_prepass::facts_sha256)
+        .transpose()?;
     let parity_context = |task: &ConfiguredTask<'_>,
                           expected_source: &Path|
      -> Result<crate::linker_parity::UnitParityContext, String> {
@@ -1556,6 +1579,7 @@ fn run_function_linker_route(
             dependencies: audit.dependencies().clone(),
             source_profile_sha256: audit.source_profile_sha256().to_owned(),
             plugin_links_sha256: plugin_links_sha256.clone(),
+            member_facts_sha256: member_facts_sha256.clone(),
         })
     };
     let total_tasks = tasks.len();
@@ -1565,6 +1589,21 @@ fn run_function_linker_route(
             .and_then(|s| s.to_str())
             .is_some_and(|stem| stem == "quirin-audit")
     });
+    // Card LINKER-RUN-MEMBER-FACTS (rule 12n): serialize the run's pre-pass
+    // `RunMemberFacts` once to disk for isolated worker processes so every
+    // worker decides member invocations over the run's closed set.
+    let shared_member_facts_file = match (&isolated_exe, &run_member_facts) {
+        (Some(_), Some(facts)) => {
+            fs::create_dir_all(fragments_dir)
+                .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
+            let path = fragments_dir.join(format!("run-member-facts-{}.bin", std::process::id()));
+            let bytes = UnitFragmentManifest::encode_member_facts(facts)?;
+            fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+            Some(path)
+        }
+        _ => None,
+    };
+    let _member_facts_cleanup = FileCleanup(shared_member_facts_file.clone());
     // Card W45-REFUTED-CONTRACT-WITHDRAWAL, as the standard route runs it
     // (rule 110): phase one under the loaded contracts; when a body refutes
     // its declaration, every unit again under the refutation table, whose
@@ -1805,6 +1844,7 @@ fn run_function_linker_route(
                                 contracts_file: shared_contracts_file.clone(),
                                 plugin_links_file: shared_plugin_links_file.clone(),
                                 parity: Some(parity),
+                                member_facts_file: shared_member_facts_file.clone(),
                             };
                             fs::write(
                                 &req_path,
@@ -1905,6 +1945,7 @@ fn run_function_linker_route(
                             contracts,
                             &parity,
                             plugin_links.clone(),
+                            run_member_facts.clone(),
                         )?;
                         drop(source);
                         let manifest = store.read_manifest(&receipt.manifest_id)?;
@@ -2040,7 +2081,7 @@ fn run_function_linker_route(
             .collect();
 
         let link_started = Instant::now();
-        let (premise, link_ctx) = if let Some(derived) = derived {
+        let (premise, mut link_ctx) = if let Some(derived) = derived {
             let (premise, standing) = derived.to_function_linker_standing(&unit_identities);
             let ctx = qcore_c_gateway::function_linker::link_context_with_derived_standing(
                 &manifests, standing,
@@ -2081,6 +2122,12 @@ fn run_function_linker_route(
             );
             (premise, ctx)
         };
+        if let Some(facts) = &run_member_facts
+            && link_ctx.member_facts.is_none()
+        {
+            link_ctx.member_facts = Some(facts.clone());
+            link_ctx.stage1_has_member_facts = true;
+        }
         if verbose {
             eprintln!(
                 "[function-linker] planning and auditing SCCs from {} binary manifest(s) (member_facts={} sync_facts={})...",

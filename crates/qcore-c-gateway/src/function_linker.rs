@@ -524,6 +524,14 @@ pub struct LinkContext {
     /// verdict came solely from attributed waiting function-symbol obligations
     /// may promote to `Safe` once re-analysis proves `Safe`.
     pub derived_standing: Option<Arc<DerivedLinkStanding>>,
+    /// Card `LINKER-RUN-MEMBER-FACTS` (rule 12n): `true` when Stage 1
+    /// extraction already ran with [`Self::member_facts`] installed (verified
+    /// by `member_facts_sha256` in the unit gate digest), so Stage 3 may take
+    /// the Clang-typed fast path when no cross-unit import or refutation
+    /// requires relinking while still installing `member_facts` on any slow
+    /// path. Default `false` forces Stage 3 re-analysis whenever `member_facts`
+    /// is present.
+    pub stage1_has_member_facts: bool,
 }
 
 impl LinkContext {
@@ -627,6 +635,7 @@ pub fn link_context_from_manifests(
         enforce_link_standing,
         enable_partial_link_discharge: false,
         derived_standing: None,
+        stage1_has_member_facts: false,
     }
 }
 
@@ -1225,8 +1234,10 @@ fn audit_single_component(
     let any_consulted_refuted = consulted_symbols
         .iter()
         .any(|sym| refutation_table.contains_key(sym));
+    let needs_run_facts_relink =
+        (ctx.member_facts.is_some() && !ctx.stage1_has_member_facts) || ctx.sync_facts.is_some();
     if !has_cross_unit_import
-        && !has_run_facts
+        && !needs_run_facts_relink
         && !any_consulted_refuted
         && loaded.iter().all(|(planned, fragment)| {
             let expected_digest = crate::function_fragment::for_target(

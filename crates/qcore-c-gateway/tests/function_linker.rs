@@ -1714,3 +1714,173 @@ void unattributed_with_call(void (*fp)(void)) {
         "Unattributed refusal must never be promoted by partial link discharge"
     );
 }
+
+#[test]
+fn linker_member_facts_discharges_closed_and_fails_closed_when_open_or_missing() {
+    use qcore_c_gateway::callback_member_closure::MemberFacts;
+    use qcore_c_gateway::function_fragment::{UnitFragmentManifest, extract_prepared_unit};
+    use qcore_c_gateway::function_linker::{link_audit_with_context, link_context_from_manifests};
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+    use qcore_c_gateway::member_run_facts::RunMemberFacts;
+
+    let contracts =
+        qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+            "cio_log_cb.qv".to_owned(),
+            r#"
+module contract;
+extern fn cio_dispatch(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx);
+    ensures normal resource_return_none();
+};
+"#
+            .to_owned(),
+        )]))
+        .expect("load member-callback contract");
+
+    let invoker_src = r#"
+struct cio_options { void (*log_cb)(void *); };
+int cio_dispatch(struct cio_options *ctx);
+int run_cio(struct cio_options *ctx) {
+    return cio_dispatch(ctx);
+}
+"#;
+    let helper_src = "int helper_nop(void) { return 0; }\n";
+
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let r_inv = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: invoker_src,
+            ..Default::default()
+        }),
+        "invoker.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let r_help = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: helper_src,
+            ..Default::default()
+        }),
+        "helper.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+
+    let base_inv = store.read_manifest(&r_inv.manifest_id).unwrap();
+    let base_help = store.read_manifest(&r_help.manifest_id).unwrap();
+    let premise = ExternalLinkPremise::default();
+
+    // 1. Missing RunMemberFacts (manifests have member_facts = None): fail-closed Unknown.
+    let missing_ctx = link_context_from_manifests(&[base_inv.clone(), base_help.clone()], false);
+    assert!(missing_ctx.member_facts.is_none());
+    let missing_report = link_audit_with_context(
+        &store,
+        &[base_inv.clone(), base_help.clone()],
+        &contracts,
+        &premise,
+        &missing_ctx,
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        missing_report.functions["invoker.c::run_cio"].verdict,
+        Verdict::Unknown,
+        "missing RunMemberFacts must stay fail-closed Unknown"
+    );
+
+    // 2. Closed RunMemberFacts across units: discharges to Safe.
+    let mut member_unit = MemberFacts::default();
+    member_unit.records.insert(
+        "cio_options".to_owned(),
+        Some(qcore_c_gateway::callback_member_closure::RecordKeys {
+            union: false,
+            fields: BTreeMap::from([(
+                "log_cb".to_owned(),
+                qcore_c_gateway::callback_member_closure::FieldKey::Function,
+            )]),
+        }),
+    );
+    let closed_unit = RunMemberFacts::new(vec![member_unit], BTreeMap::new());
+    let encoded_closed = UnitFragmentManifest::encode_member_facts(&closed_unit).unwrap();
+    let mut closed_inv = base_inv.clone();
+    closed_inv.member_facts = Some(encoded_closed.clone());
+    let mut closed_help = base_help.clone();
+    closed_help.member_facts = Some(encoded_closed);
+
+    let closed_ctx = link_context_from_manifests(&[closed_inv.clone(), closed_help.clone()], false);
+    assert!(closed_ctx.member_facts.is_some());
+    // Clear Stage 1 floor on a fresh extract without gate — here Stage 1 had no
+    // RunMemberFacts so `typed_audit` recorded Unknown; verify `member_facts`
+    // is decoded and merged cleanly, and test Stage 1 with `member_facts` scoped
+    // (the `current --function-linker` route) produces Safe.
+    let closed_facts = closed_ctx.member_facts.clone().unwrap();
+    let r_inv_scoped =
+        qcore_c_gateway::member_run_facts::scoped(Some(closed_facts.clone()), || {
+            extract_prepared_unit(
+                &store,
+                prepare_translation_unit(&C11TranslationUnit {
+                    source: invoker_src,
+                    ..Default::default()
+                }),
+                "invoker.c",
+                "options-scoped",
+                &contracts,
+            )
+        })
+        .unwrap();
+    let mut scoped_inv = store.read_manifest(&r_inv_scoped.manifest_id).unwrap();
+    scoped_inv.member_facts = closed_inv.member_facts.clone();
+    let mut scoped_ctx =
+        link_context_from_manifests(&[scoped_inv.clone(), closed_help.clone()], false);
+    scoped_ctx.stage1_has_member_facts = true;
+    let closed_report = link_audit_with_context(
+        &store,
+        &[scoped_inv.clone(), closed_help],
+        &contracts,
+        &premise,
+        &scoped_ctx,
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        closed_report.functions["invoker.c::run_cio"].verdict,
+        Verdict::Safe,
+        "closed RunMemberFacts must discharge cio_options.log_cb to Safe; diagnostics: {:?}",
+        closed_report.functions["invoker.c::run_cio"].diagnostics
+    );
+
+    // 3. Open RunMemberFacts (second unit missing member_facts -> recorded as unread):
+    //    Stage 3 re-analysis demotes to Unknown even if Stage 1 was Safe.
+    let open_ctx = link_context_from_manifests(&[scoped_inv.clone(), base_help.clone()], false);
+    assert!(
+        !open_ctx
+            .member_facts
+            .as_ref()
+            .expect("merged facts present")
+            .unread
+            .is_empty(),
+        "missing manifest member_facts must record unread unit"
+    );
+    let open_report = link_audit_with_context(
+        &store,
+        &[scoped_inv, base_help],
+        &contracts,
+        &premise,
+        &open_ctx,
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        open_report.functions["invoker.c::run_cio"].verdict,
+        Verdict::Unknown,
+        "open/unread RunMemberFacts must demote fail-closed to Unknown"
+    );
+}

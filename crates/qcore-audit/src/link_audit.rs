@@ -75,6 +75,11 @@ pub struct UnitExtractRequest {
     /// route's per-unit context; with it the worker extracts under the gate.
     #[serde(default)]
     pub parity: Option<crate::linker_parity::UnitParityContext>,
+    /// Card LINKER-RUN-MEMBER-FACTS (rule 12n): postcard-encoded
+    /// [`qcore_c_gateway::member_run_facts::RunMemberFacts`] computed once for
+    /// the run and shared with isolated workers.
+    #[serde(default)]
+    pub member_facts_file: Option<PathBuf>,
 }
 
 /// Compact one-line JSON receipt printed by an isolated single-TU worker.
@@ -637,6 +642,23 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         }
         None => None,
     };
+    let member_facts = match &request.member_facts_file {
+        Some(path) => {
+            let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let (facts, trailing): (qcore_c_gateway::member_run_facts::RunMemberFacts, &[u8]) =
+                postcard::take_from_bytes(&raw)
+                    .map_err(|e| format!("{}: member_facts decode: {e}", path.display()))?;
+            if !trailing.is_empty() {
+                return Err(format!(
+                    "{}: member_facts payload has {} trailing byte(s)",
+                    path.display(),
+                    trailing.len()
+                ));
+            }
+            Some(std::sync::Arc::new(facts))
+        }
+        None => None,
+    };
     let entry = CompileEntry {
         directory: request.directory,
         command: request.command,
@@ -666,6 +688,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
             &contracts,
             parity,
             plugin_links,
+            member_facts,
         )?;
         drop(source);
         return print_receipt(&receipt);
@@ -686,14 +709,16 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
     };
     let prepared = prepare_translation_unit(&unit);
-    let receipt = extract_prepared_unit_with_facts(
-        &store,
-        prepared,
-        request.unit_label,
-        request.task_digest,
-        &contracts,
-        facts,
-    )?;
+    let receipt = qcore_c_gateway::member_run_facts::scoped(member_facts, || {
+        extract_prepared_unit_with_facts(
+            &store,
+            prepared,
+            request.unit_label,
+            request.task_digest,
+            &contracts,
+            facts,
+        )
+    })?;
     drop(source);
     print_receipt(&receipt)
 }

@@ -81,6 +81,12 @@ pub struct UnitParityContext {
     /// manifests are never reused across different checker verdicts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugin_links_sha256: Option<String>,
+    /// Card LINKER-RUN-MEMBER-FACTS (rule 12n): SHA-256 of the run's
+    /// `RunMemberFacts` pre-pass payload, when active; included in
+    /// [`gate_digest`] so `.qc` manifests are never reused across different
+    /// member facts or between absent and present facts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member_facts_sha256: Option<String>,
 }
 
 /// The opt-in selections whose rows only the standard route publishes.
@@ -179,6 +185,10 @@ pub fn gate_digest_with_link_standing(
         context.dependencies,
         context.plugin_links_sha256.as_deref().unwrap_or(""),
     );
+    if let Some(member_facts_sha256) = &context.member_facts_sha256 {
+        payload.push('\0');
+        payload.push_str(member_facts_sha256);
+    }
     if let Some(link_standing_digest) = derived_link_standing_digest {
         payload.push('\0');
         payload.push_str(link_standing_digest);
@@ -187,8 +197,9 @@ pub fn gate_digest_with_link_standing(
 }
 
 /// Stage 1 under the gate: analyse the unit through the standard projection
-/// once (joining any user-crate checker verdicts in `plugin_links`), then
-/// extract its fragments floored by the published row.
+/// once (joining any user-crate checker verdicts in `plugin_links` and
+/// installing `member_facts` when computed for the run), then extract its
+/// fragments floored by the published row.
 #[allow(clippy::too_many_arguments)]
 pub fn extract_gated(
     store: &BinaryFragmentStore,
@@ -199,6 +210,7 @@ pub fn extract_gated(
     contracts: &ResourceContracts,
     context: &UnitParityContext,
     plugin_links: Option<std::sync::Arc<crate::user_plugins::PluginLinks>>,
+    member_facts: Option<std::sync::Arc<qcore_c_gateway::member_run_facts::RunMemberFacts>>,
 ) -> Result<ExtractionReceipt, String> {
     let prepared = prepare_translation_unit(unit);
     let mut typed = BTreeMap::new();
@@ -213,6 +225,14 @@ pub fn extract_gated(
                 .ok_or("missing user-crate checker links in isolated worker")?;
             if links.digest()? != *expected_digest {
                 return Err("user-crate checker links digest mismatch in isolated worker".into());
+            }
+        }
+        if let Some(expected_digest) = &context.member_facts_sha256 {
+            let facts = member_facts
+                .as_ref()
+                .ok_or("missing run member facts in isolated worker")?;
+            if crate::member_prepass::facts_sha256(facts)? != *expected_digest {
+                return Err("run member facts digest mismatch in isolated worker".into());
             }
         }
         let validation = prepared.validation_error().map(ToString::to_string);
@@ -237,27 +257,35 @@ pub fn extract_gated(
         let mut counts = AuditCounts::default();
         let mut out = String::new();
         qcore_c_gateway::with_audit_unit_lifetimes(|| {
-            crate::projection::project_prepared_unit_observed(
-                &context.library,
-                &context.file,
-                &prepared,
-                contracts,
-                &[],
-                None,
-                PreparedAuditCertificateContext {
-                    compile_task_identity: &identity,
-                    source_profile_sha256: &context.source_profile_sha256,
-                },
-                &mut report,
-                &mut counts,
-                &mut out,
-                &mut |result| typed = typed_results_from(result, &unit_label, contracts, &prepared),
-            )
+            qcore_c_gateway::member_run_facts::scoped(member_facts.clone(), || {
+                crate::projection::project_prepared_unit_observed(
+                    &context.library,
+                    &context.file,
+                    &prepared,
+                    contracts,
+                    &[],
+                    None,
+                    PreparedAuditCertificateContext {
+                        compile_task_identity: &identity,
+                        source_profile_sha256: &context.source_profile_sha256,
+                    },
+                    &mut report,
+                    &mut counts,
+                    &mut out,
+                    &mut |result| {
+                        typed = typed_results_from(result, &unit_label, contracts, &prepared)
+                    },
+                )
+            })
         })?;
         let row = report
             .last_unit_mut()
             .ok_or("the standard projection published no row")?;
-        Ok(gate_from_row(row, contracts))
+        Ok(gate_from_row_with_member_facts(
+            row,
+            contracts,
+            member_facts.as_deref(),
+        ))
     })()
     .unwrap_or_else(|reason| refused_gate(&reason));
     crate::parallel::reclaim_allocator_pages();
@@ -284,40 +312,90 @@ pub fn refused_gate(reason: &str) -> UnitGate {
     }
 }
 
-/// The run folds' declarations the linker cannot decide per unit.
-fn run_fold_declarations(contracts: &ResourceContracts) -> BTreeSet<String> {
-    crate::callback_member_fold::member_declarations(contracts)
-        .into_keys()
-        .chain(crate::callback_member_fold::constructed_declarations(contracts).into_keys())
-        .collect()
-}
-
 const RUN_FOLD_REASON: &str = "rests on a member-invoking or result-state declaration whose run facts the function-linker route does not read (callback-member-open; rule 110)";
 
-/// Read the published row as the unit's gate, after the fail-closed run folds.
+const OPEN_MEMBER_FOLD_REASON: &str = "rests on a member-invoking declaration whose invoked member is open in the run's member facts (callback-member-open; rule 12n/110)";
+
+/// Read the published row as the unit's gate, after the fail-closed run folds
+/// (with no run member facts installed).
+#[cfg(test)]
 pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> UnitGate {
-    let sensitive = run_fold_declarations(contracts);
+    gate_from_row_with_member_facts(row, contracts, None)
+}
+
+/// Card **LINKER-RUN-MEMBER-FACTS** (rules 12n & 110): read the published row
+/// as the unit's gate, folding against `member_facts` when present.
+///
+/// * When `member_facts` is `None`, every `Safe`/`Pending` function relying on
+///   a member-invoking or result-state declaration is demoted to `Unknown`
+///   (`callback-member-open`), and the loop-lifetime fold runs with no run
+///   evidence.
+/// * When `member_facts` is `Some(facts)`, a `Safe`/`Pending` function relying
+///   on a member-invoking declaration stays un-demoted if and only if every
+///   invoked member of that declaration is closed in `facts`; any open or
+///   missing member demotes it fail-closed to `Unknown`. Result-state
+///   (`constructed_declarations`) still demote fail-closed because per-unit
+///   `UnitFacts.state` is not carried by `RunMemberFacts`. The loop-lifetime
+///   fold runs with `Some(facts)`.
+pub(crate) fn gate_from_row_with_member_facts(
+    row: &mut Value,
+    contracts: &ResourceContracts,
+    member_facts: Option<&qcore_c_gateway::member_run_facts::RunMemberFacts>,
+) -> UnitGate {
+    let member_decls = crate::callback_member_fold::member_declarations(contracts);
+    let constructed_decls: BTreeSet<String> =
+        crate::callback_member_fold::constructed_declarations(contracts)
+            .into_keys()
+            .collect();
+    let run_closures = member_facts.map(|facts| {
+        crate::callback_member_fold::FoldEnvironment::of(contracts).run_closures(facts)
+    });
     let mut demoted = false;
+    let mut demote_reason: Option<&'static str> = None;
     for function in row["functions"].as_array_mut().into_iter().flatten() {
         if !matches!(function["status"].as_str(), Some("Safe" | "Pending")) {
             continue;
         }
-        let relies = function["contract_dependencies"]["declarations"]
+        let decls: Vec<&str> = function["contract_dependencies"]["declarations"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .any(|name| sensitive.contains(name));
-        if relies {
+            .collect();
+        let relies_on_constructed = decls.iter().any(|name| constructed_decls.contains(*name));
+        let member_demote = decls.iter().find_map(|name| {
+            let members = member_decls.get(*name)?;
+            match &run_closures {
+                None => Some(RUN_FOLD_REASON),
+                Some(closures) => {
+                    let any_open = members
+                        .iter()
+                        .any(|member| closures.get(member).is_none_or(Result::is_err));
+                    any_open.then_some(OPEN_MEMBER_FOLD_REASON)
+                }
+            }
+        });
+        let reason = if relies_on_constructed {
+            Some(RUN_FOLD_REASON)
+        } else {
+            member_demote
+        };
+        if let Some(reason) = reason {
             function["status"] = json!("Unknown");
             if let Some(diagnostics) = function["diagnostics"].as_array_mut() {
-                diagnostics.push(json!({"line": 0, "description": RUN_FOLD_REASON}));
+                diagnostics.push(json!({"line": 0, "description": reason}));
             }
             demoted = true;
+            demote_reason.get_or_insert(reason);
         }
     }
     let mut counts = BTreeMap::new();
-    crate::loop_lifetime_fold::fold(std::slice::from_mut(row), contracts, None, &mut counts);
+    crate::loop_lifetime_fold::fold(
+        std::slice::from_mut(row),
+        contracts,
+        member_facts,
+        &mut counts,
+    );
     if demoted && matches!(row["status"].as_str(), Some("Safe" | "Pending")) {
         row["status"] = json!("Unknown");
     }
@@ -327,7 +405,8 @@ pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> U
         Ok(Verdict::Safe) => None,
         Ok(verdict) => Some(UnitGateRecord {
             verdict,
-            reason: reason.or_else(|| demoted.then(|| RUN_FOLD_REASON.to_owned())),
+            reason: reason
+                .or_else(|| demoted.then(|| demote_reason.unwrap_or(RUN_FOLD_REASON).to_owned())),
         }),
         // `gateway_failure`, `data_only` or anything else: never a verdict.
         Err(_) => Some(UnitGateRecord {
@@ -493,6 +572,7 @@ mod tests {
             dependencies: BTreeMap::new(),
             source_profile_sha256: "0000".to_owned(),
             plugin_links_sha256: None,
+            member_facts_sha256: None,
         };
 
         let digest_none = gate_digest(&context);
@@ -504,6 +584,65 @@ mod tests {
         assert_ne!(digest_none, digest_a);
         assert_ne!(digest_none, digest_b);
         assert_ne!(digest_a, digest_b);
+
+        let mut with_member_a = context.clone();
+        with_member_a.member_facts_sha256 = Some("member-facts-a".to_owned());
+        let mut with_member_b = context;
+        with_member_b.member_facts_sha256 = Some("member-facts-b".to_owned());
+        assert_ne!(digest_none, gate_digest(&with_member_a));
+        assert_ne!(gate_digest(&with_member_a), gate_digest(&with_member_b));
+    }
+
+    #[test]
+    fn gate_from_row_with_closed_and_open_member_facts() {
+        use qcore_c_gateway::callback_member_closure::MemberFacts;
+        use qcore_c_gateway::member_run_facts::RunMemberFacts;
+
+        let contracts = sensitive_contracts();
+        let make_row = || {
+            json!({
+                "status": "Safe",
+                "functions": [{
+                    "function": "caller",
+                    "status": "Safe",
+                    "diagnostics": [],
+                    "contract_dependencies": { "declarations": ["cb_member_dispatch"] }
+                }]
+            })
+        };
+
+        // Absent RunMemberFacts stays fail-closed Unknown.
+        let mut absent_row = make_row();
+        let absent_gate = gate_from_row_with_member_facts(&mut absent_row, &contracts, None);
+        assert_eq!(absent_gate.functions["caller"].0, Verdict::Unknown);
+        assert_eq!(
+            absent_gate.unit.expect("unit demoted").verdict,
+            Verdict::Unknown
+        );
+
+        // Closed RunMemberFacts (no unread units, no opaque stores) preserves Safe.
+        let closed = RunMemberFacts::new(vec![MemberFacts::default()], BTreeMap::new());
+        let mut closed_row = make_row();
+        let closed_gate =
+            gate_from_row_with_member_facts(&mut closed_row, &contracts, Some(&closed));
+        assert_eq!(closed_gate.functions["caller"].0, Verdict::Safe);
+        assert!(closed_gate.unit.is_none());
+
+        // Open RunMemberFacts (an unread unit opens every member) demotes to Unknown.
+        let open = RunMemberFacts::new(
+            vec![MemberFacts::default()],
+            BTreeMap::from([(
+                "extra/unread.c".to_owned(),
+                "preprocessing failed".to_owned(),
+            )]),
+        );
+        let mut open_row = make_row();
+        let open_gate = gate_from_row_with_member_facts(&mut open_row, &contracts, Some(&open));
+        assert_eq!(open_gate.functions["caller"].0, Verdict::Unknown);
+        assert_eq!(
+            open_gate.unit.expect("unit demoted").verdict,
+            Verdict::Unknown
+        );
     }
 
     fn parse_verdict_label(label: &str) -> Verdict {
