@@ -64,8 +64,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    AbstractPointer, AbstractState, DeliveredSite, LIVE, OutSlotValue, ResourceKind,
-    carries_collection, kind_of, site_disposition,
+    AbstractPointer, AbstractState, DeliveredSite, EntryCustody, LIVE, LegacyCfg, OutSlotValue,
+    ResourceKind, TransferContext, carries_collection, kind_of, site_disposition,
 };
 
 /// Upper bound on mutually exclusive fresh sites kept without widening during
@@ -109,6 +109,36 @@ pub(super) fn record_initial_co_live(state: &mut AbstractState) {
             state.co_live.insert(canonical_pair(a, b));
         }
     }
+}
+
+/// The entry state of one analysis. The work list and rule 84's replay (its
+/// premise P3) both start here, so the replay cannot miss the co-live tracking
+/// of a sanctioned out-slot analysis.
+pub(in super::super) fn entry_state(
+    entry: &EntryCustody,
+    context: &TransferContext<'_>,
+) -> AbstractState {
+    let mut state = entry.state.clone();
+    if !context.sanctioned.is_empty() {
+        state.track_co_live = true;
+        record_initial_co_live(&mut state);
+    }
+    state
+}
+
+/// Join one edge's output into its successor's incoming state, for the work
+/// list and rule 84's replay alike.
+pub(in super::super) fn join_edge(
+    current: &mut AbstractState,
+    edge_output: &AbstractState,
+    cfg: &LegacyCfg,
+    context: &TransferContext<'_>,
+) -> bool {
+    current.join_with_options(
+        edge_output,
+        &cfg.traversal.scalars,
+        !context.sanctioned.is_empty(),
+    )
 }
 
 /// Whether no two sites in `targets` (and no site with itself) were ever

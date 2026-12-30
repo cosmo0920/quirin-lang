@@ -651,6 +651,12 @@ impl crate::indexed_collection::Scalars for AbstractState {
 pub(super) const MAX_ALIAS_TARGETS: usize = 8;
 
 impl AbstractState {
+    /// [`Self::join_with_options`] outside a sanctioned out-slot analysis.
+    #[cfg(test)]
+    pub(super) fn join(&mut self, incoming: &Self, scalars: &BTreeSet<String>) -> bool {
+        self.join_with_options(incoming, scalars, false)
+    }
+
     /// Forget the guard facts of C04.24 ([`Self::guarded_nonnull`],
     /// [`Self::guarded_null`]). They are branch facts about untracked names,
     /// not custody relations, and they only ever decide an arena actual's
@@ -675,10 +681,9 @@ impl AbstractState {
     /// null *pointer* the generic arm makes of it. A scalar binding that does
     /// carry a target (a descriptor a contracted call produced) keeps the
     /// generic arm.
-    pub(super) fn join(&mut self, incoming: &Self, scalars: &BTreeSet<String>) -> bool {
-        self.join_with_options(incoming, scalars, false)
-    }
-
+    ///
+    /// `allow_mutually_exclusive_out_join` is
+    /// [`widened_out_slot::join_edge`]'s: every analysis joins through it.
     pub(super) fn join_with_options(
         &mut self,
         incoming: &Self,
@@ -3114,12 +3119,7 @@ fn analyze_cfg_with_entry_collected(
     // names, derived only where they differ from the conditional names.
     let tie = refused_test::tie_facts(&cfg);
     let mut incoming = vec![None::<AbstractState>; cfg.nodes.len()];
-    let mut entry_state = entry_custody.state.clone();
-    if !context.sanctioned.is_empty() {
-        entry_state.track_co_live = true;
-        widened_out_slot::record_initial_co_live(&mut entry_state);
-    }
-    incoming[cfg.entry] = Some(entry_state);
+    incoming[cfg.entry] = Some(widened_out_slot::entry_state(entry_custody, &context));
     let mut work = VecDeque::from([cfg.entry]);
     let mut diagnostics = BTreeSet::new();
     // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c).
@@ -3376,11 +3376,7 @@ fn analyze_cfg_with_entry_collected(
                 continue;
             }
             let changed = match &mut incoming[successor] {
-                Some(current) => current.join_with_options(
-                    &edge_output,
-                    &cfg.traversal.scalars,
-                    !context.sanctioned.is_empty(),
-                ),
+                Some(current) => widened_out_slot::join_edge(current, &edge_output, &cfg, &context),
                 slot @ None => {
                     *slot = Some(edge_output);
                     true

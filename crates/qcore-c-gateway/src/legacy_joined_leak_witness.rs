@@ -97,7 +97,7 @@ use super::{
     LegacyDiagnosticKind, NodeAliasFacts, PointerRefinement, TransferContext,
     field_link_join_route, instruction_produced_sites, is_path_poisoning, joined_provenance,
     loop_generations_route, refine_collection_edge, refine_edge, refine_nonzero_flag_edge,
-    refused_operands, refused_test, transfer, update_nonzero_scalar_flags,
+    refused_operands, refused_test, transfer, update_nonzero_scalar_flags, widened_out_slot,
 };
 
 /// The decision (`QCore.SettledLeakJoined.publishes`): a held report is
@@ -385,7 +385,7 @@ impl Replay<'_, '_> {
     fn fixed_point(&self, cut: Option<usize>) -> Vec<Option<AbstractState>> {
         let cfg = self.cfg;
         let mut incoming = vec![None::<AbstractState>; cfg.nodes.len()];
-        incoming[cfg.entry] = Some(self.entry.state.clone());
+        incoming[cfg.entry] = Some(widened_out_slot::entry_state(self.entry, self.context));
         let mut work = VecDeque::from([cfg.entry]);
         // Card FORGET-PUBLISHED-STALE-MARK: a path that published `cut`.
         let clause = cut.is_some() && super::forget_published_route::applies_clause(cfg);
@@ -406,7 +406,9 @@ impl Replay<'_, '_> {
                 }
                 let successor = cfg.nodes[node_id].successors[edge];
                 let changed = match &mut incoming[successor] {
-                    Some(current) => current.join(&edge_output, &cfg.traversal.scalars),
+                    Some(current) => {
+                        widened_out_slot::join_edge(current, &edge_output, cfg, self.context)
+                    }
                     slot @ None => {
                         *slot = Some(edge_output);
                         true
