@@ -58,6 +58,41 @@ pub(crate) fn range_survives(decl: WitnessDecl, through_pointer: bool, event: Ev
     }
 }
 
+/// The standard C11 memory/string functions (C11 §7.24.2.1, §7.24.2.2,
+/// §7.24.2.4, §7.24.6.1) whose write set is confined strictly to their first
+/// argument (`dst`) at arity 3.
+#[must_use]
+pub(crate) fn is_dest_only_memory_callee(callee: &str) -> bool {
+    matches!(callee, "memcpy" | "memmove" | "memset" | "strncpy")
+}
+
+/// Card **ARRAY-INDEX-CALLEE-WRITE-SET**: whether a known range of an object
+/// survives a call to a proven destination-only memory function
+/// (`memcpy`/`memmove`/`memset`/`strncpy`).
+///
+/// When `same_object` is true, the callee writes this object so its range is
+/// always dropped. When `dst_is_local_array` is true (the destination is a
+/// declared automatic local array of the function, not a parameter or
+/// arbitrary pointer) and `same_object` is false, a distinct automatic,
+/// non-`volatile`, directly-named object keeps its range even if its address
+/// was previously taken (C11 §6.2.4p2). Otherwise, falls back fail-closed to
+/// [`range_survives`] with [`Event::Call`].
+#[must_use]
+pub(crate) fn range_survives_dest_only_call(
+    decl: WitnessDecl,
+    through_pointer: bool,
+    dst_is_local_array: bool,
+    same_object: bool,
+) -> bool {
+    if same_object {
+        false
+    } else if dst_is_local_array {
+        decl.automatic && !decl.volatile && !through_pointer
+    } else {
+        range_survives(decl, through_pointer, Event::Call)
+    }
+}
+
 /// The functions C11 §7.13.1.1 and POSIX let return more than once. A name
 /// here only ever drops ranges.
 #[must_use]
@@ -324,6 +359,24 @@ mod tests {
                     address_taken: row.bool("addressTaken"),
                 };
                 range_survives(decl, row.bool("throughPointer"), event)
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 64);
+        let rows = harness.assert_table(
+            "range_survives_dest_only_call",
+            |row| {
+                let decl = WitnessDecl {
+                    automatic: row.bool("automatic"),
+                    volatile: row.bool("isVolatile"),
+                    address_taken: row.bool("addressTaken"),
+                };
+                range_survives_dest_only_call(
+                    decl,
+                    row.bool("throughPointer"),
+                    row.bool("dstIsLocalArray"),
+                    row.bool("sameObject"),
+                )
             },
             decision_vectors::VectorRow::expected_bool,
         );

@@ -3736,7 +3736,7 @@ impl Review<'_> {
                         }
                     }
                 }
-                self.range_event(call_event(callee.as_deref()), state);
+                self.range_event_for_call(node, state);
                 if !self.reads_only(node) {
                     self.buffer_event(call_event(callee.as_deref()), state);
                 }
@@ -5958,6 +5958,70 @@ impl Review<'_> {
         }
     }
 
+    /// Card ARRAY-INDEX-CALLEE-WRITE-SET: if `call` invokes a standard
+    /// destination-only memory function (`memcpy`/`memmove`/`memset`/`strncpy`,
+    /// not defined in this unit) at arity 3 whose first argument decays from a
+    /// declared automatic non-volatile local array of this function, return
+    /// that array's declaration ID.
+    fn dest_only_local_array<'a>(&self, call: &'a Value) -> Option<&'a str> {
+        let callee = self.library_callee(call)?;
+        if !index_invalidation::is_dest_only_memory_callee(&callee) {
+            return None;
+        }
+        let args = crate::typed_c_ast::children(call).get(1..)?;
+        if args.len() != 3 {
+            return None;
+        }
+        let dst_id = decayed_array(&args[0])?;
+        (self.arrays.contains(dst_id)
+            && self
+                .guard_decls
+                .get(dst_id)
+                .is_some_and(|d| d.automatic && !d.volatile))
+        .then_some(dst_id)
+    }
+
+    fn key_root_id(key: &str) -> &str {
+        let id = key.strip_prefix("member:").unwrap_or(key);
+        id.split('.').next().unwrap_or(id)
+    }
+
+    /// Card ARRAY-INDEX-CALLEE-WRITE-SET: apply range invalidation for `call`,
+    /// using [`index_invalidation::range_survives_dest_only_call`] when `call`
+    /// is a proven destination-only memory write into a declared automatic
+    /// local array, and falling back fail-closed to [`Self::range_event`].
+    fn range_event_for_call(&self, call: &Value, state: &mut State) {
+        if let Some(dst_id) = self.dest_only_local_array(call) {
+            state.refinements.retain(|key, _| {
+                let same_object = Self::key_root_id(key) == dst_id;
+                index_invalidation::range_survives_dest_only_call(
+                    self.key_decl(key),
+                    key.contains("->"),
+                    true,
+                    same_object,
+                )
+            });
+            let survives = |id: &String| {
+                let same_object = Self::key_root_id(id) == dst_id;
+                index_invalidation::range_survives_dest_only_call(
+                    self.key_decl(id),
+                    false,
+                    true,
+                    same_object,
+                )
+            };
+            state
+                .pending_in_bounds
+                .retain(|ptr, base| survives(ptr) && survives(base));
+            state
+                .in_bounds_ptrs
+                .retain(|(ptr, base)| survives(ptr) && survives(base));
+            state.ptr_array_aliases.retain(|ptr, _| survives(ptr));
+        } else {
+            self.range_event(call_event(callee_name(call).as_deref()), state);
+        }
+    }
+
     /// Card ARRAY-BOUNDS-INDEX-INVALIDATION: drop every range `event` may
     /// change ([`index_invalidation::range_survives`]). A name the function
     /// does not declare is not automatic.
@@ -6508,9 +6572,9 @@ impl Review<'_> {
                 "CaseStmt" | "DefaultStmt" if in_switch => {}
                 "UnaryExprOrTypeTraitExpr" => continue,
                 "CallExpr" => {
-                    let event = call_event(callee_name(node).as_deref());
-                    self.range_event(event, state);
+                    self.range_event_for_call(node, state);
                     if !self.reads_only(node) {
+                        let event = call_event(callee_name(node).as_deref());
                         self.buffer_event(event, state);
                     }
                 }
@@ -14385,5 +14449,193 @@ void ok_post_inc_bounded(int i) {
                 obs.get(ok_fn)
             );
         }
+    }
+
+    #[test]
+    fn array_index_callee_write_set_source_review_positive_and_fail_closed_controls() {
+        // Windows LLP64-safe fixture (__SIZE_TYPE__ for size_t).
+        let src = r#"
+void lookup_len(int *out);
+void unknown_callee(void *dst, const void *src, __SIZE_TYPE__ n);
+void *memcpy(void *dst, const void *src, __SIZE_TYPE__ n);
+void *memmove(void *dst, const void *src, __SIZE_TYPE__ n);
+void *memset(void *dst, int c, __SIZE_TYPE__ n);
+char *strncpy(char *dst, const char *src, __SIZE_TYPE__ n);
+
+struct Holder { int len; };
+int g_len;
+
+void ok_memcpy_disjoint_local_array(const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memcpy(buf, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void ok_memmove_disjoint_local_array(const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memmove(buf, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void ok_memset_disjoint_local_array(void) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memset(buf, 0, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void ok_strncpy_disjoint_local_array(const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    strncpy(buf, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_overlap_addr_of_index(const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memcpy(&i, src, sizeof(i));
+    buf[i] = '\0';
+}
+
+void bad_memcpy_param_char_ptr(char *dst, const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memcpy(dst, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_param_void_ptr(void *dst, const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memcpy(dst, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_static_array_dst(const char *src) {
+    int i = 0;
+    static char sbuf[64];
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memcpy(sbuf, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_global_index(const char *src) {
+    char buf[64];
+    if (g_len < 0 || g_len > 63) { return; }
+    memcpy(buf, src, (__SIZE_TYPE__)g_len);
+    buf[g_len] = '\0';
+}
+
+void bad_memcpy_static_index(const char *src) {
+    static int s_len;
+    char buf[64];
+    lookup_len(&s_len);
+    if (s_len < 0 || s_len > 63) { return; }
+    memcpy(buf, src, (__SIZE_TYPE__)s_len);
+    buf[s_len] = '\0';
+}
+
+void bad_memcpy_pointer_reached_index(struct Holder *h, const char *src) {
+    char buf[64];
+    if (h->len < 0 || h->len > 63) { return; }
+    memcpy(buf, src, (__SIZE_TYPE__)h->len);
+    buf[h->len] = '\0';
+}
+
+void bad_unknown_callee(const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    unknown_callee(buf, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+"#;
+        let Some(obs) = observations_for(src) else {
+            return;
+        };
+        for ok_fn in [
+            "ok_memcpy_disjoint_local_array",
+            "ok_memmove_disjoint_local_array",
+            "ok_memset_disjoint_local_array",
+            "ok_strncpy_disjoint_local_array",
+        ] {
+            let has_write = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::FixedArrayWrite)
+            });
+            assert!(
+                !has_write,
+                "{ok_fn} must clear FixedArrayWrite when dst is a disjoint local array, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+        for bad_fn in [
+            "bad_memcpy_overlap_addr_of_index",
+            "bad_memcpy_param_char_ptr",
+            "bad_memcpy_param_void_ptr",
+            "bad_memcpy_static_array_dst",
+            "bad_memcpy_global_index",
+            "bad_memcpy_static_index",
+            "bad_memcpy_pointer_reached_index",
+            "bad_unknown_callee",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report FixedArrayWrite"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::FixedArrayWrite
+                        && r.status != qcore_schemas::verdict::Verdict::Safe
+                }),
+                "{bad_fn} must stay non-Safe FixedArrayWrite (fail-closed), got {rows:?}"
+            );
+        }
+
+        // Redefined `memcpy` in the same translation unit must stay fail-closed.
+        let redefined_src = r#"
+void lookup_len(int *out);
+void *memcpy(void *dst, const void *src, __SIZE_TYPE__ n) { (void)src; (void)n; return dst; }
+void bad_redefined_memcpy(const char *src) {
+    int i = 0;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > 63) { return; }
+    memcpy(buf, src, (__SIZE_TYPE__)i);
+    buf[i] = '\0';
+}
+"#;
+        let Some(redefined_obs) = observations_for(redefined_src) else {
+            return;
+        };
+        let rows = redefined_obs
+            .get("bad_redefined_memcpy")
+            .expect("unit-defined memcpy must report FixedArrayWrite");
+        assert!(
+            rows.iter().any(|r| {
+                r.kind == ObservationKind::FixedArrayWrite
+                    && r.status != qcore_schemas::verdict::Verdict::Safe
+            }),
+            "unit-defined memcpy must stay non-Safe (fail-closed), got {rows:?}"
+        );
     }
 }

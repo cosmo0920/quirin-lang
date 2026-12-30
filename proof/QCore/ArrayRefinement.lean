@@ -834,4 +834,87 @@ theorem nonneg_difference_narrows_to_negative :
     ∃ d : Int, 0 ≤ d ∧ d < 2 ^ 63 ∧ wrapTo (-(2 ^ 31)) (2 ^ 32) d < 0 :=
   ⟨2 ^ 31, by decide, by decide, by decide⟩
 
+-- ---------------------------------------------------------------------------
+-- Destination-only callee write sets (card ARRAY-INDEX-CALLEE-WRITE-SET,
+-- `crates/qcore-c-gateway/src/index_invalidation.rs`).
+-- ---------------------------------------------------------------------------
+
+/-- What C lets a destination-only memory callee (`memcpy`/`memmove`/`memset`/
+`strncpy`) change:
+- if the destination is the same object (`sameObject = true`), the callee writes it;
+- if the destination is a distinct automatic local array (`dstIsLocalArray = true`,
+  `sameObject = false`), it cannot alias a distinct non-volatile, directly-named
+  automatic object even if that object's address was taken (C11 §6.2.4p2);
+  it may still change a non-automatic object, a volatile object, or an object
+  reached through a pointer;
+- otherwise (`dstIsLocalArray = false`, e.g. a parameter pointer, `void *`, or
+  unknown pointer), the destination may alias any object reachable by a general call. -/
+def mayChangeDestOnlyCall (o : IndexObject) (dstIsLocalArray sameObject : Bool) : Prop :=
+  sameObject = true ∨
+  o.automatic = false ∨
+  o.isVolatile = true ∨
+  o.throughPointer = true ∨
+  (dstIsLocalArray = false ∧ o.addressTaken = true)
+
+/-- Mirrors `index_invalidation::range_survives_dest_only_call` (card
+`ARRAY-INDEX-CALLEE-WRITE-SET`). -/
+def rangeSurvivesDestOnlyCall (automatic isVolatile addressTaken throughPointer
+    dstIsLocalArray sameObject : Bool) : Bool :=
+  if sameObject then false
+  else if dstIsLocalArray then automatic && !isVolatile && !throughPointer
+  else rangeSurvives automatic isVolatile addressTaken throughPointer .call
+
+/-- A range kept across a destination-only memory callee still holds after the call. -/
+theorem range_survives_dest_only_call_sound (o : IndexObject)
+    (dstIsLocalArray sameObject : Bool) (r : IndexRefinement) (v v' : Int)
+    (hframe : v' ≠ v → mayChangeDestOnlyCall o dstIsLocalArray sameObject)
+    (hkept : rangeSurvivesDestOnlyCall o.automatic o.isVolatile o.addressTaken
+        o.throughPointer dstIsLocalArray sameObject = true)
+    (hsat : satisfies r v) :
+    satisfies r v' := by
+  by_cases h : v' = v
+  · rw [h]; exact hsat
+  · have hm := hframe h
+    rcases o with ⟨a, vol, addr, ptr⟩
+    cases a <;> cases vol <;> cases addr <;> cases ptr <;>
+      cases dstIsLocalArray <;> cases sameObject <;>
+      simp [rangeSurvivesDestOnlyCall, rangeSurvives, mayChangeDestOnlyCall] at hkept hm
+
+/-- `rangeSurvivesDestOnlyCall` keeps a range iff `mayChangeDestOnlyCall` is false. -/
+theorem range_survives_dest_only_call_iff_unchangeable (o : IndexObject)
+    (dstIsLocalArray sameObject : Bool) :
+    rangeSurvivesDestOnlyCall o.automatic o.isVolatile o.addressTaken
+        o.throughPointer dstIsLocalArray sameObject = true ↔
+      ¬ mayChangeDestOnlyCall o dstIsLocalArray sameObject := by
+  rcases o with ⟨a, vol, addr, ptr⟩
+  cases a <;> cases vol <;> cases addr <;> cases ptr <;>
+    cases dstIsLocalArray <;> cases sameObject <;>
+    simp [rangeSurvivesDestOnlyCall, rangeSurvives, mayChangeDestOnlyCall]
+
+/-- Positive control: an address-taken automatic scalar retains its proven range
+across a destination-only callee writing a disjoint automatic local array, where
+a general call drops it. -/
+theorem dest_only_call_disjoint_local_array_preserves_address_taken :
+    rangeSurvivesDestOnlyCall true false true false true false = true ∧
+    rangeSurvives true false true false .call = false := by
+  decide
+
+/-- Negative fail-closed control: when the destination overlaps the index object
+(`sameObject = true`), is not a known automatic local array (`dstIsLocalArray = false`,
+e.g. parameter pointer / `void *` / `&i`), or the index is reached through a pointer,
+the index loses its range and the callee may leave it out of bounds. -/
+theorem dest_only_call_overlap_or_unknown_dst_invalidates :
+    rangeSurvivesDestOnlyCall true false true false true true = false ∧
+    rangeSurvivesDestOnlyCall true false true false false false = false ∧
+    rangeSurvivesDestOnlyCall true false true true true false = false ∧
+    (∃ (r : IndexRefinement) (v v' : Int),
+      checkBounds r (.constLen 10) = .safe ∧ satisfies r v ∧
+      mayChangeDestOnlyCall ⟨true, false, true, false⟩ false false ∧
+      ¬ inBounds v' (.constLen 10)) := by
+  refine ⟨by decide, by decide, by decide,
+    ⟨some 0, some 9⟩, 3, 50, by decide, ?_, ?_, ?_⟩
+  · constructor <;> simp
+  · simp [mayChangeDestOnlyCall]
+  · simp [inBounds]
+
 end QCore.ArrayRefinement

@@ -6392,4 +6392,192 @@ void ok_post_inc_bounded(int i) {
             );
         }
     }
+
+    #[test]
+    fn array_index_callee_write_set_positive_and_fail_closed_controls() {
+        // Windows LLP64-safe fixture (__SIZE_TYPE__ for size_t).
+        let src = r#"
+void lookup_len(int *out);
+void unknown_callee(void *dst, const void *src, __SIZE_TYPE__ n);
+void *memcpy(void *dst, const void *src, __SIZE_TYPE__ n);
+void *memmove(void *dst, const void *src, __SIZE_TYPE__ n);
+void *memset(void *dst, int c, __SIZE_TYPE__ n);
+char *strncpy(char *dst, const char *src, __SIZE_TYPE__ n);
+
+struct Holder { int len; };
+int g_len;
+
+void ok_memcpy_disjoint_local_array(const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(buf, src, i);
+    buf[i] = '\0';
+}
+
+void ok_memmove_disjoint_local_array(const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memmove(buf, src, i);
+    buf[i] = '\0';
+}
+
+void ok_memset_disjoint_local_array(void) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memset(buf, 0, i);
+    buf[i] = '\0';
+}
+
+void ok_strncpy_disjoint_local_array(const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    strncpy(buf, src, i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_overlap_addr_of_index(const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(&i, src, sizeof(i));
+    buf[i] = '\0';
+}
+
+void bad_memcpy_param_char_ptr(char *dst, const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(dst, src, i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_param_void_ptr(void *dst, const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(dst, src, i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_param_array_decays_to_ptr(char dst[64], const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(dst, src, i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_static_array_dst(const char *src) {
+    int i;
+    static char sbuf[64];
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(sbuf, src, i);
+    buf[i] = '\0';
+}
+
+void bad_memcpy_global_index(const char *src) {
+    char buf[64];
+    if (g_len < 0 || g_len > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(buf, src, g_len);
+    buf[g_len] = '\0';
+}
+
+void bad_memcpy_static_index(const char *src) {
+    static int s_len;
+    char buf[64];
+    lookup_len(&s_len);
+    if (s_len < 0 || s_len > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(buf, src, s_len);
+    buf[s_len] = '\0';
+}
+
+void bad_memcpy_pointer_reached_index(struct Holder *h, const char *src) {
+    char buf[64];
+    if (h->len < 0 || h->len > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(buf, src, h->len);
+    buf[h->len] = '\0';
+}
+
+void bad_unknown_callee(const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    unknown_callee(buf, src, i);
+    buf[i] = '\0';
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("write_set.c".into(), src.into())]);
+        let per_fn = &report.function_verdicts;
+        for safe_fn in [
+            "ok_memcpy_disjoint_local_array",
+            "ok_memmove_disjoint_local_array",
+            "ok_memset_disjoint_local_array",
+            "ok_strncpy_disjoint_local_array",
+        ] {
+            assert_eq!(
+                per_fn.get(safe_fn),
+                Some(&RefinementVerdict::Safe),
+                "{safe_fn} must prove Safe: {:?}",
+                report.diagnostics
+            );
+        }
+        for unknown_fn in [
+            "bad_memcpy_overlap_addr_of_index",
+            "bad_memcpy_param_char_ptr",
+            "bad_memcpy_param_void_ptr",
+            "bad_memcpy_param_array_decays_to_ptr",
+            "bad_memcpy_static_array_dst",
+            "bad_memcpy_global_index",
+            "bad_memcpy_static_index",
+            "bad_memcpy_pointer_reached_index",
+            "bad_unknown_callee",
+        ] {
+            assert_eq!(
+                per_fn.get(unknown_fn),
+                Some(&RefinementVerdict::Unknown),
+                "{unknown_fn} must stay Unknown (fail-closed): {:?}",
+                report.diagnostics
+            );
+        }
+        assert_eq!(report.unsafe_accesses, 0);
+
+        // Redefined `memcpy` in the same translation unit must not be trusted.
+        let redefined_src = r#"
+void lookup_len(int *out);
+void *memcpy(void *dst, const void *src, __SIZE_TYPE__ n) { (void)dst; (void)src; (void)n; return dst; }
+void bad_redefined_memcpy(const char *src) {
+    int i;
+    char buf[64];
+    lookup_len(&i);
+    if (i < 0 || i > (int)(sizeof(buf) - 1)) { return; }
+    memcpy(buf, src, i);
+    buf[i] = '\0';
+}
+"#;
+        let redefined_report =
+            analyze_c_units_array_bounds(&[("redefined_memcpy.c".into(), redefined_src.into())]);
+        assert_eq!(
+            redefined_report
+                .function_verdicts
+                .get("bad_redefined_memcpy"),
+            Some(&RefinementVerdict::Unknown),
+            "unit-defined memcpy must stay Unknown (fail-closed): {:?}",
+            redefined_report.diagnostics
+        );
+    }
 }

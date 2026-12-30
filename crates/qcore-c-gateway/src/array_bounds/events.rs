@@ -40,6 +40,9 @@ pub(super) struct UnitFacts {
     macros: BTreeMap<String, Macro>,
     /// Names declared `volatile` or atomic outside every function.
     unstable: Unstable,
+    /// Functions whose body is defined in this unit (so library semantics do
+    /// not apply to them, rule 11rd §6).
+    defined_functions: BTreeSet<String>,
 }
 
 impl UnitFacts {
@@ -66,6 +69,7 @@ impl UnitFacts {
                 .extend(body.iter().cloned());
         }
         let mut unstable = Unstable::default();
+        let mut defined_functions = BTreeSet::new();
         // A name a function declares is that function's: skip its body, and
         // its parameters, which stand inside parentheses.
         let mut file_scope: Vec<Token> = Vec::new();
@@ -77,6 +81,13 @@ impl UnitFacts {
             let params = opens == "("
                 && text_before(tokens, at)
                     .is_some_and(|before| is_ident(before) && !before.starts_with('_'));
+            if params
+                && let Some(close) = matching(tokens, at, "(", ")")
+                && text_at(tokens, close + 1) == Some("{")
+                && let Some(fn_name) = text_before(tokens, at)
+            {
+                defined_functions.insert(fn_name.to_owned());
+            }
             if (body || params)
                 && let Some(close) = matching(tokens, at, opens, if body { "}" } else { ")" })
             {
@@ -88,7 +99,11 @@ impl UnitFacts {
             at += 1;
         }
         collect_unstable(&file_scope, &mut unstable);
-        Self { macros, unstable }
+        Self {
+            macros,
+            unstable,
+            defined_functions,
+        }
     }
 
     /// Whether some macro body names `name`: a use the tokens do not show.
@@ -213,8 +228,11 @@ impl UnitFacts {
                     if let Some(expansion) = self.expansion(text, arguments, open) {
                         out.merge(expansion);
                     } else if opens_call {
-                        if matches!(text, "memcpy" | "memmove" | "memset")
-                            && let Some(first_arg) = split_call_args(arguments).first()
+                        let call_args = split_call_args(arguments);
+                        if index_invalidation::is_dest_only_memory_callee(text)
+                            && !self.defined_functions.contains(text)
+                            && call_args.len() == 3
+                            && let Some(first_arg) = call_args.first()
                             && first_arg.len() == 1
                             && is_ident(&first_arg[0].text)
                         {
@@ -471,6 +489,25 @@ impl FunctionFacts {
         let through_pointer = key.contains('.') && self.pointer_roots.contains(root);
         index_invalidation::range_survives(decl, through_pointer, event)
     }
+
+    fn survives_dest_only(&self, key: &str, dst_is_local_array: bool, dst: &str) -> bool {
+        if is_memory_path(key) {
+            return false;
+        }
+        let root = key.split('.').next().unwrap_or(key);
+        let decl = WitnessDecl {
+            automatic: self.automatic.contains(root) && !self.static_names.contains(root),
+            volatile: self.unstable(key),
+            address_taken: self.addressed.contains(root),
+        };
+        let through_pointer = key.contains('.') && self.pointer_roots.contains(root);
+        index_invalidation::range_survives_dest_only_call(
+            decl,
+            through_pointer,
+            dst_is_local_array,
+            root == dst,
+        )
+    }
 }
 
 /// How a name is written.
@@ -672,6 +709,32 @@ impl FlowState {
         }
     }
 
+    fn drop_reached_dest_only(&mut self, dst: &str) {
+        self.validated_prefixes.clear();
+        let dst_is_local_array = self.is_local_auto_array(dst);
+        let facts = Rc::clone(&self.facts);
+        let names: BTreeSet<String> = self
+            .vars
+            .keys()
+            .chain(self.non_null_ptrs.iter())
+            .chain(
+                [&self.ptr_within, &self.ptr_alias, &self.str_len_of]
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|(key, value)| [key, value]),
+            )
+            .filter(|key| !facts.survives_dest_only(key, dst_is_local_array, dst))
+            .cloned()
+            .collect();
+        for name in names {
+            if name.contains('.') || is_memory_path(&name) {
+                self.vars.remove(&name);
+            } else {
+                self.forget_name(&name);
+            }
+        }
+    }
+
     /// Drop what `effects` may change through anything but the names in it.
     fn apply_unnamed(&mut self, effects: &Effects, contracts: &ArrayBoundsContractTable) {
         if effects.asm || effects.entry {
@@ -681,12 +744,14 @@ impl FlowState {
         let mem_write_non_array = effects
             .mem_write_targets
             .iter()
-            .any(|dst| !self.is_array(dst));
-        if effects.calls() || mem_write_non_array {
+            .any(|dst| !self.is_local_auto_array(dst));
+        if effects.calls() {
             self.drop_reached(Event::Call);
         }
         for dst in &effects.mem_write_targets {
+            self.drop_reached_dest_only(dst);
             self.invalidate_paths_using(dst);
+            self.nul_terminated.remove(dst);
         }
         // `x[i] = v` stores through `x` unless `x` is itself an array.
         let element_through_pointer = effects.elements.iter().any(|name| !self.is_array(name));
@@ -758,6 +823,16 @@ impl FlowState {
     fn is_array(&self, name: &str) -> bool {
         self.arrays.contains_key(name)
             || self.facts.arrays.contains(name) && !self.facts.not_arrays.contains(name)
+    }
+
+    /// `name` is a declared automatic local array (not a parameter, pointer,
+    /// static, or global), so a destination-only write to it is confined to
+    /// that automatic object.
+    fn is_local_auto_array(&self, name: &str) -> bool {
+        self.is_array(name)
+            && self.facts.automatic.contains(name)
+            && !self.facts.static_names.contains(name)
+            && !self.facts.not_arrays.contains(name)
     }
 
     fn drop_through_pointers(&mut self) {

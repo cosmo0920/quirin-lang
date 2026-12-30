@@ -747,6 +747,816 @@
     },
     {
       "call_style": "args",
+      "expected_count": 64,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "automatic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "isVolatile"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "addressTaken"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "throughPointer"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "dstIsLocalArray"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "sameObject"
+        }
+      ],
+      "lean_fn": "rangeSurvivesDestOnlyCall",
+      "lean_output_type": "Bool",
+      "name": "range_survives_dest_only_call",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_addressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_through_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_through_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_direct_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_volatile_unaddressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "auto_plain_addressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_addressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_unaddressed_through_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_unaddressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_unaddressed_through_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_unaddressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_unaddressed_direct_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "auto_plain_unaddressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "auto_plain_unaddressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "auto_plain_unaddressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": true,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_through_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_through_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_direct_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_addressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_through_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_through_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_direct_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_volatile_unaddressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": true,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_through_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_through_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_direct_localarr_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_addressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": true,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_through_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_through_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_through_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_through_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_direct_localarr_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_direct_localarr_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": true,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_direct_otherdst_same",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": true,
+            "throughPointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "nonauto_plain_unaddressed_direct_otherdst_disjoint",
+          "input": {
+            "addressTaken": false,
+            "automatic": false,
+            "dstIsLocalArray": false,
+            "isVolatile": false,
+            "sameObject": false,
+            "throughPointer": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
       "expected_count": 28,
       "fields": [
         {
@@ -771,7 +1581,7 @@
         }
       ],
       "lean_fn": "converted",
-      "lean_output_type": "Int × Int",
+      "lean_output_type": "Int \u00d7 Int",
       "name": "converted",
       "output_kind": "pair_int",
       "vectors": [

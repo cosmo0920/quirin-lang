@@ -64,6 +64,8 @@ import QCore.Vectors.ArrayRefinementVectors
 
 #print axioms QCore.Vectors.ArrayRefinementVectors.range_survives_vectors_count
 #print axioms QCore.Vectors.ArrayRefinementVectors.range_survives_vectors_hold
+#print axioms QCore.Vectors.ArrayRefinementVectors.range_survives_dest_only_call_vectors_count
+#print axioms QCore.Vectors.ArrayRefinementVectors.range_survives_dest_only_call_vectors_hold
 #print axioms QCore.Vectors.ArrayRefinementVectors.converted_vectors_count
 #print axioms QCore.Vectors.ArrayRefinementVectors.converted_vectors_hold
 #print axioms QCore.ArrayRefinement.c_bool_index_in_bounds
@@ -71,3 +73,7 @@ import QCore.Vectors.ArrayRefinementVectors
 #print axioms QCore.ArrayRefinement.store_ends_a_validated_prefix
 #print axioms QCore.ArrayRefinement.stepped_over_element_is_not_validated
 #print axioms QCore.ArrayRefinement.negated_operand_sum_is_out_of_bounds
+#print axioms QCore.ArrayRefinement.range_survives_dest_only_call_sound
+#print axioms QCore.ArrayRefinement.range_survives_dest_only_call_iff_unchangeable
+#print axioms QCore.ArrayRefinement.dest_only_call_disjoint_local_array_preserves_address_taken
+#print axioms QCore.ArrayRefinement.dest_only_call_overlap_or_unknown_dst_invalidates
