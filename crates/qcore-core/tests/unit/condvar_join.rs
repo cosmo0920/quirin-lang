@@ -585,3 +585,70 @@ fn reinitialisation_verdict_refuses_an_earlier_init_and_never_weakens() {
         unresolved
     );
 }
+
+#[test]
+fn unkeyed_wait_withholds_pairing_without_weakening_refusals() {
+    let signal = SignalSite {
+        condvar: "tail_pause_test.cond".to_owned(),
+        broadcast: false,
+        held: keys(&["tail_pause_test.mutex"]),
+        held_unknown: false,
+    };
+    // Keyed condvar with unkeyed mutex withholds only that condvar.
+    let mut unkeyed_mu = pairing();
+    unkeyed_mu.record("other.cond", "other.mutex");
+    unkeyed_mu.record_unkeyed_mutex("tail_pause_test.cond", "the wait at a.c:10");
+    assert_eq!(unkeyed_mu.mutex("tail_pause_test.cond"), None);
+    assert_eq!(
+        unkeyed_mu.mutex("other.cond").map(String::as_str),
+        Some("other.mutex")
+    );
+    assert!(matches!(
+        wait_verdict(&wait(false, LoopBody::WaitOnly), &unkeyed_mu),
+        SyncVerdict::Unresolved { .. }
+    ));
+    assert!(matches!(
+        signal_verdict(&signal, &unkeyed_mu),
+        SyncVerdict::Unresolved { .. }
+    ));
+
+    // Unkeyed condvar withholds every condvar.
+    let mut unkeyed_cv = pairing();
+    unkeyed_cv.record("other.cond", "other.mutex");
+    unkeyed_cv.record_unkeyed_condvar("the wait at b.c:20");
+    assert_eq!(unkeyed_cv.mutex("tail_pause_test.cond"), None);
+    assert_eq!(unkeyed_cv.mutex("other.cond"), None);
+    assert!(matches!(
+        wait_verdict(&wait(false, LoopBody::WaitOnly), &unkeyed_cv),
+        SyncVerdict::Unresolved { .. }
+    ));
+    assert!(matches!(
+        signal_verdict(&signal, &unkeyed_cv),
+        SyncVerdict::Unresolved { .. }
+    ));
+
+    // Kept refusals stay Refused even when an unkeyed wait is present.
+    let mut outside = wait(false, LoopBody::WaitOnly);
+    outside.predicate_loop = None;
+    assert_eq!(
+        wait_verdict(&outside, &unkeyed_cv),
+        SyncVerdict::Refused(KeptRefusal::WaitOutsidePredicateLoop)
+    );
+    let broadcast = SignalSite {
+        broadcast: true,
+        ..signal.clone()
+    };
+    assert_eq!(
+        signal_verdict(&broadcast, &unkeyed_cv),
+        SyncVerdict::Refused(KeptRefusal::Broadcast)
+    );
+    unkeyed_cv.record("tail_pause_test.cond", "second.mutex");
+    assert_eq!(
+        wait_verdict(&wait(false, LoopBody::WaitOnly), &unkeyed_cv),
+        SyncVerdict::Refused(KeptRefusal::CondvarWithTwoMutexes)
+    );
+    assert_eq!(
+        signal_verdict(&signal, &unkeyed_cv),
+        SyncVerdict::Refused(KeptRefusal::CondvarWithTwoMutexes)
+    );
+}

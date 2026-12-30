@@ -49,6 +49,8 @@ mod repeated;
 mod retention;
 #[path = "condvar_path_budgets/threads.rs"]
 mod threads;
+#[path = "condvar_path_budgets/unkeyed.rs"]
+mod unkeyed;
 
 /// Steps the joined root's run needs and the unjoined one's does not fit in.
 const FEW_STEPS: usize = 24;

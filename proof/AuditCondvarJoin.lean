@@ -258,6 +258,14 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.two_inits_in_a_row_are_refused
 #print axioms QCore.CondvarJoin.reading_a_loop_once_admits_the_second_init
 #print axioms QCore.CondvarJoin.a_destroy_of_another_name_cleans_nothing
+#print axioms QCore.CondvarJoin.an_unkeyed_wait_withholds_pairing
+#print axioms QCore.CondvarJoin.a_paired_condvar_has_one_mutex_across_all_waits
+#print axioms QCore.CondvarJoin.dropping_unkeyed_waits_admits_a_second_mutex
+#print axioms QCore.CondvarJoin.a_resolved_signal_wrapper_preserves_every_call_key
+#print axioms QCore.CondvarJoin.an_unresolved_signal_wrapper_withholds_every_condvar
+#print axioms QCore.CondvarJoin.a_resolved_signal_wrapper_does_not_signal_other_condvars
+#print axioms QCore.CondvarJoin.an_incomplete_or_empty_wait_wrapper_withholds_pairing
+#print axioms QCore.CondvarJoin.a_resolved_wait_wrapper_separates_conflict_and_unrelated
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_hold

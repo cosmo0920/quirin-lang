@@ -506,24 +506,45 @@ pub fn census_budgeted(
         .collect();
 
     // Pairing, predicates and waiter functions.
+    // Card CONDVAR-UNKEYED-OBJECTS: an unkeyed wait cannot be silently dropped
+    // from pairing; it is counted under its wrapper callers' keys when
+    // resolved, and otherwise withholds pairing fail-closed.
     let mut pairing = Pairing::default();
     let mut predicates: BTreeMap<String, (BTreeSet<String>, BTreeSet<Fact>)> = BTreeMap::new();
     let mut waiters: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for site in &reading.sites {
-        if let ReadSite::Wait(wait) = &site.site
-            && let (Some(condvar), Some(mutex)) = (&wait.condvar, &wait.mutex)
-        {
-            pairing.record(condvar, mutex);
-            waiters
-                .entry(condvar.clone())
-                .or_default()
-                .insert(site.function.clone());
-            if let Some(predicate_loop) = &wait.predicate_loop {
-                let entry = predicates.entry(condvar.clone()).or_default();
-                entry.0.extend(predicate_loop.predicate.iter().cloned());
-                if let Some(fact) = &predicate_loop.exit_fact {
-                    entry.1.insert(fact.clone());
+        if let ReadSite::Wait(wait) = &site.site {
+            let witness = format!("the wait at {}:{}", site.file, site.line);
+            match (&wait.condvar, &wait.mutex) {
+                (Some(condvar), Some(mutex)) => {
+                    pairing.record(condvar, mutex);
+                    waiters
+                        .entry(condvar.clone())
+                        .or_default()
+                        .insert(site.function.clone());
+                    if let Some(predicate_loop) = &wait.predicate_loop {
+                        let entry = predicates.entry(condvar.clone()).or_default();
+                        entry.0.extend(predicate_loop.predicate.iter().cloned());
+                        if let Some(fact) = &predicate_loop.exit_fact {
+                            entry.1.insert(fact.clone());
+                        }
+                    }
                 }
+                _ => match &wait.caller_pairs {
+                    Some(pairs) => {
+                        for (condvar, mutex) in pairs {
+                            match (condvar, mutex) {
+                                (Some(c), Some(m)) => pairing.record(c, m),
+                                (Some(c), None) => pairing.record_unkeyed_mutex(c, &witness),
+                                (None, _) => pairing.record_unkeyed_condvar(&witness),
+                            }
+                        }
+                    }
+                    None => match &wait.condvar {
+                        Some(c) => pairing.record_unkeyed_mutex(c, &witness),
+                        None => pairing.record_unkeyed_condvar(&witness),
+                    },
+                },
             }
         }
     }
@@ -1000,14 +1021,27 @@ fn last_use(site: &SyncSite, condvar: &str, reading: &SyncReading, derived: &[De
         .iter()
         .filter(|other| other.function != site.function)
         .filter_map(|other| {
-            let (what, object) = match &other.site {
-                ReadSite::Wait(wait) => ("wait", &wait.condvar),
-                ReadSite::Lifecycle(phase) if !phase.fresh => {
-                    (if phase.init { "init" } else { "destroy" }, &phase.condvar)
+            let (what, may_be_condvar) = match &other.site {
+                ReadSite::Wait(wait) => {
+                    let matches = match (&wait.condvar, &wait.caller_pairs) {
+                        (Some(object), _) => object == condvar,
+                        (None, Some(pairs)) => pairs
+                            .iter()
+                            .any(|(c, _)| c.as_deref().is_none_or(|object| object == condvar)),
+                        (None, None) => true,
+                    };
+                    ("wait", matches)
                 }
+                ReadSite::Lifecycle(phase) if !phase.fresh => (
+                    if phase.init { "init" } else { "destroy" },
+                    phase
+                        .condvar
+                        .as_deref()
+                        .is_none_or(|object| object == condvar),
+                ),
                 _ => return None,
             };
-            if object.as_deref().is_some_and(|object| object != condvar) {
+            if !may_be_condvar {
                 return None;
             }
             let why = match threads(&other.function) {

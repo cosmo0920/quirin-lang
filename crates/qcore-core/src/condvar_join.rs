@@ -230,9 +230,18 @@ pub enum Held {
 
 /// Which condvar is used with which mutexes, over the whole program: every
 /// wait names its pair, and a signal names what it holds.
+///
+/// Card CONDVAR-UNKEYED-OBJECTS: a wait whose condvar or mutex has no key
+/// cannot be left out of pairing, because it may pair a condvar with a second
+/// mutex. A keyed condvar with an unkeyed mutex withholds pairing for that
+/// condvar; an unkeyed condvar withholds pairing for every condvar.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pairing {
     pub mutexes: BTreeMap<Key, BTreeSet<Key>>,
+    /// Keyed condvars waited on with an unkeyed mutex (witness per condvar).
+    pub unkeyed_mutex: BTreeMap<Key, String>,
+    /// A wait whose condvar has no key (may be any condvar in the program).
+    pub unkeyed_condvar: Option<String>,
 }
 
 impl Pairing {
@@ -244,9 +253,36 @@ impl Pairing {
             .insert(mutex.to_owned());
     }
 
-    /// The single mutex paired with a condvar, if exactly one is.
+    /// Record a wait on a keyed condvar whose mutex has no key.
+    pub fn record_unkeyed_mutex(&mut self, condvar: &str, witness: &str) {
+        self.unkeyed_mutex
+            .entry(condvar.to_owned())
+            .or_insert_with(|| witness.to_owned());
+    }
+
+    /// Record a wait whose condvar has no key (may be any condvar).
+    pub fn record_unkeyed_condvar(&mut self, witness: &str) {
+        if self.unkeyed_condvar.is_none() {
+            self.unkeyed_condvar = Some(witness.to_owned());
+        }
+    }
+
+    /// Why this condvar's pairing is withheld by an unkeyed wait, if any.
+    #[must_use]
+    pub fn unresolved(&self, condvar: &str) -> Option<&str> {
+        self.unkeyed_mutex
+            .get(condvar)
+            .map(String::as_str)
+            .or(self.unkeyed_condvar.as_deref())
+    }
+
+    /// The single mutex paired with a condvar, if exactly one is and no
+    /// unkeyed wait may pair it with another.
     #[must_use]
     pub fn mutex(&self, condvar: &str) -> Option<&Key> {
+        if self.unresolved(condvar).is_some() {
+            return None;
+        }
         let set = self.mutexes.get(condvar)?;
         (set.len() == 1).then(|| set.iter().next()).flatten()
     }
@@ -315,6 +351,11 @@ pub fn wait_verdict(site: &WaitSite, pairing: &Pairing) -> SyncVerdict {
     if !predicate_loop.under_mutex {
         return SyncVerdict::not_discharged("the predicate is not read under the wait's mutex");
     }
+    if let Some(why) = pairing.unresolved(&site.condvar) {
+        return SyncVerdict::unresolved(format!(
+            "the condvar's mutex pairing is not derived: {why}"
+        ));
+    }
     match predicate_loop.body {
         LoopBody::WaitOnly => SyncVerdict::Discharged,
         LoopBody::WaitThenBreakOnNonzero if site.timed => SyncVerdict::Discharged,
@@ -343,6 +384,11 @@ pub fn signal_verdict(site: &SignalSite, pairing: &Pairing) -> SyncVerdict {
     }
     if pairing.conflict(&site.condvar) {
         return SyncVerdict::Refused(KeptRefusal::CondvarWithTwoMutexes);
+    }
+    if let Some(why) = pairing.unresolved(&site.condvar) {
+        return SyncVerdict::unresolved(format!(
+            "the condvar's mutex pairing is not derived: {why}"
+        ));
     }
     let Some(mutex) = pairing.mutex(&site.condvar) else {
         return SyncVerdict::unresolved("no wait pairs the condvar with a mutex");

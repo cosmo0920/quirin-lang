@@ -97,6 +97,7 @@ mod last_use;
 mod lifecycle;
 mod reinitialised;
 mod stop_paths;
+mod unkeyed;
 mod unseen;
 mod values;
 
@@ -283,6 +284,10 @@ pub struct ReadWait {
     pub timed: bool,
     pub held: ReadHeld,
     pub predicate_loop: Option<ReadPredicateLoop>,
+    /// Card CONDVAR-UNKEYED-OBJECTS: for a wait whose condvar or mutex has no
+    /// field key, the `(condvar, mutex)` pairs resolved from its wrapper's
+    /// callers (`None` when not resolved — fail-closed).
+    pub caller_pairs: Option<Vec<(Option<String>, Option<String>)>>,
 }
 
 /// One event of a signalling critical section, in program order.
@@ -302,6 +307,10 @@ pub struct ReadSignal {
     /// The enclosing critical section of each held mutex (lock to unlock in
     /// the same block), when it is one.
     pub sections: BTreeMap<String, Vec<ReadSectionEvent>>,
+    /// Card CONDVAR-UNKEYED-OBJECTS: for a signal whose condvar has no field
+    /// key, the field keys resolved from its wrapper's callers (`Some(keys)`
+    /// when every caller supplies a field key, `None` otherwise — fail-closed).
+    pub caller_condvars: Option<BTreeSet<String>>,
 }
 
 /// One `init` or `destroy` of a condvar.
@@ -1351,6 +1360,7 @@ impl C4<'_> {
                         timed: name == t.roles.timed_wait,
                         held,
                         predicate_loop: None,
+                        caller_pairs: None,
                     }),
                 );
                 // The wait released the mutex: the predicate must be rechecked.
@@ -1368,6 +1378,7 @@ impl C4<'_> {
                         held: state.must.clone(),
                         held_unknown: state.unknown_lock || state.may != state.must,
                         sections: BTreeMap::new(),
+                        caller_condvars: None,
                     }),
                 );
             } else if name == t.roles.cond_init || name == t.roles.cond_destroy {
@@ -4030,6 +4041,17 @@ pub fn read_program_budgeted(
             }
         }
     }
+    // Card CONDVAR-UNKEYED-OBJECTS: resolve wrapper caller arguments for
+    // unkeyed signals and waits before deriving single-signal facts.
+    unkeyed::resolve(
+        &scans,
+        &definitions,
+        &by_census,
+        &unseen,
+        &census,
+        &trees,
+        &mut sites,
+    );
     let last_use = last_use::LastUse::new(
         &scans,
         &definitions,
@@ -4128,14 +4150,21 @@ fn at_most_once(
     last_use: &last_use::LastUse<'_>,
 ) -> Vec<SignalOnce> {
     let mut by_condvar: BTreeMap<String, Vec<&SyncSite>> = BTreeMap::new();
-    // Card CONDVAR-RETAINER-PATHS: a signal whose condvar has no key may be
-    // of any of them, so it cannot be left out of the count.
+    // Card CONDVAR-RETAINER-PATHS / CONDVAR-UNKEYED-OBJECTS: a signal whose
+    // condvar has no key is counted under its wrapper callers' keys when every
+    // caller supplies one; otherwise it may be any condvar and withholds every
+    // single-signal derivation.
     let mut unkeyed: Option<&SyncSite> = None;
     for site in sites {
         if let ReadSite::Signal(signal) = &site.site {
-            match &signal.condvar {
-                Some(condvar) => by_condvar.entry(condvar.clone()).or_default().push(site),
-                None => unkeyed = unkeyed.or(Some(site)),
+            match (&signal.condvar, &signal.caller_condvars) {
+                (Some(condvar), _) => by_condvar.entry(condvar.clone()).or_default().push(site),
+                (None, Some(keys)) => {
+                    for condvar in keys {
+                        by_condvar.entry(condvar.clone()).or_default().push(site);
+                    }
+                }
+                (None, None) => unkeyed = unkeyed.or(Some(site)),
             }
         }
     }

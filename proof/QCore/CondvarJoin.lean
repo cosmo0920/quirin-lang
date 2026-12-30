@@ -4089,4 +4089,298 @@ theorem a_destroy_of_another_name_cleans_nothing :
 
 end Reinitialisation
 
+/-! ## Unkeyed objects and wrapper caller keying (card CONDVAR-UNKEYED-OBJECTS)
+
+A wait whose condvar or mutex has no field key cannot be silently dropped from
+`Pairing`: an unkeyed condvar may name any condvar with a second mutex, and a
+keyed condvar with an unkeyed mutex may pair that condvar with a second mutex.
+A signal or wait through a wrapper's parameter is counted under the keys every
+caller passes when the caller set is complete (nonempty, no non-call reference
+or address-taken use); anything else fails closed. -/
+
+section UnkeyedObjects
+
+abbrev CondKey := Nat
+abbrev MutexKey := Nat
+
+/-- One wait observation: either a keyed `(condvar, mutex)` pair, a keyed
+condvar with an unkeyed mutex, or an unkeyed condvar. -/
+inductive WaitObs where
+  | keyed (c : CondKey) (m : MutexKey)
+  | unkeyedMutex (c : CondKey)
+  | unkeyedCondvar
+  deriving DecidableEq, Repr
+
+/-- Whether a wait observation allows a concrete `(c, m)` execution. -/
+def WaitObs.allows (obs : WaitObs) (c : CondKey) (m : MutexKey) : Prop :=
+  match obs with
+  | .keyed c' m' => c = c' ∧ m = m'
+  | .unkeyedMutex c' => c = c'
+  | .unkeyedCondvar => True
+
+/-- Fail-closed pairing state over a list of wait observations. -/
+structure PairingState where
+  pairs : List (CondKey × MutexKey)
+  unkeyedMutexFor : List CondKey
+  unkeyedCondvar : Bool
+  deriving DecidableEq, Repr
+
+def PairingState.empty : PairingState :=
+  { pairs := [], unkeyedMutexFor := [], unkeyedCondvar := false }
+
+def PairingState.record (st : PairingState) : WaitObs → PairingState
+  | .keyed c m => { st with pairs := (c, m) :: st.pairs }
+  | .unkeyedMutex c => { st with unkeyedMutexFor := c :: st.unkeyedMutexFor }
+  | .unkeyedCondvar => { st with unkeyedCondvar := true }
+
+def buildPairing (ws : List WaitObs) : PairingState :=
+  ws.foldl PairingState.record PairingState.empty
+
+/-- Whether `c`'s pairing is withheld by an unkeyed wait. -/
+def PairingState.isUnresolved (st : PairingState) (c : CondKey) : Bool :=
+  st.unkeyedCondvar || st.unkeyedMutexFor.any (· == c)
+
+/-- `c` is admitted as paired with `m` only when pairing is not withheld, at
+least one wait pairs `(c, m)`, and no recorded wait pairs `c` with `m' ≠ m`. -/
+def PairingState.admitsPair (st : PairingState) (c : CondKey) (m : MutexKey) : Bool :=
+  !st.isUnresolved c &&
+    st.pairs.any (fun p => p.1 == c && p.2 == m) &&
+    st.pairs.all (fun p => p.1 != c || p.2 == m)
+
+private theorem foldl_record_unkeyedCondvar_mono :
+    ∀ (ws : List WaitObs) (st : PairingState),
+      st.unkeyedCondvar = true → (ws.foldl PairingState.record st).unkeyedCondvar = true
+  | [], _, h => h
+  | w :: rest, st, h => by
+    simp only [List.foldl_cons]
+    apply foldl_record_unkeyedCondvar_mono rest
+    cases w <;> simp [PairingState.record, h]
+
+private theorem foldl_record_unkeyedMutex_mono :
+    ∀ (ws : List WaitObs) (st : PairingState) (c : CondKey),
+      c ∈ st.unkeyedMutexFor → c ∈ (ws.foldl PairingState.record st).unkeyedMutexFor
+  | [], _, _, h => h
+  | w :: rest, st, c, h => by
+    simp only [List.foldl_cons]
+    apply foldl_record_unkeyedMutex_mono rest
+    cases w <;> simp [PairingState.record, h]
+
+private theorem foldl_record_pairs_mono :
+    ∀ (ws : List WaitObs) (st : PairingState) (p : CondKey × MutexKey),
+      p ∈ st.pairs → p ∈ (ws.foldl PairingState.record st).pairs
+  | [], _, _, h => h
+  | w :: rest, st, p, h => by
+    simp only [List.foldl_cons]
+    apply foldl_record_pairs_mono rest
+    cases w <;> simp [PairingState.record, h]
+
+private theorem foldl_record_mem_unkeyedCondvar :
+    ∀ (ws : List WaitObs) (st : PairingState),
+      .unkeyedCondvar ∈ ws → (ws.foldl PairingState.record st).unkeyedCondvar = true
+  | [], _, h => by simp at h
+  | w :: rest, st, h => by
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.mp h with rfl | hmem
+    · exact foldl_record_unkeyedCondvar_mono rest _ (by simp [PairingState.record])
+    · exact foldl_record_mem_unkeyedCondvar rest _ hmem
+
+private theorem foldl_record_mem_unkeyedMutex :
+    ∀ (ws : List WaitObs) (st : PairingState) (c : CondKey),
+      .unkeyedMutex c ∈ ws → c ∈ (ws.foldl PairingState.record st).unkeyedMutexFor
+  | [], _, _, h => by simp at h
+  | w :: rest, st, c, h => by
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.mp h with rfl | hmem
+    · exact foldl_record_unkeyedMutex_mono rest _ c (by simp [PairingState.record])
+    · exact foldl_record_mem_unkeyedMutex rest _ c hmem
+
+private theorem foldl_record_mem_keyed :
+    ∀ (ws : List WaitObs) (st : PairingState) (c : CondKey) (m : MutexKey),
+      .keyed c m ∈ ws → (c, m) ∈ (ws.foldl PairingState.record st).pairs
+  | [], _, _, _, h => by simp at h
+  | w :: rest, st, c, m, h => by
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.mp h with rfl | hmem
+    · exact foldl_record_pairs_mono rest _ (c, m) (by simp [PairingState.record])
+    · exact foldl_record_mem_keyed rest _ c m hmem
+
+/-- An unkeyed wait withholds pairing: an unkeyed condvar withholds every
+condvar, and an unkeyed mutex on `c` withholds `c`. -/
+theorem an_unkeyed_wait_withholds_pairing (ws : List WaitObs) (c : CondKey) (m : MutexKey)
+    (h : .unkeyedCondvar ∈ ws ∨ .unkeyedMutex c ∈ ws) :
+    (buildPairing ws).admitsPair c m = false := by
+  unfold buildPairing PairingState.admitsPair PairingState.isUnresolved
+  rcases h with huc | hum
+  · have hflag := foldl_record_mem_unkeyedCondvar ws PairingState.empty huc
+    simp [hflag]
+  · have hmem := foldl_record_mem_unkeyedMutex ws PairingState.empty c hum
+    have hany : (ws.foldl PairingState.record PairingState.empty).unkeyedMutexFor.any (· == c) = true :=
+      List.any_eq_true.mpr ⟨c, hmem, by simp⟩
+    simp [hany]
+
+/-- Soundness of fail-closed pairing: if `buildPairing ws` admits `(c, m)`,
+then every concrete execution allowed by any wait in `ws` on `c` uses `m`
+(no unkeyed or keyed wait can introduce a second mutex `m' ≠ m`). -/
+theorem a_paired_condvar_has_one_mutex_across_all_waits
+    (ws : List WaitObs) (c : CondKey) (m m' : MutexKey)
+    (hadmit : (buildPairing ws).admitsPair c m = true)
+    (obs : WaitObs) (hobs : obs ∈ ws) (hallows : obs.allows c m') :
+    m' = m := by
+  cases obs with
+  | keyed c' m'' =>
+    obtain ⟨rfl, rfl⟩ := hallows
+    have hmem := foldl_record_mem_keyed ws PairingState.empty c m' hobs
+    unfold buildPairing PairingState.admitsPair at hadmit
+    simp only [Bool.and_eq_true, List.all_eq_true] at hadmit
+    have hall := hadmit.2 (c, m') hmem
+    simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_true_eq_false, beq_iff_eq, false_or] at hall
+    exact hall
+  | unkeyedMutex c' =>
+    have hEq : c = c' := hallows
+    subst hEq
+    have hfalse := an_unkeyed_wait_withholds_pairing ws c m (.inr hobs)
+    simp [hfalse] at hadmit
+  | unkeyedCondvar =>
+    have hfalse := an_unkeyed_wait_withholds_pairing ws c m (.inl hobs)
+    simp [hfalse] at hadmit
+
+/-- The former pairing dropped unkeyed waits altogether. -/
+def legacyAdmitsPair (ws : List WaitObs) (c : CondKey) (m : MutexKey) : Bool :=
+  let pairs := ws.filterMap fun
+    | .keyed c' m' => some (c', m')
+    | .unkeyedMutex _ | .unkeyedCondvar => none
+  pairs.any (fun p => p.1 == c && p.2 == m) &&
+    pairs.all (fun p => p.1 != c || p.2 == m)
+
+/-- Counterexample: dropping unkeyed waits admits `(0, 1)` even when an
+unkeyed wait allows a second mutex `(0, 2)`; fail-closed pairing withholds it. -/
+theorem dropping_unkeyed_waits_admits_a_second_mutex :
+    legacyAdmitsPair [.keyed 0 1, .unkeyedMutex 0] 0 1 = true ∧
+      (buildPairing [.keyed 0 1, .unkeyedMutex 0]).admitsPair 0 1 = false ∧
+      WaitObs.allows (.unkeyedMutex 0) 0 2 ∧
+      legacyAdmitsPair [.keyed 0 1, .unkeyedCondvar] 0 1 = true ∧
+      (buildPairing [.keyed 0 1, .unkeyedCondvar]).admitsPair 0 1 = false ∧
+      WaitObs.allows .unkeyedCondvar 0 2 := by
+  exact ⟨by decide, by decide, rfl, by decide, by decide, trivial⟩
+
+/-- Resolve a signal wrapper's callers: succeeds only when the caller set is
+complete (no address-taken / unread / macro / ambiguous callers), nonempty,
+and every caller supplies a field key. -/
+def resolveSignalWrapper (complete : Bool) (callers : List (Option CondKey)) :
+    Option (List CondKey) :=
+  if !complete || callers.isEmpty then none
+  else callers.mapM id
+
+/-- Whether a signal wrapper may signal `c`: if resolved to `ks`, only keys
+in `ks`; if unresolved (`none`), fail-closed (may signal any condvar). -/
+def wrapperMaySignal (resolved : Option (List CondKey)) (c : CondKey) : Bool :=
+  match resolved with
+  | some ks => ks.any (· == c)
+  | none => true
+
+private theorem mapM_id_some_mem :
+    ∀ (xs : List (Option CondKey)) (ks : List CondKey),
+      xs.mapM id = some ks → ∀ a ∈ xs, ∃ k ∈ ks, a = some k
+  | [], ks, h, a, ha => by simp at ha
+  | x :: rest, ks, h, a, ha => by
+    cases x with
+    | none => simp [List.mapM_cons] at h
+    | some k =>
+      simp only [List.mapM_cons, id_eq, Option.pure_def, Option.bind_eq_bind,
+        Option.bind_some] at h
+      cases hrest : rest.mapM id with
+      | none => simp [hrest] at h
+      | some ks' =>
+        simp only [hrest, Option.bind_some, Option.some.injEq] at h
+        subst h
+        rcases List.mem_cons.mp ha with rfl | hmem
+        · exact ⟨k, by simp, rfl⟩
+        · obtain ⟨k', hk', heq⟩ := mapM_id_some_mem rest ks' hrest a hmem
+          exact ⟨k', by simp [hk'], heq⟩
+
+private theorem mapM_id_none_of_mem_none :
+    ∀ (xs : List (Option CondKey)), none ∈ xs → xs.mapM id = none
+  | [], h => by simp at h
+  | x :: rest, h => by
+    rcases List.mem_cons.mp h with rfl | hmem
+    · simp [List.mapM_cons]
+    · cases x with
+      | none => simp [List.mapM_cons]
+      | some k =>
+        simp [List.mapM_cons, mapM_id_none_of_mem_none rest hmem]
+
+/-- Every concrete call to a resolved signal wrapper is accounted for in its
+resolved key list, and the caller set was complete and nonempty. -/
+theorem a_resolved_signal_wrapper_preserves_every_call_key
+    (complete : Bool) (callers : List (Option CondKey)) (ks : List CondKey)
+    (h : resolveSignalWrapper complete callers = some ks) :
+    complete = true ∧ callers ≠ [] ∧ ∀ a ∈ callers, ∃ k ∈ ks, a = some k := by
+  unfold resolveSignalWrapper at h
+  cases complete with
+  | false => simp at h
+  | true =>
+    cases callers with
+    | nil => simp at h
+    | cons x rest =>
+      simp only [Bool.not_true, List.isEmpty_cons, Bool.or_self, Bool.false_eq_true, ↓reduceIte] at h
+      exact ⟨rfl, List.cons_ne_nil x rest, mapM_id_some_mem (x :: rest) ks h⟩
+
+/-- If the caller set is incomplete, empty, or contains an unkeyed caller,
+signal wrapper resolution fails closed and withholds every condvar. -/
+theorem an_unresolved_signal_wrapper_withholds_every_condvar
+    (complete : Bool) (callers : List (Option CondKey))
+    (h : complete = false ∨ callers = [] ∨ none ∈ callers) :
+    resolveSignalWrapper complete callers = none ∧
+      ∀ c, wrapperMaySignal (resolveSignalWrapper complete callers) c = true := by
+  have hnone : resolveSignalWrapper complete callers = none := by
+    unfold resolveSignalWrapper
+    rcases h with rfl | rfl | hmem
+    · simp
+    · simp
+    · split
+      · rfl
+      · exact mapM_id_none_of_mem_none callers hmem
+  exact ⟨hnone, fun c => by simp [hnone, wrapperMaySignal]⟩
+
+/-- Precision: a signal wrapper whose callers only signal condvar `1` does not
+signal condvar `0`, while still counting under condvar `1`. -/
+theorem a_resolved_signal_wrapper_does_not_signal_other_condvars :
+    wrapperMaySignal (resolveSignalWrapper true [some 1]) 0 = false ∧
+      wrapperMaySignal (resolveSignalWrapper true [some 1]) 1 = true := by
+  decide
+
+/-- Resolve a wait wrapper's callers into `WaitObs` entries. Incomplete or
+empty caller sets fail closed to `[.unkeyedCondvar]`. -/
+def resolveWaitWrapper (complete : Bool)
+    (callers : List (Option CondKey × Option MutexKey)) : List WaitObs :=
+  if !complete || callers.isEmpty then [.unkeyedCondvar]
+  else callers.map fun
+    | (some c, some m) => .keyed c m
+    | (some c, none) => .unkeyedMutex c
+    | (none, _) => .unkeyedCondvar
+
+/-- An incomplete or empty wait wrapper withholds pairing for every condvar. -/
+theorem an_incomplete_or_empty_wait_wrapper_withholds_pairing
+    (direct : List WaitObs) (complete : Bool)
+    (callers : List (Option CondKey × Option MutexKey))
+    (c : CondKey) (m : MutexKey)
+    (h : complete = false ∨ callers = []) :
+    (buildPairing (direct ++ resolveWaitWrapper complete callers)).admitsPair c m = false := by
+  apply an_unkeyed_wait_withholds_pairing
+  left
+  apply List.mem_append_right
+  unfold resolveWaitWrapper
+  rcases h with rfl | rfl <;> simp
+
+/-- A resolved wait wrapper whose caller pairs condvar `0` with a second mutex
+`2` refuses pairing `(0, 1)`, whereas a wait wrapper on another condvar `1`
+keeps `(0, 1)` paired. -/
+theorem a_resolved_wait_wrapper_separates_conflict_and_unrelated :
+    (buildPairing ([.keyed 0 1] ++ resolveWaitWrapper true [(some 0, some 2)])).admitsPair 0 1 = false ∧
+      (buildPairing ([.keyed 0 1] ++ resolveWaitWrapper true [(some 1, some 2)])).admitsPair 0 1 = true ∧
+      (buildPairing ([.keyed 0 1] ++ resolveWaitWrapper true [(some 1, some 2)])).admitsPair 1 2 = true := by
+  decide
+
+end UnkeyedObjects
+
 end QCore.CondvarJoin
