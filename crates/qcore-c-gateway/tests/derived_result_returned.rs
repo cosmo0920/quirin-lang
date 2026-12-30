@@ -25,6 +25,11 @@
 //! The fixtures use the generic `d_*` surface of `derived_result.rs`
 //! (`fixtures/contracts/derived_result_generic.qcore`): `Safe` here is `Safe`
 //! over synthetic trusted test assumptions and promotes nothing.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -376,7 +381,13 @@ fn a_wrapper_result_used_after_its_base_is_released_is_the_same_candidate() {
     );
     assert_eq!(
         interior,
-        ("Unsafe".to_owned(), vec!["use_after_release".to_owned()])
+        (
+            "Unsafe".to_owned(),
+            vec![
+                "unknown_alias:p/b".to_owned(),
+                "use_after_release".to_owned()
+            ]
+        )
     );
 }
 
@@ -655,6 +666,7 @@ fn an_offset_over_a_tracked_resource_never_reaches_the_derived_rule() {
             "w",
             "Unknown",
             &[
+                "unknown_alias:b/q",
                 "unknown_alias:q",
                 "unsupported:call has an unmodeled formal address or borrowed expression",
             ],

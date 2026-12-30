@@ -373,6 +373,25 @@ impl Ranges {
         }
     }
 
+    /// Card SCALAR-POINTEE-COMBINED (rule 5f): the sites element `index` may
+    /// come from, where it provably holds a live resource or the null pointer
+    /// its acquisition may have returned; `None` otherwise.
+    pub fn live_element_sites(
+        &self,
+        index: &Term,
+        facts: &dyn Scalars,
+    ) -> Option<impl Iterator<Item = &usize>> {
+        let Some(Position::In(k)) = self.position(index, facts) else {
+            return None;
+        };
+        match &self.slots[k] {
+            Slot::Live { sites, .. } => Some(Some(sites)),
+            Slot::Null => Some(None),
+            Slot::Unfilled | Slot::Released { .. } => None,
+        }
+        .map(|sites| sites.into_iter().flatten())
+    }
+
     fn position(&self, index: &Term, facts: &dyn Scalars) -> Option<Position> {
         let last = self.points.last()?;
         if le(last, index, facts) {
@@ -1052,6 +1071,26 @@ mod tests {
         let mut exit = joined;
         assert!(exit.substitute("i", &Term::var("n"), &body));
         assert_eq!(exit.points(), &[Term::Const(0), Term::var("n")]);
+    }
+
+    #[test]
+    fn a_released_or_unfilled_element_holds_nothing_live() {
+        let mut ranges = Ranges::default();
+        let (first, second) = (Term::Const(0), Term::Const(1));
+        let live_at = |ranges: &Ranges, index: &Term| {
+            ranges
+                .live_element_sites(index, &NoFacts)
+                .map(|sites| sites.copied().collect::<Vec<_>>())
+        };
+        assert_eq!(live_at(&ranges, &first), None);
+        ranges.store(&first, live(7), &NoFacts);
+        ranges.store(&second, live(8), &NoFacts);
+        // The sites of one run of live elements are not told apart.
+        assert_eq!(live_at(&ranges, &first), Some(vec![7, 8]));
+        ranges.release(&first, &NoFacts);
+        assert_eq!(live_at(&ranges, &first), None);
+        assert_eq!(live_at(&ranges, &second), Some(vec![7, 8]));
+        assert_eq!(live_at(&ranges, &Term::var("i")), None);
     }
 
     #[test]

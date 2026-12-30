@@ -2260,6 +2260,111 @@
       "rule_refs": [
         "5f"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(int *p, int *q) { q_nullable_free(q); return *p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-int-then-a-read-of-another-int",
+      "origin": "card MAY-ALIAS-SCALAR-POINTEE",
+      "reason": "An object is read through a scalar pointer after a release of another pointer that may denote it (C11 6.5p7).",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ts_s { int n; }; int subject(unsigned char *p, struct ts_s *q, int i) { q_nullable_free(q); return p[i]; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-record-then-a-character-read",
+      "origin": "card MAY-ALIAS-SCALAR-POINTEE",
+      "reason": "An object is read through a scalar pointer after a release of another pointer that may denote it (C11 6.5p7).",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ts_h { int *v; }; int subject(struct ts_h *o, int *m) { o->v = m; q_nullable_free(m); return *o->v; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-int-copied-to-a-member-then-read",
+      "origin": "card MAY-ALIAS-SCALAR-POINTEE",
+      "reason": "An object is read through a scalar pointer after a release of another pointer that may denote it (C11 6.5p7).",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ts_t { char *a; char *b; int n; }; int subject(struct ts_t *o, struct ts_t *p) { q_nullable_free(o->a); return p->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-character-member-of-another-record",
+      "origin": "card SCALAR-POINTEE-COMBINED",
+      "reason": "An object is read through a scalar pointer after a release of another pointer that may denote it (C11 6.5p7).",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ts_t { char *a; char *b; int n; }; int subject(struct ts_t *o) {\n o->a = (char *)o;\n q_nullable_free(o->a);\n return o->n;\n}",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-member-that-is-its-record",
+      "origin": "card SCALAR-POINTEE-COMBINED",
+      "reason": "A member is read, or released, after a release of another that a store of the body made the same pointer: the premise that a record owns what its members point to (P-OWNED-MEMBERS) does not hold here.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ts_t { char *a; char *b; int n; }; int subject(struct ts_t *o) {\n o->a = o->b;\n q_nullable_free(o->a);\n return o->b[0];\n}",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-member-shared-with-another",
+      "origin": "card SCALAR-POINTEE-COMBINED",
+      "reason": "A member is read, or released, after a release of another that a store of the body made the same pointer: the premise that a record owns what its members point to (P-OWNED-MEMBERS) does not hold here.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct ts_t { char *a; char *b; int n; }; static void share(struct ts_t *o) { o->a = o->b; }\nint subject(struct ts_t *o) {\n share(o);\n q_nullable_free(o->a);\n return o->b[0];\n}",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "released-member-shared-by-a-callee",
+      "origin": "card SCALAR-POINTEE-COMBINED",
+      "reason": "A member is read, or released, after a release of another that a store of the body made the same pointer: the premise that a record owns what its members point to (P-OWNED-MEMBERS) does not hold here.",
+      "rule_refs": [
+        "5f"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

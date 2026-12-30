@@ -228,7 +228,10 @@ fn a_member_one_function_releases_and_another_still_uses_stays_refused() {
             opts_record("cfl_sds_t")
         ),
     );
-    assert_eq!(found, [named("opts", "ns"), named("opts", "ns")]);
+    // Card SCALAR-POINTEE-COMBINED: the second release reads the character
+    // pointer the first released, and no premise tells one member from itself.
+    let again = "UnknownAlias { variable: \"opts->ns/opts->ns\" }".to_owned();
+    assert_eq!(found, [named("opts", "ns"), again, named("opts", "ns")]);
 }
 
 /// A recursive pair publishes no member effect (rule 38j: singleton components

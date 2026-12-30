@@ -191,7 +191,14 @@ fn a_member_release_through_a_kept_formal_is_named_and_stays_unknown() {
     assert_leaves(
         "twice",
         "void twice(struct o *opts) {\n  free(opts->a);\n  free(opts->a);\n}",
-        &[named("opts", "a"), named("opts", "a")],
+        // Card SCALAR-POINTEE-COMBINED: the second release reads the character
+        // pointer the first released, and no premise tells one member from
+        // itself.
+        &[
+            named("opts", "a"),
+            "UnknownAlias { variable: \"opts->a/opts->a\" }".to_owned(),
+            named("opts", "a"),
+        ],
     );
     // A non-null release.
     assert_leaves(
@@ -454,10 +461,21 @@ fn a_released_member_is_never_used_or_released_again_by_a_caller() {
         "clear1",
     );
     // The same object at two positions of one call.
-    assert_refused(
-        "aliased",
-        "void pair(struct o *p, struct o *q) {\n  free(p->a);\n  free(q->a);\n}\nvoid aliased(struct o *x) {\n  pair(x, x);\n  free(x);\n}",
-        "pair",
+    // Card SCALAR-POINTEE-COMBINED: `p` and `q` are two formals, so `q->a` may be
+    // `p->a` and `pair` itself is refused. It has no summary for the call to
+    // refuse, and the call is one of an uncontracted function.
+    let aliased = "void pair(struct o *p, struct o *q) {\n  free(p->a);\n  free(q->a);\n}\nvoid aliased(struct o *x) {\n  pair(x, x);\n  free(x);\n}";
+    let (status, found) = leaves("pair", aliased);
+    assert_eq!(status, AnalysisStatus::Unknown, "{found:?}");
+    assert!(
+        found.contains(&"UnknownAlias { variable: \"q->a/p->a\" }".to_owned()),
+        "{found:?}"
+    );
+    let (status, found) = leaves("aliased", aliased);
+    assert_eq!(status, AnalysisStatus::Unknown, "{found:?}");
+    assert!(
+        found.contains(&"call to uncontracted function `pair`".to_owned()),
+        "{found:?}"
     );
     // A callee that touches a member this body released before the call.
     assert_refused(

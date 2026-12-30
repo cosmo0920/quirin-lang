@@ -100,7 +100,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "bbcf9b92314330b78d5eff5c7dbf3aa806ea2e911c54c9b382d39988f3617e05",
+      "source_sha256": "c83ade9283f8b03abf12054cd2cde3ed4365256f94e5e20b149383107c414958",
       "verdict": "Safe"
     },
     "an_implicit_conversion_to_void_releases_no_unread_record#02": {
@@ -109,10 +109,36 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "e8e8fa4be6cc6303cdd67d6c70598dad38c1aa6b62faa00bd2df31ad1f3abb84",
+      "source_sha256": "5052d5d92b6e9a46b709b7093e9dc16e75ff0483636a29a2cd2e51a966c345ec",
       "verdict": "Safe"
     },
     "an_implicit_conversion_to_void_releases_no_unread_record#03": {
+      "contracts": "void_release_alias",
+      "contracts_sha256": "0270aa44c2f2df72660bb237bd33027c5eee802261ee4bf820863abba5cc8f80",
+      "diagnostics": [
+        "unknown_alias:q/o->a",
+        "unknown_alias:q/o->b"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "5f",
+      "rule_citation": null,
+      "source_sha256": "de83fc3c4442ca81ef3456a86a806df6fd293f88d08f793f9465780713851614",
+      "verdict": "Unknown"
+    },
+    "an_implicit_conversion_to_void_releases_no_unread_record#04": {
+      "contracts": "void_release_alias",
+      "contracts_sha256": "0270aa44c2f2df72660bb237bd33027c5eee802261ee4bf820863abba5cc8f80",
+      "diagnostics": [
+        "unknown_alias:q/o->a",
+        "unknown_alias:q/o->b"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "5f",
+      "rule_citation": null,
+      "source_sha256": "cc3b8f533e446b822f8a268372481ffbd3a8431e2b3c8362587000ff3674f060",
+      "verdict": "Unknown"
+    },
+    "an_implicit_conversion_to_void_releases_no_unread_record#05": {
       "contracts": "void_release_alias",
       "contracts_sha256": "0270aa44c2f2df72660bb237bd33027c5eee802261ee4bf820863abba5cc8f80",
       "diagnostics": [
@@ -124,7 +150,7 @@
       "source_sha256": "81fb557d90eb62b4d3a88b2301cf831604d50ea856bcb8f345c859dd2824463d",
       "verdict": "Unknown"
     },
-    "an_implicit_conversion_to_void_releases_no_unread_record#04": {
+    "an_implicit_conversion_to_void_releases_no_unread_record#06": {
       "contracts": "void_release_alias",
       "contracts_sha256": "0270aa44c2f2df72660bb237bd33027c5eee802261ee4bf820863abba5cc8f80",
       "diagnostics": [

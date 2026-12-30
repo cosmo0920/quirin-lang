@@ -27,6 +27,11 @@
 //! status. The fixtures use the generic `x_*` surface of the typed
 //! scalar-access tests: `Safe` here is `Safe` over synthetic trusted test
 //! assumptions and promotes nothing.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -351,14 +356,14 @@ fn using_a_stepped_pointer_after_its_base_is_released_is_a_candidate() {
         "a store through an interior pointer after the base's release",
         "void w(void) { char *p; char *q; p = x_fresh(4); q = p + 1; x_free(p); *q = 0; }",
         "Unsafe",
-        &["unknown_alias:q", "use_after_release"],
+        &["unknown_alias:q", "unknown_alias:q/p", "use_after_release"],
     );
     expect(
         "a condition read after a walk and the base's release",
         "void w(void) { char *p; char *q; p = x_fresh(4); q = p; while (*q) q++; \
          x_free(p); if (*q) { } }",
         "Unsafe",
-        &["unknown_alias:q", "use_after_release"],
+        &["unknown_alias:q", "unknown_alias:q/p", "use_after_release"],
     );
 }
 

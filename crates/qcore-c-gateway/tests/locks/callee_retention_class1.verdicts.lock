@@ -92,6 +92,7 @@
       "contracts": "q_base+relational_post+retained_by",
       "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
       "diagnostics": [
+        "UnknownAlias { variable: \"h/p\" }",
         "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
       ],
       "entry": "unit",
@@ -184,6 +185,7 @@
       "contracts": "q_base+relational_post+retained_by",
       "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
       "diagnostics": [
+        "UnknownAlias { variable: \"h/p\" }",
         "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
       ],
       "entry": "unit",
@@ -276,6 +278,7 @@
       "contracts": "q_base+relational_post+retained_by",
       "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
       "diagnostics": [
+        "UnknownAlias { variable: \"h/p\" }",
         "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
       ],
       "entry": "unit",
@@ -368,6 +371,7 @@
       "contracts": "q_base+relational_post+retained_by",
       "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
       "diagnostics": [
+        "UnknownAlias { variable: \"h/p\" }",
         "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
       ],
       "entry": "unit",
@@ -525,6 +529,7 @@
       "contracts": "q_base+relational_post+retained_by",
       "contracts_sha256": "d6f48e93085659838a48b021ac01d15dfc10e5ab714a019d5aacea677892a7b8",
       "diagnostics": [
+        "UnknownAlias { variable: \"h/p\" }",
         "unsupported:`p` is released or transferred while a live holder retains it (retention-released-while-held)"
       ],
       "entry": "unit",

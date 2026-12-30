@@ -34,6 +34,11 @@
 //! declaration, a condition, a return, a call argument, nested). The refusing
 //! cases pin that a selection that is not selection-invariant keeps its
 //! refusal.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -202,7 +207,7 @@ fn a_mutable_argument_selects_the_call_and_keeps_its_derivation() {
         "void w(void) { char *b; char *p; b = d_alloc(8); p = d_chr(b, 58); \
          d_free(b); d_len(p); }",
         "Unsafe",
-        &["use_after_release"],
+        &["unknown_alias:p/b", "use_after_release"],
     );
     // And the caller still may not release the interior pointer.
     same_as_the_call(

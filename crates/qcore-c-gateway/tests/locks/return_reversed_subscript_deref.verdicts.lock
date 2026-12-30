@@ -5,6 +5,7 @@
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
         "unknown_alias:p",
+        "unknown_alias:q[0]/p",
         "unsupported:unmodeled call, aggregate or indirect access in return expression",
         "unsupported:unsupported assignment expression"
       ],
@@ -18,6 +19,7 @@
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
         "unknown_alias:p",
+        "unknown_alias:q[0]/p",
         "unsupported:unmodeled call, aggregate or indirect access in return expression",
         "unsupported:unsupported assignment expression"
       ],
@@ -41,7 +43,8 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
-        "unknown_alias:p"
+        "unknown_alias:p",
+        "unknown_alias:q[0]/p"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -52,7 +55,8 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
-        "unknown_alias:p"
+        "unknown_alias:p",
+        "unknown_alias:q[0]/p"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -63,6 +67,7 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
+        "unknown_alias:q[0]/q[0]",
         "unsupported:indirect memory access is outside the resource projection",
         "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
@@ -75,6 +80,7 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
+        "unknown_alias:q[0]/q[0]",
         "unsupported:indirect memory access is outside the resource projection",
         "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
@@ -221,6 +227,7 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
       "diagnostics": [
+        "unknown_alias:q[0]/p",
         "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",

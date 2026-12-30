@@ -135,7 +135,9 @@
 //! scalar pointers now carry their canonical C11 6.5p7 pointee class (with signed
 //! and unsigned corresponding integer types sharing a class, and character types
 //! `char` / `signed char` / `unsigned char` relating to every object class), while
-//! distinct non-character scalar and record classes stay disjoint.
+//! distinct non-character scalar and record classes stay disjoint. Only the reader
+//! of Clang's tree relates a pair with a scalar class on either side, because only
+//! it asks the discharges of `legacy_scalar_pair` (card SCALAR-POINTEE-COMBINED).
 //!
 //! Each is a *retained* pre-existing answer, never a new admission.
 //!
@@ -154,7 +156,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::record_pointer_class::{PointedNames, related};
+use qcore_schemas::contract::{ResourceFunctionContract, ResourceParameterMode};
+
+use crate::record_pointer_class::{PointedNames, PointedRecord, related, scalar_pair};
 use crate::typed_field_access::FunctionTypes;
 
 /// Card **UNREAD-MEMBER-SPELLINGS**, `QCore.MayAlias.carries`: whether an
@@ -265,21 +269,40 @@ impl MayAliasClasses {
 
     /// The names whose release leaves a use of `used` unresolved, in a stable
     /// order. Empty whenever the rule's precondition does not hold, which is
-    /// the pre-existing answer.
+    /// the pre-existing answer. Two names whose classes are a scalar pair
+    /// ([`scalar_pair`]) are not among them: `legacy_source_record_reads`
+    /// alone relates those, because it alone asks what discharges them.
     pub(crate) fn peers(&self, used: &str) -> Vec<String> {
-        let Some(own) = self.records.get(used) else {
-            return Vec::new();
-        };
         self.records
-            .iter()
-            .filter(|(name, others)| {
-                name.as_str() != used
-                    && own
-                        .iter()
-                        .any(|one| others.iter().any(|other| related(one, other)))
+            .keys()
+            .filter(|name| {
+                self.any_pair(used, name, |one, other| {
+                    related(one, other) && !scalar_pair(one, other)
+                })
             })
-            .map(|(name, _)| name.clone())
+            .cloned()
             .collect()
+    }
+
+    /// Whether a test of `one != other` can discharge a pair of this rule,
+    /// whichever reader relates it.
+    pub(crate) fn comparable(&self, one: &str, other: &str) -> bool {
+        self.any_pair(one, other, related)
+    }
+
+    fn any_pair(
+        &self,
+        one: &str,
+        other: &str,
+        holds: impl Fn(&PointedRecord, &PointedRecord) -> bool,
+    ) -> bool {
+        let (Some(left), Some(right)) = (self.records.get(one), self.records.get(other)) else {
+            return false;
+        };
+        one != other
+            && left
+                .iter()
+                .any(|left| right.iter().any(|right| holds(left, right)))
     }
 }
 
@@ -409,6 +432,66 @@ pub(crate) fn record_fresh_acquisition(
     fresh_tainted.insert(name.to_owned(), BTreeSet::new());
 }
 
+/// Card SCALAR-POINTEE-COMBINED: whether a call may keep or hand on what is
+/// passed at a position of this mode, so that what it returns may be that
+/// object (`QCore.MayAlias.takesOver`).
+pub(crate) fn takes_over(mode: &ResourceParameterMode) -> bool {
+    !matches!(
+        mode,
+        ResourceParameterMode::Borrowed
+            | ResourceParameterMode::Owned { .. }
+            | ResourceParameterMode::Out { .. }
+    )
+}
+
+/// The positions a call of `contract` may take over on some return: those of
+/// such a mode, and those a clause beside a `resource_borrowed` one says are
+/// consumed or released by what the call returns.
+pub(crate) fn taken_positions(contract: &ResourceFunctionContract) -> BTreeSet<usize> {
+    contract
+        .parameters
+        .iter()
+        .enumerate()
+        .filter(|(_, mode)| takes_over(mode))
+        .map(|(at, _)| at)
+        .chain(
+            contract
+                .ptr_nullness_handoffs
+                .iter()
+                .map(|one| one.param_index),
+        )
+        .chain(
+            contract
+                .conditional_releases
+                .iter()
+                .map(|one| one.param_index),
+        )
+        .collect()
+}
+
+/// Card SCALAR-POINTEE-COMBINED: what may denote the result of a call that took
+/// over the objects of `taken`, which `name` receives: it is one of those or a
+/// new one. `None` when it may be an object this body did not make.
+///
+/// When every object taken was fresh, the result is as fresh as the oldest of
+/// them: the taken names, and what was bound since any of their acquisitions,
+/// may denote it (`QCore.MayAlias.adopted`). An argument of `None` has no plain
+/// name.
+pub(crate) fn adopted_tainted(
+    fresh_tainted: &BTreeMap<String, BTreeSet<String>>,
+    name: &str,
+    taken: &[Option<&str>],
+) -> Option<BTreeSet<String>> {
+    let mut tainted = BTreeSet::new();
+    for one in taken {
+        let one = (*one)?;
+        tainted.extend(fresh_tainted.get(one)?.iter().cloned());
+        tainted.insert(one.to_owned());
+    }
+    tainted.remove(name);
+    Some(tainted)
+}
+
 /// Card **MAY-ALIAS-RELEASED-HERE**: record that plain name `name` was rebound
 /// to a non-fresh value (including a copy `name = p`).
 ///
@@ -525,9 +608,26 @@ pub(crate) fn released_here_discharges(
 
 #[cfg(test)]
 mod tests {
+    use qcore_schemas::contract::{
+        ConditionalReleaseEffect, PtrNullnessHandoffEffect, ResourceReturnMode,
+    };
+    use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+
     use super::*;
-    use crate::record_pointer_class::PointedRecord;
     use crate::typed_field_access::TypedAccessModel;
+
+    /// Card SCALAR-POINTEE-COMBINED: what a call took over may be its result, so
+    /// the taken name stays tainted beside what may denote its object.
+    #[test]
+    fn a_taken_name_may_denote_the_result() {
+        let fresh = BTreeMap::from([("u".to_owned(), BTreeSet::from(["x".to_owned()]))]);
+        assert_eq!(
+            adopted_tainted(&fresh, "m", &[Some("u")]),
+            Some(BTreeSet::from(["u".to_owned(), "x".to_owned()]))
+        );
+        assert_eq!(adopted_tainted(&fresh, "m", &[Some("t")]), None);
+        assert_eq!(adopted_tainted(&fresh, "m", &[None]), None);
+    }
 
     fn texts(source: &str) -> Vec<&str> {
         let bytes = source.as_bytes();
@@ -641,6 +741,95 @@ mod tests {
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );
+        harness.assert_table(
+            "pair",
+            |row| {
+                let (one, other) = (class(row.str("one")), class(row.str("other")));
+                let pair = match (scalar_pair(&one, &other), related(&one, &other)) {
+                    (true, true) => "scalar",
+                    (false, true) => "records",
+                    (false, false) => "none",
+                    (true, false) => panic!("a scalar pair is related"),
+                };
+                pair.to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        harness.assert_table(
+            "live",
+            |row| {
+                let targets = [row.str("one"), row.str("other")];
+                crate::legacy_c::scalar_pair_route::vector_live(row.bool("known"), targets)
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        harness.assert_table(
+            "held",
+            |row| {
+                let writes = [row.str("one"), row.str("two")];
+                crate::legacy_c::scalar_pair_route::vector_held(row.bool("parameter"), writes)
+                    .to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        harness.assert_table(
+            "owned",
+            |row| {
+                let (released, read) = (row.str("released"), row.str("read"));
+                crate::legacy_c::owned_members::vector_owned(released, read)
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        harness.assert_table(
+            "takes_over",
+            |row| {
+                let nullable = false;
+                let owner_parameter = 0;
+                let mode = match row.str("mode") {
+                    "borrowed" | "consumedOnNonnull" | "releasedOnReturn" => {
+                        ResourceParameterMode::Borrowed
+                    }
+                    "owned" => ResourceParameterMode::Owned { nullable },
+                    "out" => ResourceParameterMode::Out { nullable },
+                    "consumed" => ResourceParameterMode::Consumed { nullable },
+                    "released" => ResourceParameterMode::Released { nullable },
+                    "releasedIfHeap" => ResourceParameterMode::ReleasedIfHeap { nullable },
+                    "stored" => ResourceParameterMode::Stored {
+                        owner_parameter,
+                        nullable,
+                    },
+                    "removed" => ResourceParameterMode::Removed {
+                        owner_parameter,
+                        nullable,
+                    },
+                    other => panic!("unknown mode `{other}`"),
+                };
+                let result = ResourceReturnMode::Owned { nullable };
+                let mut contract = ResourceFunctionContract::new(vec![mode], result);
+                match row.str("mode") {
+                    "consumedOnNonnull" => {
+                        contract
+                            .ptr_nullness_handoffs
+                            .push(PtrNullnessHandoffEffect {
+                                param_index: 0,
+                                nullable,
+                            });
+                    }
+                    "releasedOnReturn" => {
+                        contract
+                            .conditional_releases
+                            .push(ConditionalReleaseEffect {
+                                param_index: 0,
+                                return_relation: ReturnRelation::new(RelationOp::Eq, 0),
+                                nullable,
+                            });
+                    }
+                    _ => {}
+                }
+                !taken_positions(&contract).is_empty()
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
         harness.finish();
     }
 
@@ -742,7 +931,20 @@ mod tests {
     /// scalar/record types stay disjoint.
     #[test]
     fn scalar_and_character_pointees_follow_c11_strict_aliasing() {
-        let of = |parameters: &str| classes(parameters, "").peers("a");
+        // Card SCALAR-POINTEE-COMBINED: the rule over names leaves a scalar pair
+        // to the reader of the tree; a test of the two names still tells them
+        // apart.
+        let of = |parameters: &str| {
+            let classes = classes(parameters, "");
+            assert!(classes.peers("a").is_empty(), "{parameters}");
+            let related = classes.comparable("a", "b");
+            assert_eq!(related, classes.comparable("b", "a"), "{parameters}");
+            if related {
+                vec!["b".to_owned()]
+            } else {
+                Vec::new()
+            }
+        };
         assert_eq!(of("int * a , int * b"), vec!["b".to_owned()]);
         assert_eq!(of("int * a , unsigned int * b"), vec!["b".to_owned()]);
         assert_eq!(of("const int * a , int * b"), vec!["b".to_owned()]);

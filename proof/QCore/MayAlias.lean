@@ -2048,4 +2048,697 @@ theorem a_pointer_to_a_scalar_pointer_has_no_class {types : Typedefs} {p : Name}
     (viaTypedef types [.pointer] p).pointed = [] := by
   simp [viaTypedef, h, Shape.pointed]
 
+/-! ## What discharges a scalar pair (card SCALAR-POINTEE-COMBINED)
+
+`peer` relates two names whichever reader finds the read. In Rust the rule over
+names (`MayAliasClasses::peers`) leaves a *scalar pair* to the reader of Clang's
+tree (`legacy_source_record_reads`), the only one that asks what discharges it.
+Beside provenance, an inequality of two names and the released-here discharge,
+these facts do (`legacy_scalar_pair`, `legacy_owned_members`):
+
+* **live**: what the read goes through denotes only objects this body acquired
+  and that are live there, or null;
+* **older**: it only ever holds what the caller passed, null, a string literal
+  or the address of a variable, and the released name only ever holds null or a
+  result of an acquisition of this body;
+* **uncaptured**: the released name only ever holds such results and its value
+  is never copied, and the read does not go through it;
+* **owned members**: the premise that a record owns what its members point to,
+  listed on every row that rests on it.
+
+A pair of records, and one whose class is not read, has none of them. That
+Clang's tree gives every write of a name, and that an acquisition returns an
+object no earlier pointer denotes, are review premises (trust boundary 28; the
+second is the premise of `dischargedByProvenance`). -/
+
+/-- Both classes are read, they are related, and one is a scalar's
+    (`record_pointer_class::scalar_pair`). -/
+def scalarPair : Pointed → Pointed → Bool
+  | .unread, _ | _, .unread => false
+  | .record _, .record _ => false
+  | a, b => related a b
+
+theorem scalarPair_is_symmetric (a b : Pointed) : scalarPair a b = scalarPair b a := by
+  cases a <;> cases b <;> simp [scalarPair, related_is_symmetric]
+
+theorem a_scalar_pair_is_related {a b : Pointed} (h : scalarPair a b = true) :
+    related a b = true := by
+  cases a <;> cases b <;> simp_all [scalarPair]
+
+/-- A class that is not read, a `void *` among them, is in no scalar pair. -/
+theorem an_unread_class_is_in_no_scalar_pair (a : Pointed) :
+    scalarPair .unread a = false ∧ scalarPair a .unread = false := by
+  cases a <;> simp [scalarPair]
+
+/-- The type an object is read as: a record, or a scalar of a class. -/
+inductive ObjectType where
+  | record (key : Tag)
+  | scalar (key : Tag)
+
+/-- C11 6.5p7: whether an object of this type may be read through a pointer of
+    the class. -/
+def Pointed.reads : Pointed → ObjectType → Prop
+  | .record t, .record u => t = u
+  | .scalar s, .scalar r => s = r
+  | .character, _ => True
+  | .unread, _ => True
+  | _, _ => False
+
+/-- Two pointers through which one object may be read are of related classes. -/
+theorem two_readers_of_one_object_are_related {a b : Pointed} {t : ObjectType}
+    (ha : a.reads t) (hb : b.reads t) : related a b = true := by
+  cases a <;> cases b <;> cases t <;> simp_all [Pointed.reads, related]
+
+/-! ### Objects -/
+
+/-- What a run does to objects. Each acquisition returns an object of its own. -/
+inductive Event where
+  | acquire (o : Nat)
+  | release (o : Nat)
+
+structure Heap where
+  /-- Every object there has been. -/
+  existing : List Nat
+  live : List Nat
+  acquired : List Nat
+  released : List Nat
+
+/-- `none`: the event breaks a premise. An acquisition returns an object that
+    was not there, and only a live object is released. -/
+def Heap.step (h : Heap) : Event → Option Heap
+  | .acquire o =>
+    if o ∈ h.existing then none
+    else some { h with existing := o :: h.existing, live := o :: h.live, acquired := o :: h.acquired }
+  | .release o =>
+    if o ∈ h.live then
+      some { h with live := h.live.filter (· != o), released := o :: h.released }
+    else none
+
+def Heap.run (h : Heap) : List Event → Option Heap
+  | [] => some h
+  | e :: es => (h.step e).bind (fun next => next.run es)
+
+/-- On entry the objects of the caller, the string literals and the variables
+    exist. -/
+def Heap.entry (objects : List Nat) : Heap := ⟨objects, objects, [], []⟩
+
+structure Heap.Sound (objects : List Nat) (h : Heap) : Prop where
+  live : ∀ o ∈ h.live, o ∈ h.existing ∧ o ∉ h.released
+  released : ∀ o ∈ h.released, o ∈ h.existing
+  acquired : ∀ o ∈ h.acquired, o ∉ objects
+  entry : ∀ o ∈ objects, o ∈ h.existing
+
+theorem Heap.step_keeps_sound {objects : List Nat} {h next : Heap} {e : Event}
+    (sound : h.Sound objects) (step : h.step e = some next) : next.Sound objects := by
+  obtain ⟨live, released, acquired, entry⟩ := sound
+  cases e with
+  | acquire o =>
+    by_cases hin : o ∈ h.existing
+    · simp [Heap.step, hin] at step
+    · simp only [Heap.step, hin, ite_false, Option.some.injEq] at step
+      subst step
+      refine ⟨?_, ?_, ?_, ?_⟩
+      · intro p hp
+        rcases List.mem_cons.mp hp with rfl | hp
+        · exact ⟨List.mem_cons_self, fun hr => hin (released _ hr)⟩
+        · exact ⟨List.mem_cons_of_mem _ (live p hp).1, (live p hp).2⟩
+      · exact fun p hp => List.mem_cons_of_mem _ (released p hp)
+      · intro p hp
+        rcases List.mem_cons.mp hp with rfl | hp
+        · exact fun ho => hin (entry _ ho)
+        · exact acquired p hp
+      · exact fun p hp => List.mem_cons_of_mem _ (entry p hp)
+  | release o =>
+    by_cases hin : o ∈ h.live
+    · simp only [Heap.step, hin, ite_true, Option.some.injEq] at step
+      subst step
+      refine ⟨?_, ?_, acquired, entry⟩
+      · intro p hp
+        obtain ⟨hp, hne⟩ := List.mem_filter.mp hp
+        refine ⟨(live p hp).1, fun hr => ?_⟩
+        rcases List.mem_cons.mp hr with rfl | hr
+        · simp at hne
+        · exact (live p hp).2 hr
+      · intro p hp
+        rcases List.mem_cons.mp hp with rfl | hp
+        · exact (live _ hin).1
+        · exact released p hp
+    · simp [Heap.step, hin] at step
+
+theorem Heap.run_keeps_sound {objects : List Nat} {es : List Event} :
+    ∀ {h last : Heap}, h.Sound objects → h.run es = some last → last.Sound objects := by
+  induction es with
+  | nil => intro h last sound run; cases run; exact sound
+  | cons e es ih =>
+    intro h last sound run
+    simp only [Heap.run, Option.bind_eq_some_iff] at run
+    obtain ⟨next, step, run⟩ := run
+    exact ih (Heap.step_keeps_sound sound step) run
+
+theorem Heap.a_run_is_sound {objects : List Nat} {es : List Event} {last : Heap}
+    (run : (Heap.entry objects).run es = some last) : last.Sound objects :=
+  Heap.run_keeps_sound ⟨fun _ ho => ⟨ho, List.not_mem_nil⟩, fun _ ho => (List.not_mem_nil ho).elim,
+    fun _ ho => (List.not_mem_nil ho).elim, fun _ ho => ho⟩ run
+
+/-! ### The live discharge -/
+
+/-- One object a pointer may denote, as the projection or a collection's
+    ranges know it. -/
+structure Target where
+  own : Bool
+  live : Bool
+
+/-- `legacy_scalar_pair::is_live`: the pointer is known and denotes something,
+    and every object it may denote is one this body acquired, live here. -/
+def liveDischarge (known : Bool) (targets : List Target) : Bool :=
+  known && !targets.isEmpty && targets.all (fun t => t.own && t.live)
+
+/-- What the read denotes is none of the released objects, when the targets
+    cover it and a target said to be live is. -/
+theorem a_live_read_reads_no_released_object {objects : List Nat} {es : List Event} {last : Heap}
+    {targets : List Target} {denotes : Target → Nat} {o : Nat}
+    (run : (Heap.entry objects).run es = some last)
+    (discharged : liveDischarge true targets = true)
+    (covered : ∃ t ∈ targets, denotes t = o)
+    (truth : ∀ t ∈ targets, t.live = true → denotes t ∈ last.live) : o ∉ last.released := by
+  obtain ⟨t, ht, rfl⟩ := covered
+  simp only [liveDischarge, Bool.and_eq_true, List.all_eq_true] at discharged
+  exact ((Heap.a_run_is_sound run).live _ (truth t ht (discharged.2 t ht).2)).2
+
+/-- **Fail-closed**: an unknown pointer, one that denotes nothing the projection
+    knows, and one that may denote a dead or a caller's object. -/
+theorem a_live_discharge_needs_every_target {targets : List Target} {t : Target}
+    (ht : t ∈ targets) (h : (t.own && t.live) = false) (known : Bool) :
+    liveDischarge known targets = false ∧ liveDischarge false targets = false
+      ∧ liveDischarge known [] = false := by
+  have : targets.all (fun t => t.own && t.live) = false :=
+    List.all_eq_false.mpr ⟨t, ht, by simp [h]⟩
+  simp [liveDischarge, this]
+
+/-! ### The older discharge -/
+
+/-- What one write to a name stores (`legacy_scalar_pair::Written`). -/
+inductive Written where
+  | null | acquired | declared | other
+  deriving DecidableEq, Repr
+
+/-- What the write leaves the name denoting. `declared` holds the objects there
+    are on entry. -/
+def Written.stores (objects : List Nat) (h : Heap) : Written → Option Nat → Prop
+  | .null, v => v = none
+  | .acquired, v => ∀ o, v = some o → o ∈ h.acquired
+  | .declared, v => ∀ o, v = some o → o ∈ objects
+  | .other, _ => True
+
+def holdsOlder (parameter : Bool) (writes : List Written) : Bool :=
+  (parameter || !writes.isEmpty) && writes.all (fun w => w == .null || w == .declared)
+
+def holdsAcquired (parameter : Bool) (writes : List Written) : Bool :=
+  !parameter && !writes.isEmpty && writes.all (fun w => w == .null || w == .acquired)
+
+/-- A value of the name: what one of its writes stored, or what the caller
+    passed. -/
+def Holds (objects : List Nat) (h : Heap) (parameter : Bool) (writes : List Written)
+    (v : Option Nat) : Prop :=
+  (∃ w ∈ writes, w.stores objects h v)
+    ∨ (parameter = true ∧ ∀ o, v = some o → o ∈ objects)
+
+/-- The object read is not the one released. -/
+theorem an_older_read_reads_no_acquired_object {objects : List Nat} {es : List Event}
+    {last : Heap} {p q : Bool} {read released : List Written} {o r : Nat}
+    (run : (Heap.entry objects).run es = some last)
+    (older : holdsOlder p read = true) (acquired : holdsAcquired q released = true)
+    (ho : Holds objects last p read (some o)) (hr : Holds objects last q released (some r)) :
+    o ≠ r := by
+  simp only [holdsOlder, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
+    beq_iff_eq] at older
+  simp only [holdsAcquired, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq,
+    Bool.not_eq_true'] at acquired
+  have old : o ∈ objects := by
+    rcases ho with ⟨w, hw, stored⟩ | ⟨_, passed⟩
+    · rcases older.2 w hw with rfl | rfl
+      · simp [Written.stores] at stored
+      · exact stored o rfl
+    · exact passed o rfl
+  have new : r ∈ last.acquired := by
+    rcases hr with ⟨w, hw, stored⟩ | ⟨isParameter, _⟩
+    · rcases acquired.2 w hw with rfl | rfl
+      · simp [Written.stores] at stored
+      · exact stored r rfl
+    · simp [acquired.1.1] at isParameter
+  rintro rfl
+  exact (Heap.a_run_is_sound run).acquired _ new old
+
+/-- **Fail-closed**: one write that is not read ends both claims, and a
+    parameter is never one that holds only acquired objects. -/
+theorem a_write_that_is_not_read_ends_both_claims {writes : List Written} (h : .other ∈ writes)
+    (parameter : Bool) :
+    holdsOlder parameter writes = false ∧ holdsAcquired parameter writes = false := by
+  have older : writes.all (fun w => w == .null || w == .declared) = false :=
+    List.all_eq_false.mpr ⟨_, h, by decide⟩
+  have acquired : writes.all (fun w => w == .null || w == .acquired) = false :=
+    List.all_eq_false.mpr ⟨_, h, by decide⟩
+  simp [holdsOlder, holdsAcquired, older, acquired]
+
+theorem a_parameter_holds_no_acquired_object_only (writes : List Written) :
+    holdsAcquired true writes = false := rfl
+
+theorem a_name_never_written_holds_neither :
+    holdsOlder false [] = false ∧ holdsAcquired false [] = false := ⟨rfl, rfl⟩
+
+/-! ### The uncaptured discharge -/
+
+/-- What a body does with pointers, seen from one name (`legacy_scalar_pair::Flow`).
+    `mine`: the acquisition is written to that name. `capture`: its value is
+    copied to where another pointer may be read. -/
+inductive Act where
+  | acquire (o : Nat) (mine : Bool)
+  | capture (o : Nat)
+
+structure Denoted where
+  existing : List Nat
+  /-- The objects the name has denoted. -/
+  mine : List Nat
+  /-- The objects any other pointer may denote. -/
+  others : List Nat
+
+def Denoted.step (d : Denoted) : Act → Option Denoted
+  | .acquire o mine =>
+    if o ∈ d.existing then none
+    else if mine then some { d with existing := o :: d.existing, mine := o :: d.mine }
+    else some { d with existing := o :: d.existing, others := o :: d.others }
+  | .capture o => some { d with others := o :: d.others }
+
+def Denoted.run (d : Denoted) : List Act → Option Denoted
+  | [] => some d
+  | a :: as => (d.step a).bind (fun next => next.run as)
+
+def Denoted.entry (objects : List Nat) : Denoted := ⟨objects, [], objects⟩
+
+def Act.captures : Act → Bool
+  | .capture _ => true
+  | _ => false
+
+def Denoted.Apart (d : Denoted) : Prop :=
+  (∀ o ∈ d.mine, o ∈ d.existing ∧ o ∉ d.others) ∧ ∀ o ∈ d.others, o ∈ d.existing
+
+theorem Denoted.step_keeps_apart {d next : Denoted} {a : Act} (apart : d.Apart)
+    (quiet : a.captures = false) (step : d.step a = some next) : next.Apart := by
+  cases a with
+  | capture o => simp [Act.captures] at quiet
+  | acquire o mine =>
+    by_cases hin : o ∈ d.existing
+    · simp [Denoted.step, hin] at step
+    · cases mine <;> simp only [Denoted.step, hin, ite_false, ite_true, Bool.false_eq_true,
+        Option.some.injEq] at step <;> subst step
+      · refine ⟨fun p hp => ⟨List.mem_cons_of_mem _ (apart.1 p hp).1, fun ho => ?_⟩, fun p hp => ?_⟩
+        · rcases List.mem_cons.mp ho with rfl | ho
+          · exact hin (apart.1 _ hp).1
+          · exact (apart.1 p hp).2 ho
+        · rcases List.mem_cons.mp hp with rfl | hp
+          · exact List.mem_cons_self
+          · exact List.mem_cons_of_mem _ (apart.2 p hp)
+      · refine ⟨fun p hp => ?_, fun p hp => List.mem_cons_of_mem _ (apart.2 p hp)⟩
+        rcases List.mem_cons.mp hp with rfl | hp
+        · exact ⟨List.mem_cons_self, fun ho => hin (apart.2 _ ho)⟩
+        · exact ⟨List.mem_cons_of_mem _ (apart.1 p hp).1, (apart.1 p hp).2⟩
+
+theorem Denoted.run_keeps_apart {acts : List Act} :
+    ∀ {d last : Denoted}, d.Apart → acts.all (fun a => !a.captures) = true →
+      d.run acts = some last → last.Apart := by
+  induction acts with
+  | nil => intro d last apart _ run; cases run; exact apart
+  | cons a as ih =>
+    intro d last apart quiet run
+    simp only [List.all_cons, Bool.and_eq_true, Bool.not_eq_true'] at quiet
+    simp only [Denoted.run, Option.bind_eq_some_iff] at run
+    obtain ⟨next, step, run⟩ := run
+    exact ih (Denoted.step_keeps_apart apart quiet.1 step) quiet.2 run
+
+/-- A name whose value is never copied: what any other pointer denotes is none
+    of the objects released through the name. -/
+theorem an_uncaptured_object_has_no_other_reader {objects : List Nat} {acts : List Act}
+    {last : Denoted} {o r : Nat} (run : (Denoted.entry objects).run acts = some last)
+    (quiet : acts.all (fun a => !a.captures) = true) (read : o ∈ last.others)
+    (released : r ∈ last.mine) : o ≠ r := by
+  have start : (Denoted.entry objects).Apart :=
+    ⟨fun _ ho => (List.not_mem_nil ho).elim, fun _ ho => ho⟩
+  rintro rfl
+  exact ((Denoted.run_keeps_apart start quiet run).1 _ released).2 read
+
+/-- One copy is enough to lose it: `m = k_new(); g = m; k_free(m); *g`. -/
+theorem a_copy_ends_the_uncaptured_discharge :
+    ((Denoted.entry []).run [.acquire 1 true, .capture 1]).any
+      (fun last => last.others.any (last.mine.contains ·)) = true := by
+  decide
+
+/-! ### The premise that a record owns what its members point to -/
+
+/-- What each member of each object points to. -/
+abbrev Members := Nat → Name → Option Nat
+
+/-- `legacy_owned_members::PREMISE`: each member points to an object of its
+    own, and following members never comes back to a record. -/
+structure Members.Owned (m : Members) : Prop where
+  own : ∀ {a b : Nat} {f g : Name} {o : Nat}, m a f = some o → m b g = some o → a = b ∧ f = g
+  deeper : ∃ depth : Nat → Nat, ∀ {a : Nat} {f : Name} {o : Nat}, m a f = some o → depth a < depth o
+
+/-- A member path, its last member first: `o->c->a` is `[a, c]`. -/
+def Members.follow (m : Members) (root : Nat) : List Name → Option Nat
+  | [] => some root
+  | f :: path => (m.follow root path).bind (fun a => m a f)
+
+theorem Members.a_member_is_deeper {m : Members} {depth : Nat → Nat}
+    (deeper : ∀ {a : Nat} {f : Name} {o : Nat}, m a f = some o → depth a < depth o) {root : Nat} :
+    ∀ {path : List Name} {o : Nat}, m.follow root path = some o → path ≠ [] → depth root < depth o
+  | [], _, _, h => absurd rfl h
+  | f :: path, o, h, _ => by
+    simp only [Members.follow, Option.bind_eq_some_iff] at h
+    obtain ⟨a, ha, hf⟩ := h
+    cases path with
+    | nil =>
+      simp only [Members.follow, Option.some.injEq] at ha
+      subst ha
+      exact deeper hf
+    | cons g rest =>
+      exact Nat.lt_trans (Members.a_member_is_deeper deeper ha (by simp)) (deeper hf)
+
+/-- **The premise**: two paths from one record that reach one object are one
+    path. So `*o`, `*o->a` and `*o->b` are three objects. -/
+theorem Members.two_paths_reach_two_objects {m : Members} (owned : m.Owned) {root : Nat} :
+    ∀ {p q : List Name} {o : Nat}, m.follow root p = some o → m.follow root q = some o → p = q
+  | [], [], _, _, _ => rfl
+  | [], g :: q, o, hp, hq => by
+    obtain ⟨depth, deeper⟩ := owned.deeper
+    simp only [Members.follow, Option.some.injEq] at hp
+    subst hp
+    exact absurd (Members.a_member_is_deeper deeper hq (by simp)) (Nat.lt_irrefl _)
+  | f :: p, [], o, hp, hq => by
+    obtain ⟨depth, deeper⟩ := owned.deeper
+    simp only [Members.follow, Option.some.injEq] at hq
+    subst hq
+    exact absurd (Members.a_member_is_deeper deeper hp (by simp)) (Nat.lt_irrefl _)
+  | f :: p, g :: q, o, hp, hq => by
+    simp only [Members.follow, Option.bind_eq_some_iff] at hp hq
+    obtain ⟨a, ha, hf⟩ := hp
+    obtain ⟨b, hb, hg⟩ := hq
+    obtain ⟨rfl, rfl⟩ := owned.own hf hg
+    rw [Members.two_paths_reach_two_objects owned ha hb]
+
+/-- What the reader asks of the pair (`OwnedMembers::tells_apart`): both are
+    paths from one root, the released one has a member, the read is not at or
+    under it, no member is a union's, and nothing on the way breaks the premise
+    or binds the root again. -/
+structure MemberPair where
+  sameRoot : Bool
+  released : List Name
+  read : List Name
+  union : Bool
+  disturbed : Bool
+
+def ownedMembersDischarge (pair : MemberPair) : Bool :=
+  pair.sameRoot && !pair.released.isEmpty && !pair.released.isSuffixOf pair.read
+    && !pair.union && !pair.disturbed
+
+/-- The object read is not the one released. -/
+theorem an_owned_member_is_not_the_released_one {m : Members} (owned : m.Owned) {root : Nat}
+    {pair : MemberPair} {o r : Nat} (discharged : ownedMembersDischarge pair = true)
+    (read : m.follow root pair.read = some o) (released : m.follow root pair.released = some r) :
+    o ≠ r := by
+  rintro rfl
+  have same := Members.two_paths_reach_two_objects owned read released
+  have itself : pair.released.isSuffixOf pair.released = true :=
+    List.isSuffixOf_iff_suffix.mpr (List.suffix_refl _)
+  simp [ownedMembersDischarge, same, itself] at discharged
+
+/-- **Fail-closed**: one member released twice, and what lies under a released
+    member, stay related. -/
+theorem a_released_member_and_what_is_under_it_stay_related (pair : MemberPair)
+    (under : ∃ more, pair.read = more ++ pair.released) : ownedMembersDischarge pair = false := by
+  obtain ⟨more, h⟩ := under
+  have : pair.released.isSuffixOf pair.read = true := by
+    rw [List.isSuffixOf_iff_suffix, h]
+    exact List.suffix_append more pair.released
+  simp [ownedMembersDischarge, this]
+
+/-- **Fail-closed**: a formal, a member of another record, a union's member and
+    a record the body rearranged. -/
+theorem the_premise_is_of_one_undisturbed_record (pair : MemberPair)
+    (h : pair.sameRoot = false ∨ pair.released = [] ∨ pair.union = true ∨ pair.disturbed = true) :
+    ownedMembersDischarge pair = false := by
+  rcases h with h | h | h | h <;> simp [ownedMembersDischarge, h]
+
+/-- What one store leaves. -/
+def Members.store (m : Members) (a : Nat) (f : Name) (v : Option Nat) : Members :=
+  fun b g => if b = a ∧ g = f then v else m b g
+
+/-- Null stored to a member keeps the premise. -/
+theorem Members.storing_null_keeps_it {m : Members} (owned : m.Owned) (a : Nat) (f : Name) :
+    (m.store a f none).Owned := by
+  have old : ∀ {b g o}, m.store a f none b g = some o → m b g = some o := by
+    intro b g o h
+    unfold Members.store at h
+    split at h
+    · simp at h
+    · exact h
+  obtain ⟨depth, deeper⟩ := owned.deeper
+  exact ⟨fun h k => owned.own (old h) (old k), depth, fun h => deeper (old h)⟩
+
+/-- So does a new object, to which nothing points and whose members point to
+    nothing yet. -/
+theorem Members.storing_a_new_object_keeps_it {m : Members} (owned : m.Owned) (a : Nat)
+    (f : Name) (new : Nat) (other : new ≠ a) (unknown : ∀ b g, m b g ≠ some new)
+    (empty : ∀ g, m new g = none) : (m.store a f (some new)).Owned := by
+  obtain ⟨depth, deeper⟩ := owned.deeper
+  refine ⟨?_, fun b => if b = new then depth a + 1 else depth b, ?_⟩
+  · intro b c g k o hb hc
+    unfold Members.store at hb hc
+    split at hb <;> split at hc
+    · rename_i h k
+      exact ⟨h.1.trans k.1.symm, h.2.trans k.2.symm⟩
+    · cases hb
+      exact absurd hc (unknown _ _)
+    · cases hc
+      exact absurd hb (unknown _ _)
+    · exact owned.own hb hc
+  · intro b g o hb
+    unfold Members.store at hb
+    split at hb
+    · rename_i h
+      cases hb
+      simp [h.1, Ne.symm other]
+    · have hbn : b ≠ new := by
+        rintro rfl
+        simp [empty] at hb
+      have hon : o ≠ new := by
+        rintro rfl
+        exact unknown _ _ hb
+      simpa [hbn, hon] using deeper hb
+
+/-- Any other pointer may break it: after `o->a = o->b` the two members are one
+    object. -/
+theorem storing_another_pointer_may_break_it :
+    ∃ (m : Members) (o : Nat), m.Owned ∧ m 0 1 = some o ∧ ¬ (m.store 0 0 (some o)).Owned := by
+  refine ⟨fun a f => if a = 0 ∧ f = 1 then some 7 else none, 7, ⟨?_, fun a => a, ?_⟩, by simp, ?_⟩
+  · intro a b f g o h k
+    simp only [Option.ite_none_right_eq_some] at h k
+    exact ⟨h.1.1.trans k.1.1.symm, h.1.2.trans k.1.2.symm⟩
+  · intro a f o h
+    simp only [Option.ite_none_right_eq_some, Option.some.injEq] at h
+    obtain ⟨⟨rfl, _⟩, rfl⟩ := h
+    decide
+  · intro broken
+    have := broken.own (a := 0) (b := 0) (f := 0) (g := 1) (o := 7)
+      (by simp [Members.store]) (by simp [Members.store])
+    simp at this
+
+/-! ### A call that takes an argument over
+
+`m = k_adopt(u); k_free(m); k_use(t);`: `k_adopt` consumes `u` and returns an
+owned object, which may be the one it consumed, and `t` may denote that too. So
+such a result is new only when what it took was
+(`legacy_transfer::taken_over`, `may_alias::adopted_tainted`). -/
+
+/-- The modes of a parameter, as `may_alias::takes_over` divides them. -/
+inductive ParameterMode where
+  | borrowed | owned | out | consumed | released | releasedIfHeap | stored | removed
+  -- Borrowed, and a clause beside it says some return consumes or releases it.
+  | consumedOnNonnull | releasedOnReturn
+  deriving DecidableEq, Repr
+
+def takesOver : ParameterMode → Bool
+  | .borrowed | .owned | .out => false
+  | _ => true
+
+/-- What the names taken leave known of the result: the join of what was known
+    of each, each of them tainted itself. -/
+def adopted (s : ReleasedHereState) : List Name → FreshStatus
+  | [] => .fresh []
+  | u :: us =>
+    match s.fresh u with
+    | .fresh t => (FreshStatus.fresh (u :: t)).join (adopted s us)
+    | .notFresh => .notFresh
+
+/-- `p` receives the result of a call that takes over the objects of `taken`. -/
+def adoptInto (s : ReleasedHereState) (taken : List Name) (p : Name) : ReleasedHereState :=
+  let after := rebindNonFresh s p
+  { after with fresh := fun n => if n == p then adopted s taken else after.fresh n }
+
+theorem adopting_one_that_is_not_fresh_is_not_fresh {s : ReleasedHereState} {u : Name}
+    (hu : s.fresh u = .notFresh) : ∀ {taken : List Name}, u ∈ taken → adopted s taken = .notFresh
+  | v :: vs, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · simp [adopted, hu]
+    · have := adopting_one_that_is_not_fresh_is_not_fresh hu h
+      cases hv : s.fresh v <;> simp [adopted, hv, this, FreshStatus.join]
+
+/-- **Fail-closed**: the result of a call that took a caller's object discharges
+    no read when it is released. -/
+theorem an_adopted_result_never_discharges {s : ReleasedHereState} {taken : List Name}
+    {u p q : Name} (hu : s.fresh u = .notFresh) (taking : u ∈ taken) :
+    releasedHereDischarges (releaseWithProvenance (adoptInto s taken p) p) q p = false := by
+  have hp : (adoptInto s taken p).fresh p = .notFresh := by
+    simp [adoptInto, adopting_one_that_is_not_fresh_is_not_fresh hu taking]
+  cases hr : (adoptInto s taken p).rel p <;>
+    simp [releasedHereDischarges, releaseWithProvenance, ReleaseStatus.join, hp, hr]
+
+/-- What was taken, and what was bound since it was acquired, stays related to
+    the result. -/
+theorem a_taken_name_is_tainted {s : ReleasedHereState} {u q : Name} {t : List Name}
+    (hu : s.fresh u = .fresh t) (hq : q = u ∨ q ∈ t) :
+    ∀ {taken known : List Name}, u ∈ taken → adopted s taken = .fresh known → q ∈ known
+  | v :: vs, known, h, hk => by
+    cases hv : s.fresh v with
+    | notFresh => simp [adopted, hv] at hk
+    | fresh tv =>
+      cases hvs : adopted s vs with
+      | notFresh => simp [adopted, hv, hvs, FreshStatus.join] at hk
+      | fresh tvs =>
+        simp only [adopted, hv, hvs, FreshStatus.join, FreshStatus.fresh.injEq] at hk
+        subst hk
+        rcases List.mem_cons.mp h with rfl | h
+        · rw [hu, FreshStatus.fresh.injEq] at hv
+          subst hv
+          rcases hq with rfl | hq <;> simp [*]
+        · exact List.mem_append_right _ (a_taken_name_is_tainted hu hq h hvs)
+
+/-- `u = k_new(); m = k_adopt(u); k_free(m); k_use(t)` with an older `t` is
+    discharged, `m = k_adopt(u)` of the caller's `u` is not, nor is a read of a
+    copy of `u`. -/
+theorem the_adoption_witnesses :
+    let start := ReleasedHereState.initial
+    let released (s : ReleasedHereState) := releaseWithProvenance s 1
+    releasedHereDischarges (released (adoptInto (acquireFresh start 0) [0] 1)) 2 1 = true
+      ∧ releasedHereDischarges (released (adoptInto start [0] 1)) 2 1 = false
+      ∧ releasedHereDischarges
+          (released (adoptInto (rebindNonFresh (acquireFresh start 0) 2) [0] 1)) 2 1 = false := by
+  decide
+
+/-! ### The refusal -/
+
+/-- What this body shows of one related pair. `known`: provenance, an inequality
+    or the released-here discharge, which every pair has. -/
+structure PairFacts where
+  known : Bool
+  live : Bool
+  older : Bool
+  acquired : Bool
+  uncaptured : Bool
+  owned : Bool
+
+/-- Whether a read of class `y` is refused after a release of class `x`. -/
+def refusesPair (y x : Pointed) (facts : PairFacts) : Bool :=
+  related y x && !facts.known
+    && !(scalarPair y x && (facts.live || (facts.older && facts.acquired) || facts.uncaptured
+      || facts.owned))
+
+/-- Whether the answer rests on the premise, which the row then lists: nothing
+    else discharges the pair. -/
+def restsOnOwnership (y x : Pointed) (facts : PairFacts) : Bool :=
+  !refusesPair y x facts && refusesPair y x { facts with owned := false }
+
+/-- **Fail-closed**: two pointers through which one object may be read are
+    refused when no fact discharges them. -/
+theorem an_undischarged_pair_of_one_object_is_refused {y x : Pointed} {t : ObjectType}
+    (hy : y.reads t) (hx : x.reads t) :
+    refusesPair y x ⟨false, false, false, false, false, false⟩ = true := by
+  simp [refusesPair, two_readers_of_one_object_are_related hy hx]
+
+/-- A pair of records, and one whose class is not read, keeps its answer. -/
+theorem a_record_pair_keeps_its_answer {y x : Pointed} (h : scalarPair y x = false)
+    (facts : PairFacts) : refusesPair y x facts = (related y x && !facts.known) := by
+  simp [refusesPair, h]
+
+theorem only_a_scalar_pair_rests_on_ownership {y x : Pointed} (h : scalarPair y x = false)
+    (facts : PairFacts) : restsOnOwnership y x facts = false := by
+  simp only [restsOnOwnership, a_record_pair_keeps_its_answer h, Bool.not_and_self]
+
+theorem without_the_premise_no_row_rests_on_it (y x : Pointed) (facts : PairFacts)
+    (h : facts.owned = false) : restsOnOwnership y x facts = false := by
+  obtain ⟨k, l, o, a, u, w⟩ := facts
+  cases h
+  simp [restsOnOwnership]
+
+/-! The shared vectors. -/
+
+inductive VectorTarget where
+  | absent | live | dead | caller
+  deriving DecidableEq, Repr
+
+def VectorTarget.target : VectorTarget → Option Target
+  | .absent => none
+  | .live => some ⟨true, true⟩
+  | .dead => some ⟨true, false⟩
+  | .caller => some ⟨false, true⟩
+
+def vectorLive (known : Bool) (one other : VectorTarget) : Bool :=
+  liveDischarge known ([one, other].filterMap VectorTarget.target)
+
+inductive VectorWritten where
+  | absent | null | acquired | declared | other
+  deriving DecidableEq, Repr
+
+def VectorWritten.written : VectorWritten → Option Written
+  | .absent => none
+  | .null => some .null
+  | .acquired => some .acquired
+  | .declared => some .declared
+  | .other => some .other
+
+inductive VectorHeld where
+  | older | acquired | both | neither
+  deriving DecidableEq, Repr
+
+def vectorHeld (parameter : Bool) (one two : VectorWritten) : VectorHeld :=
+  let writes := [one, two].filterMap VectorWritten.written
+  match holdsOlder parameter writes, holdsAcquired parameter writes with
+  | true, true => .both
+  | true, false => .older
+  | false, true => .acquired
+  | false, false => .neither
+
+inductive VectorPair where
+  | records | scalar | none
+  deriving DecidableEq, Repr
+
+/-- `records`: related, with the older answers only. -/
+def vectorPair (one other : VectorPointed) : VectorPair :=
+  if scalarPair one.pointed other.pointed then .scalar
+  else if related one.pointed other.pointed then .records
+  else .none
+
+/-- Where a path of the vectors stands: `*o`, `*o->a`, `*o->b`, `*o->a->b`. -/
+inductive VectorPath where
+  | root | a | b | underA
+  deriving DecidableEq, Repr
+
+def VectorPath.path : VectorPath → List Name
+  | .root => []
+  | .a => [0]
+  | .b => [1]
+  | .underA => [1, 0]
+
+def vectorOwned (released read : VectorPath) : Bool :=
+  ownedMembersDischarge ⟨true, released.path, read.path, false, false⟩
+
 end QCore.MayAlias

@@ -356,14 +356,20 @@ pub(crate) fn local_declaration(decl: &Value) -> bool {
 /// MAY-ALIAS-TYPEDEF-RECORD): C02-P-ALIAS relates such a name to a use of that
 /// record, and a view of a `void *` root has no declared class to carry that
 /// obligation, so the reader refuses it there. A type that is not read may be
-/// that record. Any other key names no may-alias class.
+/// that record. A pair with a scalar class is not asked here: the reader of
+/// Clang's tree reads the view as its type and relates it to every release
+/// (card SCALAR-POINTEE-COMBINED). Any other key names no may-alias class.
 pub(crate) fn view_has_alias_peers(
     function: Option<&Value>,
     root_decl: Option<&str>,
     key: &str,
     aggregates: &crate::aggregate_value::AggregateFacts,
 ) -> bool {
-    let Some(viewed) = aggregates.record_spelled(key) else {
+    use crate::record_pointer_class::{PointedRecord, related, scalar_pair};
+    let Some(viewed) = aggregates
+        .record_spelled(key)
+        .filter(PointedRecord::may_be_record)
+    else {
         return false;
     };
     let Some(function) = function else {
@@ -376,7 +382,7 @@ pub(crate) fn view_has_alias_peers(
             && node["id"].as_str() != root_decl
             && aggregates
                 .pointed_record(&node["type"])
-                .is_some_and(|other| other.may_alias(&viewed))
+                .is_some_and(|other| related(&other, &viewed) && !scalar_pair(&other, &viewed))
         {
             found = true;
         }

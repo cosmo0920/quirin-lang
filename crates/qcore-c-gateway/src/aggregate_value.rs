@@ -1026,6 +1026,11 @@ impl AggregateFacts {
             }
     }
 
+    /// Whether `field` is a member of a union, whose members are one place.
+    pub(crate) fn in_a_union(&self, field: &str) -> bool {
+        self.unions.contains_key(field)
+    }
+
     /// The members of the union `field` belongs to but itself, with the
     /// union's tag. Empty for a member of a struct.
     fn union_peers(&self, field: &str) -> impl Iterator<Item = (Option<&str>, &Member)> {
@@ -1172,29 +1177,9 @@ impl AggregateFacts {
 
 /// Cards **MAY-ALIAS-TYPEDEF-RECORD** and **MAY-ALIAS-SCALAR-POINTEE** (rule
 /// 5f): the object type a type is one pointer to, as Clang's tree gives it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum ClangPointee {
-    /// The definition's id, the place Clang prints for one with no tag, or
-    /// the tag of a record this unit does not define.
-    Record(String),
-    /// A non-character scalar of this canonical C11 6.5p7 aliasing class.
-    Scalar(String),
-    /// A C11 6.5p7 character type (`char`, `signed char`, `unsigned char`),
-    /// which may alias any object type.
-    Character,
-    /// Possibly an object type, and not read which.
-    Unread,
-}
-
-impl ClangPointee {
-    /// Whether two Clang pointee classes may alias under C11 6.5p7
-    /// (`QCore.MayAlias.related`).
-    pub(crate) fn may_alias(&self, other: &Self) -> bool {
-        self == other
-            || matches!(self, Self::Character | Self::Unread)
-            || matches!(other, Self::Character | Self::Unread)
-    }
-}
+/// The key of a record is its definition's id, the place Clang prints for one
+/// with no tag, or the tag of a record this unit does not define.
+pub(crate) use crate::record_pointer_class::PointedRecord as ClangPointee;
 
 impl AggregateFacts {
     /// The record `ty` is exactly one pointer to. Clang prints `S *` for a

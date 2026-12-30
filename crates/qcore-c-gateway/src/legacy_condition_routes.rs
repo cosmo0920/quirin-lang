@@ -531,12 +531,7 @@ impl Parser<'_> {
                     }
                     // Both operands must be names this rule relates, or the
                     // guard proves nothing it could discharge.
-                    if !self
-                        .alias_classes
-                        .peers(left)
-                        .iter()
-                        .any(|peer| peer == right)
-                    {
+                    if !self.alias_classes.comparable(left, right) {
                         return None;
                     }
                     return Some(PointerDistinctCondition {

@@ -143,4 +143,193 @@ theorem source_read_vectors_hold :
 
 theorem source_read_vectors_count : sourceReadVectors.length = 12 := by decide
 
+def pairVectors : List (VectorPointed × VectorPointed × VectorPair) :=
+  [ (.recordOne, .recordOne, .records)
+  , (.recordOne, .recordTwo, .none)
+  , (.recordOne, .scalarOne, .none)
+  , (.recordOne, .scalarTwo, .none)
+  , (.recordOne, .character, .scalar)
+  , (.recordOne, .unread, .records)
+  , (.recordTwo, .recordOne, .none)
+  , (.recordTwo, .recordTwo, .records)
+  , (.recordTwo, .scalarOne, .none)
+  , (.recordTwo, .scalarTwo, .none)
+  , (.recordTwo, .character, .scalar)
+  , (.recordTwo, .unread, .records)
+  , (.scalarOne, .recordOne, .none)
+  , (.scalarOne, .recordTwo, .none)
+  , (.scalarOne, .scalarOne, .scalar)
+  , (.scalarOne, .scalarTwo, .none)
+  , (.scalarOne, .character, .scalar)
+  , (.scalarOne, .unread, .records)
+  , (.scalarTwo, .recordOne, .none)
+  , (.scalarTwo, .recordTwo, .none)
+  , (.scalarTwo, .scalarOne, .none)
+  , (.scalarTwo, .scalarTwo, .scalar)
+  , (.scalarTwo, .character, .scalar)
+  , (.scalarTwo, .unread, .records)
+  , (.character, .recordOne, .scalar)
+  , (.character, .recordTwo, .scalar)
+  , (.character, .scalarOne, .scalar)
+  , (.character, .scalarTwo, .scalar)
+  , (.character, .character, .scalar)
+  , (.character, .unread, .records)
+  , (.unread, .recordOne, .records)
+  , (.unread, .recordTwo, .records)
+  , (.unread, .scalarOne, .records)
+  , (.unread, .scalarTwo, .records)
+  , (.unread, .character, .records)
+  , (.unread, .unread, .records)
+  ]
+
+theorem pair_vectors_hold :
+    pairVectors.all (fun (a0, a1, expected) => vectorPair a0 a1 == expected) = true := by
+  decide
+
+theorem pair_vectors_count : pairVectors.length = 36 := by decide
+
+def liveVectors : List (Bool × VectorTarget × VectorTarget × Bool) :=
+  [ (true, .absent, .absent, false)
+  , (true, .absent, .live, true)
+  , (true, .absent, .dead, false)
+  , (true, .absent, .caller, false)
+  , (true, .live, .absent, true)
+  , (true, .live, .live, true)
+  , (true, .live, .dead, false)
+  , (true, .live, .caller, false)
+  , (true, .dead, .absent, false)
+  , (true, .dead, .live, false)
+  , (true, .dead, .dead, false)
+  , (true, .dead, .caller, false)
+  , (true, .caller, .absent, false)
+  , (true, .caller, .live, false)
+  , (true, .caller, .dead, false)
+  , (true, .caller, .caller, false)
+  , (false, .absent, .absent, false)
+  , (false, .absent, .live, false)
+  , (false, .absent, .dead, false)
+  , (false, .absent, .caller, false)
+  , (false, .live, .absent, false)
+  , (false, .live, .live, false)
+  , (false, .live, .dead, false)
+  , (false, .live, .caller, false)
+  , (false, .dead, .absent, false)
+  , (false, .dead, .live, false)
+  , (false, .dead, .dead, false)
+  , (false, .dead, .caller, false)
+  , (false, .caller, .absent, false)
+  , (false, .caller, .live, false)
+  , (false, .caller, .dead, false)
+  , (false, .caller, .caller, false)
+  ]
+
+theorem live_vectors_hold :
+    liveVectors.all (fun (a0, a1, a2, expected) => vectorLive a0 a1 a2 == expected) = true := by
+  decide
+
+theorem live_vectors_count : liveVectors.length = 32 := by decide
+
+def heldVectors : List (Bool × VectorWritten × VectorWritten × VectorHeld) :=
+  [ (true, .absent, .absent, .older)
+  , (true, .absent, .null, .older)
+  , (true, .absent, .acquired, .neither)
+  , (true, .absent, .declared, .older)
+  , (true, .absent, .other, .neither)
+  , (true, .null, .absent, .older)
+  , (true, .null, .null, .older)
+  , (true, .null, .acquired, .neither)
+  , (true, .null, .declared, .older)
+  , (true, .null, .other, .neither)
+  , (true, .acquired, .absent, .neither)
+  , (true, .acquired, .null, .neither)
+  , (true, .acquired, .acquired, .neither)
+  , (true, .acquired, .declared, .neither)
+  , (true, .acquired, .other, .neither)
+  , (true, .declared, .absent, .older)
+  , (true, .declared, .null, .older)
+  , (true, .declared, .acquired, .neither)
+  , (true, .declared, .declared, .older)
+  , (true, .declared, .other, .neither)
+  , (true, .other, .absent, .neither)
+  , (true, .other, .null, .neither)
+  , (true, .other, .acquired, .neither)
+  , (true, .other, .declared, .neither)
+  , (true, .other, .other, .neither)
+  , (false, .absent, .absent, .neither)
+  , (false, .absent, .null, .both)
+  , (false, .absent, .acquired, .acquired)
+  , (false, .absent, .declared, .older)
+  , (false, .absent, .other, .neither)
+  , (false, .null, .absent, .both)
+  , (false, .null, .null, .both)
+  , (false, .null, .acquired, .acquired)
+  , (false, .null, .declared, .older)
+  , (false, .null, .other, .neither)
+  , (false, .acquired, .absent, .acquired)
+  , (false, .acquired, .null, .acquired)
+  , (false, .acquired, .acquired, .acquired)
+  , (false, .acquired, .declared, .neither)
+  , (false, .acquired, .other, .neither)
+  , (false, .declared, .absent, .older)
+  , (false, .declared, .null, .older)
+  , (false, .declared, .acquired, .neither)
+  , (false, .declared, .declared, .older)
+  , (false, .declared, .other, .neither)
+  , (false, .other, .absent, .neither)
+  , (false, .other, .null, .neither)
+  , (false, .other, .acquired, .neither)
+  , (false, .other, .declared, .neither)
+  , (false, .other, .other, .neither)
+  ]
+
+theorem held_vectors_hold :
+    heldVectors.all (fun (a0, a1, a2, expected) => vectorHeld a0 a1 a2 == expected) = true := by
+  decide
+
+theorem held_vectors_count : heldVectors.length = 50 := by decide
+
+def ownedVectors : List (VectorPath × VectorPath × Bool) :=
+  [ (.root, .root, false)
+  , (.root, .a, false)
+  , (.root, .b, false)
+  , (.root, .underA, false)
+  , (.a, .root, true)
+  , (.a, .a, false)
+  , (.a, .b, true)
+  , (.a, .underA, false)
+  , (.b, .root, true)
+  , (.b, .a, true)
+  , (.b, .b, false)
+  , (.b, .underA, true)
+  , (.underA, .root, true)
+  , (.underA, .a, true)
+  , (.underA, .b, true)
+  , (.underA, .underA, false)
+  ]
+
+theorem owned_vectors_hold :
+    ownedVectors.all (fun (a0, a1, expected) => vectorOwned a0 a1 == expected) = true := by
+  decide
+
+theorem owned_vectors_count : ownedVectors.length = 16 := by decide
+
+def takesOverVectors : List (ParameterMode × Bool) :=
+  [ (.borrowed, false)
+  , (.owned, false)
+  , (.out, false)
+  , (.consumed, true)
+  , (.released, true)
+  , (.releasedIfHeap, true)
+  , (.stored, true)
+  , (.removed, true)
+  , (.consumedOnNonnull, true)
+  , (.releasedOnReturn, true)
+  ]
+
+theorem takes_over_vectors_hold :
+    takesOverVectors.all (fun (a0, expected) => takesOver a0 == expected) = true := by
+  decide
+
+theorem takes_over_vectors_count : takesOverVectors.length = 10 := by decide
+
 end QCore.Vectors.MayAliasVectors

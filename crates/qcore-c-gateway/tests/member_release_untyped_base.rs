@@ -384,7 +384,10 @@ fn the_lexical_premises_still_decide() {
         "twice",
         &format!("{record}void twice(r_t *r) {{\n  free(r->s);\n  free(r->s);\n}}\n"),
     );
-    assert_eq!(found, [named("r", "s"), named("r", "s")]);
+    // Card SCALAR-POINTEE-COMBINED: the second release reads the character
+    // pointer the first released, and no premise tells one member from itself.
+    let again = "UnknownAlias { variable: \"r->s/r->s\" }".to_owned();
+    assert_eq!(found, [named("r", "s"), again, named("r", "s")]);
     // Released, then the parent read through after its own release.
     assert_not_safe(
         "parent_then_member",

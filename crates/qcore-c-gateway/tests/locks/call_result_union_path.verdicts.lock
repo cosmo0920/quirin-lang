@@ -181,6 +181,9 @@
       "contracts": "call_result_union_path",
       "contracts_sha256": "dc65e04f3cf888b9a70c2eeb6f9187322038c0c6de9cbbc38044ca80de1ac15f",
       "diagnostics": [
+        "UnknownAlias { variable: \"b->u.other_ptr/b->u.other_ptr\" }",
+        "UnknownAlias { variable: \"b/b->u.other_ptr\" }",
+        "UnknownAlias { variable: \"buf/b->u.other_ptr\" }",
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
       ],
       "entry": "w",

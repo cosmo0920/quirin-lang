@@ -4,6 +4,7 @@
       "contracts": "multi_parent_borrow",
       "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
       "diagnostics": [
+        "UnknownAlias { variable: \"alias/p1\" }",
         "UseAfterRelease { acquisition_line: 13 }"
       ],
       "entry": "test",
@@ -64,6 +65,7 @@
       "contracts": "multi_parent_borrow",
       "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
       "diagnostics": [
+        "UnknownAlias { variable: \"res/p1\" }",
         "UseAfterRelease { acquisition_line: 13 }"
       ],
       "entry": "test",
@@ -75,6 +77,7 @@
       "contracts": "multi_parent_borrow",
       "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
       "diagnostics": [
+        "UnknownAlias { variable: \"res/p2\" }",
         "UseAfterRelease { acquisition_line: 17 }"
       ],
       "entry": "test",
@@ -99,6 +102,7 @@
       "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
       "diagnostics": [
         "InvalidRelease { acquisition_line: 17 }",
+        "UnknownAlias { variable: \"p1/res\" }",
         "Unsupported { description: \"multi-parent-borrow-parent-unknown: liveness of candidate parent(s) at `resolve_config_path` is unknown\" }"
       ],
       "entry": "test",

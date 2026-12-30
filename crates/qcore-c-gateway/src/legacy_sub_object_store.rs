@@ -464,7 +464,7 @@ pub(super) fn transfer(
             node.line,
             std::slice::from_ref(read),
             &state,
-            &context.caller_sites,
+            &context.not_new,
             alias,
             diagnostics,
         );

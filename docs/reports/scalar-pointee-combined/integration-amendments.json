@@ -1,0 +1,18 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SCALAR-POINTEE-COMBINED",
+ "base": "abafca070",
+ "measured_tip": "88cfd3ff6",
+ "increment_paragraph": "**SCALAR-POINTEE-COMBINED** (2026-12-30; base `abafca070`, completes main's MAY-ALIAS-SCALAR-POINTEE; gateway rule 5f amended; [report](../../reports/scalar-pointee-combined/README.md)). A read through a pointer to a scalar stays related to a release of a pointer that may denote the same object, and three facts of the body now discharge the pair: what is read is acquired here and live, it is older than the released object, or the released pointer is never copied. Ordinary destructors rest on a stated premise the user chose, P-OWNED-MEMBERS (a record owns what its members point to), which every row that uses it lists. A call that takes an argument over no longer returns a new object: `m = k_adopt(u); k_free(m); k_use(t);` was `Safe` and is `Unknown`. `QCore.MayAlias` states and proves them. Fluent Bit was not measured by this card.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MAY-ALIAS-SCALAR-MEMBER-ADDRESS",
+   "operation": "register",
+   "title": "A read through a pointer to a scalar member after a release of its record is Safe",
+   "text": "SOUNDNESS, measured, pre-existing. `int w(int *p, struct s *q) { k_free(q); return *p; }` is Safe, though `p` may be `&q->n`: C11 6.5p7 lets an `int` lvalue read an `int` member, and the relation asks for a common class of the two pointees. DISCHARGE: a scalar is related to every record with a member of its type, at any depth, measured on Fluent Bit first.",
+   "source": "docs/reports/scalar-pointee-combined/README.md",
+   "recorded_by": "SCALAR-POINTEE-COMBINED"
+  }
+ ]
+}

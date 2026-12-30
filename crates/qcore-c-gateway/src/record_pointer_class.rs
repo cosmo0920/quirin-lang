@@ -62,6 +62,13 @@ pub(crate) enum PointedRecord {
     Unread,
 }
 
+impl PointedRecord {
+    /// Whether the object may be a record as far as the type says it.
+    pub(crate) fn may_be_record(&self) -> bool {
+        matches!(self, Self::Record(_) | Self::Unread)
+    }
+}
+
 /// `QCore.MayAlias.related`: whether two names of these classes may point to
 /// one object as far as their declared types say under C11 6.5p7.
 pub(crate) fn related(one: &PointedRecord, other: &PointedRecord) -> bool {
@@ -76,6 +83,19 @@ pub(crate) fn related(one: &PointedRecord, other: &PointedRecord) -> bool {
         | (PointedRecord::Unread, _)
         | (_, PointedRecord::Unread) => true,
     }
+}
+
+/// `QCore.MayAlias.scalarPair`: whether the two classes are read, are related
+/// and are not one record twice. Only such a pair has the discharges of
+/// `legacy_scalar_pair`; a pair of records, and one whose class is not read
+/// (a `void *` among them), keeps the answers of the older cards.
+pub(crate) fn scalar_pair(one: &PointedRecord, other: &PointedRecord) -> bool {
+    use PointedRecord::{Character, Scalar, Unread};
+    related(one, other)
+        && ![one, other].contains(&&Unread)
+        && [one, other]
+            .iter()
+            .any(|class| matches!(class, Scalar(_) | Character))
 }
 
 /// Classification of a sequence of C11 plain type-specifier keywords for

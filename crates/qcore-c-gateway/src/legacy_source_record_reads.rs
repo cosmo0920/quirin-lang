@@ -36,12 +36,18 @@
 //! read one everywhere.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use serde_json::Value;
 
+use super::owned_members::{
+    CalleeBody, FromFormal, MemberPath, Operand, OwnedMembers, Release, nodes_on,
+};
+use super::scalar_pair_route::{Objects, names_in, released_elements};
 use super::{LegacyCfg, LegacyCfgNode, LegacyInstruction, LegacyNodeId, Token};
 use crate::aggregate_value::{AggregateFacts, ClangPointee};
 use crate::may_alias::{NameScope, ReadThrough, ReleasedThrough, source_release_obliges};
+use crate::record_pointer_class::{related, scalar_pair};
 use crate::typed_access_path::{StatementIndex, a_certificate_is_analysed, definition_ast, offset};
 use crate::typed_c_ast::{children, kind};
 use qcore_schemas::contract::{
@@ -70,12 +76,41 @@ pub struct SourceRead {
     /// `void *` keeps its existing behavior.
     #[serde(default)]
     pub void_release: bool,
+    /// Card **SCALAR-POINTEE-COMBINED**: the read or its peers are of a scalar
+    /// class, so the discharges of [`super::scalar_pair_route`] are asked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub scalar: bool,
+    /// The peers are other members of the record the read goes through, or the
+    /// read is of that record: [`super::owned_members::PREMISE`] tells them
+    /// apart.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub owned_members: bool,
+}
+
+/// What relates a read and a release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pair {
+    /// Two records, or a class that is not read: the older cards' answer.
+    Records,
+    /// `QCore.MayAlias.scalarPair`.
+    Scalar,
+}
+
+/// One release of a place, or by a callee through a formal.
+struct Released {
+    class: ClangPointee,
+    /// The members it goes through, when it is a plain path.
+    path: Option<MemberPath>,
+    /// The nodes that make it.
+    nodes: BTreeSet<LegacyNodeId>,
+    /// The call that makes it.
+    call: usize,
 }
 
 impl Read {
     fn may_read(&self, released: &ClangPointee) -> bool {
         if self.record {
-            may_be_one(released, &self.pointee)
+            related(released, &self.pointee)
         } else {
             *released == ClangPointee::Unread
         }
@@ -85,6 +120,10 @@ impl Read {
 struct Read {
     through: ReadThrough,
     place: String,
+    /// Every name of its expression.
+    mentions: BTreeSet<String>,
+    /// The members it goes through, when it is a plain path.
+    path: Option<MemberPath>,
     pointee: ClangPointee,
     /// Whether the read object is, or may be, a record. A read through any
     /// other pointer (`*p` of an `int *`) is related only to a release whose
@@ -97,6 +136,17 @@ struct Read {
     after: Vec<usize>,
     /// The arms of tests of two names it stands in, on its lines.
     arms: Vec<Arm>,
+}
+
+impl Read {
+    /// The name of the body the read goes through, if it goes through one.
+    fn name(&self) -> Option<&str> {
+        matches!(
+            self.through,
+            ReadThrough::Name(NameScope::Own) | ReadThrough::NameToLoad
+        )
+        .then_some(self.place.as_str())
+    }
 }
 
 /// An arm of `if (a != b)` or `if (a == b)`.
@@ -157,6 +207,8 @@ struct Argument {
     records: Vec<ClangPointee>,
     /// A plain name whose release the name's own class answers.
     named: bool,
+    operand: Option<Operand>,
+    path: Option<MemberPath>,
 }
 
 struct Walk<'a> {
@@ -172,6 +224,8 @@ struct Walk<'a> {
     calls: Vec<Call>,
     /// The places this body releases, with the records each may be.
     places: BTreeMap<String, Vec<ClangPointee>>,
+    /// How each of them is released.
+    released: BTreeMap<String, Vec<Released>>,
     statement: Statement,
     /// Inside a statement expression, whose statements the enclosing full
     /// expression does not order.
@@ -215,7 +269,7 @@ fn past_casts(mut node: &Value) -> &Value {
 }
 
 /// The type of `node` with no typedef at its top.
-fn type_of(node: &Value) -> &str {
+pub(super) fn type_of(node: &Value) -> &str {
     let ty = &node["type"];
     ty["desugaredQualType"]
         .as_str()
@@ -249,7 +303,7 @@ fn is_left_by_return(block: &Value) -> bool {
 }
 
 /// Whether no expression of `definition` has a type that may point to a
-/// record: each pointer or array is one of `void` or a builtin type. For a
+/// record or a scalar: each pointer or array is one of `void`. For a
 /// definition read without the declarations of its unit.
 fn points_to_no_record(definition: &Value) -> bool {
     let plain = |text: &str| {
@@ -261,24 +315,7 @@ fn points_to_no_record(definition: &Value) -> bool {
                     .filter(|word| {
                         !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit())
                     })
-                    .all(|word| {
-                        matches!(
-                            word,
-                            "void"
-                                | "char"
-                                | "short"
-                                | "int"
-                                | "long"
-                                | "signed"
-                                | "unsigned"
-                                | "float"
-                                | "double"
-                                | "_Bool"
-                                | "const"
-                                | "volatile"
-                                | "restrict"
-                        )
-                    }))
+                    .all(|word| matches!(word, "void" | "const" | "volatile" | "restrict")))
     };
     let named_function = kind(definition) == "DeclRefExpr"
         && definition["referencedDecl"]["kind"].as_str() == Some("FunctionDecl");
@@ -385,34 +422,147 @@ impl Walk<'_> {
             && !self.places.contains_key(name)
     }
 
-    /// Whether a release through `name` leaves `read` unresolved.
-    fn obliges(&self, read: &Read, name: &str) -> bool {
+    /// How a release through `name` leaves `read` unresolved, if it does.
+    fn obliges(&self, read: &Read, name: &str) -> Option<Pair> {
         // A place is no name of the read, even spelled the same: `h->m->n`
         // after a release of `h->m` reads the released object.
-        if let Some(records) = self.places.get(name) {
-            return source_release_obliges(read.through, ReleasedThrough::Place)
-                && records.iter().any(|one| read.may_read(one));
-        }
-        let scope = if self.file_scope.contains(name) {
-            NameScope::File
+        let (released, classes) = if let Some(records) = self.places.get(name) {
+            (ReleasedThrough::Place, records.clone())
         } else {
-            NameScope::Own
+            let scope = if self.file_scope.contains(name) {
+                NameScope::File
+            } else {
+                NameScope::Own
+            };
+            // The name itself is judged by its own rule, unless it is two names.
+            let itself = read.through != ReadThrough::Loaded
+                && read.place == name
+                && !(self.own.contains(name) && self.file_scope.contains(name));
+            if itself {
+                return None;
+            }
+            let mut classes = self.classes.get(name).cloned().unwrap_or_default();
+            // Card MAY-ALIAS-VOID-RELEASE: a released `void *` is treated as an
+            // unread record (related to every classed pointee) unless discharged
+            // by fresh local provenance at its release.
+            if self.void_names.contains(name) {
+                classes.push(ClangPointee::Unread);
+            }
+            (ReleasedThrough::Name(scope), classes)
         };
-        // The name itself is judged by its own rule, unless it is two names.
-        let itself = read.through != ReadThrough::Loaded
-            && read.place == name
-            && !(self.own.contains(name) && self.file_scope.contains(name));
-        let class_matches = self
-            .classes
-            .get(name)
-            .is_some_and(|known| known.iter().any(|one| read.may_read(one)));
-        // Card MAY-ALIAS-VOID-RELEASE: a released `void *` is treated as an
-        // unread record (related to every classed pointee) unless discharged by
-        // fresh local provenance at its release.
-        let void_matches = self.void_names.contains(name) && read.may_read(&ClangPointee::Unread);
-        !itself
-            && source_release_obliges(read.through, ReleasedThrough::Name(scope))
-            && (class_matches || void_matches)
+        if !source_release_obliges(read.through, released) {
+            return None;
+        }
+        let mut pair = None;
+        for class in classes.iter().filter(|class| read.may_read(class)) {
+            if !(read.record && scalar_pair(class, &read.pointee)) {
+                return Some(Pair::Records);
+            }
+            pair = Some(Pair::Scalar);
+        }
+        pair
+    }
+
+    /// Whether the ownership premise tells the object of `read` from every one
+    /// a release of the place `name` releases.
+    fn apart_by_ownership(
+        &self,
+        cfg: &LegacyCfg,
+        owned: &OwnedMembers<'_>,
+        read: &Read,
+        name: &str,
+    ) -> bool {
+        let (Some(path), Some(released)) = (&read.path, self.released.get(name)) else {
+            return false;
+        };
+        let releases = released
+            .iter()
+            .filter(|one| read.may_read(&one.class))
+            .map(|one| Release {
+                path: one.path.as_ref(),
+                nodes: &one.nodes,
+                call: one.call,
+            })
+            .collect::<Vec<_>>();
+        !releases.is_empty()
+            && owned.tells_apart(cfg, path, &nodes_on(cfg, read.statement.lines), &releases)
+    }
+
+    /// Give `read` with these `peers` to the nodes it runs at.
+    fn place(
+        &self,
+        cfg: &LegacyCfg,
+        read: &Read,
+        peers: Vec<String>,
+        (scalar, owned_members): (bool, bool),
+        found: &mut BTreeMap<LegacyNodeId, Vec<SourceRead>>,
+    ) {
+        let bound_name = read.through != ReadThrough::Loaded
+            && !self.file_scope.contains(&read.place)
+            && read.through != ReadThrough::Name(NameScope::File);
+        // Card MAY-ALIAS-ELEMENT-INEQUALITY (`QCore.MayAlias.offsetComparable`):
+        // an inequality `p != q` separates `p` from `q`, not `p + i` or `p + 1`
+        // from `q`. Only exact offset 0 (`p->n`, `(*p).n`, `p[0].n`, `0[p].n`)
+        // on a body name against body-name peers is comparable; a file-scope
+        // peer or released place can also change between the test and the read,
+        // so those are partitioned out rather than withholding comparability
+        // from other peers.
+        let (named, others) = if bound_name && crate::may_alias::offset_comparable(read.exact) {
+            peers.into_iter().partition::<Vec<_>, _>(|peer| {
+                !self.file_scope.contains(peer) && !self.places.contains_key(peer)
+            })
+        } else {
+            (Vec::new(), peers)
+        };
+        let (named_void, named_regular): (Vec<_>, Vec<_>) = named
+            .into_iter()
+            .partition(|peer| self.is_void_only_own(peer));
+        let (other_void, other_regular): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|peer| self.is_void_only_own(peer));
+        for (comparable, void_release, peers) in [
+            (true, false, named_regular),
+            (true, true, named_void),
+            (false, false, other_regular),
+            (false, true, other_void),
+        ] {
+            if peers.is_empty() {
+                continue;
+            }
+            // Only the typed rules placed a read through a name of the body
+            // before; they ask at the instruction, so its place is read finer.
+            // Card SCALAR-POINTEE-COMBINED: a scalar read has no rule before.
+            let finer = (scalar || read.through == ReadThrough::Name(NameScope::Own))
+                && peers.iter().all(|peer| !self.file_scope.contains(peer));
+            let (nodes, after_own_release) = finer
+                .then(|| at_its_call(cfg, read, &self.calls, scalar).map(|nodes| (nodes, false)))
+                .flatten()
+                .unwrap_or_else(|| {
+                    let structured = finer && !self.jumps;
+                    let nodes = if structured {
+                        statement_nodes(cfg, read, self, scalar)
+                    } else {
+                        line_nodes(cfg, read)
+                    };
+                    placed(cfg, read, &peers, &self.calls, nodes, structured)
+                });
+            let entry = SourceRead {
+                place: read.place.clone(),
+                peers,
+                bound_name,
+                comparable,
+                after_own_release,
+                void_release,
+                scalar,
+                owned_members,
+            };
+            for id in nodes {
+                let known = found.entry(id).or_default();
+                if !known.contains(&entry) {
+                    known.push(entry.clone());
+                }
+            }
+        }
     }
 
     fn scope(&self, decl: &Value) -> NameScope {
@@ -521,7 +671,15 @@ impl Walk<'_> {
                 return;
             };
             let scope = self.scope(decl);
-            let viewed = self.aggregates.pointed_record(&decl["type"]).as_ref() != Some(pointee);
+            let declared = self.aggregates.pointed_record(&decl["type"]);
+            let viewed = declared.as_ref() != Some(pointee);
+            // Card SCALAR-POINTEE-COMBINED: `((S *) p)->n` of a `char *p` reads
+            // what a pointer of the declared type may denote, too.
+            if let Some(declared) = declared.filter(|class| viewed && !class.may_be_record())
+                && kind(pointer) != "DeclRefExpr"
+            {
+                self.note_as(node, &declared, true, exact);
+            }
             let through = if scope == NameScope::Own && (self.loading || viewed) {
                 ReadThrough::NameToLoad
             } else {
@@ -534,6 +692,8 @@ impl Walk<'_> {
         self.reads.push(Read {
             through,
             place,
+            mentions: names_in(node),
+            path: MemberPath::of(node),
             pointee: pointee.clone(),
             record,
             exact,
@@ -714,14 +874,20 @@ impl Walk<'_> {
                 _ => break,
             };
         }
-        // `(struct s *) v` views `v` as a record that `v` does not declare.
-        let named = kind(node) == "DeclRefExpr"
-            && records.iter().all(|record| {
-                self.aggregates
-                    .pointed_record(&node["referencedDecl"]["type"])
-                    .as_ref()
-                    == Some(record)
-            });
+        // `(struct s *) v` views `v` as a record that `v` does not declare. A
+        // view as a scalar says nothing new of a name that has a class.
+        let mut named = false;
+        if kind(node) == "DeclRefExpr" {
+            let declared = self
+                .aggregates
+                .pointed_record(&node["referencedDecl"]["type"]);
+            if declared.is_some() {
+                records.retain(ClangPointee::may_be_record);
+            }
+            named = records
+                .iter()
+                .all(|record| declared.as_ref() == Some(record));
+        }
         // Card MAY-ALIAS-VOID-RELEASE: a non-null `void *` place (e.g. `h->v`,
         // `*vp`, `get_void()`) is treated as an unread record. `free(h->buf)`
         // with `char *buf` converts to `void *` at the call: that one is typed.
@@ -738,6 +904,8 @@ impl Walk<'_> {
             }),
             records,
             named,
+            operand: Operand::of(argument),
+            path: MemberPath::of(node),
         }
     }
 
@@ -749,9 +917,22 @@ impl Walk<'_> {
         &mut self,
         cfg: &mut LegacyCfg,
         contracts: &ResourceContracts,
-        callee_cache: &mut BTreeMap<String, Vec<ClangPointee>>,
+        callee_cache: &mut CalleeReleases,
     ) {
         let mut at: BTreeMap<LegacyNodeId, BTreeSet<String>> = BTreeMap::new();
+        let mut made: Vec<(String, Released)> = Vec::new();
+        let spelled = self
+            .calls
+            .iter()
+            .map(|call| {
+                let arguments = call.arguments.iter().map(|one| one.text.clone());
+                (
+                    call.callee.clone(),
+                    arguments.collect::<Vec<_>>(),
+                    call.line,
+                )
+            })
+            .collect::<Vec<_>>();
         for call in &mut self.calls {
             let positions = releases_at(contracts, &call.callee);
             let (first, last) = call.lines;
@@ -802,14 +983,56 @@ impl Walk<'_> {
                 if records.is_empty() {
                     continue;
                 }
+                // Card SCALAR-POINTEE-COMBINED: `x_free(v[i])` of a collection.
+                let element = nodes
+                    .iter()
+                    .copied()
+                    .filter(|&id| {
+                        super::scalar_pair_route::releases_element(
+                            &cfg.nodes[id].instruction,
+                            &call.callee,
+                            &text,
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                let alike = spelled
+                    .iter()
+                    .filter(|(callee, arguments, line)| {
+                        *callee == call.callee
+                            && first <= *line
+                            && *line <= last
+                            && arguments.contains(&text)
+                    })
+                    .count();
+                let released_at = if !element.is_empty()
+                    && alike <= element.len()
+                    && !records.iter().any(ClangPointee::may_be_record)
+                {
+                    &element
+                } else {
+                    &released_at
+                };
+                let path = call
+                    .arguments
+                    .get(position)
+                    .and_then(|argument| argument.path.clone());
                 let known = self.places.entry(text.clone()).or_default();
                 for record in records {
+                    made.push((
+                        text.clone(),
+                        Released {
+                            class: record.clone(),
+                            path: path.clone(),
+                            nodes: released_at.iter().copied().collect(),
+                            call: call.span.0,
+                        },
+                    ));
                     if !known.contains(&record) {
                         known.push(record);
                     }
                 }
                 call.places.insert(text.clone());
-                for &id in &released_at {
+                for &id in released_at {
                     at.entry(id).or_default().insert(text.clone());
                 }
             }
@@ -820,9 +1043,20 @@ impl Walk<'_> {
             if !callee_records.is_empty() {
                 let place = format!("{}()", call.callee);
                 let known = self.places.entry(place.clone()).or_default();
-                for record in callee_records {
-                    if !known.contains(&record) {
-                        known.push(record);
+                for CalleeRelease { class, path } in callee_records {
+                    made.push((
+                        place.clone(),
+                        Released {
+                            class: class.clone(),
+                            path: path.and_then(|path| {
+                                path.at(|at| call.arguments.get(at)?.operand.clone())
+                            }),
+                            nodes: released_at.iter().copied().collect(),
+                            call: call.span.0,
+                        },
+                    ));
+                    if !known.contains(&class) {
+                        known.push(class);
                     }
                 }
                 call.places.insert(place.clone());
@@ -845,6 +1079,9 @@ impl Walk<'_> {
                     .insert(UNREAD_PLACE.to_owned(), vec![ClangPointee::Unread]);
                 at.entry(id).or_default().insert(UNREAD_PLACE.to_owned());
             }
+        }
+        for (place, release) in made {
+            self.released.entry(place).or_default().push(release);
         }
         for (id, places) in at {
             cfg.nodes[id].source_releases = places.into_iter().collect();
@@ -1013,7 +1250,7 @@ impl Walk<'_> {
     }
 }
 
-fn is_arithmetic(ty: &str) -> bool {
+pub(super) fn is_arithmetic(ty: &str) -> bool {
     ty.split_whitespace().all(|word| {
         matches!(
             word,
@@ -1031,7 +1268,7 @@ fn is_arithmetic(ty: &str) -> bool {
     })
 }
 
-fn mentioned(node: &Value, names: &mut BTreeSet<String>) {
+pub(super) fn mentioned(node: &Value, names: &mut BTreeSet<String>) {
     if kind(node) == "DeclRefExpr"
         && let Some(name) = node["referencedDecl"]["name"].as_str()
     {
@@ -1040,12 +1277,6 @@ fn mentioned(node: &Value, names: &mut BTreeSet<String>) {
     for child in children(node) {
         mentioned(child, names);
     }
-}
-
-/// Whether two types may point to one object under C11 6.5p7
-/// (`QCore.MayAlias.related`).
-fn may_be_one(one: &ClangPointee, other: &ClangPointee) -> bool {
-    one.may_alias(other)
 }
 
 fn is_released(mode: Option<&ResourceParameterMode>) -> bool {
@@ -1070,41 +1301,104 @@ fn releases_at(contracts: &ResourceContracts, callee: &str) -> BTreeSet<usize> {
         .collect()
 }
 
+/// One object a call of a callee releases that no argument of it names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CalleeRelease {
+    class: ClangPointee,
+    /// The members it is reached by from a formal, where the body shows them.
+    path: Option<FromFormal>,
+}
+
+type CalleeReleases = BTreeMap<String, Vec<CalleeRelease>>;
+
+/// How deep the calls of callees are followed from formal to formal.
+const CALLEE_DEPTH: usize = 8;
+
 /// Card **MAY-ALIAS-RELEASED-IN-CALLEE**: the record types (or `Unread` for
 /// `void *` / unreadable bodies) that `callee` releases through its formals or
-/// non-fresh places, transitively across same-TU helpers.
+/// non-fresh places, transitively across same-TU helpers. Card
+/// SCALAR-POINTEE-COMBINED: with the path from a formal each is released by.
 fn callee_released_records(
     callee: &str,
     contracts: &ResourceContracts,
-    memo: &mut BTreeMap<String, Vec<ClangPointee>>,
-) -> Vec<ClangPointee> {
+    memo: &mut CalleeReleases,
+) -> Vec<CalleeRelease> {
     if callee.is_empty() {
         return Vec::new();
     }
-    if let Some(cached) = memo.get(callee) {
-        return cached.clone();
-    }
+    let mut classes = BTreeMap::new();
+    released_from(callee, contracts, memo, &mut classes, &mut Vec::new())
+}
+
+/// The classes of [`callee_released_records`], whatever calls whom.
+fn released_classes(
+    callee: &str,
+    contracts: &ResourceContracts,
+    direct: &mut BTreeMap<String, DirectReleases>,
+) -> Vec<ClangPointee> {
     let mut seen = BTreeSet::new();
     let mut work = vec![callee.to_owned()];
-    let mut records = Vec::new();
+    let mut classes = Vec::new();
     while let Some(current) = work.pop() {
         if !seen.insert(current.clone()) {
             continue;
         }
-        let (direct, sub_callees) = direct_callee_releases(&current, contracts);
-        for record in direct {
-            if !records.contains(&record) {
-                records.push(record);
+        let found = direct
+            .entry(current)
+            .or_insert_with_key(|current| direct_callee_releases(current, contracts));
+        for release in &found.releases {
+            if !classes.contains(&release.class) {
+                classes.push(release.class.clone());
             }
         }
-        for sub in sub_callees {
-            if !seen.contains(&sub) {
-                work.push(sub);
+        work.extend(found.calls.iter().map(|call| call.callee.clone()));
+    }
+    classes
+}
+
+fn released_from(
+    callee: &str,
+    contracts: &ResourceContracts,
+    memo: &mut CalleeReleases,
+    direct: &mut BTreeMap<String, DirectReleases>,
+    stack: &mut Vec<String>,
+) -> Vec<CalleeRelease> {
+    if let Some(cached) = memo.get(callee) {
+        return cached.clone();
+    }
+    let DirectReleases {
+        mut releases,
+        calls,
+    } = direct
+        .entry(callee.to_owned())
+        .or_insert_with_key(|callee| direct_callee_releases(callee, contracts))
+        .clone();
+    stack.push(callee.to_owned());
+    for call in calls {
+        let recursive = stack.contains(&call.callee) || stack.len() > CALLEE_DEPTH;
+        let below = if recursive {
+            released_classes(&call.callee, contracts, direct)
+                .into_iter()
+                .map(|class| CalleeRelease { class, path: None })
+                .collect()
+        } else {
+            released_from(&call.callee, contracts, memo, direct, stack)
+                .into_iter()
+                .map(|release| CalleeRelease {
+                    path: release.path.and_then(|path| call.translated(&path)),
+                    class: release.class,
+                })
+                .collect::<Vec<_>>()
+        };
+        for release in below {
+            if !releases.contains(&release) {
+                releases.push(release);
             }
         }
     }
-    memo.insert(callee.to_owned(), records.clone());
-    records
+    stack.pop();
+    memo.insert(callee.to_owned(), releases.clone());
+    releases
 }
 
 /// Whether `expr` (past casts/parens) is a direct call to a contract returning
@@ -1121,9 +1415,10 @@ fn is_fresh_owned_call(expr: &Value, contracts: &ResourceContracts) -> bool {
     else {
         return false;
     };
-    contracts
-        .contract(callee)
-        .is_some_and(|c| matches!(c.result, ResourceReturnMode::Owned { .. }))
+    contracts.contract(callee).is_some_and(|c| {
+        matches!(c.result, ResourceReturnMode::Owned { .. })
+            && crate::may_alias::taken_positions(c).is_empty()
+    })
 }
 
 /// Collect the local `VarDecl` IDs that hold a fresh `Owned` result, and any
@@ -1193,172 +1488,250 @@ fn collect_fresh_locals(
     }
 }
 
+/// What one body releases itself, and the calls it makes.
+#[derive(Clone, Default)]
+struct DirectReleases {
+    releases: Vec<CalleeRelease>,
+    calls: Vec<SubCall>,
+}
+
+/// A call of a callee's body.
+#[derive(Clone)]
+struct SubCall {
+    callee: String,
+    operands: Vec<Option<Operand>>,
+    span: (usize, usize),
+    body: Rc<CalleeBody>,
+}
+
+impl SubCall {
+    /// `path` of its callee, from a formal of the body that makes the call.
+    fn translated(&self, path: &FromFormal) -> Option<FromFormal> {
+        let path = path.at(|at| self.operands.get(at)?.clone());
+        self.body.path_of_a_formal(path, self.span)
+    }
+}
+
+/// One body whose releases are read.
+struct CalleeWalk<'a> {
+    index: &'a StatementIndex,
+    contracts: &'a ResourceContracts,
+    /// Its formals by id: position and class.
+    formals: BTreeMap<String, (usize, Option<ClangPointee>)>,
+    fresh_locals: BTreeSet<String>,
+    own_released: BTreeSet<usize>,
+    body: Rc<CalleeBody>,
+    found: DirectReleases,
+}
+
 /// Direct non-formal (or cross-typed formal) releases inside `callee`'s body,
-/// plus the names of functions `callee` directly calls.
-fn direct_callee_releases(
-    callee: &str,
-    contracts: &ResourceContracts,
-) -> (Vec<ClangPointee>, Vec<String>) {
+/// plus the calls `callee` makes.
+fn direct_callee_releases(callee: &str, contracts: &ResourceContracts) -> DirectReleases {
     let Some(index) = StatementIndex::read(callee) else {
         // Fail closed when `callee` is known to carry a member-effect summary
         // in this unit but its AST could not be read.
-        if contracts.member_effect(callee).is_some() {
-            return (vec![ClangPointee::Unread], Vec::new());
-        }
-        return (Vec::new(), Vec::new());
+        let hidden = contracts.member_effect(callee).is_some();
+        return DirectReleases {
+            releases: hidden
+                .then_some(CalleeRelease {
+                    class: ClangPointee::Unread,
+                    path: None,
+                })
+                .into_iter()
+                .collect(),
+            calls: Vec::new(),
+        };
     };
-    let mut formals: BTreeMap<String, (usize, Option<ClangPointee>, bool)> = BTreeMap::new();
-    let mut param_pos = 0usize;
-    for child in children(&index.function) {
-        if kind(child) == "ParmVarDecl" {
-            if let Some(id) = child["id"].as_str() {
-                formals.insert(
-                    id.to_owned(),
-                    (
-                        param_pos,
-                        index.aggregates.pointed_record(&child["type"]),
-                        index.aggregates.is_void_pointer(&child["type"]),
-                    ),
-                );
-            }
-            param_pos += 1;
-        }
-    }
+    let formals = children(&index.function)
+        .iter()
+        .filter(|child| kind(child) == "ParmVarDecl")
+        .enumerate()
+        .filter_map(|(at, child)| {
+            let class = index.aggregates.pointed_record(&child["type"]);
+            Some((child["id"].as_str()?.to_owned(), (at, class)))
+        })
+        .collect();
     let mut declared = BTreeSet::new();
     let mut candidates = BTreeSet::new();
     let mut mutated = BTreeSet::new();
-    for child in children(&index.function) {
-        if kind(child) == "CompoundStmt" {
-            collect_fresh_locals(
-                child,
-                contracts,
-                &mut declared,
-                &mut candidates,
-                &mut mutated,
-            );
+    let bodies = children(&index.function)
+        .iter()
+        .filter(|child| kind(child) == "CompoundStmt");
+    for body in bodies.clone() {
+        collect_fresh_locals(
+            body,
+            contracts,
+            &mut declared,
+            &mut candidates,
+            &mut mutated,
+        );
+    }
+    let mut walk = CalleeWalk {
+        index: &index,
+        contracts,
+        formals,
+        fresh_locals: candidates.difference(&mutated).cloned().collect(),
+        own_released: releases_at(contracts, callee),
+        body: Rc::new(CalleeBody::new(&index, contracts)),
+        found: DirectReleases::default(),
+    };
+    for body in bodies {
+        walk.node(body, &BTreeSet::new());
+    }
+    walk.found
+}
+
+fn callee_name(call: &Value) -> &str {
+    children(call)
+        .first()
+        .map(past_casts)
+        .and_then(|callee| callee["referencedDecl"]["name"].as_str())
+        .unwrap_or_default()
+}
+
+impl CalleeWalk<'_> {
+    /// The names the calls right after statement `at` of a block release, with
+    /// no other statement between.
+    fn released_next(&self, block: &[Value], at: usize) -> BTreeSet<String> {
+        block[at + 1..]
+            .iter()
+            .map(past_casts)
+            .take_while(|next| kind(next) == "CallExpr")
+            .flat_map(|call| {
+                releases_at(self.contracts, callee_name(call))
+                    .into_iter()
+                    .filter_map(|position| children(call).get(1 + position))
+                    .map(past_casts)
+                    .filter(|argument| kind(argument) == "DeclRefExpr")
+                    .filter_map(|argument| argument["referencedDecl"]["name"].as_str())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    fn node(&mut self, node: &Value, next: &BTreeSet<String>) {
+        let inner = children(node);
+        match kind(node) {
+            "CompoundStmt" => {
+                for (at, child) in inner.iter().enumerate() {
+                    let next = self.released_next(inner, at);
+                    self.node(child, &next);
+                }
+                return;
+            }
+            "CallExpr" => self.call(node, next),
+            // Another statement can follow the one in it.
+            "IfStmt" | "SwitchStmt" | "WhileStmt" | "DoStmt" | "ForStmt" | "StmtExpr" => {
+                for child in inner {
+                    self.node(child, &BTreeSet::new());
+                }
+                return;
+            }
+            _ => {}
+        }
+        for child in inner {
+            self.node(child, next);
         }
     }
-    let fresh_locals: BTreeSet<String> = candidates.difference(&mutated).cloned().collect();
-    let own_released = releases_at(contracts, callee);
 
-    let mut direct_records = Vec::new();
-    let mut direct_callees = Vec::new();
-
-    #[allow(clippy::too_many_arguments)]
-    fn walk_calls(
-        node: &Value,
-        callee: &str,
-        index: &StatementIndex,
-        contracts: &ResourceContracts,
-        formals: &BTreeMap<String, (usize, Option<ClangPointee>, bool)>,
-        fresh_locals: &BTreeSet<String>,
-        own_released: &BTreeSet<usize>,
-        direct_records: &mut Vec<ClangPointee>,
-        direct_callees: &mut Vec<String>,
-    ) {
-        if kind(node) == "CallExpr" {
-            let inner = children(node);
-            let sub_callee = inner
-                .first()
-                .map(past_casts)
-                .and_then(|c| c["referencedDecl"]["name"].as_str())
-                .unwrap_or_default();
-            if !sub_callee.is_empty()
-                && sub_callee != callee
-                && !direct_callees.iter().any(|c| c == sub_callee)
-            {
-                direct_callees.push(sub_callee.to_owned());
+    fn call(&mut self, node: &Value, next: &BTreeSet<String>) {
+        let inner = children(node);
+        let callee = callee_name(node);
+        let span = CalleeBody::span(node);
+        if !callee.is_empty() {
+            self.found.calls.push(SubCall {
+                callee: callee.to_owned(),
+                operands: inner.iter().skip(1).map(Operand::of).collect(),
+                span,
+                body: Rc::clone(&self.body),
+            });
+        }
+        for position in releases_at(self.contracts, callee) {
+            let Some(argument) = inner.get(1 + position) else {
+                continue;
+            };
+            let (records, node) = self.released(argument, next);
+            if records.is_empty() {
+                continue;
             }
-            for position in releases_at(contracts, sub_callee) {
-                let Some(argument) = inner.get(1 + position) else {
-                    continue;
+            let path = self.body.path_of_a_formal(MemberPath::of(node), span);
+            for class in records {
+                let release = CalleeRelease {
+                    class,
+                    path: path.clone(),
                 };
-                let mut records = Vec::new();
-                let mut void_pointer = false;
-                let mut typed_pointer = false;
-                let mut cur = argument;
-                loop {
-                    if let Some(record) = index.aggregates.pointed_record(&cur["type"]) {
-                        if !records.contains(&record) {
-                            records.push(record);
-                        }
-                    } else if index.aggregates.is_void_pointer(&cur["type"]) {
-                        void_pointer = true;
-                    } else if type_of(cur).contains(['*', '[']) {
-                        typed_pointer = true;
-                    }
-                    cur = match kind(cur) {
-                        "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
-                            match children(cur).last() {
-                                Some(next) => next,
-                                None => break,
-                            }
-                        }
-                        _ => break,
-                    };
-                }
-                // As in `released_argument`: `free(h->buf)` with `char *buf`
-                // converts to `void *` at the call and stays typed.
-                let void_pointer = index.aggregates.is_void_pointer(&cur["type"])
-                    || (void_pointer && !typed_pointer);
-                let leaf_id = (kind(cur) == "DeclRefExpr")
-                    .then(|| cur["referencedDecl"]["id"].as_str())
-                    .flatten();
-                if let Some(id) = leaf_id {
-                    if let Some((formal_pos, formal_record, _formal_is_void)) = formals.get(id) {
-                        if own_released.contains(formal_pos) {
-                            if let Some(own_rec) = formal_record {
-                                records.retain(|r| r != own_rec);
-                            }
-                        } else if records.is_empty() && void_pointer && !is_zero(argument) {
-                            records.push(ClangPointee::Unread);
-                        }
-                    } else if fresh_locals.contains(id) {
-                        records.clear();
-                    } else if records.is_empty() && void_pointer && !is_zero(argument) {
-                        records.push(ClangPointee::Unread);
-                    }
-                } else if records.is_empty() && void_pointer && !is_zero(argument) {
-                    records.push(ClangPointee::Unread);
-                }
-                for record in records {
-                    if !direct_records.contains(&record) {
-                        direct_records.push(record);
-                    }
+                if !self.found.releases.contains(&release) {
+                    self.found.releases.push(release);
                 }
             }
         }
-        for child in children(node) {
-            walk_calls(
-                child,
-                callee,
-                index,
-                contracts,
-                formals,
-                fresh_locals,
-                own_released,
-                direct_records,
-                direct_callees,
-            );
-        }
     }
 
-    for child in children(&index.function) {
-        if kind(child) == "CompoundStmt" {
-            walk_calls(
-                child,
-                callee,
-                &index,
-                contracts,
-                &formals,
-                &fresh_locals,
-                &own_released,
-                &mut direct_records,
-                &mut direct_callees,
-            );
+    /// The classes a release of `argument` leaves to the caller, and the
+    /// expression past its casts.
+    fn released<'n>(
+        &self,
+        argument: &'n Value,
+        next: &BTreeSet<String>,
+    ) -> (Vec<ClangPointee>, &'n Value) {
+        let aggregates = &self.index.aggregates;
+        let mut records = Vec::new();
+        let mut void_pointer = false;
+        let mut typed_pointer = false;
+        let mut cur = argument;
+        loop {
+            if let Some(record) = aggregates.pointed_record(&cur["type"]) {
+                if !records.contains(&record) {
+                    records.push(record);
+                }
+            } else if aggregates.is_void_pointer(&cur["type"]) {
+                void_pointer = true;
+            } else if type_of(cur).contains(['*', '[']) {
+                typed_pointer = true;
+            }
+            cur = match kind(cur) {
+                "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
+                    match children(cur).last() {
+                        Some(next) => next,
+                        None => break,
+                    }
+                }
+                _ => break,
+            };
         }
+        // As in `released_argument`: `free(h->buf)` with `char *buf`
+        // converts to `void *` at the call and stays typed.
+        let void_pointer =
+            aggregates.is_void_pointer(&cur["type"]) || (void_pointer && !typed_pointer);
+        let of_void = records.is_empty() && void_pointer && !is_zero(argument);
+        let leaf = (kind(cur) == "DeclRefExpr")
+            .then(|| cur["referencedDecl"]["id"].as_str())
+            .flatten();
+        match leaf {
+            Some(id) if self.fresh_locals.contains(id) => records.clear(),
+            Some(id)
+                if let Some((formal, class)) = self.formals.get(id)
+                    && self.own_released.contains(formal) =>
+            {
+                if let Some(class) = class {
+                    records.retain(|one| one != class);
+                }
+            }
+            _ if of_void => records.push(ClangPointee::Unread),
+            _ => {}
+        }
+        // Card SCALAR-POINTEE-COMBINED: `x_free(ch->name)` of a record and a
+        // name this body made is of no object the caller has a pointer to.
+        let path = MemberPath::of(cur);
+        let with_its_record = path.as_ref().is_some_and(|path| next.contains(&path.root));
+        if !records.iter().all(ClangPointee::may_be_record)
+            && self.body.is_own_member(path.as_ref(), with_its_record)
+        {
+            records.retain(ClangPointee::may_be_record);
+        }
+        (records, cur)
     }
-    (direct_records, direct_callees)
 }
 
 /// Whether the call at a node releases a pointer that is no plain name.
@@ -1387,7 +1760,7 @@ fn calls_a_release(
     cfg: &LegacyCfg,
     contracts: &ResourceContracts,
     body: Option<&[Token]>,
-    callee_cache: &mut BTreeMap<String, Vec<ClangPointee>>,
+    callee_cache: &mut CalleeReleases,
 ) -> bool {
     let mut callees: BTreeSet<&str> = cfg
         .nodes
@@ -1457,6 +1830,7 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
         reads: Vec::new(),
         calls: Vec::new(),
         places: BTreeMap::new(),
+        released: BTreeMap::new(),
         statement: Statement {
             lines: (0, 0),
             start: 0,
@@ -1481,76 +1855,28 @@ pub(super) fn settle(cfg: &mut LegacyCfg, contracts: &ResourceContracts, body: O
     walk.releases(cfg, contracts, &mut callee_cache);
     released.extend(walk.places.keys().cloned());
     let mut found: BTreeMap<LegacyNodeId, Vec<SourceRead>> = BTreeMap::new();
+    let objects = Objects::read(&index.function, contracts, released_elements(cfg));
+    let owned = OwnedMembers::read(&index, contracts, &objects);
     for read in &walk.reads {
-        let peers = released
-            .iter()
-            .filter(|name| walk.obliges(read, name))
-            .cloned()
-            .collect::<Vec<_>>();
-        if peers.is_empty() {
-            continue;
-        }
-        let bound_name = read.through != ReadThrough::Loaded
-            && !walk.file_scope.contains(&read.place)
-            && read.through != ReadThrough::Name(NameScope::File);
-        // Card MAY-ALIAS-ELEMENT-INEQUALITY (`QCore.MayAlias.offsetComparable`):
-        // an inequality `p != q` separates `p` from `q`, not `p + i` or `p + 1`
-        // from `q`. Only exact offset 0 (`p->n`, `(*p).n`, `p[0].n`, `0[p].n`)
-        // on a body name against body-name peers is comparable; a file-scope
-        // peer or released place can also change between the test and the read,
-        // so those are partitioned out rather than withholding comparability
-        // from other peers.
-        let (named, others) = if bound_name && crate::may_alias::offset_comparable(read.exact) {
-            peers.into_iter().partition::<Vec<_>, _>(|peer| {
-                !walk.file_scope.contains(peer) && !walk.places.contains_key(peer)
-            })
-        } else {
-            (Vec::new(), peers)
-        };
-        let (named_void, named_regular): (Vec<_>, Vec<_>) = named
-            .into_iter()
-            .partition(|peer| walk.is_void_only_own(peer));
-        let (other_void, other_regular): (Vec<_>, Vec<_>) = others
-            .into_iter()
-            .partition(|peer| walk.is_void_only_own(peer));
-        for (comparable, void_release, peers) in [
-            (true, false, named_regular),
-            (true, true, named_void),
-            (false, false, other_regular),
-            (false, true, other_void),
-        ] {
-            if peers.is_empty() {
-                continue;
-            }
-            // Only the typed rules placed a read through a name of the body
-            // before; they ask at the instruction, so its place is read finer.
-            let finer = read.through == ReadThrough::Name(NameScope::Own)
-                && peers.iter().all(|peer| !walk.file_scope.contains(peer));
-            let (nodes, after_own_release) = finer
-                .then(|| at_its_call(cfg, read, &walk.calls).map(|nodes| (nodes, false)))
-                .flatten()
-                .unwrap_or_else(|| {
-                    let structured = finer && !walk.jumps;
-                    let nodes = if structured {
-                        statement_nodes(cfg, read, &walk)
-                    } else {
-                        line_nodes(cfg, read)
-                    };
-                    placed(cfg, read, &peers, &walk.calls, nodes, structured)
-                });
-            let entry = SourceRead {
-                place: read.place.clone(),
-                peers,
-                bound_name,
-                comparable,
-                after_own_release,
-                void_release,
-            };
-            for id in nodes {
-                let known = found.entry(id).or_default();
-                if !known.contains(&entry) {
-                    known.push(entry.clone());
+        let (mut records, mut scalars, mut members) = (Vec::new(), Vec::new(), Vec::new());
+        for name in &released {
+            match walk.obliges(read, name) {
+                None => {}
+                Some(Pair::Records) => records.push(name.clone()),
+                Some(Pair::Scalar) if objects.are_two(read.name(), &read.mentions, name) => {}
+                Some(Pair::Scalar) if walk.apart_by_ownership(cfg, &owned, read, name) => {
+                    members.push(name.clone());
                 }
+                Some(Pair::Scalar) => scalars.push(name.clone()),
+            }
+        }
+        for (kind, peers) in [
+            ((false, false), records),
+            ((true, false), scalars),
+            ((true, true), members),
+        ] {
+            if !peers.is_empty() {
+                walk.place(cfg, read, peers, kind, &mut found);
             }
         }
     }
@@ -1569,6 +1895,8 @@ fn unread(cfg: &mut LegacyCfg, released: BTreeSet<String>) {
         comparable: false,
         after_own_release: true,
         void_release: false,
+        scalar: false,
+        owned_members: false,
     };
     for node in &mut cfg.nodes {
         node.source_reads = vec![read.clone()];
@@ -1615,10 +1943,19 @@ fn nodes_of_call<'a>(
     if nodes.is_empty() || alike.len() > nodes.len() {
         return None;
     }
-    // Card MAY-ALIAS-ONE-LINE-PLACEMENT: when two or more alike calls share a
-    // line and every matching CFG node carries its statement's source offset,
-    // distinguish them by statement span. Fail-closed: if any node lacks an
-    // offset or the span-filtered counts do not match, keep the line-wide sets.
+    Some(narrowed(cfg, own, nodes, alike))
+}
+
+/// Card MAY-ALIAS-ONE-LINE-PLACEMENT: when two or more alike calls share a
+/// line and every matching CFG node carries its statement's source offset,
+/// distinguish them by statement span. Fail-closed: if any node lacks an
+/// offset or the span-filtered counts do not match, keep the line-wide sets.
+fn narrowed<'a>(
+    cfg: &LegacyCfg,
+    own: &Call,
+    nodes: BTreeSet<LegacyNodeId>,
+    alike: Vec<&'a Call>,
+) -> (BTreeSet<LegacyNodeId>, Vec<&'a Call>) {
     if alike.len() > 1
         && nodes
             .iter()
@@ -1639,23 +1976,112 @@ fn nodes_of_call<'a>(
             .filter(|call| spans_overlap(call.stmt_span, own.stmt_span))
             .collect::<Vec<_>>();
         if !own_nodes.is_empty() && own_alike.len() <= own_nodes.len() {
-            return Some((own_nodes, own_alike));
+            return (own_nodes, own_alike);
         }
     }
-    Some((nodes, alike))
+    (nodes, alike)
 }
 
 /// The nodes of the innermost call `read` is an operand of: it runs before the
 /// call does.
-fn at_its_call(cfg: &LegacyCfg, read: &Read, calls: &[Call]) -> Option<BTreeSet<LegacyNodeId>> {
+fn at_its_call(
+    cfg: &LegacyCfg,
+    read: &Read,
+    calls: &[Call],
+    scalar: bool,
+) -> Option<BTreeSet<LegacyNodeId>> {
     let own = calls
         .iter()
         .filter(|call| call.span.0 <= read.at && read.at < call.span.1)
         .min_by_key(|call| call.span.1 - call.span.0)?;
+    if scalar {
+        return nodes_spelling(cfg, read.statement, own, calls).map(|(nodes, _)| nodes);
+    }
     if own.plain.is_empty() {
         return None;
     }
     nodes_of_call(cfg, read.statement, own, calls).map(|(nodes, _)| nodes)
+}
+
+/// Card SCALAR-POINTEE-COMBINED: whether `instruction` is how the graph spells
+/// `call`, a call on an element of a collection (`x_free(v[i])`,
+/// `v[i] = x_dup(s)`) included.
+fn spells(instruction: &LegacyInstruction, call: &Call) -> bool {
+    match instruction {
+        LegacyInstruction::ContractCall {
+            function,
+            arguments,
+            ..
+        } => {
+            let plain = arguments.iter().enumerate().filter_map(|(at, argument)| {
+                let place = argument.as_deref()?;
+                (crate::may_alias::place_root(place) == Some(place)).then_some((at, place))
+            });
+            *function == call.callee
+                && call
+                    .plain
+                    .iter()
+                    .all(|(&at, name)| arguments.get(at).and_then(Option::as_deref) == Some(name))
+                && plain
+                    .into_iter()
+                    .all(|(at, name)| call.plain.get(&at).is_some_and(|own| own == name))
+        }
+        LegacyInstruction::ElementRelease { .. } => {
+            matches!(call.arguments.as_slice(), [only]
+                if super::scalar_pair_route::releases_element(instruction, &call.callee, &only.text))
+        }
+        LegacyInstruction::ElementStore {
+            call: Some(inner), ..
+        } => spells(inner, call),
+        _ => false,
+    }
+}
+
+/// [`nodes_of_call`] for the reads of a scalar.
+fn nodes_spelling<'a>(
+    cfg: &LegacyCfg,
+    statement: Statement,
+    own: &Call,
+    calls: &'a [Call],
+) -> Option<(BTreeSet<LegacyNodeId>, Vec<&'a Call>)> {
+    if own.callee.is_empty() {
+        return None;
+    }
+    // `x_free(o->b)` beside `x_free(o->a)`: the node names the place of the one.
+    let elsewhere = |instruction: &LegacyInstruction, call: &Call| {
+        let LegacyInstruction::ContractCall { arguments, .. } = instruction else {
+            return false;
+        };
+        arguments.iter().enumerate().any(|(at, place)| {
+            let text = |call: &Call| call.arguments.get(at).map(|one| one.text.clone());
+            place.is_some()
+                && text(call) != *place
+                && calls.iter().any(|other| {
+                    other.callee == call.callee
+                        && statement.holds(other.line)
+                        && text(other) == *place
+                })
+        })
+    };
+    let on_lines = |call: &Call| {
+        cfg.nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                statement.holds(node.line)
+                    && spells(&node.instruction, call)
+                    && !elsewhere(&node.instruction, call)
+            })
+            .map(|(id, _)| id)
+            .collect::<BTreeSet<_>>()
+    };
+    let nodes = on_lines(own);
+    // Every call one of these nodes may stand for.
+    let alike = calls
+        .iter()
+        .filter(|call| statement.holds(call.line) && !on_lines(call).is_disjoint(&nodes))
+        .collect::<Vec<_>>();
+    (!nodes.is_empty() && alike.len() <= nodes.len()).then(|| narrowed(cfg, own, nodes, alike))
 }
 
 fn line_nodes(cfg: &LegacyCfg, read: &Read) -> BTreeSet<LegacyNodeId> {
@@ -1669,7 +2095,7 @@ fn line_nodes(cfg: &LegacyCfg, read: &Read) -> BTreeSet<LegacyNodeId> {
 
 /// The nodes some path from one of `starts` reaches, those included, over the
 /// edges that `cut` leaves.
-fn reached(
+pub(super) fn reached(
     cfg: &LegacyCfg,
     starts: impl IntoIterator<Item = LegacyNodeId>,
     cut: &dyn Fn(LegacyNodeId, usize) -> bool,
@@ -1697,7 +2123,12 @@ fn reached(
 ///   (`QCore.MayAlias.a_node_reached_around_the_cut_has_a_run_around_it`).
 ///
 /// All of them when the source and the graph do not match.
-fn statement_nodes(cfg: &LegacyCfg, read: &Read, walk: &Walk<'_>) -> BTreeSet<LegacyNodeId> {
+fn statement_nodes(
+    cfg: &LegacyCfg,
+    read: &Read,
+    walk: &Walk<'_>,
+    scalar: bool,
+) -> BTreeSet<LegacyNodeId> {
     let on_lines = line_nodes(cfg, read);
     let mut nodes = on_lines.clone();
     let follows = |call: &Call| {
@@ -1711,7 +2142,12 @@ fn statement_nodes(cfg: &LegacyCfg, read: &Read, walk: &Walk<'_>) -> BTreeSet<Le
         .iter()
         .filter(|call| read.statement.holds(call.line))
     {
-        let Some((ids, alike)) = nodes_of_call(cfg, read.statement, call, &walk.calls) else {
+        let made = if scalar {
+            nodes_spelling(cfg, read.statement, call, &walk.calls)
+        } else {
+            nodes_of_call(cfg, read.statement, call, &walk.calls)
+        };
+        let Some((ids, alike)) = made else {
             continue;
         };
         if alike.iter().all(|call| follows(call)) {
@@ -1890,8 +2326,9 @@ pub(super) fn require(
     function: &str,
     node: &super::LegacyCfgNode,
     state: &super::AbstractState,
-    caller_sites: &BTreeSet<usize>,
+    not_new: &BTreeSet<usize>,
     alias: &super::NodeAliasFacts,
+    premise: &std::cell::Cell<bool>,
     diagnostics: &mut BTreeSet<super::LegacyDiagnostic>,
 ) {
     if node.source_reads.is_empty() {
@@ -1902,7 +2339,10 @@ pub(super) fn require(
         if read.void_release {
             continue;
         }
-        if read.bound_name && super::distinct_by_provenance(state, caller_sites, &read.place) {
+        if read.bound_name && super::distinct_by_provenance(state, not_new, &read.place) {
+            continue;
+        }
+        if read.scalar && super::scalar_pair_route::is_live(state, not_new, read) {
             continue;
         }
         for peer in &read.peers {
@@ -1927,6 +2367,10 @@ pub(super) fn require(
             {
                 continue;
             }
+            if read.owned_members {
+                premise.set(true);
+                continue;
+            }
             diagnostics.insert(super::LegacyDiagnostic {
                 function: function.to_owned(),
                 line: node.line,
@@ -1945,7 +2389,7 @@ pub(super) fn require(
 pub(super) fn require_void_releases(
     cfg: &LegacyCfg,
     incoming: &[Option<super::AbstractState>],
-    caller_sites: &BTreeSet<usize>,
+    not_new: &BTreeSet<usize>,
     alias: &[super::NodeAliasFacts],
     diagnostics: &mut BTreeSet<super::LegacyDiagnostic>,
 ) {
@@ -1971,7 +2415,7 @@ pub(super) fn require_void_releases(
                 continue;
             };
             saw_reachable_release = true;
-            if !super::has_fresh_local_void_provenance(state, caller_sites, peer) {
+            if !super::has_fresh_local_void_provenance(state, not_new, peer) {
                 all_fresh = false;
                 break;
             }
@@ -1992,7 +2436,7 @@ pub(super) fn require_void_releases(
             if !read.void_release {
                 continue;
             }
-            if read.bound_name && super::distinct_by_provenance(state, caller_sites, &read.place) {
+            if read.bound_name && super::distinct_by_provenance(state, not_new, &read.place) {
                 continue;
             }
             for peer in &read.peers {
@@ -2075,6 +2519,7 @@ mod tests {
             &Default::default(),
             &BTreeSet::new(),
             &Default::default(),
+            &Default::default(),
             &mut diagnostics,
         );
         assert_eq!(diagnostics.len(), 1);
@@ -2139,6 +2584,8 @@ mod tests {
         let read = Read {
             through: ReadThrough::Name(NameScope::Own),
             place: "p".to_owned(),
+            mentions: BTreeSet::from(["p".to_owned()]),
+            path: None,
             pointee: ClangPointee::Unread,
             record: true,
             exact: true,
@@ -2165,9 +2612,9 @@ mod tests {
             LegacyCfg::fixture("w", 0, body)
         };
         let calls = [call(0), call(20)];
-        assert_eq!(at_its_call(&graph(1), &read, &calls), None);
+        assert_eq!(at_its_call(&graph(1), &read, &calls, false), None);
         assert_eq!(
-            at_its_call(&graph(2), &read, &calls),
+            at_its_call(&graph(2), &read, &calls, false),
             Some(BTreeSet::from([0, 1]))
         );
 
@@ -2179,12 +2626,12 @@ mod tests {
         located.nodes[0].source_offset = Some(0);
         located.nodes[1].source_offset = Some(20);
         assert_eq!(
-            at_its_call(&located, &read, &calls),
+            at_its_call(&located, &read, &calls, false),
             Some(BTreeSet::from([1]))
         );
         located.nodes[0].source_offset = None;
         assert_eq!(
-            at_its_call(&located, &read, &calls),
+            at_its_call(&located, &read, &calls, false),
             Some(BTreeSet::from([0, 1]))
         );
     }

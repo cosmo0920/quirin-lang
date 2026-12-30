@@ -88,6 +88,7 @@
       "contracts": "fb_chunk_lifecycle_tip",
       "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
+        "UnknownAlias { variable: \"n/ins\" }",
         "use of `n` after its object moved or its parent changed (interior-borrow-ended)"
       ],
       "entry": "caller",
@@ -182,6 +183,7 @@
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "UnknownAlias { variable: \"metrics/get_or_create_external_metadata_kvlist()\" }",
+        "UnknownAlias { variable: \"name/get_or_create_external_metadata_kvlist()\" }",
         "UnknownAlias { variable: \"otlp/get_or_create_external_metadata_kvlist()\" }",
         "unmodeled call, aggregate or indirect access in return expression"
       ],

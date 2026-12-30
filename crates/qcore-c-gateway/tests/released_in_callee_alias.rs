@@ -441,12 +441,19 @@ fn a_fresh_local_assigned_after_its_declaration_does_not_taint_the_caller() {
     for body in [
         "struct s *tmp; tmp = (struct s *)k_new(); if (tmp) { k_free(tmp); } (void)p;",
         "struct s *tmp; tmp = k_new(); if (!tmp) { return; } p->c = 1; k_free(tmp);",
-        // A string is no record.
-        "k_free(p->text);",
     ] {
         let (status, keys) = read_after(body);
         assert_eq!(status, "Safe", "{body}: keys={keys:?}");
     }
+    // Cards MAY-ALIAS-SCALAR-POINTEE and SCALAR-POINTEE-COMBINED: this one was
+    // `Safe` while a string related to no record. A character pointer may point
+    // to any object (C11 6.5p7), and `q` is no member of the record `d`
+    // releases a member of.
+    let (status, keys) = read_after("k_free(p->text);");
+    assert_eq!(
+        (status, keys),
+        ("Unknown", vec!["unknown_alias:q/d()".to_owned()])
+    );
     // Any other value the local may hold keeps the release.
     for body in [
         "struct s *tmp; tmp = k_new(); if (p->c) { tmp = p->m; } k_free(tmp);",

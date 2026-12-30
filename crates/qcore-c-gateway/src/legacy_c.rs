@@ -580,6 +580,13 @@ pub(crate) mod cell_write_floor;
 // record reads whose pointer is no parameter or local.
 #[path = "legacy_source_record_reads.rs"]
 pub(crate) mod source_record_reads;
+// Card SCALAR-POINTEE-COMBINED (rule 5f): what shows that a released object is
+// not the one a scalar pointer denotes, and the premise that a record owns what
+// its members point to.
+#[path = "legacy_owned_members.rs"]
+pub(crate) mod owned_members;
+#[path = "legacy_scalar_pair.rs"]
+pub(crate) mod scalar_pair_route;
 // Card UNREAD-MEMBER-SPELLINGS (rules 10e and 38c): the addresses of declared
 // members that no declared position takes.
 #[path = "legacy_declared_member_address.rs"]

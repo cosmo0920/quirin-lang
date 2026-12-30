@@ -535,9 +535,7 @@
       "diagnostics": [
         "unknown_alias:dup",
         "unknown_alias:dup/flb_strdup()",
-        "unknown_alias:dup/sds",
         "unknown_alias:sds",
-        "unknown_alias:src/sds",
         "unsupported:call to `flb_sds_create_len` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-result-contradiction)",
         "unsupported:call to `flb_strdup` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-parameter-contradiction)"
       ],

@@ -359,24 +359,42 @@ fn aliased_or_stored_fresh_void_pointer_is_never_safe() {
 /// is still typed, so it is not an unread record.
 #[test]
 fn an_implicit_conversion_to_void_releases_no_unread_record() {
+    // Card SCALAR-POINTEE-COMBINED: with `char *` members a class of the
+    // members' own relates them to `q`, another formal (C11 6.5p7), so what the
+    // conversion hides is asked of `int *` members, which relate to no record.
     let units = [
-        "struct o { char *a; char *b; struct o *next; int n; };",
-        "typedef struct o { char *a; char *b; struct o *next; int n; } O;",
-    ]
-    .map(|record| {
-        format!(
-            "{record} int w(struct o *o, struct o *q) {{ k_free(o->a); k_free(o->b); return q->n; }}"
-        )
-    });
+        (
+            "struct o { int *a; int *b; struct o *next; int n; };",
+            false,
+        ),
+        (
+            "typedef struct o { int *a; int *b; struct o *next; int n; } O;",
+            false,
+        ),
+        (
+            "struct o { char *a; char *b; struct o *next; int n; };",
+            true,
+        ),
+        (
+            "typedef struct o { char *a; char *b; struct o *next; int n; } O;",
+            true,
+        ),
+    ];
     if !clang_available() {
         return;
     }
-    for unit in units {
-        let (_, keys) = outcome(&unit);
-        assert!(
-            !keys.iter().any(|key| key.starts_with("unknown_alias:")),
-            "{unit}: {keys:?}"
+    for (record, related) in units {
+        let unit = format!(
+            "{record}\nint w(struct o *o, struct o *q) {{\nk_free(o->a);\nk_free(o->b);\nreturn q->n;\n}}"
         );
+        let (_, mut keys) = outcome(&unit);
+        keys.retain(|key| key.starts_with("unknown_alias:"));
+        let expected: &[&str] = if related {
+            &["unknown_alias:q/o->a", "unknown_alias:q/o->b"]
+        } else {
+            &[]
+        };
+        assert_eq!(keys, expected, "{unit}");
     }
     // The member is `void *`: a cast at the call hides nothing.
     expect_all(

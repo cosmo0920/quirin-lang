@@ -1326,12 +1326,68 @@ fn fresh_acquired_name(instruction: &LegacyInstruction) -> Option<&str> {
             && container.is_none()
             && retention.is_none()
             && matches!(contract.result, ResourceReturnMode::Owned { .. })
-            && matches!(contract.result_kind, ResourceKind::Heap) =>
+            && matches!(contract.result_kind, ResourceKind::Heap)
+            && taken_over(instruction).is_none() =>
         {
             Some(destination.as_str())
         }
         _ => None,
     }
+}
+
+/// Card SCALAR-POINTEE-COMBINED: the actuals a call with an owned result takes
+/// over, when it takes any. Its result may be one of them, so it is no new
+/// object: `m = k_adopt(u)` may leave `m` denoting what `u` did.
+fn taken_over(instruction: &LegacyInstruction) -> Option<Vec<Option<&str>>> {
+    let LegacyInstruction::ContractCall {
+        arguments,
+        contract,
+        ..
+    } = instruction
+    else {
+        return None;
+    };
+    if !matches!(contract.result, ResourceReturnMode::Owned { .. }) {
+        return None;
+    }
+    let plain = |place: &&str| crate::may_alias::place_root(place) == Some(*place);
+    let taken = crate::may_alias::taken_positions(contract)
+        .into_iter()
+        .map(|at| arguments.get(at).and_then(Option::as_deref).filter(plain))
+        .collect::<Vec<_>>();
+    (!taken.is_empty()).then_some(taken)
+}
+
+/// Card SCALAR-POINTEE-COMBINED: the sites of the owned results that may be an
+/// object this body did not make, by the facts at each node. No provenance
+/// discharge rests on one ([`is_new_site`]).
+fn adopted_sites(cfg: &LegacyCfg, alias: &[NodeAliasFacts]) -> BTreeSet<usize> {
+    cfg.nodes
+        .iter()
+        .zip(alias)
+        .filter(|(node, facts)| {
+            let call = match &node.instruction {
+                LegacyInstruction::ElementStore {
+                    call: Some(call), ..
+                }
+                | LegacyInstruction::SubObjectStore {
+                    value: sub_object_store::StoredValue::Call(call),
+                    ..
+                } => call,
+                other => other,
+            };
+            taken_over(call).is_some_and(|taken| {
+                crate::may_alias::adopted_tainted(&facts.fresh_tainted, "", &taken).is_none()
+            })
+        })
+        .flat_map(|(node, _)| instruction_produced_sites(&node.instruction))
+        .collect()
+}
+
+/// Whether `site`, of whichever loop generation, is of an acquisition of this
+/// body: `not_new` holds the caller's sites and the [`adopted_sites`].
+pub(super) fn is_new_site(not_new: &BTreeSet<usize>, site: usize) -> bool {
+    !not_new.contains(&site) && !not_new.contains(&crate::loop_generations::base(site))
 }
 
 /// C02-P-ALIAS: the may-alias facts on entry to every node of one CFG.
@@ -1360,6 +1416,25 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
                 name,
             );
         }
+        // Card SCALAR-POINTEE-COMBINED: read before the call takes them.
+        let adopted = match &node.instruction {
+            LegacyInstruction::ContractCall {
+                destination: Some(destination),
+                contract,
+                container: None,
+                retention: None,
+                ..
+            } if crate::may_alias::place_root(destination) == Some(destination.as_str())
+                && matches!(contract.result_kind, ResourceKind::Heap) =>
+            {
+                taken_over(&node.instruction)
+                    .and_then(|taken| {
+                        crate::may_alias::adopted_tainted(&out.fresh_tainted, destination, &taken)
+                    })
+                    .map(|tainted| (destination.clone(), tainted))
+            }
+            _ => None,
+        };
         // Card MAY-ALIAS-RELEASED-HERE: invalidate freshness on any escape or
         // unmodeled instruction before processing rebindings/acquisitions.
         match &node.instruction {
@@ -1429,6 +1504,7 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
                 crate::may_alias::record_rebind_for_fresh(&mut out.fresh_tainted, name);
             }
         }
+        out.fresh_tainted.extend(adopted);
         for (edge, &successor) in node.successors.iter().enumerate() {
             let mut edge_out = out.clone();
             if let LegacyInstruction::BranchOnDistinct {
@@ -1476,7 +1552,7 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
 /// are exactly the pair this card exists for.
 pub(super) fn distinct_by_provenance(
     state: &AbstractState,
-    caller_sites: &BTreeSet<usize>,
+    not_new: &BTreeSet<usize>,
     place: &str,
 ) -> bool {
     let Some(pointer) = state.pointers.get(place) else {
@@ -1486,7 +1562,7 @@ pub(super) fn distinct_by_provenance(
         return false;
     }
     pointer.targets.iter().all(|site| {
-        !caller_sites.contains(site)
+        is_new_site(not_new, *site)
             && state.resources.get(site) == Some(&LIVE)
             && !state.unresolved_effect_sites.contains(site)
     })
@@ -1498,7 +1574,7 @@ pub(super) fn distinct_by_provenance(
 /// no other variable, link, container, retention, or publication sharing them.
 pub(super) fn has_fresh_local_void_provenance(
     state: &AbstractState,
-    caller_sites: &BTreeSet<usize>,
+    not_new: &BTreeSet<usize>,
     name: &str,
 ) -> bool {
     let Some(pointer) = state.pointers.get(name) else {
@@ -1511,7 +1587,7 @@ pub(super) fn has_fresh_local_void_provenance(
         return pointer.may_be_null;
     }
     pointer.targets.iter().all(|site| {
-        !caller_sites.contains(site)
+        is_new_site(not_new, *site)
             && state.resources.get(site) == Some(&LIVE)
             && !state.unresolved_effect_sites.contains(site)
             && !state.published_may.contains(site)
@@ -1619,12 +1695,12 @@ pub(super) fn require_unaliased_reads(
     line: usize,
     reads: &[AliasPeers],
     state: &AbstractState,
-    caller_sites: &BTreeSet<usize>,
+    not_new: &BTreeSet<usize>,
     alias: &NodeAliasFacts,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
     for read in reads {
-        if distinct_by_provenance(state, caller_sites, &read.place) {
+        if distinct_by_provenance(state, not_new, &read.place) {
             continue;
         }
         for peer in &read.peers {
@@ -2806,6 +2882,12 @@ pub(super) struct TransferContext<'a> {
     /// of these: a transfer into a caller-owned aggregate is invisible at the
     /// call site and is refused rather than modeled (O00 blocker B08).
     pub(super) caller_sites: BTreeSet<usize>,
+    /// Card **SCALAR-POINTEE-COMBINED** (rule 5f): those sites and the
+    /// [`adopted_sites`]: no may-alias provenance rests on one.
+    pub(super) not_new: BTreeSet<usize>,
+    /// Card **SCALAR-POINTEE-COMBINED** (rule 5f): set when a read is let
+    /// through on [`super::owned_members::PREMISE`].
+    pub(super) owned_members_used: std::cell::Cell<bool>,
     /// Card **CTWIN-PUBLISH**: the destinations whose object outlives the call.
     /// Storing an identity *this body* holds into one of them is a publication
     /// the projection does not model, and is refused; see
@@ -3094,6 +3176,8 @@ fn analyze_cfg_with_entry_collected(
             cfg.nodes.iter().map(|node| (node.line, &node.instruction)),
         ),
         out_slot_borrow_frame_used: std::cell::Cell::new(false),
+        not_new: BTreeSet::new(),
+        owned_members_used: std::cell::Cell::new(false),
         traversal: cfg.traversal.clone(),
         thread_local_reads: cfg.thread_local_reads.clone(),
         site_kinds: descriptor_custody::site_kinds(cfg.nodes.iter().map(|node| &node.instruction))
@@ -3114,6 +3198,15 @@ fn analyze_cfg_with_entry_collected(
     // C02-P-ALIAS: computed once, before the custody work list starts, and only
     // read below. See [`alias_facts`].
     let alias = alias_facts(&cfg);
+    let context = TransferContext {
+        not_new: context
+            .caller_sites
+            .iter()
+            .copied()
+            .chain(adopted_sites(&cfg, &alias))
+            .collect(),
+        ..context
+    };
     let joined = joined_provenance::derive(&cfg);
     // Card SUP07-REFUSED-TEST-ACCUSATION (rule 12e): provenance over the tie
     // names, derived only where they differ from the conditional names.
@@ -3467,7 +3560,7 @@ fn analyze_cfg_with_entry_collected(
     super::source_record_reads::require_void_releases(
         &cfg,
         &incoming,
-        &context.caller_sites,
+        &context.not_new,
         &alias,
         &mut diagnostics,
     );
@@ -3652,6 +3745,20 @@ fn analyze_cfg_with_entry_collected(
             .insert(crate::arm_obligations::Carriage {
                 rule: out_slot_call_write::global_reach::RULE.to_owned(),
                 name: out_slot_call_write::global_reach::PREMISE.to_owned(),
+            });
+    }
+    if context.owned_members_used.get() {
+        // The rows that read this body's summary list the premise too.
+        crate::arm_obligations::carry_declaration_premise(
+            &cfg.function,
+            super::owned_members::RULE,
+            super::owned_members::PREMISE,
+        );
+        rule_obligations
+            .premises
+            .insert(crate::arm_obligations::Carriage {
+                rule: super::owned_members::RULE.to_owned(),
+                name: super::owned_members::PREMISE.to_owned(),
             });
     }
     (
@@ -4149,8 +4256,9 @@ pub(super) fn transfer(
         function,
         node,
         &state,
-        &context.caller_sites,
+        &context.not_new,
         alias,
+        &context.owned_members_used,
         diagnostics,
     );
     // Card SLOT-MOVE-AND-INTERIOR-BORROW (rules 12x, 12y): reads of
@@ -5671,8 +5779,9 @@ pub(super) fn transfer_base(
         function,
         node,
         &state,
-        &context.caller_sites,
+        &context.not_new,
         alias,
+        &context.owned_members_used,
         diagnostics,
     );
     match &node.instruction {
@@ -5681,7 +5790,7 @@ pub(super) fn transfer_base(
             node.line,
             alias_reads,
             &state,
-            &context.caller_sites,
+            &context.not_new,
             alias,
             diagnostics,
         ),
@@ -5693,7 +5802,7 @@ pub(super) fn transfer_base(
             node.line,
             std::slice::from_ref(read),
             &state,
-            &context.caller_sites,
+            &context.not_new,
             alias,
             diagnostics,
         ),
@@ -5705,7 +5814,7 @@ pub(super) fn transfer_base(
             node.line,
             std::slice::from_ref(read),
             &state,
-            &context.caller_sites,
+            &context.not_new,
             alias,
             diagnostics,
         ),
@@ -5714,7 +5823,7 @@ pub(super) fn transfer_base(
             node.line,
             alias_reads,
             &state,
-            &context.caller_sites,
+            &context.not_new,
             alias,
             diagnostics,
         ),
@@ -5819,7 +5928,7 @@ pub(super) fn transfer_base(
                 node.line,
                 alias_reads,
                 &state,
-                &context.caller_sites,
+                &context.not_new,
                 alias,
                 &mut alias_failures,
             );

@@ -154,3 +154,39 @@ it for one bounded relation, in both directions.
 #print axioms QCore.MayAlias.a_typedef_of_a_scalar_is_the_scalar
 #print axioms QCore.MayAlias.a_typedef_of_a_character_is_character
 #print axioms QCore.MayAlias.a_pointer_to_a_scalar_pointer_has_no_class
+
+-- What discharges a scalar pair, and a call that takes an argument over
+-- (SCALAR-POINTEE-COMBINED).
+#print axioms QCore.MayAlias.scalarPair_is_symmetric
+#print axioms QCore.MayAlias.a_scalar_pair_is_related
+#print axioms QCore.MayAlias.an_unread_class_is_in_no_scalar_pair
+#print axioms QCore.MayAlias.two_readers_of_one_object_are_related
+#print axioms QCore.MayAlias.Heap.step_keeps_sound
+#print axioms QCore.MayAlias.Heap.run_keeps_sound
+#print axioms QCore.MayAlias.Heap.a_run_is_sound
+#print axioms QCore.MayAlias.a_live_read_reads_no_released_object
+#print axioms QCore.MayAlias.a_live_discharge_needs_every_target
+#print axioms QCore.MayAlias.an_older_read_reads_no_acquired_object
+#print axioms QCore.MayAlias.a_write_that_is_not_read_ends_both_claims
+#print axioms QCore.MayAlias.a_parameter_holds_no_acquired_object_only
+#print axioms QCore.MayAlias.a_name_never_written_holds_neither
+#print axioms QCore.MayAlias.Denoted.step_keeps_apart
+#print axioms QCore.MayAlias.Denoted.run_keeps_apart
+#print axioms QCore.MayAlias.an_uncaptured_object_has_no_other_reader
+#print axioms QCore.MayAlias.a_copy_ends_the_uncaptured_discharge
+#print axioms QCore.MayAlias.Members.a_member_is_deeper
+#print axioms QCore.MayAlias.Members.two_paths_reach_two_objects
+#print axioms QCore.MayAlias.an_owned_member_is_not_the_released_one
+#print axioms QCore.MayAlias.a_released_member_and_what_is_under_it_stay_related
+#print axioms QCore.MayAlias.the_premise_is_of_one_undisturbed_record
+#print axioms QCore.MayAlias.Members.storing_null_keeps_it
+#print axioms QCore.MayAlias.Members.storing_a_new_object_keeps_it
+#print axioms QCore.MayAlias.storing_another_pointer_may_break_it
+#print axioms QCore.MayAlias.adopting_one_that_is_not_fresh_is_not_fresh
+#print axioms QCore.MayAlias.an_adopted_result_never_discharges
+#print axioms QCore.MayAlias.a_taken_name_is_tainted
+#print axioms QCore.MayAlias.the_adoption_witnesses
+#print axioms QCore.MayAlias.an_undischarged_pair_of_one_object_is_refused
+#print axioms QCore.MayAlias.a_record_pair_keeps_its_answer
+#print axioms QCore.MayAlias.only_a_scalar_pair_rests_on_ownership
+#print axioms QCore.MayAlias.without_the_premise_no_row_rests_on_it

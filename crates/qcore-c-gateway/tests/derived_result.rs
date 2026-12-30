@@ -25,6 +25,11 @@
 //! The fixtures use a generic `d_*` surface (`fixtures/contracts/
 //! derived_result_generic.qcore`), deliberately unrelated to libc: `Safe` here
 //! is `Safe` over synthetic trusted test assumptions and promotes nothing.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -387,7 +392,7 @@ fn an_interior_pointer_used_after_its_base_is_released_is_a_violation_candidate(
         "Unsafe",
         // The borrowed-liveness path rule does not decide a possibly-null
         // actual; the derived rule decides the resolved one.
-        &["use_after_release"],
+        &["unknown_alias:p/b", "use_after_release"],
     );
 }
 
@@ -403,7 +408,7 @@ fn an_exact_alias_used_after_its_base_is_released_is_a_violation_candidate() {
         "Unsafe",
         // A nonnull exact alias is settled on the released identity, so the
         // borrowed-liveness path rule refuses the same read as well.
-        &["unknown_alias:q", "use_after_release"],
+        &["unknown_alias:q", "unknown_alias:q/b", "use_after_release"],
     );
 }
 
@@ -417,7 +422,7 @@ fn an_offset_base_is_the_same_object() {
         "void w(void) { char *b; char *p; char *q; b = d_alloc(8); p = d_chr(b, 58); \
          if (!p) { d_free(b); return; } q = d_chr(p + 1, 59); d_free(b); d_len(q); }",
         "Unsafe",
-        &["use_after_release"],
+        &["unknown_alias:q/b", "use_after_release"],
     );
 }
 
@@ -449,7 +454,7 @@ fn releasing_an_interior_pointer_after_its_base_is_a_use_after_release() {
         "void w(void) { char *b; char *p; b = d_alloc(8); p = d_chr(b, 58); \
          d_free(b); d_free(p); }",
         "Unsafe",
-        &["use_after_release"],
+        &["unknown_alias:p/b", "use_after_release"],
     );
 }
 
@@ -581,7 +586,7 @@ fn an_exact_or_interior_cast_base_is_typed_and_a_member_address_stays_refused() 
          d_free(b); d_len(q); }",
         "Unsafe",
         // The same vector as the uncast base's (below).
-        &["unknown_alias:q", "use_after_release"],
+        &["unknown_alias:q", "unknown_alias:q/b", "use_after_release"],
     );
     expect(
         "an interior result over a member address",

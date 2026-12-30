@@ -23,6 +23,16 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.Vectors.MayAliasVectors.related_vectors_count
 #print axioms QCore.Vectors.MayAliasVectors.source_read_vectors_hold
 #print axioms QCore.Vectors.MayAliasVectors.source_read_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.pair_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.pair_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.live_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.live_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.held_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.held_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.owned_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.owned_vectors_count
+#print axioms QCore.Vectors.MayAliasVectors.takes_over_vectors_hold
+#print axioms QCore.Vectors.MayAliasVectors.takes_over_vectors_count
 #print axioms QCore.MayAlias.every_dereference_is_refused_as_the_arrow
 #print axioms QCore.MayAlias.the_arrow_reading_missed_an_element
 #print axioms QCore.MayAlias.classes_of_one_object_are_related

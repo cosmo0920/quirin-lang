@@ -26,6 +26,11 @@
 //! adding its own answer fails. The fixtures use a generic `x_*` surface:
 //! `Safe` here is `Safe` over synthetic trusted test assumptions and promotes
 //! nothing.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -307,7 +312,7 @@ fn a_derived_pointer_after_its_base_is_released_is_a_violation_candidate() {
         "void w(void) { char *b; char *p; b = x_fresh(8); p = x_chr(b, 58); \
          if (p) { x_free(b); *p = 0; } else { x_free(b); } }",
         "Unsafe",
-        &["unknown_alias:p", "use_after_release"],
+        &["unknown_alias:p", "unknown_alias:p/b", "use_after_release"],
     );
 }
 

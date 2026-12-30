@@ -135,6 +135,7 @@
       "contracts_sha256": "54281dd82a05e85c775ee5a65769335d6038b39a6b722fbd72040bbe5c2667d9",
       "diagnostics": [
         "unknown_alias:r",
+        "unknown_alias:s/r",
         "unsupported:call to uncontracted function `find`"
       ],
       "entry": "w",

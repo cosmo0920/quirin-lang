@@ -21,11 +21,13 @@
     "a_fresh_local_assigned_after_its_declaration_does_not_taint_the_caller#03": {
       "contracts": "released_in_callee_alias",
       "contracts_sha256": "02627585f687c8f53778b80eef85567d23f0d8e56d6f7756cb436e2a9289afb5",
-      "diagnostics": [],
+      "diagnostics": [
+        "unknown_alias:q/d()"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "0bf8e5a70c1932aeabee03001c403acd33bd2e3f0a1080e90e569ee85328fd90",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "a_fresh_local_assigned_after_its_declaration_does_not_taint_the_caller#04": {
       "contracts": "released_in_callee_alias",

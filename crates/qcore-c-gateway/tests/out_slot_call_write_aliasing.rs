@@ -30,6 +30,11 @@
 //! `x_memcpy`, `x_memmove` and `x_memset` have the C library's prototypes:
 //! `Safe` here is `Safe` over synthetic trusted test assumptions and promotes
 //! nothing.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -460,6 +465,7 @@ fn a_stated_out_position_beside_a_reaching_one_poisons_the_slot() {
                     vec![
                         "unknown_alias:p".to_owned(),
                         "unknown_alias:q".to_owned(),
+                        "unknown_alias:q/p".to_owned(),
                         "unsupported:call to uncontracted function `r` in branch condition"
                             .to_owned(),
                     ],
@@ -752,6 +758,14 @@ mod fresh_object {
         );
     }
 
+    /// [`caller`] of a body that releases a record through a copied name, which
+    /// is not shown to be its own: a character pointer may denote it.
+    fn released_in_callee() -> (String, Vec<String>, Vec<String>) {
+        let (status, mut diagnostics, premises) = caller();
+        diagnostics.insert(1, "unknown_alias:b/r()".to_owned());
+        (status, diagnostics, premises)
+    }
+
     #[test]
     fn a_copied_or_address_taken_object_still_poisons() {
         expect(
@@ -760,7 +774,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();\n struct x_obj *q = o;",
                 "x_obj_destroy(q);",
             ),
-            &[("r", poisoned("q")), ("w", caller())],
+            &[("r", poisoned("q")), ("w", released_in_callee())],
         );
         expect(
             "the object's address taken",

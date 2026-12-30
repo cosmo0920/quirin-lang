@@ -24,6 +24,11 @@
 //! status, and every `Safe` certificate is rechecked. The fixtures use a
 //! generic `x_*` surface: `Safe` here is `Safe` over synthetic trusted test
 //! assumptions and promotes nothing.
+//!
+//! Cards **MAY-ALIAS-SCALAR-POINTEE** and **SCALAR-POINTEE-COMBINED** (rule 5f)
+//! add `unknown_alias:READ/RELEASED` to the expectations below where a scalar
+//! pointer is read after a release of another that may denote its object. Each
+//! verdict is the one it had, on the diagnostics it had.
 
 use std::collections::BTreeMap;
 
@@ -298,7 +303,7 @@ fn releasing_an_element_twice_is_a_double_release() {
         "void w(const char *s) { char **v = x_alloc(16); if (!v) return; v[0] = x_dup(s); \
          x_free(v[0]); x_free(v[0]); x_free(v); }",
         "Unsafe",
-        &["double_release"],
+        &["double_release", "unknown_alias:v[0]/v[0]"],
     );
 }
 
@@ -311,7 +316,7 @@ fn a_second_release_loop_is_a_double_release() {
          for (i = 0; i < n; i++) x_free(v[i]); for (i = 0; i < n; i++) x_free(v[i]); \
          x_free(v); }",
         "Unsafe",
-        &["double_release"],
+        &["double_release", "unknown_alias:v[i]/v[i]"],
     );
 }
 
@@ -360,7 +365,7 @@ fn releasing_beyond_the_filled_prefix_refuses() {
            if (!v[i]) { for (j = 0; j < n; j++) x_free(v[j]); x_free(v); return 0; } } \
          for (i = 0; i < n; i++) x_free(v[i]); x_free(v); return 1; }",
         "Unknown",
-        &["unknown_alias:v[j]"],
+        &["unknown_alias:v[j]", "unknown_alias:v[j]/v[j]"],
     );
 }
 
@@ -372,7 +377,7 @@ fn a_body_that_writes_the_bound_is_not_a_counted_loop() {
          v = x_alloc(n * 8); if (!v) return; for (i = 0; i < n; i++) v[i] = x_dup(s); \
          for (i = 0; i < n; i++) { x_free(v[i]); n--; } x_free(v); }",
         "Unknown",
-        &["unknown_alias:v[i]"],
+        &["unknown_alias:v[i]", "unknown_alias:v[i]/v[i]"],
     );
 }
 
@@ -392,6 +397,7 @@ fn a_break_keeps_the_exit_equation_from_holding() {
         "Unknown",
         &[
             "unknown_alias:v[i]",
+            "unknown_alias:v[i]/v[i]",
             INDIRECT,
             "unsupported:loop re-acquisition: an earlier generation that may be live is still held",
             "unsupported:resource call with a formal embedded in an unmodeled expression",
@@ -442,6 +448,7 @@ fn an_element_store_whose_call_borrows_the_collection_refuses() {
             "unknown_alias:v",
             "unknown_alias:v[0]",
             "unknown_alias:v[1]",
+            "unknown_alias:v[1]/v[0]",
         ],
     );
 }
@@ -485,7 +492,7 @@ fn a_callers_array_keeps_the_refusal_it_had() {
         "void w(char **v, unsigned long n) { unsigned long i; \
          for (i = 0; i < n; i++) x_free(v[i]); }",
         "Unknown",
-        &[INDIRECT],
+        &["unknown_alias:v[i]/v[i]", INDIRECT],
     );
 }
 
@@ -576,7 +583,7 @@ fn a_stream_element_keeps_the_refusal_it_had() {
         "void w(void) { char **v = x_alloc(16); if (!v) return; v[0] = x_sopen(1); \
          x_sclose(v[0]); x_free(v); }",
         "Unknown",
-        &[INDIRECT],
+        &["unknown_alias:v[0]/v[0]", INDIRECT],
     );
 }
 

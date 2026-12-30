@@ -718,10 +718,9 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     **Amended by card UNREAD-MEMBER-SPELLINGS:** every access whose first
     step from a name reads the record that name points to carries the
     obligation: `p->f`, and through a pointer to a record `p[i].f`, `p[i]` and
-    `*p` (`may_alias::carries_obligation`, `QCore.MayAlias.carries`). **Do not**
-    apply it to a pointer to a scalar: two `int *` have no record class, so
-    `*p` after a release of another `int *` stays unrelated
-    (`MAY-ALIAS-SCALAR-POINTEE`).
+    `*p` (`may_alias::carries_obligation`, `QCore.MayAlias.carries`). The typed
+    rules ask it of records only; a read through a pointer to a scalar is
+    related by the reader of Clang's tree (card SCALAR-POINTEE-COMBINED, below).
     [report](../reports/unread-member-spellings/README.md).
     **Amended by card MAY-ALIAS-TYPEDEF-RECORD:** the record class is read of the
     type, however it is spelled: a typedef of the record, of its pointer or of
@@ -767,6 +766,41 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     read, so `k_free(n->next); k_free(n);` is refused: `n` may be its own
     `next`. A release that no call of the tree shows is of an unread record.
     [report](../reports/may-alias-pointer-member-and-released-place/README.md).
+    **Amended by cards MAY-ALIAS-SCALAR-POINTEE and SCALAR-POINTEE-COMBINED:** a
+    read or use through a pointer to a scalar (`*p`, `p[i]`, an argument) is
+    related to every release through a pointer that may denote the same object
+    (C11 6.5p7): of the same scalar type, signed or not; of a character type, to
+    every object, records too (`PointedRecord`,
+    `QCore.MayAlias.two_readers_of_one_object_are_related`). Only the reader of
+    Clang's tree relates such a pair. **Do not** put one among the typed rules'
+    peers: they ask none of what discharges it. Beside provenance, an inequality
+    of two names and the released-here answer, these discharge a scalar pair
+    (`legacy_scalar_pair`, `QCore.MayAlias.refusesPair`): what is read was
+    acquired in this body and is live; it is older than the released object,
+    which this body acquired; the released pointer, or the address of a variable
+    released in place, is never copied; and the premise below. **Do not** give
+    them to a pair of records, which keeps provenance, inequality and
+    released-here; count a call as lending when its contract says more than its
+    modes; or read an unknown expression as no copy.
+    **Premise stated, not proved (P-OWNED-MEMBERS, the user's choice):** a record
+    owns what its members point to: each member, however deep, points to an
+    object of its own, and none of them is the record. So `free(o->a);
+    free(o->b); free(o);` is `Safe` for `char *` members, and every row that
+    rests on it, or on the summary of a body that does, lists the premise
+    (`legacy_owned_members::PREMISE`, `QCore.MayAlias.Members.Owned`,
+    `two_paths_reach_two_objects`). It is of the members of one record reached
+    from one unchanged name. **Do not** use it for two formals, for a formal and a
+    member of another record, for one member released twice, for two members of
+    one union, or after a store that may put a pointer in a member other than null
+    or a new object (`storing_another_pointer_may_break_it`).
+    **A call that takes an argument over returns no new object**, for records too:
+    after `m = k_adopt(u); k_free(m);` a read of `t` is refused, because `m` may
+    be `u`. The result is new only when all it took was
+    (`may_alias::takes_over`, `QCore.MayAlias.an_adopted_result_never_discharges`).
+    A callee that releases a member of its formal is read through the caller's
+    argument, and one that releases a member of a record it made itself releases
+    nothing of the caller's.
+    [report](../reports/scalar-pointee-combined/README.md).
 
 <a id="constraint-5g"></a>
 
