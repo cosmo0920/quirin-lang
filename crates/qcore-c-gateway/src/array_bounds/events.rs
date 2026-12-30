@@ -1157,7 +1157,7 @@ fn addressed_name(tokens: &[Token], at: usize) -> Option<String> {
 }
 
 /// `)` that ends a cast: only type words stand inside.
-fn closes_cast(tokens: &[Token], close: usize) -> bool {
+pub(super) fn closes_cast(tokens: &[Token], close: usize) -> bool {
     let mut depth = 0usize;
     for open in (0..close).rev() {
         match tokens[open].text.as_str() {

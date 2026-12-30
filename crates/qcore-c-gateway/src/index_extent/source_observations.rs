@@ -130,6 +130,9 @@ pub(crate) fn collect(
                         signed_bit_widths: BTreeMap::new(),
                         const_locals: BTreeMap::new(),
                         array_extents: BTreeMap::new(),
+                        array_dims: BTreeMap::new(),
+                        array_names: BTreeMap::new(),
+                        array_alias_ptrs: BTreeMap::new(),
                         array_byte_sizes: BTreeMap::new(),
                         write_verdicts: BTreeMap::new(),
                         witnesses: BTreeSet::new(),
@@ -231,8 +234,14 @@ pub(crate) fn collect(
                             source,
                             name,
                         );
+                        // Aggregate all element-access and dereference bounds results per
+                        // source offset using worst-case precedence:
+                        // violation > non-in-bounds > in-bounds. This prevents an in-bounds
+                        // outer dimension of `a[0][i]` from masking an unproved/OOB inner
+                        // dimension at the same offset.
+                        let mut bounds_by_offset: BTreeMap<usize, String> = BTreeMap::new();
                         for access in bounds.accesses {
-                            if access.kind != "element-access"
+                            if !matches!(access.kind, "element-access" | "dereference")
                                 || access.actual.starts_with("excluded:")
                             {
                                 continue;
@@ -240,9 +249,26 @@ pub(crate) fn collect(
                             let Some(offset) = access.offset else {
                                 continue;
                             };
+                            bounds_by_offset
+                                .entry(offset)
+                                .and_modify(|cur| {
+                                    if *cur == "violation" {
+                                        return;
+                                    }
+                                    if access.actual == "violation"
+                                        || (*cur == "in-bounds" && access.actual != "in-bounds")
+                                    {
+                                        *cur = access.actual.clone();
+                                    }
+                                })
+                                .or_insert(access.actual);
+                        }
+                        let mut seen_offsets: BTreeSet<usize> = BTreeSet::new();
+                        for (offset, actual) in bounds_by_offset {
+                            seen_offsets.insert(offset);
                             // Two readers of one write: neither's proof stands
                             // against the other's refutation.
-                            if access.actual == "in-bounds" {
+                            if actual == "in-bounds" {
                                 if let Some(message) = unsafe_writes.remove(&offset) {
                                     review.observations.insert((
                                         offset,
@@ -259,7 +285,7 @@ pub(crate) fn collect(
                                 .write_verdicts
                                 .get(&offset)
                                 .map_or(RefinementVerdict::Unknown, |(verdict, _)| *verdict);
-                            let violation = access.actual == "violation";
+                            let violation = actual == "violation";
                             match walked {
                                 RefinementVerdict::Unsafe => {}
                                 RefinementVerdict::Safe if !violation => {}
@@ -273,12 +299,27 @@ pub(crate) fn collect(
                                     review.observations.insert((
                                         offset,
                                         ObservationKind::FixedArrayWrite,
-                                        format!(
-                                            "write to automatic array {array}: {}",
-                                            access.actual
-                                        ),
+                                        format!("write to automatic array {array}: {actual}"),
                                     ));
                                 }
+                            }
+                        }
+                        // Fail-closed: any inventoried write not reported by the bounds
+                        // consumer still emits `Unknown` unless proved `Safe` or `Unsafe`.
+                        for (&offset, array) in &review.writes {
+                            if seen_offsets.contains(&offset) {
+                                continue;
+                            }
+                            let walked = review
+                                .write_verdicts
+                                .get(&offset)
+                                .map_or(RefinementVerdict::Unknown, |(verdict, _)| *verdict);
+                            if walked == RefinementVerdict::Unknown {
+                                review.observations.insert((
+                                    offset,
+                                    ObservationKind::FixedArrayWrite,
+                                    format!("write to automatic array {array}: unproved"),
+                                ));
                             }
                         }
                     }
@@ -1175,6 +1216,10 @@ struct State {
     /// Pointer pairs `(ptr_id, base_id)` proven in-bounds (`base <= ptr <= base + ext`)
     /// via discharged `quant #depends_on ... ensures in_bounds(#ptr, #base)`.
     in_bounds_ptrs: BTreeSet<(String, String)>,
+    /// Card ARRAY-ACCESS-SHAPES-NOT-INVENTORIED: pointer locals provably equal
+    /// to `&arr[0]` for a local fixed-size array (`ptr_id -> arr_id`), subject
+    /// to rule 11rd invalidation.
+    ptr_array_aliases: BTreeMap<String, String>,
     /// Automatic pointer locals holding a fresh heap allocation returned by a
     /// `resource_return_owned` callee inside this function (provably disjoint
     /// from pre-existing formal parameters until reassigned or address-taken).
@@ -1472,6 +1517,8 @@ impl State {
             self.nul_terminated_max = merged_nul;
             self.in_bounds_ptrs
                 .retain(|pair| other.in_bounds_ptrs.contains(pair));
+            self.ptr_array_aliases
+                .retain(|k, v| other.ptr_array_aliases.get(k) == Some(v));
             self.pending_in_bounds
                 .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
             self.fresh_owned_ptrs
@@ -1583,6 +1630,7 @@ impl State {
         self.statuses.remove(id);
         self.pending_in_bounds.retain(|k, v| k != id && v != id);
         self.in_bounds_ptrs.retain(|(p, b)| p != id && b != id);
+        self.ptr_array_aliases.retain(|p, _| p != id);
         for status in self.statuses.values_mut() {
             status.outputs.retain(|(_, output)| output != id);
             status.written.retain(|(output, _)| output != id);
@@ -2179,6 +2227,15 @@ struct Review<'a> {
     const_locals: BTreeMap<String, i128>,
     /// Constant element counts for automatic fixed-size arrays (`T a[N]`).
     array_extents: BTreeMap<String, u64>,
+    /// All constant dimensions for automatic fixed-size arrays (`T a[M][N]` -> `[M, N]`).
+    array_dims: BTreeMap<String, Vec<u64>>,
+    /// Source names of automatic fixed-size arrays (`var_id -> name`).
+    array_names: BTreeMap<String, String>,
+    /// Pointer locals assigned from a fixed-size local array anywhere in the
+    /// function (`ptr_id -> (arr_id, arr_name)`), kept monotonically so
+    /// `p[i] = 1` / `*(p + i) = 1` stays inventoried fail-closed even when
+    /// exact `State::ptr_array_aliases` is lost.
+    array_alias_ptrs: BTreeMap<String, (String, String)>,
     /// Known byte sizes for byte-element fixed-size arrays (`char a[N]`).
     array_byte_sizes: BTreeMap<String, u64>,
     /// What every walked state says of each fixed-array write: `Safe` or
@@ -2637,8 +2694,26 @@ impl Review<'_> {
                     && (is_const_int_type(&ty) || is_const_int_type(&written_ty));
                 if let Shape::Fixed { element, count } = shape(&ty) {
                     self.arrays.insert(id.to_owned());
+                    if let Some(arr_name) = node["name"].as_str() {
+                        self.array_names.insert(id.to_owned(), arr_name.to_owned());
+                    }
                     if let Ok(count_u64) = u64::try_from(count) {
                         self.array_extents.insert(id.to_owned(), count_u64);
+                        let mut dims = vec![count_u64];
+                        let mut cur_elem = element.clone();
+                        while let Shape::Fixed {
+                            element: next_elem,
+                            count: next_count,
+                        } = shape(&cur_elem)
+                        {
+                            if let Ok(next_u64) = u64::try_from(next_count) {
+                                dims.push(next_u64);
+                                cur_elem = next_elem;
+                            } else {
+                                break;
+                            }
+                        }
+                        self.array_dims.insert(id.to_owned(), dims);
                         if matches!(
                             normalize_c_type(&element),
                             "char" | "unsigned char" | "signed char" | "uint8_t" | "int8_t"
@@ -2674,6 +2749,7 @@ impl Review<'_> {
                     if let Some(r) = self.index_refinement(child, state) {
                         state.refinements.insert(id.to_owned(), r);
                     }
+                    self.record_ptr_array_alias(id, child, state);
                 }
             }
             ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
@@ -2731,6 +2807,7 @@ impl Review<'_> {
                     } else {
                         state.refinements.remove(id);
                     }
+                    self.record_ptr_array_alias(id, right, state);
                 } else {
                     state.invalidate_all_pointer_guards();
                     if let Some(base_id) = lvalue_base_id(left) {
@@ -2751,7 +2828,7 @@ impl Review<'_> {
                     self.check_snprintf_truncation_store(lhs_stripped, right, state);
                 }
                 self.store_event(left, state);
-                if let Some((offset, name)) = self.fixed_array_write(lhs_stripped) {
+                if let Some((offset, name)) = self.fixed_array_write(lhs_stripped, state) {
                     self.record_write(offset, before_value);
                     self.record_write(offset, pre_write);
                     self.writes.insert(offset, name);
@@ -2976,9 +3053,13 @@ impl Review<'_> {
                 if kind(node) == "CompoundAssignOperator"
                     || matches!(node["opcode"].as_str(), Some("++" | "--")) =>
             {
-                for child in children {
-                    self.walk(child, state);
+                let lhs_stripped = strip(left);
+                let before_value = self.write_verdict(lhs_stripped, state);
+                if let [_, right] = children {
+                    self.walk(right, state);
                 }
+                let pre_write = self.write_verdict(lhs_stripped, state);
+                self.walk(left, state);
                 if let Some((id, _, _)) = decl_ref(left) {
                     state.forget_status(id);
                     let delta = match node["opcode"].as_str() {
@@ -3024,6 +3105,15 @@ impl Review<'_> {
                         .retain(|k, _| !k.starts_with(&member_prefix));
                 }
                 self.store_event(left, state);
+                if let Some((offset, name)) = self.fixed_array_write(lhs_stripped, state) {
+                    self.record_write(offset, before_value);
+                    self.record_write(offset, pre_write);
+                    self.writes.insert(offset, name);
+                } else if pre_write.0 == RefinementVerdict::Unsafe
+                    && let Some(offset) = offset_of(lhs_stripped)
+                {
+                    self.record_write(offset, pre_write);
+                }
             }
             ("UnaryOperator", [inner]) if node["opcode"] == "&" => {
                 self.walk(inner, state);
@@ -4724,6 +4814,9 @@ impl Review<'_> {
         state
             .in_bounds_ptrs
             .retain(|(ptr, base)| !assigned.contains(ptr) && !assigned.contains(base));
+        state
+            .ptr_array_aliases
+            .retain(|ptr, _| !assigned.contains(ptr));
         for id in &assigned {
             let member_prefix = format!("member:{id}.");
             state
@@ -5888,6 +5981,7 @@ impl Review<'_> {
         state
             .in_bounds_ptrs
             .retain(|(ptr, base)| survives(ptr) && survives(base));
+        state.ptr_array_aliases.retain(|ptr, _| survives(ptr));
     }
 
     /// Drop every string length `event` may change: the array is the object,
@@ -6034,27 +6128,266 @@ impl Review<'_> {
             })
     }
 
+    /// Record pointer-to-array alias facts when `ptr_id` is initialized or
+    /// assigned `rhs` (e.g. `p = a`, `p = &a[0]`, `p = a + k`).
+    fn record_ptr_array_alias(&mut self, ptr_id: &str, rhs: &Value, state: &mut State) {
+        if let Some(arr_id) = self.exact_array_alias_source(rhs, state) {
+            let arr_name = self
+                .array_names
+                .get(&arr_id)
+                .cloned()
+                .unwrap_or_else(|| arr_id.clone());
+            self.array_alias_ptrs
+                .insert(ptr_id.to_owned(), (arr_id.clone(), arr_name));
+            state.ptr_array_aliases.insert(ptr_id.to_owned(), arr_id);
+        } else if let Some((arr_id, arr_name)) = self.inexact_array_alias_source(rhs, state) {
+            self.array_alias_ptrs
+                .insert(ptr_id.to_owned(), (arr_id, arr_name));
+        }
+    }
+
+    fn exact_array_alias_source(&self, expr: &Value, state: &State) -> Option<String> {
+        let inner = operand(expr);
+        if let Some((id, _, _)) = decl_ref(inner) {
+            if self.arrays.contains(id) {
+                return Some(id.to_owned());
+            }
+            if let Some(arr_id) = state.ptr_array_aliases.get(id) {
+                return Some(arr_id.clone());
+            }
+        }
+        if kind(inner) == "UnaryOperator"
+            && inner["opcode"] == "&"
+            && let [sub] = crate::typed_c_ast::children(inner)
+            && kind(strip(sub)) == "ArraySubscriptExpr"
+            && let [base, idx] = crate::typed_c_ast::children(strip(sub))
+            && let Some((id, _, _)) = decl_ref(operand(base))
+            && self.arrays.contains(id)
+            && self.eval_refinement_bound(idx) == Some(0)
+        {
+            return Some(id.to_owned());
+        }
+        None
+    }
+
+    fn inexact_array_alias_source(&self, expr: &Value, state: &State) -> Option<(String, String)> {
+        let inner = strip(expr);
+        if let Some((id, _, name)) = decl_ref(operand(inner)) {
+            if self.arrays.contains(id) {
+                return Some((id.to_owned(), name.to_owned()));
+            }
+            if let Some(arr_id) = state.ptr_array_aliases.get(id) {
+                let arr_name = self
+                    .array_names
+                    .get(arr_id)
+                    .cloned()
+                    .unwrap_or_else(|| arr_id.clone());
+                return Some((arr_id.clone(), arr_name));
+            }
+            if let Some(pair) = self.array_alias_ptrs.get(id) {
+                return Some(pair.clone());
+            }
+        }
+        if kind(inner) == "UnaryOperator"
+            && inner["opcode"] == "&"
+            && let [sub] = crate::typed_c_ast::children(inner)
+            && kind(strip(sub)) == "ArraySubscriptExpr"
+            && let [base, _] = crate::typed_c_ast::children(strip(sub))
+        {
+            return self.inexact_array_alias_source(base, state);
+        }
+        if kind(inner) == "BinaryOperator"
+            && matches!(inner["opcode"].as_str(), Some("+" | "-"))
+            && let [lhs, rhs] = crate::typed_c_ast::children(inner)
+        {
+            if let Some(hit) = self.inexact_array_alias_source(lhs, state) {
+                return Some(hit);
+            }
+            if inner["opcode"] == "+" {
+                return self.inexact_array_alias_source(rhs, state);
+            }
+        }
+        None
+    }
+
+    /// Extract a fixed-array write target from `a[i]`, `a[0][i]`, `a[i][0]`,
+    /// `p[i]` (when `p` aliases `a`), `*(a + i)`, `*(i + a)`, `*(a - i)`,
+    /// `*(p + i)`, `*(a[0] + i)`, or `*a`.
+    /// Returns `(exact_array_id, array_name, dim_indices, is_deref_or_alias)`
+    /// where each dim index is `(Option<&Value>, negated)` (`None` means exact `0`).
+    #[allow(clippy::type_complexity)]
+    fn extract_array_write_target<'n>(
+        &self,
+        destination: &'n Value,
+        state: &State,
+    ) -> Option<(Option<String>, String, Vec<(Option<&'n Value>, bool)>, bool)> {
+        let dest = strip(destination);
+        match kind(dest) {
+            "ArraySubscriptExpr" => {
+                let mut indices = Vec::new();
+                let mut cur = dest;
+                while kind(cur) == "ArraySubscriptExpr" {
+                    let [base, idx] = crate::typed_c_ast::children(cur) else {
+                        return None;
+                    };
+                    indices.push((Some(idx), false));
+                    cur = operand(base);
+                }
+                indices.reverse();
+                let (id, _, name) = decl_ref(cur)?;
+                if self.arrays.contains(id) {
+                    Some((Some(id.to_owned()), name.to_owned(), indices, false))
+                } else if let Some(arr_id) = state.ptr_array_aliases.get(id) {
+                    let arr_name = self
+                        .array_names
+                        .get(arr_id)
+                        .cloned()
+                        .unwrap_or_else(|| name.to_owned());
+                    Some((Some(arr_id.clone()), arr_name, indices, true))
+                } else if let Some((_, arr_name)) = self.array_alias_ptrs.get(id) {
+                    Some((None, arr_name.clone(), indices, true))
+                } else {
+                    None
+                }
+            }
+            "UnaryOperator" if dest["opcode"] == "*" => {
+                let [ptr_child] = crate::typed_c_ast::children(dest) else {
+                    return None;
+                };
+                let ptr_expr = strip(ptr_child);
+                if kind(ptr_expr) == "BinaryOperator"
+                    && matches!(ptr_expr["opcode"].as_str(), Some("+" | "-"))
+                    && let [lhs, rhs] = crate::typed_c_ast::children(ptr_expr)
+                {
+                    let neg = ptr_expr["opcode"] == "-";
+                    if let Some((exact_id, arr_name, mut dims)) =
+                        self.extract_ptr_base_dims(lhs, state)
+                    {
+                        dims.push((Some(rhs), neg));
+                        return Some((exact_id, arr_name, dims, true));
+                    }
+                    if !neg
+                        && let Some((exact_id, arr_name, mut dims)) =
+                            self.extract_ptr_base_dims(rhs, state)
+                    {
+                        dims.push((Some(lhs), false));
+                        return Some((exact_id, arr_name, dims, true));
+                    }
+                } else if let Some((exact_id, arr_name, mut dims)) =
+                    self.extract_ptr_base_dims(ptr_expr, state)
+                {
+                    dims.push((None, false));
+                    return Some((exact_id, arr_name, dims, true));
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn extract_ptr_base_dims<'n>(
+        &self,
+        expr: &'n Value,
+        state: &State,
+    ) -> Option<(Option<String>, String, Vec<(Option<&'n Value>, bool)>)> {
+        let cur = operand(expr);
+        if kind(cur) == "ArraySubscriptExpr" {
+            let mut indices = Vec::new();
+            let mut node = cur;
+            while kind(node) == "ArraySubscriptExpr" {
+                let [base, idx] = crate::typed_c_ast::children(node) else {
+                    return None;
+                };
+                indices.push((Some(idx), false));
+                node = operand(base);
+            }
+            indices.reverse();
+            let (id, _, name) = decl_ref(node)?;
+            if self.arrays.contains(id) {
+                return Some((Some(id.to_owned()), name.to_owned(), indices));
+            }
+            if let Some(arr_id) = state.ptr_array_aliases.get(id) {
+                let arr_name = self
+                    .array_names
+                    .get(arr_id)
+                    .cloned()
+                    .unwrap_or_else(|| name.to_owned());
+                return Some((Some(arr_id.clone()), arr_name, indices));
+            }
+            if let Some((_, arr_name)) = self.array_alias_ptrs.get(id) {
+                return Some((None, arr_name.clone(), indices));
+            }
+            return None;
+        }
+        let (id, _, name) = decl_ref(cur)?;
+        if self.arrays.contains(id) {
+            Some((Some(id.to_owned()), name.to_owned(), Vec::new()))
+        } else if let Some(arr_id) = state.ptr_array_aliases.get(id) {
+            let arr_name = self
+                .array_names
+                .get(arr_id)
+                .cloned()
+                .unwrap_or_else(|| name.to_owned());
+            Some((Some(arr_id.clone()), arr_name, Vec::new()))
+        } else if let Some((_, arr_name)) = self.array_alias_ptrs.get(id) {
+            Some((None, arr_name.clone(), Vec::new()))
+        } else {
+            None
+        }
+    }
+
     /// What one state says of a write to a fixed local array, with the
     /// message of an out-of-bounds one.
     fn write_verdict(&self, destination: &Value, state: &State) -> (RefinementVerdict, String) {
-        if kind(destination) == "ArraySubscriptExpr"
-            && let [base, index] = crate::typed_c_ast::children(destination)
-            && let Some((id, _, name)) = decl_ref(operand(base))
-            && self.arrays.contains(id)
-            && let Some(&count) = self.array_extents.get(id)
-            && let Some(index) = self.index_refinement(index, state)
-            // An empty range is a path the walk could not rule out itself.
-            && !index.lo.zip(index.hi).is_some_and(|(lo, hi)| lo > hi)
-        {
-            return (
-                index.check_bounds(&ArrayExtent::Const(count)),
-                format!(
-                    "write to automatic array {name}[{count}]: out-of-bounds index ({})",
-                    format_refinement_range(&index)
-                ),
-            );
+        let Some((exact_id, name, dim_indices, _)) =
+            self.extract_array_write_target(destination, state)
+        else {
+            return (RefinementVerdict::Unknown, String::new());
+        };
+        let Some(arr_id) = exact_id else {
+            return (RefinementVerdict::Unknown, String::new());
+        };
+        let Some(dims) = self.array_dims.get(&arr_id) else {
+            return (RefinementVerdict::Unknown, String::new());
+        };
+        let mut combined = RefinementVerdict::Safe;
+        let mut unsafe_msg = String::new();
+        for (dim_idx, (idx_opt, neg)) in dim_indices.into_iter().enumerate() {
+            let Some(&count) = dims.get(dim_idx) else {
+                combined = combined.join(RefinementVerdict::Unknown);
+                continue;
+            };
+            let idx_ref = match idx_opt {
+                None => Some(IndexRefinement::exact(0)),
+                Some(idx_node) => self.index_refinement(idx_node, state).map(|r| {
+                    if neg {
+                        IndexRefinement {
+                            lo: r.hi.and_then(i128::checked_neg),
+                            hi: r.lo.and_then(i128::checked_neg),
+                            ..IndexRefinement::top()
+                        }
+                    } else {
+                        r
+                    }
+                }),
+            };
+            let dim_verdict = match idx_ref {
+                Some(ref index) if !index.lo.zip(index.hi).is_some_and(|(lo, hi)| lo > hi) => {
+                    let v = index.check_bounds(&ArrayExtent::Const(count));
+                    if v == RefinementVerdict::Unsafe && unsafe_msg.is_empty() {
+                        unsafe_msg = format!(
+                            "write to automatic array {name}[{count}]: out-of-bounds index ({})",
+                            format_refinement_range(index)
+                        );
+                    }
+                    v
+                }
+                _ => RefinementVerdict::Unknown,
+            };
+            combined = combined.join(dim_verdict);
         }
-        (RefinementVerdict::Unknown, String::new())
+        (combined, unsafe_msg)
     }
 
     /// One more state's reading of the write at `offset`. The increment of a
@@ -6133,6 +6466,7 @@ impl Review<'_> {
             state
                 .refinements
                 .retain(|key, _| key != id && !key.starts_with(&member_prefix));
+            state.ptr_array_aliases.retain(|ptr, _| ptr != id);
         }
         self.loop_events(std::slice::from_ref(node), state);
     }
@@ -6197,15 +6531,17 @@ impl Review<'_> {
         }
     }
 
-    /// The write `a[i] = ...` of an automatic fixed array this review reports.
-    fn fixed_array_write(&self, destination: &Value) -> Option<(usize, String)> {
-        if kind(destination) == "ArraySubscriptExpr"
-            && let [base, index] = crate::typed_c_ast::children(destination)
-            && kind(operand(index)) != "IntegerLiteral"
-            && let Some((id, _, name)) = decl_ref(operand(base))
-            && self.arrays.contains(id)
-        {
-            return Some((offset_of(destination)?, name.to_owned()));
+    /// The write (`a[i] = ...`, `a[0][i] = ...`, `a[i][0] = ...`, `p[i] = ...`,
+    /// `*(a + i) = ...`, `a[i] += ...`, `a[i]++`) of an automatic fixed array
+    /// this review reports.
+    fn fixed_array_write(&self, destination: &Value, state: &State) -> Option<(usize, String)> {
+        let (exact_id, name, dim_indices, is_deref_or_alias) =
+            self.extract_array_write_target(destination, state)?;
+        let has_non_literal = dim_indices
+            .iter()
+            .any(|(idx, _)| idx.is_some_and(|n| kind(operand(n)) != "IntegerLiteral"));
+        if has_non_literal || exact_id.is_none() || (is_deref_or_alias && !dim_indices.is_empty()) {
+            return Some((offset_of(destination)?, name));
         }
         None
     }
@@ -6213,13 +6549,18 @@ impl Review<'_> {
     /// A write behind a `return` or a jump is not walked, although a label
     /// may reach it. It is reported unless the bounds consumer decides it.
     fn record_unwalked_writes(&mut self, node: &Value) {
-        if kind(node) == "BinaryOperator"
-            && node["opcode"] == "="
-            && let Some((offset, name)) = kids(node)
+        let is_write = (kind(node) == "BinaryOperator" && node["opcode"] == "=")
+            || kind(node) == "CompoundAssignOperator"
+            || (kind(node) == "UnaryOperator"
+                && matches!(node["opcode"].as_str(), Some("++" | "--")));
+        if is_write {
+            let empty = State::default();
+            if let Some((offset, name)) = kids(node)
                 .next()
-                .and_then(|left| self.fixed_array_write(strip(left)))
-        {
-            self.writes.entry(offset).or_insert(name);
+                .and_then(|left| self.fixed_array_write(strip(left), &empty))
+            {
+                self.writes.entry(offset).or_insert(name);
+            }
         }
         for child in crate::typed_c_ast::children(node) {
             self.record_unwalked_writes(child);
@@ -13861,5 +14202,188 @@ int patched_guard(void) {
             "patched_guard must clear UncheckedNullableReturn, got {:?}",
             obs.get("patched_guard")
         );
+    }
+
+    #[test]
+    fn array_access_shapes_inventoried_in_fixed_array_write() {
+        let source = r#"
+void bad_ptr_arith_deref_unbounded(int i) {
+    int a[4];
+    *(a + i) = 1;
+}
+
+void bad_ptr_arith_deref_oob(void) {
+    int a[4];
+    *(a + 8) = 1;
+}
+
+void bad_ptr_arith_deref_commuted_unbounded(int i) {
+    int a[4];
+    *(i + a) = 1;
+}
+
+void ok_ptr_arith_deref_bounded(int i) {
+    int a[4];
+    if (i >= 0 && i < 4) {
+        *(a + i) = 1;
+    }
+}
+
+void bad_ptr_alias_subscript_unbounded(int i) {
+    int a[4];
+    int *p = a;
+    p[i] = 1;
+}
+
+void bad_ptr_alias_subscript_oob(void) {
+    int a[4];
+    int *p = a;
+    p[4] = 1;
+}
+
+void bad_ptr_alias_reassigned_unbounded(int i) {
+    int a[4];
+    int *p = a;
+    p++;
+    if (i >= 0 && i < 4) {
+        p[i] = 1;
+    }
+}
+
+void ok_ptr_alias_subscript_bounded(int i) {
+    int a[4];
+    int *p = a;
+    if (i >= 0 && i < 4) {
+        p[i] = 1;
+    }
+}
+
+void bad_2d_inner_unbounded(int i) {
+    int a[4][8];
+    a[0][i] = 1;
+}
+
+void bad_2d_inner_oob(void) {
+    int a[4][8];
+    a[0][8] = 1;
+}
+
+void ok_2d_inner_bounded(int i) {
+    int a[4][8];
+    if (i >= 0 && i < 8) {
+        a[0][i] = 1;
+    }
+}
+
+void bad_2d_outer_unbounded(int i) {
+    int a[4][8];
+    a[i][0] = 1;
+}
+
+void bad_2d_outer_oob(void) {
+    int a[4][8];
+    a[4][0] = 1;
+}
+
+void ok_2d_outer_bounded(int i) {
+    int a[4][8];
+    if (i >= 0 && i < 4) {
+        a[i][0] = 1;
+    }
+}
+
+void bad_compound_assign_unbounded(int i) {
+    int a[4] = {0};
+    a[i] += 1;
+}
+
+void bad_compound_assign_oob(void) {
+    int a[4] = {0};
+    a[4] += 1;
+}
+
+void ok_compound_assign_bounded(int i) {
+    int a[4] = {0};
+    if (i >= 0 && i < 4) {
+        a[i] += 1;
+    }
+}
+
+void bad_post_inc_unbounded(int i) {
+    int a[4] = {0};
+    a[i]++;
+}
+
+void bad_post_inc_oob(void) {
+    int a[4] = {0};
+    a[4]++;
+}
+
+void ok_post_inc_bounded(int i) {
+    int a[4] = {0};
+    if (i >= 0 && i < 4) {
+        a[i]++;
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        for bad_fn in [
+            "bad_ptr_arith_deref_unbounded",
+            "bad_ptr_arith_deref_commuted_unbounded",
+            "bad_ptr_alias_subscript_unbounded",
+            "bad_ptr_alias_reassigned_unbounded",
+            "bad_2d_inner_unbounded",
+            "bad_2d_outer_unbounded",
+            "bad_compound_assign_unbounded",
+            "bad_post_inc_unbounded",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report FixedArrayWrite"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::FixedArrayWrite
+                        && r.status != qcore_schemas::verdict::Verdict::Safe
+                }),
+                "{bad_fn} must report non-Safe FixedArrayWrite, got {rows:?}"
+            );
+        }
+        for oob_fn in [
+            "bad_ptr_arith_deref_oob",
+            "bad_ptr_alias_subscript_oob",
+            "bad_2d_inner_oob",
+            "bad_2d_outer_oob",
+            "bad_compound_assign_oob",
+            "bad_post_inc_oob",
+        ] {
+            let rows = obs
+                .get(oob_fn)
+                .unwrap_or_else(|| panic!("{oob_fn} must report Unsafe FixedArrayWrite"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::FixedArrayWrite
+                        && r.status == qcore_schemas::verdict::Verdict::Unsafe
+                }),
+                "{oob_fn} must report Unsafe FixedArrayWrite, got {rows:?}"
+            );
+        }
+        for ok_fn in [
+            "ok_ptr_arith_deref_bounded",
+            "ok_ptr_alias_subscript_bounded",
+            "ok_2d_inner_bounded",
+            "ok_2d_outer_bounded",
+            "ok_compound_assign_bounded",
+            "ok_post_inc_bounded",
+        ] {
+            let has_write = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::FixedArrayWrite)
+            });
+            assert!(
+                !has_write,
+                "{ok_fn} must clear FixedArrayWrite when provably in-bounds, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
     }
 }

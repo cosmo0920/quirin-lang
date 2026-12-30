@@ -50,6 +50,9 @@ fn is_ident(s: &str) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ArrayDecl {
     extent: u64,
+    /// Trailing dimensions for multi-dimensional arrays (`T a[M][N]` -> `[Some(N)]`;
+    /// `None` when an inner dimension's extent is not a known constant).
+    inner_extents: Vec<Option<u64>>,
     is_byte_elem: bool,
     elem_refinement: Option<IndexRefinement>,
 }
@@ -183,6 +186,10 @@ struct FlowState {
     non_null_ptrs: BTreeSet<String>,
     /// Simple pointer aliases (`time_ptr = buf`).
     ptr_alias: BTreeMap<String, String>,
+    /// Pointer locals that were assigned from a fixed-size array (even if later
+    /// offset or reassigned), so `p[i]` / `*(p + i)` stays inventoried fail-closed
+    /// as `Unknown` when the exact `ptr_alias` is lost.
+    may_alias_arrays: BTreeMap<String, String>,
     /// Variables holding `strlen(base)` (`base -> len_var`).
     str_len_of: BTreeMap<String, String>,
     /// `p -> (n, max)`: a loop tested `0 <= p[k] <= max` for every `k < n`.
@@ -243,6 +250,11 @@ impl FlowState {
             .retain(|k| other.non_null_ptrs.contains(k));
         self.ptr_alias
             .retain(|k, v| other.ptr_alias.get(k) == Some(v));
+        for (k, v) in &other.may_alias_arrays {
+            self.may_alias_arrays
+                .entry(k.clone())
+                .or_insert_with(|| v.clone());
+        }
         self.str_len_of
             .retain(|k, v| other.str_len_of.get(k) == Some(v));
         self.validated_prefixes
@@ -257,6 +269,19 @@ impl FlowState {
         self.arrays.retain(|name, decl| {
             if let Some(other_decl) = other.arrays.get(name) {
                 decl.extent = decl.extent.min(other_decl.extent);
+                let max_dims = decl.inner_extents.len().max(other_decl.inner_extents.len());
+                let mut joined_inner = Vec::with_capacity(max_dims);
+                for d in 0..max_dims {
+                    let ext = match (
+                        decl.inner_extents.get(d).copied().flatten(),
+                        other_decl.inner_extents.get(d).copied().flatten(),
+                    ) {
+                        (Some(a), Some(b)) => Some(a.min(b)),
+                        _ => None,
+                    };
+                    joined_inner.push(ext);
+                }
+                decl.inner_extents = joined_inner;
                 decl.is_byte_elem = decl.is_byte_elem && other_decl.is_byte_elem;
                 decl.elem_refinement = match (&decl.elem_refinement, &other_decl.elem_refinement) {
                     (Some(a), Some(b)) => Some(a.join(b)),
@@ -2518,10 +2543,211 @@ fn try_parse_multi_scalar_decl(
     true
 }
 
-/// Check every `arr[idx]` subscript inside `tokens` where `arr` has a known
-/// declared extent in `state.arrays`. Respects C11 §6.5.13/§6.5.14 short-circuit
-/// evaluation for top-level `A && B` (narrowing `B` by `A == true`) and `A || B`
-/// (narrowing `B` by `A == false`).
+fn negate_refinement(r: &IndexRefinement) -> IndexRefinement {
+    IndexRefinement {
+        lo: r.hi.and_then(i128::checked_neg),
+        hi: r.lo.and_then(i128::checked_neg),
+        ..IndexRefinement::top()
+    }
+}
+
+fn strip_outer_parens(mut slice: &[Token]) -> &[Token] {
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    slice
+}
+
+enum ArrayTarget<'a> {
+    /// Exact array (or exact zero-offset pointer alias) with known declaration.
+    Exact(&'a str, &'a ArrayDecl),
+    /// Pointer that previously pointed into `array_name` at an unknown offset.
+    Inexact(&'a str),
+}
+
+fn resolve_array_target<'a>(name: &'a str, state: &'a FlowState) -> Option<ArrayTarget<'a>> {
+    if let Some(decl) = state.arrays.get(name) {
+        return Some(ArrayTarget::Exact(name, decl));
+    }
+    let mut cur = name;
+    for _ in 0..8 {
+        let Some(next) = state.ptr_alias.get(cur) else {
+            break;
+        };
+        if let Some(decl) = state.arrays.get(next) {
+            return Some(ArrayTarget::Exact(next.as_str(), decl));
+        }
+        cur = next.as_str();
+    }
+    if let Some(arr_name) = state.may_alias_arrays.get(name)
+        && state.arrays.contains_key(arr_name)
+    {
+        return Some(ArrayTarget::Inexact(arr_name.as_str()));
+    }
+    None
+}
+
+fn find_rhs_array_base<'a>(rhs: &'a [Token], state: &'a FlowState) -> Option<&'a str> {
+    let rhs = strip_outer_parens(rhs);
+    if rhs.len() == 1 && is_ident(&rhs[0].text) {
+        return match resolve_array_target(&rhs[0].text, state) {
+            Some(ArrayTarget::Exact(arr, _) | ArrayTarget::Inexact(arr)) => Some(arr),
+            None => None,
+        };
+    }
+    // `&a[...]`
+    if rhs.len() >= 4
+        && rhs[0].text == "&"
+        && is_ident(&rhs[1].text)
+        && rhs[2].text == "["
+        && let Some(ArrayTarget::Exact(arr, _) | ArrayTarget::Inexact(arr)) =
+            resolve_array_target(&rhs[1].text, state)
+    {
+        return Some(arr);
+    }
+    // `a + k` or `k + a` or `a - k`
+    let mut depth = 0usize;
+    for idx in 1..rhs.len().saturating_sub(1) {
+        match rhs[idx].text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "+" | "-" if depth == 0 => {
+                let lhs = strip_outer_parens(&rhs[..idx]);
+                let tail = strip_outer_parens(&rhs[idx + 1..]);
+                if lhs.len() == 1
+                    && is_ident(&lhs[0].text)
+                    && let Some(ArrayTarget::Exact(arr, _) | ArrayTarget::Inexact(arr)) =
+                        resolve_array_target(&lhs[0].text, state)
+                {
+                    return Some(arr);
+                }
+                if rhs[idx].text == "+"
+                    && tail.len() == 1
+                    && is_ident(&tail[0].text)
+                    && let Some(ArrayTarget::Exact(arr, _) | ArrayTarget::Inexact(arr)) =
+                        resolve_array_target(&tail[0].text, state)
+                {
+                    return Some(arr);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_array_access(
+    unit_path: &str,
+    function: &str,
+    line: usize,
+    array: &str,
+    extent: Option<u64>,
+    is_pure_addr_of: bool,
+    idx_ref: &IndexRefinement,
+    report: &mut ArrayBoundsReport,
+) {
+    let (verdict, reported_extent) = match extent {
+        Some(ext) => {
+            let effective_extent = if is_pure_addr_of {
+                ext.saturating_add(1)
+            } else {
+                ext
+            };
+            let v = if let (Some(lo), Some(hi)) = (idx_ref.lo, idx_ref.hi)
+                && lo > hi
+            {
+                // Empty/contradictory refinement from an unmodeled branch -> fail-closed Unknown.
+                RefinementVerdict::Unknown
+            } else {
+                idx_ref.check_bounds(&ArrayExtent::Const(effective_extent))
+            };
+            (v, ext)
+        }
+        None => (RefinementVerdict::Unknown, 0),
+    };
+    report.checked_accesses += 1;
+    report.verdict = report.verdict.join(verdict);
+    let fn_verdict = report
+        .function_verdicts
+        .entry(function.to_owned())
+        .or_insert(RefinementVerdict::Safe);
+    *fn_verdict = fn_verdict.join(verdict);
+    match verdict {
+        RefinementVerdict::Safe => report.safe_accesses += 1,
+        RefinementVerdict::Unknown => {
+            report.unknown_accesses += 1;
+            report.diagnostics.push(ArrayBoundsDiagnostic {
+                unit_path: unit_path.to_owned(),
+                function: function.to_owned(),
+                line,
+                array: array.to_owned(),
+                extent: reported_extent,
+                verdict,
+                index_summary: format_refinement(idx_ref),
+                reason: format!(
+                    "index into `{array}[{reported_extent}]` unproved ({})",
+                    format_refinement(idx_ref)
+                ),
+            });
+        }
+        RefinementVerdict::Unsafe => {
+            report.unsafe_accesses += 1;
+            report.diagnostics.push(ArrayBoundsDiagnostic {
+                unit_path: unit_path.to_owned(),
+                function: function.to_owned(),
+                line,
+                array: array.to_owned(),
+                extent: reported_extent,
+                verdict,
+                index_summary: format_refinement(idx_ref),
+                reason: format!(
+                    "out-of-bounds index into `{array}[{reported_extent}]` ({})",
+                    format_refinement(idx_ref)
+                ),
+            });
+        }
+    }
+}
+
+fn is_unary_star_at(tokens: &[Token], i: usize) -> bool {
+    i == 0
+        || matches!(
+            tokens[i - 1].text.as_str(),
+            "=" | "("
+                | "["
+                | "{"
+                | ","
+                | ";"
+                | "?"
+                | ":"
+                | "+"
+                | "-"
+                | "*"
+                | "/"
+                | "%"
+                | "&"
+                | "|"
+                | "^"
+                | "!"
+                | "~"
+                | "<"
+                | ">"
+                | "return"
+                | "case"
+        )
+        || (tokens[i - 1].text == ")" && events::closes_cast(tokens, i - 1))
+}
+
+/// Check every `arr[idx]` subscript, `a[i][j]` multi-dimensional subscript,
+/// `p[idx]` alias subscript, and `*(a + idx)` pointer-arithmetic dereference
+/// inside `tokens` where the target array has a known declared extent in
+/// `state.arrays`. Respects C11 §6.5.13/§6.5.14 short-circuit evaluation for
+/// top-level `A && B` (narrowing `B` by `A == true`) and `A || B` (narrowing
+/// `B` by `A == false`).
 fn check_subscripts_in_expr(
     tokens: &[Token],
     unit_path: &str,
@@ -2532,13 +2758,7 @@ fn check_subscripts_in_expr(
     report: &mut ArrayBoundsReport,
 ) {
     // Strip enclosing parens if the whole expression is parenthesized.
-    let mut slice = tokens;
-    while slice.len() >= 2
-        && slice[0].text == "("
-        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
-    {
-        slice = &slice[1..slice.len() - 1];
-    }
+    let slice = strip_outer_parens(tokens);
     // Split on top-level `||` first (lower precedence than `&&`), then `&&`.
     for &(op0, op1, rhs_truth) in &[("|", "|", false), ("&", "&", true)] {
         let mut depth = 0usize;
@@ -2576,17 +2796,14 @@ fn check_subscripts_in_expr(
             i = close + 1;
             continue;
         }
-        // Skip member accesses `x->arr[i]` / `x.arr[i]` (different namespace from local `arr`).
-        let is_member = (i >= 2 && tokens[i - 2].text == "-" && tokens[i - 1].text == ">")
-            || (i >= 1 && tokens[i - 1].text == ".");
-        if !is_member
-            && is_ident(&tokens[i].text)
-            && tokens.get(i + 1).is_some_and(|t| t.text == "[")
-            && let Some(close) = matching(tokens, i + 1, "[", "]")
-            && let Some(decl) = state.arrays.get(&tokens[i].text)
+        // Card ARRAY-ACCESS-SHAPES-NOT-INVENTORIED: `*(a + i)`, `*(i + a)`,
+        // `*(a - i)`, `*(p + i)` when `p = a`, `*(a[0] + i)`, `*(a)`.
+        if tokens[i].text == "*"
+            && is_unary_star_at(tokens, i)
+            && tokens.get(i + 1).is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(tokens, i + 1, "(", ")")
         {
-            // ISO C §6.5.6p8: `&arr[N]` (one-past-the-end address without dereference
-            // or further member/subscript projection) is well-defined for `0 <= idx <= N`.
+            let inner = strip_outer_parens(&tokens[i + 2..close]);
             let is_pure_addr_of = i >= 1
                 && tokens[i - 1].text == "&"
                 && !(i >= 2 && tokens[i - 2].text == "&")
@@ -2594,72 +2811,229 @@ fn check_subscripts_in_expr(
                     matches!(t.text.as_str(), "." | "[")
                         || (t.text == "-" && tokens.get(close + 2).is_some_and(|t2| t2.text == ">"))
                 });
-            let effective_extent = if is_pure_addr_of {
-                decl.extent.saturating_add(1)
-            } else {
-                decl.extent
-            };
-            let idx_tokens = &tokens[i + 2..close];
-            let idx_ref = eval_index_expr(idx_tokens, state, defines, contracts);
-            let verdict = if let (Some(lo), Some(hi)) = (idx_ref.lo, idx_ref.hi)
-                && lo > hi
+            let mut matched_deref = false;
+            // `*(a)` -> exact index 0 into `a`
+            if inner.len() == 1
+                && is_ident(&inner[0].text)
+                && let Some(target) = resolve_array_target(&inner[0].text, state)
             {
-                // Empty/contradictory refinement from an unmodeled branch -> fail-closed Unknown.
-                RefinementVerdict::Unknown
+                let (arr_name, ext) = match target {
+                    ArrayTarget::Exact(name, decl) => (name, Some(decl.extent)),
+                    ArrayTarget::Inexact(name) => (name, None),
+                };
+                record_array_access(
+                    unit_path,
+                    function,
+                    tokens[i].line,
+                    arr_name,
+                    ext,
+                    is_pure_addr_of,
+                    &IndexRefinement::exact(0),
+                    report,
+                );
+                matched_deref = true;
             } else {
-                idx_ref.check_bounds(&ArrayExtent::Const(effective_extent))
-            };
-            report.checked_accesses += 1;
-            report.verdict = report.verdict.join(verdict);
-            let fn_verdict = report
-                .function_verdicts
-                .entry(function.to_owned())
-                .or_insert(RefinementVerdict::Safe);
-            *fn_verdict = fn_verdict.join(verdict);
-            match verdict {
-                RefinementVerdict::Safe => report.safe_accesses += 1,
-                RefinementVerdict::Unknown => {
-                    report.unknown_accesses += 1;
-                    report.diagnostics.push(ArrayBoundsDiagnostic {
-                        unit_path: unit_path.to_owned(),
-                        function: function.to_owned(),
-                        line: tokens[i].line,
-                        array: tokens[i].text.clone(),
-                        extent: decl.extent,
-                        verdict,
-                        index_summary: format_refinement(&idx_ref),
-                        reason: format!(
-                            "index into `{}[{}]` unproved ({})",
-                            tokens[i].text,
-                            decl.extent,
-                            format_refinement(&idx_ref)
-                        ),
-                    });
-                }
-                RefinementVerdict::Unsafe => {
-                    report.unsafe_accesses += 1;
-                    report.diagnostics.push(ArrayBoundsDiagnostic {
-                        unit_path: unit_path.to_owned(),
-                        function: function.to_owned(),
-                        line: tokens[i].line,
-                        array: tokens[i].text.clone(),
-                        extent: decl.extent,
-                        verdict,
-                        index_summary: format_refinement(&idx_ref),
-                        reason: format!(
-                            "out-of-bounds index into `{}[{}]` ({})",
-                            tokens[i].text,
-                            decl.extent,
-                            format_refinement(&idx_ref)
-                        ),
-                    });
+                // Split on top-level `+` or `-` inside `*(...)`.
+                let mut depth = 0usize;
+                for op_idx in 1..inner.len().saturating_sub(1) {
+                    match inner[op_idx].text.as_str() {
+                        "(" | "[" | "{" => depth += 1,
+                        ")" | "]" | "}" => depth = depth.saturating_sub(1),
+                        "+" | "-" if depth == 0 => {
+                            let op = inner[op_idx].text.as_str();
+                            let lhs = strip_outer_parens(&inner[..op_idx]);
+                            let rhs = strip_outer_parens(&inner[op_idx + 1..]);
+                            if lhs.len() == 1
+                                && is_ident(&lhs[0].text)
+                                && let Some(target) = resolve_array_target(&lhs[0].text, state)
+                            {
+                                let raw_ref = eval_index_expr(rhs, state, defines, contracts);
+                                let idx_ref = if op == "-" {
+                                    negate_refinement(&raw_ref)
+                                } else {
+                                    raw_ref
+                                };
+                                let (arr_name, ext) = match target {
+                                    ArrayTarget::Exact(name, decl) => (name, Some(decl.extent)),
+                                    ArrayTarget::Inexact(name) => (name, None),
+                                };
+                                record_array_access(
+                                    unit_path,
+                                    function,
+                                    tokens[i].line,
+                                    arr_name,
+                                    ext,
+                                    is_pure_addr_of,
+                                    &idx_ref,
+                                    report,
+                                );
+                                check_subscripts_in_expr(
+                                    rhs, unit_path, function, state, defines, contracts, report,
+                                );
+                                matched_deref = true;
+                                break;
+                            } else if op == "+"
+                                && rhs.len() == 1
+                                && is_ident(&rhs[0].text)
+                                && let Some(target) = resolve_array_target(&rhs[0].text, state)
+                            {
+                                let idx_ref = eval_index_expr(lhs, state, defines, contracts);
+                                let (arr_name, ext) = match target {
+                                    ArrayTarget::Exact(name, decl) => (name, Some(decl.extent)),
+                                    ArrayTarget::Inexact(name) => (name, None),
+                                };
+                                record_array_access(
+                                    unit_path,
+                                    function,
+                                    tokens[i].line,
+                                    arr_name,
+                                    ext,
+                                    is_pure_addr_of,
+                                    &idx_ref,
+                                    report,
+                                );
+                                check_subscripts_in_expr(
+                                    lhs, unit_path, function, state, defines, contracts, report,
+                                );
+                                matched_deref = true;
+                                break;
+                            } else if lhs.len() >= 4
+                                && is_ident(&lhs[0].text)
+                                && lhs[1].text == "["
+                                && matching(lhs, 1, "[", "]") == Some(lhs.len() - 1)
+                                && let Some(ArrayTarget::Exact(arr_name, decl)) =
+                                    resolve_array_target(&lhs[0].text, state)
+                                && !decl.inner_extents.is_empty()
+                            {
+                                // `*(a[row] + col)` on 2D array `a[M][N]`: check `a[row]`
+                                // and then check `col` against `inner_extents[0]`.
+                                check_subscripts_in_expr(
+                                    lhs, unit_path, function, state, defines, contracts, report,
+                                );
+                                let raw_ref = eval_index_expr(rhs, state, defines, contracts);
+                                let idx_ref = if op == "-" {
+                                    negate_refinement(&raw_ref)
+                                } else {
+                                    raw_ref
+                                };
+                                record_array_access(
+                                    unit_path,
+                                    function,
+                                    tokens[i].line,
+                                    arr_name,
+                                    decl.inner_extents[0],
+                                    is_pure_addr_of,
+                                    &idx_ref,
+                                    report,
+                                );
+                                check_subscripts_in_expr(
+                                    rhs, unit_path, function, state, defines, contracts, report,
+                                );
+                                matched_deref = true;
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
+            if matched_deref {
+                i = close + 1;
+                continue;
+            }
+        }
+        // Skip member accesses `x->arr[i]` / `x.arr[i]` (different namespace from local `arr`).
+        let is_member = (i >= 2 && tokens[i - 2].text == "-" && tokens[i - 1].text == ">")
+            || (i >= 1 && tokens[i - 1].text == ".");
+        if !is_member
+            && is_ident(&tokens[i].text)
+            && tokens.get(i + 1).is_some_and(|t| t.text == "[")
+            && let Some(close) = matching(tokens, i + 1, "[", "]")
+            && let Some(target) = resolve_array_target(&tokens[i].text, state)
+        {
+            // ISO C §6.5.6p8: `&arr[N]` (one-past-the-end address without dereference
+            // or further member/subscript projection) is well-defined for `0 <= idx <= N`.
+            let has_addr_of_prefix =
+                i >= 1 && tokens[i - 1].text == "&" && !(i >= 2 && tokens[i - 2].text == "&");
+            let is_pure_addr_at = |end_brack: usize| {
+                has_addr_of_prefix
+                    && !tokens.get(end_brack + 1).is_some_and(|t| {
+                        matches!(t.text.as_str(), "." | "[")
+                            || (t.text == "-"
+                                && tokens.get(end_brack + 2).is_some_and(|t2| t2.text == ">"))
+                    })
+            };
+            let (arr_name, outer_ext, inner_extents): (&str, Option<u64>, &[Option<u64>]) =
+                match target {
+                    ArrayTarget::Exact(name, decl) => {
+                        (name, Some(decl.extent), decl.inner_extents.as_slice())
+                    }
+                    ArrayTarget::Inexact(name) => (name, None, &[]),
+                };
+            let idx_tokens = &tokens[i + 2..close];
+            let idx_ref = eval_index_expr(idx_tokens, state, defines, contracts);
+            record_array_access(
+                unit_path,
+                function,
+                tokens[i].line,
+                arr_name,
+                outer_ext,
+                is_pure_addr_at(close),
+                &idx_ref,
+                report,
+            );
             // Also check any nested subscripts inside `idx_tokens`.
             check_subscripts_in_expr(
                 idx_tokens, unit_path, function, state, defines, contracts, report,
             );
-            i = close + 1;
+            // Card ARRAY-ACCESS-SHAPES-NOT-INVENTORIED: check chained inner
+            // subscripts `a[idx0][idx1]...` against `inner_extents`.
+            let mut cur_close = close;
+            let mut dim_idx = 0usize;
+            while tokens.get(cur_close + 1).is_some_and(|t| t.text == "[")
+                && let Some(next_close) = matching(tokens, cur_close + 1, "[", "]")
+            {
+                let inner_idx_tokens = &tokens[cur_close + 2..next_close];
+                if let Some(&inner_ext) = inner_extents.get(dim_idx) {
+                    let inner_idx_ref =
+                        eval_index_expr(inner_idx_tokens, state, defines, contracts);
+                    record_array_access(
+                        unit_path,
+                        function,
+                        tokens[cur_close + 1].line,
+                        arr_name,
+                        inner_ext,
+                        is_pure_addr_at(next_close),
+                        &inner_idx_ref,
+                        report,
+                    );
+                } else if outer_ext.is_none() {
+                    let inner_idx_ref =
+                        eval_index_expr(inner_idx_tokens, state, defines, contracts);
+                    record_array_access(
+                        unit_path,
+                        function,
+                        tokens[cur_close + 1].line,
+                        arr_name,
+                        None,
+                        is_pure_addr_at(next_close),
+                        &inner_idx_ref,
+                        report,
+                    );
+                }
+                check_subscripts_in_expr(
+                    inner_idx_tokens,
+                    unit_path,
+                    function,
+                    state,
+                    defines,
+                    contracts,
+                    report,
+                );
+                cur_close = next_close;
+                dim_idx += 1;
+            }
+            i = cur_close + 1;
             continue;
         }
         i += 1;
@@ -2717,13 +3091,23 @@ fn try_parse_array_decl(
     }
     let name = head[lbrack - 1].text.clone();
     let extent = eval_const_extent(&head[lbrack + 1..rbrack], defines)?;
-    let is_byte_elem = is_byte_elem_type(&type_tokens);
+    let mut inner_extents = Vec::new();
+    let mut pos = rbrack + 1;
+    while pos < head.len() && head[pos].text == "[" {
+        let Some(next_rbrack) = matching(head, pos, "[", "]") else {
+            break;
+        };
+        inner_extents.push(eval_const_extent(&head[pos + 1..next_rbrack], defines));
+        pos = next_rbrack + 1;
+    }
+    let is_byte_elem = inner_extents.is_empty() && is_byte_elem_type(&type_tokens);
     let elem_refinement = base_refinement_for_type(&type_tokens);
     let init_start = (eq_or_end + 1 < stmt.len()).then_some(eq_or_end + 1);
     Some((
         name,
         ArrayDecl {
             extent,
+            inner_extents,
             is_byte_elem,
             elem_refinement,
         },
@@ -2938,8 +3322,19 @@ fn read_simple_stmt(
                 state.invalidate_paths_using(prev);
                 state.forget_relations(prev);
                 state.non_null_ptrs.remove(prev);
+                if let Some(arr_base) = find_rhs_array_base(rhs, state).map(str::to_owned) {
+                    state.may_alias_arrays.insert(prev.to_owned(), arr_base);
+                }
                 if rhs.len() == 1 && is_ident(&rhs[0].text) {
                     state.ptr_alias.insert(prev.to_owned(), rhs[0].text.clone());
+                } else if rhs.len() == 5
+                    && rhs[0].text == "&"
+                    && is_ident(&rhs[1].text)
+                    && rhs[2].text == "["
+                    && rhs[3].text == "0"
+                    && rhs[4].text == "]"
+                {
+                    state.ptr_alias.insert(prev.to_owned(), rhs[1].text.clone());
                 } else {
                     let arms = unwrap_call_or_generic_arms(rhs);
                     if !arms.is_empty() {
@@ -5820,6 +6215,179 @@ void bad_if0_elif_oob(void) {
                 per_fn.get(good),
                 Some(&RefinementVerdict::Safe),
                 "{good} must prove Safe: {:?}",
+                report.diagnostics
+            );
+        }
+    }
+
+    #[test]
+    fn array_access_shapes_inventoried_fail_closed_and_bounded() {
+        let src = r#"
+void bad_ptr_arith_deref_unbounded(int i) {
+    int a[4];
+    *(a + i) = 1;
+}
+
+void bad_ptr_arith_deref_oob(void) {
+    int a[4];
+    *(a + 8) = 1;
+}
+
+void bad_ptr_arith_deref_commuted_unbounded(int i) {
+    int a[4];
+    *(i + a) = 1;
+}
+
+void ok_ptr_arith_deref_bounded(int i) {
+    int a[4];
+    if (i >= 0 && i < 4) {
+        *(a + i) = 1;
+    }
+}
+
+void bad_ptr_alias_subscript_unbounded(int i) {
+    int a[4];
+    int *p = a;
+    p[i] = 1;
+}
+
+void bad_ptr_alias_subscript_oob(void) {
+    int a[4];
+    int *p = a;
+    p[4] = 1;
+}
+
+void bad_ptr_alias_reassigned_unbounded(int i) {
+    int a[4];
+    int *p = a;
+    p++;
+    if (i >= 0 && i < 4) {
+        p[i] = 1;
+    }
+}
+
+void ok_ptr_alias_subscript_bounded(int i) {
+    int a[4];
+    int *p = a;
+    if (i >= 0 && i < 4) {
+        p[i] = 1;
+    }
+}
+
+void bad_2d_inner_unbounded(int i) {
+    int a[4][8];
+    a[0][i] = 1;
+}
+
+void bad_2d_inner_oob(void) {
+    int a[4][8];
+    a[0][8] = 1;
+}
+
+void ok_2d_inner_bounded(int i) {
+    int a[4][8];
+    if (i >= 0 && i < 8) {
+        a[0][i] = 1;
+    }
+}
+
+void bad_2d_outer_unbounded(int i) {
+    int a[4][8];
+    a[i][0] = 1;
+}
+
+void bad_2d_outer_oob(void) {
+    int a[4][8];
+    a[4][0] = 1;
+}
+
+void ok_2d_outer_bounded(int i) {
+    int a[4][8];
+    if (i >= 0 && i < 4) {
+        a[i][0] = 1;
+    }
+}
+
+void bad_compound_assign_unbounded(int i) {
+    int a[4] = {0};
+    a[i] += 1;
+}
+
+void bad_compound_assign_oob(void) {
+    int a[4] = {0};
+    a[4] += 1;
+}
+
+void ok_compound_assign_bounded(int i) {
+    int a[4] = {0};
+    if (i >= 0 && i < 4) {
+        a[i] += 1;
+    }
+}
+
+void bad_post_inc_unbounded(int i) {
+    int a[4] = {0};
+    a[i]++;
+}
+
+void bad_post_inc_oob(void) {
+    int a[4] = {0};
+    a[4]++;
+}
+
+void ok_post_inc_bounded(int i) {
+    int a[4] = {0};
+    if (i >= 0 && i < 4) {
+        a[i]++;
+    }
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("shapes.c".into(), src.into())]);
+        let per_fn = &report.function_verdicts;
+        for unknown_fn in [
+            "bad_ptr_arith_deref_unbounded",
+            "bad_ptr_arith_deref_commuted_unbounded",
+            "bad_ptr_alias_subscript_unbounded",
+            "bad_ptr_alias_reassigned_unbounded",
+            "bad_2d_inner_unbounded",
+            "bad_2d_outer_unbounded",
+            "bad_compound_assign_unbounded",
+            "bad_post_inc_unbounded",
+        ] {
+            assert_eq!(
+                per_fn.get(unknown_fn),
+                Some(&RefinementVerdict::Unknown),
+                "{unknown_fn} must be inventoried as Unknown (fail-closed): {:?}",
+                report.diagnostics
+            );
+        }
+        for unsafe_fn in [
+            "bad_ptr_arith_deref_oob",
+            "bad_ptr_alias_subscript_oob",
+            "bad_2d_inner_oob",
+            "bad_2d_outer_oob",
+            "bad_compound_assign_oob",
+            "bad_post_inc_oob",
+        ] {
+            assert_eq!(
+                per_fn.get(unsafe_fn),
+                Some(&RefinementVerdict::Unsafe),
+                "{unsafe_fn} must be inventoried as Unsafe: {:?}",
+                report.diagnostics
+            );
+        }
+        for safe_fn in [
+            "ok_ptr_arith_deref_bounded",
+            "ok_ptr_alias_subscript_bounded",
+            "ok_2d_inner_bounded",
+            "ok_2d_outer_bounded",
+            "ok_compound_assign_bounded",
+            "ok_post_inc_bounded",
+        ] {
+            assert_eq!(
+                per_fn.get(safe_fn),
+                Some(&RefinementVerdict::Safe),
+                "{safe_fn} must prove Safe: {:?}",
                 report.diagnostics
             );
         }
