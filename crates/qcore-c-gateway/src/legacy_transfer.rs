@@ -496,6 +496,11 @@ pub(super) struct AbstractState {
     /// reaching path bound to the null constant since their last rebinding
     /// ([`null_join_route`]). Joined by union; rule 14n never premises them.
     pub(super) null_on_path: BTreeSet<String>,
+    /// Card **NULL-JOIN-CORRELATED-GUARD**: `(var, guard)` pairs where every
+    /// reaching path establishes `guard != NULL ==> var != NULL` (copied from
+    /// `guard`, already proved non-null, or definitely null while `guard` is
+    /// known null). Narrowed on a non-null test of `guard` ([`null_join_route`]).
+    pub(super) null_correlated: BTreeSet<(String, String)>,
     /// Card **R130-CFL-ARENA-EXT** (rule 111): the sites an owned-unless call
     /// produced whose arena arm may hold, with the arms in force
     /// ([`super::owned_unless`]). Joined by union; empty in every function
@@ -655,6 +660,7 @@ impl AbstractState {
     pub(super) fn forget_guard_facts(&mut self) {
         self.guarded_nonnull.clear();
         self.guarded_null.clear();
+        self.null_correlated.clear();
     }
 
     /// Join an incoming edge's state into this one; returns whether anything
@@ -4191,8 +4197,9 @@ pub(super) fn transfer(
         .flatten();
     let node = stored_back.as_ref().unwrap_or(node);
     container_publication::link_member::before_nested(&node.instruction, &mut state);
-    // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83).
+    // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83) + NULL-JOIN-CORRELATED-GUARD.
     let null_on_path = state.null_on_path.clone();
+    let null_correlated = state.null_correlated.clone();
     // Binding-status correlation snapshots before transfer.
     let before_pointers = state.pointers.clone();
     let before_resources = state.resources.clone();
@@ -4368,7 +4375,13 @@ pub(super) fn transfer(
             output.pending_conditional_releases = updated;
         }
     }
-    null_join_route::transfer(&node.instruction, &null_on_path, &mut output);
+    null_join_route::transfer(
+        &node.instruction,
+        &null_on_path,
+        &before_pointers,
+        &null_correlated,
+        &mut output,
+    );
     released_binding_route::transfer(
         &node.instruction,
         &before_pointers,
@@ -10095,6 +10108,7 @@ pub(super) fn refine_pointer_null(
         } else {
             state.guarded_null.remove(source);
             state.guarded_nonnull.insert(source.to_owned());
+            null_join_route::narrow_correlated(state, source);
         }
         resolve_ptr_nullness_handoffs(state, source, None, assume_null);
         return PointerRefinement::Refined;
@@ -10142,6 +10156,9 @@ pub(super) fn refine_pointer_null(
             narrowed.may_be_null = true;
         } else {
             narrowed.may_be_null = false;
+            if pointer.targets.is_empty() && pointer.derivation.is_identity() {
+                null_join_route::narrow_correlated(state, source);
+            }
         }
         return PointerRefinement::Unknown;
     }

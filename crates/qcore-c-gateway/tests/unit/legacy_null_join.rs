@@ -120,7 +120,9 @@ fn a_definite_null_side_flags_the_joined_name() {
 #[test]
 fn a_copy_carries_the_flag_and_a_rebinding_forgets_it() {
     let flagged = BTreeSet::from(["p".to_owned()]);
+    let empty_corr = BTreeSet::new();
     let mut output = path("pathRead");
+    let before_ptrs = output.pointers.clone();
     output.pointers.insert(
         "q".to_owned(),
         output.pointers.get("p").cloned().expect("p bound"),
@@ -129,7 +131,7 @@ fn a_copy_carries_the_flag_and_a_rebinding_forgets_it() {
         destination: "q".to_owned(),
         source: "p".to_owned(),
     };
-    transfer(&copy, &flagged, &mut output);
+    transfer(&copy, &flagged, &before_ptrs, &empty_corr, &mut output);
     assert_eq!(
         output.null_on_path,
         BTreeSet::from(["p".to_owned(), "q".to_owned()])
@@ -140,7 +142,8 @@ fn a_copy_carries_the_flag_and_a_rebinding_forgets_it() {
         source: "f".to_owned(),
     };
     let mut output = path("pathRead");
-    transfer(&rebind, &flagged, &mut output);
+    let before_ptrs = output.pointers.clone();
+    transfer(&rebind, &flagged, &before_ptrs, &empty_corr, &mut output);
     assert!(output.null_on_path.is_empty());
     // `p = 0` again: the binding is itself definitely null, so the flag is
     // not needed until a join.
@@ -148,12 +151,133 @@ fn a_copy_carries_the_flag_and_a_rebinding_forgets_it() {
         destination: "p".to_owned(),
     };
     let mut output = path("nullConst");
-    transfer(&clear, &flagged, &mut output);
+    let before_ptrs = output.pointers.clone();
+    transfer(&clear, &flagged, &before_ptrs, &empty_corr, &mut output);
     assert!(output.null_on_path.is_empty());
     // A name the output no longer binds is dropped.
     let mut output = AbstractState::default();
-    transfer(&LegacyInstruction::NoOp, &flagged, &mut output);
+    let before_ptrs = output.pointers.clone();
+    transfer(
+        &LegacyInstruction::NoOp,
+        &flagged,
+        &before_ptrs,
+        &empty_corr,
+        &mut output,
+    );
     assert!(output.null_on_path.is_empty());
+}
+
+#[test]
+fn correlated_guard_join_narrow_and_fail_closed_negatives() {
+    // 1. Canonical correlated join: `else` has `p = 0` and `f ∈ guarded_null`,
+    //    `then` has `p = f` (unbound, correlated `("p", "f")`).
+    let mut else_guarded = path("nullConst");
+    else_guarded.guarded_null.insert("f".to_owned());
+
+    let mut then_copy = AbstractState::default();
+    then_copy
+        .null_correlated
+        .insert(("p".to_owned(), "f".to_owned()));
+
+    let mut joined = else_guarded.clone();
+    joined.join(&then_copy, &BTreeSet::new());
+    assert!(
+        joined
+            .null_correlated
+            .contains(&("p".to_owned(), "f".to_owned()))
+    );
+    assert!(!discharged(&joined).1, "unguarded join stays refused");
+
+    // Reversed join order produces the same correlation.
+    let mut joined_rev = then_copy.clone();
+    joined_rev.join(&else_guarded, &BTreeSet::new());
+    assert_eq!(joined.null_correlated, joined_rev.null_correlated);
+
+    // Non-null guard on `f` narrows `p` to non-null (`resolves = true`).
+    let mut narrowed = joined.clone();
+    narrow_correlated(&mut narrowed, "f");
+    assert!(indirect_scalar_base_resolves(&narrowed, "p"));
+    assert!(discharged(&narrowed).1);
+
+    // Non-null guard on a different name `g` does NOT narrow `p`.
+    let mut wrong_name = joined.clone();
+    narrow_correlated(&mut wrong_name, "g");
+    assert!(!discharged(&wrong_name).1);
+
+    // Widened state NEVER narrows `p`.
+    let mut widened = joined.clone();
+    widened.widened = true;
+    narrow_correlated(&mut widened, "f");
+    assert!(!discharged(&widened).1);
+
+    // 2. Unguarded null branch (`if (c) p = f;`): `f ∉ guarded_null` drops correlation.
+    let else_unguarded = path("nullConst");
+    let mut joined_unguarded = else_unguarded;
+    joined_unguarded.join(&then_copy, &BTreeSet::new());
+    assert!(joined_unguarded.null_correlated.is_empty());
+    narrow_correlated(&mut joined_unguarded, "f");
+    assert!(!discharged(&joined_unguarded).1);
+
+    // 3. Rebinding `f` or `p` drops the correlation.
+    let mut after_rebind_f = joined.clone();
+    let rebind_f = LegacyInstruction::Alias {
+        destination: "f".to_owned(),
+        source: "g".to_owned(),
+    };
+    transfer(
+        &rebind_f,
+        &joined.null_on_path,
+        &joined.pointers,
+        &joined.null_correlated,
+        &mut after_rebind_f,
+    );
+    assert!(
+        !after_rebind_f
+            .null_correlated
+            .contains(&("p".to_owned(), "f".to_owned()))
+    );
+    narrow_correlated(&mut after_rebind_f, "f");
+    assert!(!discharged(&after_rebind_f).1);
+
+    let mut after_clear_p = path("nullConst");
+    let clear_p = LegacyInstruction::Clear {
+        destination: "p".to_owned(),
+    };
+    transfer(
+        &clear_p,
+        &joined.null_on_path,
+        &joined.pointers,
+        &joined.null_correlated,
+        &mut after_clear_p,
+    );
+    assert!(after_clear_p.null_correlated.is_empty());
+    narrow_correlated(&mut after_clear_p, "f");
+    assert!(!discharged(&after_clear_p).1);
+
+    // 4. Transitive copy `q = p` carries the correlation to `q`.
+    let mut after_copy_q = joined.clone();
+    after_copy_q.pointers.insert(
+        "q".to_owned(),
+        joined.pointers.get("p").cloned().expect("p bound"),
+    );
+    let copy_q = LegacyInstruction::Alias {
+        destination: "q".to_owned(),
+        source: "p".to_owned(),
+    };
+    transfer(
+        &copy_q,
+        &joined.null_on_path,
+        &joined.pointers,
+        &joined.null_correlated,
+        &mut after_copy_q,
+    );
+    assert!(
+        after_copy_q
+            .null_correlated
+            .contains(&("q".to_owned(), "f".to_owned()))
+    );
+    narrow_correlated(&mut after_copy_q, "f");
+    assert!(indirect_scalar_base_resolves(&after_copy_q, "q"));
 }
 
 #[test]

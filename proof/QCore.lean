@@ -486,6 +486,7 @@ import QCore.NullConfigurationTravel
 import QCore.NullCountGuard
 import QCore.NullDeref
 import QCore.NullDerefGrade
+import QCore.NullJoinCorrelatedGuard
 import QCore.NullJoinDischarge
 import QCore.NullLookupEvent
 import QCore.NullMemberCopy

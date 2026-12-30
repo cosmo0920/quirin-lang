@@ -368,10 +368,8 @@ fn guards_and_null_free_bindings_keep_their_verdicts() {
     rows.check();
 }
 
-/// Near misses: a test of another name, a test before a later null, a test
-/// inside a loop, and a test of the formal the binding is correlated with,
-/// which this reader does not relate to `p` (a precision loss, rule 83's
-/// follow-up). The first and the last were `Safe` at the base.
+/// Near misses: a test of another name, a test before a later null, and a
+/// test inside a loop stay refused.
 #[test]
 fn near_misses_are_refused() {
     if !clang_available() {
@@ -391,13 +389,101 @@ fn near_misses_are_refused() {
             "a test inside a loop",
             "long w(const struct s *f, int c) { const struct s *p = 0; while (c--) { if (f) p = f; } return p->n + 1; }",
         ),
+    ] {
+        rows.expect(label, body, "Unknown", &["unknown_alias:p"], &[]);
+    }
+    rows.check();
+}
+
+/// Card **NULL-JOIN-CORRELATED-GUARD**: a non-null guard on the name a joined
+/// target-free binding was copied from on every non-null path narrows the
+/// joined binding without a premise, while unguarded null branches, wrong
+/// polarity guards, clobbered `f`/`p`, and path-read branches stay refused.
+#[test]
+fn correlated_guard_narrows_soundly_and_fails_closed() {
+    if !clang_available() {
+        return;
+    }
+    let mut rows = Rows::new();
+    // Positive controls: `f != 0 ==> p != 0` holds on every reaching path,
+    // and the dominating non-null guard on `f` narrows `p` to non-null.
+    for (label, body) in [
         (
-            "a test of the correlated formal",
-            "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!f) return 0; return p->n + 1; }",
+            "early return on !f, family S",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "early return on !f, bare member read",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!f) return 0; return (int)p->n; }",
+        ),
+        (
+            "dominating positive guard on f",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (f) return (int)p->n + 1; return 0; }",
+        ),
+        (
+            "inverse assignment guard followed by !f return",
+            "int w(const struct s *f) { const struct s *p; if (!f) p = 0; else p = f; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "transitive copy q = p narrowed by !f return",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; const struct s *q = p; if (!f) return 0; return (int)q->n + 1; }",
+        ),
+        (
+            "correlated guard with tracked custody beside it",
+            "int w(const struct s *f) { const struct s *p = 0; struct s *q = k_make(); int r = 0; if (f) p = f; if (!f) { k_free(q); return 0; } r = (int)p->n; k_free(q); return r; }",
+        ),
+    ] {
+        rows.expect(label, body, "Safe", &[], &[]);
+    }
+
+    // Fail-closed negative controls: MUST stay Unknown (never Safe).
+    for (label, body) in [
+        (
+            "wrong polarity: early return on f then deref p",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "wrong polarity: deref p inside !f arm",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!f) return (int)p->n + 1; return 0; }",
+        ),
+        (
+            "unguarded null branch (if (c) p = f; if (!f) return 0;)",
+            "int w(const struct s *f, int c) { const struct s *p = 0; if (c) p = f; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "p clobbered with null before guard",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; p = 0; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "third branch clobbers p with null without f null",
+            "int w(const struct s *f, int c) { const struct s *p = 0; if (f) p = f; if (c) p = 0; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "p assigned from f->next (possibly null even when f != 0)",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f->next; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "p assigned from unrelated formal g inside if (f)",
+            "int w(const struct s *f, const struct s *g) { const struct s *p = 0; if (f) p = g; if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "loop-carried assignment followed by !f guard",
+            "int w(const struct s *f, int c) { const struct s *p = 0; while (c--) { if (f) p = f; } if (!f) return 0; return (int)p->n + 1; }",
+        ),
+        (
+            "wrong polarity on self null test (if (!p) return p->n;)",
+            "int w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!p) return (int)p->n + 1; return 0; }",
         ),
     ] {
         rows.expect(label, body, "Unknown", &["unknown_alias:p"], &[]);
     }
+    rows.expect(
+        "correlated guard variable h reassigned to g before guard",
+        "int w(const struct s *f, const struct s *g) { const struct s *p = 0; const struct s *h = f; if (h) p = h; h = g; if (!h) return 0; return (int)p->n + 1; }",
+        "Unknown",
+        &["unknown_alias:g", "unknown_alias:h", "unknown_alias:p"],
+        &[],
+    );
     rows.check();
 }
 
