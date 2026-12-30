@@ -357,6 +357,7 @@ import QCore.IndexedCollection
 import QCore.IndirectCalls
 import QCore.IndirectChainAccess
 import QCore.IndirectScalarAccess
+import QCore.InferredReleaseNullability
 import QCore.InteriorBorrow
 import QCore.IntrusiveListHeadInit
 import QCore.IntrusiveRefcountAcquire

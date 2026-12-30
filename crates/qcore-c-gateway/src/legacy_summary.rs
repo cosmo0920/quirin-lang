@@ -1609,6 +1609,8 @@ fn infer_cfg_summary(
         let entry = EntryCustody::build(&cfg, parameters, &candidate)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
         if observations_match_contract(&candidate, &entry, &summary, &observations) {
+            let (candidate, summary) =
+                weaken_null_guarded_releases(&cfg, parameters, candidate, summary);
             crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
             return Some(candidate);
         }
@@ -1619,14 +1621,79 @@ fn infer_cfg_summary(
             &candidate, &carried,
         )?;
         let entry = EntryCustody::build(&cfg, parameters, &widened)?;
-        let (summary, observations) = analyze_cfg_with_entry(cfg, &entry);
+        let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
         if observations_match_contract(&widened, &entry, &summary, &observations) {
+            let (widened, summary) =
+                weaken_null_guarded_releases(&cfg, parameters, widened, summary);
             crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
             return Some(widened);
         }
         return None;
     }
     None
+}
+
+/// Card **FQ77-PRUNING-NARROWS-INFERRED-RELEASE**: the probe run seeds every
+/// bound formal as `Owned { nullable: false }`, so `refine_pointer_null`'s
+/// `known_non_null` arm prunes any `if (p == NULL) return;` branch on a
+/// released formal and narrows the proposed summary to
+/// `Released { nullable: false }`.
+///
+/// For each formal whose validated mode is `Released { nullable: false }` and
+/// whose name is tested by a `BranchOnNull` in `cfg`, weaken that formal to
+/// `Released { nullable: true }` and re-run a fresh full validation
+/// (`EntryCustody::build` + `analyze_cfg_with_entry` +
+/// `observations_match_contract`). Under `nullable: true`, the formal starts
+/// as `nullableSingle`, so `refine_pointer_null` keeps both edges of its null
+/// test and the null arm is actually checked rather than pruned.
+///
+/// Fail-closed: a weakening is adopted **only** when the fresh unpruned run
+/// validates every exit with zero diagnostics and zero lifetime effects. Any
+/// defect, leak, non-null call, or unmodeled effect on the null arm causes
+/// `observations_match_contract` to return `false`, keeping the narrower
+/// `Released { nullable: false }` summary. Unguarded wrappers (no
+/// `BranchOnNull` on the formal) are not touched.
+fn weaken_null_guarded_releases(
+    cfg: &LegacyCfg,
+    parameters: &[Option<String>],
+    mut candidate: ResourceFunctionContract,
+    mut summary: LegacyFunctionSummary,
+) -> (ResourceFunctionContract, LegacyFunctionSummary) {
+    for index in 0..candidate.parameters.len() {
+        if !matches!(
+            candidate.parameters[index],
+            ResourceParameterMode::Released { nullable: false }
+        ) {
+            continue;
+        }
+        let Some(name) = parameters.get(index).and_then(|param| param.as_deref()) else {
+            continue;
+        };
+        if !has_null_branch_on_formal(cfg, name) {
+            continue;
+        }
+        let mut nullable = candidate.clone();
+        nullable.parameters[index] = ResourceParameterMode::Released { nullable: true };
+        let Some(entry) = EntryCustody::build(cfg, parameters, &nullable) else {
+            continue;
+        };
+        let (nullable_summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
+        if observations_match_contract(&nullable, &entry, &nullable_summary, &observations) {
+            candidate = nullable;
+            summary = nullable_summary;
+        }
+    }
+    (candidate, summary)
+}
+
+/// Whether `cfg` contains a `BranchOnNull` testing the formal `name`.
+fn has_null_branch_on_formal(cfg: &LegacyCfg, name: &str) -> bool {
+    cfg.nodes.iter().any(|node| {
+        matches!(
+            &node.instruction,
+            LegacyInstruction::BranchOnNull { source, .. } if source == name
+        )
+    })
 }
 
 /// Infer only the contained precondition explicitly demanded by a modeled

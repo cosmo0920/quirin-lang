@@ -213,6 +213,9 @@ fn guarded_release_wrappers_and_a_conflicting_row_are_validated() {
         return;
     }
     let declared = W_RELEASE;
+    // Card FQ77-PRUNING-NARROWS-INFERRED-RELEASE: null-guarded release wrappers
+    // now infer `Released { nullable: true }` after fresh unpruned validation,
+    // agreeing directly with `W_RELEASE` (`W4` evidence, no `SummaryConflict`).
     for (tag, header) in [
         (
             "guard-not",
@@ -226,7 +229,7 @@ fn guarded_release_wrappers_and_a_conflicting_row_are_validated() {
         let run = run(tag, header, USER, &contracts(declared), true);
         assert_eq!(
             evidence(&run.record, "w"),
-            BTreeSet::from(["13m".to_owned()]),
+            BTreeSet::from(["W4".to_owned()]),
             "{tag}: {:?}",
             run.record
         );
