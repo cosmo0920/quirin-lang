@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "SCALAR-POINTEE-COMBINED",
  "base": "7db839a22",
- "measured_tip": "d0fe2b613",
+ "measured_tip": "f807d76b9",
  "increment_paragraph": "**SCALAR-POINTEE-COMBINED** (2026-12-30; base `7db839a22`, completes main's MAY-ALIAS-SCALAR-POINTEE; gateway rule 5f amended; [report](../../reports/scalar-pointee-combined/README.md)). A read through a pointer to a scalar stays related to a release of a pointer that may denote the same object, and three facts of the body now discharge the pair: what is read is acquired here and live, it is older than the released object, or the released pointer is never copied. Ordinary destructors rest on a stated premise the user chose, P-OWNED-MEMBERS (a record owns what its members point to), which every row that uses it lists. A call that takes an argument over no longer returns a new object: `m = k_adopt(u); k_free(m); k_use(t);` was `Safe` and is `Unknown`. `QCore.MayAlias` states and proves them. Fluent Bit was not measured by this card.",
  "status_edits": [],
  "ledger": [
