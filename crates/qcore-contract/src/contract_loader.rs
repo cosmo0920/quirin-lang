@@ -1995,6 +1995,50 @@ pub fn declared_abi_signatures_for_target(
     Ok(signatures)
 }
 
+/// Every declared ABI signature in `sources`, keyed by its
+/// [`qcore_schemas::contract::DeclarationKey`] (function name plus platform
+/// scope).
+///
+/// Used by `quirin-audit pin` (card `PIN-RECORDS-ABI-DISAGREEING-DECLARATION`)
+/// to compare each pinned declaration — including platform-scoped overrides —
+/// against the C prototype(s) at the reviewed revision.
+///
+/// # Errors
+///
+/// Returns an error if any retained module cannot be parsed or declares
+/// duplicate/overlapping platform scopes for the same function.
+pub fn declared_abi_signatures_by_key(
+    sources: &BTreeMap<String, String>,
+) -> Result<BTreeMap<qcore_schemas::contract::DeclarationKey, DeclaredAbiSignature>, String> {
+    let mut seen = DeclaredScopes::default();
+    let mut signatures = BTreeMap::new();
+    for (path, source) in sources {
+        let reading = module_reading(path, source);
+        let reading = reading.as_ref().as_ref().map_err(Clone::clone)?;
+        for declaration in &reading.declarations {
+            let loaded = declaration
+                .loaded
+                .as_ref()
+                .map_err(|e| format!("{}: {e}", declaration.context))?;
+            let (name, scope) = (&declaration.name, &declaration.scope);
+            if !seen.admit(name, scope) {
+                return Err(format!(
+                    "{}: duplicate function contract",
+                    declaration.context
+                ));
+            }
+            signatures.insert(
+                qcore_schemas::contract::DeclarationKey {
+                    function: name.clone(),
+                    scope: scope.clone(),
+                },
+                loaded.abi.clone(),
+            );
+        }
+    }
+    Ok(signatures)
+}
+
 /// The declarations met so far, by name: one default at most, and scoped ones
 /// no target admits two of.
 #[derive(Default)]

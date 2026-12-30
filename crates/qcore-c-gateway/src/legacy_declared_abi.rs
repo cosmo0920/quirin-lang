@@ -730,6 +730,146 @@ fn compare(signature: &DeclaredAbiSignature, declaration: &CDeclaration) -> Opti
     None
 }
 
+/// Which aspect of a C declaration disagreed with a declared contract
+/// signature during raw-source pin validation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RawDisagreementKind {
+    ReturnType,
+    Arity,
+    ParameterType(usize),
+    Variadic,
+}
+
+impl RawDisagreementKind {
+    const fn refusal(self) -> AbiRefusal {
+        match self {
+            Self::ReturnType => AbiRefusal::ReturnTypeDisagreement,
+            Self::Arity => AbiRefusal::ArityDisagreement,
+            Self::ParameterType(_) => AbiRefusal::ParameterTypeDisagreement,
+            Self::Variadic => AbiRefusal::VariadicDisagreement,
+        }
+    }
+}
+
+/// Compare one declared contract signature against a single C declaration
+/// parsed from raw (unpreprocessed) C source.
+///
+/// Individual types that cannot be projected without preprocessing (such as
+/// unpreprocessed export macros or external typedefs) are left unchecked rather
+/// than falsely refused, while arity, variadicness, and every readable return
+/// or parameter type are checked with the exact same projection rules as
+/// [`compare`].
+fn compare_raw(
+    signature: &DeclaredAbiSignature,
+    declaration: &CDeclaration,
+) -> Result<(), RawDisagreementKind> {
+    if let Some(result) = &declaration.result
+        && !result.contains(signature.result.as_str())
+    {
+        return Err(RawDisagreementKind::ReturnType);
+    }
+    if declaration.unspecified {
+        return Ok(());
+    }
+    if signature.parameters.len() != declaration.parameters.len() {
+        return Err(RawDisagreementKind::Arity);
+    }
+    for (index, (declared, projected)) in signature
+        .parameters
+        .iter()
+        .zip(&declaration.parameters)
+        .enumerate()
+    {
+        if let Some(projected) = projected
+            && !projected.contains(declared.as_str())
+        {
+            return Err(RawDisagreementKind::ParameterType(index));
+        }
+    }
+    if signature.variadic_data_tail && !declaration.variadic {
+        return Err(RawDisagreementKind::Variadic);
+    }
+    Ok(())
+}
+
+/// Whether a compatible C declaration positively verified the aspect named by
+/// `kind` (so it can legitimately excuse a disagreement on another conditional
+/// `#ifdef` branch, without letting an unreadable macro site mask a genuine
+/// disagreement in a definition).
+fn positively_verified(declaration: &CDeclaration, kind: RawDisagreementKind) -> bool {
+    match kind {
+        RawDisagreementKind::ReturnType => declaration.result.is_some(),
+        RawDisagreementKind::Arity => !declaration.unspecified,
+        RawDisagreementKind::ParameterType(index) => {
+            !declaration.unspecified
+                && declaration
+                    .parameters
+                    .get(index)
+                    .is_some_and(Option::is_some)
+        }
+        RawDisagreementKind::Variadic => !declaration.unspecified && declaration.variadic,
+    }
+}
+
+/// Card **PIN-RECORDS-ABI-DISAGREEING-DECLARATION**: compare one declared
+/// resource-contract signature against all C declarations/definitions of
+/// `function` found across raw (unpreprocessed) source files.
+///
+/// Reuses the production C declaration reader ([`read_declaration`]) and
+/// typedef scanner ([`read_typedefs`]). Returns `Ok(())` when no definite ABI
+/// disagreement is found, or `Err((path, refusal))` naming the first
+/// unexcused disagreeing site.
+///
+/// When a source set contains multiple conditional prototypes (such as
+/// `#ifdef _WIN32` / `#else`), a disagreement on one site is excused only if
+/// another site of `function` is compatible *and* positively verified the
+/// disagreeing aspect.
+///
+/// # Errors
+///
+/// Returns `Err((path, refusal))` naming the first unexcused disagreeing C
+/// declaration site and its [`AbiRefusal`].
+pub fn check_declared_abi_against_raw_sources<'a>(
+    function: &str,
+    signature: &DeclaredAbiSignature,
+    sources: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Result<(), (String, AbiRefusal)> {
+    let mut compatible: Vec<CDeclaration> = Vec::new();
+    let mut disagreements: Vec<(String, RawDisagreementKind)> = Vec::new();
+    for (path, source) in sources {
+        if !source.contains(function) {
+            continue;
+        }
+        let tokens = super::tokenize(source);
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let typedefs = read_typedefs(&texts);
+        for index in 0..texts.len() {
+            if texts[index] != function || texts.get(index + 1) != Some(&"(") {
+                continue;
+            }
+            let Some(Ok(declaration)) = read_declaration(&texts, index, &typedefs) else {
+                continue;
+            };
+            match compare_raw(signature, &declaration) {
+                Ok(()) => compatible.push(declaration),
+                Err(kind) => disagreements.push((path.to_owned(), kind)),
+            }
+        }
+    }
+    for (path, kind) in disagreements {
+        if !compatible
+            .iter()
+            .any(|declaration| positively_verified(declaration, kind))
+        {
+            return Err((path, kind.refusal()));
+        }
+    }
+    Ok(())
+}
+
 /// Read every declaration of the named functions in one preprocessed unit.
 ///
 /// A name declared more than once composes: an unspecified parameter list

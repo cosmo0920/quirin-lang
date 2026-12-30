@@ -67,7 +67,13 @@ impl Tree {
         fs::create_dir_all(root.join("contracts")).unwrap();
         fs::write(
             root.join("src/h.c"),
-            "int h_close(int h) { return h; }\nint h_poll(int h) { return h; }\n",
+            "#ifdef _WIN32\n\
+             int h_close(long long h) { return (int)h; }\n\
+             int h_poll(long long h) { return (int)h; }\n\
+             #else\n\
+             int h_close(int h) { return h; }\n\
+             int h_poll(int h) { return h; }\n\
+             #endif\n",
         )
         .unwrap();
         let tree = Self(root);
@@ -265,7 +271,13 @@ fn each_declaration_stands_by_its_own_pin() {
     let source_changed = Tree::new();
     fs::write(
         source_changed.0.join("src/h.c"),
-        "int h_close(int h) { return h + 1; }\nint h_poll(int h) { return h; }\n",
+        "#ifdef _WIN32\n\
+         int h_close(long long h) { return (int)h + 1; }\n\
+         int h_poll(long long h) { return (int)h; }\n\
+         #else\n\
+         int h_close(int h) { return h + 1; }\n\
+         int h_poll(int h) { return h; }\n\
+         #endif\n",
     )
     .unwrap();
     let changed = Some(PinMismatchReason::SourceChanged);

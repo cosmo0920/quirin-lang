@@ -91,7 +91,10 @@ mod dialect_hook;
 #[path = "legacy_scalar_precedence.rs"]
 mod scalar_precedence;
 
-pub use declared_abi::{AbiAgreementRow, AbiOutcome, AbiRefusal, declared_abi_census};
+pub use declared_abi::{
+    AbiAgreementRow, AbiOutcome, AbiRefusal, check_declared_abi_against_raw_sources,
+    declared_abi_census,
+};
 
 #[path = "legacy_declared_modes.rs"]
 pub mod declared_modes;

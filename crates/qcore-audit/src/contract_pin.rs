@@ -116,6 +116,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use qcore_contract::contract_loader::DeclaredAbiSignature;
 use qcore_contract::load_path_manifest::load_contract_load_path_manifest;
 use qcore_schemas::contract::{DeclarationKey, PlatformScope, ResourceContracts};
 use qcore_schemas::contract_revision::RevisionMode;
@@ -662,6 +663,11 @@ struct Target {
     /// Card OPENSSL-PROVIDER-PLUGIN: the libraries the target's declarations
     /// state version ranges for; `pin` probes and records each one.
     libraries: BTreeSet<String>,
+    /// Card PIN-RECORDS-ABI-DISAGREEING-DECLARATION: declared ABI signatures
+    /// of a resource target's declarations, compared against C prototypes in
+    /// the source tree during `pin`, `pin --check`, and `pin --track-tip`.
+    /// `None` for non-resource targets (bounds / outer).
+    abi_signatures: Option<BTreeMap<DeclarationKey, DeclaredAbiSignature>>,
 }
 
 impl Target {
@@ -686,8 +692,53 @@ impl Target {
                 .values()
                 .map(|bound| bound.library.clone())
                 .collect(),
+            abi_signatures: Some(
+                qcore_contract::contract_loader::declared_abi_signatures_by_key(
+                    contracts.source_assumptions(),
+                )?,
+            ),
         })
     }
+}
+
+/// Card PIN-RECORDS-ABI-DISAGREEING-DECLARATION: compare one pinned resource
+/// declaration's declared ABI signature against every C declaration/definition
+/// site of its function in `tree`.
+fn check_declaration_abi(
+    target: &Target,
+    key: &DeclarationKey,
+    sites: &[crate::c_identity::SourceSite],
+    tree: &SourceTree,
+) -> Result<(), String> {
+    let Some(abi_signatures) = &target.abi_signatures else {
+        return Ok(());
+    };
+    let signature = abi_signatures.get(key).ok_or_else(|| {
+        format!("`{key}`: no declared ABI signature found in retained contract texts")
+    })?;
+    let paths = sites
+        .iter()
+        .filter(|site| site.kind != crate::c_identity::SiteKind::Enumeration)
+        .map(|site| site.path.as_str())
+        .collect::<BTreeSet<_>>();
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let sources = paths
+        .into_iter()
+        .filter_map(|path| tree.files.get(path).map(|text| (path, text.as_str())));
+    qcore_c_gateway::legacy_c::check_declared_abi_against_raw_sources(
+        &key.function,
+        signature,
+        sources,
+    )
+    .map_err(|(path, refusal)| {
+        format!(
+            "`{key}`: declared ABI disagrees with `{path}` ({}): {}",
+            refusal.as_str(),
+            refusal.reason()
+        )
+    })
 }
 
 /// Card OPENSSL-PROVIDER-PLUGIN: probe every library a target's declarations
@@ -845,6 +896,7 @@ fn bounds_targets(
             written,
             derivations: BTreeMap::new(),
             libraries: BTreeSet::new(),
+            abi_signatures: None,
         });
     }
     Ok(targets)
@@ -919,6 +971,7 @@ fn outer_targets(load_path: &Path, crates: &[String], strict: bool) -> Result<Ve
             written: BTreeMap::new(),
             derivations: BTreeMap::new(),
             libraries: BTreeSet::new(),
+            abi_signatures: None,
         });
     }
     Ok(targets)
@@ -1640,6 +1693,12 @@ fn update(
                 // name the tree does not declare refuses the pin.
                 let mut identity = crate::c_identity::identity_sites(&sites, name, &target.c_names)
                     .map_err(|why| format!("`{name}`: {why} at {}", source.label()))?;
+                // Card PIN-RECORDS-ABI-DISAGREEING-DECLARATION: refuse to
+                // record an identity for a declaration whose declared arity or
+                // types disagree with the C prototype/definition sites at the
+                // reviewed revision.
+                check_declaration_abi(target, name, &identity, tree)
+                    .map_err(|why| format!("{why} at {}", source.label()))?;
                 if let Some(derivation) = derivation {
                     identity = with_helper_sites(&sites, identity, &derivation.helpers)
                         .map_err(|why| format!("`{name}`: {why} at {}", source.label()))?;
@@ -1861,6 +1920,11 @@ fn track(
         },
     };
     let scan = SourceTree::read_sites_at(&root, &commit, &arguments.functions)?;
+    let tip_tree = if target.abi_signatures.is_some() {
+        Some(SourceTree::read_revision(&root, &commit)?)
+    } else {
+        None
+    };
     let mut lock = existing.cloned().unwrap_or_else(|| empty_lock(target));
     let mut lines = assign_scopes(&mut lock, declared);
     let mut recorded = Vec::new();
@@ -1870,6 +1934,10 @@ fn track(
             return Err(format!(
                 "`{full}` at {commit} has no site of `{key}`: nothing to track"
             ));
+        }
+        if let Some(tree) = &tip_tree {
+            check_declaration_abi(target, key, &sites, tree)
+                .map_err(|why| format!("{why} at git {commit}"))?;
         }
         let (module, digest, _) = &declared[key];
         // Card CONTRACT-SUPERSESSION: a tip entry records a review; its stamp
@@ -2084,7 +2152,8 @@ fn check(
     }
     let sites = tree.sites(&scanned);
     let mut tips = TipResolver::from_environment()?;
-    let (mut recorded, mut via_other, mut via_tip, mut out, mut stale) = (0, 0, 0, 0, 0);
+    let (mut recorded, mut via_other, mut via_tip, mut out, mut stale, mut abi_disagreements) =
+        (0, 0, 0, 0, 0, 0);
     let mut lines = Vec::new();
     for (name, (module, digest, mode)) in declared {
         if !chosen(name) {
@@ -2104,6 +2173,14 @@ fn check(
                 } else {
                     with_helper_sites(&sites, found.clone(), &helpers).unwrap_or(found)
                 };
+                // Card PIN-RECORDS-ABI-DISAGREEING-DECLARATION: flag any
+                // pinned declaration whose declared ABI disagrees with the C
+                // prototype/definition sites at the checked revision, even if
+                // the recorded lock hashes match.
+                if let Err(why) = check_declaration_abi(target, name, &found, tree) {
+                    abi_disagreements += 1;
+                    lines.push(format!("! {why}"));
+                }
                 let standing = declaration_standing(lock, name, digest, &found, module, &mut tips);
                 let notice = standing.notice(&name.to_string());
                 match standing {
@@ -2173,9 +2250,14 @@ fn check(
     } else {
         String::new()
     };
+    let abi_clause = if abi_disagreements > 0 {
+        format!(", {abi_disagreements} ABI disagreement(s)")
+    } else {
+        String::new()
+    };
     println!(
         "pin: {} at {}: {recorded} recorded, {via_other} in force through another revision, \
-         {tip_clause}{out} not in force, {stale} stale ({})",
+         {tip_clause}{out} not in force, {stale} stale{abi_clause} ({})",
         target.label,
         source.label(),
         target.lock.display()
@@ -2183,7 +2265,7 @@ fn check(
     for line in lines {
         println!("  {line}");
     }
-    Ok(via_other == 0 && out == 0 && stale == 0)
+    Ok(via_other == 0 && out == 0 && stale == 0 && abi_disagreements == 0)
 }
 
 fn read_existing(target: &Target) -> Result<Option<ContractLock>, String> {
