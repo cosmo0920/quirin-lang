@@ -1695,7 +1695,7 @@ fn eval_index_expr(
     } else {
         events::outermost_first(slice)
     };
-    for idx in sums {
+    for &idx in &sums {
         {
             match slice[idx].text.as_str() {
                 "+" if slice.get(idx + 1).is_none_or(|t| t.text != "+")

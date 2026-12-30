@@ -9866,7 +9866,7 @@ fn collect_forward_only_labels(body: &Value) -> BTreeSet<String> {
     }
     labels
         .into_iter()
-        .filter(|(id, &(_, is_top_level))| is_top_level && targeted.contains(id))
+        .filter(|(id, (_, is_top_level))| *is_top_level && targeted.contains(id))
         .map(|(id, _)| id)
         .collect()
 }

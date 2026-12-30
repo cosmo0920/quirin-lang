@@ -71,11 +71,7 @@ fn escape_vectors_hold_in_rust() {
             bits
         });
         let got = escape_step(parse_reach(reach), status);
-        assert_eq!(
-            got.code(),
-            expected,
-            "escape_step({reach}, {status:?})"
-        );
+        assert_eq!(got.code(), expected, "escape_step({reach}, {status:?})");
     }
 }
 
@@ -144,11 +140,7 @@ fn lean_join_vectors_match_rust() {
                 .trim_start_matches('(')
                 .trim_end_matches(')')
                 .split(',')
-                .map(|cell| {
-                    cell.trim()
-                        .trim_start_matches('.')
-                        .replace(['«', '»'], "")
-                })
+                .map(|cell| cell.trim().trim_start_matches('.').replace(['«', '»'], ""))
                 .collect()
         })
         .collect();
@@ -183,11 +175,7 @@ fn lean_escape_vectors_match_rust() {
                 .trim_start_matches('(')
                 .trim_end_matches(')')
                 .split(',')
-                .map(|cell| {
-                    cell.trim()
-                        .trim_start_matches('.')
-                        .replace(['«', '»'], "")
-                })
+                .map(|cell| cell.trim().trim_start_matches('.').replace(['«', '»'], ""))
                 .collect()
         })
         .collect();

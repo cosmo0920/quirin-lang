@@ -162,11 +162,7 @@ fn analyze_fn(body: &str, function: &str) -> Run {
     let result = &summary.functions[function];
     Run {
         status: result.status,
-        diagnostics: result
-            .diagnostics
-            .iter()
-            .map(|d| d.kind.clone())
-            .collect(),
+        diagnostics: result.diagnostics.iter().map(|d| d.kind.clone()).collect(),
     }
 }
 
