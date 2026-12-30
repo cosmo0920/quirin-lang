@@ -72,10 +72,24 @@ pub struct SourceRead {
     pub void_release: bool,
 }
 
+impl Read {
+    fn may_read(&self, released: &ClangPointee) -> bool {
+        if self.record {
+            may_be_one(released, &self.pointee)
+        } else {
+            *released == ClangPointee::Unread
+        }
+    }
+}
+
 struct Read {
     through: ReadThrough,
     place: String,
     pointee: ClangPointee,
+    /// Whether the read object is, or may be, a record. A read through any
+    /// other pointer (`*p` of an `int *`) is related only to a release whose
+    /// own class is not read, which a `void *` is.
+    record: bool,
     exact: bool,
     at: usize,
     statement: Statement,
@@ -377,7 +391,7 @@ impl Walk<'_> {
         // after a release of `h->m` reads the released object.
         if let Some(records) = self.places.get(name) {
             return source_release_obliges(read.through, ReleasedThrough::Place)
-                && records.iter().any(|one| may_be_one(one, &read.pointee));
+                && records.iter().any(|one| read.may_read(one));
         }
         let scope = if self.file_scope.contains(name) {
             NameScope::File
@@ -391,12 +405,11 @@ impl Walk<'_> {
         let class_matches = self
             .classes
             .get(name)
-            .is_some_and(|known| known.iter().any(|one| may_be_one(one, &read.pointee)));
+            .is_some_and(|known| known.iter().any(|one| read.may_read(one)));
         // Card MAY-ALIAS-VOID-RELEASE: a released `void *` is treated as an
         // unread record (related to every classed pointee) unless discharged by
         // fresh local provenance at its release.
-        let void_matches =
-            self.void_names.contains(name) && may_be_one(&ClangPointee::Unread, &read.pointee);
+        let void_matches = self.void_names.contains(name) && read.may_read(&ClangPointee::Unread);
         !itself
             && source_release_obliges(read.through, ReleasedThrough::Name(scope))
             && (class_matches || void_matches)
@@ -451,16 +464,16 @@ impl Walk<'_> {
     /// `exact`: it is read at the pointer itself, not at another element.
     fn note(&mut self, pointer: &Value, exact: bool) {
         if let Some(pointee) = self.aggregates.pointed_record(&pointer["type"]) {
-            self.note_as(pointer, &pointee, exact);
+            self.note_as(pointer, &pointee, true, exact);
         } else if !self.void_names.is_empty()
             && !self.aggregates.is_void_pointer(&pointer["type"])
             && type_of(pointer).contains('*')
         {
-            self.note_as(pointer, &ClangPointee::Unread, exact);
+            self.note_as(pointer, &ClangPointee::Unread, false, exact);
         }
     }
 
-    fn note_as(&mut self, pointer: &Value, pointee: &ClangPointee, exact: bool) {
+    fn note_as(&mut self, pointer: &Value, pointee: &ClangPointee, record: bool, exact: bool) {
         let node = past_casts(pointer);
         let inner = children(node);
         match (kind(node), node["opcode"].as_str()) {
@@ -472,27 +485,27 @@ impl Walk<'_> {
             }
             ("UnaryOperator", Some("++" | "--")) => {
                 if let Some(operand) = inner.first() {
-                    self.note_as(operand, pointee, false);
+                    self.note_as(operand, pointee, record, false);
                 }
                 return;
             }
             ("BinaryOperator", Some("+" | "-")) => {
                 for operand in inner {
                     if !is_arithmetic(type_of(operand)) {
-                        self.note_as(operand, pointee, false);
+                        self.note_as(operand, pointee, record, false);
                     }
                 }
                 return;
             }
             ("BinaryOperator", Some(",")) => {
                 if let Some(operand) = inner.last() {
-                    self.note_as(operand, pointee, exact);
+                    self.note_as(operand, pointee, record, exact);
                 }
                 return;
             }
             ("ConditionalOperator", _) => {
                 for operand in inner.iter().skip(1) {
-                    self.note_as(operand, pointee, exact);
+                    self.note_as(operand, pointee, record, exact);
                 }
                 return;
             }
@@ -522,6 +535,7 @@ impl Walk<'_> {
             through,
             place,
             pointee: pointee.clone(),
+            record,
             exact,
             at: self.span(node).0,
             statement: self.statement,
@@ -678,6 +692,7 @@ impl Walk<'_> {
     fn released_argument(&self, argument: &Value) -> Argument {
         let mut records = Vec::new();
         let mut void_pointer = false;
+        let mut typed_pointer = false;
         let mut node = argument;
         loop {
             if let Some(record) = self.aggregates.pointed_record(&node["type"]) {
@@ -686,6 +701,8 @@ impl Walk<'_> {
                 }
             } else if self.aggregates.is_void_pointer(&node["type"]) {
                 void_pointer = true;
+            } else if type_of(node).contains(['*', '[']) {
+                typed_pointer = true;
             }
             node = match kind(node) {
                 "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
@@ -706,9 +723,11 @@ impl Walk<'_> {
                     == Some(record)
             });
         // Card MAY-ALIAS-VOID-RELEASE: a non-null `void *` place (e.g. `h->v`,
-        // `*vp`, `get_void()`) with no non-void typed pointer inside its casts
-        // is treated as an unread record.
-        if !named && records.is_empty() && void_pointer && !is_zero(argument) {
+        // `*vp`, `get_void()`) is treated as an unread record. `free(h->buf)`
+        // with `char *buf` converts to `void *` at the call: that one is typed.
+        let of_void =
+            self.aggregates.is_void_pointer(&node["type"]) || (void_pointer && !typed_pointer);
+        if !named && records.is_empty() && of_void && !is_zero(argument) {
             records.push(ClangPointee::Unread);
         }
         Argument {
@@ -1106,11 +1125,16 @@ fn is_fresh_owned_call(expr: &Value, contracts: &ResourceContracts) -> bool {
         .is_some_and(|c| matches!(c.result, ResourceReturnMode::Owned { .. }))
 }
 
-/// Collect local `VarDecl` IDs initialized by a fresh `Owned` call and any
-/// variable IDs that are mutated (reassigned, address-taken, or incremented).
+/// Collect the local `VarDecl` IDs that hold a fresh `Owned` result, and any
+/// variable IDs that are mutated (assigned another value, address-taken, or
+/// incremented). A local holds a fresh result where its initializer is one, or
+/// where it has no initializer (`declared`) and is assigned one: `T *ch; ...
+/// ch = malloc(n);` is the same object as `T *ch = malloc(n);`. Any other
+/// assignment of either form still withholds it.
 fn collect_fresh_locals(
     node: &Value,
     contracts: &ResourceContracts,
+    declared: &mut BTreeSet<String>,
     candidates: &mut BTreeSet<String>,
     mutated: &mut BTreeSet<String>,
 ) {
@@ -1119,11 +1143,26 @@ fn collect_fresh_locals(
             let storage = node["storageClass"].as_str();
             if !matches!(storage, Some("static" | "extern"))
                 && let Some(id) = node["id"].as_str()
-                && let Some(init) = children(node).last()
-                && is_fresh_owned_call(init, contracts)
             {
-                candidates.insert(id.to_owned());
+                if node.get("init").is_none() && node.get("tls").is_none() {
+                    declared.insert(id.to_owned());
+                } else if let Some(init) = children(node).last()
+                    && is_fresh_owned_call(init, contracts)
+                {
+                    candidates.insert(id.to_owned());
+                }
             }
+        }
+        "BinaryOperator"
+            if node["opcode"].as_str() == Some("=")
+                && let [lhs, value] = children(node)
+                && let lhs = past_casts(lhs)
+                && kind(lhs) == "DeclRefExpr"
+                && let Some(id) = lhs["referencedDecl"]["id"].as_str()
+                && (declared.contains(id) || candidates.contains(id))
+                && is_fresh_owned_call(value, contracts) =>
+        {
+            candidates.insert(id.to_owned());
         }
         "BinaryOperator"
             if matches!(
@@ -1149,7 +1188,7 @@ fn collect_fresh_locals(
         _ => {}
     }
     for child in children(node) {
-        collect_fresh_locals(child, contracts, candidates, mutated);
+        collect_fresh_locals(child, contracts, declared, candidates, mutated);
     }
 }
 
@@ -1184,11 +1223,18 @@ fn direct_callee_releases(
             param_pos += 1;
         }
     }
+    let mut declared = BTreeSet::new();
     let mut candidates = BTreeSet::new();
     let mut mutated = BTreeSet::new();
     for child in children(&index.function) {
         if kind(child) == "CompoundStmt" {
-            collect_fresh_locals(child, contracts, &mut candidates, &mut mutated);
+            collect_fresh_locals(
+                child,
+                contracts,
+                &mut declared,
+                &mut candidates,
+                &mut mutated,
+            );
         }
     }
     let fresh_locals: BTreeSet<String> = candidates.difference(&mutated).cloned().collect();
@@ -1228,6 +1274,7 @@ fn direct_callee_releases(
                 };
                 let mut records = Vec::new();
                 let mut void_pointer = false;
+                let mut typed_pointer = false;
                 let mut cur = argument;
                 loop {
                     if let Some(record) = index.aggregates.pointed_record(&cur["type"]) {
@@ -1236,6 +1283,8 @@ fn direct_callee_releases(
                         }
                     } else if index.aggregates.is_void_pointer(&cur["type"]) {
                         void_pointer = true;
+                    } else if type_of(cur).contains(['*', '[']) {
+                        typed_pointer = true;
                     }
                     cur = match kind(cur) {
                         "ParenExpr" | "ConstantExpr" | "ImplicitCastExpr" | "CStyleCastExpr" => {
@@ -1247,6 +1296,10 @@ fn direct_callee_releases(
                         _ => break,
                     };
                 }
+                // As in `released_argument`: `free(h->buf)` with `char *buf`
+                // converts to `void *` at the call and stays typed.
+                let void_pointer = index.aggregates.is_void_pointer(&cur["type"])
+                    || (void_pointer && !typed_pointer);
                 let leaf_id = (kind(cur) == "DeclRefExpr")
                     .then(|| cur["referencedDecl"]["id"].as_str())
                     .flatten();
@@ -2086,6 +2139,7 @@ mod tests {
             through: ReadThrough::Name(NameScope::Own),
             place: "p".to_owned(),
             pointee: ClangPointee::Unread,
+            record: true,
             exact: true,
             at: 25,
             statement: Statement {

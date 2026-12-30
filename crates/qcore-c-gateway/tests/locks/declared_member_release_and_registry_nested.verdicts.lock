@@ -3,16 +3,23 @@
     "declared_member_release_covered_reset": {
       "contracts": "declared_member_release_covered",
       "contracts_sha256": "9fb1a58e72275c36e1062806fa769fd053d7db811a1a03a12a950e836ca5fd34",
-      "diagnostics": [],
+      "diagnostics": [
+        "unknown_alias:s",
+        "unknown_alias:s/s->buf_data",
+        "unknown_alias:s/s->tokens"
+      ],
       "entry": "pack_state_reset",
       "rule_citation": null,
       "source_sha256": "f9a30695be598742b935e298bd8eff3cc2ebed5b8e56d592a91acc6d32c6faf8",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "declared_member_release_partial_reset": {
       "contracts": "declared_member_release_partial",
       "contracts_sha256": "8a1f52a158541ca855d630a2e9926c424dfaedd04568d5a922a584cb8ab47f27",
       "diagnostics": [
+        "unknown_alias:s",
+        "unknown_alias:s/s->buf_data",
+        "unknown_alias:s/s->tokens",
         "unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)",
         "unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)"
       ],
@@ -25,6 +32,7 @@
       "contracts": "declared_member_release_covered",
       "contracts_sha256": "9fb1a58e72275c36e1062806fa769fd053d7db811a1a03a12a950e836ca5fd34",
       "diagnostics": [
+        "unknown_alias:s/s->tokens",
         "unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)",
         "unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)"
       ],

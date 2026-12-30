@@ -90,16 +90,31 @@
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
+        "unknown_alias:h->m/q",
+        "unknown_alias:h/q",
+        "unknown_alias:q"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "5f",
+      "rule_citation": null,
+      "source_sha256": "3b4ee89428b13fd1af7e7148fdee58effca2ea2794ef2e44f60deebaf671e95e",
+      "verdict": "Unknown"
+    },
+    "a_computed_pointer_is_a_loaded_one#09": {
+      "contracts": "loaded_pointer_alias",
+      "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
+      "diagnostics": [
         "unknown_alias:*pp/q",
         "unknown_alias:q",
         "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "c802b8464a1482db820932c8aa5ffa86e740501184df14c9677fbac1a4bd8f3a",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#09": {
+    "a_computed_pointer_is_a_loaded_one#10": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -107,11 +122,12 @@
         "unknown_alias:q"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "7426d0a741722ca7d8579187b8f567449ca7084305c761183b74594e5aade77c",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#10": {
+    "a_computed_pointer_is_a_loaded_one#11": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -119,11 +135,12 @@
         "unknown_alias:q"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "cf58ccaf2648dd2f0b3cea5d481ed61cea136490a34f099fe2faf323b6b817a6",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#11": {
+    "a_computed_pointer_is_a_loaded_one#12": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -131,11 +148,12 @@
         "unknown_alias:q"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "8e156b103c61c39c72e9c65adc4a588bad5adb8c83cdf549f0bede489fd4d1a5",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#12": {
+    "a_computed_pointer_is_a_loaded_one#13": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -144,11 +162,12 @@
         "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "0b1a4df33636d448ddb01a96c823c18540c4564f369ee3c17c5bb8facff6d2ea",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#13": {
+    "a_computed_pointer_is_a_loaded_one#14": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -156,11 +175,12 @@
         "unknown_alias:v/q"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "778688236bb14a77f981fd64168d58f1b71ce22ef33369bc35916537d82cda84",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#14": {
+    "a_computed_pointer_is_a_loaded_one#15": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -168,11 +188,26 @@
         "unknown_alias:q"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
       "rule_citation": null,
       "source_sha256": "7ff3cde0eb19b0c5bf52caa63d457ebaef2351920bba35283e9ab9398059fccd",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#15": {
+    "a_computed_pointer_is_a_loaded_one#16": {
+      "contracts": "loaded_pointer_alias",
+      "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
+      "diagnostics": [
+        "unknown_alias:h->m/q",
+        "unknown_alias:h/q",
+        "unknown_alias:q"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "5f",
+      "rule_citation": null,
+      "source_sha256": "87950cd26a4dfae581b4fdca522936514c504820819818e72e770c3e643c99ce",
+      "verdict": "Unknown"
+    },
+    "a_computed_pointer_is_a_loaded_one#17": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -185,7 +220,7 @@
       "source_sha256": "9bbab7c022189fd222fd723d33f6f1c056d6924831a097b1fb238da5339a5a4e",
       "verdict": "Unknown"
     },
-    "a_computed_pointer_is_a_loaded_one#16": {
+    "a_computed_pointer_is_a_loaded_one#18": {
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
@@ -3046,7 +3081,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "3b4ee89428b13fd1af7e7148fdee58effca2ea2794ef2e44f60deebaf671e95e",
+      "source_sha256": "25cc5472746908ecfc49f480c6343d13b316cbb41d14a63ba05423ac96544260",
       "verdict": "Safe"
     },
     "an_unrelated_or_earlier_loaded_read_keeps_its_answer#11": {
@@ -3145,7 +3180,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "87950cd26a4dfae581b4fdca522936514c504820819818e72e770c3e643c99ce",
+      "source_sha256": "e3deab30220f5dd2629728b3344624faadf92a594fc9f6ae21e4ea922f694a3f",
       "verdict": "Safe"
     },
     "an_unrelated_or_earlier_loaded_read_keeps_its_answer#22": {

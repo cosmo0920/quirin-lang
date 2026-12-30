@@ -275,6 +275,7 @@ fn a_computed_pointer_is_a_loaded_one() {
             "%s *get(void); int w(%s *q) { k_free(q); return get()->n; }",
             "int w(void *v, %s *q) { k_free(q); return ((%s *) v)->n; }",
             "int w(void *v, %s *q) { k_free(q); return ((%h *) v)->m->n; }",
+            "int w(%h *h, void *q) { k_free(q); return h->m->n; }",
         ]),
         aliased,
     );
@@ -370,7 +371,7 @@ fn an_unrelated_or_earlier_loaded_read_keeps_its_answer() {
             "int w(%h *h, %s *q) { k_free(q); return h->up->k; }",
             "int w(%h *h, %s *q) { k_free(q); return h->m == 0; }",
             "int w(%h *h, %s *q) { k_free(q); return sizeof(h->m->n) == 4; }",
-            "int w(%h *h, void *q) { k_free(q); return h->m->n; }",
+            "int w(%h *h, struct r *r) { k_free((void *)r); return h->m->n; }",
             "int w(%h *h, %s *q) { k_look(q); return h->m->n; }",
         ]),
         |status, keys| status == "Safe" && keys.is_empty(),
@@ -420,6 +421,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 304);
+    assert_eq!(session.len(), 306);
     session.verify_or_emit(include_str!("locks/loaded_pointer_alias.verdicts.lock"));
 }

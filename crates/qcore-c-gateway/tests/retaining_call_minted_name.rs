@@ -465,6 +465,7 @@ fn a_released_base_is_still_accused() {
         "int w(struct chan *s) { struct chan *c = ev_alloc(sizeof(struct chan)); \
          if (!c) { return -1; } ev_free(c); mk_event_del(c->evl, &s->event); return 0; }",
         "Unsafe",
-        &["unknown_alias:c", "unknown_alias:s/c", "use_after_release"],
+        // No `s/c`: `c` is acquired after `s` (card MAY-ALIAS-RELEASED-HERE).
+        &["unknown_alias:c", "use_after_release"],
     );
 }

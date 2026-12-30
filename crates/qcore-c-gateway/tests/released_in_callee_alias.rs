@@ -26,6 +26,9 @@
 //! reads before the call stay `Safe`. `Safe` here is `Safe` over synthetic
 //! trusted declarations and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -121,6 +124,7 @@ fn outcome(unit: &str) -> (&'static str, Vec<String>) {
         })
         .collect::<Vec<_>>();
     keys.sort();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -413,4 +417,94 @@ fn unrelated_record_fresh_allocation_and_ordered_reads_stay_safe() {
          }",
     );
     assert_eq!(status, "Safe", "keys={keys:?}");
+}
+
+/// The callee body `body` under `d(h)`, then the caller's record read.
+fn read_after(body: &str) -> (&'static str, Vec<String>) {
+    outcome(&format!(
+        "struct s {{ int n; }};\n\
+         struct h {{ struct s *m; char *text; int c; }};\n\
+         static void d(struct h *p) {{ {body} }}\n\
+         int w(struct h *h, struct s *q) {{\n\
+             d(h);\n\
+             return q->n;\n\
+         }}"
+    ))
+}
+
+#[test]
+fn a_fresh_local_assigned_after_its_declaration_does_not_taint_the_caller() {
+    if !clang_available() {
+        return;
+    }
+    // The object is the one `struct s *tmp = k_new();` would hold.
+    for body in [
+        "struct s *tmp; tmp = (struct s *)k_new(); if (tmp) { k_free(tmp); } (void)p;",
+        "struct s *tmp; tmp = k_new(); if (!tmp) { return; } p->c = 1; k_free(tmp);",
+        // A string is no record.
+        "k_free(p->text);",
+    ] {
+        let (status, keys) = read_after(body);
+        assert_eq!(status, "Safe", "{body}: keys={keys:?}");
+    }
+    // Any other value the local may hold keeps the release.
+    for body in [
+        "struct s *tmp; tmp = k_new(); if (p->c) { tmp = p->m; } k_free(tmp);",
+        "struct s *tmp; tmp = p->m; if (p->c) { tmp = k_new(); } k_free(tmp);",
+        "struct s *tmp = p->m; if (p->c) { tmp = k_new(); } k_free(tmp);",
+        "static struct s *tmp; if (p->c) { tmp = k_new(); } k_free(tmp);",
+        "struct s *tmp; struct s **at = &tmp; tmp = k_new(); *at = p->m; k_free(tmp);",
+        // A cast of a record to a string is still the record.
+        "k_free((char *)p->m);",
+    ] {
+        let (status, keys) = read_after(body);
+        assert_ne!(status, "Safe", "{body}");
+        assert!(
+            keys.iter().any(|key| key == "unknown_alias:q/d()"),
+            "{body}: keys={keys:?}"
+        );
+    }
+}
+
+/// Every case above, replayed and pinned by `locks/released_in_callee_alias.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "released_in_callee_alias",
+        "w",
+        "released_in_callee_alias",
+        &verdict_lock::canonical_contracts_sha256(&[("released_in_callee_alias.qv", CONTRACTS)]),
+        &[
+            (
+                "member_effect_callee_release_refuses_matching_record_read",
+                member_effect_callee_release_refuses_matching_record_read as fn(),
+            ),
+            (
+                "destructor_callee_release_refuses_member_record_read",
+                destructor_callee_release_refuses_member_record_read as fn(),
+            ),
+            (
+                "transitive_same_tu_helper_chain_refuses_matching_record_read",
+                transitive_same_tu_helper_chain_refuses_matching_record_read as fn(),
+            ),
+            (
+                "callee_void_member_and_typedef_spelling_refuse_matching_reads",
+                callee_void_member_and_typedef_spelling_refuse_matching_reads as fn(),
+            ),
+            (
+                "unrelated_record_fresh_allocation_and_ordered_reads_stay_safe",
+                unrelated_record_fresh_allocation_and_ordered_reads_stay_safe as fn(),
+            ),
+            (
+                "a_fresh_local_assigned_after_its_declaration_does_not_taint_the_caller",
+                a_fresh_local_assigned_after_its_declaration_does_not_taint_the_caller as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/released_in_callee_alias.verdicts.lock"));
 }

@@ -176,6 +176,8 @@
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
       "diagnostics": [
+        "unknown_alias:s",
+        "unknown_alias:s/s->buf",
         "unsupported:indirect memory access is outside the resource projection",
         "unsupported:release of `s->buf`, a member of the formal `s` (member-release-through-formal)"
       ],

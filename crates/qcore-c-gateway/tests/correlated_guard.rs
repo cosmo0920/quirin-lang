@@ -136,7 +136,13 @@ const CASES: &[(&str, &str, &str, &[&str])] = &[
          if (resize == 1) { if (s->buf != 0) q_nullable_free(s->buf); s->buf = nb; s->n = n; } \
          return 0; }",
         "Unknown",
-        &[STORE, MEMBER_RELEASE],
+        // `void *buf` may be `s` itself (card MAY-ALIAS-VOID-RELEASE).
+        &[
+            "unknown_alias:s",
+            "unknown_alias:s/s->buf",
+            STORE,
+            MEMBER_RELEASE,
+        ],
     ),
     (
         "pos_06_member_store_alone",
