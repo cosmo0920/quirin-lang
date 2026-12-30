@@ -36,11 +36,14 @@ const ESCAPE_REFUSED: &str =
 const CONTRACTS: &str = "\
 module contract;\n\
 extern fn rd_calloc(nmemb: usize, size: usize) -> ptr<mut, u8>\n\
-contract { requires resource_contract_v1; ensures normal resource_return_owned(nonnull); };\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(nmemb);\n\
+           ensures normal resource_borrowed(size); ensures normal resource_return_owned(nonnull); };\n\
 extern fn calloc(nmemb: usize, size: usize) -> ptr<mut, u8>\n\
-contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(nmemb);\n\
+           ensures normal resource_borrowed(size); ensures normal resource_return_owned(nullable); };\n\
 extern fn malloc(size: usize) -> ptr<mut, u8>\n\
-contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(size);\n\
+           ensures normal resource_return_owned(nullable); };\n\
 extern fn rec_new() -> ptr<mut, u8>\n\
 contract { requires resource_contract_v1; ensures normal resource_return_owned(nonnull); };\n\
 extern fn free(p: ptr<mut, u8>) -> unit\n\
