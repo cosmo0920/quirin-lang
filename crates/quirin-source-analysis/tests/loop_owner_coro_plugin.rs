@@ -1098,3 +1098,159 @@ fn an_untyped_reading_derives_nothing_and_reports_nothing() {
     let census = census_typed(&fixture.files, &obligations(), &FLUENT_BIT_HOPS, None, None);
     assert!(census.reading.coro_plugin_premises.is_empty());
 }
+
+/// Card LOOP-OWNER-PLUGIN-ROOT-PATHS: relative, POSIX absolute, and Windows
+/// plugin paths all resolve the plugin directory so a non-coroutine plugin's
+/// collector site discharges, both in the lexical pre-pass and with typed
+/// facts.
+#[test]
+fn plugin_root_paths_discharge_relative_posix_absolute_and_windows() {
+    let fixture = make_fixture(
+        "plugin-root-paths",
+        &dummy_plugin("", "", ""),
+        &test_file(""),
+        &[],
+    );
+    let typed = facts(&fixture);
+
+    let check_discharged = |census: &Census, lib_path: &str| {
+        for verdict in verdicts(census, "in_dummy_collect") {
+            let OwnerVerdict::Discharged { contexts } = verdict else {
+                panic!("expected the owner obligation discharged, got {verdict:?}");
+            };
+            assert!(
+                contexts.iter().all(|c| match c.mode {
+                    Mode::NonThreaded => c.thread == format!("{lib_path}::flb_lib_worker"),
+                    Mode::Threaded => c.thread == format!("{lib_path}::input_thread"),
+                    Mode::Either => false,
+                }),
+                "unexpected contexts for {lib_path}: {contexts:?}"
+            );
+        }
+    };
+
+    // Relative paths (baseline).
+    let relative_lexical =
+        census_typed(&fixture.files, &obligations(), &FLUENT_BIT_HOPS, None, None);
+    check_discharged(&relative_lexical, "src/flb_lib.c");
+
+    // POSIX absolute paths (sync pre-pass spelling on Linux/macOS).
+    let posix_files = fixture
+        .files
+        .iter()
+        .map(|file| CensusFile {
+            path: format!("/abs/path/to/checkout/{}", file.path),
+            text: file.text.clone(),
+        })
+        .collect::<Vec<_>>();
+    let posix_lexical = census_typed(&posix_files, &obligations(), &FLUENT_BIT_HOPS, None, None);
+    check_discharged(&posix_lexical, "/abs/path/to/checkout/src/flb_lib.c");
+
+    // Windows absolute paths (sync pre-pass spelling on Windows).
+    let windows_files = fixture
+        .files
+        .iter()
+        .map(|file| CensusFile {
+            path: format!("C:\\checkout\\{}", file.path.replace('/', "\\")),
+            text: file.text.clone(),
+        })
+        .collect::<Vec<_>>();
+    let windows_lexical =
+        census_typed(&windows_files, &obligations(), &FLUENT_BIT_HOPS, None, None);
+    check_discharged(&windows_lexical, "C:\\checkout\\src\\flb_lib.c");
+
+    // Typed reading with matching absolute paths on both CensusFile and TypedFacts.
+    let abs_units = fixture
+        .files
+        .iter()
+        .filter(|file| Path::new(&file.path).extension().is_some_and(|e| e == "c"))
+        .map(|file| TypedUnit {
+            file: fixture.root.join(&file.path),
+            directory: fixture.root.clone(),
+            arguments: vec![
+                "-std=gnu17".to_owned(),
+                format!("-I{}", fixture.root.join("include").display()),
+                "-c".to_owned(),
+                fixture.root.join(&file.path).display().to_string(),
+            ],
+        })
+        .collect::<Vec<_>>();
+    let abs_typed = read_units(
+        &abs_units,
+        Path::new("/qcore-nonmatching-root"),
+        &FLUENT_BIT_HOPS.property_key_options(&FLUENT_BIT_INSTANCE_FLOW, &FLUENT_BIT_PROPERTY_KEYS),
+        2,
+    );
+    assert!(abs_typed.failures.is_empty(), "{:#?}", abs_typed.failures);
+    let abs_files = fixture
+        .files
+        .iter()
+        .map(|file| CensusFile {
+            path: fixture.root.join(&file.path).display().to_string(),
+            text: file.text.clone(),
+        })
+        .collect::<Vec<_>>();
+    let abs_lib_path = fixture.root.join("src/flb_lib.c").display().to_string();
+    let posix_typed = census_typed(
+        &abs_files,
+        &obligations(),
+        &FLUENT_BIT_HOPS,
+        None,
+        Some(&abs_typed),
+    );
+    let registrations = premise(&posix_typed, "P-PLUGIN-DIR registrations");
+    assert!(
+        registrations
+            .iter()
+            .any(|l| l.contains("in_dummy_collect: derived")),
+        "{registrations:#?}"
+    );
+    check_discharged(&posix_typed, &abs_lib_path);
+
+    // Also confirm `typed` (relative paths) derives and discharges.
+    let relative_typed = census_typed(
+        &fixture.files,
+        &obligations(),
+        &FLUENT_BIT_HOPS,
+        None,
+        Some(&typed),
+    );
+    check_discharged(&relative_typed, "src/flb_lib.c");
+}
+
+/// Card LOOP-OWNER-PLUGIN-ROOT-PATHS negative control: paths whose directory
+/// merely contains or ends in `plugins` (e.g. `src/flb_plugins/foo.c`,
+/// `other/myplugins/in_dummy/dummy.c`) are excluded fail-closed and keep the
+/// coroutine route unresolved.
+#[test]
+fn nc_non_plugin_paths_keep_coroutine_route_unresolved() {
+    let fixture = make_fixture(
+        "non-plugin-paths",
+        &dummy_plugin("", "", ""),
+        &test_file(""),
+        &[],
+    );
+    let non_plugin_paths = [
+        "src/flb_plugins/dummy.c",
+        "other/myplugins/in_dummy/dummy.c",
+        "/abs/path/to/checkout/myplugins/in_dummy/dummy.c",
+        "C:\\checkout\\myplugins\\in_dummy\\dummy.c",
+        "/abs/path/to/checkout/plugins/dummy.c",
+    ];
+    for plugin_path in non_plugin_paths {
+        let files = fixture
+            .files
+            .iter()
+            .map(|file| CensusFile {
+                path: if file.path == "plugins/in_dummy/dummy.c" {
+                    plugin_path.to_owned()
+                } else {
+                    file.path.clone()
+                },
+                text: file.text.clone(),
+            })
+            .collect::<Vec<_>>();
+        let census = census_typed(&files, &obligations(), &FLUENT_BIT_HOPS, None, None);
+        unresolved_with(&verdicts(&census, "in_dummy_collect"), "may yield");
+    }
+}

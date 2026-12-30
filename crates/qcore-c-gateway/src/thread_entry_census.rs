@@ -347,6 +347,53 @@ pub const FLUENT_BIT_HOPS: HopTables = HopTables {
 };
 
 impl HopTables {
+    /// Split a relative, POSIX-absolute or Windows path into non-empty path
+    /// components, ignoring `.` segments.
+    fn path_components(path: &str) -> Vec<&str> {
+        path.split(['/', '\\'])
+            .filter(|component| !component.is_empty() && *component != ".")
+            .collect()
+    }
+
+    /// Components of `path` strictly after the first component-boundary match
+    /// of [`HopTables::plugin_root`]. Returns `None` when `plugin_root` has no
+    /// components or does not match at a path-component boundary.
+    fn components_under_plugin_root<'a>(&self, path: &'a str) -> Option<Vec<&'a str>> {
+        let root = Self::path_components(self.plugin_root);
+        if root.is_empty() {
+            return None;
+        }
+        let components = Self::path_components(path);
+        let pos = components
+            .windows(root.len())
+            .position(|window| window == root.as_slice())?;
+        let rest = &components[pos + root.len()..];
+        (!rest.is_empty()).then(|| rest.to_vec())
+    }
+
+    /// Whether `path` lies under [`HopTables::plugin_root`] at a
+    /// path-component boundary (relative, POSIX absolute, or Windows spelling).
+    /// Card LOOP-OWNER-PLUGIN-ROOT-PATHS: matches exact path components only,
+    /// so names like `flb_plugins/` or `myplugins/` stay excluded fail-closed.
+    #[must_use]
+    pub fn is_under_plugin_root(&self, path: &str) -> bool {
+        self.components_under_plugin_root(path).is_some()
+    }
+
+    /// The plugin directory component directly under [`HopTables::plugin_root`]
+    /// for a file path under that directory (relative, POSIX absolute, or
+    /// Windows spelling). Returns `None` when `path` is not under
+    /// `plugin_root`, has no subdirectory between `plugin_root` and the file,
+    /// or contains a parent-traversal component (`..`) after `plugin_root`.
+    #[must_use]
+    pub fn plugin_dir(&self, path: &str) -> Option<String> {
+        let rest = self.components_under_plugin_root(path)?;
+        if rest.len() < 2 || rest.contains(&"..") {
+            return None;
+        }
+        Some(rest[0].to_owned())
+    }
+
     /// The typed facts this census reads besides dispatches and stores.
     #[must_use]
     pub fn typed_options(&self) -> crate::typed_dispatch_census::TypedOptions {
@@ -1559,11 +1606,6 @@ pub fn read_program_premised(
     let mut calls: Vec<ReadCall> = Vec::new();
     // Hop C.
     let numeric_macros = numeric_macros(&macros);
-    let plugin_dir = |path: &str| {
-        path.strip_prefix(hops.plugin_root)
-            .and_then(|rest| rest.split_once('/'))
-            .map(|(dir, _)| dir.to_owned())
-    };
     let mut descriptor_flags: BTreeMap<String, Vec<Option<bool>>> = BTreeMap::new();
     let mut collector_sites: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
     // entry -> the constructors that create it.
@@ -1650,7 +1692,7 @@ pub fn read_program_premised(
         // `>`, `==` is `=` `=`, `&&` is `&` `&`.
         let at = |position: usize| tokens.get(position).map_or("", |t| t.text.as_str());
         // Input-plugin descriptors and their coroutine flag (hop C).
-        if let Some(dir) = plugin_dir(path) {
+        if let Some(dir) = hops.plugin_dir(path) {
             for position in 0..tokens.len() {
                 if at(position) != "struct"
                     || at(position + 1) != hops.plugin_descriptor
@@ -2091,7 +2133,7 @@ pub fn read_program_premised(
             }
             let mut value = None;
             for path in collector_sites.get(&id)? {
-                for flag in descriptor_flags.get(&plugin_dir(path)?)? {
+                for flag in descriptor_flags.get(&hops.plugin_dir(path)?)? {
                     let flag = (*flag)?;
                     if value.is_some_and(|v| v != flag) {
                         return None;
@@ -3020,7 +3062,7 @@ fn derive_instance_flags(step: &StepB<'_>) -> BTreeMap<usize, InstanceFlag> {
     for (registrant, registrations) in by_registrant {
         if registrations
             .iter()
-            .all(|(_, _, file)| step.files[*file].path.starts_with(step.hops.plugin_root))
+            .all(|(_, _, file)| step.hops.is_under_plugin_root(&step.files[*file].path))
         {
             continue;
         }
@@ -3156,4 +3198,126 @@ fn closes_a_test(tokens: &[Token], close: usize) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod loop_owner_plugin_root_tests {
+    use super::{FLUENT_BIT_HOPS, HopTables};
+
+    /// Card LOOP-OWNER-PLUGIN-ROOT-PATHS: relative, POSIX absolute, and Windows
+    /// paths resolve the plugin directory at a path-component boundary.
+    #[test]
+    fn plugin_dir_matches_relative_posix_absolute_and_windows_paths() {
+        let hops = &FLUENT_BIT_HOPS;
+        let cases = [
+            ("plugins/in_dummy/dummy.c", "in_dummy"),
+            ("plugins/in_dummy/sub/helper.c", "in_dummy"),
+            ("./plugins/in_dummy/dummy.c", "in_dummy"),
+            ("plugins\\in_dummy\\dummy.c", "in_dummy"),
+            ("/abs/path/to/checkout/plugins/in_dummy/dummy.c", "in_dummy"),
+            ("/checkout/plugins//in_tail/tail_file.c", "in_tail"),
+            ("C:\\checkout\\plugins\\in_dummy\\dummy.c", "in_dummy"),
+            ("C:/checkout/plugins/in_dummy/dummy.c", "in_dummy"),
+            ("C:\\checkout\\plugins\\in_tail\\sub\\tail.c", "in_tail"),
+            (
+                "\\\\server\\share\\checkout\\plugins\\in_dummy\\dummy.c",
+                "in_dummy",
+            ),
+        ];
+        for (path, expected) in cases {
+            assert_eq!(
+                hops.plugin_dir(path).as_deref(),
+                Some(expected),
+                "plugin_dir failed for {path}"
+            );
+            assert!(
+                hops.is_under_plugin_root(path),
+                "is_under_plugin_root failed for {path}"
+            );
+        }
+    }
+
+    /// Card LOOP-OWNER-PLUGIN-ROOT-PATHS: non-plugin paths and partial
+    /// component-name matches stay excluded fail-closed.
+    #[test]
+    fn plugin_root_excludes_non_plugin_and_partial_component_matches() {
+        let hops = &FLUENT_BIT_HOPS;
+        let outside = [
+            "src/flb_plugins/foo.c",
+            "src/flb_plugins/in_dummy/dummy.c",
+            "other/myplugins/foo.c",
+            "other/myplugins/in_dummy/dummy.c",
+            "/abs/checkout/myplugins/in_dummy/dummy.c",
+            "C:\\checkout\\myplugins\\in_dummy\\dummy.c",
+            "plugins_extra/in_dummy/dummy.c",
+            "C:\\checkout\\plugins_extra\\in_dummy\\dummy.c",
+            "src/plugins.c",
+            "/checkout/plugins",
+            "C:\\checkout\\plugins",
+            "plugins/",
+        ];
+        for path in outside {
+            assert_eq!(
+                hops.plugin_dir(path),
+                None,
+                "unexpected plugin_dir match for {path}"
+            );
+            assert!(
+                !hops.is_under_plugin_root(path),
+                "unexpected is_under_plugin_root match for {path}"
+            );
+        }
+
+        // Directly under `plugins/` without a plugin subdirectory: under the
+        // root (fail-closed) but has no plugin directory.
+        assert_eq!(hops.plugin_dir("plugins/dummy.c"), None);
+        assert!(hops.is_under_plugin_root("plugins/dummy.c"));
+        assert_eq!(hops.plugin_dir("/checkout/plugins/dummy.c"), None);
+        assert!(hops.is_under_plugin_root("/checkout/plugins/dummy.c"));
+        assert_eq!(hops.plugin_dir("C:\\checkout\\plugins\\dummy.c"), None);
+        assert!(hops.is_under_plugin_root("C:\\checkout\\plugins\\dummy.c"));
+
+        // Parent traversal after `plugins/` never resolves a plugin directory.
+        assert_eq!(hops.plugin_dir("plugins/../src/flb_input.c"), None);
+        assert_eq!(hops.plugin_dir("plugins/in_dummy/../other/foo.c"), None);
+        assert_eq!(
+            hops.plugin_dir("C:\\checkout\\plugins\\..\\src\\flb_input.c"),
+            None
+        );
+    }
+
+    /// Multi-component and empty `plugin_root` spellings behave fail-closed.
+    #[test]
+    fn plugin_root_handles_multi_component_and_empty_roots() {
+        let mut multi = FLUENT_BIT_HOPS;
+        multi.plugin_root = "ext/plugins";
+        assert_eq!(
+            multi
+                .plugin_dir("/checkout/ext/plugins/in_dummy/dummy.c")
+                .as_deref(),
+            Some("in_dummy")
+        );
+        assert_eq!(
+            multi
+                .plugin_dir("C:\\checkout\\ext\\plugins\\in_dummy\\dummy.c")
+                .as_deref(),
+            Some("in_dummy")
+        );
+        assert_eq!(multi.plugin_dir("/checkout/plugins/in_dummy/dummy.c"), None);
+        assert!(!multi.is_under_plugin_root("/checkout/plugins/in_dummy/dummy.c"));
+
+        let empty = HopTables {
+            plugin_root: "",
+            ..FLUENT_BIT_HOPS
+        };
+        assert_eq!(empty.plugin_dir("plugins/in_dummy/dummy.c"), None);
+        assert!(!empty.is_under_plugin_root("plugins/in_dummy/dummy.c"));
+
+        let slash = HopTables {
+            plugin_root: "/",
+            ..FLUENT_BIT_HOPS
+        };
+        assert_eq!(slash.plugin_dir("plugins/in_dummy/dummy.c"), None);
+        assert!(!slash.is_under_plugin_root("plugins/in_dummy/dummy.c"));
+    }
 }

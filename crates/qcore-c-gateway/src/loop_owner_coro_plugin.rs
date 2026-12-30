@@ -1215,7 +1215,7 @@ impl StepB<'_> {
         for (registrant, registrations) in &by_registrant {
             let dirs = registrations
                 .iter()
-                .map(|(_, _, file)| plugin_dir(hops, &self.files[*file].path))
+                .map(|(_, _, file)| hops.plugin_dir(&self.files[*file].path))
                 .collect::<BTreeSet<_>>();
             let [Some(dir)] = dirs.iter().collect::<Vec<_>>()[..] else {
                 continue;
@@ -1370,7 +1370,7 @@ impl StepB<'_> {
                 ));
             }
             for (_, registering, instance, file) in &registered {
-                if plugin_dir(hops, &self.files[*file].path).as_deref() != Some(dir) {
+                if hops.plugin_dir(&self.files[*file].path).as_deref() != Some(dir) {
                     return Err(format!("`{name}` is registered outside `plugins/{dir}`"));
                 }
                 self.registration_on_own_instance(
@@ -1485,7 +1485,7 @@ impl StepB<'_> {
         let hops = self.hops;
         let mut spans = Vec::new();
         for (file, source) in self.files.iter().enumerate() {
-            if plugin_dir(hops, &source.path).as_deref() != Some(dir) {
+            if hops.plugin_dir(&source.path).as_deref() != Some(dir) {
                 continue;
             }
             let texts = self.texts(file);
@@ -1597,7 +1597,7 @@ impl StepB<'_> {
                 if stored.iter().any(|id| {
                     self.definitions.iter().any(|d| {
                         self.index[&d.census_name] == *id
-                            && self.files[d.file].path.starts_with(hops.plugin_root)
+                            && hops.is_under_plugin_root(&self.files[d.file].path)
                     })
                 }) {
                     return Err(format!(
@@ -1915,12 +1915,6 @@ fn creations(texts: &[&str], range: (usize, usize), name: &str) -> Vec<usize> {
             !(matches!(texts.get(k + 2), Some(&"NULL" | &"0")) && texts.get(k + 3) == Some(&";"))
         })
         .collect()
-}
-
-fn plugin_dir(hops: &HopTables, path: &str) -> Option<String> {
-    path.strip_prefix(hops.plugin_root)
-        .and_then(|rest| rest.split_once('/'))
-        .map(|(dir, _)| dir.to_owned())
 }
 
 fn matching_brace(texts: &[&str], open: usize) -> Option<usize> {
