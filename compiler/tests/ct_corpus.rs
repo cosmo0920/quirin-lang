@@ -123,6 +123,10 @@ mod mutex_observation;
 #[path = "../../tests/support/tracked_files.rs"]
 mod tracked_files;
 
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -6580,6 +6584,7 @@ fn run_composed_native(
             "/tests/fixtures/apple-threads"
         ));
     }
+    attach_asan_pthread_binding(&mut command, &build, &native.sanitizer_flags);
     let compiled = command
         .arg(&generated)
         .arg("-o")
@@ -7323,6 +7328,7 @@ fn build_reordering_binary(
             "/tests/fixtures/apple-threads"
         ));
     }
+    attach_asan_pthread_binding(&mut command, &directory, &reordering.sanitizer_flags);
     let compiled = command
         .arg(&path)
         .arg("-o")
@@ -7660,6 +7666,7 @@ fn sanitized_heap_run(
             "/tests/fixtures/apple-threads"
         ));
     }
+    attach_asan_pthread_binding(&mut command, &directory, &native.sanitizer_flags);
     let compiled = command
         .arg("-include")
         .arg(directory.join(&scenario.header))
@@ -7845,13 +7852,12 @@ fn sanitized_c_run(
     let binary = directory.join("module");
     fs::write(&path, source).unwrap();
     let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "cc".to_owned());
-    let compiled = Command::new(&compiler)
-        .args(sanitizer_flags)
-        .arg(&path)
-        .arg("-o")
-        .arg(&binary)
-        .output()
-        .unwrap();
+    let mut command = Command::new(&compiler);
+    command.args(sanitizer_flags);
+    if source.contains("thrd_create") {
+        attach_asan_pthread_binding(&mut command, &directory, sanitizer_flags);
+    }
+    let compiled = command.arg(&path).arg("-o").arg(&binary).output().unwrap();
     assert!(
         compiled.status.success(),
         "C compiler rejected the emitted program:\n{}",
@@ -8311,6 +8317,147 @@ fn native_task_run_refuses_a_sanitizer_report_and_admits_a_clean_run() {
     assert!(clean.stderr.is_empty());
 }
 
+/// Card `ASAN-TASK-WORKERS-UNREGISTERED`: negative controls for
+/// `native_task_run` inside a spawned `thrd_create` worker thread. On Linux,
+/// AddressSanitizer does not intercept `thrd_create`, so without
+/// `thread_sanitizer::PTHREAD_BINDING` a worker loses both stack-use-after-return
+/// detection and LeakSanitizer leak detection for worker allocations. Routing
+/// `unix_task_c_run` through `PTHREAD_BINDING` restores both checks and also
+/// catches stack-buffer-overflow inside a spawned worker.
+#[test]
+#[cfg(target_os = "linux")]
+fn native_task_run_catches_worker_defects_through_pthread_binding() {
+    let worker_defects = [
+        (
+            "stack-use-after-return",
+            "#include <threads.h>\n\
+             static volatile int *dead_ptr;\n\
+             __attribute__((noinline)) static void make_dead(void) {\n\
+               int local = 42;\n\
+               dead_ptr = &local;\n\
+             }\n\
+             static int worker(void *arg) {\n\
+               (void)arg;\n\
+               make_dead();\n\
+               return *dead_ptr;\n\
+             }\n\
+             int main(void) {\n\
+               thrd_t t;\n\
+               int r = 0;\n\
+               if (thrd_create(&t, worker, 0) != thrd_success) return 2;\n\
+               thrd_join(t, &r);\n\
+               return r == 12345;\n\
+             }\n",
+            true,
+        ),
+        (
+            "LeakSanitizer",
+            "#include <stdlib.h>\n\
+             #include <threads.h>\n\
+             static int worker(void *arg) {\n\
+               (void)arg;\n\
+               void *volatile p = malloc(64);\n\
+               p = 0;\n\
+               (void)p;\n\
+               return 0;\n\
+             }\n\
+             int main(void) {\n\
+               thrd_t t;\n\
+               int r = 0;\n\
+               if (thrd_create(&t, worker, 0) != thrd_success) return 2;\n\
+               thrd_join(t, &r);\n\
+               return r;\n\
+             }\n",
+            true,
+        ),
+        (
+            "stack-buffer-overflow",
+            "#include <threads.h>\n\
+             static volatile int idx = 5;\n\
+             static int worker(void *arg) {\n\
+               (void)arg;\n\
+               int arr[4] = {1, 2, 3, 4};\n\
+               int *volatile p = arr;\n\
+               return p[idx];\n\
+             }\n\
+             int main(void) {\n\
+               thrd_t t;\n\
+               int r = 0;\n\
+               if (thrd_create(&t, worker, 0) != thrd_success) return 2;\n\
+               thrd_join(t, &r);\n\
+               return r == 12345;\n\
+             }\n",
+            false,
+        ),
+    ];
+    let env = [
+        ("ASAN_OPTIONS", "detect_leaks=1:halt_on_error=1"),
+        ("UBSAN_OPTIONS", TASK_UBSAN_OPTIONS),
+    ];
+    for (fault, program, silent_unbound) in worker_defects {
+        let plain = unix_task_c_run_with_binding(
+            program,
+            None,
+            &[],
+            &["-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror"],
+            &[],
+            false,
+        );
+        assert!(
+            plain.status.success(),
+            "{fault}: the plain worker control must exit 0: {plain:?}"
+        );
+        if silent_unbound {
+            let unbound =
+                unix_task_c_run_with_binding(program, None, &[], TASK_SANITIZER_FLAGS, &env, false);
+            assert!(
+                unbound.status.success(),
+                "{fault}: unregistered thrd_create worker is expected to miss this defect: {unbound:?}"
+            );
+        }
+        let bound =
+            unix_task_c_run_with_binding(program, None, &[], TASK_SANITIZER_FLAGS, &env, true);
+        assert!(
+            !bound.status.success(),
+            "{fault}: bound worker must be reported by ASan/LSan: {bound:?}"
+        );
+        let stderr = String::from_utf8_lossy(&bound.stderr);
+        assert!(
+            stderr.contains(fault),
+            "{fault}: expected `{fault}` in stderr:\n{stderr}"
+        );
+        let refused = std::panic::catch_unwind(|| native_task_run(program, None, &[], true));
+        assert!(
+            refused.is_err(),
+            "{fault}: native_task_run must fail closed on worker sanitizer report"
+        );
+    }
+}
+
+/// Card `ASAN-TASK-WORKERS-UNREGISTERED`: AddressSanitizer on Linux intercepts
+/// `pthread_create` and not C11 `thrd_create`, so a worker created with
+/// `thrd_create` has no fake stack (stack-use-after-return is silent) and its
+/// allocations are missed by LeakSanitizer. Prepending
+/// `thread_sanitizer::PTHREAD_BINDING` before any fault-injection header
+/// registers every worker thread without changing any emitted byte.
+fn attach_asan_pthread_binding(
+    command: &mut std::process::Command,
+    directory: &Path,
+    flags: &[impl AsRef<str>],
+) {
+    #[cfg(target_os = "linux")]
+    if flags
+        .iter()
+        .any(|flag| flag.as_ref().contains("-fsanitize=address"))
+    {
+        let binding = directory.join("asan_pthread_binding.h");
+        fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+        command.arg("-include").arg(binding);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (command, directory, flags);
+}
+
 #[cfg(not(target_os = "windows"))]
 fn unix_task_c_run(
     source: &str,
@@ -8318,6 +8465,18 @@ fn unix_task_c_run(
     defines: &[String],
     flags: &[&str],
     environment: &[(&str, &str)],
+) -> std::process::Output {
+    unix_task_c_run_with_binding(source, header, defines, flags, environment, true)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn unix_task_c_run_with_binding(
+    source: &str,
+    header: Option<&Path>,
+    defines: &[String],
+    flags: &[&str],
+    environment: &[(&str, &str)],
+    bind_asan_threads: bool,
 ) -> std::process::Output {
     use std::process::Command;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -8342,6 +8501,9 @@ fn unix_task_c_run(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/apple-threads"
         ));
+    }
+    if bind_asan_threads {
+        attach_asan_pthread_binding(&mut command, &directory, flags);
     }
     if let Some(header) = header {
         command.arg("-include").arg(header);

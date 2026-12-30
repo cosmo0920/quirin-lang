@@ -1273,6 +1273,23 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
     }
 
     pub(super) fn run_text(text: &str, header: Option<&str>, flags: &[&str]) -> Output {
+        run_text_with_binding(text, header, flags, true)
+    }
+
+    /// Card `ASAN-TASK-WORKERS-UNREGISTERED`: AddressSanitizer on Linux
+    /// intercepts `pthread_create` and not C11 `thrd_create`, so a worker
+    /// created with `thrd_create` has no fake stack (stack-use-after-return is
+    /// silent) and its allocations are missed by LeakSanitizer. When
+    /// `bind_asan_threads` is `true` and `flags` enables `-fsanitize=address`,
+    /// `thread_sanitizer::PTHREAD_BINDING` is prepended via `-include` before
+    /// any caller header so every worker thread is registered without changing
+    /// any emitted byte.
+    pub(super) fn run_text_with_binding(
+        text: &str,
+        header: Option<&str>,
+        flags: &[&str],
+        bind_asan_threads: bool,
+    ) -> Output {
         let directory = std::env::temp_dir().join(format!(
             "qcore-nested-native-{}-{}",
             std::process::id(),
@@ -1292,6 +1309,14 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
                 "/tests/fixtures/apple-threads"
             ));
         }
+        #[cfg(target_os = "linux")]
+        if bind_asan_threads && flags.iter().any(|flag| flag.contains("-fsanitize=address")) {
+            let binding = directory.join("asan_pthread_binding.h");
+            fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+            compiler.arg("-include").arg(binding);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = bind_asan_threads;
         if let Some(header) = header {
             let path = directory.join("fault.h");
             fs::write(&path, header).unwrap();
@@ -1506,15 +1531,12 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         }
     }
 
-    #[cfg(target_os = "linux")]
-    use super::thread_sanitizer::PTHREAD_BINDING;
-
     /// Every frame gets a fake stack that outlives it, whatever the runtime's
     /// default is, so a read through a dead frame's address is reported. The
-    /// threads must be ones AddressSanitizer registers: it intercepts
-    /// `pthread_create` and not `thrd_create`, and an unregistered worker has
-    /// no fake stack, so under `thrd_create` this detection is silent. These
-    /// builds therefore take [`thread_sanitizer::PTHREAD_BINDING`].
+    /// threads must be ones AddressSanitizer registers: `run_text` prepends
+    /// [`thread_sanitizer::PTHREAD_BINDING`] on Linux for every
+    /// `-fsanitize=address` build so `pthread_create` is intercepted instead of
+    /// unregistered `thrd_create`.
     #[cfg(target_os = "linux")]
     pub(super) const USE_AFTER_RETURN: &[&str] = &[
         "-O1",
@@ -1536,19 +1558,13 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         ] {
             let module = compile(body);
             for _ in 0..5 {
-                let output = run_text(
-                    &wide_sink(&module),
-                    Some(&format!("{PTHREAD_BINDING}\n{TRACK_BUFFER}")),
-                    USE_AFTER_RETURN,
-                );
+                let output = run_text(&wide_sink(&module), Some(TRACK_BUFFER), USE_AFTER_RETURN);
                 matches(&module, &output, vec![]);
                 balanced(&output, buffers);
             }
             let refused = run_text(
                 &wide_sink(&module),
-                Some(&format!(
-                    "{PTHREAD_BINDING}\n{TRACK_BUFFER}\n{NESTED_CREATE_FAILS}"
-                )),
+                Some(&format!("{TRACK_BUFFER}\n{NESTED_CREATE_FAILS}")),
                 USE_AFTER_RETURN,
             );
             matches(&module, &refused, vec![true, false]);
@@ -1609,9 +1625,109 @@ static int qcore_task_trampoline(void *pointer) {",
             call..end,
             &format!("(unjoined = {handle}, (struct qcore_task_result){{.kind = 1}})"),
         );
-        let output = run_text(&text, Some(PTHREAD_BINDING), USE_AFTER_RETURN);
+        let output = run_text(&text, None, USE_AFTER_RETURN);
         assert!(!output.status.success(), "{output:?}");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains("stack-use-after-return"), "{stderr}");
+    }
+
+    /// Card `ASAN-TASK-WORKERS-UNREGISTERED`: controls for `BUILDS`'s ASan
+    /// configuration (`BUILDS[3]`). Unbound (`thrd_create`), a spawned worker
+    /// loses both stack-use-after-return detection and LeakSanitizer leak
+    /// detection for worker allocations; routed through
+    /// `thread_sanitizer::PTHREAD_BINDING`, `run_text` reports all three
+    /// planted worker defects (use-after-return, worker leak, and
+    /// stack-buffer-overflow).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn asan_build_catches_worker_use_after_return_stack_overflow_and_leaks() {
+        let asan_flags = BUILDS
+            .iter()
+            .copied()
+            .find(|flags| flags.iter().any(|flag| flag.contains("-fsanitize=address")))
+            .expect("BUILDS must carry an ASan configuration");
+
+        let worker_uar = r#"
+#include <threads.h>
+static volatile int *dead_ptr;
+__attribute__((noinline)) static void make_dead(void) {
+    int local = 42;
+    dead_ptr = &local;
+}
+static int worker(void *arg) {
+    (void)arg;
+    make_dead();
+    return *dead_ptr;
+}
+int main(void) {
+    thrd_t t;
+    int r = 0;
+    if (thrd_create(&t, worker, 0) != thrd_success) return 2;
+    thrd_join(t, &r);
+    return r == 12345;
+}
+"#;
+        let unbound_uar = run_text_with_binding(worker_uar, None, asan_flags, false);
+        assert!(
+            unbound_uar.status.success(),
+            "control: unregistered thrd_create worker is expected to miss stack-use-after-return: {unbound_uar:?}"
+        );
+        let bound_uar = run_text(worker_uar, None, asan_flags);
+        assert!(!bound_uar.status.success(), "{bound_uar:?}");
+        let uar_stderr = String::from_utf8_lossy(&bound_uar.stderr);
+        assert!(
+            uar_stderr.contains("stack-use-after-return"),
+            "{uar_stderr}"
+        );
+
+        let worker_leak = r#"
+#include <stdlib.h>
+#include <threads.h>
+static int worker(void *arg) {
+    (void)arg;
+    void *volatile p = malloc(64);
+    p = 0;
+    (void)p;
+    return 0;
+}
+int main(void) {
+    thrd_t t;
+    int r = 0;
+    if (thrd_create(&t, worker, 0) != thrd_success) return 2;
+    thrd_join(t, &r);
+    return r;
+}
+"#;
+        let unbound_leak = run_text_with_binding(worker_leak, None, asan_flags, false);
+        assert!(
+            unbound_leak.status.success(),
+            "control: unregistered thrd_create worker is expected to miss LeakSanitizer: {unbound_leak:?}"
+        );
+        let bound_leak = run_text(worker_leak, None, asan_flags);
+        assert!(!bound_leak.status.success(), "{bound_leak:?}");
+        let leak_stderr = String::from_utf8_lossy(&bound_leak.stderr);
+        assert!(leak_stderr.contains("LeakSanitizer"), "{leak_stderr}");
+
+        let worker_bof = r#"
+#include <threads.h>
+static volatile int idx = 5;
+static int worker(void *arg) {
+    (void)arg;
+    int arr[4] = {1, 2, 3, 4};
+    int *volatile p = arr;
+    return p[idx];
+}
+int main(void) {
+    thrd_t t;
+    int r = 0;
+    if (thrd_create(&t, worker, 0) != thrd_success) return 2;
+    thrd_join(t, &r);
+    return r == 12345;
+}
+"#;
+        let bound_bof = run_text(worker_bof, None, asan_flags);
+        assert!(!bound_bof.status.success(), "{bound_bof:?}");
+        let bof_stderr = String::from_utf8_lossy(&bound_bof.stderr);
+        assert!(bof_stderr.contains("stack-buffer-overflow"), "{bof_stderr}");
     }
 }

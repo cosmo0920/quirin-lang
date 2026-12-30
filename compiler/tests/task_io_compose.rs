@@ -22,6 +22,9 @@
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[path = "../../tests/support/diagnostic_sink.rs"]
 mod diagnostic_sink;
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
 
 use qcore_compiler::{
     CompileOptions, CompiledModule, SourceExecutionProfile, SourceFile, compile_files,
@@ -485,6 +488,12 @@ fn the_composed_program_matches_the_reference_per_stream() {
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/apple-threads"
         ));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let binding = directory.join("asan_pthread_binding.h");
+        std::fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+        compiler.arg("-include").arg(binding);
     }
     let compiled = compiler
         .arg(&c)

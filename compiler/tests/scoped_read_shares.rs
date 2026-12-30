@@ -34,6 +34,10 @@
 //! rule that a write demands reconstructed exclusive authority, not on a
 //! dynamic detector.
 #![cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
+
 use qcore_compiler::{CompileOptions, CompiledModule, SourceFile, compile_files};
 use qcore_core::task_execution::{
     TaskExecutionScript, execute_task_module, render_task_observation,
@@ -135,6 +139,12 @@ fn run(module: &CompiledModule, header: Option<&str>, leaks: bool) -> Output {
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/apple-threads"
         ));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let binding = directory.join("asan_pthread_binding.h");
+        fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+        compiler.arg("-include").arg(binding);
     }
     if let Some(header) = header {
         let path = directory.join("fault.h");

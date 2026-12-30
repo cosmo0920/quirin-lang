@@ -32,6 +32,10 @@
 //! do write distinct bytes of one payload under the sanitizers. This file
 //! keeps its own scope — authority *held* — unchanged.
 
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
+
 use qcore_compiler::{CompileOptions, CompiledModule, SourceFile, compile_files};
 use qcore_core::task_execution::{
     TaskExecutionScript, execute_task_module, render_task_observation,
@@ -571,6 +575,12 @@ static void lease_free(void *p) { fprintf(stderr, "LEASE_FREE %p\n", p); free(p)
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/apple-threads"
         ));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let binding = directory.join("asan_pthread_binding.h");
+        std::fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+        compiler.arg("-include").arg(binding);
     }
     let built = compiler
         .arg("-include")

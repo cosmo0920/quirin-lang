@@ -20,6 +20,10 @@
 #[path = "windows_c.rs"]
 mod windows_c;
 
+#[cfg(target_os = "linux")]
+#[path = "thread_sanitizer.rs"]
+mod thread_sanitizer;
+
 /// One native run. `failing` is the ordinal of the allocation or of the
 /// creation that is made to fail.
 #[derive(Clone, Copy, Debug)]
@@ -82,6 +86,12 @@ pub fn native(program: &str, sanitized: bool) -> Vec<String> {
             "-fsanitize=address,undefined",
             "-fno-omit-frame-pointer",
         ]);
+        #[cfg(target_os = "linux")]
+        {
+            let binding = directory.join("asan_pthread_binding.h");
+            std::fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+            compiler.arg("-include").arg(binding);
+        }
     } else {
         compiler.arg("-O2");
     }

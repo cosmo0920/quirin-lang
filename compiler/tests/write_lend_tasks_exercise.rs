@@ -627,7 +627,12 @@ fn run_native(
     sanitizers: &str,
     mutate: impl Fn(String) -> String,
 ) -> Result<Native, String> {
-    run_native_threads(tag, module, sanitizers, false, mutate)
+    // Card `ASAN-TASK-WORKERS-UNREGISTERED`: on Linux, AddressSanitizer
+    // intercepts `pthread_create` and not `thrd_create`, so ASan builds bind
+    // threads through `thread_sanitizer::PTHREAD_BINDING`. TSan's unbound
+    // control calls `run_native_threads(..., false, ...)` directly.
+    let bind_threads = cfg!(target_os = "linux") && sanitizers.contains("address");
+    run_native_threads(tag, module, sanitizers, bind_threads, mutate)
 }
 
 /// [`run_native`], with `bind_threads` selecting whether the pthread binding

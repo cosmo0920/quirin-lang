@@ -725,10 +725,9 @@ static int qcore_late(void *record) {
     #[test]
     fn a_cell_lent_to_a_closure_is_clean_under_stack_use_after_return_detection() {
         use super::super::native::USE_AFTER_RETURN;
-        use thread_sanitizer::PTHREAD_BINDING;
         let module = compile(&CELLS.spell(true));
         for _ in 0..5 {
-            let output = run_text(&wide_sink(&module), Some(PTHREAD_BINDING), USE_AFTER_RETURN);
+            let output = run_text(&wide_sink(&module), None, USE_AFTER_RETURN);
             matches(&module, &output, vec![]);
         }
     }

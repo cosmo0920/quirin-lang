@@ -232,6 +232,12 @@ fn build_text(name: &str, generated: &str) -> Built {
             "/tests/fixtures/apple-threads"
         ));
     }
+    #[cfg(target_os = "linux")]
+    {
+        let binding = directory.join("asan_pthread_binding.h");
+        fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+        compiler.arg("-include").arg(binding);
+    }
     let compiled = compiler
         .arg(&c)
         .arg("-o")

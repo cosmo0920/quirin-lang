@@ -58,6 +58,10 @@
 //! `compiler/tests/obs_reordering.rs`. None of these four places one.
 #![cfg(any(target_os = "linux", target_os = "macos"))]
 
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
+
 use qcore_compiler::{CompileOptions, CompiledModule, SourceFile, compile_files};
 use qcore_core::prelude::concurrency::task_execution::{
     TaskExecutionScript, execute_with_source_lines, render_task_observation,
@@ -148,6 +152,12 @@ fn run_sanitized(name: &str, module: &CompiledModule) -> (String, String) {
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/apple-threads"
         ));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let binding = directory.join("asan_pthread_binding.h");
+        fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+        compiler.arg("-include").arg(binding);
     }
     let compiled = compiler
         .arg(&c)

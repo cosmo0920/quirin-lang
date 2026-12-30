@@ -1003,6 +1003,12 @@ mod native {
         ]);
         if sanitize {
             compiler.arg("-fsanitize=address,undefined");
+            #[cfg(target_os = "linux")]
+            {
+                let binding = directory.join("asan_pthread_binding.h");
+                fs::write(&binding, thread_sanitizer::PTHREAD_BINDING).unwrap();
+                compiler.arg("-include").arg(binding);
+            }
         }
         if cfg!(target_os = "macos") {
             compiler.arg("-I").arg(concat!(
