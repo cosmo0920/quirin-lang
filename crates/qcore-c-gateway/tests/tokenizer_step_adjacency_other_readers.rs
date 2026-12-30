@@ -115,15 +115,15 @@ fn separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted() {
 
     // Negative: adjacent `--` in condition / ternary / connective stays refused.
     assert_eq!(
-        status_of("int w(int a) { if (a--) { return 1; } return 0; }"),
+        status_of("int w(int *p) { if (p--) { return 1; } return 0; }"),
         "Unknown"
     );
     assert_eq!(
-        status_of("int w(int a) { return (a--) ? 1 : 0; }"),
+        status_of("int w(int *p) { return (p--) ? 1 : 0; }"),
         "Unknown"
     );
     assert_eq!(
-        status_of("int w(int a, int b) { return (a--) && b; }"),
+        status_of("int w(int *p, int b) { return (p--) && b; }"),
         "Unknown"
     );
 }
@@ -139,8 +139,9 @@ fn separated_signs_in_condition_calls_and_record_stores_are_admitted() {
         status_of(
             "void w(int a, int *p) { \
              struct x_rec *r = x_record(); \
+             int *q = p; \
              if (x_probe(r) == a - -1) { r->count = a - -1; } \
-             if (p) { *p++ = a - -1; } \
+             if (q) { *q++ = a - -1; } \
              x_record_free(r); }"
         ),
         "Safe"
@@ -158,9 +159,9 @@ fn separated_signs_in_condition_calls_and_record_stores_are_admitted() {
     );
     assert_eq!(
         status_of(
-            "void w(int a) { \
+            "void w(int *p) { \
              struct x_rec *r = x_record(); \
-             r->count = a--; \
+             r->count = (p-- != 0); \
              x_record_free(r); }"
         ),
         "Unknown"

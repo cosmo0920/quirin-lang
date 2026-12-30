@@ -284,6 +284,7 @@ extern fn r_alloc(n: usize) -> ptr<mut, u8>\n\
 contract {\n\
     requires resource_contract_v1;\n\
     requires resource_revision(flexible);\n\
+    ensures normal resource_borrowed(n);\n\
     ensures normal resource_return_owned(nullable);\n\
 };\n\
 extern fn r_keep(state: ptr<mut, u8>, src: ptr<const, u8>) -> i32\n\

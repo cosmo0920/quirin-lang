@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1095
+  "named_followups": 1088
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15096,13 +15096,6 @@
    "recorded_by": "FQ-08"
   },
   {
-   "id": "CG10-W44-NESTED-RECORD-KEYWORD-BASE",
-   "title": "Rule W44 reads no pointer member through a keyword-spelled `struct TAG *` base whose body the shared record reader refused (a nested member definition)",
-   "why": "FQ-12 found that the shared record reader (typed_field_access.rs, record_body_refusal) refuses a whole struct body holding a nested definition (librdkafka's rd_kafka_msgset_writer_s with `struct { size_t of; int64_t timestamp; } msetw_firstmsg;`), so W44's pointer_member test fails for every member. Rule 61a (2) reads such a struct's top-level pointer members only through an alias spelling; the same call through `struct rd_kafka_msgset_writer_s *msetw` keeps the gate's refusal (locked control keyword_spelling_gzip in tests/typedef_alias_actual.rs). Not measured on the corpus. DISCHARGE: a reading of top-level pointer members of such a struct for keyword-spelled bases (sharing rule 61a (2)'s PartialRecords), or the shared record reader taught nested named members under a re-pinned digest, with Lean parity and a measured arbiter; or a census showing no corpus row it would move.",
-   "source": "docs/reports/fq-12-cg10-w44-typedef-defining-base-actual/README.md",
-   "recorded_by": "FQ-12"
-  },
-  {
    "id": "OTEL-SCOPE-SPANS-CLEANUP-COUNT",
    "title": "ctraces set_scope_spans leaks the last stored scope span when a later initialize_scope_span fails",
    "why": "Card FQ-14 (native witness, scenario scope_fail_second): when the second initialize_scope_span calloc fails, set_scope_spans calls destroy_scope_spans(scope_spans, scope_span_index - 1), which frees the array but not the stored scope span 0; LeakSanitizer reports a direct 56-byte leak allocated at set_scope_spans:994 plus its subtree (spans array, span, status, events, links, attributes). Lean scope_later_failure_leaks_one_element models it. OTEL-PROTO-PHASE-B1's custody row for set_scope_spans names only the :984 obligation; whether the custody analysis reports the :994 obligation was not measured. Allocation-failure path; not an upstream report. DISCHARGE: the custody row's diagnostics measured for the :994 obligation, and either the row names it or the reason it does not is recorded (a precision gap registered if the analysis misses it).",
@@ -15131,44 +15124,9 @@
    "recorded_by": "FQ-16"
   },
   {
-   "id": "AG3-ERRNO-RETURN-READING-BINDING",
-   "title": "The scalar-return reading-site route is captured but not published",
-   "why": "FQ-18 added reading-site capture for `return (*__errno_location ());` under the new route `scalar-return` (local predicates exact-zero-argument-scalar-return, scalar-result-function and the condition route's six). docs/reports/libc-reading-site-evidence/bindings.json binds only `scalar-condition` and `nested-argument`, and its SHA-256 (7ca8f2c1...) is pinned by formal-leaves.json and every published receipt, so FQ-18 did not rebind it: capture() omits an unbound route and counts `route-unbound-in-binding-manifest`. DISCHARGE: rebind the manifest with `scalar-return` local predicate ids for the three __errno_location propositions and the QCore.ScalarAccessorReturn model, re-issue formal-leaves.json and the affected receipts in one reviewed change.",
-   "source": "docs/reports/fq-18-ag3-errno-return/README.md",
-   "recorded_by": "FQ-18"
-  },
-  {
-   "id": "AG3-ERRNO-RETURN-BARE-SPELLING",
-   "title": "`return *F ();` without parentheses is refused before rule 10u's fallback",
-   "why": "FQ-18 probe at b5b08dea4: `int q_run(void) { return *__errno_location (); }` stays Unknown (unmodeled call, aggregate or indirect access in return expression) because the fallback is asked with no `__errno_location` contract in the parser's environment, while `return (*__errno_location ());` is Safe. glibc's `errno` always produces the parenthesised form, so no corpus row is known to need it. DISCHARGE: locate the step that drops the contract for the bare spelling (suspected: the declared-ABI reader taking `* F ( )` for a declaration) and either admit it under the same premises or record the measured reason.",
-   "source": "docs/reports/fq-18-ag3-errno-return/README.md",
-   "recorded_by": "FQ-18"
-  },
-  {
-   "id": "TOKENIZER-STEP-ADJACENCY-OTHER-READERS",
-   "title": "Text-only `++`/`--` windows outside the step gate still read `a - -1` as a step",
-   "why": "FQ-19 kept the tokenizer's `++`/`--` adjacency (Token.separated_sign, Token::is_step_pair) but moved only classify_simple_base's has_increment and scalar_effect's write reader. Sixteen other text windows and may_write_names still test the text pair `[\"+\", \"+\"] | [\"-\", \"-\"]`: legacy_classify.rs (the scalar-operand OpaqueValue route and variadic_data_call_scalar_increment), legacy_condition_acquisition.rs, legacy_condition_call.rs, legacy_condition_desugar.rs, legacy_condition_leaf_reads.rs, legacy_call_argument_access.rs (three), index_traversal.rs, layout_extents.rs, typed_field_access.rs (two), legacy_typed_residuals.rs, neutral_position.rs, legacy_link_member.rs, and may_write_names itself (rule 10a's refused-write frame, legacy_c.rs). Each is fail-closed (a refusal or a wider poison), so none is a soundness defect; each costs precision on a negative operand after a binary sign. DISCHARGE: move each reader that a measured corpus statement reaches to Token::is_step_pair (or to tokens), with a `x - -1` fixture and a measured re-pin per reader; rule 10a's frame only with its own measurement (AOM-POISON-NOOP-INCREMENT).",
-   "source": "docs/reports/fq-19-tokenizer-negative-operand-decrement/README.md",
-   "recorded_by": "FQ-19"
-  },
-  {
    "id": "CUSTODY-BREAKAGE-OUT-PARAMETER-SINK",
    "title": "An owned value stored through a formal out slot by a body whose binding the join widened is withheld, not delivered",
    "why": "Source: the external evaluation of 11 Fluent Bit processor leak findings (user, 2026-12-14), row 1, cm_utils_variant_convert (26af7778, plugins/processor_content_modifier/cm_utils.c:159-447). CB-1 (gateway rule 74q) withdrew the false leak: a refused `*X = V` store now withholds every live identity V may be, a widened binding included, so the row is Unknown with the store refusal as its leaf. What remains is the transfer itself: the declared disposition (ne 0 -> resource_out(output_value, nullable)) is read by rule 12s(2)'s class row only when the whole restricted body validates Safe, and on the fluent-bit-plugin route at 26af7778 this body keeps the widening (more than MAX_ALIAS_TARGETS = 8 sites on `tmp`), the errno indirect read, UnknownAlias input_value and tmp, and calls to uncontracted cfl_variant_create_from_string_s, strtoimax, strtoumax and round (route row measured by CB-1: Unsafe -> Unknown, the three leaks at cm_utils.c:446 <- :355, :359, :435 withdrawn; docs/reports/cb-1-out-parameter-sink/narrow-measurement.json). DISCHARGE: a class-row reading that delivers a slot whose value is a join of fresh sites each delivered exactly once (a per-site or per-path out-slot observation instead of the widened binding), with Lean parity, measured on this row; or a record that widened bodies stay Unknown.",
-   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
-   "recorded_by": "CB-1"
-  },
-  {
-   "id": "CUSTODY-BREAKAGE-WIDENED-NULL-GUARD",
-   "title": "A null guard over a binding the join widened accuses every site it may hold",
-   "why": "Source: the external evaluation (user, 2026-12-14), row 1 at Fluent Bit HEAD 11b1abf9c, where dafdf395f added `if (!tmp) return CFL_FALSE;` before `*output_value = tmp;` in cm_utils_variant_convert. Measured by CB-1 on the verbatim preprocessed body with the guard inserted: the guard's null edge is read over the widened `tmp` (unknown, targets cleared), which cannot be refined, so the return on that edge accuses every live site `tmp` may hold (24 leak leaves at the guard, base and tip); rule 74q does not touch it (no refused store on that edge). Not on the live pin set (26af7778 has no guard), so no corpus row moves today. DISCHARGE: a null test of a widened binding that refines per acquisition (the site whose result was just tested) or refuses rather than accuses, with fixtures and Lean parity; re-measure the row when the pins move past dafdf395f.",
-   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
-   "recorded_by": "CB-1"
-  },
-  {
-   "id": "REFUSED-HAND-ON-WIDENED-BINDING",
-   "title": "Rule 5l's refused hand-on withdraws nothing for a widened binding outside rule 74q's store",
-   "why": "Found by CB-1: refused_operands::handed_sites reads only a handed place's targets, and the state join clears the targets of a binding it widens past eight sites (unknown). Rule 74q repairs the refused unsanctioned out-slot store only; a refused call, return, member store or other statement that hands on a widened binding still withdraws nothing, so the exit may accuse live sites the refused statement may have moved. DISCHARGE: census the refused hand-ons whose handed place is an unknown binding over the corpus, system and slice routes, then extend handed_sites to read an unknown binding as every live identity (74q's reading) with the measured withdrawals and Lean parity (QCore.RefusedHandOnCustody), or record that the census found none.",
    "source": "docs/reports/cb-1-out-parameter-sink/README.md",
    "recorded_by": "CB-1"
   },
@@ -15226,13 +15184,6 @@
    "why": "Found by FQ-35: librdkafka's rd_kafka_transport_ssl_cert_verify_cb passes X509_get_subject_name(cert) to X509_NAME_oneline (rdkafka_ssl.c:432) and rd_kafka_ssl_set_certs calls it at :1651, but quirin-provider-openssl declares only X509_get_issuer_name (x509_store.qv, BorrowedResult(0, Nullable) from the X509_get_subject_name page). The subject getter is uncontracted, so line 432's call stays Unknown even with X509_NAME_oneline declared. DISCHARGE: declare X509_get_subject_name from the same page (resource_return_borrowed_from(x, nullable)), with its pinned prototype and checker binding. Size: small.",
    "source": "docs/reports/fq-35-openssl-nonnull-argument-premise/README.md",
    "recorded_by": "FQ-35"
-  },
-  {
-   "id": "RETENTION-HOLD-RUN-SECTION",
-   "title": "Held retentions are named per row but have no run-wide section, and their standing reason names a held declaration",
-   "why": "Since FQ-41 a named retention held for a lifetime review is Pending and listed in its row's review_holds (scope retention). The run-wide pending_human_review section (qcore_audit::pending_review, composed across checkpoints by HeldCalls) counts held declarations only, and legacy_review_standing's standing description says 'with every held declaration in force as written' also when the act is a retention review. DISCHARGE: a run-wide held-retention tally composed like HeldCalls, and standing-reason wording naming the act, with no verdict moving.",
-   "source": "docs/reports/fq-41-retention-undecided-pending/README.md",
-   "recorded_by": "FQ-41"
   },
   {
    "id": "RETENTION-EXIT-UNDECIDED-PENDING",

@@ -296,7 +296,7 @@ mod tests {
                     diag(exit_description("src")),
                     diag(poisoned_exit_description("src")),
                     diag(released_while_held_description("src")),
-                    diag(descriptor_undecided_description("r_keep", "fd", "state")),
+                    diag(descriptor_undecided_description("r_keep", "?", "state")),
                     diag(hold_description("k_close")),
                     diag(format!("{} (and more)", undecided_description("r_keep", "src", "state"))),
                 ]

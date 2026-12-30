@@ -608,7 +608,7 @@ mod tests {
     #[test]
     fn standing_wording_names_the_held_act() {
         let leak = LegacyDiagnosticKind::Leak {
-            variable: "p".to_owned(),
+            acquisition_line: 1,
         };
         let decl_text = standing_description_for(&leak, HoldScope::Declaration);
         assert!(is_standing_reason(&decl_text));
