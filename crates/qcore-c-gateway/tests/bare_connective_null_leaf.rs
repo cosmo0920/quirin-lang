@@ -220,6 +220,114 @@ const CASES: &[(&str, &str, &str, &[&str])] = &[
         "Safe",
         &[],
     ),
+    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS: `while`, `for`, and
+    // `do`-`while` connectives with a null leaf refine their pointer on the
+    // edges rule 5h's desugaring gives them.
+    (
+        "loop_01_while_and_null_store",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (p && n) { k_free(p); p = 0; } k_free(p); }",
+        "Safe",
+        &[],
+    ),
+    (
+        "loop_02_while_not_p_and_n_early_return",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (!p && n) { return; } if (!p) return; k_free(p); }",
+        "Safe",
+        &[],
+    ),
+    (
+        "loop_03_for_and_null_store",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); for (__SIZE_TYPE__ i = 0; p && i < n; i++) { k_free(p); p = 0; } k_free(p); }",
+        "Safe",
+        &[],
+    ),
+    (
+        "loop_04_for_not_p_and_n_early_return",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); for (__SIZE_TYPE__ i = 0; !p && i < n; i++) { return; } if (!p) return; k_free(p); }",
+        "Safe",
+        &[],
+    ),
+    (
+        "loop_05_do_while_and_null_store",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); do { k_free(p); p = 0; } while (p && n); }",
+        "Safe",
+        &[],
+    ),
+    (
+        "loop_06_do_while_conditional_release_and_null_store",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); do { if (n) { k_free(p); p = 0; } } while (p && n); k_free(p); }",
+        "Safe",
+        &[],
+    ),
+    // Negative loop controls: real double-releases and leaks are never
+    // weakened; indirect loop exit edges (constraint 5c) are never orphaned;
+    // calls and non-null-leaf connectives stay refused/unchanged.
+    (
+        "loop_control_01_while_double_release",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (p && n) { k_free(p); } k_free(p); }",
+        "Unsafe",
+        &["DoubleRelease"],
+    ),
+    (
+        "loop_control_02_while_leak",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (p && n) { return; } k_free(p); }",
+        "Unsafe",
+        &["leak"],
+    ),
+    (
+        "loop_control_03_for_double_release",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); for (__SIZE_TYPE__ i = 0; p && i < n; i++) { k_free(p); } k_free(p); }",
+        "Unsafe",
+        &["DoubleRelease"],
+    ),
+    (
+        "loop_control_04_do_while_double_release",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); do { k_free(p); } while (p && n); }",
+        "Unsafe",
+        &["DoubleRelease"],
+    ),
+    (
+        "loop_control_05_while_or_non_null_retains_exit_double_release",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); if (!p) return; while (p || n) { } k_free(p); k_free(p); }",
+        "Unsafe",
+        &[
+            "DoubleRelease",
+            "unsupported:loop exit edge retained: a modeled value cannot remove it",
+        ],
+    ),
+    (
+        "loop_control_06_while_or_non_null_retains_exit_leak",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); if (!p) return; while (p || n) { } }",
+        "Unsafe",
+        &[
+            "leak",
+            "unsupported:loop exit edge retained: a modeled value cannot remove it",
+        ],
+    ),
+    (
+        "loop_control_07_while_no_null_leaf",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (n > 1 && n < 9) { return; } k_free(p); }",
+        "Unsafe",
+        &["leak"],
+    ),
+    (
+        "loop_control_08_while_call_bearing_refused",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (!p && opaque()) { return; } if (!p) return; k_free(p); }",
+        "Unknown",
+        &["unsupported:call to uncontracted function `opaque` in loop condition"],
+    ),
+    (
+        "loop_control_09_for_call_bearing_refused",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); for (__SIZE_TYPE__ i = 0; !p && opaque(); i++) { return; } if (!p) return; k_free(p); }",
+        "Unknown",
+        &["unsupported:call to uncontracted function `opaque` in for-loop condition"],
+    ),
+    (
+        "loop_control_10_do_while_call_bearing_refused",
+        "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); do { if (!p) return; } while (!p && opaque()); k_free(p); }",
+        "Unknown",
+        &["unsupported:call to uncontracted function `opaque` in do-while condition"],
+    ),
 ];
 
 /// Each case decides as pinned, and the whole set matches its verdict lock.
@@ -248,7 +356,7 @@ fn verdict_lock_matches() {
             observed,
         );
     }
-    assert_eq!(session.len(), 13);
+    assert_eq!(session.len(), CASES.len());
     session.verify_or_emit(include_str!(
         "locks/bare_connective_null_leaf.verdicts.lock"
     ));
@@ -274,6 +382,18 @@ fn the_bare_connective_decides_as_the_wrapped_one() {
         (
             "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); if (unlikely(p != 0) || n) return; }",
             "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); if (p != 0 || n) return; }",
+        ),
+        (
+            "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (unlikely(!p) && n) { return; } if (!p) return; k_free(p); }",
+            "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); while (!p && n) { return; } if (!p) return; k_free(p); }",
+        ),
+        (
+            "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); for (__SIZE_TYPE__ i = 0; unlikely(!p) && i < n; i++) { return; } if (!p) return; k_free(p); }",
+            "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); for (__SIZE_TYPE__ i = 0; !p && i < n; i++) { return; } if (!p) return; k_free(p); }",
+        ),
+        (
+            "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); do { k_free(p); p = 0; } while (unlikely(p != 0) && n); }",
+            "void w(__SIZE_TYPE__ n) { void *p = k_alloc(n); do { k_free(p); p = 0; } while (p != 0 && n); }",
         ),
     ] {
         let left = outcome(wrapped);

@@ -30,3 +30,12 @@ import QCore.BareConnectiveNullLeaf
 #print axioms QCore.BareConnectiveNullLeaf.a_neutral_edge_refines_only_itself
 #print axioms QCore.BareConnectiveNullLeaf.the_true_exit_of_not_p_and_n_has_p_null
 #print axioms QCore.BareConnectiveNullLeaf.the_witness_paths
+#print axioms QCore.BareConnectiveNullLeaf.switch_position_refuses
+#print axioms QCore.BareConnectiveNullLeaf.loop_positions_admitted
+#print axioms QCore.BareConnectiveNullLeaf.every_visit_decides_exactly_c_leaves
+#print axioms QCore.BareConnectiveNullLeaf.every_visit_null_refinement_is_true
+#print axioms QCore.BareConnectiveNullLeaf.every_visit_exits_iff_c_false
+#print axioms QCore.BareConnectiveNullLeaf.decide_unique_exit_edge_reaches_false
+#print axioms QCore.BareConnectiveNullLeaf.false_eval_reaches_exit_false
+#print axioms QCore.BareConnectiveNullLeaf.the_loop_witness_true_exit_has_p_non_null
+#print axioms QCore.BareConnectiveNullLeaf.the_loop_witness_two_visits

@@ -14,19 +14,23 @@
 
 import QCore.ConditionCallDesugar
 
-/-! # A call-free `if` connective with a null leaf (card FQ-26)
+/-! # A call-free `if`/`while`/`for`/`do`-`while` connective with a null leaf (cards FQ-26, `BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS`)
 
-Follow-up `BARE-CONNECTIVE-NULL-LEAF-REFINEMENT`. The whole-condition route
-admits a call-free connective such as `!p && n` as a custody-neutral operand:
-both edges are kept and nothing is refined, so a path on which `p` is null
-still carries `p`'s acquisition. Rule 5h (amended) hands such an `if`
-condition to the existing desugaring (`QCore.ConditionCallDesugar`): one
-decision node per leaf, the connectives as edges. A null leaf's node
-refines its pointer on each edge; a neutral leaf's node refines nothing.
+Follow-ups `BARE-CONNECTIVE-NULL-LEAF-REFINEMENT` and
+`BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS`. The whole-condition route
+admits a call-free connective such as `!p && n` or `p && n` as a
+custody-neutral operand: both edges are kept and nothing is refined, so a path
+on which `p` is null still carries `p`'s acquisition. Rule 5h (amended) hands
+such an `if`, `while`, `for`, or `do`-`while` condition to the existing
+desugaring (`QCore.ConditionCallDesugar`): one decision node per leaf, the
+connectives as edges. A null leaf's node refines its pointer on each edge; a
+neutral leaf's node refines nothing. In a loop, every exit-reaching edge
+protected by constraint 5c (`loop_exit_edge`) is retained when infeasible so
+the loop's continuation is never orphaned.
 
 This module states the admission the Rust checks (`admit`, bound by
 `vectors` to `crates/qcore-c-gateway/src/bare_connective_null_leaf.rs`) and
-proves that the refinement is sound:
+proves that the refinement is sound for both branches and loops:
 
 * the plan decides exactly the leaves C evaluates, in C's order, each with
   its value (`the_plan_decides_exactly_the_leaves_c_evaluates`);
@@ -39,8 +43,18 @@ proves that the refinement is sound:
 * every premise refuses on its own (`an_unsupported_expression_refuses`,
   `a_whole_test_keeps_its_route`, `an_impure_expression_refuses`,
   `another_node_refuses`, `no_null_leaf_refuses`);
-* the follow-up's witness: on the true exit of `!p && n`, `p` is null
-  (`the_true_exit_of_not_p_and_n_has_p_null`).
+* `switch` is refused while `if`, `while`, `for`, and `do`-`while` are
+  admitted (`switch_position_refuses`, `loop_positions_admitted`);
+* across every visit to a loop header, the plan records exactly the leaves C
+  evaluates on that visit (`every_visit_decides_exactly_c_leaves`), every null
+  refinement on every visit is true (`every_visit_null_refinement_is_true`),
+  and the loop exits iff C's value is false (`every_visit_exits_iff_c_false`);
+* any plan node that can reach `.exitFalse` has at least one exit-reaching
+  successor (`decide_unique_exit_edge_reaches_false`), and any false evaluation
+  witnesses exit reachability (`false_eval_reaches_exit_false`);
+* the branch and loop witnesses (`the_true_exit_of_not_p_and_n_has_p_null`,
+  `the_witness_paths`, `the_loop_witness_true_exit_has_p_non_null`,
+  `the_loop_witness_two_visits`).
 
 The C reader, the plan's node classification and the Rust-to-Lean
 correspondence remain review premises (standing constraint 28); the
@@ -243,6 +257,135 @@ theorem the_witness_paths :
     facts (leafValue (fun _ => true) (fun _ => true) witnessLeaves)
         (desugar (.and (.leaf 0 ([] : List Unit)) (.leaf 1 []))) =
       [(0, true), (1, true)] := by
+  decide
+
+/-! ## Loop positions and multi-visit soundness (card `BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS`)
+
+A loop's header (`while`, `for`, or `do`-`while`) is the plan's entry: every
+back edge and `continue` re-enters it, so each visit evaluates the condition
+afresh in that visit's state, records exactly C's evaluated leaf facts for
+that visit, and leaves the loop on the visits where C's value is false. -/
+
+/-- Controlling-expression positions where bare-connective null-leaf lowering
+is considered: `if`, `while`, `for`, and `do`-`while` are admitted; `switch`
+is refused. -/
+inductive Position where
+  | branch
+  | whileLoop
+  | forLoop
+  | doWhile
+  | switch
+  deriving DecidableEq, Repr
+
+/-- Whether a controlling-expression position is admitted for bare-connective
+null-leaf lowering. -/
+def positionAdmitted : Position → Bool
+  | .branch => true
+  | .whileLoop => true
+  | .forLoop => true
+  | .doWhile => true
+  | .switch => false
+
+theorem switch_position_refuses : positionAdmitted .switch = false := rfl
+
+theorem loop_positions_admitted :
+    positionAdmitted .whileLoop = true ∧
+    positionAdmitted .forLoop = true ∧
+    positionAdmitted .doWhile = true := by
+  decide
+
+/-- The per-visit facts recorded across `k` visits to a loop header. -/
+def visitFacts {α : Type} (vs : List (Nat → Bool)) (c : Cond α) :
+    List (List (Nat × Bool)) :=
+  vs.map fun v => facts v (desugar c)
+
+/-- **Every loop visit decides exactly the leaves C evaluates**, in C's order,
+each with its value on that visit (cf.
+`ConditionCallDesugar.every_visit_re_evaluates_the_condition`). -/
+theorem every_visit_decides_exactly_c_leaves {α : Type}
+    (vs : List (Nat → Bool)) (c : Cond α) :
+    visitFacts vs c = vs.map fun v => evalFacts v c := by
+  simp [visitFacts, the_plan_decides_exactly_the_leaves_c_evaluates]
+
+/-- On every visit in a loop execution, every null leaf's edge refinement is
+true of that visit's concrete pointer nullness. -/
+theorem every_visit_null_refinement_is_true {α : Type}
+    (states : List ((Nat → Bool) × (Nat → Bool)))
+    (leaves : Nat → Leaf) (c : Cond α)
+    (isNull free : Nat → Bool) (i p : Nat) (t b : Bool)
+    (_hstate : (isNull, free) ∈ states)
+    (hleaf : leaves i = .null p t)
+    (hfact : (i, b) ∈ facts (leafValue isNull free leaves) (desugar c)) :
+    isNull p = (b == t) :=
+  a_null_edge_refinement_is_true isNull free leaves c i p t b hleaf hfact
+
+/-- On every visit, the loop leaves (`exitFalse`) exactly when C's value of
+the condition is false. -/
+theorem every_visit_exits_iff_c_false {α : Type}
+    (vs : List (Nat → Bool)) (c : Cond α) :
+    vs.map (fun v => (run v (desugar c)).2 == false) =
+      vs.map (fun v => (eval v c).2 == false) := by
+  simp [the_plan_exit_is_c_value]
+
+/-- Whether a plan node can reach `.exitFalse` (the loop exit). -/
+def canReachFalse {α : Type} : Node α → Bool
+  | .call _ k => canReachFalse k
+  | .decide _ yes no => canReachFalse yes || canReachFalse no
+  | .exitTrue => false
+  | .exitFalse => true
+
+/-- Every `decide` node that can reach `.exitFalse` has at least one edge that
+can reach `.exitFalse`; when one edge cannot (as in `while (p || n)`), the
+other must, and retaining that unique exit-reaching edge as `loop_exit_edge`
+(constraint 5c) prevents pruning from orphaning the loop's continuation. -/
+theorem decide_unique_exit_edge_reaches_false {α : Type}
+    (i : Nat) (yes no : Node α)
+    (h : canReachFalse (.decide i yes no) = true) :
+    canReachFalse yes = true ∨ canReachFalse no = true := by
+  simp only [canReachFalse, Bool.or_eq_true] at h
+  exact h
+
+/-- Any execution of `n` that exits via `.exitFalse` witnesses that `n` can
+reach `.exitFalse`. -/
+theorem false_eval_reaches_exit_false {α : Type} (v : Nat → Bool) (n : Node α)
+    (h : (run v n).2 = false) : canReachFalse n = true := by
+  induction n with
+  | call _ k ih => exact ih h
+  | decide i yes no ihy ihn =>
+      simp only [run] at h
+      by_cases hv : v i
+      · simp only [hv, ↓reduceIte] at h
+        simp [canReachFalse, ihy h]
+      · simp only [hv, Bool.false_eq_true, ↓reduceIte] at h
+        simp [canReachFalse, ihn h]
+  | exitTrue => simp [run] at h
+  | exitFalse => rfl
+
+/-- Loop witness leaves: `p != 0` (leaf 0 over pointer 0, `trueIsNull = false`)
+and `n` (leaf 1, neutral). -/
+def loopWitnessLeaves : Nat → Leaf
+  | 0 => .null 0 false
+  | _ => .neutral
+
+/-- **Loop witness.** On the body-entry (`true`) exit of `while (p && n)`, `p`
+is non-null, whatever `n` and the rest of the state are. -/
+theorem the_loop_witness_true_exit_has_p_non_null (isNull free : Nat → Bool)
+    (h : (run (leafValue isNull free loopWitnessLeaves)
+      (desugar (.and (.leaf 0 ([] : List Unit)) (.leaf 1 [])))).2 = true) :
+    isNull 0 = false := by
+  rw [the_plan_exit_is_c_value] at h
+  simp only [eval, leafValue, loopWitnessLeaves] at h
+  cases h0 : isNull 0 <;> simp_all
+
+/-- Non-vacuity across two visits of `while (p && n)`: visit 1 with `p`
+non-null and `n` true enters the body; visit 2 after `p = 0` leaves after
+testing only `p`. -/
+theorem the_loop_witness_two_visits :
+    visitFacts
+      [ leafValue (fun _ => false) (fun _ => true) loopWitnessLeaves
+      , leafValue (fun _ => true) (fun _ => true) loopWitnessLeaves ]
+      (.and (.leaf 0 ([] : List Unit)) (.leaf 1 [])) =
+    [ [(0, true), (1, true)], [(0, false)] ] := by
   decide
 
 end QCore.BareConnectiveNullLeaf

@@ -12,8 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card **FQ-26** (`BARE-CONNECTIVE-NULL-LEAF-REFINEMENT`, rule 5h amended):
-//! the admission of a call-free `if` connective's plan.
+//! Cards **FQ-26** (`BARE-CONNECTIVE-NULL-LEAF-REFINEMENT`, rule 5h amended)
+//! and `BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS`: the admission of a
+//! call-free `if`/`while`/`for`/`do`-`while` connective's plan.
 //!
 //! A call-free controlling expression the whole-condition route admits as
 //! neutral (`supported_expression`, both edges kept, nothing refined) and

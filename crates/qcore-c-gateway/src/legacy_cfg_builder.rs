@@ -419,7 +419,14 @@ impl CfgBuilder {
             } => {
                 // Card W44-BRANCH-CONDITION-CALLS.
                 if let Some(plan) = condition_plan {
-                    return self.compile_planned_while(plan, *line, body, continuation);
+                    let plan_start = self.nodes.len();
+                    let entry = self.compile_planned_while(plan, *line, body, continuation);
+                    super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
+                        plan,
+                        &mut self.nodes,
+                        plan_start,
+                    );
+                    return entry;
                 }
                 let instruction = if let Some(condition) = null_condition {
                     condition.branch()
@@ -477,7 +484,8 @@ impl CfgBuilder {
                     counted.is_none() || (init_rest.is_empty() && increment_rest.is_empty())
                 );
                 if let Some(plan) = condition_plan {
-                    return self.compile_planned_for(
+                    let plan_start = self.nodes.len();
+                    let entry = self.compile_planned_for(
                         plan,
                         *line,
                         (init.as_deref(), init_rest),
@@ -485,6 +493,12 @@ impl CfgBuilder {
                         body,
                         continuation,
                     );
+                    super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
+                        plan,
+                        &mut self.nodes,
+                        plan_start,
+                    );
+                    return entry;
                 }
                 let instruction = condition_call.as_ref().map_or_else(
                     || {
@@ -574,7 +588,14 @@ impl CfgBuilder {
                 // Card W44-BRANCH-CONDITION-CALLS. A call-bearing condition is
                 // never the literal `0`, so the constant rule never applies.
                 if let Some(plan) = condition_plan {
-                    return self.compile_planned_do_while(plan, *line, body, continuation);
+                    let plan_start = self.nodes.len();
+                    let entry = self.compile_planned_do_while(plan, *line, body, continuation);
+                    super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
+                        plan,
+                        &mut self.nodes,
+                        plan_start,
+                    );
+                    return entry;
                 }
                 let instruction = condition_call.as_ref().map_or_else(
                     || {

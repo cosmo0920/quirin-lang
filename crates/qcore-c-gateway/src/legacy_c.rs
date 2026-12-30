@@ -7225,6 +7225,7 @@ impl Parser<'_> {
         let condition_plan = match condition_plan {
             None if cell_test.is_none() => self.bare_connective_null_plan(
                 &condition,
+                condition_desugar::Position::Branch,
                 condition_supported,
                 null_condition.is_some() || distinct_condition.is_some(),
             ),
@@ -7321,6 +7322,15 @@ impl Parser<'_> {
                             condition_desugar::Position::Loop,
                             refused,
                         )
+                    })
+                    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
+                    .or_else(|| {
+                        self.bare_connective_null_plan(
+                            &condition,
+                            condition_desugar::Position::Loop,
+                            condition_supported,
+                            null_condition.is_some(),
+                        )
                     });
                 let body = self.parse_loop_body()?;
                 Ok(Statement::While {
@@ -7404,6 +7414,15 @@ impl Parser<'_> {
                             condition_desugar::Position::ForLoop,
                             refused,
                         )
+                    })
+                    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
+                    .or_else(|| {
+                        self.bare_connective_null_plan(
+                            &condition,
+                            condition_desugar::Position::ForLoop,
+                            condition_supported,
+                            null_condition.is_some(),
+                        )
                     });
                 // Card FQ-28 (rule 11aa).
                 let pass_frame = self.enter_pass_loop(&init, &condition, &increment);
@@ -7441,7 +7460,8 @@ impl Parser<'_> {
                     && increment_rest.is_empty()
                     && condition_supported
                     && condition_call.is_none()
-                    && null_condition.is_none())
+                    && null_condition.is_none()
+                    && condition_plan.is_none())
                 .then(|| {
                     self.counted_loop(
                         init.as_deref(),
@@ -7559,6 +7579,15 @@ impl Parser<'_> {
                             &condition,
                             condition_desugar::Position::DoWhile,
                             refused,
+                        )
+                    })
+                    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
+                    .or_else(|| {
+                        self.bare_connective_null_plan(
+                            &condition,
+                            condition_desugar::Position::DoWhile,
+                            condition_supported,
+                            null_condition.is_some(),
                         )
                     });
                 Ok(Statement::DoWhile {
