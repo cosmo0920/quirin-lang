@@ -376,7 +376,8 @@ fn is_assignment(texts: &[&str], index: usize) -> bool {
 }
 
 /// Whether `( … )` closing at `close` is a cast: identifiers the reader
-/// resolves to a type, then any number of `*`.
+/// resolves to a type, then any number of `*`, each optionally followed by
+/// admitted pointer qualifiers (card RETURN-FAMILY-RESOLVED-QUALIFIED-CAST).
 fn is_cast_group(texts: &[&str], close: usize, names: &impl NameFacts) -> bool {
     let Some(open) = open_of(texts, close) else {
         return false;
@@ -384,16 +385,37 @@ fn is_cast_group(texts: &[&str], close: usize, names: &impl NameFacts) -> bool {
     cast_target(&texts[open + 1..close], names).is_some()
 }
 
+/// Card **RETURN-FAMILY-RESOLVED-QUALIFIED-CAST**: whether `text` is a
+/// pointer qualifier after `*` that `cast_target` admits. Drawn from rule
+/// 74u's [`crate::cast_semantics::POINTER_QUALIFIERS`] minus `volatile`,
+/// `__volatile`, `__volatile__` and `_Atomic`, which stay fail-closed.
+fn is_admitted_pointer_qualifier(text: &str) -> bool {
+    crate::cast_semantics::POINTER_QUALIFIERS.contains(&text)
+        && !matches!(text, "volatile" | "__volatile" | "__volatile__" | "_Atomic")
+}
+
 /// The target of a cast whose parenthesised type is `group`: `Some(true)` for
 /// a pointer type, `Some(false)` for another type, `None` when `group` is not
 /// a type name the reader resolves.
+///
+/// Card **RETURN-FAMILY-RESOLVED-QUALIFIED-CAST**: after the resolved
+/// specifier-qualifier words, each `*` may be followed by admitted pointer
+/// qualifiers ([`is_admitted_pointer_qualifier`]; C11 6.5.4p5 & 6.7.3p5: a
+/// cast to a qualified pointer type converts the value as the unqualified
+/// pointer type does). `volatile`, `__volatile`, `__volatile__`, `_Atomic`
+/// and any non-qualifier word after `*` keep the refusal
+/// (`QCore.ReturnFamilyResolvedQualifiedCast`).
 fn cast_target(group: &[&str], names: &impl NameFacts) -> Option<bool> {
-    let stars = group.iter().rev().take_while(|text| **text == "*").count();
-    let words = &group[..group.len() - stars];
+    let first_star = group.iter().take_while(|text| **text != "*").count();
+    let words = &group[..first_star];
+    let pointer = &group[first_star..];
     (!words.is_empty()
         && words.iter().all(|text| super::is_identifier(text))
-        && names.type_name(words))
-    .then_some(stars > 0)
+        && names.type_name(words)
+        && pointer
+            .iter()
+            .all(|text| *text == "*" || is_admitted_pointer_qualifier(text)))
+    .then_some(!pointer.is_empty())
 }
 
 /// Card RETURN-FAMILY-STAR-AFTER-UNRESOLVED-CAST (rule 74h): how a single
@@ -2028,3 +2050,7 @@ mod constant;
 #[cfg(test)]
 #[path = "../tests/unit/legacy_return_family_conditional_constant.rs"]
 mod conditional_constant_tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/legacy_return_family_resolved_qualified_cast.rs"]
+mod resolved_qualified_cast_tests;

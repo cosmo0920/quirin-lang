@@ -691,6 +691,7 @@ import QCore.ReturnExpressionFamilies
 import QCore.ReturnFamilyArithWalkConditional
 import QCore.ReturnFamilyConditionalConstant
 import QCore.ReturnFamilyDerefCast
+import QCore.ReturnFamilyResolvedQualifiedCast
 import QCore.ReturnFamilyStarCast
 import QCore.ReturnFamilyStarOutside
 import QCore.ReturnFamilyUntrackedArithAccess
