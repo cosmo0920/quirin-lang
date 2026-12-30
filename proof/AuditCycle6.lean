@@ -30,3 +30,13 @@ import QCore.ErrorRegion
 #print axioms QCore.ErrorRegion.remaining_cleanup_resource_is_not_in_payload
 #print axioms QCore.ErrorRegion.partial_initialization_is_exact
 #print axioms QCore.ErrorRegion.nested_cleanup_order_is_deterministic
+#print axioms QCore.ErrorRegion.reachable_wellFormed
+#print axioms QCore.ErrorRegion.execTrace_reachable
+#print axioms QCore.ErrorRegion.q309_sealed_pack_disjoint_from_payload
+#print axioms QCore.ErrorRegion.q309_check_always_false
+#print axioms QCore.ErrorRegion.reachable_sealed_pack_disjoint_from_payload
+#print axioms QCore.ErrorRegion.reachable_open_cap_disjoint_from_payload
+#print axioms QCore.ErrorRegion.q309_vector_reacquire_in_payload_rejected
+#print axioms QCore.ErrorRegion.q309_vector_drop_payload_then_reacquire_disjoint
+#print axioms QCore.ErrorRegion.q309_vector_nested_outer_move_to_payload_disjoint
+#print axioms QCore.ErrorRegion.q309_vector_open_cap_blocks_payload_move_and_reacquire

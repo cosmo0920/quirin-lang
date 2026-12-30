@@ -422,3 +422,280 @@ fn nested_cleanup_order_is_inner_then_outer_and_lifo_within_each() {
         ]
     );
 }
+
+#[test]
+fn q309_defensive_backstop_rejects_overlapping_pack_and_payload() {
+    let pack = CleanupPack {
+        region: "r".into(),
+        error: "IoError".into(),
+        baseline: ErrorLedger::default(),
+        actions: vec![
+            CleanupAction::Destroy {
+                resource: 1,
+                noexcept: true,
+            },
+            CleanupAction::Destroy {
+                resource: 2,
+                noexcept: true,
+            },
+        ],
+        credit_remainder: 0,
+    };
+
+    let disjoint_payload = BTreeSet::from([3]);
+    assert_eq!(
+        Analyzer::check_pack_payload_disjoint(&pack, &disjoint_payload),
+        Ok(())
+    );
+
+    let overlapping_payload = BTreeSet::from([2, 3]);
+    let err = Analyzer::check_pack_payload_disjoint(&pack, &overlapping_payload)
+        .expect_err("defensive Q309 backstop must reject overlapping pack and payload");
+    assert_eq!(err, ErrorRegionError::ResourceInPayloadAndCleanupPack(2));
+    assert!(
+        err.to_string().starts_with("Q309:"),
+        "expected Q309 display prefix, got `{err}`"
+    );
+}
+
+#[test]
+fn q309_vector_reacquire_in_payload_rejected_before_seal() {
+    // Mirrors `QCore.ErrorRegion.q309_vector_reacquire_in_payload_rejected`.
+    let operation = region(
+        vec![
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::MoveToErrorPayload(1),
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::Raise("IoError".into()),
+        ],
+        vec![],
+    );
+    assert_eq!(
+        analyze_error_regions(
+            &declarations(),
+            &allowed(),
+            ErrorLedger::default(),
+            &[operation],
+        ),
+        Err(ErrorRegionError::DuplicateResourceIdentity(1))
+    );
+}
+
+#[test]
+fn q309_vector_drop_payload_then_reacquire_keeps_pack_disjoint() {
+    // Mirrors `QCore.ErrorRegion.q309_vector_drop_payload_then_reacquire_disjoint`.
+    let operation = region(
+        vec![
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::MoveToErrorPayload(1),
+            RegionOp::DropPayload(1),
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::Raise("IoError".into()),
+        ],
+        vec![],
+    );
+    let exits = analyze_error_regions(
+        &declarations(),
+        &allowed(),
+        ErrorLedger::default(),
+        &[operation],
+    )
+    .unwrap();
+    let state = &exits.states(&RegionExitTag::Error("IoError".into()))[0];
+    let pack = state.sealed_pack().unwrap();
+    assert_eq!(pack.cleanup_resources().collect::<Vec<_>>(), vec![1]);
+    assert!(state.payload().next().is_none());
+    assert!(
+        pack.cleanup_resources()
+            .all(|r| !state.payload().any(|p| p == r))
+    );
+}
+
+#[test]
+fn q309_vector_nested_outer_move_to_payload_keeps_outer_pack_disjoint() {
+    // Mirrors `QCore.ErrorRegion.q309_vector_nested_outer_move_to_payload_disjoint`.
+    let inner = RegionOp::ErrorRegion {
+        region: "inner".into(),
+        body: vec![
+            RegionOp::Acquire {
+                resource: 2,
+                destructor_noexcept: true,
+            },
+            RegionOp::MoveToErrorPayload(1),
+            RegionOp::Raise("IoError".into()),
+        ],
+        catches: vec![open_catch(
+            "IoError",
+            "inner",
+            vec![RegionOp::Discharge("cleanup".into())],
+        )],
+    };
+    let outer = RegionOp::ErrorRegion {
+        region: "outer".into(),
+        body: vec![
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            inner,
+            RegionOp::Raise("ParseError".into()),
+        ],
+        catches: vec![],
+    };
+    let exits = analyze_error_regions(
+        &declarations(),
+        &allowed(),
+        ErrorLedger::default(),
+        &[outer],
+    )
+    .unwrap();
+    let state = &exits.states(&RegionExitTag::Error("ParseError".into()))[0];
+    let pack = state.sealed_pack().unwrap();
+    assert_eq!(pack.cleanup_resources().count(), 0);
+    assert_eq!(state.payload().collect::<Vec<_>>(), vec![1]);
+    assert!(
+        pack.cleanup_resources()
+            .all(|r| !state.payload().any(|p| p == r))
+    );
+}
+
+#[test]
+fn q309_vector_open_cap_blocks_payload_move_and_reacquire() {
+    // Mirrors `QCore.ErrorRegion.q309_vector_open_cap_blocks_payload_move_and_reacquire`.
+    let move_sealed = region(
+        vec![
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::Raise("IoError".into()),
+        ],
+        vec![open_catch(
+            "IoError",
+            "r",
+            vec![
+                RegionOp::MoveToErrorPayload(1),
+                RegionOp::Discharge("cleanup".into()),
+            ],
+        )],
+    );
+    assert_eq!(
+        analyze_error_regions(
+            &declarations(),
+            &allowed(),
+            ErrorLedger::default(),
+            &[move_sealed],
+        ),
+        Err(ErrorRegionError::ResourceHeldByCleanupPack(1))
+    );
+
+    let reacquire_sealed = region(
+        vec![
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::Raise("IoError".into()),
+        ],
+        vec![open_catch(
+            "IoError",
+            "r",
+            vec![
+                RegionOp::Acquire {
+                    resource: 1,
+                    destructor_noexcept: true,
+                },
+                RegionOp::Discharge("cleanup".into()),
+            ],
+        )],
+    );
+    assert_eq!(
+        analyze_error_regions(
+            &declarations(),
+            &allowed(),
+            ErrorLedger::default(),
+            &[reacquire_sealed],
+        ),
+        Err(ErrorRegionError::DuplicateResourceIdentity(1))
+    );
+}
+
+#[test]
+fn q309_branch_and_initial_ledger_preserve_pack_payload_disjointness() {
+    // Path-sensitive branching: one arm moves resource 1 to payload and raises;
+    // the other keeps resource 1 in the frame and raises. Each exit state
+    // independently satisfies `sealed_pack ∩ payload = ∅`.
+    let branched = region(
+        vec![
+            RegionOp::Acquire {
+                resource: 1,
+                destructor_noexcept: true,
+            },
+            RegionOp::Branch {
+                then_ops: vec![
+                    RegionOp::MoveToErrorPayload(1),
+                    RegionOp::Raise("IoError".into()),
+                ],
+                else_ops: vec![RegionOp::Raise("IoError".into())],
+            },
+        ],
+        vec![],
+    );
+    let exits = analyze_error_regions(
+        &declarations(),
+        &allowed(),
+        ErrorLedger::default(),
+        &[branched],
+    )
+    .unwrap();
+    let states = exits.states(&RegionExitTag::Error("IoError".into()));
+    assert_eq!(states.len(), 2);
+    for state in states {
+        let pack = state.sealed_pack().unwrap();
+        assert!(
+            pack.cleanup_resources()
+                .all(|r| !state.payload().any(|p| p == r))
+        );
+    }
+
+    // A resource already live in `initial_ledger` has no frame cleanup action
+    // and cannot be moved to payload or re-acquired.
+    let move_initial = region(vec![RegionOp::MoveToErrorPayload(9)], vec![]);
+    assert_eq!(
+        analyze_error_regions(
+            &declarations(),
+            &allowed(),
+            ErrorLedger::new([9]),
+            &[move_initial],
+        ),
+        Err(ErrorRegionError::ResourceHasNoCleanupAction(9))
+    );
+    let acquire_initial = region(
+        vec![RegionOp::Acquire {
+            resource: 9,
+            destructor_noexcept: true,
+        }],
+        vec![],
+    );
+    assert_eq!(
+        analyze_error_regions(
+            &declarations(),
+            &allowed(),
+            ErrorLedger::new([9]),
+            &[acquire_initial],
+        ),
+        Err(ErrorRegionError::ResourceAlreadyLive(9))
+    );
+}

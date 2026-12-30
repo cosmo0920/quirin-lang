@@ -430,14 +430,12 @@ impl Analyzer<'_> {
                             actions: frame.actions,
                             credit_remainder: frame.credit_remainder,
                         };
-                        if let Some(resource) = pack
-                            .cleanup_resources()
-                            .find(|resource| exit.payload.contains(resource))
-                        {
-                            return Err(ErrorRegionError::ResourceInPayloadAndCleanupPack(
-                                resource,
-                            ));
-                        }
+                        // Defensive backstop (`Q309`): formally proved unreachable
+                        // across all reachable traces of `analyze_error_regions` by
+                        // `QCore.ErrorRegion.q309_sealed_pack_disjoint_from_payload`
+                        // and `QCore.ErrorRegion.q309_check_always_false` in
+                        // `proof/QCore/ErrorRegion.lean` (audited in `proof/AuditCycle6.lean`).
+                        Self::check_pack_payload_disjoint(&pack, &exit.payload)?;
                         if let Some(clause) = clauses.get(error.as_str()) {
                             result.append(self.handle_catch(exit, pack, clause)?);
                         } else {
@@ -571,6 +569,27 @@ impl Analyzer<'_> {
         Err(ErrorRegionError::ResourceHasNoCleanupAction(resource))
     }
 
+    /// Defensive `Q309` backstop verifying that a sealed cleanup pack shares
+    /// no resource with the error payload.
+    ///
+    /// Unreachability across all traces of `analyze_error_regions` is proved
+    /// in `proof/QCore/ErrorRegion.lean` (`q309_sealed_pack_disjoint_from_payload`,
+    /// `q309_check_always_false`, audited in `proof/AuditCycle6.lean`):
+    /// `payload` is always disjoint from `ledger`, while every active frame
+    /// cleanup action is a subset of `ledger` with unique resource identities.
+    fn check_pack_payload_disjoint(
+        pack: &CleanupPack,
+        payload: &BTreeSet<ResourceId>,
+    ) -> Result<(), ErrorRegionError> {
+        if let Some(resource) = pack
+            .cleanup_resources()
+            .find(|resource| payload.contains(resource))
+        {
+            return Err(ErrorRegionError::ResourceInPayloadAndCleanupPack(resource));
+        }
+        Ok(())
+    }
+
     fn resource_is_sealed(state: &RegionExitState, resource: ResourceId) -> bool {
         state
             .open_capability
@@ -661,6 +680,10 @@ pub enum ErrorRegionError {
     },
     RethrowWithUndischargedCleanup,
     FallibleCleanup,
+    /// `Q309`: formally proved defensive backstop in `error_region` — no
+    /// reachable trace of `analyze_error_regions` can place a resource in both
+    /// the error payload and a sealed cleanup pack (`proof/QCore/ErrorRegion.lean`,
+    /// `q309_sealed_pack_disjoint_from_payload`).
     ResourceInPayloadAndCleanupPack(ResourceId),
     UnknownCleanupCapability(CleanupBinding),
     NestedPackNotDischarged,
