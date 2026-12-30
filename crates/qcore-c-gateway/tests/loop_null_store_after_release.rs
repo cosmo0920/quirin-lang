@@ -156,14 +156,15 @@ const CASES: [(&str, &str); 16] = [
         "straight_line_store",
         "void subject(size_t n) { void *p = k_alloc(n); k_free(p); p = 0; if (p != 0) k_free(p); }",
     ),
-    // The follow-up's `for` form: no double release; the leak left is the
-    // zero-iteration exit (COUNTED-LOOP-CONSTANT-FIRST-ITERATION).
+    // The follow-up's `for` forms: `COUNTED-LOOP-CONSTANT-FIRST-ITERATION`
+    // suppresses the impossible zero-iteration exit, so both `for` forms are
+    // now `Safe` with no leak and no double release.
     (
         "for_guarded_store",
         "void subject(size_t n) { int i; void *p = k_alloc(n); for (i = 0; i < 2; i++) { if (p != 0) { k_free(p); p = 0; } } }",
     ),
     // An untested release then a null store: the next iteration releases
-    // null. Accused as a double release before this card.
+    // null, and the constant first iteration removes the zero-iteration leak.
     (
         "for_untested_store",
         "void subject(size_t n) { int i; void *p = k_alloc(n); for (i = 0; i < 2; i++) { k_free(p); p = 0; } }",
@@ -249,6 +250,8 @@ fn a_null_store_after_a_release_reaches_the_back_edge() {
         "while_tested_store",
         "while_truth_store",
         "straight_line_store",
+        "for_guarded_store",
+        "for_untested_store",
         "for_untested_store_then_release",
         "for_guarded_store_then_release",
         "do_untested_store",
@@ -257,18 +260,6 @@ fn a_null_store_after_a_release_reaches_the_back_edge() {
         let run = &rows[name];
         assert_eq!(run.status, AnalysisStatus::Safe, "{name}: {run:?}");
         assert!(run.diagnostics.is_empty(), "{name}: {run:?}");
-    }
-    // The follow-up's `for` forms: no double release; the one leak is the
-    // loop's zero-iteration exit (line 0, the function's end), which a
-    // trailing release or a `do` loop removes above.
-    for name in ["for_guarded_store", "for_untested_store"] {
-        let run = &rows[name];
-        assert_eq!(run.double_releases(), 0, "{name}: {run:?}");
-        assert_eq!(
-            run.keys(),
-            ["Leak { acquisition_line: 2 }@0"],
-            "{name}: {run:?}"
-        );
     }
 }
 

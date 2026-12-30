@@ -952,6 +952,7 @@ impl super::Parser<'_> {
         let statement = super::Statement::For {
             line,
             counted: None,
+            first_iteration_guaranteed: false,
             // The condition is supported, so its refusal frame is never read.
             writes: super::RefusedWrites::Unbounded,
             init: Some(Box::new((init, line))),

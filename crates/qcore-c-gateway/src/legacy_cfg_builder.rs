@@ -451,6 +451,7 @@ impl CfgBuilder {
             Statement::For {
                 line,
                 counted,
+                first_iteration_guaranteed,
                 writes,
                 init,
                 condition_always_true,
@@ -507,7 +508,7 @@ impl CfgBuilder {
                     },
                     None => instruction,
                 };
-                let header = self.push(instruction, Vec::new(), *line, false);
+                let header = self.push(instruction.clone(), Vec::new(), *line, false);
                 // Card W45-FB-BACKLOG-CUSTODY: the second increment node, when
                 // there is one, leads to the header; the first leads to it.
                 let step_target = list_step.as_ref().map_or(header, |clause| {
@@ -540,9 +541,21 @@ impl CfgBuilder {
                 // and is a different, unowned neighbour
                 // (`FOREVER-FOR-EXIT-EDGE-UNOWNED`), deliberately untouched.
                 self.nodes[header].loop_exit_edge = (!*condition_always_true).then_some(1);
-                init.as_ref().map_or(header, |clause| {
+                // Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: when the init
+                // and bound statically satisfy the entry condition, the entry
+                // path enters `body_entry` directly (carrying the same header
+                // instruction on edge 0, e.g. `NoOp` or `CountedLoopHeader`),
+                // suppressing the unreachable zero-iteration exit to
+                // `continuation`. Back edges still reach `header` with both
+                // successors intact.
+                let loop_entry = if *first_iteration_guaranteed && !*condition_always_true {
+                    self.push(instruction, vec![body_entry], *line, false)
+                } else {
+                    header
+                };
+                init.as_ref().map_or(loop_entry, |clause| {
                     let (instruction, line) = clause.as_ref();
-                    let rest_entry = self.push_clause_rest(init_rest, *line, header);
+                    let rest_entry = self.push_clause_rest(init_rest, *line, loop_entry);
                     self.push(instruction.clone(), vec![rest_entry], *line, false)
                 })
             }

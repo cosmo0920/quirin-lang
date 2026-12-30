@@ -6284,6 +6284,11 @@ enum Statement {
         /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: the index and bound of a
         /// canonical counted loop around at least one element operation.
         counted: Option<(String, crate::indexed_collection::Term)>,
+        /// Card **COUNTED-LOOP-CONSTANT-FIRST-ITERATION**: whether the loop's
+        /// constant initialization and constant bound statically satisfy the
+        /// controlling expression on entry (so the zero-iteration exit edge is
+        /// unreachable).
+        first_iteration_guaranteed: bool,
         init: Option<Box<(LegacyInstruction, usize)>>,
         condition_always_true: bool,
         condition_supported: bool,
@@ -7393,6 +7398,29 @@ impl Parser<'_> {
                     )
                 })
                 .flatten();
+                // Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: suppress the
+                // zero-iteration entry exit only when the unstripped init and
+                // condition clauses prove the first test statically true.
+                let first_iteration_guaranteed = init.is_some()
+                    && init_rest.is_empty()
+                    && !condition.is_empty()
+                    && condition_supported
+                    && condition_call.is_none()
+                    && condition_access.is_none()
+                    && null_condition.is_none()
+                    && condition_plan.is_none()
+                    && original.as_ref().is_some_and(|clauses| {
+                        let init_texts: Vec<&str> =
+                            clauses[0].iter().map(|token| token.text.as_str()).collect();
+                        let cond_texts: Vec<&str> =
+                            condition.iter().map(|token| token.text.as_str()).collect();
+                        crate::counted_loop_first_iteration::for_first_iteration_guaranteed(
+                            &init_texts,
+                            &cond_texts,
+                            |name| self.frame_protected.contains(name),
+                            |name| self.collection_types.integer(name),
+                        )
+                    });
                 #[cfg(feature = "indirect-census")]
                 {
                     let clauses = split_for_clauses(&clauses).unwrap_or_default();
@@ -7411,6 +7439,7 @@ impl Parser<'_> {
                 Ok(Statement::For {
                     line,
                     counted,
+                    first_iteration_guaranteed,
                     writes: self.expression_writes(&condition),
                     init,
                     condition_always_true: condition.is_empty(),

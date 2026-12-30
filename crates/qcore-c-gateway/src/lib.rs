@@ -143,6 +143,9 @@ pub mod quant_variant_inline;
 // Card RELATIONAL-STORED-RETURN-OBJECT-TYPE (rule 11r(11)): the object-type
 // predicate rule 11r(10) and (11) share.
 mod relational_object_type;
+// Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: statically true constant entry
+// condition for a counted `for` loop.
+mod counted_loop_first_iteration;
 // Card CALLEE-RETENTION-CLASS1 (gateway rule 12t): retained pointers; the
 // decisions are here, the G hooks in `legacy_retained_by.rs`.
 pub mod retained_by;
