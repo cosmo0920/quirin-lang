@@ -33,6 +33,25 @@ import QCore.Vectors.SourceLivenessTraceVectors
 #print axioms QCore.SourceLivenessTrace.acceptance_is_stricter
 #print axioms QCore.SourceLivenessTrace.accepted_example
 
+-- Card LIVENESS-SOURCE-TRACE-WIDER-SHAPES: extended source-to-trace theorems
+-- covering moved Buffers, worker writes/drops, Buffer return/move-back on join,
+-- worker-allocated Buffers, worker branching allocations, and worker unit errors
+-- (`TryOutcome` join edge).
+#print axioms QCore.SourceLivenessTrace.Wider.path_sound_iff_admitted
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_is_admitted
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_is_certified
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_has_no_use_after_destroy
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_destroys_every_generation
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_destroys_every_worker_generation
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_creator_use_after_move_waits
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_program_creator_use_of_worker_gen_waits
+#print axioms QCore.SourceLivenessTrace.Wider.unsound_program_has_refused_path
+#print axioms QCore.SourceLivenessTrace.Wider.sound_iff_certified
+#print axioms QCore.SourceLivenessTrace.Wider.refused_program
+#print axioms QCore.SourceLivenessTrace.Wider.accepted_iff_admitted
+#print axioms QCore.SourceLivenessTrace.Wider.move_round_trip_accepted
+#print axioms QCore.SourceLivenessTrace.Wider.worker_alloc_try_outcome_accepted
+
 -- Decision vectors, shared with the compiled route.
 #print axioms QCore.Vectors.SourceLivenessTraceVectors.body_0_vectors_hold
 #print axioms QCore.Vectors.SourceLivenessTraceVectors.body_0_vectors_count
@@ -84,3 +103,5 @@ import QCore.Vectors.SourceLivenessTraceVectors
 #print axioms QCore.Vectors.SourceLivenessTraceVectors.phases_5_vectors_count
 #print axioms QCore.Vectors.SourceLivenessTraceVectors.phases_6_vectors_hold
 #print axioms QCore.Vectors.SourceLivenessTraceVectors.phases_6_vectors_count
+#print axioms QCore.Vectors.SourceLivenessTraceVectors.wider_0_vectors_hold
+#print axioms QCore.Vectors.SourceLivenessTraceVectors.wider_0_vectors_count
