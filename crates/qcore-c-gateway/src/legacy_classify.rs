@@ -1193,10 +1193,14 @@ impl Parser<'_> {
                         crate::borrowed_actual::BorrowedActualBase::Value => {
                             target.push((start, end));
                         }
-                        crate::borrowed_actual::BorrowedActualBase::Root(root) => {
+                        crate::borrowed_actual::BorrowedActualBase::Root(_) => {
                             target.push((start, end));
-                            if !borrowed_actual_bases.iter().any(|known| known == root) {
-                                borrowed_actual_bases.push(root.to_owned());
+                            for prefix in
+                                crate::borrowed_actual::borrowed_actual_deref_prefixes(slice)
+                            {
+                                if !borrowed_actual_bases.iter().any(|known| known == &prefix) {
+                                    borrowed_actual_bases.push(prefix);
+                                }
                             }
                         }
                         crate::borrowed_actual::BorrowedActualBase::Declined => {}

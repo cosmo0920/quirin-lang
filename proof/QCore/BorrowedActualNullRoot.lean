@@ -81,10 +81,12 @@ inductive Read where
   | declined
   deriving DecidableEq, Repr
 
-/-- Rule 74va's `borrowed_actual_base`. -/
+/-- Rule 74va + `RECORD-VALUE-NULL-MEMBER-DEREF`: `borrowed_actual_base`.
+Only an exact direct member `RECORD . FIELD` (no trailing `->`) is `.value`;
+`RECORD . PTR - > FIELD` declines fail-closed. -/
 def borrowedActualBase : List Tok → Read
   | .ident r :: .minus :: .gt :: .ident _ :: _ => .root r
-  | .ident _ :: .dot :: .ident _ :: _ => .value
+  | [.ident _, .dot, .ident _] => .value
   | _ => .declined
 
 /-- The base: C02-P exempted whatever it read, with no base obligation. -/
@@ -176,7 +178,7 @@ def readVectors : List (String × List Tok × Read) := [
     [.ident "a", .minus, .gt, .ident "b", .minus, .gt, .ident "c", .minus, .gt, .ident "d"],
     .root "a"),
   ("s . n", [.ident "s", .dot, .ident "n"], .value),
-  ("s . ptr - > n", [.ident "s", .dot, .ident "ptr", .minus, .gt, .ident "n"], .value),
+  ("s . ptr - > n", [.ident "s", .dot, .ident "ptr", .minus, .gt, .ident "n"], .declined),
   ("( p ) - > n", [.other, .ident "p", .other, .minus, .gt, .ident "n"], .declined),
   ("p [ 0 ]", [.ident "p", .other, .other, .other], .declined),
   ("* p", [.other, .ident "p"], .declined),

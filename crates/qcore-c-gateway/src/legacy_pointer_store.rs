@@ -169,7 +169,10 @@ pub(super) fn transfer(
     // 3. The old value.
     if decision == Decision::Admit
         && state.pointers.iter().any(|(place, pointer)| {
-            rooted_at(place, &store.root) && (!pointer.targets.is_empty() || pointer.unknown)
+            rooted_at(place, &store.root)
+                && (!pointer.targets.is_empty()
+                    || (pointer.unknown
+                        && !super::transfer::null_join_route::refuses_premise(&state, place)))
         })
     {
         decision = Decision::OwnedField;
@@ -183,6 +186,21 @@ pub(super) fn transfer(
     state
         .pointers
         .retain(|place, _| !rooted_at(place, &store.root));
+    // Card RECORD-VALUE-NULL-MEMBER-DEREF: an admitted null store to a
+    // pointer-rooted member (`p->q = 0`) records `p->q` as definitely null so
+    // a subsequent dereference of `p->q->n` (or a join with an unbound path)
+    // refuses with `unknown_alias:p->q`.
+    if store.value == "null" && store.owner.is_some() {
+        state.pointers.insert(
+            store.place.clone(),
+            super::AbstractPointer {
+                targets: BTreeSet::new(),
+                unknown: false,
+                may_be_null: true,
+                derivation: super::Derivation::Identity,
+            },
+        );
+    }
     state
 }
 

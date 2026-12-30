@@ -817,32 +817,69 @@ pub(crate) fn is_opaque_field_read(
 }
 
 /// Card **FQ-05** (`RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT`, gateway rule
-/// 74va): what a C02-P admitted borrowed call actual dereferences.
+/// 74va) & **RECORD-VALUE-NULL-MEMBER-DEREF**: what a C02-P admitted borrowed
+/// call actual dereferences.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BorrowedActualBase<'a> {
-    /// Record-value member access (`s.field` or `s.ptr->field`): the root `s`
-    /// is a record value, not a pointer dereferenced here.
+    /// Direct record-value member access (`s.field`, no further `->`): the
+    /// root `s` is a record value and no pointer is dereferenced here.
     Value,
-    /// Pointer-rooted member access (`p->field` or `p->q->field`): `p` is
-    /// dereferenced and carries family S's base obligation in `ContractCall`.
+    /// Pointer-rooted member access (`p->field` or `p->q->field`): `p` (and
+    /// every intermediate link `p->q`) is dereferenced and carries family S's
+    /// base obligation in `ContractCall`.
     Root(&'a str),
-    /// Any other spelling: fail-closed, not exempted.
+    /// Any other spelling (including `s.ptr->field`, which dereferences a
+    /// record value's pointer member): fail-closed, not exempted.
     Declined,
 }
 
-/// Rule 74va's reading of one C02-P admitted borrowed call actual.
+/// Rule 74va + `RECORD-VALUE-NULL-MEMBER-DEREF` reading of one C02-P admitted
+/// borrowed call actual.
 ///
-/// `ROOT - > FIELD ...` with two identifiers dereferences `ROOT`;
-/// `RECORD . FIELD ...` with two identifiers reads a record value's member and
-/// dereferences no root pointer; every other spelling declines (fail-closed).
+/// `ROOT - > FIELD ...` with two identifiers dereferences `ROOT` (and any
+/// intermediate links, collected by [`borrowed_actual_deref_prefixes`]);
+/// exact `RECORD . FIELD` with two identifiers and no trailing `->` reads a
+/// record value's direct member and dereferences no pointer; every other
+/// spelling (including `RECORD . PTR - > FIELD`) declines fail-closed.
 pub(crate) fn borrowed_actual_base<'a>(slice: &'a [&'a str]) -> BorrowedActualBase<'a> {
     match slice {
         [root, "-", ">", field, ..] if is_name(root) && is_name(field) => {
             BorrowedActualBase::Root(root)
         }
-        [root, ".", field, ..] if is_name(root) && is_name(field) => BorrowedActualBase::Value,
+        [root, ".", field] if is_name(root) && is_name(field) => BorrowedActualBase::Value,
         _ => BorrowedActualBase::Declined,
     }
+}
+
+/// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: every dereferenced prefix of a
+/// C02-P `ROOT - > F1 - > ... - > Fn` borrowed call actual, in order:
+/// `["p"]` for `p->n`, `["p", "p->q"]` for `p->q->n`, etc.
+///
+/// Empty for `Value` (`s.n`) and `Declined` (`s.ptr->n`).
+pub(crate) fn borrowed_actual_deref_prefixes(slice: &[&str]) -> Vec<String> {
+    let BorrowedActualBase::Root(root) = borrowed_actual_base(slice) else {
+        return Vec::new();
+    };
+    let mut prefixes = vec![root.to_owned()];
+    let mut prefix = root.to_owned();
+    let mut cursor = 3usize;
+    while let Some(&field) = slice.get(cursor) {
+        if !is_name(field) {
+            break;
+        }
+        if slice.get(cursor + 1) == Some(&"-")
+            && slice.get(cursor + 2) == Some(&">")
+            && slice.get(cursor + 3).is_some_and(|next| is_name(next))
+        {
+            prefix.push_str("->");
+            prefix.push_str(field);
+            prefixes.push(prefix.clone());
+            cursor += 3;
+        } else {
+            break;
+        }
+    }
+    prefixes
 }
 
 #[cfg(test)]
@@ -1393,6 +1430,46 @@ mod tests {
                 BorrowedActualBase::Declined => "declined".to_owned(),
             };
             assert_eq!(actual, expected, "{spelling}");
+        }
+    }
+
+    /// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: `borrowed_actual_deref_prefixes`
+    /// agrees with every row of `QCore.RecordValueNullMemberDeref.prefixVectors`.
+    #[test]
+    fn record_value_null_member_deref_prefix_vectors_hold() {
+        const LEAN: &str = include_str!("../../../proof/QCore/RecordValueNullMemberDeref.lean");
+        let body = LEAN
+            .split("def prefixVectors : ")
+            .nth(1)
+            .expect("prefixVectors");
+        let body = &body[..body.find("\n]").expect("end")];
+        let rows: Vec<(String, Vec<String>)> = body
+            .split("\n  (\"")
+            .skip(1)
+            .map(|row| {
+                let mut fields = row.split('"');
+                let spelling = fields.next().expect("spelling").to_owned();
+                let rest = fields.collect::<Vec<_>>().join("\"");
+                let tail = rest
+                    .rsplit_once('[')
+                    .expect("expected prefix list")
+                    .1
+                    .split(']')
+                    .next()
+                    .expect("closing bracket");
+                let expected = tail
+                    .split('"')
+                    .skip(1)
+                    .step_by(2)
+                    .map(str::to_owned)
+                    .collect();
+                (spelling, expected)
+            })
+            .collect();
+        assert!(rows.len() >= 6, "{rows:?}");
+        for (spelling, expected) in rows {
+            let tokens: Vec<&str> = spelling.split_whitespace().collect();
+            assert_eq!(borrowed_actual_deref_prefixes(&tokens), expected, "{spelling}");
         }
     }
 }
