@@ -362,22 +362,28 @@ fn positions(program: &ComposedProgram) -> (BTreeMap<ValueId, usize>, Vec<usize>
     let mut io_positions = vec![0; program.io.events.len()];
     for (position, step) in program.order.iter().enumerate() {
         match step {
-            ComposedStep::Extern(index) => {
-                if let Some(ExternEvent::Call(call)) = program.externs.events.get(*index) {
+            ComposedStep::Extern(index) => match program.externs.events.get(*index) {
+                Some(ExternEvent::Call(call)) => {
                     if let Some(binding) = call.binding {
                         bound_at.insert(binding.value, position);
                     }
-                } else if let Some(ExternEvent::Bind(literal)) = program.externs.events.get(*index)
-                {
+                }
+                Some(ExternEvent::Bind(literal)) => {
                     bound_at.insert(literal.value, position);
-                } else if let Some(ExternEvent::Compute(statement)) =
-                    program.externs.events.get(*index)
-                {
+                }
+                Some(ExternEvent::BindFloat(binding)) => {
+                    // Card `EXTERN-FLOAT-BINDING-DIRECT-RENDER`: a float
+                    // literal binding binds at its own step, like an integer
+                    // literal binding.
+                    bound_at.insert(binding.value, position);
+                }
+                Some(ExternEvent::Compute(statement)) => {
                     // Card `W48-QR-SCALAR-TYPES-R3`: a value statement binds
                     // at its own step.
                     bound_at.insert(statement.value, position);
                 }
-            }
+                Some(ExternEvent::Return) | None => {}
+            },
             ComposedStep::Io(index) => {
                 if let Some(slot) = io_positions.get_mut(*index) {
                     *slot = position;

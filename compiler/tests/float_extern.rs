@@ -511,3 +511,153 @@ fn dynamic_float_values_take_the_reference_under_three_builds() {
         }
     }
 }
+
+/// Card `EXTERN-FLOAT-BINDING-DIRECT-RENDER`: a float literal binding
+/// (`let x = 1.5;`) renders directly on `ComposedStdIoExternV1` at `f64`, while
+/// rendering before the binding (or rendering an unbound name) remains
+/// fail-closed.
+#[test]
+fn direct_render_of_float_literal_binding_is_admitted_on_composed_extern_route() {
+    use qcore_compiler::composed_std_io::{self, ComposedError, ComposedStep};
+    use qcore_compiler::extern_call::ExternEvent;
+
+    // Positive control: direct rendering of `let x = 1.5;` (and `-0.0`) on
+    // `ComposedStdIoExternV1` renders at `f64`, matching `let z = a + x;`.
+    let direct = format!(
+        "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_f64() succeeds 0.0;\n    let x = 1.5;\n    let y = -0.0;\n    print dec x;\n    print hex x;\n    log info dec x;\n    print dec y;\n    return;\n}}\n"
+    );
+    let m = admitted(&direct, SourceExecutionProfile::ComposedStdIoExternV1);
+    assert_eq!(
+        lines(&m),
+        [
+            "out: 1.5".to_owned(),
+            "out: 0x1.8p+0".to_owned(),
+            "err: [INFO] 1.5".to_owned(),
+            "out: -0".to_owned(),
+        ]
+    );
+    assert_eq!(m.float_assumption(), Some(sf::ASSUMPTION));
+
+    // Matches `let z = a + x; print dec z;` for the same value.
+    let via_compute = format!(
+        "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_f64() succeeds 0.0;\n    let x = 1.5;\n    let z = a + x;\n    print dec z;\n    return;\n}}\n"
+    );
+    let computed = admitted(&via_compute, SourceExecutionProfile::ComposedStdIoExternV1);
+    assert_eq!(lines(&computed), ["out: 1.5".to_owned()]);
+
+    // Positive control when `BindFloat` is the only float in the module (an
+    // `i32` extern call keeps the module on `ComposedStdIoExternV1`).
+    let int_callee = format!(
+        "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let n = q_seq_i32() succeeds 0;\n    let x = 1.5;\n    print dec x;\n    return;\n}}\n"
+    );
+    let m_int = admitted(&int_callee, SourceExecutionProfile::ComposedStdIoExternV1);
+    assert_eq!(lines(&m_int), ["out: 1.5".to_owned()]);
+    assert_eq!(m_int.float_assumption(), Some(sf::ASSUMPTION));
+
+    // Negative control (core join Q043): genuinely placing the rendering before
+    // `ExternEvent::BindFloat` in the composed order MUST stay refused at Q043.
+    let checked = m_int.checked.as_composed().unwrap();
+    let mut reordered = checked.lowered.program.clone();
+    let is_bind_float = |step: &ComposedStep| match step {
+        ComposedStep::Extern(idx) => matches!(
+            reordered.externs.events.get(*idx),
+            Some(ExternEvent::BindFloat(_))
+        ),
+        ComposedStep::Io(_) | ComposedStep::Return => false,
+    };
+    let bind_pos = reordered
+        .order
+        .iter()
+        .position(is_bind_float)
+        .expect("expected a BindFloat step in the composed order");
+    let io_pos = reordered
+        .order
+        .iter()
+        .position(|step| matches!(step, ComposedStep::Io(0)))
+        .expect("expected the first IO step in the composed order");
+    assert!(bind_pos < io_pos);
+    reordered.order.swap(bind_pos, io_pos);
+    let errors = composed_std_io::check_composed_program(&reordered)
+        .expect_err("rendering before BindFloat must refuse at Q043");
+    assert!(
+        errors.iter().any(|err| {
+            matches!(err, ComposedError::OperandBoundLater { name, .. } if name == "x")
+                && err.code() == "Q043"
+                && err
+                    .to_string()
+                    .contains("`x` is rendered before the statement that binds it")
+        }),
+        "expected Q043 OperandBoundLater for `x`, got {errors:?}"
+    );
+
+    // Negative control (source-level): rendering `x` before `let x = 1.5;` is
+    // refused by name resolution before lowering.
+    let render_before_bind = format!(
+        "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_f64() succeeds 0.0;\n    print dec x;\n    let x = 1.5;\n    return;\n}}\n"
+    );
+    refused_at(&render_before_bind, "Q013", "x");
+
+    // Negative control (source-level): rendering an unbound name is refused.
+    let unbound = format!(
+        "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_f64() succeeds 0.0;\n    print dec missing;\n    return;\n}}\n"
+    );
+    refused_at(&unbound, "Q013", "missing");
+}
+
+/// Card `EXTERN-FLOAT-BINDING-DIRECT-RENDER`: the directly rendered float
+/// literal bindings compile and reproduce the reference observation natively
+/// under all three builds (both alongside a float callee and as the sole float
+/// in an `i32`-callee composed module).
+#[cfg(unix)]
+#[test]
+fn direct_render_of_float_literal_binding_runs_natively_under_three_builds() {
+    for (tag, source) in [
+        (
+            "f64-callee",
+            format!(
+                "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let a = q_seq_f64() succeeds 0.0;\n    let x = 1.5;\n    let y = -0.0;\n    print dec x;\n    print hex x;\n    log info dec x;\n    print dec y;\n    return;\n}}\n"
+            ),
+        ),
+        (
+            "i32-callee",
+            format!(
+                "{COMPOSED}{DECLARATIONS}fn main() -> unit effects {{ io }} {{\n    let n = q_seq_i32() succeeds 0;\n    let x = 1.5;\n    print dec x;\n    return;\n}}\n"
+            ),
+        ),
+    ] {
+        let m = admitted(&source, SourceExecutionProfile::ComposedStdIoExternV1);
+        let reference = lines(&m);
+        let project = |stream: &str| {
+            reference
+                .iter()
+                .filter_map(|line| line.strip_prefix(&format!("{stream}: ")))
+                .map(|line| format!("{line}\n"))
+                .collect::<String>()
+        };
+        let c = m.c_source.clone().unwrap();
+        for (label, flags) in native::BUILDS {
+            let built = native::build(&c, &callees_c(), flags)
+                .unwrap_or_else(|e| panic!("{tag} {label}: {e}"));
+            let out = std::process::Command::new(&built.binary)
+                .env("QSEQ", "0")
+                .output()
+                .unwrap();
+            assert_eq!(
+                out.status.code(),
+                Some(0),
+                "{tag} {label}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&out.stdout),
+                project("out"),
+                "{tag} {label}"
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&out.stderr),
+                project("err"),
+                "{tag} {label}"
+            );
+        }
+    }
+}
