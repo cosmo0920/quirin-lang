@@ -21,6 +21,16 @@
           "lean_kind": "bool",
           "lean_type": "Bool",
           "name": "admit_derived"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_pointer_casts"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "object_pointer_decl"
         }
       ],
       "lean_fn": "acceptsClass",
@@ -30,271 +40,1321 @@
       "vectors": [
         {
           "expected": true,
-          "id": "wholeCall_none_plain_cfg",
+          "id": "wholeCall_none_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
             "result": "none"
           }
         },
         {
           "expected": true,
-          "id": "wholeCall_none_derived_cfg",
+          "id": "wholeCall_none_plain_cfg_non_ptr_cast_obj_ptr_decl",
           "input": {
-            "admit_derived": true,
+            "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": true,
             "result": "none"
           }
         },
         {
           "expected": true,
-          "id": "wholeCall_owned_plain_cfg",
+          "id": "wholeCall_none_plain_cfg_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
+            "all_pointer_casts": true,
             "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_none_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_none_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_none_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_none_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_none_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
             "result": "owned"
           }
         },
         {
           "expected": true,
-          "id": "wholeCall_owned_derived_cfg",
+          "id": "wholeCall_owned_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_owned_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
             "result": "owned"
           }
         },
         {
           "expected": false,
-          "id": "wholeCall_reallocated_plain_cfg",
+          "id": "wholeCall_reallocated_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
             "result": "reallocated"
           }
         },
         {
           "expected": false,
-          "id": "wholeCall_reallocated_derived_cfg",
+          "id": "wholeCall_reallocated_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_reallocated_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_reallocated_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_reallocated_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
             "result": "reallocated"
           }
         },
         {
           "expected": false,
-          "id": "wholeCall_derived_plain_cfg",
+          "id": "wholeCall_reallocated_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_reallocated_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_reallocated_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_derived_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_derived_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_derived_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_derived_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
             "result": "derived"
           }
         },
         {
           "expected": true,
-          "id": "wholeCall_derived_derived_cfg",
+          "id": "wholeCall_derived_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_derived_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_derived_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": true,
+          "id": "wholeCall_derived_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
             "result": "derived"
           }
         },
         {
           "expected": false,
-          "id": "wholeCall_removed_plain_cfg",
+          "id": "wholeCall_removed_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "wholeCall",
+            "object_pointer_decl": false,
             "result": "removed"
           }
         },
         {
           "expected": false,
-          "id": "wholeCall_removed_derived_cfg",
+          "id": "wholeCall_removed_plain_cfg_non_ptr_cast_obj_ptr_decl",
           "input": {
-            "admit_derived": true,
+            "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "wholeCall",
-            "result": "removed"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarCall_none_plain_cfg",
-          "input": {
-            "admit_derived": false,
-            "form": "scalarCall",
-            "result": "none"
-          }
-        },
-        {
-          "expected": true,
-          "id": "scalarCall_none_derived_cfg",
-          "input": {
-            "admit_derived": true,
-            "form": "scalarCall",
-            "result": "none"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_owned_plain_cfg",
-          "input": {
-            "admit_derived": false,
-            "form": "scalarCall",
-            "result": "owned"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_owned_derived_cfg",
-          "input": {
-            "admit_derived": true,
-            "form": "scalarCall",
-            "result": "owned"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_reallocated_plain_cfg",
-          "input": {
-            "admit_derived": false,
-            "form": "scalarCall",
-            "result": "reallocated"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_reallocated_derived_cfg",
-          "input": {
-            "admit_derived": true,
-            "form": "scalarCall",
-            "result": "reallocated"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_derived_plain_cfg",
-          "input": {
-            "admit_derived": false,
-            "form": "scalarCall",
-            "result": "derived"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_derived_derived_cfg",
-          "input": {
-            "admit_derived": true,
-            "form": "scalarCall",
-            "result": "derived"
-          }
-        },
-        {
-          "expected": false,
-          "id": "scalarCall_removed_plain_cfg",
-          "input": {
-            "admit_derived": false,
-            "form": "scalarCall",
+            "object_pointer_decl": true,
             "result": "removed"
           }
         },
         {
           "expected": false,
-          "id": "scalarCall_removed_derived_cfg",
+          "id": "wholeCall_removed_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_removed_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_removed_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_removed_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_removed_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "wholeCall_removed_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "wholeCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "scalarCall",
-            "result": "removed"
-          }
-        },
-        {
-          "expected": true,
-          "id": "castCall_none_plain_cfg",
-          "input": {
-            "admit_derived": false,
-            "form": "castCall",
+            "object_pointer_decl": false,
             "result": "none"
           }
         },
         {
           "expected": true,
-          "id": "castCall_none_derived_cfg",
+          "id": "scalarCall_none_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
-            "form": "castCall",
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalarCall_none_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
             "result": "none"
           }
         },
         {
           "expected": false,
-          "id": "castCall_owned_plain_cfg",
+          "id": "scalarCall_owned_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
-            "form": "castCall",
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
             "result": "owned"
           }
         },
         {
           "expected": false,
-          "id": "castCall_owned_derived_cfg",
+          "id": "scalarCall_owned_plain_cfg_non_ptr_cast_obj_ptr_decl",
           "input": {
-            "admit_derived": true,
-            "form": "castCall",
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
             "result": "owned"
           }
         },
         {
           "expected": false,
-          "id": "castCall_reallocated_plain_cfg",
+          "id": "scalarCall_owned_plain_cfg_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
-            "form": "castCall",
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_owned_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_owned_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_owned_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_owned_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_owned_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_reallocated_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
             "result": "reallocated"
           }
         },
         {
           "expected": false,
-          "id": "castCall_reallocated_derived_cfg",
+          "id": "scalarCall_reallocated_plain_cfg_non_ptr_cast_obj_ptr_decl",
           "input": {
-            "admit_derived": true,
-            "form": "castCall",
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
             "result": "reallocated"
           }
         },
         {
           "expected": false,
-          "id": "castCall_derived_plain_cfg",
+          "id": "scalarCall_reallocated_plain_cfg_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": false,
-            "form": "castCall",
-            "result": "derived"
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
           }
         },
         {
           "expected": false,
-          "id": "castCall_derived_derived_cfg",
+          "id": "scalarCall_reallocated_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_reallocated_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
-            "form": "castCall",
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_reallocated_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_reallocated_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_reallocated_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
             "result": "derived"
           }
         },
         {
           "expected": false,
-          "id": "castCall_removed_plain_cfg",
+          "id": "scalarCall_derived_plain_cfg_non_ptr_cast_obj_ptr_decl",
           "input": {
             "admit_derived": false,
-            "form": "castCall",
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_derived_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
             "result": "removed"
           }
         },
         {
           "expected": false,
-          "id": "castCall_removed_derived_cfg",
+          "id": "scalarCall_removed_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
           "input": {
             "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalarCall_removed_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "scalarCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
             "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "none"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_none_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "none"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_owned_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_owned_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_owned_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_owned_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_owned_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_owned_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_owned_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": true,
+          "id": "castCall_owned_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "owned"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_reallocated_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "reallocated"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_derived_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "derived"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_plain_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_plain_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_plain_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_plain_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": false,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_derived_cfg_non_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_derived_cfg_non_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": false,
+            "form": "castCall",
+            "object_pointer_decl": true,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_derived_cfg_ptr_cast_non_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": false,
+            "result": "removed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "castCall_removed_derived_cfg_ptr_cast_obj_ptr_decl",
+          "input": {
+            "admit_derived": true,
+            "all_pointer_casts": true,
+            "form": "castCall",
+            "object_pointer_decl": true,
             "result": "removed"
           }
         }

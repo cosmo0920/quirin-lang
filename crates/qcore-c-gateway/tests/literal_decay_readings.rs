@@ -89,6 +89,22 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_owned(nullable);
 };
+
+extern fn sl_open(p: ptr<const, u8>, n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn sl_copy_take(p: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(p, nonnull);
+    ensures normal resource_return_owned(nullable);
+};
 "#;
 
 const DECLARATIONS: &str = "\
@@ -97,7 +113,8 @@ void *malloc(size_t size); void free(void *ptr); \
 extern void __assert_fail (const char *__assertion, const char *__file, \
 unsigned int __line, const char *__function) __attribute__ ((__noreturn__)); \
 int sl_read(const void *p, int n); \
-void sl_take(void *p); int sl_keep(void *p); void *sl_copy(const void *p, int n);\n\
+void sl_take(void *p); int sl_keep(void *p); void *sl_copy(const void *p, int n); \
+int sl_open(const void *p, int n); void *sl_copy_take(void *p);\n\
 #define NULL ((void *)0)\n";
 
 const INDIRECT: &str = "indirect memory access is outside the resource projection";
@@ -377,9 +394,15 @@ fn fq82_the_cast_form_keeps_every_other_refusal() {
          unsigned f(const struct st *s) {\n return (unsigned)h(s->um, 1);\n}",
     );
     assert_ne!(local, Outcome::Safe, "{local:?}");
-    // An owned result under a cast is not the cast form's.
-    let owned = fq82("char *f(const struct st *s) {\n return (char *)sl_copy(s->um, 1);\n}");
-    assert_ne!(owned, Outcome::Safe, "{owned:?}");
+    // An owned result under a non-pointer (integer) cast keeps the refusal
+    // (card RETURN-CAST-CALL-OWNED-RESULT-ACTUALS admits owned results only
+    // under pointer casts of a declared object-pointer callee).
+    // Uses `unsigned long long` so the fixture is LLP64-safe on Windows.
+    let owned_int_cast = fq82(
+        "unsigned long long f(const struct st *s) {\n \
+         return (unsigned long long)sl_copy(s->um, 1);\n}",
+    );
+    assert_ne!(owned_int_cast, Outcome::Safe, "{owned_int_cast:?}");
     // A pointer element is not rule 35's.
     let pointers = analyze(
         "struct q { char *names[4]; };\n\
@@ -404,6 +427,91 @@ fn fq82_a_leak_beside_a_cast_return_is_reported() {
     let outcome = fq82(
         "unsigned f(const struct st *s) {\n void *p = malloc(4);\n \
          if (!p) return 0;\n return (unsigned)sl_read(s->um, 1);\n}",
+    );
+    assert_eq!(outcome, Outcome::Unsafe);
+}
+
+/// Card RETURN-CAST-CALL-OWNED-RESULT-ACTUALS: rule 12i's cast form reads
+/// W44's actuals for an `Owned` result when every cast targets a pointer type
+/// and the unit's declaration of the callee returns an object pointer, with
+/// the exit escaping the produced site.
+#[test]
+fn return_cast_call_owned_result_under_pointer_cast_is_read() {
+    if !clang_available() {
+        return;
+    }
+    for (label, body) in [
+        (
+            "a decayed scalar array member under a single pointer cast",
+            "char *f(const struct st *s) {\n return (char *)sl_copy(s->um, 1);\n}",
+        ),
+        (
+            "chained pointer casts of an owned result",
+            "unsigned char *f(const struct st *s) {\n \
+             return (unsigned char *)(char *)sl_copy(s->um, 1);\n}",
+        ),
+        (
+            "a two-level typedef decayed array member under a pointer cast",
+            "char *f(const struct st *s) {\n \
+             return (char *)sl_copy(s->mem32, (int)s->memsize);\n}",
+        ),
+    ] {
+        assert_eq!(fq82(body), Outcome::Safe, "{label}");
+    }
+}
+
+/// Card RETURN-CAST-CALL-OWNED-RESULT-ACTUALS: fail-closed controls for an
+/// `Owned` result under a cast. Integer casts (even nested inside a pointer
+/// cast), a callee whose unit declaration does not return an object pointer,
+/// a custody-taking actual, and a freed root all keep the refusal.
+#[test]
+fn return_cast_call_owned_result_refusal_controls() {
+    if !clang_available() {
+        return;
+    }
+    // Integer cast of an owned result (LLP64-safe `unsigned long long`).
+    let int_cast = fq82(
+        "unsigned long long f(const struct st *s) {\n \
+         return (unsigned long long)sl_copy(s->um, 1);\n}",
+    );
+    assert_ne!(int_cast, Outcome::Safe, "{int_cast:?}");
+    // Pointer cast wrapping an integer cast: not every cast targets a pointer.
+    let mixed_cast = fq82(
+        "char *f(const struct st *s) {\n \
+         return (char *)(unsigned long long)sl_copy(s->um, 1);\n}",
+    );
+    assert_ne!(mixed_cast, Outcome::Safe, "{mixed_cast:?}");
+    // Unit declaration returns an integer (descriptor) rather than an object pointer.
+    let non_obj_ptr_decl = fq82(
+        "char *f(const struct st *s) {\n \
+         return (char *)sl_open(s->um, 1);\n}",
+    );
+    assert_ne!(non_obj_ptr_decl, Outcome::Safe, "{non_obj_ptr_decl:?}");
+    // Custody-taking actual position keeps W44's refusal.
+    let custody_pos = fq82(
+        "char *f(struct st *s) {\n \
+         return (char *)sl_copy_take(s->name);\n}",
+    );
+    assert_ne!(custody_pos, Outcome::Safe, "{custody_pos:?}");
+    // Freed root of decayed member keeps the refusal.
+    let freed_root = fq82(
+        "char *f(void) {\n struct st *s = malloc(sizeof *s);\n if (!s) return NULL;\n \
+         free(s);\n return (char *)sl_copy(s->name, 1);\n}",
+    );
+    assert_ne!(freed_root, Outcome::Safe, "{freed_root:?}");
+}
+
+/// Card RETURN-CAST-CALL-OWNED-RESULT-ACTUALS: escaping the produced site of
+/// an owned cast-call return must not discharge a prior live allocation; the
+/// leak of `p` is still reported as `Unsafe`.
+#[test]
+fn return_cast_call_owned_result_leak_beside_is_reported() {
+    if !clang_available() {
+        return;
+    }
+    let outcome = fq82(
+        "char *f(const struct st *s) {\n void *p = malloc(4);\n \
+         if (!p) return NULL;\n return (char *)sl_copy(s->um, 1);\n}",
     );
     assert_eq!(outcome, Outcome::Unsafe);
 }

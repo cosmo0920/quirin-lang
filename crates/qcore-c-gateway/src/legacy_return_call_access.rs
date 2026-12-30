@@ -48,21 +48,25 @@
 //!    a `None` result. The return then escapes nothing.
 //!
 //! Card **FQ-82** (`W48-RETURN-CALL-DECAYED-MEMBER`, rule 12i amended) adds
-//! a third form:
+//! a third form, extended by card **RETURN-CAST-CALL-OWNED-RESULT-ACTUALS**:
 //!
 //! 3. **family K's cast of a whole call**: `return (T1) … (Tn) f(args);`
 //!    (`legacy_return_family::cast_call` with at least one cast: every `Ti` a
 //!    type name the reader resolves, possibly parenthesised, no actual hiding
-//!    a place), an
-//!    externally declared callee, the bare call `f(args)` refused by the
-//!    gate, which W44 lowers to a block whose call is a contracted call with
-//!    no destination and a `None` result: B01's form with the casts as its
-//!    scalar context. A `None` result carries no custody, so whatever the
-//!    casts convert it to, the exit escapes nothing. Family K re-attributed
-//!    that refusal and never asked W44, so a decayed scalar array member
-//!    (rule 35, arm 2) or any other actual W44 reads at a `Borrowed`
-//!    position was refused under a cast and read without one. An `Owned`,
-//!    reallocated, derived or removed result under a cast keeps the refusal.
+//!    a place), an externally declared callee, the synthetic `PLACE = f(args)`
+//!    refused by the gate, which W44 lowers to a block whose call is a
+//!    contracted call into exactly `PLACE` with:
+//!    - a `None` result (carries no custody whatever the casts convert it to,
+//!      so the exit escapes nothing), or
+//!    - an `Owned` result when family K's pointer-conversion premises hold —
+//!      every cast targets a pointer type and the unit's own declaration of
+//!      `f` returns an object pointer
+//!      (`declared_abi::declares_object_pointer_result`) — so the pointer
+//!      conversion designates the same object (C11 6.3.2.3p7) and the exit
+//!      escapes exactly the fresh site the call produced into `PLACE`.
+//!    An `Owned` result under an integer cast or without a declared
+//!    object-pointer result, and every reallocated, derived or removed result
+//!    under a cast, keep the refusal.
 //!
 //! The reads precede the call because C evaluates every actual before the
 //! call (C11 6.5.2.2p10), and the call precedes the return's exit because the
@@ -136,14 +140,31 @@ impl ResultClass {
 /// `tests/vectors/return_call_actuals.vectors.json`). A whole call (and rule
 /// 71a's uncast whole call) takes what `escapes_only_fresh_custody` takes,
 /// and a derived result only in the CFG a derived summary is validated on;
-/// B01's scalar form and the cast form take only a `None` result.
-pub(super) fn accepts(form: Form, result: ResultClass, admit_derived: bool) -> bool {
+/// B01's scalar form takes only a `None` result; the cast form takes a `None`
+/// result, or an `Owned` result when every cast targets a pointer type and
+/// the unit declares the callee to return an object pointer (family K's
+/// pointer-conversion premise).
+pub(super) fn accepts(
+    form: Form,
+    result: ResultClass,
+    admit_derived: bool,
+    all_pointer_casts: bool,
+    object_pointer_decl: bool,
+) -> bool {
     match form {
         Form::WholeCall | Form::Uncast => {
             matches!(result, ResultClass::None | ResultClass::Owned)
                 || (admit_derived && result == ResultClass::Derived)
         }
-        Form::ScalarCall | Form::CastCall => result == ResultClass::None,
+        Form::ScalarCall => result == ResultClass::None,
+        Form::CastCall => match result {
+            ResultClass::None => true,
+            ResultClass::Owned => all_pointer_casts && object_pointer_decl,
+            ResultClass::Reallocated
+            | ResultClass::Derived
+            | ResultClass::Removed
+            | ResultClass::ArenaOrOwned => false,
+        },
     }
 }
 
@@ -195,7 +216,13 @@ impl Parser<'_> {
                     contract,
                     ..
                 } if destination == return_call::RETURN_RESULT_PLACE
-                    && accepts(Form::WholeCall, ResultClass::of(contract.result), admit_derived))
+                    && accepts(
+                        Form::WholeCall,
+                        ResultClass::of(contract.result),
+                        admit_derived,
+                        false,
+                        false,
+                    ))
             };
             // Rule 71a: the uncast call is decided as W4's whole-call return
             // decides an uncast spelling (its own classification), else as
@@ -214,22 +241,51 @@ impl Parser<'_> {
             let (reads, call) = accepted?;
             return Some(self.lowered_return(expression, &texts, line, reads, call, true));
         }
-        // Card FQ-82: family K's cast of a whole call, read as B01's form
-        // with the casts as its scalar context.
-        if let Some((call_index, call_end)) = self.family_k_cast_call_span(&texts) {
-            if find_function_body(self.tokens, texts[call_index]).is_some() {
+        // Card FQ-82 / RETURN-CAST-CALL-OWNED-RESULT-ACTUALS: family K's cast
+        // of a whole call. A `None` result escapes nothing; an `Owned` result
+        // requires every cast to target a pointer type and the unit to declare
+        // the callee returning an object pointer, escaping exactly the fresh
+        // site produced into `RETURN_RESULT_PLACE`.
+        if let Some(shape) = self.family_k_cast_call(&texts) {
+            let (call_index, call_end) = shape.call;
+            let callee = texts[call_index];
+            if find_function_body(self.tokens, callee).is_some() {
                 return None;
             }
-            let accepted = self.lowered_call(&expression[call_index..call_end], |instruction| {
+            let all_pointer_casts = shape.pointer_targets.iter().all(|pointer| *pointer);
+            let object_pointer_decl = all_pointer_casts && {
+                let unit_texts = self
+                    .tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                super::declared_abi::declares_object_pointer_result(&unit_texts, callee)
+            };
+            let mut synthetic = Vec::with_capacity(call_end - call_index + 2);
+            synthetic.extend(return_call::assignment_prefix(line));
+            synthetic.extend_from_slice(&expression[call_index..call_end]);
+            let accepted = self.lowered_call(&synthetic, |instruction| {
                 matches!(instruction, LegacyInstruction::ContractCall {
-                    destination: None,
+                    destination: Some(destination),
                     contract,
                     ..
-                } if accepts(Form::CastCall, ResultClass::of(contract.result), false))
+                } if destination == return_call::RETURN_RESULT_PLACE
+                    && accepts(
+                        Form::CastCall,
+                        ResultClass::of(contract.result),
+                        false,
+                        all_pointer_casts,
+                        object_pointer_decl,
+                    ))
             });
             self.record_return_call_access(&texts, line, Form::CastCall, accepted.is_some());
             let (reads, call) = accepted?;
-            return Some(self.lowered_return(expression, &texts, line, reads, call, false));
+            let escapes = matches!(
+                &call,
+                LegacyInstruction::ContractCall { contract, .. }
+                    if matches!(contract.result, ResourceReturnMode::Owned { .. })
+            );
+            return Some(self.lowered_return(expression, &texts, line, reads, call, escapes));
         }
         let (call_index, call_end) = crate::legacy_condition_call::unconditional_call_span(&texts)?;
         let externally_declared = find_function_body(self.tokens, texts[call_index]).is_none();
@@ -252,7 +308,13 @@ impl Parser<'_> {
                 destination: None,
                 contract,
                 ..
-            } if accepts(Form::ScalarCall, ResultClass::of(contract.result), false))
+            } if accepts(
+                Form::ScalarCall,
+                ResultClass::of(contract.result),
+                false,
+                false,
+                false,
+            ))
         });
         self.record_return_call_access(&texts, line, Form::ScalarCall, accepted.is_some());
         let (reads, call) = accepted?;
@@ -361,9 +423,10 @@ mod tests {
         }
     }
 
-    /// Card FQ-82: the shared decision vectors bind [`accepts`] to
-    /// `QCore.ReturnCallActuals.acceptsClass`. Rule 71a's uncast whole call
-    /// is read as the whole call, so every whole-call row binds it too.
+    /// Card FQ-82 / RETURN-CAST-CALL-OWNED-RESULT-ACTUALS: the shared decision
+    /// vectors bind [`accepts`] to `QCore.ReturnCallActuals.acceptsClass`. Rule
+    /// 71a's uncast whole call is read as the whole call, so every whole-call
+    /// row binds it too.
     #[test]
     fn return_call_actuals_vectors_hold() {
         let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
@@ -375,20 +438,49 @@ mod tests {
             |row| {
                 let result = result(row.str("result"));
                 let admit_derived = row.bool("admit_derived");
+                let all_pointer_casts = row.bool("all_pointer_casts");
+                let object_pointer_decl = row.bool("object_pointer_decl");
                 match row.str("form") {
                     "wholeCall" => {
-                        let whole = accepts(Form::WholeCall, result, admit_derived);
-                        assert_eq!(whole, accepts(Form::Uncast, result, admit_derived));
+                        let whole = accepts(
+                            Form::WholeCall,
+                            result,
+                            admit_derived,
+                            all_pointer_casts,
+                            object_pointer_decl,
+                        );
+                        assert_eq!(
+                            whole,
+                            accepts(
+                                Form::Uncast,
+                                result,
+                                admit_derived,
+                                all_pointer_casts,
+                                object_pointer_decl,
+                            )
+                        );
                         whole
                     }
-                    "scalarCall" => accepts(Form::ScalarCall, result, admit_derived),
-                    "castCall" => accepts(Form::CastCall, result, admit_derived),
+                    "scalarCall" => accepts(
+                        Form::ScalarCall,
+                        result,
+                        admit_derived,
+                        all_pointer_casts,
+                        object_pointer_decl,
+                    ),
+                    "castCall" => accepts(
+                        Form::CastCall,
+                        result,
+                        admit_derived,
+                        all_pointer_casts,
+                        object_pointer_decl,
+                    ),
                     other => panic!("unknown Form `{other}`"),
                 }
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );
-        assert_eq!(rows.len(), 30);
+        assert_eq!(rows.len(), 120);
         harness.finish();
     }
 }
