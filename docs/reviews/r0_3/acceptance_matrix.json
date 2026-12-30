@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1161
+  "named_followups": 1157
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15787,23 +15787,9 @@
    "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
   },
   {
-   "id": "UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED",
-   "title": "A use of an object released after a refused statement named it is Unknown, not UseAfterRelease",
-   "why": "Measured by REFUSED-REMOVED-RESULT-STORE-ACCUSATION at 8d1b6b17a: report_indirect_scalar_violations skips every site with an unresolved effect, so an object a refused statement named, then released by q_free(p) and read by p->kind, is Unknown (row named_object_use_after_release_undecided), as is the detached item of a refused removal (row item_use_after_release_undecided, Unsafe at that base only through a false CustodyConflict). A double release of the same object is accused. DISCHARGE: accuse the use where a direct release of that settled identity, not an owner's cascade, ended the object after the unresolved mark, with a control that a child released only by its owner's cascade stays Unknown; or record why the use must stay undecided.",
-   "source": "docs/reports/refused-removed-result-store/README.md",
-   "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
-  },
-  {
    "id": "FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS",
    "title": "Member-path and counting readers find writes by token adjacency only",
    "why": "FQ75-OTHER-ADJACENCY-WRITE-READERS searched qcore-c-gateway/src for further readers that miss `( x ) = v` or `( b->f ) = v`. Left as found, each fail-open in principle, reachability not measured: legacy_retained_by.rs:365 (path_stable_with, rule 12t; it also misses `*=`, `/=`, `%=`, `<<=`, `>>=`), legacy_member_move_out.rs:168 (stated_admitted), legacy_counted_users.rs:780 (counter_write) and :1393 (steps), legacy_slot_move_borrow.rs:1157 (assignments), condvar_census.rs:1226 and :1804, condvar_census/stop_paths.rs:484, :655 and :723, loop_owner_holder_opaque.rs:113 (is_assignment), array_bounds.rs:1965, :1999 and :2083, parallel_race.rs:1362 (is_write_context). DISCHARGE: per reader, a fixture showing whether the miss reaches a verdict, then lexical_nested_assignment::written_in_parentheses (names) or member_written_around (members) as a further refusal, with a control and a measured re-pin.",
-   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
-   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
-  },
-  {
-   "id": "GROUP-WRITE-READER-OVER-REFUSALS",
-   "title": "The group write reader takes some reads for writes",
-   "why": "Precision only, each a refusal. lexical_nested_assignment::parenthesised_writes takes `if (p) ++q;`, `(p) >= 1` (COMPOUND_HEADS[3..] holds `>`) and `(p) - -1` for writes of p, in the never-bound closure and FQ-75's readers; legacy_callback_route::rebound takes `x == y` for a write of x (an unfused `= =`). DISCHARGE: narrow each reading with the matching Lean amendment (QCore.OtherAdjacencyWriteReaders.strictGroupWrites is the first form) and a measured re-pin; no Unknown moves to Safe without it.",
    "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
    "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
   },
@@ -15857,13 +15843,6 @@
    "recorded_by": "CONF-LIFETIME-SOURCE-LOWERING"
   },
   {
-   "id": "TASK-TRACE-MODULE-MODEL",
-   "title": "No Lean definition of the lowered TaskModule or its run",
-   "why": "Row R02, task route step 3. QCore.SourceTaskTrace goes from the source program to the trace directly, so the lowered control-flow graph is not an object of any theorem. DISCHARGE: a Lean TaskModule for straight lines and success/failure matches, its acceptance and its run, and a proof that lower p = some t exactly when the module of p is accepted and its all-success run is t; vectors compare the lowered module itself.",
-   "source": "docs/reports/conf-source-trace-refinement/README.md",
-   "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
-  },
-  {
    "id": "TASK-TRACE-SOURCE-GRAMMAR",
    "title": "The source-to-trace theorem starts at an AST, not at tokens",
    "why": "Row R02, task route step 5. The rendering from the Lean AST to source text is test code. The compiler also admits a consumed name bound again in a nested success arm, which lower refuses (compiler/tests/source_task_trace_vectors.rs shadowing_in_a_nested_arm_is_outside_the_fragment). DISCHARGE: a Lean parser from tokens to the fragment's Program with a proof that it inverts the printer, renaming shadowed binders, bound to lower_source_tasks by token vectors.",
@@ -15904,12 +15883,6 @@
    "why": "SOUNDNESS. `int w(int *p, int *q) { k_free(q); return *p; }` and `p[i]` are Safe: the may-alias obligation is kept per record class and two `int *` have none. Named in the limits of may_alias.rs. DISCHARGE: a class for scalar pointees, with the C11 6.5p7 character-type exception, measured on Fluent Bit first.",
    "source": "docs/reports/unread-member-spellings/README.md",
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
-  },
-  {
-   "id": "ARRAY-ACCESS-SHAPES-NOT-INVENTORIED",
-   "title": "Some array accesses are reported by neither bounds reader",
-   "why": "Coverage, rule 11rd. Measured by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287) on fixtures: neither `array-bounds` nor the source review's FixedArrayWrite reports `*(a + i) = 1`, `p[i] = 1` with `p = a`, or the inner index of `a[0][i] = 1`; the review also omits `a[i][0] = 1`, `a[i] += 1` and `a[i]++`. An omitted access is not in the denominator, so no verdict is claimed for it, but a clean function reads as if it had none. DISCHARGE: inventory each shape in both readers, at least as Unknown, with controls and the moved rows listed.",
-   "source": "docs/reports/array-bounds-index-invalidation/README.md"
   },
   {
    "id": "ARRAY-INDEX-CALLEE-WRITE-SET",
