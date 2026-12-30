@@ -131,12 +131,12 @@ caller's argument, so the premise can tell another member apart.
 - `released_in_callee_alias` and `void_release_alias`: one shape each was `Safe` while a
   string related to no record. It is `Unknown`: a formal against a member of another
   record.
-- Seven inline suites and nine locks gain `READ/RELEASED` diagnostics. Each verdict is the
+- Seven inline suites and seven locks gain `READ/RELEASED` diagnostics. Each verdict is the
   one it had. `retry_lifetime` loses two (`src/sds`, `dup/sds`): `sds` is the result of a
   call that main's contract says is new. The unit's own body contradicts that contract, so
   the call itself is refused and the row stays `Unknown`.
 - [Mutations](artifacts/mutations.txt), made by [mutate.py](artifacts/mutate.py).
-  One survives: `an-element-that-took-an-argument-is-new`. The check asks that a live array
+  61 of 62 are caught. One survives: `an-element-that-took-an-argument-is-new`. The check asks that a live array
   element was not made by a call that took an argument. Such a call is not lowered as an
   element store today, so no body reaches the check. It stays as a guard.
 
