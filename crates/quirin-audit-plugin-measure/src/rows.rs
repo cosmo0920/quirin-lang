@@ -43,6 +43,115 @@ use crate::util::read_json;
 /// The property every unit row decides (`projection::hypothesis_context`).
 pub const PROPERTY: &str = "resource-custody.v1";
 
+/// The null-dereference property (`QCORE_NULL_PROPERTY`, `<route>-null.jsonl`).
+pub const NULL_PROPERTY: &str = "c.null.deref.v1";
+
+/// A function row of a secondary published property (such as `c.null.deref.v1`).
+#[derive(Clone, Debug)]
+pub struct PropertyRow {
+    pub property: String,
+    pub library: String,
+    pub file: String,
+    pub function: String,
+    pub occurrence: usize,
+    pub status: String,
+    pub combined: Option<String>,
+    pub row: Value,
+}
+
+/// The printable key of a secondary-property function row, in the same
+/// 6-component shape as [`function_key`].
+#[must_use]
+pub fn property_function_key(
+    library: &str,
+    file: &str,
+    property: &str,
+    profile: &str,
+    function: &str,
+    occurrence: usize,
+) -> String {
+    format!("{library}::{file}::unit#0::{property}::{profile}::{function}#{occurrence}")
+}
+
+/// Read a `<route>-null.jsonl` document, grouping rows by their published
+/// property name (defaulting to [`NULL_PROPERTY`]).
+///
+/// # Errors
+///
+/// An unreadable file, malformed JSONL line, or a row missing `function`.
+pub fn read_null_jsonl(
+    path: &Path,
+) -> Result<BTreeMap<String, BTreeMap<String, PropertyRow>>, String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let mut by_property: BTreeMap<String, BTreeMap<String, PropertyRow>> = BTreeMap::new();
+    let mut seen: BTreeMap<(String, String, String, String), usize> = BTreeMap::new();
+    for (index, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let row: Value = serde_json::from_str(trimmed)
+            .map_err(|error| format!("{}:{}: {error}", path.display(), index + 1))?;
+        let library = row["library"].as_str().unwrap_or("").to_owned();
+        let file = row["file"].as_str().unwrap_or("").to_owned();
+        let function = row["function"]
+            .as_str()
+            .ok_or_else(|| {
+                format!(
+                    "{}:{}: a null row without `function`",
+                    path.display(),
+                    index + 1
+                )
+            })?
+            .to_owned();
+        let property = row["null"]["property"]
+            .as_str()
+            .or_else(|| row["property"].as_str())
+            .unwrap_or(NULL_PROPERTY)
+            .to_owned();
+        let profile = row["null"]["profile"]
+            .as_str()
+            .or_else(|| row["profile"].as_str())
+            .unwrap_or(library.as_str())
+            .to_owned();
+        let status = row["null"]["verdict"]
+            .as_str()
+            .or_else(|| row["null"]["status"].as_str())
+            .or_else(|| row["verdict"].as_str())
+            .or_else(|| row["status"].as_str())
+            .unwrap_or("Unknown")
+            .to_owned();
+        let combined = row["combined"].as_str().map(str::to_owned);
+        let occurrence = seen
+            .entry((
+                library.clone(),
+                file.clone(),
+                property.clone(),
+                function.clone(),
+            ))
+            .or_insert(0);
+        let key =
+            property_function_key(&library, &file, &property, &profile, &function, *occurrence);
+        let entry = PropertyRow {
+            property: property.clone(),
+            library,
+            file,
+            function,
+            occurrence: *occurrence,
+            status,
+            combined,
+            row,
+        };
+        *occurrence += 1;
+        by_property.entry(property).or_default().insert(key, entry);
+    }
+    if by_property.is_empty() {
+        by_property.insert(NULL_PROPERTY.to_owned(), BTreeMap::new());
+    }
+    Ok(by_property)
+}
+
 /// A unit row: its key, derived verdict and the row itself.
 #[derive(Clone, Debug)]
 pub struct UnitRow {

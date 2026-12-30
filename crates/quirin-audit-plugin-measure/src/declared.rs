@@ -66,7 +66,7 @@
 //! a `revision` before any predecessor or after a `record` block), or a
 //! document with no active block are all refused fail-closed.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
@@ -192,6 +192,8 @@ fn select_active_block(blocks: &[Block<'_>]) -> Result<usize, String> {
 fn parse_block(lines: &[(usize, &str)]) -> Result<Declaration, String> {
     let mut declaration = Declaration::new();
     let mut route: Option<String> = None;
+    let mut current_property: Option<String> = None;
+    let mut seen_properties: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for &(number, line) in lines {
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -204,16 +206,47 @@ fn parse_block(lines: &[(usize, &str)]) -> Result<Declaration, String> {
                     return Err(fail("route declared twice"));
                 }
                 declaration.insert((*name).to_owned(), DeclaredRoute::default());
+                seen_properties.insert((*name).to_owned(), BTreeSet::new());
                 route = Some((*name).to_owned());
+                current_property = None;
+            }
+            ["property", prop] => {
+                let name = route
+                    .as_ref()
+                    .ok_or_else(|| fail("no `route` line before"))?;
+                let seen = seen_properties.get_mut(name).expect("opened above");
+                if !seen.insert((*prop).to_owned()) {
+                    return Err(fail("property declared twice"));
+                }
+                if *prop == crate::rows::PROPERTY {
+                    let entry = declaration.get(name).expect("opened above");
+                    if !entry.moves.is_empty() || !entry.deltas.is_empty() || entry.none {
+                        return Err(fail("property declared twice"));
+                    }
+                    current_property = None;
+                } else {
+                    let entry = declaration.get_mut(name).expect("opened above");
+                    entry
+                        .properties
+                        .insert((*prop).to_owned(), DeclaredProperty::default());
+                    current_property = Some((*prop).to_owned());
+                }
             }
             [directive, ..] => {
                 let name = route
                     .as_ref()
                     .ok_or_else(|| fail("no `route` line before"))?;
                 let entry = declaration.get_mut(name).expect("opened above");
+                let (moves, deltas, none) = match &current_property {
+                    None => (&mut entry.moves, &mut entry.deltas, &mut entry.none),
+                    Some(prop) => {
+                        let sub = entry.properties.get_mut(prop).expect("opened above");
+                        (&mut sub.moves, &mut sub.deltas, &mut sub.none)
+                    }
+                };
                 match (*directive, &words[1..]) {
                     ("move", [selector, before, "->", after]) => {
-                        entry.moves.push(DeclaredMove {
+                        moves.push(DeclaredMove {
                             line: number,
                             selector: (*selector).to_owned(),
                             before: (*before).to_owned(),
@@ -226,14 +259,14 @@ fn parse_block(lines: &[(usize, &str)]) -> Result<Declaration, String> {
                             .unwrap_or(amount)
                             .parse()
                             .map_err(|_| fail("a delta needs a signed integer"))?;
-                        if entry.deltas.insert((*status).to_owned(), value).is_some() {
+                        if deltas.insert((*status).to_owned(), value).is_some() {
                             return Err(fail("delta declared twice"));
                         }
                     }
-                    ("none", []) => entry.none = true,
+                    ("none", []) => *none = true,
                     _ => return Err(fail("unknown or malformed directive")),
                 }
-                if entry.none && !entry.moves.is_empty() {
+                if *none && !moves.is_empty() {
                     return Err(fail("`none` beside a `move`"));
                 }
             }
@@ -252,12 +285,45 @@ pub struct DeclaredMove {
     pub after: String,
 }
 
+/// A secondary property's declarations within a route.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeclaredProperty {
+    pub moves: Vec<DeclaredMove>,
+    pub deltas: BTreeMap<String, i64>,
+    pub none: bool,
+}
+
 /// A route's declarations.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DeclaredRoute {
     pub moves: Vec<DeclaredMove>,
     pub deltas: BTreeMap<String, i64>,
     pub none: bool,
+    /// Declarations scoped to secondary published properties (e.g.
+    /// `c.null.deref.v1`).
+    pub properties: BTreeMap<String, DeclaredProperty>,
+}
+
+impl DeclaredRoute {
+    /// Declared moves for `property` (`resource-custody.v1` uses the route's
+    /// default moves; secondary properties use their explicit `property`
+    /// section, never falling back to custody).
+    #[must_use]
+    pub fn moves_for_property(&self, property: &str) -> &[DeclaredMove] {
+        if property == crate::rows::PROPERTY {
+            &self.moves
+        } else {
+            self.properties
+                .get(property)
+                .map_or(&[], |prop| prop.moves.as_slice())
+        }
+    }
+
+    /// The explicit declaration section for a secondary property, if any.
+    #[must_use]
+    pub fn property(&self, property: &str) -> Option<&DeclaredProperty> {
+        self.properties.get(property)
+    }
 }
 
 /// The parsed block.
@@ -338,21 +404,18 @@ pub struct MeasuredMove {
     pub after: String,
 }
 
-/// Check one route's measured moves and total deltas against its
-/// declarations (`None`: the route is not declared, so it predicts no move).
-#[must_use]
-pub fn check_route(
-    declared: Option<&DeclaredRoute>,
+fn check_moves(
+    is_declared: bool,
+    declared_moves: &[DeclaredMove],
+    declared_deltas: &BTreeMap<String, i64>,
     measured: &[MeasuredMove],
     deltas: &BTreeMap<String, i64>,
 ) -> Value {
-    let empty = DeclaredRoute::default();
-    let declared_route = declared.unwrap_or(&empty);
-    let mut used = vec![false; declared_route.moves.len()];
+    let mut used = vec![false; declared_moves.len()];
     let mut unpredicted = Vec::new();
     for movement in measured {
         let mut covered = false;
-        for (index, declaration) in declared_route.moves.iter().enumerate() {
+        for (index, declaration) in declared_moves.iter().enumerate() {
             if selects(
                 &declaration.selector,
                 &movement.library,
@@ -370,8 +433,7 @@ pub fn check_route(
                                     "after": movement.after}));
         }
     }
-    let missing: Vec<Value> = declared_route
-        .moves
+    let missing: Vec<Value> = declared_moves
         .iter()
         .zip(&used)
         .filter(|(_, used)| !**used)
@@ -380,8 +442,7 @@ pub fn check_route(
                    "before": declaration.before, "after": declaration.after})
         })
         .collect();
-    let delta_mismatches: Vec<Value> = declared_route
-        .deltas
+    let delta_mismatches: Vec<Value> = declared_deltas
         .iter()
         .filter(|(status, value)| deltas.get(*status).copied().unwrap_or(0) != **value)
         .map(|(status, value)| {
@@ -391,12 +452,50 @@ pub fn check_route(
         .collect();
     let matched = unpredicted.is_empty() && missing.is_empty() && delta_mismatches.is_empty();
     json!({
-        "declared": declared.is_some(),
+        "declared": is_declared,
         "result": if matched { "match" } else { "mismatch" },
         "unpredicted": unpredicted,
         "missing": missing,
         "delta_mismatches": delta_mismatches,
     })
+}
+
+/// Check one route's measured moves and total deltas against its
+/// declarations (`None`: the route is not declared, so it predicts no move).
+#[must_use]
+pub fn check_route(
+    declared: Option<&DeclaredRoute>,
+    measured: &[MeasuredMove],
+    deltas: &BTreeMap<String, i64>,
+) -> Value {
+    let empty = DeclaredRoute::default();
+    let declared_route = declared.unwrap_or(&empty);
+    check_moves(
+        declared.is_some(),
+        &declared_route.moves,
+        &declared_route.deltas,
+        measured,
+        deltas,
+    )
+}
+
+/// Check one secondary property's measured moves and total deltas against its
+/// declarations (`None`: the property is not declared, so it predicts no move).
+#[must_use]
+pub fn check_property(
+    declared: Option<&DeclaredProperty>,
+    measured: &[MeasuredMove],
+    deltas: &BTreeMap<String, i64>,
+) -> Value {
+    let empty = DeclaredProperty::default();
+    let declared_prop = declared.unwrap_or(&empty);
+    check_moves(
+        declared.is_some(),
+        &declared_prop.moves,
+        &declared_prop.deltas,
+        measured,
+        deltas,
+    )
 }
 
 #[cfg(test)]
@@ -702,5 +801,71 @@ bogus directive
                 .unwrap_err()
                 .contains("unknown or malformed directive")
         );
+    }
+
+    #[test]
+    fn property_scoped_predictions_isolate_secondary_properties_from_custody() {
+        let doc = "\
+```measure-prediction
+route corpus
+move custody_fn Unknown -> Safe
+delta Safe +1
+property c.null.deref.v1
+move null_fn Unknown -> Safe
+delta Safe +1
+delta Unknown -1
+```
+";
+        let declaration = parse(doc).unwrap();
+        let route = &declaration["corpus"];
+        assert_eq!(route.moves_for_property(crate::rows::PROPERTY).len(), 1);
+        assert_eq!(
+            route.moves_for_property(crate::rows::PROPERTY)[0].selector,
+            "custody_fn"
+        );
+        assert_eq!(
+            route.moves_for_property(crate::rows::NULL_PROPERTY).len(),
+            1
+        );
+        assert_eq!(
+            route.moves_for_property(crate::rows::NULL_PROPERTY)[0].selector,
+            "null_fn"
+        );
+        assert!(route.moves_for_property("c.other.prop.v1").is_empty());
+
+        let null_move = MeasuredMove {
+            key: "l::a.c::unit#0::c.null.deref.v1::l::null_fn#0".into(),
+            library: "l".into(),
+            file: "a.c".into(),
+            function: "null_fn".into(),
+            before: "Unknown".into(),
+            after: "Safe".into(),
+        };
+        let deltas = BTreeMap::from([("Safe".to_owned(), 1), ("Unknown".to_owned(), -1)]);
+        let matched = check_property(
+            route.property(crate::rows::NULL_PROPERTY),
+            &[null_move.clone()],
+            &deltas,
+        );
+        assert_eq!(matched["result"], "match");
+        assert_eq!(matched["declared"], true);
+
+        // Undeclared property fails closed when a move occurs.
+        let unpredicted = check_property(None, &[null_move], &deltas);
+        assert_eq!(unpredicted["result"], "mismatch");
+        assert_eq!(unpredicted["declared"], false);
+        assert_eq!(unpredicted["unpredicted"].as_array().unwrap().len(), 1);
+
+        // Duplicate property section in one route is refused.
+        let dup = "\
+```measure-prediction
+route corpus
+property c.null.deref.v1
+none
+property c.null.deref.v1
+none
+```
+";
+        assert!(parse(dup).unwrap_err().contains("property declared twice"));
     }
 }

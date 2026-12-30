@@ -33,7 +33,7 @@ use qcore_schemas::composition::Contribution;
 use serde_json::{Value, json};
 
 use crate::declared::MeasuredMove;
-use crate::rows::{Rows, unit_key};
+use crate::rows::{NULL_PROPERTY, PropertyRow, Rows, read_null_jsonl, unit_key};
 use crate::util::{sha_file, tree_files};
 
 /// Fields holding digests over the whole contract environment or build.
@@ -345,6 +345,269 @@ pub fn deltas(before: &Rows, after: &Rows) -> BTreeMap<String, i64> {
             (status.clone(), difference)
         })
         .collect()
+}
+
+fn null_checks(row: &Value) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    let checks = row["null"]["checks"]
+        .as_array()
+        .or_else(|| row["checks"].as_array());
+    for check in checks.into_iter().flatten() {
+        let mut check = check.clone();
+        if let Some(object) = check.as_object_mut() {
+            object.remove("id");
+            if object.contains_key("origin") {
+                object.remove("line");
+            }
+        }
+        *counts.entry(normalize(&check).to_string()).or_insert(0) += 1;
+    }
+    counts
+}
+
+/// Outcome transitions of checks in a secondary-property row, keyed by
+/// `(origin_or_line, kind, subject)`.
+fn check_outcome_changes(before: &Value, after: &Value) -> Vec<Value> {
+    type Site = (Option<String>, Option<String>, Option<String>);
+    let collect = |row: &Value| -> BTreeMap<Site, Vec<String>> {
+        let mut map: BTreeMap<Site, Vec<String>> = BTreeMap::new();
+        let checks = row["null"]["checks"]
+            .as_array()
+            .or_else(|| row["checks"].as_array());
+        for check in checks.into_iter().flatten() {
+            let origin = check["origin"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| check["line"].as_u64().map(|line| format!("line:{line}")));
+            let kind = check["kind"].as_str().map(str::to_owned);
+            let subject = check["subject"].as_str().map(str::to_owned);
+            let outcome = check["outcome"].as_str().unwrap_or("unknown").to_owned();
+            map.entry((origin, kind, subject))
+                .or_default()
+                .push(outcome);
+        }
+        for outcomes in map.values_mut() {
+            outcomes.sort();
+        }
+        map
+    };
+    let (left, right) = (collect(before), collect(after));
+    let mut out = Vec::new();
+    for site in left.keys().chain(right.keys()).collect::<BTreeSet<_>>() {
+        let b = left.get(site).map_or(&[][..], Vec::as_slice);
+        let a = right.get(site).map_or(&[][..], Vec::as_slice);
+        if b == a {
+            continue;
+        }
+        let (before_val, after_val) = if b.len() <= 1 && a.len() <= 1 {
+            (
+                b.first().map_or(Value::Null, |v| json!(v)),
+                a.first().map_or(Value::Null, |v| json!(v)),
+            )
+        } else {
+            (json!(b), json!(a))
+        };
+        out.push(json!({
+            "origin": site.0,
+            "kind": site.1,
+            "subject": site.2,
+            "before": before_val,
+            "after": after_val,
+        }));
+    }
+    out
+}
+
+/// Compare two sides' rows for a secondary published property (such as
+/// `c.null.deref.v1`), returning the property's comparison record, its
+/// measured moves, and its status deltas.
+#[must_use]
+pub fn property_rows(
+    property: &str,
+    before: &BTreeMap<String, PropertyRow>,
+    after: &BTreeMap<String, PropertyRow>,
+) -> (Value, Vec<MeasuredMove>, BTreeMap<String, i64>) {
+    let mut identical = 0_u64;
+    let mut environment_only = 0_u64;
+    let mut moves = Vec::new();
+    let mut content = Vec::new();
+    let mut unmatched = Vec::new();
+    let mut measured = Vec::new();
+    for key in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+        let (left, right) = (before.get(key), after.get(key));
+        let (library, file, function) = match (left, right) {
+            (Some(row), _) | (None, Some(row)) => {
+                (row.library.clone(), row.file.clone(), row.function.clone())
+            }
+            (None, None) => continue,
+        };
+        let status_before = left.map_or_else(|| "absent".to_owned(), |r| r.status.clone());
+        let status_after = right.map_or_else(|| "absent".to_owned(), |r| r.status.clone());
+        let (Some(left), Some(right)) = (left, right) else {
+            unmatched.push(json!({
+                "row": key,
+                "only": if left.is_some() { "before" } else { "after" },
+                "status": if left.is_some() { &status_before } else { &status_after },
+            }));
+            measured.push(MeasuredMove {
+                key: key.clone(),
+                library,
+                file,
+                function,
+                before: status_before,
+                after: status_after,
+            });
+            continue;
+        };
+        if left.row == right.row {
+            identical += 1;
+            continue;
+        }
+        let (normal_left, normal_right) = (normalize(&left.row), normalize(&right.row));
+        if normal_left == normal_right {
+            environment_only += 1;
+            continue;
+        }
+        let (checks_left, checks_right) = (null_checks(&left.row), null_checks(&right.row));
+        let outcome_changes = check_outcome_changes(&left.row, &right.row);
+        let mut other_changed = changed_fields(&normal_left, &normal_right, &["null", "checks"]);
+        if normal_left.get("null").is_some() || normal_right.get("null").is_some() {
+            for field in changed_fields(
+                &normal_left["null"],
+                &normal_right["null"],
+                &["verdict", "status", "checks"],
+            ) {
+                other_changed.push(format!("null.{field}"));
+            }
+            other_changed.sort();
+        }
+        let mut entry = json!({
+            "row": key,
+            "property": property,
+            "status": [status_before, status_after],
+            "checks_removed": multiset_minus(&checks_left, &checks_right),
+            "checks_added": multiset_minus(&checks_right, &checks_left),
+            "check_outcome_changes": outcome_changes,
+            "other_fields_changed": other_changed,
+        });
+        if left.combined.is_some() || right.combined.is_some() {
+            entry["combined"] = json!([left.combined, right.combined]);
+        }
+        if status_before == status_after {
+            content.push(entry);
+        } else {
+            measured.push(MeasuredMove {
+                key: key.clone(),
+                library,
+                file,
+                function,
+                before: status_before,
+                after: status_after,
+            });
+            moves.push(entry);
+        }
+    }
+    let tally_before = tally(before.values().map(|r| r.status.as_str()));
+    let tally_after = tally(after.values().map(|r| r.status.as_str()));
+    let deltas: BTreeMap<String, i64> = tally_before
+        .keys()
+        .chain(tally_after.keys())
+        .map(|status| {
+            let diff = i64::try_from(tally_after.get(status).copied().unwrap_or(0)).unwrap_or(0)
+                - i64::try_from(tally_before.get(status).copied().unwrap_or(0)).unwrap_or(0);
+            (status.clone(), diff)
+        })
+        .collect();
+    let mut incomplete = Vec::new();
+    if !unmatched.is_empty() {
+        incomplete.push("unmatched rows (named; each stays in its side's denominator)");
+    }
+    let record = json!({
+        "property": property,
+        "status": if incomplete.is_empty() { "complete" } else { "incomplete" },
+        "incomplete_because": incomplete,
+        "totals": {
+            "before": {"function_rows": before.len(), "function_status": tally_before},
+            "after": {"function_rows": after.len(), "function_status": tally_after},
+        },
+        "function_rows": {
+            "identical": identical,
+            "environment_only": environment_only,
+            "content_changed": content.len(),
+            "moved": moves.len(),
+            "unmatched": unmatched.len(),
+        },
+        "status_deltas": deltas,
+        "moves": moves,
+        "content_changes": content,
+        "unmatched": unmatched,
+    });
+    (record, measured, deltas)
+}
+
+/// Per-property measured moves and status deltas returned by
+/// [`attach_secondary_properties`].
+pub type SecondaryPropertyMoves = BTreeMap<String, (Vec<MeasuredMove>, BTreeMap<String, i64>)>;
+
+/// Compare every secondary published property present in `before_dir` or
+/// `after_dir` for `route` (currently `<route>-null.jsonl` for
+/// `c.null.deref.v1`) and attach the results under `record["properties"]`.
+///
+/// Leaves `record` unchanged when neither directory has a secondary property
+/// document.
+///
+/// # Errors
+///
+/// An unreadable or malformed secondary property document.
+pub fn attach_secondary_properties(
+    record: &mut Value,
+    route: &str,
+    before_dir: &Path,
+    after_dir: &Path,
+) -> Result<SecondaryPropertyMoves, String> {
+    let left_null = before_dir.join(format!("{route}-null.jsonl"));
+    let right_null = after_dir.join(format!("{route}-null.jsonl"));
+    if !left_null.is_file() && !right_null.is_file() {
+        return Ok(BTreeMap::new());
+    }
+    let left_by_prop = if left_null.is_file() {
+        read_null_jsonl(&left_null)?
+    } else {
+        BTreeMap::new()
+    };
+    let right_by_prop = if right_null.is_file() {
+        read_null_jsonl(&right_null)?
+    } else {
+        BTreeMap::new()
+    };
+    let mut properties: BTreeSet<String> = left_by_prop
+        .keys()
+        .chain(right_by_prop.keys())
+        .cloned()
+        .collect();
+    if properties.is_empty() {
+        properties.insert(NULL_PROPERTY.to_owned());
+    }
+    let empty = BTreeMap::new();
+    let mut prop_records = serde_json::Map::new();
+    let mut prop_measured = BTreeMap::new();
+    for property in properties {
+        let left = left_by_prop.get(&property).unwrap_or(&empty);
+        let right = right_by_prop.get(&property).unwrap_or(&empty);
+        let (prop_record, measured, prop_deltas) = property_rows(&property, left, right);
+        if prop_record["status"] != json!("complete") {
+            record["status"] = json!("incomplete");
+            if let Some(reasons) = record["incomplete_because"].as_array_mut() {
+                reasons.push(json!(format!(
+                    "secondary property {property} comparison is incomplete"
+                )));
+            }
+        }
+        prop_records.insert(property.clone(), prop_record);
+        prop_measured.insert(property, (measured, prop_deltas));
+    }
+    record["properties"] = Value::Object(prop_records);
+    Ok(prop_measured)
 }
 
 fn lifetime_keys(document: &Value) -> BTreeSet<String> {
@@ -694,5 +957,78 @@ mod tests {
         let named = interactions(&moved);
         assert_eq!(named.as_array().unwrap().len(), 1);
         assert_eq!(named[0]["row"], "r1");
+    }
+
+    #[test]
+    fn property_rows_compare_null_verdicts_and_check_outcome_changes() {
+        let make_row = |verdict: &str, outcome: &str, proofs: &[&str]| {
+            let row = json!({
+                "library": "librdkafka",
+                "file": "rdkafka_cgrp.c",
+                "function": "unittest_list_to_map",
+                "custody": "Unknown",
+                "combined": "Unknown",
+                "null": {
+                    "property": NULL_PROPERTY,
+                    "verdict": verdict,
+                    "checks": [{
+                        "id": 0,
+                        "origin": "rdkafka_cgrp.c:120",
+                        "kind": "member-access",
+                        "line": 120,
+                        "subject": "list",
+                        "outcome": outcome,
+                        "proofs": proofs,
+                    }],
+                }
+            });
+            PropertyRow {
+                property: NULL_PROPERTY.into(),
+                library: "librdkafka".into(),
+                file: "rdkafka_cgrp.c".into(),
+                function: "unittest_list_to_map".into(),
+                occurrence: 0,
+                status: verdict.into(),
+                combined: Some("Unknown".into()),
+                row,
+            }
+        };
+        let key = crate::rows::property_function_key(
+            "librdkafka",
+            "rdkafka_cgrp.c",
+            NULL_PROPERTY,
+            "librdkafka",
+            "unittest_list_to_map",
+            0,
+        );
+        let before = BTreeMap::from([(key.clone(), make_row("Unknown", "candidate", &[]))]);
+        let after = BTreeMap::from([(
+            key.clone(),
+            make_row(
+                "Safe",
+                "proved",
+                &["result:declared:rd_kafka_topic_partition_list_new"],
+            ),
+        )]);
+        let (record, measured, deltas) = property_rows(NULL_PROPERTY, &before, &after);
+        assert_eq!(record["status"], "complete");
+        assert_eq!(record["function_rows"]["moved"], 1);
+        assert_eq!(measured.len(), 1);
+        assert_eq!(measured[0].key, key);
+        assert_eq!(deltas.get("Safe"), Some(&1));
+        assert_eq!(deltas.get("Unknown"), Some(&-1));
+        let movement = &record["moves"][0];
+        assert_eq!(movement["status"], json!(["Unknown", "Safe"]));
+        assert_eq!(movement["combined"], json!(["Unknown", "Unknown"]));
+        assert_eq!(
+            movement["check_outcome_changes"],
+            json!([{
+                "origin": "rdkafka_cgrp.c:120",
+                "kind": "member-access",
+                "subject": "list",
+                "before": "candidate",
+                "after": "proved",
+            }])
+        );
     }
 }

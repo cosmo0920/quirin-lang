@@ -1179,6 +1179,12 @@ fn measure(request: &Request, options: &Options) -> Result<Response, String> {
                 let (mut record, measured) = compare::rows(&left_rows, &right_rows);
                 let deltas = compare::deltas(&left_rows, &right_rows);
                 record["status_deltas"] = json!(deltas);
+                let secondary_measured = compare::attach_secondary_properties(
+                    &mut record,
+                    &route.name,
+                    &left_dir,
+                    &right_dir,
+                )?;
                 // Card QUIRIN-AUDIT-CONNECT Part C: each side's declared
                 // contract-dependency graph, recorded only when one has one.
                 chain::record_dependency_graphs(&mut record, &left_rows, &right_rows);
@@ -1216,6 +1222,7 @@ fn measure(request: &Request, options: &Options) -> Result<Response, String> {
                 // contribution slot; they are not comparison interactions.
                 for movement in measured
                     .iter()
+                    .chain(secondary_measured.values().flat_map(|(m, _)| m.iter()))
                     .filter(|_| !per_rule_labels.contains(&label))
                 {
                     moved
@@ -1229,8 +1236,33 @@ fn measure(request: &Request, options: &Options) -> Result<Response, String> {
                 if position == 0
                     && let Some((_, _, declaration)) = &declaration
                 {
-                    let check =
-                        declared::check_route(declaration.get(&route.name), &measured, &deltas);
+                    let declared_route = declaration.get(&route.name);
+                    let mut check = declared::check_route(declared_route, &measured, &deltas);
+                    let mut secondary_props: std::collections::BTreeSet<String> =
+                        secondary_measured.keys().cloned().collect();
+                    if let Some(decl_route) = declared_route {
+                        secondary_props.extend(decl_route.properties.keys().cloned());
+                    }
+                    if !secondary_props.is_empty() {
+                        let empty_moves = Vec::new();
+                        let empty_deltas = BTreeMap::new();
+                        let mut prop_checks = serde_json::Map::new();
+                        let mut props_ok = true;
+                        for prop in secondary_props {
+                            let (prop_moves, prop_deltas) = secondary_measured
+                                .get(&prop)
+                                .map_or((&empty_moves, &empty_deltas), |(m, d)| (m, d));
+                            let prop_decl = declared_route.and_then(|r| r.property(&prop));
+                            let prop_check =
+                                declared::check_property(prop_decl, prop_moves, prop_deltas);
+                            props_ok &= prop_check["result"] == json!("match");
+                            prop_checks.insert(prop, prop_check);
+                        }
+                        check["properties"] = Value::Object(prop_checks);
+                        if !props_ok {
+                            check["result"] = json!("mismatch");
+                        }
+                    }
                     declared_ok &= check["result"] == json!("match");
                     declared_routes.insert(route.name.clone(), check);
                 }

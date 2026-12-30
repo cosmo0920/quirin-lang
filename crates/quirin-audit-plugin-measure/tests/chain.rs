@@ -736,3 +736,328 @@ fn derived_unit_attribution_carries_source_label_and_sha() {
         json!([row("g")])
     );
 }
+
+const NULL_KEY: &str = "lib::a.c::unit#0::c.null.deref.v1::lib";
+
+fn null_row(function: &str) -> String {
+    format!("{NULL_KEY}::{function}#0")
+}
+
+fn null_property_entry(
+    moves: &[(&str, &str, &str, &str, &str)],
+    totals_before: Value,
+    totals_after: Value,
+) -> Value {
+    json!({
+        "property": "c.null.deref.v1",
+        "status": "complete",
+        "incomplete_because": [],
+        "totals": {
+            "before": {"function_rows": 3, "function_status": totals_before},
+            "after": {"function_rows": 3, "function_status": totals_after},
+        },
+        "function_rows": {"identical": 0, "environment_only": 0, "content_changed": 0,
+                          "moved": moves.len(), "unmatched": 0},
+        "status_deltas": {},
+        "moves": moves.iter().map(|(f, b, a, chk_b, chk_a)| json!({
+            "row": null_row(f),
+            "property": "c.null.deref.v1",
+            "status": [b, a],
+            "combined": ["Unknown", "Unknown"],
+            "checks_removed": [{"origin": "a.c:10", "kind": "dereference", "outcome": chk_b}],
+            "checks_added": [{"origin": "a.c:10", "kind": "dereference", "outcome": chk_a}],
+            "check_outcome_changes": [{"origin": "a.c:10", "kind": "dereference",
+                                       "subject": "p", "before": chk_b, "after": chk_a}],
+            "other_fields_changed": [],
+        })).collect::<Vec<_>>(),
+        "content_changes": [],
+        "unmatched": [],
+    })
+}
+
+#[test]
+fn null_property_chain_reconciles_cancels_attributes_and_fails_closed_on_unattributed_safe() {
+    let directory = scratch("chain-null-property");
+    let mut step1_entry = entry(&[], &[]);
+    step1_entry["properties"] = json!({
+        "c.null.deref.v1": null_property_entry(
+            &[
+                ("nf", "Unknown", "Safe", "candidate", "proved"),
+                ("nc", "Unknown", "Safe", "candidate", "proved"),
+                ("nk", "Unknown", "Pending", "candidate", "held"),
+            ],
+            json!({"Safe": 0, "Unknown": 3}),
+            json!({"Safe": 2, "Pending": 1, "Unknown": 0}),
+        )
+    });
+    let mut step2_entry = entry(&[], &[]);
+    step2_entry["properties"] = json!({
+        "c.null.deref.v1": null_property_entry(
+            &[
+                ("nc", "Safe", "Unknown", "proved", "candidate"),
+                ("nk", "Pending", "Safe", "held", "proved"),
+            ],
+            json!({"Safe": 2, "Pending": 1, "Unknown": 0}),
+            json!({"Safe": 2, "Pending": 0, "Unknown": 1}),
+        )
+    });
+    // Step 1 carries a custody-only declared check (`declared: true`,
+    // `unpredicted: []`) with NO `properties["c.null.deref.v1"]`: it MUST NOT
+    // attribute any NULL property move (fail-closed).
+    let chain = [
+        Step {
+            before: R1,
+            after: R2,
+            entry: step1_entry,
+            declared: Some(declared("custody-only/PREDICTION.md", &[])),
+        },
+        Step {
+            before: R2,
+            after: R3,
+            entry: step2_entry,
+            declared: None,
+        },
+    ];
+
+    // 1. Without a NULL property prediction, every NULL `non-Safe -> Safe` move
+    // is flagged in `unattributed_new_safe` and fails the chain run.
+    let (completed, unattributed_record) = run(&directory, steps(&directory, &chain));
+    assert!(!completed, "unattributed NULL new-Safe must fail the run");
+    assert_eq!(unattributed_record["status"], "complete");
+    let flagged: Vec<&str> = unattributed_record["unattributed_new_safe"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            assert_eq!(entry["property"], "c.null.deref.v1");
+            assert_eq!(entry["formula"], "cx_unattributed_new_safe_is_reviewed");
+            entry["row"].as_str().unwrap()
+        })
+        .collect();
+    assert_eq!(
+        flagged,
+        vec![null_row("nc"), null_row("nf"), null_row("nk")]
+    );
+
+    // 2. A custody-only `--declared` block naming the same function names MUST
+    // NOT attribute `c.null.deref.v1` moves (fail-closed across properties).
+    let custody_pred = directory.join("PREDICTION-custody-only.md");
+    std::fs::write(
+        &custody_pred,
+        "\
+```measure-prediction
+route corpus
+move nf Unknown -> Safe
+move nc Unknown -> Safe
+```
+",
+    )
+    .unwrap();
+    let mut custody_args = steps(&directory, &chain);
+    custody_args.extend(["--declared".into(), format!("1={}", custody_pred.display())]);
+    let (completed, still_unattributed) = run(&directory, custody_args);
+    assert!(
+        !completed,
+        "custody-only prediction must not attribute c.null.deref.v1 moves"
+    );
+    assert_eq!(
+        still_unattributed["unattributed_new_safe"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+
+    // 3. Property-scoped `--declared` blocks attribute every NULL move cleanly,
+    // while preserving cancellation, cascade, check outcome evidence, and
+    // per-property net status deltas.
+    let pred1 = directory.join("PREDICTION-null-1.md");
+    std::fs::write(
+        &pred1,
+        "\
+```measure-prediction
+route corpus
+property c.null.deref.v1
+move nf Unknown -> Safe
+move nc Unknown -> Safe
+move nk Unknown -> Pending
+```
+",
+    )
+    .unwrap();
+    let pred2 = directory.join("PREDICTION-null-2.md");
+    std::fs::write(
+        &pred2,
+        "\
+```measure-prediction
+route corpus
+property c.null.deref.v1
+move nc Safe -> Unknown
+move nk Pending -> Safe
+```
+",
+    )
+    .unwrap();
+    let mut full_args = steps(&directory, &chain);
+    full_args.extend([
+        "--declared".into(),
+        format!("1={}", pred1.display()),
+        "--declared".into(),
+        format!("2={}", pred2.display()),
+    ]);
+    let (completed, clean_record) = run(&directory, full_args);
+    assert!(completed, "{clean_record:#}");
+    assert_eq!(clean_record["unattributed_new_safe"], json!([]));
+    assert_eq!(clean_record["unattributed_moves"], json!([]));
+
+    let find_null = |function: &str| {
+        rows(&clean_record)
+            .iter()
+            .find(|entry| entry["row"] == json!(null_row(function)))
+            .unwrap_or_else(|| panic!("no null row {function}"))
+    };
+    let nf = find_null("nf");
+    assert_eq!(nf["property"], "c.null.deref.v1");
+    assert_eq!(nf["verdicts"], json!(["Unknown", "Safe", "Safe"]));
+    assert_eq!(nf["pattern"], "moved");
+    assert_eq!(nf["review"], false);
+    assert_eq!(
+        nf["evidence"][0]["evidence"]["check_outcome_changes"][0]["before"],
+        "candidate"
+    );
+    assert_eq!(
+        nf["evidence"][0]["evidence"]["check_outcome_changes"][0]["after"],
+        "proved"
+    );
+
+    // Cancellation across steps: Unknown -> Safe -> Unknown.
+    let nc = find_null("nc");
+    assert_eq!(nc["verdicts"], json!(["Unknown", "Safe", "Unknown"]));
+    assert_eq!(nc["pattern"], "cancelled");
+    assert_eq!(nc["moved_in"], json!([1, 2]));
+    assert_eq!(nc["net"], json!(["Unknown", "Unknown"]));
+    assert_eq!(nc["review"], false);
+
+    // Cascade across steps: Unknown -> Pending -> Safe.
+    let nk = find_null("nk");
+    assert_eq!(nk["verdicts"], json!(["Unknown", "Pending", "Safe"]));
+    assert_eq!(nk["pattern"], "cascade");
+    assert_eq!(nk["new_safe_in"], json!([2]));
+    assert_eq!(nk["review"], false);
+
+    let prop_summary =
+        &clean_record["segments"][0]["routes"]["corpus"]["properties"]["c.null.deref.v1"];
+    assert_eq!(
+        prop_summary["net_status_delta"],
+        json!({"Pending": 0, "Safe": 2, "Unknown": -2})
+    );
+    assert_eq!(
+        prop_summary["counts"],
+        json!({"cancelled": 1, "cascade": 1, "moved": 1})
+    );
+}
+
+#[test]
+fn measured_side_directories_reconcile_null_jsonl_and_fail_closed() {
+    let directory = scratch("chain-runs-null");
+    let sides: Vec<PathBuf> = ["a", "b", "c"]
+        .iter()
+        .map(|name| directory.join("sides").join(name))
+        .collect();
+    let units = before_units();
+    let null_doc = |verdict: &str, outcome: &str| {
+        format!(
+            "{}\n",
+            json!({
+                "library": "lib",
+                "file": "a.c",
+                "function": "f",
+                "custody": "Unknown",
+                "combined": "Unknown",
+                "null": {
+                    "property": "c.null.deref.v1",
+                    "verdict": verdict,
+                    "checks": [{
+                        "id": 0,
+                        "origin": "a.c:12",
+                        "kind": "member-access",
+                        "line": 12,
+                        "subject": "ptr",
+                        "outcome": outcome,
+                    }],
+                },
+            })
+        )
+    };
+    let null_states = [
+        ("Unknown", "candidate"),
+        ("Safe", "proved"),
+        ("Safe", "proved"),
+    ];
+    for ((side, (verdict, outcome)), revision) in
+        sides.iter().zip(null_states).zip(["r1", "r2", "r3"])
+    {
+        std::fs::create_dir_all(side).unwrap();
+        write_route(side, "slice", &units, Some(revision));
+        std::fs::write(
+            side.join("slice").join("slice-null.jsonl"),
+            null_doc(verdict, outcome),
+        )
+        .unwrap();
+        write(side, "run.json", &run_json(side, revision));
+    }
+
+    let base_args = vec![
+        "--runs".into(),
+        sides[0].display().to_string(),
+        sides[1].display().to_string(),
+        "--runs".into(),
+        sides[1].display().to_string(),
+        sides[2].display().to_string(),
+    ];
+
+    // Unattributed NULL Unknown -> Safe fails the chain run.
+    let (completed, unattributed) = run(&directory, base_args.clone());
+    assert!(!completed, "unattributed NULL move from --runs must fail");
+    assert_eq!(unattributed["status"], "complete");
+    let expected_key = "lib::a.c::unit#0::c.null.deref.v1::lib::f#0";
+    assert_eq!(
+        unattributed["unattributed_new_safe"][0]["row"],
+        expected_key
+    );
+    assert_eq!(
+        unattributed["unattributed_new_safe"][0]["property"],
+        "c.null.deref.v1"
+    );
+
+    // Attributing it via `--declared` with `property c.null.deref.v1` succeeds.
+    let pred = directory.join("PREDICTION-slice-null.md");
+    std::fs::write(
+        &pred,
+        "```measure-prediction\nroute slice\nproperty c.null.deref.v1\nmove f Unknown -> Safe\n```\n",
+    )
+    .unwrap();
+    let mut attributed_args = base_args;
+    attributed_args.extend(["--declared".into(), format!("1={}", pred.display())]);
+    let (completed, attributed) = run(&directory, attributed_args);
+    assert!(completed, "{attributed:#}");
+    assert_eq!(attributed["unattributed_new_safe"], json!([]));
+    let row = attributed["segments"][0]["routes"]["slice"]["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["row"] == json!(expected_key))
+        .expect("reconciled NULL row");
+    assert_eq!(row["verdicts"], json!(["Unknown", "Safe", "Safe"]));
+    assert_eq!(row["review"], false);
+    assert_eq!(
+        row["evidence"][0]["evidence"]["check_outcome_changes"],
+        json!([{
+            "origin": "a.c:12",
+            "kind": "member-access",
+            "subject": "ptr",
+            "before": "candidate",
+            "after": "proved",
+        }])
+    );
+}

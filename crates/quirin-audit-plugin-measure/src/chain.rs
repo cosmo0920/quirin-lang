@@ -526,6 +526,12 @@ pub fn load_runs_step(number: usize, before: &Path, after: &Path) -> Result<Step
             let right_rows = crate::rows::read(&after.join(&route).join(report), false)?;
             let (mut record, _) = crate::compare::rows(&left_rows, &right_rows);
             record["status_deltas"] = json!(crate::compare::deltas(&left_rows, &right_rows));
+            let _ = crate::compare::attach_secondary_properties(
+                &mut record,
+                &route,
+                &before.join(&route),
+                &after.join(&route),
+            )?;
             record_dependency_graphs(&mut record, &left_rows, &right_rows);
             record["composition"] = match (&left_rows.contribution, &right_rows.contribution) {
                 (Some(left), Some(right)) => {
@@ -680,31 +686,47 @@ pub fn link(earlier: &Step, later: &Step) -> Vec<Value> {
     refused
 }
 
+fn entry_incomplete_causes(entry: &Value, property: Option<&str>) -> Vec<Value> {
+    let mut causes = Vec::new();
+    let tag = |mut cause: Value| {
+        if let Some(prop) = property
+            && let Some(object) = cause.as_object_mut()
+        {
+            object.insert("property".to_owned(), json!(prop));
+        }
+        cause
+    };
+    if entry["status"] != json!("complete") {
+        causes.push(tag(
+            json!({"formula": "cx_incomplete_status", "status": entry["status"],
+                           "why": entry.get("why").or_else(|| entry.get("incomplete_because"))}),
+        ));
+    }
+    let nonempty = |value: &Value| value.as_array().is_some_and(|items| !items.is_empty());
+    if nonempty(&entry["unmatched"]) {
+        causes.push(tag(json!({"formula": "cx_incomplete_unmatched",
+                           "rows": entry["unmatched"].as_array().map_or(0, Vec::len)})));
+    }
+    if nonempty(&entry["unmatched_units"]) {
+        causes.push(tag(json!({"formula": "cx_incomplete_unmatched_units",
+                           "rows": entry["unmatched_units"].as_array().map_or(0, Vec::len)})));
+    }
+    if nonempty(&entry["conflicts"]["before"]) || nonempty(&entry["conflicts"]["after"]) {
+        causes.push(tag(json!({"formula": "cx_incomplete_conflicts",
+                           "conflicts": entry["conflicts"]})));
+    }
+    causes
+}
+
 /// Why a step's route entry is not complete, each cause named by its formula.
 fn incomplete_causes(entry: Option<&Value>) -> Vec<Value> {
     let Some(entry) = entry else {
         return vec![json!({"formula": "cx_incomplete_not_measured",
                            "why": "the step does not compare the route"})];
     };
-    let mut causes = Vec::new();
-    if entry["status"] != json!("complete") {
-        causes.push(
-            json!({"formula": "cx_incomplete_status", "status": entry["status"],
-                           "why": entry.get("why").or_else(|| entry.get("incomplete_because"))}),
-        );
-    }
-    let nonempty = |value: &Value| value.as_array().is_some_and(|items| !items.is_empty());
-    if nonempty(&entry["unmatched"]) {
-        causes.push(json!({"formula": "cx_incomplete_unmatched",
-                           "rows": entry["unmatched"].as_array().map_or(0, Vec::len)}));
-    }
-    if nonempty(&entry["unmatched_units"]) {
-        causes.push(json!({"formula": "cx_incomplete_unmatched_units",
-                           "rows": entry["unmatched_units"].as_array().map_or(0, Vec::len)}));
-    }
-    if nonempty(&entry["conflicts"]["before"]) || nonempty(&entry["conflicts"]["after"]) {
-        causes.push(json!({"formula": "cx_incomplete_conflicts",
-                           "conflicts": entry["conflicts"]}));
+    let mut causes = entry_incomplete_causes(entry, None);
+    for (property, prop_entry) in entry["properties"].as_object().into_iter().flatten() {
+        causes.extend(entry_incomplete_causes(prop_entry, Some(property)));
     }
     causes
 }
@@ -759,13 +781,26 @@ fn dependency_diff(entry: &Value) -> Value {
 }
 
 fn evidence_of(entry: &Value) -> Value {
-    json!({
+    let mut out = json!({
         "leaves_removed": entry["leaves_removed"],
         "leaves_added": entry["leaves_added"],
         "other_fields_changed": entry["other_fields_changed"],
         "contract_dependencies": dependency_diff(entry),
         "contract_dependencies_after": entry["contract_dependencies"]["after"],
-    })
+    });
+    if let Some(object) = out.as_object_mut() {
+        for field in [
+            "checks_removed",
+            "checks_added",
+            "check_outcome_changes",
+            "combined",
+        ] {
+            if let Some(value) = entry.get(field) {
+                object.insert(field.to_owned(), value.clone());
+            }
+        }
+    }
+    out
 }
 
 fn pair(value: &Value) -> Option<(String, String)> {
@@ -776,9 +811,7 @@ fn pair(value: &Value) -> Option<(String, String)> {
     }
 }
 
-/// Every row a step's route entry lists, with what it says.
-fn events(entry: &Value) -> BTreeMap<(Kind, String), Event> {
-    let mut out = BTreeMap::new();
+fn collect_events(entry: &Value, out: &mut BTreeMap<(Kind, String), Event>) {
     for list in ["moves", "content_changes"] {
         for row in entry[list].as_array().into_iter().flatten() {
             let Some(key) = row["row"].as_str() else {
@@ -848,6 +881,16 @@ fn events(entry: &Value) -> BTreeMap<(Kind, String), Event> {
             event.before = Some("absent".into());
         }
     }
+}
+
+/// Every row a step's route entry lists (the primary custody rows plus every
+/// secondary published property under `properties`), with what it says.
+fn events(entry: &Value) -> BTreeMap<(Kind, String), Event> {
+    let mut out = BTreeMap::new();
+    collect_events(entry, &mut out);
+    for (_, prop_entry) in entry["properties"].as_object().into_iter().flatten() {
+        collect_events(prop_entry, &mut out);
+    }
     out
 }
 
@@ -862,10 +905,12 @@ fn split_key(kind: Kind, key: &str) -> Option<(Vec<&str>, Option<&str>)> {
     }
 }
 
-/// Unmatched rows of one step that name the same library, file and function
-/// under another key: a rekeyed (renamed) row, reported as such.
-fn rekeyed(entry: &Value) -> Vec<Value> {
-    let mut out = Vec::new();
+/// The published property carried by a row key (the 4th `::`-separated field).
+fn row_property(kind: Kind, key: &str) -> Option<&str> {
+    split_key(kind, key).map(|(unit, _)| unit[3])
+}
+
+fn collect_rekeyed(entry: &Value, out: &mut Vec<Value>) {
     for (list, kind) in [
         ("unmatched", Kind::Function),
         ("unmatched_units", Kind::Unit),
@@ -876,10 +921,15 @@ fn rekeyed(entry: &Value) -> Vec<Value> {
             .flatten()
             .filter_map(|row| Some((row["row"].as_str()?, row["only"].as_str()?)))
             .collect();
-        let identity = |key: &str| -> Option<(String, String, String)> {
+        let identity = |key: &str| -> Option<(String, String, String, String)> {
             let (unit, function) = split_key(kind, key)?;
             let function = function.map_or("", |f| f.split('#').next().unwrap_or(f));
-            Some((unit[0].to_owned(), unit[1].to_owned(), function.to_owned()))
+            Some((
+                unit[0].to_owned(),
+                unit[1].to_owned(),
+                unit[3].to_owned(),
+                function.to_owned(),
+            ))
         };
         for (gone, _) in rows.iter().filter(|(_, only)| *only == "before") {
             for (new, _) in rows.iter().filter(|(_, only)| *only == "after") {
@@ -892,6 +942,16 @@ fn rekeyed(entry: &Value) -> Vec<Value> {
                 }
             }
         }
+    }
+}
+
+/// Unmatched rows of one step that name the same library, file, property and
+/// function under another key: a rekeyed (renamed) row, reported as such.
+fn rekeyed(entry: &Value) -> Vec<Value> {
+    let mut out = Vec::new();
+    collect_rekeyed(entry, &mut out);
+    for (_, prop_entry) in entry["properties"].as_object().into_iter().flatten() {
+        collect_rekeyed(prop_entry, &mut out);
     }
     out
 }
@@ -982,6 +1042,7 @@ fn reconcile(
         json!({
             "row": key,
             "route": route,
+            "property": row_property(kind, key),
             "kind": if kind == Kind::Unit { "unit" } else { "function" },
             "verdicts": verdicts,
             "moved_in": moved_in,
@@ -1013,19 +1074,23 @@ struct Attribution {
 impl Attribution {
     /// Whether this source attributes the function row's move in `route`.
     fn covers(&self, route: &str, key: &str, before: &str, after: &str) -> bool {
+        let Some((unit, Some(function))) = split_key(Kind::Function, key) else {
+            return false;
+        };
+        let property = unit[3];
         if let Some(declaration) = &self.declaration {
             let Some(declared_route) = declaration.get(route) else {
                 return false;
             };
-            let Some((unit, Some(function))) = split_key(Kind::Function, key) else {
-                return false;
-            };
             let function = function.split('#').next().unwrap_or(function);
-            return declared_route.moves.iter().any(|movement| {
-                declared::selects(&movement.selector, unit[0], unit[1], function)
-                    && (movement.before == "*" || movement.before == before)
-                    && (movement.after == "*" || movement.after == after)
-            });
+            return declared_route
+                .moves_for_property(property)
+                .iter()
+                .any(|movement| {
+                    declared::selects(&movement.selector, unit[0], unit[1], function)
+                        && (movement.before == "*" || movement.before == before)
+                        && (movement.after == "*" || movement.after == after)
+                });
         }
         if let Some(measured) = &self.measured {
             return measured
@@ -1034,10 +1099,15 @@ impl Attribution {
         }
         if let Some(check) = &self.record_check {
             let route_check = &check["routes"][route];
-            if route_check["declared"] != json!(true) {
+            let target_check = if property == crate::rows::PROPERTY {
+                route_check
+            } else {
+                &route_check["properties"][property]
+            };
+            if target_check["declared"] != json!(true) {
                 return false;
             }
-            return !route_check["unpredicted"]
+            return !target_check["unpredicted"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -1143,6 +1213,23 @@ pub fn chain(
                         .any(|row| row["row"] == json!(key));
                 measured.insert((route.clone(), key.to_owned()), (before, after, predicted));
             }
+            for (property, prop_entry) in entry["properties"].as_object().into_iter().flatten() {
+                let prop_check = &check["properties"][property];
+                for movement in prop_entry["moves"].as_array().into_iter().flatten() {
+                    let (Some(key), Some((before, after))) =
+                        (movement["row"].as_str(), pair(&movement["status"]))
+                    else {
+                        continue;
+                    };
+                    let predicted = prop_check["declared"] == json!(true)
+                        && !prop_check["unpredicted"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|row| row["row"] == json!(key));
+                    measured.insert((route.clone(), key.to_owned()), (before, after, predicted));
+                }
+            }
         }
         attributions.entry(*number).or_default().push(Attribution {
             label: format!(
@@ -1236,6 +1323,27 @@ pub fn chain(
                     causes.push(json!({"step": step.number, "cause": cause}));
                 }
             }
+            let secondary_properties: BTreeSet<String> = entries
+                .iter()
+                .filter_map(|entry| entry.and_then(|e| e["properties"].as_object()))
+                .flat_map(|props| props.keys().cloned())
+                .collect();
+            for property in &secondary_properties {
+                for (step, entry) in segment.iter().zip(&entries) {
+                    if let Some(entry) = entry
+                        && entry["properties"].get(property).is_none()
+                    {
+                        causes.push(json!({
+                            "step": step.number,
+                            "cause": {
+                                "formula": "cx_incomplete_not_measured",
+                                "property": property,
+                                "why": format!("the step does not compare property {property}"),
+                            }
+                        }));
+                    }
+                }
+            }
             let compared: Vec<bool> = entries
                 .iter()
                 .map(|entry| entry.is_some_and(|entry| entry["status"] != json!("not-compared")))
@@ -1248,6 +1356,8 @@ pub fn chain(
                 per_step.iter().flat_map(BTreeMap::keys).collect();
             let mut rows = Vec::new();
             let mut counts: BTreeMap<&'static str, u64> = BTreeMap::new();
+            let mut property_counts: BTreeMap<String, BTreeMap<&'static str, u64>> =
+                BTreeMap::new();
             for (kind, key) in keys {
                 let events: Vec<Option<&Event>> = per_step
                     .iter()
@@ -1389,20 +1499,29 @@ pub fn chain(
                 row["review"] = json!(review.as_array().is_some_and(|r| !r.is_empty()));
                 if !unattributed.is_empty() {
                     unattributed_moves.push(json!({"route": route, "row": key,
-                        "steps": unattributed}));
+                        "property": row_property(*kind, key), "steps": unattributed}));
                 }
                 if row["review"] == json!(true) {
                     unattributed_new_safe.push(json!({"route": route, "row": key,
-                        "steps": review, "formula": "cx_unattributed_new_safe_is_reviewed"}));
+                        "property": row_property(*kind, key), "steps": review,
+                        "formula": "cx_unattributed_new_safe_is_reviewed"}));
                 }
-                *counts
-                    .entry(match row["pattern"].as_str() {
-                        Some("moved") => "moved",
-                        Some("cancelled") => "cancelled",
-                        Some("cascade") => "cascade",
-                        _ => "evidence_only",
-                    })
-                    .or_default() += 1;
+                let pattern_key = match row["pattern"].as_str() {
+                    Some("moved") => "moved",
+                    Some("cancelled") => "cancelled",
+                    Some("cascade") => "cascade",
+                    _ => "evidence_only",
+                };
+                *counts.entry(pattern_key).or_default() += 1;
+                if let Some(prop) = row_property(*kind, key)
+                    && secondary_properties.contains(prop)
+                {
+                    *property_counts
+                        .entry(prop.to_owned())
+                        .or_default()
+                        .entry(pattern_key)
+                        .or_default() += 1;
+                }
                 rows.push(row);
             }
             let rekeys: Vec<Value> = segment
@@ -1446,26 +1565,72 @@ pub fn chain(
                     })
                     .collect::<BTreeMap<_, _>>()
             };
-            route_records.insert(
-                route.clone(),
-                json!({
-                    "status": if complete { "complete" } else { "incomplete" },
-                    "incomplete_because": causes,
-                    "per_step": segment.iter().zip(&entries).map(|(step, entry)| json!({
-                        "step": step.number,
-                        "status": entry.map_or(json!("not-measured"), |e| e["status"].clone()),
-                        "function_rows": entry.map_or(Value::Null, |e| e["function_rows"].clone()),
-                        "status_deltas": entry.map_or(Value::Null, |e| e["status_deltas"].clone()),
-                        "composition_conflicts": entry.map_or(Value::Null,
-                            |e| e["composition"]["conflicts"].clone()),
-                    })).collect::<Vec<_>>(),
-                    "net_status_delta": if complete { json!(net_delta) } else {
-                        json!("not derived: the route's chain is incomplete") },
-                    "counts": counts,
-                    "rekeyed": rekeys,
-                    "rows": rows,
-                }),
-            );
+            let mut route_record = json!({
+                "status": if complete { "complete" } else { "incomplete" },
+                "incomplete_because": causes,
+                "per_step": segment.iter().zip(&entries).map(|(step, entry)| json!({
+                    "step": step.number,
+                    "status": entry.map_or(json!("not-measured"), |e| e["status"].clone()),
+                    "function_rows": entry.map_or(Value::Null, |e| e["function_rows"].clone()),
+                    "status_deltas": entry.map_or(Value::Null, |e| e["status_deltas"].clone()),
+                    "composition_conflicts": entry.map_or(Value::Null,
+                        |e| e["composition"]["conflicts"].clone()),
+                })).collect::<Vec<_>>(),
+                "net_status_delta": if complete { json!(net_delta) } else {
+                    json!("not derived: the route's chain is incomplete") },
+                "counts": counts,
+                "rekeyed": rekeys,
+                "rows": rows,
+            });
+            if !secondary_properties.is_empty() {
+                let mut prop_summaries = serde_json::Map::new();
+                for property in &secondary_properties {
+                    let prop_totals = |entry: Option<&Value>, side: &str| {
+                        entry.map_or(Value::Null, |e| {
+                            e["properties"][property]["totals"][side]["function_status"].clone()
+                        })
+                    };
+                    let prop_net_delta = {
+                        let (first, last) = (
+                            prop_totals(entries[0], "before"),
+                            prop_totals(entries[entries.len() - 1], "after"),
+                        );
+                        let statuses: BTreeSet<&String> = first
+                            .as_object()
+                            .into_iter()
+                            .flatten()
+                            .chain(last.as_object().into_iter().flatten())
+                            .map(|(status, _)| status)
+                            .collect();
+                        statuses
+                            .into_iter()
+                            .map(|status| {
+                                let count = |t: &Value| t[status].as_i64().unwrap_or(0);
+                                (status.clone(), count(&last) - count(&first))
+                            })
+                            .collect::<BTreeMap<_, _>>()
+                    };
+                    prop_summaries.insert(
+                        property.clone(),
+                        json!({
+                            "per_step": segment.iter().zip(&entries).map(|(step, entry)| {
+                                let prop_entry = entry.and_then(|e| e["properties"].get(property));
+                                json!({
+                                    "step": step.number,
+                                    "status": prop_entry.map_or(json!("not-measured"), |p| p["status"].clone()),
+                                    "function_rows": prop_entry.map_or(Value::Null, |p| p["function_rows"].clone()),
+                                    "status_deltas": prop_entry.map_or(Value::Null, |p| p["status_deltas"].clone()),
+                                })
+                            }).collect::<Vec<_>>(),
+                            "net_status_delta": if complete { json!(prop_net_delta) } else {
+                                json!("not derived: the route's chain is incomplete") },
+                            "counts": property_counts.get(property).cloned().unwrap_or_default(),
+                        }),
+                    );
+                }
+                route_record["properties"] = Value::Object(prop_summaries);
+            }
+            route_records.insert(route.clone(), route_record);
         }
         segment_records.push(json!({
             "steps": segment.iter().map(|step| step.number).collect::<Vec<_>>(),
