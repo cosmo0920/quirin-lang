@@ -292,20 +292,57 @@ impl AggregateFacts {
         // (e.g. two unnamed structs expanded from one macro) mark the place
         // ambiguous (`None`) so callers fail closed.
         let mut pending: Option<(&str, &str, Option<String>)> = None;
+        let mut pending_for_fn: Vec<(&str, &str)> = Vec::new();
         for child in children(node) {
             match kind(child) {
                 "RecordDecl"
                     if child["completeDefinition"].as_bool() == Some(true)
                         && child["name"].as_str().unwrap_or_default().is_empty() =>
                 {
-                    pending = child["id"]
+                    let info = child["id"]
                         .as_str()
                         .zip(child["tagUsed"].as_str())
                         .and_then(|(id, tag)| {
-                            matches!(tag, "struct" | "union").then_some((id, tag, None))
+                            matches!(tag, "struct" | "union").then_some((id, tag))
                         });
+                    pending = info.map(|(id, tag)| (id, tag, None));
+                    if let Some(pair) = info {
+                        pending_for_fn.push(pair);
+                    } else {
+                        pending_for_fn.clear();
+                    }
+                }
+                "FunctionDecl" => {
+                    pending = None;
+                    if !pending_for_fn.is_empty() {
+                        let unnamed_params: Vec<(&str, &str)> = children(child)
+                            .iter()
+                            .filter(|c| kind(c) == "ParmVarDecl")
+                            .filter_map(|p| {
+                                let text = p["type"]["qualType"]
+                                    .as_str()
+                                    .or_else(|| p["type"]["desugaredQualType"].as_str())
+                                    .unwrap_or("");
+                                extract_unnamed_place(text)
+                            })
+                            .collect();
+                        if unnamed_params.len() == pending_for_fn.len()
+                            && unnamed_params
+                                .iter()
+                                .zip(&pending_for_fn)
+                                .all(|((tag_kind, _), (_, rec_tag))| tag_kind == rec_tag)
+                        {
+                            for ((tag_kind, place), (rec_id, _)) in
+                                unnamed_params.into_iter().zip(&pending_for_fn)
+                            {
+                                facts.record_unnamed_place(tag_kind, place, rec_id);
+                            }
+                        }
+                        pending_for_fn.clear();
+                    }
                 }
                 "FieldDecl" | "VarDecl" | "ParmVarDecl" => {
+                    pending_for_fn.clear();
                     if let Some((rec_id, rec_tag, pinned_place)) = &mut pending {
                         let text = child["type"]["qualType"]
                             .as_str()
@@ -331,7 +368,10 @@ impl AggregateFacts {
                         }
                     }
                 }
-                _ => pending = None,
+                _ => {
+                    pending = None;
+                    pending_for_fn.clear();
+                }
             }
             Self::collect(child, facts);
         }

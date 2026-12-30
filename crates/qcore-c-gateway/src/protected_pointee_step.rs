@@ -378,8 +378,10 @@ pub(crate) fn is_cursor_pointer_type(place: &Value, base: &Value) -> bool {
     {
         return false;
     }
-    // `base` must be a pointer to a pointer (`T **`, allowing top-level
-    // `const`/`restrict` on `pp` itself).
+    // `base` must be a pointer (allowing top-level `const`/`restrict` on `pp`
+    // itself). Since `place` is `*base`, proving `place` has a single-level
+    // cursor pointer type `T *` below already establishes that `base` is `T **`
+    // even when `T *` is spelled through a typedef (`typedef const char *cur; cur *pp;`).
     let base_trimmed = base_ty.trim_end();
     let base_trimmed = base_trimmed
         .strip_suffix("const")
@@ -387,16 +389,6 @@ pub(crate) fn is_cursor_pointer_type(place: &Value, base: &Value) -> bool {
         .map(str::trim_end)
         .unwrap_or(base_trimmed);
     if !is_pointer_type(base_trimmed) {
-        return false;
-    }
-    let Some(base_pointee) = base_trimmed.strip_suffix('*').map(str::trim_end) else {
-        return false;
-    };
-    let base_pointee = base_pointee
-        .strip_suffix("restrict")
-        .map(str::trim_end)
-        .unwrap_or(base_pointee);
-    if !base_pointee.ends_with('*') {
         return false;
     }
     // `place` (`*pp`) is a modifiable `T *`; `T` must be a complete non-`void`,

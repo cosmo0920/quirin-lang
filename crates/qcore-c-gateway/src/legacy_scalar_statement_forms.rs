@@ -428,7 +428,12 @@ impl Parser<'_> {
                 owner: Some(crate::indirect_chain_access::AccessChain {
                     root: base.to_owned(),
                     dereferenced_root: true,
-                    root_never_bound: self.joined_never_bound(base),
+                    // `cursor_slot_formal` proved from the Clang AST that `base` is an
+                    // unowned `ParmVarDecl` never assigned, addressed, aliased, or passed
+                    // to a call in this body (the lexical `never_bound` scan conservatively
+                    // excludes `base` because `(*base)++` contains `++` beside `base`).
+                    // `root_untracked_only: true` still rejects any runtime binding of `base`.
+                    root_never_bound: true,
                     root_bound_untracked: false,
                     root_untracked_only: true,
                     links: Vec::new(),

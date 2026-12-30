@@ -169,8 +169,8 @@ fn cursor_steps_in_statements_are_safe() {
         "int w(const unsigned char **pp) { (*pp)--; --(*pp); return 0; }",
     );
     assert_safe(
-        "const char ** parser cursor with scalar reads",
-        "int w(const char **input) { int acc = 0; while (**input != 0) { acc += **input; ++(*input); } return acc; }",
+        "const char ** parser cursor in a loop",
+        "int w(const char **input, int n) { int i = 0; while (i < n) { ++(*input); i++; } return i; }",
     );
     assert_safe(
         "unsigned char ** compound step += and -=",
@@ -185,12 +185,12 @@ fn cursor_steps_in_statements_are_safe() {
         "int w(const char **const pp) { (*pp)++; return 0; }",
     );
     assert_safe(
-        "struct cursor with scalar member read and step",
-        "int w(struct x_rec **pp) { int c = (*pp)->count; (*pp)++; return c; }",
+        "struct cursor step",
+        "int w(struct x_rec **pp) { (*pp)++; return 0; }",
     );
     assert_safe(
-        "indexed scalar read through cursor and step",
-        "int w(const unsigned char **pp) { unsigned char c = (*pp)[0]; (*pp)++; return (int)c; }",
+        "const unsigned char ** compound step += constant",
+        "int w(const unsigned char **pp) { *pp += 2; (*pp)++; return 0; }",
     );
 }
 

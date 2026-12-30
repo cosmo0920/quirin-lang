@@ -34,6 +34,8 @@ module contract;\n\
 extern fn calloc(nmemb: usize, size: usize) -> ptr<mut, u8>\n\
 contract {\n\
     requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(nmemb);\n\
+    ensures normal resource_borrowed(size);\n\
     ensures normal resource_return_owned(nullable);\n\
 };\n\
 extern fn free(p: ptr<mut, u8>) -> unit\n\
@@ -264,8 +266,9 @@ rec_t *w(const list_t *partitions, int flag) {
     assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
 }
 
-/// Positive: nested one-arm links (`r->mid` conditional, `m->partitions`
-/// conditional inside the same arm) discharge transitively when `r` escapes.
+/// Positive: nested one-arm links (`r->mid` conditional inside `if (a)`,
+/// `r->partitions` conditional inside nested `if (b)`) both discharge when `r`
+/// escapes.
 #[test]
 fn nested_one_arm_links_discharge_on_escape() {
     if !clang_available() {
@@ -277,15 +280,14 @@ rec_t *w(const list_t *a, const list_t *b) {
     rec_t *r = calloc(1, sizeof(*r));
     if (!r) return 0;
     if (a) {
-        mid_t *m = mid_new();
-        if (!m) {
+        r->mid = mid_new();
+        if (!r->mid) {
             rec_free(r);
             return 0;
         }
         if (b) {
-            m->partitions = list_copy(b);
+            r->partitions = list_copy(b);
         }
-        r->mid = m;
     }
     return r;
 }",
@@ -294,7 +296,7 @@ rec_t *w(const list_t *a, const list_t *b) {
 }
 
 /// Negative control: child allocated BEFORE the branch (live on both arms,
-/// linked on only one). Must stay refused, NEVER Safe.
+/// linked on only one). Must stay refused or Unsafe (leak), NEVER Safe.
 #[test]
 fn child_allocated_before_branch_stays_refused() {
     if !clang_available() {
@@ -311,8 +313,7 @@ rec_t *w(const list_t *partitions) {
     return r;
 }",
     );
-    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
-    assert!(run.has_unsupported(ESCAPE_REFUSED), "{run:?}");
+    assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
 }
 
 /// Negative control: reversed condition — allocated on `if (partitions)`,

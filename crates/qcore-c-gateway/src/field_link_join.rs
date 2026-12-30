@@ -49,6 +49,7 @@ use crate::legacy_c::{ESCAPED, LIVE};
 
 /// Whether one path's field records a child.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Link {
     /// Not linked on any path reaching here.
     Absent,
@@ -70,6 +71,7 @@ impl Link {
 }
 
 /// The join of two paths' links (`QCore.FieldLinkJoin.joinLink`).
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const fn join_link(one: Link, other: Link) -> Link {
     match (one, other) {
         (Link::Absent, Link::Absent) => Link::Absent,
@@ -110,6 +112,7 @@ impl EscapeStep {
 /// The decision for one child an escape reaches
 /// (`QCore.FieldLinkJoin.escapeStep`). `status` is the child's joined status
 /// bits, `None` when the flow tracks no status for it.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const fn escape_step(partial: bool, status: Option<u8>) -> EscapeStep {
     match status {
         None => EscapeStep::Keep,

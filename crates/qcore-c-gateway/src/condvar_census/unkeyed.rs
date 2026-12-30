@@ -60,6 +60,7 @@ struct Resolver<'a> {
     /// Cached complete caller list for a definition: `Some(callers)` where
     /// each entry is `(caller_def_id, open_paren_idx, close_paren_idx)`, or
     /// `None` if the caller set is incomplete/unresolved (fail-closed).
+    #[allow(clippy::type_complexity)]
     callers: BTreeMap<usize, Option<Vec<(usize, usize, usize)>>>,
 }
 
@@ -105,6 +106,7 @@ impl<'a> Resolver<'a> {
         let words = texts(tokens, inner);
         if let [name] = words.as_slice()
             && let Some(&param_idx) = frame.parameters.get(*name)
+            && !is_name_mutated_in_body(tokens, self.definitions[def_id].body, name)
         {
             return ArgRef::Param(param_idx);
         }
@@ -329,6 +331,71 @@ impl<'a> Resolver<'a> {
         visited.remove(&def_id);
         (!out.is_empty()).then(|| out.into_iter().collect())
     }
+}
+
+/// Fail-closed check: returns `true` if `name` is reassigned, stepped, or has
+/// its address taken anywhere in `body`.
+fn is_name_mutated_in_body(
+    tokens: &[crate::legacy_c::Token],
+    body: (usize, usize),
+    name: &str,
+) -> bool {
+    let (start, end) = body;
+    for i in start..end.min(tokens.len()) {
+        if tokens[i].text != name {
+            continue;
+        }
+        // Skip member accesses `x.name` / `x->name`.
+        if i > start && matches!(tokens[i - 1].text.as_str(), "." | "->") {
+            continue;
+        }
+        // Preceded by `&`, `++`, `--`.
+        if i > start && tokens[i - 1].text == "&" {
+            // Distinguish unary `&name` from binary `expr & name`.
+            let is_binary = i >= start + 2
+                && (tokens[i - 2].text == ")"
+                    || tokens[i - 2].text == "]"
+                    || tokens[i - 2]
+                        .text
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_'));
+            if !is_binary {
+                return true;
+            }
+        }
+        if i >= start + 2 && crate::legacy_c::Token::is_step_pair(&tokens[i - 2..i]) {
+            return true;
+        }
+        // Followed by `=` (not `==`), compound assignment, or `++`/`--`.
+        if let Some(next) = tokens.get(i + 1) {
+            if next.text == "=" {
+                let is_eq = tokens.get(i + 2).is_some_and(|t| t.text == "=");
+                if !is_eq {
+                    return true;
+                }
+            }
+            if matches!(
+                next.text.as_str(),
+                "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>="
+            ) {
+                return true;
+            }
+            if matches!(
+                next.text.as_str(),
+                "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"
+            ) && tokens.get(i + 2).is_some_and(|t| t.text == "=")
+            {
+                return true;
+            }
+            if i + 2 < end.min(tokens.len())
+                && crate::legacy_c::Token::is_step_pair(&tokens[i + 1..i + 3])
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Resolve wrapper caller arguments for unkeyed signal and wait sites.

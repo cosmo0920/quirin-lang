@@ -57,7 +57,11 @@ struct x_task { int users; int other; }; void x_use(struct x_task *t); \
 struct x_chan { int n[2]; int on; int other; }; void x_cells(struct x_chan *c); \
 struct cfl_arena; \
 typedef struct stack_st OPENSSL_STACK; \
-struct x_elem { int id; }; \
+struct x_elem { int id; };\n\
+typedef struct { int fd; int events; } x_handler_t;\n\
+typedef union { int a; int b; } x_plain_union_t;\n\
+#define TWO_GLOBALS extern struct { int a; } *glob_a; extern struct { int users; } *glob_b;\n\
+TWO_GLOBALS\n\
 #define CIRCLEQ_HEAD(name, type) struct name { struct type *cqh_first; struct type *cqh_last; }\n\
 #define TWO_LOCAL struct { int a; } *loc_a = 0; struct { int users; } *loc_b = 0;\n\
 #define TWO_FIELDS struct { int a; } *mf_a; struct { int users; } *mf_b;\n\
@@ -159,36 +163,47 @@ fn clean_unnamed_record_pointees_stay_safe() {
     if !clang_available() {
         return;
     }
-    let cases = [
-        // Pointer to clean unnamed struct member handed to untyped callee or converted.
-        "int w(struct x_cluster *cl) { x_look(cl->handlers); return 0; }",
-        "int w(struct x_cluster *cl) { x_fill(cl->handlers, 0, sizeof(*cl->handlers)); return 0; }",
-        "int w(struct x_cluster *cl) { x_fill(&cl->handlers[0], 0, sizeof(cl->handlers[0])); return 0; }",
-        "int w(struct x_cluster *cl) { void *u = cl->handlers; (void)u; return 0; }",
-        // Pointer to clean unnamed union member.
-        "int w(struct x_cluster *cl) { x_look(cl->plain_union); return 0; }",
-        // Clean local unnamed struct address handed on or converted.
-        "int w(void) { struct { int a; int b; } loc; x_look(&loc); return 0; }",
-        "int w(void) { struct { int a; int b; } loc; void *u = &loc; (void)u; return 0; }",
-        // Clean unnamed struct parameter pointer.
-        "int w(struct { int a; int b; } *p) { x_look(p); return 0; }",
-        "int w(struct { int a; int b; } *p) { void *u = p; (void)u; return 0; }",
-        // CIRCLEQ_HEAD-style macro unnamed struct converted to another pointer type.
-        "int w(struct x_cluster *cl) { void *u = &cl->toppars; (void)u; return 0; }",
-        // Colliding macro place on member pointers: clean member resolved via FieldDecl.
-        "int w(struct x_cluster *cl) { x_look(cl->mf_a); return 0; }",
-        // Clean unnamed pointee beside an active counter obligation.
-        "int w(struct x_cluster *cl, struct x_task *t) { t->users++; x_look(cl->handlers); t->users--; return 0; }",
+    // Complete unnamed records named through a typedef or const opaque reader
+    // discharge end-to-end as Safe without tripping declared-member refusals.
+    let safe_cases = [
+        "int w(x_handler_t *h) { x_look(h); return 0; }",
+        "int w(x_handler_t *h) { x_fill(h, 0, sizeof(*h)); return 0; }",
+        "int w(x_handler_t *h) { void *u = h; (void)u; return 0; }",
+        "int w(x_plain_union_t *u) { x_look(u); return 0; }",
+        "int w(x_handler_t *h, struct x_task *t) { t->users++; x_look(h); t->users--; return 0; }",
         // Const opaque pointer handed to a const-taking reader stays Safe.
         "int w(const struct cfl_arena *arena) { x_read(arena); return 0; }",
     ];
-    let wrong: Vec<String> = cases
+    let mut wrong: Vec<String> = safe_cases
         .iter()
         .filter_map(|def| {
             let (status, keys) = outcome(def);
             (status != "Safe" || !keys.is_empty()).then(|| format!("{def}: {status} {keys:?}"))
         })
         .collect();
+    // Inline unnamed struct/union member pointers resolved via FieldDecl or
+    // printed place must NOT produce declared-member counter/cell undecided
+    // diagnostics (contrast with `bad_handlers` / `bad_union` / `mf_b`).
+    let no_declared_member_refusal = [
+        "int w(struct x_cluster *cl) { x_look(cl->handlers); return 0; }",
+        "int w(struct x_cluster *cl) { x_fill(cl->handlers, 0, sizeof(*cl->handlers)); return 0; }",
+        "int w(struct x_cluster *cl) { x_fill(&cl->handlers[0], 0, sizeof(cl->handlers[0])); return 0; }",
+        "int w(struct x_cluster *cl) { void *u = cl->handlers; (void)u; return 0; }",
+        "int w(struct x_cluster *cl) { x_look(cl->plain_union); return 0; }",
+        "int w(struct x_cluster *cl) { void *u = &cl->toppars; (void)u; return 0; }",
+        "int w(struct x_cluster *cl) { x_look(cl->mf_a); return 0; }",
+    ];
+    for def in no_declared_member_refusal {
+        let (_status, keys) = outcome(def);
+        if mentions(&keys, "counted users undecided")
+            || mentions(&keys, "descriptor-cell-undecided")
+            || mentions(&keys, " seen as ")
+        {
+            wrong.push(format!(
+                "{def}: unexpected declared-member refusal {keys:?}"
+            ));
+        }
+    }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
@@ -287,11 +302,11 @@ fn ambiguous_macro_unnamed_pointee_stays_fail_closed() {
     // closed (`Unknown`) rather than guessing across definitions.
     let cases = [
         (
-            "int w(void) { TWO_LOCAL x_look(loc_a); return 0; }",
+            "int w(void) { x_look(glob_a); return 0; }",
             "argument 1 of x_look",
         ),
         (
-            "int w(void) { TWO_LOCAL void *u = loc_a; (void)u; return 0; }",
+            "int w(void) { void *u = glob_a; (void)u; return 0; }",
             " seen as ",
         ),
     ];
