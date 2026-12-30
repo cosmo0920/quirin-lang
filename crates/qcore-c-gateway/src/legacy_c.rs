@@ -892,13 +892,6 @@ pub enum LegacyInstruction {
         /// and recording rule 14n's premise where premised.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         borrowed_actual_bases: Vec<String>,
-        /// Card **REGISTRY-UNDECIDED-CALL-POISONS-EVERY-BINDING** (rule 10a
-        /// sparing frame for a `ContractCall` refused at transfer): spares only
-        /// plain automatic locals/formals in [`frame_protected_locals`] that do
-        /// not appear anywhere in the call's statement text. Defaults to
-        /// [`RefusedWrites::Unbounded`] (fail-closed).
-        #[serde(default, skip_serializing_if = "RefusedWrites::is_unbounded")]
-        refused_writes: RefusedWrites,
     },
     BranchOnNull {
         source: String,
@@ -1353,7 +1346,7 @@ pub struct TraversalNames {
 /// keeps its `Unsupported` diagnostic, still poisons the path
 /// ([`is_path_poisoning`]) and still makes its function `Unknown`. It only
 /// stops the refusal from destroying facts about names it cannot have written.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RefusedWrites {
     /// Nothing bounds this refusal's effect on the binding environment, so
     /// every binding is poisoned. This is the answer for every refusal that
@@ -1362,7 +1355,6 @@ pub enum RefusedWrites {
     /// for-loop clause, a break or continue outside its construct, a duplicate
     /// or stray label. A parser-delimited complete condition or return
     /// expression now carries its own bounded frame (AOM-POISON-CONDITION-FRAME).
-    #[default]
     Unbounded,
     /// This refusal stands for one statement, for-loop clause, or complete
     /// condition/return expression whose **complete** token text the parser read, and the set carried here is the
@@ -1405,11 +1397,6 @@ pub enum RefusedWrites {
 }
 
 impl RefusedWrites {
-    /// Whether this refusal is unbounded (poisons every binding).
-    fn is_unbounded(&self) -> bool {
-        matches!(self, Self::Unbounded)
-    }
-
     /// Whether this refusal poisons the binding of `place`.
     ///
     /// Fail-closed by construction: an unbounded refusal poisons everything,
@@ -7189,27 +7176,6 @@ impl Parser<'_> {
                 uncontracted_owners,
             }
         }
-    }
-
-    /// Card **REGISTRY-UNDECIDED-CALL-POISONS-EVERY-BINDING** (rule 10a
-    /// sparing frame for a `ContractCall` refused at transfer): spares only
-    /// plain automatic locals/formals in [`Self::frame_protected`] that do not
-    /// appear anywhere in `texts` (so destination, destination roots,
-    /// arguments, argument subexpressions, write positions, and address-taken
-    /// locals are all poisoned).
-    fn call_refused_writes(&self, texts: &[&str]) -> RefusedWrites {
-        let mentioned: BTreeSet<&str> = texts
-            .iter()
-            .copied()
-            .filter(|token| is_identifier(token))
-            .collect();
-        let spared = self
-            .frame_protected
-            .iter()
-            .filter(|name| !mentioned.contains(name.as_str()))
-            .cloned()
-            .collect();
-        RefusedWrites::Sparing(spared)
     }
 
     fn parse_block(&mut self) -> Result<Vec<Statement>, usize> {

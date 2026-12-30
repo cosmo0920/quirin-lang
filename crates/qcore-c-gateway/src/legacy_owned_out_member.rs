@@ -193,7 +193,6 @@ impl Parser<'_> {
                 member_release_actuals,
                 characterised_touched,
                 borrowed_actual_bases,
-                refused_writes,
             }) if function == minted
                 && contract == minted_contract
                 && produced_sites.is_empty()
@@ -218,7 +217,6 @@ impl Parser<'_> {
                     member_release_actuals,
                     characterised_touched,
                     borrowed_actual_bases,
-                    refused_writes,
                 }
             }
             _ => {

@@ -2335,7 +2335,6 @@ impl Parser<'_> {
                     member_release_actuals: Vec::new(),
                     characterised_touched: None,
                     borrowed_actual_bases,
-                    refused_writes: self.call_refused_writes(&texts),
                     scalar_actuals,
                     container,
                     retention: None,

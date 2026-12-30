@@ -6533,7 +6533,6 @@ pub(super) fn transfer_base(
             member_release_actuals: _,
             characterised_touched: _,
             borrowed_actual_bases: _,
-            refused_writes,
         } => {
             // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call
             // whose other actual names the reallocated object is refused.
@@ -6645,19 +6644,9 @@ pub(super) fn transfer_base(
                             ),
                         },
                     });
-                    // Card REGISTRY-UNDECIDED-CALL-POISONS-EVERY-BINDING
-                    // (rule 10a): poison every binding outside the call's
-                    // sparing frame (and always the destination/its root),
-                    // sparing unrelated non-address-taken automatic locals
-                    // while keeping the refusal intact.
-                    for (binding, pointer) in state.pointers.iter_mut() {
-                        if refused_writes.poisons(binding)
-                            || place == binding
-                            || crate::may_alias::place_root(place) == Some(binding.as_str())
-                        {
-                            pointer.unknown = true;
-                            pointer.may_be_null = true;
-                        }
+                    for pointer in state.pointers.values_mut() {
+                        pointer.unknown = true;
+                        pointer.may_be_null = true;
                     }
                 }
                 None => {

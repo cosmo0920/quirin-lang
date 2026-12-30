@@ -58,7 +58,6 @@ fn release_node() -> LegacyCfgNode {
             member_release_actuals: Vec::new(),
             characterised_touched: None,
             borrowed_actual_bases: Vec::new(),
-            refused_writes: Default::default(),
         },
         vec![1],
         1,
