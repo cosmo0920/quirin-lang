@@ -506,6 +506,10 @@ mod owned_out_member_route;
 // flow; the formulas and the decision live in `crate::member_handoff`.
 #[path = "legacy_member_handoff.rs"]
 mod member_handoff_route;
+// Card CUSTODY-BREAKAGE-SETTER-HANDOFF (rules 70, 38k): a pure same-unit
+// rule-70 setter call lowered as rule 38k's hand-off.
+#[path = "legacy_setter_handoff.rs"]
+mod setter_handoff_route;
 // Card CB-2 (rule 11qc): the correlated-guard pairing and its false-edge
 // refinement; the premises live in `crate::correlated_guard`.
 #[path = "legacy_correlated_guard.rs"]
@@ -8643,6 +8647,21 @@ impl Parser<'_> {
             return statement;
         }
         // MEMBER-EFFECT-STORES hook (rule 38k): end
+        // Card CUSTODY-BREAKAGE-SETTER-HANDOFF (rules 70, 38k): a standalone
+        // call to a pure same-unit rule-70 setter handed the caller's own
+        // allocation, read as rule 38k's hand-off under H1-H3 and
+        // `mes_caller_slot`.
+        let before = self.probe_state();
+        let setter_handoff = self.setter_handoff_statement(tokens, line, origin, &instruction);
+        if let Some(statement) = self.unless_a_hidden_place(
+            "setter_handoff_statement",
+            tokens,
+            line,
+            &before,
+            setter_handoff,
+        ) {
+            return statement;
+        }
         // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS (rule 12k). Asked last,
         // only for the gate's refusal: it names the uncontracted callee where
         // the callee decides; the node stays the same refusal with its writes.

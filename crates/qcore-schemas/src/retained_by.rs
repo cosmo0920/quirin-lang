@@ -343,6 +343,14 @@ pub struct RetainingContract {
     /// declaration before the card serializes as it did.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overwritten_paths: Vec<OverwrittenPath>,
+    /// Card **CUSTODY-BREAKAGE-SETTER-HANDOFF** (rules 70, 38k): set only by
+    /// the gateway's derived rule-70 retention summary when the callee's CFG
+    /// consists solely of its unconditional retained stores (straight-line,
+    /// acyclic, no other instructions or publications) and every formal is
+    /// `Borrowed` with a `None` result. Never set by the loader; omitted when
+    /// false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pure_retention_setter: bool,
     /// Card **MK-EVENT-DESCRIPTOR-QUANT** (§C04.6.2, rule 38): the
     /// declaration's descriptor cells, canonical. Omitted when empty, so every
     /// retaining declaration before the card serializes as it did.
@@ -480,6 +488,7 @@ impl RetainingContract {
             path_retentions: Vec::new(),
             removals: Vec::new(),
             overwritten_paths: Vec::new(),
+            pure_retention_setter: false,
             descriptor_cells: crate::descriptor_cell::DescriptorCells::default(),
             lifetime: None,
             registration: None,
