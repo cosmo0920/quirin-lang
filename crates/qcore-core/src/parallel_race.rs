@@ -406,6 +406,12 @@ pub struct UnreadAccess {
     /// Immediate preceding member name for chained `UnreadCause::Base` accesses
     /// (e.g. `Some("ins")` for `ctx->ins->log_level`), `None` otherwise.
     pub parent_member: Option<String>,
+    /// Canonical structured object path rooted at a known variable for
+    /// resolvable chained, element, or compatible-cast `UnreadCause::Base`
+    /// accesses (e.g. `Some("a->f")`, `Some("a[*].f")`, `Some("count")`), or
+    /// `None` when the base is genuinely unreadable
+    /// (card PARALLEL-RACE-UNREAD-BASE-PRECISION).
+    pub resolved_path: Option<String>,
     pub cause: UnreadCause,
     /// `Write` only where the member's own storage is written whatever its
     /// type is; an address or a write through the member is not one.
@@ -610,6 +616,25 @@ fn indirect_refusal(access: &FieldAccess) -> (usize, String) {
         format!("write through member `{field}`")
     };
     (access.line, what)
+}
+
+/// The refusal for an unread base access that could not be discharged.
+fn unread_base_refusal(unread: &UnreadAccess) -> (usize, String) {
+    let field = &unread.field;
+    (
+        unread.line,
+        format!("access to member `{field}` through an unread base"),
+    )
+}
+
+/// Single known owner type for a resolved [`UnreadAccess`], or `None` when
+/// unknown or ambiguous (fail-closed aliasing).
+fn unread_owner_type(unread: &UnreadAccess) -> Option<&str> {
+    if unread.owner_types.len() == 1 {
+        unread.owner_types.iter().next().map(String::as_str)
+    } else {
+        None
+    }
 }
 
 /// One `Unknown` for everything refused in a function.
@@ -1158,6 +1183,16 @@ pub fn check_parallel_program(
         String,
         Vec<(&FieldAccess, BTreeSet<String>)>,
     > = BTreeMap::new();
+    #[allow(clippy::type_complexity)]
+    let mut resolved_worker_by_path: BTreeMap<
+        String,
+        Vec<(&str, &UnreadAccess, BTreeSet<String>, BTreeSet<String>, bool)>,
+    > = BTreeMap::new();
+    #[allow(clippy::type_complexity)]
+    let mut resolved_master_by_path: BTreeMap<
+        String,
+        Vec<(&str, &UnreadAccess, BTreeSet<String>, BTreeSet<String>, bool)>,
+    > = BTreeMap::new();
 
     // Determine which master functions spawn a thread_confined worker.
     let mut master_spawners: BTreeMap<String, Vec<&SpawnSite>> = BTreeMap::new();
@@ -1437,6 +1472,15 @@ pub fn check_parallel_program(
             {
                 return false;
             }
+            // Card PARALLEL-RACE-UNREAD-BASE-PRECISION: a chained, element, or
+            // compatible-cast base rooted at a known variable with a held lock
+            // is checked by structured object path + lockset comparison below.
+            if unread.cause == UnreadCause::Base
+                && unread.resolved_path.is_some()
+                && !effective_locks.is_empty()
+            {
+                return false;
+            }
             let position = if is_worker_entry {
                 UnreadPosition::WorkerEntry
             } else {
@@ -1465,6 +1509,104 @@ pub fn check_parallel_program(
                 unread.after_spawn_before_join,
             )
         });
+        for unread in &summary.unread_accesses {
+            if unread.cause != UnreadCause::Base || !unread.may_be_shared {
+                continue;
+            }
+            let Some(path) = unread.resolved_path.as_deref() else {
+                continue;
+            };
+            if matches_global_immutable(unread)
+                && immutable_member_unread_verdict(true, unread.kind) != ParallelVerdict::Unknown
+            {
+                continue;
+            }
+            if matches!(
+                parallel_init_verdict_for(func, unread),
+                Some(ParallelVerdict::Safe | ParallelVerdict::Unsafe)
+            ) {
+                continue;
+            }
+            let mut effective_locks = unread.must_held_locks.clone();
+            if let Some(caller_locks) = propagated_locks.get(func) {
+                effective_locks.extend(caller_locks.iter().cloned());
+            }
+            let has_lock = !effective_locks.is_empty();
+            let reaches_context = unread.owner_types.is_empty()
+                || unread
+                    .owner_types
+                    .iter()
+                    .any(|ty| shared_types.contains(ty));
+            let is_single_threaded_helper = disciplines
+                .get(func)
+                .is_some_and(|ds| ds.contains(&ParallelDiscipline::SingleThreaded));
+            let helper_concurrent = several && !is_single_threaded_helper;
+            let mut covered_by_discipline = false;
+            if has_lock {
+                for disc in &active {
+                    match disc {
+                        ParallelDiscipline::GuardedBy { field, lock_field } if field == path => {
+                            covered_by_discipline = true;
+                            let held = effective_locks.contains(lock_field);
+                            let found = guarded_verdict(unread.kind, held);
+                            if found == ParallelVerdict::Unknown {
+                                refused.insert(unread_base_refusal(unread));
+                            } else if found == ParallelVerdict::Unsafe {
+                                verdict = verdict.join(ParallelVerdict::Unsafe);
+                                diagnostics.push(ParallelDiagnostic {
+                                    function: summary.function.clone(),
+                                    unit_path: summary.unit_path.clone(),
+                                    line: unread.line,
+                                    verdict: ParallelVerdict::Unsafe,
+                                    severity: None,
+                                    kind: ParallelDiagnosticKind::UnguardedAccess {
+                                        field: field.clone(),
+                                        required_lock: lock_field.clone(),
+                                        kind: unread.kind.proved().unwrap_or(unread.kind),
+                                    },
+                                });
+                            }
+                        }
+                        ParallelDiscipline::Immutable { field } if field == path => {
+                            covered_by_discipline = true;
+                            let found = immutable_verdict(unread.kind);
+                            if found == ParallelVerdict::Unknown {
+                                refused.insert(unread_base_refusal(unread));
+                            } else if found == ParallelVerdict::Unsafe {
+                                verdict = verdict.join(ParallelVerdict::Unsafe);
+                                diagnostics.push(ParallelDiagnostic {
+                                    function: summary.function.clone(),
+                                    unit_path: summary.unit_path.clone(),
+                                    line: unread.line,
+                                    verdict: ParallelVerdict::Unsafe,
+                                    severity: None,
+                                    kind: ParallelDiagnosticKind::ImmutableWrite {
+                                        field: field.clone(),
+                                    },
+                                });
+                            }
+                        }
+                        ParallelDiscipline::ThreadConfined => {
+                            covered_by_discipline = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if !covered_by_discipline && (is_worker_entry || (helper_concurrent && reaches_context))
+            {
+                resolved_worker_by_path
+                    .entry(path.to_owned())
+                    .or_default()
+                    .push((
+                        summary.function.as_str(),
+                        unread,
+                        entries.clone(),
+                        effective_locks,
+                        has_lock,
+                    ));
+            }
+        }
         for call in &summary.whole_object_calls {
             let has_body = summaries.contains_key(&call.callee);
             let position = if is_worker_entry {
@@ -1659,13 +1801,128 @@ pub fn check_parallel_program(
             });
         }
 
+        let spawned_entries: BTreeSet<String> = caller_spawns
+            .iter()
+            .map(|s| s.entry_function.clone())
+            .collect();
+        let active = disciplines_for(caller, Some(&spawned_entries));
+        let is_confined = active
+            .iter()
+            .any(|d| matches!(d, ParallelDiscipline::ThreadConfined));
+
         let mut refused = unread_refusals(summary, |unread| {
+            if unread.cause == UnreadCause::Base
+                && unread.resolved_path.is_some()
+                && !unread.must_held_locks.is_empty()
+            {
+                return false;
+            }
             unread_refuses(
                 UnreadPosition::Master,
                 unread.may_be_shared,
                 unread.after_spawn_before_join,
             )
         });
+        for unread in &summary.unread_accesses {
+            if !unread.after_spawn_before_join || unread.cause != UnreadCause::Base {
+                continue;
+            }
+            let Some(path) = unread.resolved_path.as_deref() else {
+                continue;
+            };
+            let has_lock = !unread.must_held_locks.is_empty();
+            if has_lock {
+                if is_confined {
+                    if confined_verdict(unread.kind) == ParallelVerdict::Unknown {
+                        refused.insert(unread_base_refusal(unread));
+                    } else {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: summary.function.clone(),
+                            unit_path: summary.unit_path.clone(),
+                            line: unread.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            severity: None,
+                            kind: ParallelDiagnosticKind::ConfinedMasterAccess {
+                                field: path.to_owned(),
+                                kind: unread.kind.proved().unwrap_or(unread.kind),
+                            },
+                        });
+                    }
+                    continue;
+                }
+                let mut covered = false;
+                for disc in &active {
+                    match disc {
+                        ParallelDiscipline::GuardedBy { field, lock_field } if field == path => {
+                            covered = true;
+                            let held = unread.must_held_locks.contains(lock_field);
+                            let found = guarded_verdict(unread.kind, held);
+                            if found == ParallelVerdict::Unknown {
+                                refused.insert(unread_base_refusal(unread));
+                            } else if found == ParallelVerdict::Unsafe {
+                                verdict = verdict.join(ParallelVerdict::Unsafe);
+                                diagnostics.push(ParallelDiagnostic {
+                                    function: summary.function.clone(),
+                                    unit_path: summary.unit_path.clone(),
+                                    line: unread.line,
+                                    verdict: ParallelVerdict::Unsafe,
+                                    severity: None,
+                                    kind: ParallelDiagnosticKind::UnguardedAccess {
+                                        field: field.clone(),
+                                        required_lock: lock_field.clone(),
+                                        kind: unread.kind.proved().unwrap_or(unread.kind),
+                                    },
+                                });
+                            }
+                        }
+                        ParallelDiscipline::Immutable { field } if field == path => {
+                            covered = true;
+                            let found = immutable_verdict(unread.kind);
+                            if found == ParallelVerdict::Unknown {
+                                refused.insert(unread_base_refusal(unread));
+                            } else if found == ParallelVerdict::Unsafe {
+                                verdict = verdict.join(ParallelVerdict::Unsafe);
+                                diagnostics.push(ParallelDiagnostic {
+                                    function: summary.function.clone(),
+                                    unit_path: summary.unit_path.clone(),
+                                    line: unread.line,
+                                    verdict: ParallelVerdict::Unsafe,
+                                    severity: None,
+                                    kind: ParallelDiagnosticKind::ImmutableWrite {
+                                        field: field.clone(),
+                                    },
+                                });
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if !covered {
+                    resolved_master_by_path
+                        .entry(path.to_owned())
+                        .or_default()
+                        .push((
+                            summary.function.as_str(),
+                            unread,
+                            spawned_entries.clone(),
+                            unread.must_held_locks.clone(),
+                            true,
+                        ));
+                }
+            } else {
+                resolved_master_by_path
+                    .entry(path.to_owned())
+                    .or_default()
+                    .push((
+                        summary.function.as_str(),
+                        unread,
+                        spawned_entries.clone(),
+                        BTreeSet::new(),
+                        false,
+                    ));
+            }
+        }
         for call in &summary.whole_object_calls {
             let has_body = summaries.contains_key(&call.callee);
             if whole_object_call_refuses(
@@ -1684,15 +1941,6 @@ pub fn check_parallel_program(
                 ));
             }
         }
-
-        let spawned_entries: BTreeSet<String> = caller_spawns
-            .iter()
-            .map(|s| s.entry_function.clone())
-            .collect();
-        let active = disciplines_for(caller, Some(&spawned_entries));
-        let is_confined = active
-            .iter()
-            .any(|d| matches!(d, ParallelDiscipline::ThreadConfined));
 
         for access in &summary.accesses {
             if !access.after_spawn_before_join {
@@ -2023,6 +2271,281 @@ pub fn check_parallel_program(
                                 other_line: wa2.line,
                             },
                         });
+                    }
+                }
+            }
+        }
+    }
+
+    // 4b. Resolved chained/element/cast path conflict check
+    //     (card PARALLEL-RACE-UNREAD-BASE-PRECISION):
+    //     Compare held locks across concurrent accesses on each resolved path
+    //     (and against plain/whole-object accesses on the same path). When at
+    //     least one side holds a lock and conflicts with an unlocked or
+    //     disjoint-lock access, report `Unsafe`; when concurrent reads hold
+    //     disjoint locks, keep fail-closed `Unknown`.
+    for (path, rw_list) in &resolved_worker_by_path {
+        // Master (resolved) vs. Worker (resolved) on `path`.
+        if let Some(rm_list) = resolved_master_by_path.get(path) {
+            for (w_fn, wu, w_entries, w_locks, w_has_lock) in rw_list {
+                for (m_fn, mu, m_entries, m_locks, m_has_lock) in rm_list {
+                    if !*w_has_lock && !*m_has_lock {
+                        continue;
+                    }
+                    if !w_entries.iter().any(|e| m_entries.contains(e)) {
+                        continue;
+                    }
+                    if !owner_types_may_alias(unread_owner_type(wu), unread_owner_type(mu)) {
+                        continue;
+                    }
+                    let common_lock = w_locks.iter().any(|l| m_locks.contains(l));
+                    let found = conflict_verdict(wu.kind, mu.kind, common_lock);
+                    if found == ParallelVerdict::Unsafe {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: (*w_fn).to_owned(),
+                            unit_path: summaries
+                                .get(*w_fn)
+                                .map(|s| s.unit_path.clone())
+                                .unwrap_or_default(),
+                            line: wu.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            severity: None,
+                            kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                                field: path.clone(),
+                                other_function: (*m_fn).to_owned(),
+                                other_line: mu.line,
+                            },
+                        });
+                    } else if found == ParallelVerdict::Unknown || !common_lock {
+                        if *w_has_lock {
+                            worker_refusals
+                                .entry(*w_fn)
+                                .or_default()
+                                .insert(unread_base_refusal(wu));
+                        }
+                        if *m_has_lock {
+                            master_refusals
+                                .entry(*m_fn)
+                                .or_default()
+                                .insert(unread_base_refusal(mu));
+                        }
+                    }
+                }
+            }
+        }
+
+        // Master (plain/whole-object) vs. Worker (resolved, locked) on `path`.
+        let mut plain_master_lists = Vec::new();
+        if let Some(m_accesses) = master_post_spawn_accesses_by_field.get(path) {
+            plain_master_lists.push((m_accesses.as_slice(), false));
+        }
+        if let Some(m_whole) = master_post_spawn_accesses_by_field.get(WHOLE_OBJECT_FIELD) {
+            plain_master_lists.push((m_whole.as_slice(), true));
+        }
+        for (m_accesses, skip_globals) in plain_master_lists {
+            for (w_fn, wu, w_entries, w_locks, w_has_lock) in rw_list {
+                if !*w_has_lock {
+                    continue;
+                }
+                for (ma, m_entries) in m_accesses {
+                    if skip_globals && ma.owner_type.as_deref() == Some("__global__") {
+                        continue;
+                    }
+                    if !w_entries.iter().any(|e| m_entries.contains(e)) {
+                        continue;
+                    }
+                    if !owner_types_may_alias(unread_owner_type(wu), ma.owner_type.as_deref()) {
+                        continue;
+                    }
+                    let common_lock = w_locks.iter().any(|l| ma.must_held_locks.contains(l));
+                    let found = conflict_verdict(wu.kind, ma.kind, common_lock);
+                    if found == ParallelVerdict::Unsafe {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: (*w_fn).to_owned(),
+                            unit_path: summaries
+                                .get(*w_fn)
+                                .map(|s| s.unit_path.clone())
+                                .unwrap_or_default(),
+                            line: wu.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            severity: None,
+                            kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                                field: path.clone(),
+                                other_function: ma.function.clone(),
+                                other_line: ma.line,
+                            },
+                        });
+                    } else if found == ParallelVerdict::Unknown {
+                        worker_refusals
+                            .entry(*w_fn)
+                            .or_default()
+                            .insert(unread_base_refusal(wu));
+                    }
+                }
+            }
+        }
+
+        // Worker (resolved) vs. Worker (resolved) on `path`.
+        for (i, (w_fn1, wu1, entries1, locks1, has_lock1)) in rw_list.iter().enumerate() {
+            for (j, (w_fn2, wu2, entries2, locks2, has_lock2)) in rw_list.iter().enumerate() {
+                if j < i || (!*has_lock1 && !*has_lock2) {
+                    continue;
+                }
+                let concurrent_workers = entries1.iter().any(|e1| {
+                    entries2
+                        .iter()
+                        .any(|e2| e1 != e2 || entry_multi.contains(e1))
+                });
+                if !concurrent_workers {
+                    continue;
+                }
+                if !owner_types_may_alias(unread_owner_type(wu1), unread_owner_type(wu2)) {
+                    continue;
+                }
+                let common_lock = locks1.iter().any(|l| locks2.contains(l));
+                let found = conflict_verdict(wu1.kind, wu2.kind, common_lock);
+                if found == ParallelVerdict::Unsafe {
+                    verdict = verdict.join(ParallelVerdict::Unsafe);
+                    diagnostics.push(ParallelDiagnostic {
+                        function: (*w_fn1).to_owned(),
+                        unit_path: summaries
+                            .get(*w_fn1)
+                            .map(|s| s.unit_path.clone())
+                            .unwrap_or_default(),
+                        line: wu1.line,
+                        verdict: ParallelVerdict::Unsafe,
+                        severity: None,
+                        kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                            field: path.clone(),
+                            other_function: (*w_fn2).to_owned(),
+                            other_line: wu2.line,
+                        },
+                    });
+                } else if found == ParallelVerdict::Unknown || !common_lock {
+                    if *has_lock1 {
+                        worker_refusals
+                            .entry(*w_fn1)
+                            .or_default()
+                            .insert(unread_base_refusal(wu1));
+                    }
+                    if *has_lock2 {
+                        worker_refusals
+                            .entry(*w_fn2)
+                            .or_default()
+                            .insert(unread_base_refusal(wu2));
+                    }
+                }
+            }
+        }
+
+        // Worker (resolved, locked) vs. Worker (plain/whole-object) on `path`.
+        let mut plain_worker_lists = Vec::new();
+        if let Some(w_plain) = worker_accesses_by_field.get(path) {
+            plain_worker_lists.push((w_plain.as_slice(), false));
+        }
+        if let Some(w_whole) = worker_accesses_by_field.get(WHOLE_OBJECT_FIELD) {
+            plain_worker_lists.push((w_whole.as_slice(), true));
+        }
+        for (w_plain, skip_globals) in plain_worker_lists {
+            for (w_fn1, wu1, entries1, locks1, has_lock1) in rw_list {
+                if !*has_lock1 {
+                    continue;
+                }
+                for (wa2, entries2, locks2) in w_plain {
+                    if skip_globals && wa2.owner_type.as_deref() == Some("__global__") {
+                        continue;
+                    }
+                    let concurrent_workers = entries1.iter().any(|e1| {
+                        entries2
+                            .iter()
+                            .any(|e2| e1 != e2 || entry_multi.contains(e1))
+                    });
+                    if !concurrent_workers {
+                        continue;
+                    }
+                    if !owner_types_may_alias(unread_owner_type(wu1), wa2.owner_type.as_deref()) {
+                        continue;
+                    }
+                    let common_lock = locks1.iter().any(|l| locks2.contains(l));
+                    let found = conflict_verdict(wu1.kind, wa2.kind, common_lock);
+                    if found == ParallelVerdict::Unsafe {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: (*w_fn1).to_owned(),
+                            unit_path: summaries
+                                .get(*w_fn1)
+                                .map(|s| s.unit_path.clone())
+                                .unwrap_or_default(),
+                            line: wu1.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            severity: None,
+                            kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                                field: path.clone(),
+                                other_function: wa2.function.clone(),
+                                other_line: wa2.line,
+                            },
+                        });
+                    } else if found == ParallelVerdict::Unknown {
+                        worker_refusals
+                            .entry(*w_fn1)
+                            .or_default()
+                            .insert(unread_base_refusal(wu1));
+                    }
+                }
+            }
+        }
+    }
+
+    // Master (resolved, locked) vs. Worker (plain/whole-object) on `path`.
+    for (path, rm_list) in &resolved_master_by_path {
+        let mut plain_worker_lists = Vec::new();
+        if let Some(w_plain) = worker_accesses_by_field.get(path) {
+            plain_worker_lists.push((w_plain.as_slice(), false));
+        }
+        if let Some(w_whole) = worker_accesses_by_field.get(WHOLE_OBJECT_FIELD) {
+            plain_worker_lists.push((w_whole.as_slice(), true));
+        }
+        for (w_plain, skip_globals) in plain_worker_lists {
+            for (m_fn, mu, m_entries, m_locks, m_has_lock) in rm_list {
+                if !*m_has_lock {
+                    continue;
+                }
+                for (wa, w_entries, w_locks) in w_plain {
+                    if skip_globals && wa.owner_type.as_deref() == Some("__global__") {
+                        continue;
+                    }
+                    if !w_entries.iter().any(|e| m_entries.contains(e)) {
+                        continue;
+                    }
+                    if !owner_types_may_alias(wa.owner_type.as_deref(), unread_owner_type(mu)) {
+                        continue;
+                    }
+                    let common_lock = w_locks.iter().any(|l| m_locks.contains(l));
+                    let found = conflict_verdict(wa.kind, mu.kind, common_lock);
+                    if found == ParallelVerdict::Unsafe {
+                        verdict = verdict.join(ParallelVerdict::Unsafe);
+                        diagnostics.push(ParallelDiagnostic {
+                            function: wa.function.clone(),
+                            unit_path: summaries
+                                .get(&wa.function)
+                                .map(|s| s.unit_path.clone())
+                                .unwrap_or_default(),
+                            line: wa.line,
+                            verdict: ParallelVerdict::Unsafe,
+                            severity: None,
+                            kind: ParallelDiagnosticKind::UnsynchronizedRace {
+                                field: path.clone(),
+                                other_function: (*m_fn).to_owned(),
+                                other_line: mu.line,
+                            },
+                        });
+                    } else if found == ParallelVerdict::Unknown {
+                        master_refusals
+                            .entry(*m_fn)
+                            .or_default()
+                            .insert(unread_base_refusal(mu));
                     }
                 }
             }

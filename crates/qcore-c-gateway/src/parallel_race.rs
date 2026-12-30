@@ -2907,6 +2907,7 @@ fn record_selection(
                 line: tokens[i].line,
                 field: field.to_owned(),
                 parent_member: None,
+                resolved_path: None,
                 cause,
                 kind: AccessKind::Read,
                 may_be_shared: state.is_shared_root(root),
@@ -3012,10 +3013,15 @@ fn record_selection(
                 .map(|tok| tok.text.clone())
         })
         .flatten();
+    let sep_is_arrow = tokens[i].text == "-";
+    let resolved_path = (cause == UnreadCause::Base)
+        .then(|| resolve_chain_object_path(base, sep_is_arrow, field, state, records))
+        .flatten();
     summary.unread_accesses.insert(UnreadAccess {
         line: tokens[i].line,
         field: field.to_owned(),
         parent_member,
+        resolved_path,
         cause,
         kind,
         may_be_shared: calls || roots.iter().any(|root| state.is_shared_root(root)),
@@ -3025,6 +3031,143 @@ fn record_selection(
         must_held_locks: state.must_held_locks.clone(),
     });
     Some(next)
+}
+
+fn canonical_record_type<'a>(ty: &'a str, records: &'a RecordMemberTable) -> &'a str {
+    let mut cur = ty;
+    for _ in 0..8 {
+        match records.aliases.get(cur) {
+            Some(next) if next != cur => cur = next.as_str(),
+            _ => break,
+        }
+    }
+    cur
+}
+
+fn record_types_compatible(a: &str, b: &str, records: &RecordMemberTable) -> bool {
+    a == b || canonical_record_type(a, records) == canonical_record_type(b, records)
+}
+
+/// Parse a simple C record pointer cast `(struct Tag *)`, `(union Tag *)`, or
+/// `(typedef_name *)` (with optional `const`/`volatile`/`restrict` qualifiers).
+/// Rejects scalar casts (`(void *)`, `(char *)`, `(int *)`), double pointers,
+/// and any other form (fail-closed).
+fn parse_simple_record_ptr_cast(cast_tokens: &[Token]) -> Option<String> {
+    let mut s = cast_tokens;
+    let is_qual = |t: &Token| {
+        matches!(
+            t.text.as_str(),
+            "const" | "volatile" | "restrict" | "__restrict" | "__restrict__"
+        )
+    };
+    while s.first().is_some_and(is_qual) {
+        s = &s[1..];
+    }
+    while s.last().is_some_and(is_qual) {
+        s = &s[..s.len() - 1];
+    }
+    if s.last().is_none_or(|t| t.text != "*") {
+        return None;
+    }
+    s = &s[..s.len() - 1];
+    if s.last().is_some_and(|t| t.text == "*") {
+        return None;
+    }
+    while s.last().is_some_and(is_qual) {
+        s = &s[..s.len() - 1];
+    }
+    match s {
+        [kw, tag] if matches!(kw.text.as_str(), "struct" | "union") && is_ident(&tag.text) => {
+            Some(format!("{} {}", kw.text, tag.text))
+        }
+        [ty] if is_ident(&ty.text) && !is_c_scalar_or_qualifier(&ty.text) => Some(ty.text.clone()),
+        _ => None,
+    }
+}
+
+/// Resolve a chained, element, or compatible-cast member base (`p->a->f`,
+/// `p->in.f`, `p->a[i].f`, `((struct job *) arg)->a->f`) rooted at a known
+/// variable to a canonical structured object path (card
+/// PARALLEL-RACE-UNREAD-BASE-PRECISION).
+///
+/// Returns `None` (fail-closed `Unknown`) for genuinely unreadable bases:
+/// pointer arithmetic `(p + 1)->f`, function calls `f(p)->x`, conditionals
+/// `(c ? p : q)->x`, direct root subscripts `p[i].x`, or casts between
+/// incompatible record types.
+fn resolve_chain_object_path(
+    base: &[Token],
+    sep_is_arrow: bool,
+    field: &str,
+    state: &FlowState,
+    records: &RecordMemberTable,
+) -> Option<String> {
+    if base.is_empty() {
+        return None;
+    }
+    let mut pos = if is_ident(&base[0].text) {
+        1usize
+    } else if base[0].text == "("
+        && let Some(outer_close) = matching(base, 0, "(", ")")
+    {
+        let inner = &base[1..outer_close];
+        if inner.first().is_some_and(|t| t.text == "(")
+            && let Some(cast_close) = matching(inner, 0, "(", ")")
+        {
+            let cast_ty = parse_simple_record_ptr_cast(&inner[1..cast_close])?;
+            let mut operand = &inner[cast_close + 1..];
+            while operand.len() >= 2
+                && operand.first().is_some_and(|t| t.text == "(")
+                && operand.last().is_some_and(|t| t.text == ")")
+                && matching(operand, 0, "(", ")") == Some(operand.len() - 1)
+            {
+                operand = &operand[1..operand.len() - 1];
+            }
+            if operand.len() != 1 || !is_ident(&operand[0].text) {
+                return None;
+            }
+            let root = operand[0].text.as_str();
+            if let Some(existing_ty) = state.var_types.get(root)
+                && !record_types_compatible(existing_ty, &cast_ty, records)
+            {
+                return None;
+            }
+            outer_close + 1
+        } else {
+            return None;
+        }
+    } else {
+        return None;
+    };
+
+    // Direct root subscript (`ctx[0].count`) stays fail-closed: the root may
+    // point into an array of distinct objects not covered by `&ctx->lock`.
+    if base.get(pos).is_some_and(|t| t.text == "[") {
+        return None;
+    }
+
+    let mut path = String::new();
+    while pos < base.len() {
+        let step_arrow = base[pos].text == "-";
+        let (seg_field, after_seg) = selected_member(base, pos)?;
+        if !path.is_empty() {
+            path.push_str(if step_arrow { "->" } else { "." });
+        }
+        path.push_str(seg_field);
+        let (after_subs, sub_count) = count_subscripts(base, after_seg);
+        for _ in 0..sub_count {
+            path.push_str("[*]");
+        }
+        pos = after_subs;
+    }
+
+    if path.is_empty() {
+        path.push_str(field);
+    } else {
+        path.push_str(if sep_is_arrow { "->" } else { "." });
+        path.push_str(field);
+    }
+
+    Some(path)
 }
 
 /// What the expression around `root->field` does to the member.
@@ -4308,6 +4451,33 @@ fn extract_lock_field(arg: &[Token]) -> Option<String> {
         && is_ident(&member.text)
     {
         return Some(member.text.clone());
+    }
+    // Chained `->` lock path (`&ctx->a->lock`, `&ctx->a[i]->lock`): resolve to
+    // the structured path after root so distinct sub-object locks never alias.
+    if slice.len() > 4 && is_ident(&slice[0].text) {
+        let mut pos = 1usize;
+        let mut path = String::new();
+        let mut ok = true;
+        while pos < slice.len() {
+            let step_arrow = slice[pos].text == "-";
+            if let Some((seg, after_seg)) = selected_member(slice, pos) {
+                if !path.is_empty() {
+                    path.push_str(if step_arrow { "->" } else { "." });
+                }
+                path.push_str(seg);
+                let (after_subs, sub_count) = count_subscripts(slice, after_seg);
+                for _ in 0..sub_count {
+                    path.push_str("[*]");
+                }
+                pos = after_subs;
+            } else {
+                ok = false;
+                break;
+            }
+        }
+        if ok && !path.is_empty() {
+            return Some(path);
+        }
     }
     None
 }
@@ -8017,6 +8187,308 @@ void forward_unmodeled(struct flb_stream *stream) {
                 report.verdict,
                 ParallelVerdict::Safe,
                 "mutating/escaping/unmodeled helper `{worker_stmt}` must NEVER be Safe: {:?}",
+                report.diagnostics
+            );
+        }
+    }
+
+    /// Card PARALLEL-RACE-UNREAD-BASE-PRECISION: chained, element, and
+    /// compatible-cast member accesses rooted at a known shared context
+    /// discharge to `Safe` when all concurrent accesses hold a common mutex
+    /// lock, report `Unsafe` on unlocked or disjoint-lock conflicting accesses,
+    /// and stay fail-closed `Unknown` on genuinely unreadable bases.
+    #[test]
+    fn chained_and_element_bases_discharge_under_common_lock_and_catch_races() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+};
+"#,
+        );
+        let guarded = contracts_with_worker(GUARDED_JOB);
+        let confined = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel thread_confined #ctx;
+};
+"#,
+        );
+
+        let run_pair = |tbl: &ParallelContractTable, worker_body: &str, master_body: &str| {
+            let source = format!(
+                r#"
+struct leaf {{
+    int f;
+}};
+struct part {{
+    int f;
+    struct leaf *b;
+    pthread_mutex_t lock;
+}};
+struct other {{
+    int count;
+}};
+struct job {{
+    int count;
+    struct part *a;
+    struct part in;
+    struct part items[4];
+    struct part *ptrs[4];
+    struct part *b;
+    pthread_mutex_t lock;
+    pthread_mutex_t lock_a;
+    pthread_mutex_t lock_b;
+}};
+struct part *get_part(struct job *j);
+void *worker_fn(void *arg) {{
+    struct job *ctx = arg;
+    struct job *other = 0;
+    int i = 0;
+    int flag = 1;
+    {worker_body}
+    return 0;
+}}
+int run_master(struct job *ctx) {{
+    pthread_t tid;
+    int j = 0;
+    pthread_create(&tid, 0, worker_fn, ctx);
+    {master_body}
+    pthread_join(tid, 0);
+    return 0;
+}}
+"#
+            );
+            analyze_c_units_parallel(&[("chain_precision.c".into(), source)], tbl)
+        };
+
+        // 1. Common-lock guarded chained, element, and compatible-cast accesses -> Safe.
+        for (label, worker_body, master_body) in [
+            (
+                "chained pointer under common lock",
+                "pthread_mutex_lock(&ctx->lock); ctx->a->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->a->f; pthread_mutex_unlock(&ctx->lock);",
+            ),
+            (
+                "multi-hop chain under common lock",
+                "pthread_mutex_lock(&ctx->lock); ctx->a->b->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->a->b->f; pthread_mutex_unlock(&ctx->lock);",
+            ),
+            (
+                "embedded struct chain under common lock",
+                "pthread_mutex_lock(&ctx->lock); ctx->in.f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->in.f; pthread_mutex_unlock(&ctx->lock);",
+            ),
+            (
+                "element member access under common lock",
+                "pthread_mutex_lock(&ctx->lock); ctx->items[i].f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->items[j].f; pthread_mutex_unlock(&ctx->lock);",
+            ),
+            (
+                "element pointer member access under common lock",
+                "pthread_mutex_lock(&ctx->lock); ctx->ptrs[i]->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->ptrs[j]->f; pthread_mutex_unlock(&ctx->lock);",
+            ),
+            (
+                "chained sub-object lock guarding chained member",
+                "pthread_mutex_lock(&ctx->a->lock); ctx->a->f = 1; pthread_mutex_unlock(&ctx->a->lock);",
+                "pthread_mutex_lock(&ctx->a->lock); int x = ctx->a->f; pthread_mutex_unlock(&ctx->a->lock);",
+            ),
+            (
+                "compatible void* cast chain under common lock",
+                "pthread_mutex_lock(&ctx->lock); ((struct job *) arg)->a->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->a->f; pthread_mutex_unlock(&ctx->lock);",
+            ),
+            (
+                "worker-only locked chain access",
+                "pthread_mutex_lock(&ctx->lock); ctx->a->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+        ] {
+            let report = run_pair(&contracts, worker_body, master_body);
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Safe,
+                "{label} must be Safe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Compatible cast under guarded_by discipline with required lock -> Safe;
+        // with wrong lock -> Unsafe.
+        let cast_guarded_ok = run_pair(
+            &guarded,
+            "pthread_mutex_lock(&ctx->lock); ((struct job *) ctx)->count = 1; pthread_mutex_unlock(&ctx->lock);",
+            "",
+        );
+        assert_eq!(
+            cast_guarded_ok.verdict,
+            ParallelVerdict::Safe,
+            "compatible cast under guarded_by required lock must be Safe: {:?}",
+            cast_guarded_ok.diagnostics
+        );
+        let cast_guarded_wrong = run_pair(
+            &guarded,
+            "pthread_mutex_lock(&ctx->lock_b); ((struct job *) ctx)->count = 1; pthread_mutex_unlock(&ctx->lock_b);",
+            "",
+        );
+        assert_eq!(
+            cast_guarded_wrong.verdict,
+            ParallelVerdict::Unsafe,
+            "compatible cast under wrong lock for guarded_by must be Unsafe: {:?}",
+            cast_guarded_wrong.diagnostics
+        );
+
+        // Multi-worker + transitive helper with caller-propagated lock -> Safe.
+        let multi_helper_src = r#"
+struct part { int f; };
+struct job { struct part *a; struct part items[4]; pthread_mutex_t lock; };
+void helper(struct job *j, int idx) {
+    j->a->f = 1;
+    j->items[idx].f = 2;
+}
+void *worker_fn(void *arg) {
+    struct job *ctx = arg;
+    pthread_mutex_lock(&ctx->lock);
+    helper(ctx, 0);
+    pthread_mutex_unlock(&ctx->lock);
+    return 0;
+}
+int run_master(struct job *ctx) {
+    pthread_t t1;
+    pthread_t t2;
+    pthread_create(&t1, 0, worker_fn, ctx);
+    pthread_create(&t2, 0, worker_fn, ctx);
+    pthread_join(t1, 0);
+    pthread_join(t2, 0);
+    return 0;
+}
+"#;
+        let multi_helper_report = analyze_c_units_parallel(
+            &[("multi_helper.c".into(), multi_helper_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            multi_helper_report.verdict,
+            ParallelVerdict::Safe,
+            "multi-worker helper with caller-propagated lock must be Safe: {:?}",
+            multi_helper_report.diagnostics
+        );
+
+        // 2. Conflicting unlocked or disjoint-lock accesses -> Unsafe (never weakened!).
+        for (label, worker_body, master_body) in [
+            (
+                "locked worker write vs unlocked master read on chain",
+                "pthread_mutex_lock(&ctx->lock); ctx->a->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "int x = ctx->a->f;",
+            ),
+            (
+                "locked worker read vs unlocked master write on chain",
+                "pthread_mutex_lock(&ctx->lock); int x = ctx->a->f; pthread_mutex_unlock(&ctx->lock);",
+                "ctx->a->f = 1;",
+            ),
+            (
+                "disjoint locks on chain write vs read",
+                "pthread_mutex_lock(&ctx->lock_a); ctx->a->f = 1; pthread_mutex_unlock(&ctx->lock_a);",
+                "pthread_mutex_lock(&ctx->lock_b); int x = ctx->a->f; pthread_mutex_unlock(&ctx->lock_b);",
+            ),
+            (
+                "disjoint chained sub-object locks on same path",
+                "pthread_mutex_lock(&ctx->a->lock); ctx->a->f = 1; pthread_mutex_unlock(&ctx->a->lock);",
+                "pthread_mutex_lock(&ctx->b->lock); ctx->a->f = 2; pthread_mutex_unlock(&ctx->b->lock);",
+            ),
+            (
+                "locked worker element write vs unlocked master element read",
+                "pthread_mutex_lock(&ctx->lock); ctx->items[i].f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "int x = ctx->items[j].f;",
+            ),
+            (
+                "disjoint locks on element write vs write",
+                "pthread_mutex_lock(&ctx->lock_a); ctx->items[i].f = 1; pthread_mutex_unlock(&ctx->lock_a);",
+                "pthread_mutex_lock(&ctx->lock_b); ctx->items[j].f = 2; pthread_mutex_unlock(&ctx->lock_b);",
+            ),
+            (
+                "locked cast write vs unlocked plain read",
+                "pthread_mutex_lock(&ctx->lock); ((struct job *) ctx)->count = 1; pthread_mutex_unlock(&ctx->lock);",
+                "int x = ctx->count;",
+            ),
+        ] {
+            let report = run_pair(&contracts, worker_body, master_body);
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Unsafe,
+                "{label} must be Unsafe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Thread-confined master accessing chain before join even under lock -> Unsafe.
+        let confined_report = run_pair(
+            &confined,
+            "pthread_mutex_lock(&ctx->lock); ctx->a->f = 1; pthread_mutex_unlock(&ctx->lock);",
+            "pthread_mutex_lock(&ctx->lock); int x = ctx->a->f; pthread_mutex_unlock(&ctx->lock);",
+        );
+        assert_eq!(
+            confined_report.verdict,
+            ParallelVerdict::Unsafe,
+            "thread_confined master access through chain before join must be Unsafe: {:?}",
+            confined_report.diagnostics
+        );
+
+        // 3. Genuinely unreadable bases stay fail-closed Unknown even when a lock is held.
+        for (label, worker_body, master_body) in [
+            (
+                "pointer arithmetic base under lock",
+                "pthread_mutex_lock(&ctx->lock); (ctx + 1)->count = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+            (
+                "function call return base under lock",
+                "pthread_mutex_lock(&ctx->lock); get_part(ctx)->f = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+            (
+                "conditional expression base under lock",
+                "pthread_mutex_lock(&ctx->lock); (flag ? ctx : other)->count = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+            (
+                "cast to unrelated record type under lock",
+                "pthread_mutex_lock(&ctx->lock); ((struct other *) ctx)->count = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+            (
+                "kept address escape of chained member under lock",
+                "pthread_mutex_lock(&ctx->lock); int *u = &ctx->a->f; *u = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+            (
+                "direct root subscript under lock",
+                "pthread_mutex_lock(&ctx->lock); ctx[0].count = 1; pthread_mutex_unlock(&ctx->lock);",
+                "",
+            ),
+            (
+                "concurrent reads under disjoint locks stay fail-closed Unknown",
+                "pthread_mutex_lock(&ctx->lock_a); int x = ctx->a->f; pthread_mutex_unlock(&ctx->lock_a);",
+                "pthread_mutex_lock(&ctx->lock_b); int y = ctx->a->f; pthread_mutex_unlock(&ctx->lock_b);",
+            ),
+        ] {
+            let report = run_pair(&contracts, worker_body, master_body);
+            assert_eq!(
+                report.verdict,
+                ParallelVerdict::Unknown,
+                "{label} must stay fail-closed Unknown: {:?}",
                 report.diagnostics
             );
         }
