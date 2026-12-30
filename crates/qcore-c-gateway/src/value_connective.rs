@@ -509,6 +509,14 @@ fn volatile(node: &Value) -> bool {
 pub(crate) fn effect_free(node: &Value) -> bool {
     match kind(node) {
         "UnaryExprOrTypeTraitExpr" => return true,
+        // Card K7-CTYPE-TABLE-READS: a read-only `(*__ctype_*_loc())[index]`
+        // classification read is reads-only when its index is reads-only.
+        "ArraySubscriptExpr"
+            if crate::ctype_table_read::effect_free_table_read_index(node).is_some() =>
+        {
+            return crate::ctype_table_read::effect_free_table_read_index(node)
+                .is_some_and(effect_free);
+        }
         "CallExpr" | "StmtExpr" | "CompoundAssignOperator" => return false,
         "BinaryOperator" if node["opcode"].as_str() == Some("=") => return false,
         "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => return false,

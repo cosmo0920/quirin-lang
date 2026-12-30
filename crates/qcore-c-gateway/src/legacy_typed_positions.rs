@@ -100,7 +100,27 @@ impl Parser<'_> {
     /// Hook: the last decision of a call-free condition operand, after every
     /// existing route refused it.
     pub(super) fn typed_condition_decision(&self, tokens: &[Token]) -> Option<LegacyInstruction> {
-        if contains_call(tokens) || contains_braces(tokens) || self.opaque_callee(tokens) {
+        self.typed_condition_decision_inner(tokens, false)
+    }
+
+    /// Card **K7-CTYPE-TABLE-READS**: the same typed condition read for a
+    /// refused condition leaf mentioning a glibc `<ctype.h>` table accessor.
+    pub(super) fn typed_ctype_condition_decision(
+        &self,
+        tokens: &[Token],
+    ) -> Option<LegacyInstruction> {
+        self.typed_condition_decision_inner(tokens, true)
+    }
+
+    fn typed_condition_decision_inner(
+        &self,
+        tokens: &[Token],
+        allow_ctype: bool,
+    ) -> Option<LegacyInstruction> {
+        if (!allow_ctype && contains_call(tokens))
+            || contains_braces(tokens)
+            || self.opaque_callee(tokens)
+        {
             return None;
         }
         let texts = Self::texts(tokens);
@@ -147,7 +167,29 @@ impl Parser<'_> {
         tokens: &[Token],
         position: ConditionPosition,
     ) -> Option<(LegacyInstruction, LegacyInstruction)> {
-        if contains_call(tokens) || contains_braces(tokens) || self.opaque_callee(tokens) {
+        self.typed_assignment_operand_inner(tokens, position, false)
+    }
+
+    /// Card **K7-CTYPE-TABLE-READS**: the same typed assignment operand for a
+    /// refused condition leaf mentioning a glibc `<ctype.h>` table accessor.
+    pub(super) fn typed_ctype_assignment_operand(
+        &self,
+        tokens: &[Token],
+        position: ConditionPosition,
+    ) -> Option<(LegacyInstruction, LegacyInstruction)> {
+        self.typed_assignment_operand_inner(tokens, position, true)
+    }
+
+    fn typed_assignment_operand_inner(
+        &self,
+        tokens: &[Token],
+        position: ConditionPosition,
+        allow_ctype: bool,
+    ) -> Option<(LegacyInstruction, LegacyInstruction)> {
+        if (!allow_ctype && contains_call(tokens))
+            || contains_braces(tokens)
+            || self.opaque_callee(tokens)
+        {
             return None;
         }
         let texts = Self::texts(tokens);
@@ -283,7 +325,8 @@ impl Parser<'_> {
         expression: &[Token],
     ) -> Option<(LegacyInstruction, bool)> {
         if expression.is_empty()
-            || contains_call(expression)
+            || (contains_call(expression)
+                && !crate::ctype_table_read::mentions_accessor(expression))
             || contains_braces(expression)
             || self.opaque_callee(expression)
         {

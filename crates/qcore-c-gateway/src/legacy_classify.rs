@@ -276,6 +276,18 @@ impl Parser<'_> {
             self.record_legacy_typed_parity(tokens, "sub_object_store_call", &store);
             return store;
         }
+        // Card K7-CTYPE-TABLE-READS: read-only `<ctype.h>` table scalar
+        // observations in statements (`int ws = (*__ctype_b_loc())[c] & ...;`,
+        // `out[i] = (*__ctype_tolower_loc())[x];`). Asked only after every
+        // older route refused; `Reader::statement` admits only read-only table
+        // subscripts and keeps writes, escapes and uncontracted calls refused.
+        if matches!(instruction, LegacyInstruction::Unknown { .. })
+            && !contains_braces(tokens)
+            && crate::ctype_table_read::mentions_accessor(tokens)
+            && let Some(typed) = self.typed_path_statement(tokens, &instruction)
+        {
+            return typed;
+        }
         if !consulted || contains_call(tokens) || contains_braces(tokens) {
             return instruction;
         }

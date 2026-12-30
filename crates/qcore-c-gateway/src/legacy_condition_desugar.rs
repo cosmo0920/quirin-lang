@@ -801,7 +801,41 @@ impl Parser<'_> {
                 decision: LegacyInstruction::NoOp,
             });
         }
-        let calls = top_level_calls(&texts)?;
+        let saved = self.probe_state();
+        match self.call_bearing_leaf_plan(tokens, &texts, position) {
+            Ok(plan) => Ok(plan),
+            Err(err) => {
+                self.restore_probe_state(&saved);
+                // Card K7-CTYPE-TABLE-READS: read-only `<ctype.h>` table
+                // classification reads in a refused call-bearing condition leaf.
+                if crate::ctype_table_read::mentions_accessor(tokens) {
+                    if let Some(read) = self.typed_ctype_condition_decision(tokens) {
+                        return Ok(LeafPlan {
+                            calls: Vec::new(),
+                            decision: read,
+                        });
+                    }
+                    if let Some((assignment, decision)) =
+                        self.typed_ctype_assignment_operand(tokens, position)
+                    {
+                        return Ok(LeafPlan {
+                            calls: vec![assignment],
+                            decision,
+                        });
+                    }
+                }
+                Err(err)
+            }
+        }
+    }
+
+    fn call_bearing_leaf_plan(
+        &mut self,
+        tokens: &[Token],
+        texts: &[&str],
+        position: Position,
+    ) -> Result<LeafPlan, Refusal> {
+        let calls = top_level_calls(texts)?;
         // A connective below the leaf's top level would make a call's
         // evaluation conditional in a way this leaf's single branch cannot
         // express.
@@ -820,7 +854,7 @@ impl Parser<'_> {
                 "|" if texts.get(index + 1) == Some(&"|") => {
                     return Err(Refusal::NestedConnective);
                 }
-                "=" if is_assignment_at(&texts, index) => assignments.push(index),
+                "=" if is_assignment_at(texts, index) => assignments.push(index),
                 _ => {}
             }
             index += 1;
@@ -829,7 +863,7 @@ impl Parser<'_> {
         // either the whole leaf or one parenthesized group of it.
         let assigned = match assignments.as_slice() {
             [] => None,
-            [at] => Some(self.assignment_group(&texts, &calls, *at)?),
+            [at] => Some(self.assignment_group(texts, &calls, *at)?),
             _ => return Err(Refusal::AssignmentShape),
         };
         // The residual: every call replaced by a neutral literal, the one

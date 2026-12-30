@@ -304,6 +304,9 @@ pub(crate) struct StatementIndex {
     /// ids of the unit's file-scope object declarations of static, not
     /// thread, storage duration.
     pub(crate) static_object_declarations: Arc<BTreeSet<String>>,
+    /// Card **K7-CTYPE-TABLE-READS**: names of glibc `<ctype.h>` table
+    /// accessors that have a local definition (with body) in this unit.
+    pub(crate) locally_defined_ctype_accessors: Arc<BTreeSet<String>>,
     by_line: Arc<BTreeMap<usize, Vec<Vec<usize>>>>,
     /// The unit's line starts: a node's line is found by binary search.
     line_starts: Arc<Vec<usize>>,
@@ -487,6 +490,8 @@ struct AstIndex {
     thread_local_declarations: Arc<BTreeSet<String>>,
     /// Card FQ-13 (rule 12t).
     static_object_declarations: Arc<BTreeSet<String>>,
+    /// Card K7-CTYPE-TABLE-READS.
+    locally_defined_ctype_accessors: Arc<BTreeSet<String>>,
     /// Card CG22-INDIRECT-CALLS-AND-CALLBACKS (rule 11p): constant tables.
     indirect_tables: Arc<crate::indirect_calls::TableFacts>,
     /// Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES (rule 12n): the stores into
@@ -522,6 +527,8 @@ struct RetainedDeclarations {
     thread_local_declarations: BTreeSet<String>,
     /// Card FQ-13 (rule 12t).
     static_object_declarations: BTreeSet<String>,
+    /// Card K7-CTYPE-TABLE-READS.
+    locally_defined_ctype_accessors: BTreeSet<String>,
     /// Card CG22-INDIRECT-CALLS-AND-CALLBACKS (rule 11p).
     indirect_tables: crate::indirect_calls::TableFacts,
     /// Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES (rule 12n).
@@ -564,6 +571,9 @@ impl RetainedDeclarations {
                 .any(|child| kind(child) == "CompoundStmt")
             && let Some(name) = node["name"].as_str()
         {
+            if crate::ctype_table_read::is_accessor_name(name) {
+                self.locally_defined_ctype_accessors.insert(name.to_owned());
+            }
             self.functions
                 .entry(name.to_owned())
                 .or_default()
@@ -698,6 +708,7 @@ impl AstIndex {
             no_return_declarations: Arc::new(retained.no_return_declarations),
             thread_local_declarations: Arc::new(retained.thread_local_declarations),
             static_object_declarations: Arc::new(retained.static_object_declarations),
+            locally_defined_ctype_accessors: Arc::new(retained.locally_defined_ctype_accessors),
             indirect_tables: Arc::new(retained.indirect_tables),
             member_facts: Arc::new(retained.member_facts),
             state_facts: std::cell::RefCell::default(),
@@ -725,6 +736,7 @@ impl AstIndex {
             no_return_declarations: Arc::new(retained.no_return_declarations),
             thread_local_declarations: Arc::new(retained.thread_local_declarations),
             static_object_declarations: Arc::new(retained.static_object_declarations),
+            locally_defined_ctype_accessors: Arc::new(retained.locally_defined_ctype_accessors),
             indirect_tables: Arc::new(retained.indirect_tables),
             member_facts: Arc::new(retained.member_facts),
             state_facts: std::cell::RefCell::default(),
@@ -1257,6 +1269,7 @@ impl StatementIndex {
                 no_return_declarations: Arc::clone(&ast.no_return_declarations),
                 thread_local_declarations: Arc::clone(&ast.thread_local_declarations),
                 static_object_declarations: Arc::clone(&ast.static_object_declarations),
+                locally_defined_ctype_accessors: Arc::clone(&ast.locally_defined_ctype_accessors),
                 by_line: Arc::clone(by_line),
                 line_starts: Arc::clone(&ast.line_starts),
                 line_tokens: Arc::clone(&ast.line_tokens),
@@ -1408,6 +1421,7 @@ impl StatementIndex {
             enums: &self.enums,
             records: &self.records,
             aggregates: &self.aggregates,
+            locally_defined_ctype_accessors: &self.locally_defined_ctype_accessors,
             never_bound,
             function: Some(&self.function),
             decisions: None,
@@ -1703,6 +1717,9 @@ pub(crate) struct Reader<'a> {
     records: &'a crate::union_bitfield::RecordFacts,
     /// Card CG10-READER-GAPS (rule 71b): the unit's typedef facts.
     aggregates: &'a crate::aggregate_value::AggregateFacts,
+    /// Card K7-CTYPE-TABLE-READS: glibc `<ctype.h>` table accessors with a
+    /// local body in this unit.
+    locally_defined_ctype_accessors: &'a BTreeSet<String>,
     pub(crate) never_bound: &'a dyn Fn(&str) -> bool,
     /// Card CG10-COMMON-TYPED-PLACE (rule 10t): the function whose body the
     /// reader reads, for the tracked-root place's DeclID identity.
@@ -1957,6 +1974,21 @@ impl<'a> Reader<'a> {
                 self.expression(&pair[0])?;
                 self.expression(&pair[1])
             }
+            // K7-CTYPE-TABLE-READS hook: read-only `(*__ctype_*_loc())[index]`.
+            "ArraySubscriptExpr"
+                if crate::ctype_table_read::table_read_index(
+                    node,
+                    self.locally_defined_ctype_accessors,
+                )
+                .is_some() =>
+            {
+                let index = crate::ctype_table_read::table_read_index(
+                    node,
+                    self.locally_defined_ctype_accessors,
+                )?;
+                self.expression(index)
+            }
+            // End K7-CTYPE-TABLE-READS hook.
             "MemberExpr" | "ArraySubscriptExpr" => self.path(node, false, false),
             "UnaryOperator" if node["opcode"].as_str() == Some("*") => {
                 self.path(node, false, false)
