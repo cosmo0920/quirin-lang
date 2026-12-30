@@ -799,19 +799,28 @@ fn structured_waiting_obligations_cover_refusal_families_and_leave_symbol_free_u
         Waits::Obligations(ref ids) if !ids.is_empty()
     ));
 
-    // 3. IndirectAccess (dereference through a struct field + callback slot
-    //    call; neither names its field in the refusal prose).
-    let indirect_unit = extract_typed(
+    // 3. IndirectAccess (store of an owned handle into a struct field + callback
+    //    slot call; neither names its field in the refusal prose).
+    let mut indirect_contracts = ResourceContracts::default();
+    indirect_contracts.insert_contract(
+        "make_ptr",
+        ResourceFunctionContract {
+            result: qcore_schemas::contract::ResourceReturnMode::Owned { nullable: false },
+            ..ResourceFunctionContract::default()
+        },
+    );
+    let indirect_unit = extract_typed_with_contracts(
         &store,
         "indirect.c",
-        "struct Box { int *ptr; };\n\
+        "struct Box { void *ptr; }; void *make_ptr(void);\n\
          struct Runner { void (*run)(int); };\n\
-         void write_field(struct Box *b, int *p) {\n\
-             b->ptr = p;\n\
+         void write_field(struct Box *b) {\n\
+             void *p = make_ptr(); b->ptr = p;\n\
          }\n\
          void invoke_slot(struct Runner *r) {\n\
              r->run(1);\n\
          }\n",
+        &indirect_contracts,
     );
     let wf_entry = indirect_unit
         .functions
