@@ -128,6 +128,10 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card LIBC-PTHREAD-TRYLOCK-CUSTODY (contract spec C04.10, constraint 27,
+// gateway rule 10q as amended): custody-only declaration carrying no
+// lock-state, mutual-exclusion, or synchronization claim; the condvar census
+// keeps refusing `pthread_mutex_trylock` by name (`ReadRefusal::TryOrTimedLock`).
 extern fn pthread_mutex_trylock(mutex: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;

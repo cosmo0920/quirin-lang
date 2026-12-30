@@ -409,6 +409,15 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     them). Do not admit a kind without its own source form, checker rule,
     Lean theorem and sanitized native run.
     [report](../reports/conf-13-conf-mutex-sync-kinds/README.md).
+    **Amended, card `LIBC-PTHREAD-TRYLOCK-CUSTODY` (contract specification
+    C04.10).** `pthread_mutex_trylock` is admitted as a **custody-only**
+    declaration in `quirin-provider-libc` (`libc/pthread_mutex.qv`:
+    `resource_borrowed(mutex)`, `resource_return_none()`, `revision flexible`),
+    carrying no lock-state, mutual-exclusion, or synchronization claim. Nothing
+    about the mutex model or the rule 10q census changes: try/timed mutex locks
+    remain refused (`Q622` on the checked mutex route;
+    `ReadRefusal::TryOrTimedLock` in the condvar census), and
+    `pthread_mutex_timedlock` stays undeclared.
 <!-- preserved:constraint-27:end -->
 
 <!-- generated:rules:end -->

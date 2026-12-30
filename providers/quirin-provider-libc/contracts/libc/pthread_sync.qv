@@ -70,13 +70,17 @@ module contract;
 // obligation's quiescent-phase check, and the borrowed modes say only that no
 // heap custody moves.
 //
-// ## Deliberately NOT declared (constraint 27 keeps them refused)
+// ## Deliberately NOT declared with `resource_thread_sync` (constraint 27 keeps them refused)
 //
 //   `pthread_create` retains `arg` and runs a callback (rule 10j); the census
 //   reads it as the spawn hop. `pthread_cond_broadcast`, the C11 `cnd_*`
 //   calls (libc/threads.qv's custody declarations are unchanged),
-//   `pthread_rwlock_*`, `pthread_mutex_trylock`/`timedlock` and the
-//   attribute and static-initialiser shapes stay as they were.
+//   `pthread_rwlock_*`, `pthread_mutex_trylock` (admitted as a custody-only
+//   declaration in `libc/pthread_mutex.qv` with no lock-state claim under
+//   card `LIBC-PTHREAD-TRYLOCK-CUSTODY` and amended C04.10, while the census
+//   keeps refusing it as `TryOrTimedLock`), `pthread_mutex_timedlock`, and
+//   the attribute and static-initialiser shapes carry no
+//   `resource_thread_sync` obligation and stay refused by the census.
 //
 // ## What this says nothing about
 //

@@ -1140,4 +1140,65 @@ TEST_LIST = {{
     // Negative (fail-closed): `exit` is no longer hardcoded when `libc/stdlib.qv`
     // is absent from contracts.
     assert_ne!(run_with_callee("exit", false), SyncVerdict::Discharged);
+
+/// Card LIBC-PTHREAD-TRYLOCK-CUSTODY (C04.10, constraint 27, rule 10q as
+/// amended): the custody-only `pthread_mutex_trylock` declaration in
+/// `libc/pthread_mutex.qv` carries no `resource_thread_sync` obligation and
+/// makes no lock-state claim; the condvar census continues to refuse
+/// `pthread_mutex_trylock` as `TryOrTimedLock` and does not treat it as
+/// acquiring the mutex for a subsequent `pthread_cond_signal`.
+#[test]
+fn pthread_mutex_trylock_custody_declaration_keeps_census_try_or_timed_lock_refusal() {
+    const PTHREAD_MUTEX: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../providers/quirin-provider-libc/contracts/libc/pthread_mutex.qv"
+    ));
+    let sources = BTreeMap::from([
+        ("libc/pthread_mutex.qv".to_owned(), PTHREAD_MUTEX.to_owned()),
+        ("libc/pthread_sync.qv".to_owned(), CONTRACTS.to_owned()),
+    ]);
+    let contracts = load_resource_contract_sources(&sources).expect("both libc modules load");
+    assert!(
+        contracts.contract("pthread_mutex_trylock").is_some(),
+        "custody-only declaration is present"
+    );
+    let obligations = thread_sync_obligations(&sources).expect("obligations load");
+    assert!(
+        !obligations.contains_key("pthread_mutex_trylock"),
+        "custody-only declaration carries no resource_thread_sync obligation"
+    );
+
+    let extra = r#"
+struct box { pthread_mutex_t mutex; pthread_cond_t cond; int done; };
+
+void signal_after_trylock(struct box *b)
+{
+    if (pthread_mutex_trylock(&b->mutex) == 0) {
+        b->done = 1;
+        pthread_cond_signal(&b->cond);
+        pthread_mutex_unlock(&b->mutex);
+    }
+}
+"#;
+    let census = program(
+        &[NC2],
+        r#"    { "nc2", test_nc2 },"#,
+        &[("src/trylock_signal.c", extra)],
+    );
+    let refused_trylock = census
+        .sites
+        .iter()
+        .filter(|s| s.function == "signal_after_trylock" && s.kind == "refused")
+        .map(|s| s.verdict.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        refused_trylock,
+        vec![SyncVerdict::Refused(KeptRefusal::TryOrTimedLock)],
+        "trylock must remain refused as TryOrTimedLock in the census"
+    );
+    assert_eq!(
+        sites(&census, "signal_after_trylock", "signal")[0].verdict,
+        SyncVerdict::Refused(KeptRefusal::SignalWithoutMutex),
+        "trylock must not be treated as holding the mutex for cond_signal"
+    );
 }

@@ -1733,7 +1733,7 @@ requires resource_thread_sync(thread, join);
   - **`cond_signal`:** Admitted only while `cond`'s paired `mutex` is held.
   - **`cond_init` / `cond_destroy`:** Admitted only in a provably quiescent phase (prior to thread publication, after the final signal ordered under `mutex`, or after verified successful joins of all live threads).
   - **`join` and cross-thread storage release (C5):** `join` requires checking its `0` return code (except under the stop-path rule below). Crucially, storage that another thread may retain can be released **only** after a verified successful join of every live retaining thread (and recursively every child thread spawned by a live retaining thread); publication alone, timed-wait expiry, failed/unchecked joins, or unresolved thread identities grant nothing.
-  - **Intentionally undeclared APIs:** `pthread_cond_broadcast`, C11 `cnd_*` (whose base `libc/threads.qv` custody contracts remain unchanged), reader-writer locks, try/timed mutex locks, and `pthread_create` (which retains an argument and spawns a callback, [C04.4](#c044-unsupported-semantics-and-false-declarations)) remain undeclared. All refusals yield `Unknown`, never `Unsafe`.
+  - **Intentionally undeclared synchronization APIs and custody-only boundary:** `pthread_cond_broadcast`, C11 `cnd_*` (whose base `libc/threads.qv` custody contracts remain unchanged), reader-writer locks, try/timed mutex locks, and `pthread_create` (which retains an argument and spawns a callback, [C04.4](#c044-unsupported-semantics-and-false-declarations)) carry no `resource_thread_sync` declaration and remain refused by the synchronization census. Card `LIBC-PTHREAD-TRYLOCK-CUSTODY` admits a **custody-only** declaration of `pthread_mutex_trylock` in `libc/pthread_mutex.qv` (`resource_borrowed(mutex)`, `resource_return_none()`, `revision flexible`), matching `pthread_mutex_lock`'s pointer-custody statement and carrying **no** lock-state, mutual-exclusion, or synchronization claim; `pthread_mutex_trylock` remains refused by name (`ReadRefusal::TryOrTimedLock`) in the rule 10q census and on the checked mutex route (constraint 27). `pthread_mutex_timedlock` remains undeclared. All refusals yield `Unknown`, never `Unsafe`.
 
 ##### Stop-path join and non-null refinements (`P-POSIX-JOIN`, `P-DEREF`)
 
@@ -1743,7 +1743,7 @@ On teardown/stop paths (gateway rule 10q as amended), the census admits two boun
 2. **Pre-publication dereferenced field non-nullness (`P-DEREF`):** The `NULL` branch of a struct-field check may be excluded when that field is unconditionally dereferenced earlier on every reaching path and written globally only by pre-publication stores.
 3. **Unrepresentable stop patterns:** Observed C thread behaviors outside v1 (branch-conditional joins, unproved ignored join returns, early returns without joining) may be recorded as `resource_review_pending` declarations ([C06.1](#c061-contracts-awaiting-human-review)), remaining withheld (`Pending`/`Unknown`) and discharging nothing.
 
-> **Implementation & Provenance.** `declared_thread_sync_obligations`; gateway rule 10q, constraint 27. Lean model: `QCore.CondvarJoin`. Cards: `W47-CONDVAR-JOIN-PUBLICATION`, `W47-CONDVAR-JOIN-STOP-PATHS`.
+> **Implementation & Provenance.** `declared_thread_sync_obligations`; gateway rule 10q, constraint 27. Lean model: `QCore.CondvarJoin`. Cards: `W47-CONDVAR-JOIN-PUBLICATION`, `W47-CONDVAR-JOIN-STOP-PATHS`, `LIBC-PTHREAD-TRYLOCK-CUSTODY`.
 
 ---
 
