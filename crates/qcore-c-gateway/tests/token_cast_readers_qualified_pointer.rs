@@ -21,6 +21,9 @@
 //! Fixtures use `__SIZE_TYPE__` (never plain `long` at contract positions) so
 //! they read identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -61,7 +64,7 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
@@ -69,7 +72,26 @@ fn analyze(body: &str) -> UnrestrictedLegacyResult {
         "w",
         &contracts(),
     )
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    let (verdict, summary) = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => ("Safe", &certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => ("Unsafe", summary),
+        UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => ("Unknown", summary),
+        other => panic!("no projection at all: {other:?}"),
+    };
+    verdict_lock::record_running_case(
+        &source,
+        verdict,
+        summary.functions["w"]
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    result
 }
 
 #[test]
@@ -161,4 +183,38 @@ fn sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile() {
         !matches!(result, UnrestrictedLegacyResult::Safe(_)),
         "expected non-Safe for volatile store {volatile_store}, got {result:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/token_cast_readers_qualified_pointer.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "token_cast_readers_qualified_pointer",
+        "w",
+        "token_cast_readers_qualified_pointer",
+        &verdict_lock::canonical_contracts_sha256(&[("descriptor_generic.qcore", CONTRACTS)]),
+        &[
+            (
+                "cast_return_escapes_qualified_pointer_and_refuses_volatile",
+                cast_return_escapes_qualified_pointer_and_refuses_volatile as fn(),
+            ),
+            (
+                "cast_place_reads_qualified_borrowed_actual_and_refuses_volatile",
+                cast_place_reads_qualified_borrowed_actual_and_refuses_volatile as fn(),
+            ),
+            (
+                "sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile",
+                sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/token_cast_readers_qualified_pointer.verdicts.lock"
+    ));
 }

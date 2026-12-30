@@ -9047,7 +9047,7 @@ contract {
         let rederived = declared_literal_argument_premise_arms(&contracts).expect("rederives");
         assert_eq!(rederived["my_region_free"].len(), 2);
         // Certificate recheck passes.
-        recheck_resource_contracts(&contracts).expect("recheck passes");
+        check_source_assumptions(&contracts).expect("recheck passes");
 
         // Overlapping arms (same literal `1` twice) are rejected (withheld as conflict or error).
         let overlap = valid.replace(

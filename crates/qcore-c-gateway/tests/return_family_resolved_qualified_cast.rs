@@ -22,6 +22,9 @@
 //! All C fixtures use `__SIZE_TYPE__` and `int`/`char`/`void *` (never plain
 //! `long` at any position) for LLP64 Windows compatibility.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -123,6 +126,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -320,4 +324,47 @@ fn fail_closed_negative_controls() {
         "Unknown",
         &[RETURN_REFUSAL],
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_family_resolved_qualified_cast.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_family_resolved_qualified_cast",
+        "w",
+        "return_family_resolved_qualified_cast",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "descriptor_generic.qcore",
+                include_str!("fixtures/contracts/descriptor_generic.qv"),
+            ),
+            (
+                "derived_result_generic.qcore",
+                include_str!("fixtures/contracts/derived_result_generic.qv"),
+            ),
+        ]),
+        &[
+            (
+                "family_s_qualified_pointer_cast_admissions",
+                family_s_qualified_pointer_cast_admissions as fn(),
+            ),
+            (
+                "family_k_qualified_pointer_cast_admissions_and_custody",
+                family_k_qualified_pointer_cast_admissions_and_custody as fn(),
+            ),
+            (
+                "fail_closed_negative_controls",
+                fail_closed_negative_controls as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_family_resolved_qualified_cast.verdicts.lock"
+    ));
 }

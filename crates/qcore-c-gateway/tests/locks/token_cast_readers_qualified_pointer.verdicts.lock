@@ -1,0 +1,135 @@
+{
+  "cases": {
+    "cast_place_reads_qualified_borrowed_actual_and_refuses_volatile#01": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9a987193ba4af536029401a4e5819439f07d9294e578f244f2cccd30ed2b0d23",
+      "verdict": "Safe"
+    },
+    "cast_place_reads_qualified_borrowed_actual_and_refuses_volatile#02": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a83f0c1606fb6f731de60ae96f396d61180456cf21d7064bb0ca0ecf4338b82f",
+      "verdict": "Safe"
+    },
+    "cast_place_reads_qualified_borrowed_actual_and_refuses_volatile#03": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6169731279170c44c810e1efed34f9c8671b28b65a04dae51c480706670c6a58",
+      "verdict": "Unsafe"
+    },
+    "cast_place_reads_qualified_borrowed_actual_and_refuses_volatile#04": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "44f676e4c05e97c2a16b8305fda366194c22b0facb5e51ce0b42d4dee8a34f99",
+      "verdict": "Unknown"
+    },
+    "cast_place_reads_qualified_borrowed_actual_and_refuses_volatile#05": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5a4886c3ae3025390e4eb803e0d04a78b0370c35844290e9e40d10f3de2bb7f6",
+      "verdict": "Unknown"
+    },
+    "cast_return_escapes_qualified_pointer_and_refuses_volatile#01": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f9713ba0ef95b330ca06ca60d3f5ef40a5ec6ca9618f3c363649597f8a65c485",
+      "verdict": "Safe"
+    },
+    "cast_return_escapes_qualified_pointer_and_refuses_volatile#02": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7725de0ed3c4114558eb33ec979a6b9dd3e0a6f138bc2f8439f37110790584ee",
+      "verdict": "Safe"
+    },
+    "cast_return_escapes_qualified_pointer_and_refuses_volatile#03": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0c97e0227cfe0661335f9767fffa56715862bac30df7aaf35febd0375dda335a",
+      "verdict": "Safe"
+    },
+    "cast_return_escapes_qualified_pointer_and_refuses_volatile#04": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "79fe12e7f84a30d7e832af74bc7d19ab72f1099337becf33bc9e172bbb04c610",
+      "verdict": "Unknown"
+    },
+    "cast_return_escapes_qualified_pointer_and_refuses_volatile#05": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8f374e484aa5602fb34293de01e73823ebc2f633ef0047347f4e5f953344c31e",
+      "verdict": "Unknown"
+    },
+    "sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile#01": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "019db7918bf121c0e47d4c096b04c5c23c0b2fce30c7176e15e90f3a63910f94",
+      "verdict": "Safe"
+    },
+    "sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile#02": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "47d7bd825cfee7ca34d82e0948b9a06c5d87794cfafa33f9935dd5a7c120522e",
+      "verdict": "Safe"
+    },
+    "sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile#03": {
+      "contracts": "token_cast_readers_qualified_pointer",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "84b99dedd09832e7cd61c7671af1c52b09a76d99f022fadc06ca94d4791ae223",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "token_cast_readers_qualified_pointer"
+}
