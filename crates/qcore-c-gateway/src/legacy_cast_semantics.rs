@@ -79,13 +79,6 @@ fn is_plain_name(node: &Value) -> bool {
         )
 }
 
-/// The plain object name a cast converts: its operand through parentheses
-/// and the implicit read, a `DeclRefExpr` of a variable or formal.
-fn named_operand(cast: &Value) -> Option<&Value> {
-    let operand = crate::typed_access_path::strip(children(cast).first()?)?;
-    is_plain_name(operand).then_some(operand)
-}
-
 /// The place a cast converts, for the soundness repair: a plain object name
 /// or a member chain (`a->b.c`) over one, through parentheses and the
 /// implicit read.
@@ -480,7 +473,6 @@ pub(crate) const PLACE_VIEW_VECTORS: &[(&str, &str, bool, bool, bool, bool)] = &
     ("byteView", "byte", false, true, false, false),
 ];
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn removable_name_view_decision(
     value_position: bool,
     class: ConversionClass,
@@ -491,16 +483,16 @@ pub(crate) fn removable_name_view_decision(
     value_position && object_view(class, qualified) && chain_views && plain_name
 }
 
-/// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h amended): whether hook H-U
-/// removes an object view (or chain of object views) over a plain object name
-/// at a value position (`QCore.UncastLaterLowerings.removableNameViewAtPos`).
+/// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h amended) and card
+/// FQ70-VIEW-CHAIN-PRECISION: whether hook H-U removes an object view (or
+/// chain of object views) over a plain object name at a value position
+/// (`QCore.UncastLaterLowerings.removableNameViewAtPos`).
 /// At `Position::CallActual` (`call_actual == true`), it is removed only when
 /// rule 10k's FL-05 table admits the cast/chain (`actual_admitted`), refusing
 /// `punned-view`, unclassified pointees (`union`, anonymous/opaque typedef,
 /// pointer, function), `volatile`/`_Atomic` on either side, and chains
 /// composing to one. At every other value position (`call_actual == false`),
 /// [`removable_name_view_decision`] applies unchanged.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn removable_name_view_at_pos(
     call_actual: bool,
     actual_admitted: bool,
@@ -513,11 +505,18 @@ pub(crate) fn removable_name_view_at_pos(
     removable_name_view_decision(value_position, class, qualified, chain_views, plain_name)
         && (!call_actual || actual_admitted)
 }
+
 /// Whether H-U removes `site`: the table's class at a value position, over a
-/// plain object name (`descriptor` names the function's integer-carried
-/// identities, whose scalar conversion would hide one).
+/// plain object name — directly or through a chain of object views (card
+/// FQ70-VIEW-CHAIN-PRECISION, sound by
+/// `QCore.UncastLaterLowerings.chain_preserves_identity`) — or a member-chain
+/// place view at a call actual admitted by rule 10k's FL-05 table
+/// (`descriptor` names the function's integer-carried identities, whose
+/// scalar conversion would hide one).
 pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) -> bool {
-    let Some(operand) = named_operand(site.node) else {
+    let Some((operand, chain_views, chained)) =
+        chain_operand(site.node).filter(|(operand, _, _)| is_plain_name(operand))
+    else {
         // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 12h,
         // amended): an identity-preserving view of a member-chain place
         // (`(const char *)a->name`) at a call actual is that place, exactly
@@ -533,32 +532,28 @@ pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) 
             | Position::Initializer
             | Position::AssignmentValue
     );
-    match site.class {
-        ConversionClass::ByteView
-        | ConversionClass::TypedView
-        | ConversionClass::PunnedView
-        | ConversionClass::Qualifier => {
-            debug_assert!(site.class.preserves_identity());
-            value_position
-                && !crate::typed_access_path::qual(site.node).is_some_and(|text| {
-                    let (_, qualifiers) = crate::cast_semantics::type_class(text);
-                    qualifiers.volatile || qualifiers.atomic
-                })
-                && (site.position != Position::CallActual
-                    || plain_name_view_at_actual_admitted(site))
-        }
-        ConversionClass::Scalar => {
-            site.position == Position::VariadicTail
-                && qual(operand).is_some_and(|text| {
-                    crate::cast_semantics::type_class(text).0
-                        == crate::cast_semantics::TypeClass::Scalar
-                })
-                && operand["referencedDecl"]["name"]
-                    .as_str()
-                    .is_some_and(|name| !descriptor(name))
-        }
-        _ => false,
+    let call_actual = site.position == Position::CallActual;
+    if removable_name_view_at_pos(
+        call_actual,
+        call_actual && plain_name_view_at_actual_admitted(site),
+        value_position,
+        site.class,
+        qualified_result(site.node),
+        chain_views,
+        true,
+    ) {
+        debug_assert!(site.class.preserves_identity());
+        return true;
     }
+    !chained
+        && site.class == ConversionClass::Scalar
+        && site.position == Position::VariadicTail
+        && qual(operand).is_some_and(|text| {
+            crate::cast_semantics::type_class(text).0 == crate::cast_semantics::TypeClass::Scalar
+        })
+        && operand["referencedDecl"]["name"]
+            .as_str()
+            .is_some_and(|name| !descriptor(name))
 }
 
 /// The statement's tokens with every removable cast replaced by its operand's
@@ -1086,9 +1081,11 @@ impl Parser<'_> {
         let (synthetic, removed) = uncast_tokens(&index, statement, tokens, &|site| {
             removable(site, &|name| descriptors.contains(name))
         })?;
-        // Card FQ-70: a cast that hides a place and is not removed (a chain of
-        // views, a member-chain view outside rule 10k's FL-05 table) would be
-        // read by the older routes as no place; the refusal is kept.
+        // Card FQ-70 / FQ70-VIEW-CHAIN-PRECISION: a cast that hides a place
+        // and is not removed (e.g. a refused punned/unclassified/volatile
+        // plain-name view at a call actual, or a member-chain view outside
+        // rule 10k's FL-05 table) would be read by the older routes as no
+        // place; the refusal is kept.
         if explicit_casts(statement).iter().any(|site| {
             unread_hidden_place(&index, site)
                 && !removable(site, &|name| descriptors.contains(name))

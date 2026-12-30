@@ -447,3 +447,155 @@ fn first_classification_no_node_clean_controls_stay_safe() {
         assert!(run.safe(), "{id}: {run:?}");
     }
 }
+
+/// Card FQ70-VIEW-CHAIN-PRECISION positive controls: chains of sound
+/// object-pointer views over a live plain `DeclRef` name at value positions
+/// (`CallActual` including W44-reclassified statements, `Initializer`,
+/// `AssignmentValue`, and `VariadicTail`) are removed by hook H-U and prove
+/// `Safe`.
+#[test]
+fn view_chain_over_live_plain_name_at_value_positions_is_safe() {
+    if !clang_available() {
+        return;
+    }
+    let live_cases = [
+        (
+            "chain_call_actual_live",
+            "cg_pair((char *)(void *) t, 1); q_free(t);",
+        ),
+        (
+            "parenthesised_chain_call_actual_live",
+            "cg_pair((char *)((void *) t), 1); q_free(t);",
+        ),
+        (
+            "three_link_chain_call_actual_live",
+            "cg_pair((const char *)(char *)(void *) t, 1); q_free(t);",
+        ),
+        (
+            "chain_w44_call_actual_live",
+            "cg_pair((char *)(void *) t, r->code + 1); q_free(t);",
+        ),
+        (
+            "parenthesised_chain_w44_call_actual_live",
+            "cg_pair((char *)((void *) t), r->code + 1); q_free(t);",
+        ),
+        (
+            "three_link_chain_w44_call_actual_live",
+            "cg_pair((const char *)(char *)(void *) t, r->code + 1); q_free(t);",
+        ),
+        (
+            "chain_initializer_live",
+            "void *p = (char *)(void *) t; q_free(p);",
+        ),
+        (
+            "chain_assignment_value_live",
+            "void *p = 0; p = (char *)(void *) t; q_free(p);",
+        ),
+        (
+            "chain_variadic_tail_live",
+            "cg_log(\"%p\", (char *)(void *) t); q_free(t);",
+        ),
+    ];
+    for (id, statements) in live_cases {
+        let run = run(statements);
+        assert!(run.safe(), "{id}: {run:?}");
+    }
+}
+
+/// Card FQ70-VIEW-CHAIN-PRECISION negative fail-closed controls: chains of
+/// casts over a plain name must stay non-`Safe` when the name is already
+/// released, double-freed, or reassigned/leaked; when the chain includes an
+/// integer roundtrip (`(char *)(uptr_t) t`), a function-pointer cast, a
+/// `volatile` link, or a composed `punned-view` at a call actual; or when the
+/// chain stands at a non-value position (dereference, member root, subscript).
+#[test]
+fn view_chain_unsound_or_non_value_positions_stay_non_safe() {
+    if !clang_available() {
+        return;
+    }
+    // Use __SIZE_TYPE__ (LLP64-safe on Windows) for pointer-width integer roundtrip casts.
+    let ptr_int_prefix = "typedef __SIZE_TYPE__ uptr_t;\n";
+    let non_safe_cases = [
+        (
+            "double_free_through_view_chain",
+            source("q_free((char *)(void *) t); q_free((char *)(void *) t);"),
+        ),
+        (
+            "alias_chain_initializer_use_after_free",
+            source(
+                "void *p = (char *)(void *) t; q_free(p); cg_pair((char *)(void *) t, r->code + 1);",
+            ),
+        ),
+        (
+            "alias_chain_assignment_double_free",
+            source("void *p = 0; p = (char *)(void *) t; q_free(p); q_free(t);"),
+        ),
+        (
+            "reassigned_name_leaks_original_allocation",
+            source("t = q_alloc(); cg_pair((char *)(void *) t, r->code + 1); q_free(t);"),
+        ),
+        (
+            "reassigned_to_freed_alias_used_via_chain",
+            source(
+                "struct T *u = q_alloc(); t = u; q_free(u); cg_pair((char *)(void *) t, r->code + 1);",
+            ),
+        ),
+        (
+            "integer_roundtrip_call_actual_w44",
+            format!(
+                "{ptr_int_prefix}{}",
+                source("cg_pair((char *)(uptr_t) t, r->code + 1); q_free(t);")
+            ),
+        ),
+        (
+            "outer_byte_view_over_integer_roundtrip_w44",
+            format!(
+                "{ptr_int_prefix}{}",
+                source("cg_pair((void *)(char *)(uptr_t) t, r->code + 1); q_free(t);")
+            ),
+        ),
+        (
+            "integer_roundtrip_initializer",
+            format!(
+                "{ptr_int_prefix}{}",
+                source("void *p = (void *)(char *)(uptr_t) t; q_free(p);")
+            ),
+        ),
+        (
+            "function_pointer_cast_in_chain_call_actual",
+            source("cg_pair((void *)(void (*)(void)) t, r->code + 1); q_free(t);"),
+        ),
+        (
+            "function_pointer_cast_in_chain_initializer",
+            source("void *p = (void *)(void (*)(void)) t; q_free(p);"),
+        ),
+        (
+            "punned_composed_chain_call_actual_w44",
+            source("cg_pair((int *)(void *) t, r->code + 1); q_free(t);"),
+        ),
+        (
+            "volatile_inner_link_chain_call_actual_w44",
+            source("cg_pair((char *)(volatile void *) t, r->code + 1); q_free(t);"),
+        ),
+        (
+            "volatile_outer_link_chain_call_actual_w44",
+            source("cg_pair((volatile char *)(void *) t, r->code + 1); q_free(t);"),
+        ),
+        (
+            "non_value_dereference_chain",
+            source("*(char *)(void *) t = 0; q_free(t);"),
+        ),
+        (
+            "non_value_member_root_chain",
+            source("((struct T *)(void *) t)->x = 1; q_free(t);"),
+        ),
+        (
+            "non_value_subscript_base_chain",
+            source("((char *)(void *) t)[0] = 0; q_free(t);"),
+        ),
+    ];
+    for (id, src) in non_safe_cases {
+        let run = g_function(&src, "subject");
+        assert!(!run.safe(), "{id}: {run:?}");
+    }
+}

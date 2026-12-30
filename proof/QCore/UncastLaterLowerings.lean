@@ -440,4 +440,71 @@ theorem first_classification_no_node_no_cast_kept (u r : Bool) (a : Answer) :
   cases a <;> cases u <;> cases r <;>
     simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
 
+/-! ## View-chain removal at value positions
+(card FQ70-VIEW-CHAIN-PRECISION, gateway rule 12h amended) -/
+
+theorem object_view_is_view_class (c : ConvClass) (q : Bool)
+    (h : objectView c q = true) :
+    c = .byteView ∨ c = .typedView ∨ c = .punnedView ∨ c = .qualifier := by
+  cases c <;> simp [objectView] at h ⊢
+
+theorem removable_name_view_requires_value_pos (ca aa : Bool) (c : ConvClass) (q cv n : Bool) :
+    removableNameViewAtPos ca aa false c q cv n = false := by
+  simp [removableNameViewAtPos, removableNameView]
+
+theorem removable_name_view_requires_all_chain_views (ca aa v : Bool) (c : ConvClass)
+    (q n : Bool) :
+    removableNameViewAtPos ca aa v c q false n = false := by
+  simp [removableNameViewAtPos, removableNameView]
+
+theorem removable_name_view_requires_plain_name (ca aa v : Bool) (c : ConvClass) (q cv : Bool) :
+    removableNameViewAtPos ca aa v c q cv false = false := by
+  simp [removableNameViewAtPos, removableNameView]
+
+theorem removable_name_view_rejects_qualified (ca aa v : Bool) (c : ConvClass) (cv n : Bool) :
+    removableNameViewAtPos ca aa v c true cv n = false := by
+  simp [removableNameViewAtPos, removableNameView, objectView]
+
+theorem removable_name_view_rejects_integer_to_pointer (ca aa v q cv n : Bool) :
+    removableNameViewAtPos ca aa v .integerToPointer q cv n = false := by
+  simp [removableNameViewAtPos, removableNameView, objectView]
+
+theorem removable_name_view_rejects_pointer_to_integer (ca aa v q cv n : Bool) :
+    removableNameViewAtPos ca aa v .pointerToInteger q cv n = false := by
+  simp [removableNameViewAtPos, removableNameView, objectView]
+
+theorem removable_name_view_rejects_function_pointer (ca aa v q cv n : Bool) :
+    removableNameViewAtPos ca aa v .functionPointer q cv n = false := by
+  simp [removableNameViewAtPos, removableNameView, objectView]
+
+theorem removable_name_view_admits_valid_chain_at_call_actual (c : ConvClass)
+    (hv : objectView c false = true) :
+    removableNameViewAtPos true true true c false true true = true := by
+  simp [removableNameViewAtPos, removableNameView, hv]
+
+theorem removable_name_view_chain_preserves_identity
+    (transfer : Int → Int) (ca aa v : Bool) (c : ConvClass) (q cv n : Bool)
+    (target : Pointee) (innerLinks : List (ConvClass × Pointee)) (val val' : Val)
+    (hrem : removableNameViewAtPos ca aa v c q cv n = true)
+    (hinner : AllViews innerLinks)
+    (hconv : convertChain transfer (innerLinks ++ [(c, target)]) val = .value val') :
+    identityOf val' = identityOf val := by
+  have hbase : removableNameView v c q cv n = true :=
+    removable_name_view_at_pos_refines ca aa v c q cv n hrem
+  have hobj : objectView c q = true := by
+    simp [removableNameView] at hbase
+    exact hbase.1.1.2
+  have hc : c = .byteView ∨ c = .typedView ∨ c = .punnedView ∨ c = .qualifier :=
+    object_view_is_view_class c q hobj
+  have hall : AllViews (innerLinks ++ [(c, target)]) := by
+    intro l hl
+    rw [List.mem_append] at hl
+    cases hl with
+    | inl h => exact hinner l h
+    | inr h =>
+      simp at h
+      subst h
+      exact hc
+  exact chain_preserves_identity transfer (innerLinks ++ [(c, target)]) val val' hall hconv
+
 end QCore.UncastLaterLowerings
