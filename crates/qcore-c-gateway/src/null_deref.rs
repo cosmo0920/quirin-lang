@@ -92,6 +92,8 @@ mod protocol;
 mod range;
 pub use range::Derived as ResultDerivation;
 mod scope;
+// Card OTEL-NULL-SHORT-CIRCUIT-FORMAL.
+mod short_circuit;
 mod walk;
 mod wellformed;
 mod witness;

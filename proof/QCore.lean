@@ -494,6 +494,7 @@ import QCore.NullMemberQualifier
 import QCore.NullMemberScope
 import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
+import QCore.NullShortCircuitFormal
 import QCore.NullTriage
 import QCore.NullTriagePaths
 import QCore.NullableGuardedRelease

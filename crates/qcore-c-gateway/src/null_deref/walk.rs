@@ -28,6 +28,7 @@ use super::ast::{self, callee_name, is_pointer, kids, render, ty};
 use super::conditional::{Cond, Root};
 use super::count_guard::{self, Counts};
 use super::scope::{self, ScopeDecl, StableDecl, StableStore};
+use super::short_circuit::{self, IntConsts};
 use crate::typed_c_ast::kind;
 use qcore_core::null_member_scope::{self, CopyEvent, CopyLink};
 
@@ -169,6 +170,9 @@ pub(super) struct State {
     /// from a memory path, the path's key and the link (`Exact` or `Kept`),
     /// so a non-null test of the copy decides the path.
     copies: BTreeMap<String, (String, CopyLink)>,
+    /// Card OTEL-NULL-SHORT-CIRCUIT-FORMAL: known integer-constant values of
+    /// eligible local variables on every reaching path.
+    pub(super) int_consts: IntConsts,
 }
 
 impl State {
@@ -182,6 +186,7 @@ impl State {
             counts: Counts::default(),
             facts: Facts::new(),
             copies: BTreeMap::new(),
+            int_consts: IntConsts::default(),
         }
     }
 
@@ -242,6 +247,7 @@ impl State {
             counts,
             facts: self.facts.join(&other.facts),
             copies,
+            int_consts: self.int_consts.join(&other.int_consts),
         }
     }
 
@@ -671,6 +677,11 @@ pub(super) struct Walker<'a> {
     /// Card NULL-COUNT-GUARD (rule 105): the unsigned
     /// integer locals and formals whose address is never taken.
     counts: BTreeSet<String>,
+    /// Card OTEL-NULL-SHORT-CIRCUIT-FORMAL: eligible integer locals (by id ->
+    /// desugared type spelling) whose constant values are tracked.
+    int_locals: BTreeMap<String, String>,
+    /// True only while evaluating a peeled loop's first-iteration condition.
+    short_circuit_peel: bool,
 }
 
 /// The AST key of a node (its id, else its offset).
@@ -817,6 +828,9 @@ impl<'a> Walker<'a> {
             cond.enabled = true;
             cond.scalars = Cond::scalars_of(function, &taken);
         }
+        // Card OTEL-NULL-SHORT-CIRCUIT-FORMAL: eligible integer locals whose
+        // constant values are tracked.
+        let int_locals = short_circuit::eligible_locals(function, &taken);
         let mut walker = Walker {
             env,
             function: name.to_owned(),
@@ -843,6 +857,8 @@ impl<'a> Walker<'a> {
             stable_stores: BTreeMap::new(),
             untyped_writes: BTreeMap::new(),
             counts,
+            int_locals,
+            short_circuit_peel: false,
         };
         let mut state = State {
             live: true,
@@ -853,6 +869,7 @@ impl<'a> Walker<'a> {
             counts: Counts::default(),
             facts: Facts::new(),
             copies: BTreeMap::new(),
+            int_consts: IntConsts::default(),
         };
         let parameter_sites = kids(function)
             .filter(|c| kind(c) == "ParmVarDecl")
@@ -1819,6 +1836,7 @@ impl<'a> Walker<'a> {
         // variable's count facts.
         if let Some(id) = count_guard::written_variable(lhs) {
             state.counts.forget(id);
+            state.int_consts.forget(id);
         }
         // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the facts and
         // marks the store invalidates.
@@ -2310,7 +2328,16 @@ impl<'a> Walker<'a> {
             "=" => {
                 let place = self.lvalue(lhs, state);
                 let value = self.eval(rhs, state);
+                let rhs_const =
+                    short_circuit::const_int(rhs, &state.int_consts, &self.env.unit.enum_values);
                 self.store(lhs, place.clone(), &value, state);
+                if let Some(id) = count_guard::written_variable(lhs)
+                    && let Some(decl_ty) = self.int_locals.get(id)
+                    && let Some(const_val) = rhs_const
+                    && short_circuit::fits_type(const_val, decl_ty)
+                {
+                    state.int_consts.set(id.to_owned(), const_val);
+                }
                 // The assignment's value is its left operand's after the store
                 // (C11 6.5.16p3): a test of `(p = f()) != NULL` tests `p`.
                 let readable = match &place {
@@ -2835,12 +2862,38 @@ impl<'a> Walker<'a> {
                 };
                 match node["opcode"].as_str().unwrap_or("") {
                     "&&" => {
-                        let (t1, f1) = self.condition(lhs, state, proof.clone());
+                        let decided = self
+                            .short_circuit_peel
+                            .then(|| {
+                                short_circuit::decide_bool(
+                                    lhs,
+                                    &state.int_consts,
+                                    &self.env.unit.enum_values,
+                                )
+                            })
+                            .flatten();
+                        let (t1, mut f1) = self.condition(lhs, state, proof.clone());
+                        if decided == Some(true) {
+                            f1 = State::dead(t1.firsts.len());
+                        }
                         let (t2, f2) = self.condition(rhs, t1, proof);
                         (t2, f1.join(&f2))
                     }
                     "||" => {
-                        let (t1, f1) = self.condition(lhs, state, proof.clone());
+                        let decided = self
+                            .short_circuit_peel
+                            .then(|| {
+                                short_circuit::decide_bool(
+                                    lhs,
+                                    &state.int_consts,
+                                    &self.env.unit.enum_values,
+                                )
+                            })
+                            .flatten();
+                        let (mut t1, f1) = self.condition(lhs, state, proof.clone());
+                        if decided == Some(false) {
+                            t1 = State::dead(f1.firsts.len());
+                        }
                         let (t2, f2) = self.condition(rhs, f1, proof);
                         (t1.join(&t2), f2)
                     }
@@ -2969,6 +3022,7 @@ impl<'a> Walker<'a> {
                     }
                     let id = decl["id"].as_str().unwrap_or("").to_owned();
                     state.counts.forget(&id);
+                    state.int_consts.forget(&id);
                     // Card OTEL-PROTO-NULL-CONDITIONAL-READING: a declaration
                     // is a fresh variable: no fact names it.
                     if self.cond.enabled {
@@ -2984,6 +3038,16 @@ impl<'a> Walker<'a> {
                     match init {
                         Some(init) if !static_storage => {
                             let value = self.eval(init, &mut state);
+                            if let Some(decl_ty) = self.int_locals.get(&id)
+                                && let Some(const_val) = short_circuit::const_int(
+                                    init,
+                                    &state.int_consts,
+                                    &self.env.unit.enum_values,
+                                )
+                                && short_circuit::fits_type(const_val, decl_ty)
+                            {
+                                state.int_consts.set(id.clone(), const_val);
+                            }
                             if self.tracked.contains(&id) {
                                 if is_pointer(ty(decl)) {
                                     Self::link_copy(&mut state, &id, &value);
@@ -3183,6 +3247,7 @@ impl<'a> Walker<'a> {
         state.copies.clear();
         state.counts.clear();
         state.facts.clear();
+        state.int_consts.clear();
         for firsts in &mut state.firsts {
             firsts.insert(First::Other);
         }
@@ -3259,11 +3324,52 @@ impl<'a> Walker<'a> {
         let entry = entry.not_definite();
         let formals = entry.firsts.len();
         let recording = self.recording;
+        // Card OTEL-NULL-SHORT-CIRCUIT-FORMAL: peel the first iteration when
+        // a pre-test loop's condition has a constant-decided short-circuit
+        // continuation prefix (`true && rhs` or `false || rhs`).
+        if !body_first
+            && entry.live
+            && cond.is_some_and(|c| {
+                short_circuit::has_continuation_prefix(
+                    c,
+                    &entry.int_consts,
+                    &self.env.unit.enum_values,
+                )
+            })
+        {
+            let (first_exit, first_back) =
+                self.loop_once(cond, body, inc, false, entry, formals, true);
+            if !first_back.live {
+                return first_exit;
+            }
+            self.recording = false;
+            let mut head = first_back.clone();
+            let mut converged = false;
+            for _ in 0..LOOP_ITERATIONS {
+                let (_, back) =
+                    self.loop_once(cond, body, inc, false, head.clone(), formals, false);
+                let next = first_back.join(&back);
+                if next == head {
+                    converged = true;
+                    break;
+                }
+                head = next;
+            }
+            self.recording = recording;
+            if !converged {
+                self.reason(
+                    "null-loop-unconverged: a loop's facts did not reach a fixed point".into(),
+                );
+            }
+            let (rest_exit, _) = self.loop_once(cond, body, inc, false, head, formals, false);
+            return first_exit.join(&rest_exit);
+        }
         self.recording = false;
         let mut head = entry.clone();
         let mut converged = false;
         for _ in 0..LOOP_ITERATIONS {
-            let (_, back) = self.loop_once(cond, body, inc, body_first, head.clone(), formals);
+            let (_, back) =
+                self.loop_once(cond, body, inc, body_first, head.clone(), formals, false);
             let next = entry.join(&back);
             if next == head {
                 converged = true;
@@ -3275,11 +3381,12 @@ impl<'a> Walker<'a> {
         if !converged {
             self.reason("null-loop-unconverged: a loop's facts did not reach a fixed point".into());
         }
-        let (exit, _) = self.loop_once(cond, body, inc, body_first, head, formals);
+        let (exit, _) = self.loop_once(cond, body, inc, body_first, head, formals, false);
         exit
     }
 
     /// One pass of a loop from `head`: the exit state and the back edge.
+    #[allow(clippy::too_many_arguments)]
     fn loop_once(
         &mut self,
         cond: Option<&Value>,
@@ -3288,6 +3395,7 @@ impl<'a> Walker<'a> {
         body_first: bool,
         head: State,
         formals: usize,
+        peel_cond: bool,
     ) -> (State, State) {
         self.loops.push(LoopFrame {
             breaks: State::dead(formals),
@@ -3315,7 +3423,11 @@ impl<'a> Walker<'a> {
             let (on_true, on_false) = match cond {
                 Some(cond) => {
                     let line = self.line(cond);
-                    self.condition(cond, head, Proof::Tested(line))
+                    let prev_peel = self.short_circuit_peel;
+                    self.short_circuit_peel = peel_cond;
+                    let arms = self.condition(cond, head, Proof::Tested(line));
+                    self.short_circuit_peel = prev_peel;
+                    arms
                 }
                 None => (head, State::dead(formals)),
             };
