@@ -324,6 +324,7 @@ import QCore.Frontend
 import QCore.FunctionLinkerParity
 import QCore.FunctionPointerDeclarators
 import QCore.FunctionPointerFormal
+import QCore.FunctionPointerMemberTest
 import QCore.FunctionTail
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer

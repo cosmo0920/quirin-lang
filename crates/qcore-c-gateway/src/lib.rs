@@ -549,6 +549,9 @@ pub mod typed_source;
 pub mod typed_source_match;
 // Card AG1-INDIRECT-MEMBER-ACCESS (rule 61).
 mod typedef_aggregate_base;
+// Card AG3-FUNCTION-POINTER-MEMBER-TEST: truth/NULL tests of function-pointer
+// struct members in controlling expressions.
+mod function_pointer_member_test;
 // Card FQ-12 (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL, rule 61a).
 mod typedef_alias_actual;
 // Card FQ-21 (K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS, rule 61b).

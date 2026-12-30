@@ -295,9 +295,19 @@ fn the_named_refusal_keeps_the_node_and_its_exceptions() {
         "Unsafe",
         &["leak", EXT],
     );
+    // Re-pinned by AG3-FUNCTION-POINTER-MEMBER-TEST: `b->cb != 0` is now an
+    // admitted function-pointer member truth/NULL test (keeping the leak
+    // accusation), while a non-NULL comparison `b->cb == b->next->cb` keeps
+    // the call-free branch refusal beside the leak.
+    expect(
+        "the same leak past an admitted function-pointer member test",
+        "int w(struct box *b) { void *p = k_alloc(4); if (b->cb != 0) return 1; k_free(p); return 0; }",
+        "Unsafe",
+        &["leak"],
+    );
     expect(
         "the same leak past the position's refusal",
-        "int w(struct box *b) { void *p = k_alloc(4); if (b->cb != 0) return 1; k_free(p); return 0; }",
+        "int w(struct box *b) { void *p = k_alloc(4); if (b->cb == b->next->cb) return 1; k_free(p); return 0; }",
         "Unsafe",
         &["leak", BRANCH],
     );
@@ -349,9 +359,11 @@ fn the_named_refusal_keeps_the_node_and_its_exceptions() {
         "Unknown",
         &[SWITCH],
     );
+    // Re-pinned by AG3-FUNCTION-POINTER-MEMBER-TEST: `b->cb != 0` is now
+    // admitted; a non-NULL comparison keeps the loop position's text.
     expect(
         "a loop keeps the loop text where the refusal is not a call",
-        "int w(struct box *b) { int i = 0; while (b->cb != 0 && i < 3) i++; return i; }",
+        "int w(struct box *b) { int i = 0; while (b->cb == b->next->cb && i < 3) i++; return i; }",
         "Unknown",
         &[LOOP],
     );

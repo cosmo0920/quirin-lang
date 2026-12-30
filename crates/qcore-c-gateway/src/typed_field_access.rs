@@ -225,6 +225,14 @@ struct RecordInfo {
     /// Rule 5g's flow-refusing scalar member store keeps its base domain of
     /// records read with every member (see [`scalar_member_store_base`]).
     function_pointer_members: bool,
+    /// Card **AG3-FUNCTION-POINTER-MEMBER-TEST**: members declared as an
+    /// unqualified function-pointer declarator or through an unqualified
+    /// function-pointer typedef. Strictly disjoint from every value/store
+    /// class (`scalar_fields`, `borrowable_fields`, `single_pointer_fields`,
+    /// `void_pointer_fields`, `non_pointer_fields`, `record_pointer_fields`).
+    /// Read only as a truth/NULL value in controlling expressions, carrying
+    /// each dereferenced base's obligation.
+    function_pointer_fields: BTreeSet<String>,
     /// Card **W44-CALL-RESULT-UNION-PATH**: aggregate-store-only reading of a
     /// `struct` body that contains an inline aggregate (`struct`/`union`/`enum`
     /// `{ ... }`). `complete` remains `false` so every shared consumer keeps
@@ -278,6 +286,7 @@ struct RecordMembers {
     void_pointer_fields: BTreeSet<String>,
     non_pointer_fields: BTreeSet<String>,
     function_pointer_members: bool,
+    function_pointer_fields: BTreeSet<String>,
     named_union_members: BTreeMap<String, String>,
 }
 
@@ -287,6 +296,12 @@ pub(crate) struct TypedAccessModel {
     records: BTreeMap<String, RecordInfo>,
     /// `None` marks a name this reader refuses to resolve.
     typedefs: BTreeMap<String, Option<TypedefTarget>>,
+    /// Card **AG3-FUNCTION-POINTER-MEMBER-TEST**: typedef names whose every
+    /// declaration in this unit is an unqualified function-pointer declarator
+    /// (`typedef SPECIFIERS ( * NAME ) ( PARAMETERS );`). `false` is absorbing:
+    /// a `volatile`/`_Atomic` qualifier or any conflicting typedef retires the
+    /// name.
+    function_pointer_typedefs: BTreeMap<String, bool>,
     enum_constants: BTreeSet<String>,
     /// Function names this unit declares, mapped to whether **every**
     /// declaration of that name the reader read returns exactly one `*` over a
@@ -573,6 +588,22 @@ fn function_pointer_declarator<'a>(group: &[&'a str]) -> Option<&'a str> {
         return None;
     }
     Some(name)
+}
+
+/// Card **AG3-FUNCTION-POINTER-MEMBER-TEST**: the name declared by a
+/// function-pointer declarator carrying no rejecting qualifier (`volatile`,
+/// `_Atomic`). A qualifier inside `(* ...)` is already rejected by
+/// [`function_pointer_declarator`]; this additionally rejects a qualifier in
+/// the leading specifier run (`volatile void (*cb)(int)`).
+fn unqualified_function_pointer_declarator<'a>(group: &[&'a str]) -> Option<&'a str> {
+    let open = group.iter().position(|text| *text == "(")?;
+    if group[..open]
+        .iter()
+        .any(|text| REJECTING_QUALIFIERS.contains(text))
+    {
+        return None;
+    }
+    function_pointer_declarator(group)
 }
 
 /// One parameter list's declaration groups, split at the commas outside
@@ -888,12 +919,22 @@ impl TypedAccessModel {
                 continue;
             };
             let slice = &texts[index + 1..end];
+            if let Some(name) = function_pointer_declarator(slice) {
+                let unqualified = unqualified_function_pointer_declarator(slice).is_some();
+                self.function_pointer_typedefs
+                    .entry(name.to_owned())
+                    .and_modify(|agreed| *agreed &= unqualified)
+                    .or_insert(unqualified);
+                continue;
+            }
             let Some(last) = slice.last() else { continue };
             if !is_name(last) {
                 // A declarator this reader does not read. Nothing is recorded,
                 // so every use of the declared name stays unresolved.
                 continue;
             }
+            self.function_pointer_typedefs
+                .insert((*last).to_owned(), false);
             let specifiers = &slice[..slice.len() - 1];
             let resolved = if slice
                 .iter()
@@ -967,6 +1008,7 @@ impl TypedAccessModel {
                 entry.void_pointer_fields.clear();
                 entry.non_pointer_fields.clear();
                 entry.function_pointer_members = false;
+                entry.function_pointer_fields.clear();
                 entry.inline_aggregate = None;
                 entry.named_union_members.clear();
                 entry.union_body = None;
@@ -995,6 +1037,7 @@ impl TypedAccessModel {
                 entry.void_pointer_fields = members.void_pointer_fields;
                 entry.non_pointer_fields = members.non_pointer_fields;
                 entry.function_pointer_members = members.function_pointer_members;
+                entry.function_pointer_fields = members.function_pointer_fields;
                 entry.named_union_members = members.named_union_members;
             } else if let Some(inline_record) = self.read_inline_aggregate_record(&body) {
                 let entry = self.records.entry(tag.to_owned()).or_default();
@@ -1032,15 +1075,21 @@ impl TypedAccessModel {
         let mut void_pointer_fields = BTreeSet::new();
         let mut non_pointer_fields = BTreeSet::new();
         let mut function_pointer_members = false;
+        let mut function_pointer_fields = BTreeSet::new();
         let mut named_union_members = BTreeMap::new();
         for member in body.split(|text| *text == ";") {
             if member.is_empty() {
                 continue;
             }
             // A parenthesised member passed `record_body_refusal`, so it is
-            // exactly one function-pointer declarator: it joins no class.
+            // exactly one function-pointer declarator: it joins no value/store
+            // class, and if unqualified it joins `function_pointer_fields` for
+            // condition truth/NULL tests only (card AG3-FUNCTION-POINTER-MEMBER-TEST).
             if member.iter().any(|text| matches!(*text, "(" | ")")) {
                 function_pointer_members = true;
+                if let Some(name) = unqualified_function_pointer_declarator(member) {
+                    function_pointer_fields.insert(name.to_owned());
+                }
                 continue;
             }
             let mut groups = member.split(|text| *text == ",");
@@ -1090,6 +1139,16 @@ impl TypedAccessModel {
                 if declarator.stars == 0 && scalar_specifiers {
                     scalar_fields.insert(name.clone());
                     borrowable_fields.insert(name);
+                    continue;
+                }
+                // Card AG3-FUNCTION-POINTER-MEMBER-TEST: a member declared
+                // through an unqualified function-pointer typedef joins
+                // `function_pointer_fields` only, never a value/store class.
+                if declarator.stars == 0
+                    && !qualified
+                    && self.is_function_pointer_typedef(&specifiers)
+                {
+                    function_pointer_fields.insert(name);
                     continue;
                 }
                 // CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: a
@@ -1159,8 +1218,21 @@ impl TypedAccessModel {
             void_pointer_fields,
             non_pointer_fields,
             function_pointer_members,
+            function_pointer_fields,
             named_union_members,
         })
+    }
+
+    fn is_function_pointer_typedef(&self, specifiers: &[&str]) -> bool {
+        let core = specifiers
+            .iter()
+            .copied()
+            .filter(|text| !IGNORED_SPECIFIERS.contains(text))
+            .collect::<Vec<_>>();
+        matches!(
+            core.as_slice(),
+            [alias] if self.function_pointer_typedefs.get(*alias) == Some(&true)
+        )
     }
 
     // --- W44-CALL-RESULT-UNION-PATH hooks: begin ---
@@ -1896,6 +1968,20 @@ impl TypedAccessModel {
                 && !record.union_tag
                 && record.definitions == 1
                 && record.borrowable_fields.contains(field)
+        })
+    }
+
+    /// Card **AG3-FUNCTION-POINTER-MEMBER-TEST**: whether `tag`'s single
+    /// complete non-union definition declares `field` as an unqualified
+    /// function-pointer member (direct declarator or unqualified
+    /// function-pointer typedef). Disjoint from every value/store class; read
+    /// only as a truth/NULL test in a controlling expression.
+    pub(crate) fn function_pointer_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            record.complete
+                && !record.union_tag
+                && record.definitions == 1
+                && record.function_pointer_fields.contains(field)
         })
     }
 
@@ -4245,10 +4331,63 @@ mod tests {
         // every member.
         assert!(!with.scalar_field_of_a_fully_read_record("r", "a"));
         assert!(without.scalar_field_of_a_fully_read_record("r", "a"));
-        // The function pointer itself is in no class: every access keeps its
-        // refusal.
+        // The function pointer itself is in no value/store class: every
+        // non-truth-test access keeps its refusal.
         assert!(!with.borrowable_field("r", "f"));
         assert!(!with.addressable_field("r", "f"));
+        // Card AG3-FUNCTION-POINTER-MEMBER-TEST: it joins only
+        // `function_pointer_field`, for condition truth/NULL tests.
+        assert!(with.function_pointer_field("r", "f"));
+        assert!(!with.function_pointer_field("r", "a"));
+        assert!(!with.function_pointer_field("r", "p"));
+        assert!(!with.function_pointer_field("r", "v"));
+        assert!(!with.function_pointer_field("r", "s"));
+        assert!(!with.function_pointer_field("r", "g"));
+    }
+
+    #[test]
+    fn function_pointer_field_class_handles_typedefs_and_refuses_qualifiers() {
+        let m = model(
+            "typedef int ( * cb_t ) ( void * ) ; \
+             typedef volatile int ( * vcb_t ) ( void * ) ; \
+             typedef int ( * conflict_t ) ( int ) ; \
+             typedef int conflict_t ; \
+             struct s { \
+                 void ( * direct ) ( int ) ; \
+                 cb_t td ; \
+                 const cb_t ctd ; \
+                 volatile void ( * vdirect ) ( int ) ; \
+                 _Atomic void ( * adirect ) ( int ) ; \
+                 volatile cb_t vtd ; \
+                 _Atomic cb_t atd ; \
+                 vcb_t vtypedef ; \
+                 conflict_t c ; \
+                 int scalar ; \
+             } ; \
+             union u { void ( * cb ) ( int ) ; } ; \
+             struct dup { void ( * cb ) ( int ) ; } ; \
+             struct dup { void ( * cb ) ( int ) ; } ;",
+        );
+        for ok in ["direct", "td", "ctd"] {
+            assert!(m.function_pointer_field("s", ok), "{ok}");
+            assert!(!m.borrowable_field("s", ok), "{ok}");
+            assert!(!m.scalar_field("s", ok), "{ok}");
+            assert!(!m.single_pointer_field("s", ok), "{ok}");
+            assert!(!m.addressable_field("s", ok), "{ok}");
+        }
+        for bad in [
+            "vdirect",
+            "adirect",
+            "vtd",
+            "atd",
+            "vtypedef",
+            "c",
+            "scalar",
+        ] {
+            assert!(!m.function_pointer_field("s", bad), "{bad}");
+        }
+        assert!(!m.function_pointer_field("u", "cb"));
+        assert!(!m.function_pointer_field("dup", "cb"));
     }
 
     /// Every other parenthesised member declaration still refuses the whole

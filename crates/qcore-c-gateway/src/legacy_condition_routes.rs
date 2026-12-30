@@ -256,15 +256,40 @@ impl Parser<'_> {
             ) else {
                 // Card W45-CALLEE-SUMMARY-CASCADE: a pointer member null test
                 // is the same custody-neutral typed read of its base.
-                let base =
-                    member_release::member_null_test(&texts, &self.typed_model, &self.typed_types)?;
+                if let Some(base) =
+                    member_release::member_null_test(&texts, &self.typed_model, &self.typed_types)
+                {
+                    return Some(Box::new(LegacyInstruction::IndirectScalarAccess {
+                        typed_alternative: None,
+                        alias_reads: self.read_alias(Some(&base)).into_iter().collect(),
+                        bases: vec![base],
+                        destination: None,
+                        frame: None,
+                        chains: Vec::new(),
+                        borrowed_destination: false,
+                        readback: None,
+                    }));
+                }
+                // Card AG3-FUNCTION-POINTER-MEMBER-TEST: a function-pointer
+                // member truth or NULL test in a condition is a custody-neutral
+                // typed read carrying each dereferenced base's obligation.
+                let fp_test = crate::function_pointer_member_test::condition_test(
+                    &texts,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.typed_bases,
+                )?;
                 return Some(Box::new(LegacyInstruction::IndirectScalarAccess {
                     typed_alternative: None,
-                    alias_reads: self.read_alias(Some(&base)).into_iter().collect(),
-                    bases: vec![base],
+                    alias_reads: fp_test
+                        .bases
+                        .iter()
+                        .filter_map(|base| self.read_alias(Some(base)))
+                        .collect(),
+                    bases: fp_test.bases,
                     destination: None,
                     frame: None,
-                    chains: Vec::new(),
+                    chains: fp_test.chains,
                     borrowed_destination: false,
                     readback: None,
                 }));
