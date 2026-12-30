@@ -177,6 +177,7 @@ fn isolated_unit_request_worker_emits_binary_qc_and_json_receipt() {
         task_digest: "a".repeat(64),
         contracts_file: None,
         plugin_links_file: None,
+        sync_facts_file: None,
         parity: None,
         member_facts_file: None,
     };

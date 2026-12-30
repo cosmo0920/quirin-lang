@@ -475,6 +475,12 @@ impl CurrentAudit {
         self.sync_prepass = Some(prepass);
     }
 
+    /// The run's `10p`/`10q` sync census facts, when the pre-pass ran.
+    #[must_use]
+    pub fn sync_prepass(&self) -> Option<&crate::sync_prepass::SyncPrepass> {
+        self.sync_prepass.as_ref()
+    }
+
     /// The run's member facts, when the pre-pass ran.
     #[must_use]
     pub fn member_prepass(&self) -> Option<&crate::member_prepass::Prepass> {

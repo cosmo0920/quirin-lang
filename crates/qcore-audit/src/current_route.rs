@@ -548,10 +548,11 @@ pub fn run_current_route_with_options(
         })
         .transpose()?;
     // Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n; user decisions R1, F1),
-    // Card LINKER-RUN-MEMBER-FACTS, and Card CHECKPOINT-RESUME-REPAYS-PREPASSES:
-    // before any unit is analysed, read (or reuse from checkpoint) the member
-    // facts and sync pre-pass of every unit of the route's compile database and
-    // of the Monkey units it analyses.
+    // Card LINKER-RUN-MEMBER-FACTS, Card LINKER-SYNC-CENSUS, and
+    // Card CHECKPOINT-RESUME-REPAYS-PREPASSES: before any unit is analysed,
+    // read (or reuse from checkpoint) the member facts and sync pre-pass of
+    // every unit of the route's compile database and of the Monkey units it
+    // analyses.
     if function_linker_dir.is_some() {
         crate::linker_parity::refuse_unsupported_opt_ins()?;
     }
@@ -619,7 +620,7 @@ pub fn run_current_route_with_options(
                     prepass_started.elapsed().as_millis()
                 );
             }
-            let sync_prepass = if function_linker_dir.is_none() {
+            let sync_prepass = {
                 let sync_started = std::time::Instant::now();
                 if verbose {
                     eprintln!(
@@ -649,8 +650,6 @@ pub fn run_current_route_with_options(
                     }
                 }
                 sync_prepass
-            } else {
-                None
             };
             (prepass, sync_prepass)
         };
@@ -1590,6 +1589,11 @@ fn run_function_linker_route(
         .as_deref()
         .map(crate::member_prepass::facts_sha256)
         .transpose()?;
+    let sync_facts = audit.sync_prepass().map(|prepass| prepass.facts.clone());
+    let sync_facts_sha256 = sync_facts
+        .as_deref()
+        .map(qcore_c_gateway::sync_run_facts::RunSyncFacts::digest)
+        .transpose()?;
     let parity_context = |task: &ConfiguredTask<'_>,
                           expected_source: &Path|
      -> Result<crate::linker_parity::UnitParityContext, String> {
@@ -1608,6 +1612,7 @@ fn run_function_linker_route(
             source_profile_sha256: audit.source_profile_sha256().to_owned(),
             plugin_links_sha256: plugin_links_sha256.clone(),
             member_facts_sha256: member_facts_sha256.clone(),
+            sync_facts_sha256: sync_facts_sha256.clone(),
         })
     };
     let total_tasks = tasks.len();
@@ -1681,6 +1686,26 @@ fn run_function_linker_route(
             _ => None,
         };
         let _plugin_links_cleanup = FileCleanup(shared_plugin_links_file.clone());
+        let shared_sync_facts_file = match (&isolated_exe, &sync_facts) {
+            (Some(_), Some(facts)) => {
+                fs::create_dir_all(fragments_dir)
+                    .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
+                let path = fragments_dir.join(format!(
+                    "run-contracts-{}{}-sync-facts.json",
+                    std::process::id(),
+                    if phase_digest.is_empty() {
+                        ""
+                    } else {
+                        "-refuted"
+                    }
+                ));
+                let bytes = serde_json::to_vec(facts.as_ref()).map_err(|e| e.to_string())?;
+                fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+                Some(path)
+            }
+            _ => None,
+        };
+        let _sync_facts_cleanup = FileCleanup(shared_sync_facts_file.clone());
         if verbose {
             let mode_label = if isolated_exe.is_some() {
                 "isolated worker process(es)"
@@ -1871,6 +1896,7 @@ fn run_function_linker_route(
                                 task_digest: task_digest.clone(),
                                 contracts_file: shared_contracts_file.clone(),
                                 plugin_links_file: shared_plugin_links_file.clone(),
+                                sync_facts_file: shared_sync_facts_file.clone(),
                                 parity: Some(parity),
                                 member_facts_file: shared_member_facts_file.clone(),
                             };
@@ -1974,6 +2000,7 @@ fn run_function_linker_route(
                             &parity,
                             plugin_links.clone(),
                             run_member_facts.clone(),
+                            sync_facts.clone(),
                         )?;
                         drop(source);
                         let manifest = store.read_manifest(&receipt.manifest_id)?;
@@ -2155,6 +2182,9 @@ fn run_function_linker_route(
         {
             link_ctx.member_facts = Some(facts.clone());
             link_ctx.stage1_has_member_facts = true;
+        }
+        if let Some(facts) = &sync_facts {
+            link_ctx.sync_facts = Some(facts.clone());
         }
         if verbose {
             eprintln!(

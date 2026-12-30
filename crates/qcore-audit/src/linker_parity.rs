@@ -20,10 +20,17 @@
 //! route's own per-unit projection
 //! ([`crate::projection::project_prepared_unit_observed`]): the certificate
 //! context recheck, the enumeration gate, the build-exclusion reason, the
-//! withheld-`Pending` gate and the dependency-binding fold all apply. The
-//! route computes no `10p`/`10q` census (on the whole database it did not
-//! finish in two hours on the measurement host, SYNC-PREPASS-WALL-TIME), so
-//! every such call keeps its per-unit refusal. The published row becomes the unit's [`UnitGate`]: every function's typed
+//! withheld-`Pending` gate and the dependency-binding fold all apply. Card
+//! **LINKER-SYNC-CENSUS** wires the `10p`/`10q` sync pre-pass
+//! ([`crate::sync_prepass`]) into the route: when the pre-pass produces
+//! [`qcore_c_gateway::sync_run_facts::RunSyncFacts`], its SHA-256 digest joins
+//! [`gate_digest`] so cached `.qc` manifests are never reused across differing
+//! sync facts, Stage 1 workers verify the digest and install the facts via
+//! [`qcore_c_gateway::sync_run_facts::scoped`] (failing closed to a refused
+//! gate when absent or mismatched), and Stage 2 installs the same facts in
+//! [`qcore_c_gateway::function_linker::LinkContext`]. When the pre-pass does
+//! not run or a site is not discharged, every such call keeps its per-unit
+//! refusal. The published row becomes the unit's [`UnitGate`]: every function's typed
 //! verdict is joined with its row status (an unprojected function is
 //! `Unknown`) and the unit's linked verdict with the row's. The run folds the
 //! linker cannot compute per unit fail closed: a `Safe` or `Pending` function
@@ -87,6 +94,12 @@ pub struct UnitParityContext {
     /// member facts or between absent and present facts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub member_facts_sha256: Option<String>,
+    /// Card LINKER-SYNC-CENSUS: SHA-256 of the run's `10p`/`10q` census facts
+    /// ([`qcore_c_gateway::sync_run_facts::RunSyncFacts`]), when the sync
+    /// pre-pass produced facts; included in [`gate_digest`] so `.qc` manifests
+    /// are never reused across differing sync facts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_facts_sha256: Option<String>,
 }
 
 /// The opt-in selections whose rows only the standard route publishes.
@@ -177,13 +190,14 @@ pub fn gate_digest_with_link_standing(
     derived_link_standing_digest: Option<&str>,
 ) -> String {
     let mut payload = format!(
-        "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}\0{}",
+        "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}\0{}\0{}",
         context.library,
         context.file,
         context.revision,
         context.source_profile_sha256,
         context.dependencies,
         context.plugin_links_sha256.as_deref().unwrap_or(""),
+        context.sync_facts_sha256.as_deref().unwrap_or(""),
     );
     if let Some(member_facts_sha256) = &context.member_facts_sha256 {
         payload.push('\0');
@@ -198,8 +212,8 @@ pub fn gate_digest_with_link_standing(
 
 /// Stage 1 under the gate: analyse the unit through the standard projection
 /// once (joining any user-crate checker verdicts in `plugin_links` and
-/// installing `member_facts` when computed for the run), then extract its
-/// fragments floored by the published row.
+/// installing `member_facts` and verified `10p`/`10q` `sync_facts` when
+/// computed for the run), then extract its fragments floored by the published row.
 #[allow(clippy::too_many_arguments)]
 pub fn extract_gated(
     store: &BinaryFragmentStore,
@@ -211,6 +225,7 @@ pub fn extract_gated(
     context: &UnitParityContext,
     plugin_links: Option<std::sync::Arc<crate::user_plugins::PluginLinks>>,
     member_facts: Option<std::sync::Arc<qcore_c_gateway::member_run_facts::RunMemberFacts>>,
+    sync_facts: Option<std::sync::Arc<qcore_c_gateway::sync_run_facts::RunSyncFacts>>,
 ) -> Result<ExtractionReceipt, String> {
     let prepared = prepare_translation_unit(unit);
     let mut typed = BTreeMap::new();
@@ -235,6 +250,22 @@ pub fn extract_gated(
                 return Err("run member facts digest mismatch in isolated worker".into());
             }
         }
+        match (&context.sync_facts_sha256, &sync_facts) {
+            (Some(expected_digest), Some(facts)) => {
+                if facts.digest()? != *expected_digest {
+                    return Err("sync pre-pass facts digest mismatch in isolated worker".into());
+                }
+            }
+            (Some(_), None) => {
+                return Err("missing sync pre-pass facts in isolated worker".into());
+            }
+            (None, Some(_)) => {
+                return Err(
+                    "unexpected sync pre-pass facts without digest in isolated worker".into(),
+                );
+            }
+            (None, None) => {}
+        }
         let validation = prepared.validation_error().map(ToString::to_string);
         let identity = compile_task_identity(
             entry,
@@ -258,7 +289,8 @@ pub fn extract_gated(
         let mut out = String::new();
         qcore_c_gateway::with_audit_unit_lifetimes(|| {
             qcore_c_gateway::member_run_facts::scoped(member_facts.clone(), || {
-                crate::projection::project_prepared_unit_observed(
+                qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
+                    crate::projection::project_prepared_unit_observed(
                     &context.library,
                     &context.file,
                     &prepared,
@@ -276,6 +308,7 @@ pub fn extract_gated(
                         typed = typed_results_from(result, &unit_label, contracts, &prepared)
                     },
                 )
+                })
             })
         })?;
         let row = report
@@ -573,6 +606,7 @@ mod tests {
             source_profile_sha256: "0000".to_owned(),
             plugin_links_sha256: None,
             member_facts_sha256: None,
+            sync_facts_sha256: None,
         };
 
         let digest_none = gate_digest(&context);
@@ -643,6 +677,32 @@ mod tests {
             open_gate.unit.expect("unit demoted").verdict,
             Verdict::Unknown
         );
+    }
+
+    #[test]
+    fn sync_facts_sha256_changes_gate_digest() {
+        let base = UnitParityContext {
+            library: "fluent-bit".to_owned(),
+            file: "src/flb_chunk.c".to_owned(),
+            revision: "deadbeef".to_owned(),
+            compiler: json!({"id": "clang"}),
+            dependencies: BTreeMap::new(),
+            source_profile_sha256: "0000".to_owned(),
+            plugin_links_sha256: None,
+            sync_facts_sha256: None,
+        };
+        let mut with_a = base.clone();
+        with_a.sync_facts_sha256 = Some("sync-facts-a".to_owned());
+        let mut with_b = base.clone();
+        with_b.sync_facts_sha256 = Some("sync-facts-b".to_owned());
+
+        let d_none = gate_digest(&base);
+        let d_a = gate_digest(&with_a);
+        let d_b = gate_digest(&with_b);
+
+        assert_ne!(d_none, d_a);
+        assert_ne!(d_none, d_b);
+        assert_ne!(d_a, d_b);
     }
 
     fn parse_verdict_label(label: &str) -> Verdict {

@@ -195,6 +195,14 @@ impl RunSyncFacts {
     pub fn premises(&self) -> &BTreeSet<String> {
         &self.premises
     }
+
+    /// Stable SHA-256 digest of these run-wide sync facts for manifest/gate
+    /// cache invalidation and isolated-worker integrity verification.
+    pub fn digest(&self) -> Result<String, String> {
+        let bytes =
+            postcard::to_allocvec(self).map_err(|e| format!("RunSyncFacts digest encode: {e}"))?;
+        Ok(qcore_schemas::sha256_hex(&bytes))
+    }
 }
 
 thread_local! {
@@ -233,6 +241,28 @@ mod tests {
         let empty = RunSyncFacts::default();
         assert!(!empty.loop_owner_discharged("f", "flb_input_collector_pause"));
         assert!(!empty.thread_sync_discharged("f", "pthread_cond_wait"));
+    }
+
+    #[test]
+    fn digest_is_deterministic_and_sensitive_to_verdicts() {
+        let empty = RunSyncFacts::default();
+        let discharged = RunSyncFacts::from_verdicts(
+            [("f", "op", SiteDecision::Discharged)],
+            [],
+            ["p1".to_owned()],
+        );
+        let refused = RunSyncFacts::from_verdicts(
+            [("f", "op", SiteDecision::Refused)],
+            [],
+            ["p1".to_owned()],
+        );
+        let d_empty_1 = empty.digest().expect("empty digest");
+        let d_empty_2 = RunSyncFacts::default().digest().expect("empty digest 2");
+        let d_discharged = discharged.digest().expect("discharged digest");
+        let d_refused = refused.digest().expect("refused digest");
+        assert_eq!(d_empty_1, d_empty_2);
+        assert_ne!(d_empty_1, d_discharged);
+        assert_ne!(d_discharged, d_refused);
     }
 
     #[test]

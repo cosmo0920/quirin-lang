@@ -1111,9 +1111,9 @@ fn audit_single_component(
         .sync_facts
         .as_deref()
         .map(|facts| {
-            postcard::to_allocvec(facts)
-                .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-                .map_err(|e| format!("component cache key sync_facts encode: {e}"))
+            facts
+                .digest()
+                .map_err(|e| format!("component cache key {e}"))
         })
         .transpose()?;
     let derived_standing_digest = ctx

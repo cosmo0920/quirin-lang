@@ -71,6 +71,11 @@ pub struct UnitExtractRequest {
     /// bindings are active for this run.
     #[serde(default)]
     pub plugin_links_file: Option<PathBuf>,
+    /// Card LINKER-SYNC-CENSUS: serialized
+    /// [`qcore_c_gateway::sync_run_facts::RunSyncFacts`] when the `10p`/`10q`
+    /// sync pre-pass produced facts for this run.
+    #[serde(default)]
+    pub sync_facts_file: Option<PathBuf>,
     /// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): the standard
     /// route's per-unit context; with it the worker extracts under the gate.
     #[serde(default)]
@@ -659,6 +664,16 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         }
         None => None,
     };
+    let sync_facts = match &request.sync_facts_file {
+        Some(path) => {
+            let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            Some(std::sync::Arc::new(
+                serde_json::from_slice::<qcore_c_gateway::sync_run_facts::RunSyncFacts>(&raw)
+                    .map_err(|e| format!("{}: {e}", path.display()))?,
+            ))
+        }
+        None => None,
+    };
     let entry = CompileEntry {
         directory: request.directory,
         command: request.command,
@@ -689,6 +704,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
             parity,
             plugin_links,
             member_facts,
+            sync_facts,
         )?;
         drop(source);
         return print_receipt(&receipt);
