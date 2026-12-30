@@ -38,4 +38,21 @@ theorem formal_scalar_element_vectors_hold :
 
 theorem formal_scalar_element_vectors_count : formalScalarElementVectors.length = 8 := by decide
 
+def aliasRecordPointerVectors : List (Bool × Bool × Bool × Bool) :=
+  [ (true, true, true, true)
+  , (true, true, false, false)
+  , (true, false, true, false)
+  , (true, false, false, false)
+  , (false, true, true, false)
+  , (false, true, false, false)
+  , (false, false, true, false)
+  , (false, false, false, false)
+  ]
+
+theorem alias_record_pointer_vectors_hold :
+    aliasRecordPointerVectors.all (fun (a0, a1, a2, expected) => admitsRecord a0 a1 a2 == expected) = true := by
+  decide
+
+theorem alias_record_pointer_vectors_count : aliasRecordPointerVectors.length = 8 := by decide
+
 end QCore.Vectors.PointerTypedefFormalVectors

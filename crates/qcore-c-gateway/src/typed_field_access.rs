@@ -1636,12 +1636,11 @@ impl TypedAccessModel {
     }
     // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: end ---
 
-    // --- FQ-22 K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC (rule 68a) hook: begin ---
-    /// Rule 68a: the scalar element of a formal declared exactly `A NAME`
-    /// (the specifier list is the alias alone, no `*`, no array) where every
-    /// typedef declaration of `A` is `typedef SPEC * A;` with `SPEC` a scalar:
-    /// the element `SPEC * NAME` has. `None` otherwise (the formal keeps the
-    /// answer it had).
+    // --- FQ-22 / K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule 68a) hook: begin ---
+    /// Rule 68a: the scalar element of a formal or block-scope local declared
+    /// exactly `A NAME` (the specifier list is the alias alone, no `*`, no
+    /// array) where every typedef declaration of `A` is `typedef SPEC * A;`
+    /// with `SPEC` a scalar: the element `SPEC * NAME` has. `None` otherwise.
     fn pointer_typedef_formal_element(
         &self,
         specifiers: &[&str],
@@ -1666,7 +1665,44 @@ impl TypedAccessModel {
         )
         .then_some(ScalarElement::Pointer)
     }
-    // --- FQ-22 K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC (rule 68a) hook: end ---
+
+    /// Rule 68a extension (`K4-TYPEDEF-POINTER-LOCAL-ELEMENT`): the declared
+    /// type of a formal or block-scope local declared exactly `A NAME` (the
+    /// specifier list is the alias alone, no `*`, no array) where every
+    /// typedef declaration of `A` is `typedef SPEC * A;` with `SPEC` resolving
+    /// to `DeclaredType::Record(tag)`: `DeclaredType::RecordPointer(tag)`,
+    /// matching `struct TAG * NAME`. `None` otherwise (the declaration keeps
+    /// `DeclaredType::Opaque`).
+    fn pointer_typedef_record_pointer(
+        &self,
+        specifiers: &[&str],
+        stars: usize,
+        dimensions: usize,
+        array: bool,
+    ) -> Option<DeclaredType> {
+        let plain_decl = stars == 0 && dimensions == 0 && !array && specifiers.len() == 1;
+        let target = specifiers
+            .first()
+            .and_then(|alias| self.pointer_typedefs.get(*alias))
+            .and_then(Option::as_ref);
+        let record_tag = target.and_then(|target| {
+            let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+            match self.classify_specifiers(&target, 1) {
+                DeclaredType::Record(tag) => Some(tag),
+                _ => None,
+            }
+        });
+        if crate::pointer_typedef_formal::alias_record_pointer(
+            target.is_some(),
+            plain_decl,
+            record_tag.is_some(),
+        ) {
+            record_tag.map(DeclaredType::RecordPointer)
+        } else {
+            None
+        }
+    }
+    // --- FQ-22 / K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule 68a) hook: end ---
 
     fn classify_specifiers(&self, specifiers: &[&str], depth: usize) -> DeclaredType {
         self.classify_specifiers_noting(specifiers, depth, &mut OpaqueNote::default())
@@ -2573,16 +2609,36 @@ fn read_parameters(
             );
             return false;
         };
-        // FQ-22 (rule 68a): a formal spelled through an agreeing pointer
-        // typedef to a scalar has its pointer spelling's element.
+        // FQ-22 / K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule 68a): a formal spelled
+        // through an agreeing pointer typedef to a scalar or struct reads as
+        // its pointer spelling.
         let element = scalar_element(model, &specifiers, &declarator)
             .or_else(|| model.pointer_typedef_formal_element(&specifiers, &declarator));
         let Some(name) = declarator.name else {
             continue;
         };
         let mut note = OpaqueNote::default();
-        let kind =
-            model.declared_type_noting(&specifiers, declarator.stars, declarator.array, &mut note);
+        let kind = match model.declared_type_noting(
+            &specifiers,
+            declarator.stars,
+            declarator.array,
+            &mut note,
+        ) {
+            DeclaredType::Opaque => {
+                if let Some(record_ptr) = model.pointer_typedef_record_pointer(
+                    &specifiers,
+                    declarator.stars,
+                    declarator.dimensions,
+                    declarator.array,
+                ) {
+                    note = OpaqueNote::default();
+                    record_ptr
+                } else {
+                    DeclaredType::Opaque
+                }
+            }
+            other => other,
+        };
         note_name_opaque!(census, name, note);
         record_element(elements, &name, element);
         record_variable(variables, name, kind, census);
@@ -2730,13 +2786,36 @@ fn read_declaration(
         declarators.push(declarator);
     }
     for declarator in declarators {
-        let element = scalar_element(model, &specifiers, &declarator);
+        // K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule 68a): a block-scope local
+        // spelled through an agreeing pointer typedef to a scalar or struct
+        // reads as its pointer spelling.
+        let element = scalar_element(model, &specifiers, &declarator)
+            .or_else(|| model.pointer_typedef_formal_element(&specifiers, &declarator));
         let Some(name) = declarator.name else {
             continue;
         };
         let mut note = OpaqueNote::default();
-        let kind =
-            model.declared_type_noting(&specifiers, declarator.stars, declarator.array, &mut note);
+        let kind = match model.declared_type_noting(
+            &specifiers,
+            declarator.stars,
+            declarator.array,
+            &mut note,
+        ) {
+            DeclaredType::Opaque => {
+                if let Some(record_ptr) = model.pointer_typedef_record_pointer(
+                    &specifiers,
+                    declarator.stars,
+                    declarator.dimensions,
+                    declarator.array,
+                ) {
+                    note = OpaqueNote::default();
+                    record_ptr
+                } else {
+                    DeclaredType::Opaque
+                }
+            }
+            other => other,
+        };
         note_name_opaque!(census, name, note);
         record_element(elements, &name, element);
         record_variable(variables, name, kind, census);
