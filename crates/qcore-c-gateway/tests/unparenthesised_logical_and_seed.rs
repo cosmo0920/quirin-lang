@@ -22,6 +22,9 @@
 //! All fixture declarations are Windows-types-safe (no plain `long`, no
 //! platform-width-dependent types at contract positions).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -90,17 +93,16 @@ fn run(source: &str) -> (AnalysisStatus, Vec<String>) {
     let result = summary
         .and_then(|summary| summary.functions.get("subject"))
         .unwrap_or_else(|| panic!("`subject` projected: {outcome:?}"));
-    (
-        result.status,
-        result
-            .diagnostics
-            .iter()
-            .map(|diagnostic| match &diagnostic.kind {
-                LegacyDiagnosticKind::Unsupported { description } => description.clone(),
-                other => format!("{other:?}"),
-            })
-            .collect(),
-    )
+    let descriptions = result
+        .diagnostics
+        .iter()
+        .map(|diagnostic| match &diagnostic.kind {
+            LegacyDiagnosticKind::Unsupported { description } => description.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect::<Vec<_>>();
+    verdict_lock::record_running_case(&text, &format!("{:?}", result.status), descriptions.clone());
+    (result.status, descriptions)
 }
 
 fn assert_safe(source: &str) {
@@ -174,4 +176,40 @@ fn real_unary_address_expressions_still_keep_the_gate() {
          keep_ptr(c ? &rk : &other); \
          return el_count(&rk->rk_conf.assignors); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/unparenthesised_logical_and_seed.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("q_base.qv", include_str!("fixtures/contracts/q_base.qv")),
+        (
+            "embedded_list.qv",
+            include_str!("fixtures/contracts/embedded_list.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "unparenthesised_logical_and_seed",
+        "subject",
+        "q_base+embedded_list",
+        &contracts_sha,
+        &[
+            (
+                "unparenthesised_logical_and_does_not_seed_rhs",
+                unparenthesised_logical_and_does_not_seed_rhs as fn(),
+            ),
+            (
+                "real_unary_address_expressions_still_keep_the_gate",
+                real_unary_address_expressions_still_keep_the_gate as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/unparenthesised_logical_and_seed.verdicts.lock"
+    ));
 }

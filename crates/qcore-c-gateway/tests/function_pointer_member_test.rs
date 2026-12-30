@@ -19,6 +19,9 @@
 //! Fixture declarations use `__SIZE_TYPE__` and no plain `long` so they read
 //! identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -137,6 +140,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .map(|d| key(&d.kind))
         .collect::<Vec<_>>();
     keys.sort();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -310,4 +314,47 @@ fn refuses_calls_value_uses_and_qualified_function_pointer_members() {
         ));
         assert_eq!(status, "Unknown", "{label} must stay refused");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/function_pointer_member_test.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        (
+            "descriptor_generic.qv",
+            include_str!("fixtures/contracts/descriptor_generic.qv"),
+        ),
+        (
+            "derived_result_generic.qv",
+            include_str!("fixtures/contracts/derived_result_generic.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "function_pointer_member_test",
+        "w",
+        "descriptor_generic+derived_result_generic",
+        &contracts_sha,
+        &[
+            (
+                "admits_function_pointer_member_truth_and_null_tests_in_conditions",
+                admits_function_pointer_member_truth_and_null_tests_in_conditions as fn(),
+            ),
+            (
+                "preserves_base_dereference_obligations",
+                preserves_base_dereference_obligations as fn(),
+            ),
+            (
+                "refuses_calls_value_uses_and_qualified_function_pointer_members",
+                refuses_calls_value_uses_and_qualified_function_pointer_members as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/function_pointer_member_test.verdicts.lock"
+    ));
 }
