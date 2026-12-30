@@ -9,8 +9,8 @@
     {
       "function": "onig_foreach_name",
       "module": "onigmo/names.qv",
-      "contract_sha256": "f5fd5defbf94fce81ecad6c6a8e7c8d12c112aaa577f62df9f93628301fde892",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "0e7778c60760dbb45c615e29277c01a0901e5e38a1b434fef8fcb45e2c1c337d",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -54,8 +54,8 @@
     {
       "function": "onig_free",
       "module": "onigmo/regex.qv",
-      "contract_sha256": "226de8861a67d894d6fee9951d9a92386a7cc191d8f004b6673b7128e335592b",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "1bd95c622da611bbed19a00ddb8199f3fd9c1b0bc8d6476657773f1d13cd4da4",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -120,8 +120,8 @@
     {
       "function": "onig_match",
       "module": "onigmo/search.qv",
-      "contract_sha256": "a0577ab619d24098e46c2c9f259ce1a2e442b0e0dec7a88c317d192d2671b1c5",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "20c92125a6d53aff75cf8d0dde956d82e41e9ae42460646ccbaabbb8056dd472",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -153,8 +153,8 @@
     {
       "function": "onig_name_to_backref_number",
       "module": "onigmo/search.qv",
-      "contract_sha256": "91fc1ce7acf76dd3989b59322b41b18e46c0df25b2e27edcd32ecf878478ac40",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "df907890ef798681669474ffcc8cdac4f24f3cb5abcafd174c7be5eba3fb4bc0",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -192,8 +192,8 @@
     {
       "function": "onig_new",
       "module": "onigmo/regex.qv",
-      "contract_sha256": "2e6db4915c757fa66b59f50584310b05d95818191db4ebea467eea5936d6a223",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "8f1c8f1b57a97fe998537de7bd4a600fdb58e4029edaa539e028b5d748b9f39a",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -225,11 +225,15 @@
     {
       "function": "onig_number_of_names",
       "module": "onigmo/names.qv",
-      "contract_sha256": "477e7f29e4e4b76aa9eddf7931603d2c37214d9d14b45bfc09b76a82bd1a0bc1",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "b4cb8cc7c14e484182938790d1db2bc77a643b449974b61e854590cc60028843",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"
@@ -266,9 +270,30 @@
     {
       "function": "onig_region_clear",
       "module": "onigmo/region.qv",
-      "contract_sha256": "f325c55efacf221dd7010e3c8c415ef0cf0855a643dafa150e6b83657261e278",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "3ca9985661ac6cf074602e564f6d68c5d8e2d51e5006258432c9f5ef083d413c",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/onigmo/onigmo.h",
+              "kind": "declaration",
+              "declaration_sha256": "35c7905355580092801c09c2c45474f4e1f74dc4231bb2ade18d4799582ff43a"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "7ae1302a332ecaade379c351cd5b8e9f674cdb88e99716cb5bc7931bc7cce8f1",
+              "body_sha256": "2440e698c19bfba5d8a342a2850b6f1ae1f83fe1f18ed532b67e198b5b471f23"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {
@@ -295,8 +320,8 @@
     {
       "function": "onig_region_free",
       "module": "onigmo/region.qv",
-      "contract_sha256": "18dec9d1a7cd3e42b473dc8ce35114fd757554946b22f421b6951d256cd5cccc",
-      "pinned_at": "2026-12-30T13:01:11Z",
+      "contract_sha256": "70b0e0cf2ef3ce590d39c0a6eb6a978a16aae2b68cfd195d6b96e08b801135c9",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -345,8 +370,8 @@
     {
       "function": "onig_region_new",
       "module": "onigmo/region.qv",
-      "contract_sha256": "e65e9fde74268af6731cbd1dcb2a32647675f2927d679ee2a54a0d0e404cb848",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "82bf82e75fdbb1f47dfe183ffe486f38674fb5501fa05485650857f17cc8eda0",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [
@@ -395,8 +420,8 @@
     {
       "function": "onig_search",
       "module": "onigmo/search.qv",
-      "contract_sha256": "2335373ba89132ababe1f50197d9044dde6c9bd3095ef4d2d997e004f319b8d3",
-      "pinned_at": "2026-12-25T15:48:19Z",
+      "contract_sha256": "2e8a80f46c45e092baf63cd817f15f2a9f368bc55d7b035423b6d104a0eb62db",
+      "pinned_at": "2026-12-30T14:49:27Z",
       "identities": [
         {
           "reviewed_at": [

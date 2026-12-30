@@ -7116,7 +7116,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 822,
+  "lean_audits": 823,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7739,6 +7739,7 @@
    "AuditReturnExpressionFamilies.lean",
    "AuditReturnFamilyArithWalkConditional.lean",
    "AuditReturnFamilyConditionalConstant.lean",
+   "AuditReturnFamilyConditionalGroupWalkNested.lean",
    "AuditReturnFamilyDerefCast.lean",
    "AuditReturnFamilyResolvedQualifiedCast.lean",
    "AuditReturnFamilyStarCast.lean",
