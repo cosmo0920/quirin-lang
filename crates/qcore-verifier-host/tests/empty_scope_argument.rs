@@ -96,20 +96,29 @@ fn nonempty_task() -> VerificationTask {
 
 fn manifest() -> PluginManifest {
     PluginManifest {
-        plugin_id: PluginId::new("test.empty-scope-provider").unwrap(),
+        plugin_id: PluginId::new("test.empty_scope_provider").unwrap(),
         package_version: "1.0.0".into(),
-        protocol_versions: vec![PLUGIN_PROTOCOL_VERSION],
-        evidence_versions: vec![PLUGIN_EVIDENCE_VERSION_V2],
-        trust_class: PluginTrustClass::FirstParty,
-        capabilities: vec![VerifierCapability::ObservationHooks],
-        supported_targets: vec![SupportedTarget {
+        protocol_versions: BTreeSet::from([PLUGIN_PROTOCOL_VERSION]),
+        evidence_versions: BTreeSet::from([PLUGIN_EVIDENCE_VERSION_V2]),
+        entrypoint: PluginEntrypoint::BuiltIn,
+        package_digest: "builtin:test.empty_scope_provider".into(),
+        targets: vec![SupportedTarget {
             library: "empty-fixture".into(),
-            profile: "empty.v1".into(),
-            revision_requirement: "1.*".into(),
+            revisions: BTreeSet::from(["*".into()]),
+            profiles: BTreeSet::from(["empty.v1".into()]),
+            dialects: BTreeSet::from(["qcore-r0.3".into()]),
+            platforms: BTreeSet::from(["*".into()]),
+            backends: BTreeSet::from(["core-verifier".into()]),
         }],
-        entrypoint: PluginEntrypoint::InProcess,
-        package_digest: "c".repeat(64),
+        capabilities: BTreeSet::from([VerifierCapability::ObservationHooks]),
+        required_foreign_summaries: BTreeSet::new(),
+        required_observation_hooks: BTreeSet::new(),
+        filesystem_inputs: BTreeSet::new(),
+        network_access: false,
         limits: PluginLimits::default(),
+        trust_class: PluginTrustClass::FirstParty,
+        certificate_checker: "test.empty-scope.replay".into(),
+        lean_theorem_family: "QCore.EmptyScopeArgument".into(),
     }
 }
 
@@ -129,7 +138,9 @@ fn request(task: &VerificationTask) -> VerificationRequestV2 {
             .into_iter()
             .cloned()
             .collect(),
+        facts: Vec::new(),
         source_effect: None,
+        counter_effect: None,
         reactor_program: None,
         teardown_source: None,
         call_use_source: None,

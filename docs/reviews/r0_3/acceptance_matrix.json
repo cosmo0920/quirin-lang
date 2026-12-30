@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1044
+  "named_followups": 1037
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14473,13 +14473,6 @@
    "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
   },
   {
-   "id": "ONIGMO-REGION-FREE-ARRAYS-ARM",
-   "title": "onig_region_free's free_self == 0 arm (arrays only, the object kept) is not declared",
-   "why": "regexec.c:342-355 releases the region object exactly when free_self != 0 and otherwise only its beg/end arrays. quirin-provider-onigmo states the release under `resource_literal_argument(free_self, 1)`; a call with 0 or a variable is undeclared (refused). No Fluent Bit call passes 0. DISCHARGE: a clause for an interior release that keeps the object, or a second arm per literal, with Lean parity (QCore.OnigmoContractPlugin.the_zero_arm_is_not_a_release).",
-   "source": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md",
-   "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
-  },
-  {
    "id": "ONIGMO-RELEASER-KIND",
    "title": "Onigmo's regex and region objects are heap custody: a plain free reads as their release",
    "why": "quirin-provider-onigmo states onig_new's slot, onig_region_new's result and their releases in the heap kind (no kind clause), as the libcurl crate states curl_url/curl_url_cleanup. Heap custody does not name the releaser, so free(reg) after onig_new, or free(region) after onig_region_new, reads as a release while the body's interior allocations (onig_free_body, the region arrays) leak. Under rule 10h every row applying the crate is at most Pending. DISCHARGE: a pointer-carried resource kind per object (C04.6, `no kind is added without a declared use`), so a heap release of either is a kind mismatch, with Lean parity in QCore.KindedCustody.",
@@ -14557,20 +14550,6 @@
    "recorded_by": "QUIRIN-AUDIT-CONNECT"
   },
   {
-   "id": "CONNECT-DEPENDENCY-OTHER-VIEWS",
-   "title": "A declared contract dependency is read only in the resource view; the bounds and outer loaders refuse the clause",
-   "why": "QUIRIN-AUDIT-CONNECT: `resource_contract_dependency` is a resource-v1 requirement. A bounds or outer contract relying on another crate's contract cannot state it, and a module in those views stating it is refused by their loaders (fail-closed). DISCHARGE: read the clause in the bounds contract v1 and outer contract v1 loaders with the same reader and resolution, when a contract of those views needs one.",
-   "source": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md",
-   "recorded_by": "QUIRIN-AUDIT-CONNECT"
-  },
-  {
-   "id": "CONNECT-RESOLVER-ITERATION-PARITY",
-   "title": "The Lean model states the dependency holds as a least fixed point; that the Rust iteration reaches it is a premise",
-   "why": "QUIRIN-AUDIT-CONNECT: QCore.MeasureConnect.Held is the inductive least set closed under the four causes, and its order independence and acyclicity are proved; `qcore_schemas::connect::resolve` iterates to a fixed point over sorted dependencies, which the Rust tests exercise (transitive, cycle, order reversal) but no theorem relates to `Held`. DISCHARGE: a Lean model of the iteration with fuel = the number of dependencies and a theorem that it equals `Held`, bound to the Rust function by decision vectors.",
-   "source": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md",
-   "recorded_by": "QUIRIN-AUDIT-CONNECT"
-  },
-  {
    "id": "P0-NULL-SUMMARY-DECLARED-ASSUMPTION",
    "title": "A NULL Safe resting on an unvalidated declaration through a callee summary does not publish that declaration",
    "why": "PRIORITY0-ATTRIBUTION, held row: librdkafka rdkafka_mock_cgrp.c rd_kafka_mock_cgrp_consumer_member_needs_assignment goes NULL Unknown -> Safe between 2c07390b6 and 9aed1913a on corpus and twelve-home; its new proof at :1218 is result:summary:rd_kafka_mock_cgrp_consumer_member_target_assignment_assignable, whose returns_non_null comes from rd_kafka_topic_partition_list_new (:1075), declared non-null by RK-TOPIC-PARTITION-LIST-CONSTRUCTORS and not validated (RK-TOPIC-PARTITION-CONSTRUCTORS-UNVALIDATED). A direct use publishes `declared:rd_kafka_topic_partition_list_new: a non-null result (resource contract)` (unittest_list_to_map); neither the callee's nor this caller's NULL record lists it (assumptions only `inferred ... #member`, no dependency on _list_new). DISCHARGE: carry a summary's declared-result assumptions into every row that uses the summary (and into the summary's own record), with a fixture and Lean parity, then re-measure; or show the assumption is published elsewhere in the row's verdict tuple. Until then the row's NULL Safe is held and not counted as accepted. AMENDED (USER DECISION 2026-11-26, verbatim: \"Accept it\"): the row is accepted as Safe resting on the known rd_kafka_topic_partition_list_new non-null declaration while the assumption stays unpublished; it is no longer held for the Priority 0 reconciliation. This follow-up stays open: publish a declaration's assumption on every row that rests on it through a callee summary.",
@@ -14606,32 +14585,11 @@
    "recorded_by": "PRIORITY0-ATTRIBUTION"
   },
   {
-   "id": "RETURN-FAMILY-RESOLVED-QUALIFIED-CAST",
-   "title": "`legacy_return_family::is_cast_group` does not resolve a qualified pointer cast group",
-   "why": "TYPE-GROUP-QUALIFIED-POINTER found (report §1) that crates/qcore-c-gateway/src/legacy_return_family.rs `cast_target` (behind `is_cast_group` and family K's `cast_call`) resolves a group only as resolved words followed by trailing `*`s, so `( long * const )` is never a resolved cast. The direction is refusing: rule 74h then reads a `*` or `&` after it as undecided and keeps both readings' refusals, family S reads `( long * const ) ( x )` as a call and refuses, and family K refuses `return ( T * const ) f ( x );`. Rule 74u deliberately kept this reading, because resolving the group would admit more (a starred may-bind root after it would need only the cast reading's count, and family K would take an `Owned` result under a qualified pointer cast). DISCHARGE: let `cast_target` read `POINTER_QUALIFIERS` after each `*` (the shape of rule 74u's `type_group`) only with a proof that each newly admitted reading is sound (a cast to a qualified pointer type converts the value as the unqualified type does, C11 6.5.4p5 and 6.7.3p5), pin the admissions end to end and measure, or show no such return reaches family S or K.",
-   "source": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md",
-   "recorded_by": "TYPE-GROUP-QUALIFIED-POINTER"
-  },
-  {
-   "id": "TOKEN-CAST-READERS-QUALIFIED-POINTER",
-   "title": "Four token cast readers refuse a pointer cast with a qualifier after its `*`",
-   "why": "TYPE-GROUP-QUALIFIED-POINTER's census (report §1) found four token readers that read a pointer cast only when its group ends in `*`, so `( T * const )` is no cast to them: `legacy_token_shapes::cast_place` (rule 12y's borrowed base, then `Unmodeled` or `the base is not a place`), `legacy_sub_object_store::strip_pointer_cast` (`value-shape`), `legacy_reference_result::uncast` (a null constant or a returned name under such a cast is not read, so the check is not admitted), and `legacy_cast_return::cast_of_operand` (the target is classed `Other`, not `Pointer`, so a place under it is refused or left to the pre-card routes). Every one refuses or falls back to an older reading, so the direction is precision only. DISCHARGE: read `POINTER_QUALIFIERS` after each `*` in these readers (rule 74u's `type_group` shape, ideally by calling it) with a direction assessment per reader, pin and measure; or record that no qualified cast reaches them on the corpus.",
-   "source": "docs/reports/archive/gateway-and-clang/type-group-qualified-pointer/README.md",
-   "recorded_by": "TYPE-GROUP-QUALIFIED-POINTER"
-  },
-  {
    "id": "RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED",
    "title": "Rule 74x's conditional-group walk reads an outer conditional as the additive group around a nested conditional in an arm's sum",
    "why": "RETURN-FAMILY-ARITH-WALK-CROSSES-CONDITIONAL (rule 82) fixed rule 74w's walk but left rule 74x's `conditional_group_access` (legacy_return_family.rs), which widens a conditional group with the same loop: when the group is a later term of an outer conditional's arm sum followed by an operator or `)`, it takes the outer conditional's parentheses as the additive group, finds `?` and returns `Unclassified`, so `conditional_roots` refuses `(c ? 1 + (d ? p : a) - n : b)->m` and `(c ? 1 + (d ? 1 + p - n : a) - n : b)->m` (unit pins in crates/qcore-c-gateway/tests/unit/legacy_return_family_arith_walk_conditional.rs). Fail-closed, a precision loss; end to end rule 10z's lowering reads these (`Unknown` over null roots). DISCHARGE: classify such a crossing within the outer arm as rule 82 does, keep the refusal when that arm is unclassified, and prove no refusal is lost except where rule 74x reads the outer arm.",
    "source": "docs/reports/archive/gateway-and-clang/return-family-arith-walk-conditional/README.md",
    "recorded_by": "RETURN-FAMILY-ARITH-WALK-CROSSES-CONDITIONAL"
-  },
-  {
-   "id": "NULL-JOIN-CORRELATED-GUARD",
-   "title": "A test of the name a joined binding was copied from does not narrow the joined binding",
-   "why": "UNTRACKED-BASE-NULL-JOIN-DISCHARGE (rule 83) refuses rule 14n's premise for a name some reaching path bound to the null constant. In `long w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!f) return 0; return p->n + 1; }` the test of `f` proves `p` non-null at the read, but the reader does not relate `p` to `f`: the row was `Safe` (under a premise) at the base 2a598d2af and is `Unknown` (`unknown_alias:p`) at bd9aa123e, a precision loss pinned in crates/qcore-c-gateway/tests/untracked_base_null_join.rs (`near_misses_are_refused`). The dominating test of the joined binding itself (`if (p) return p->n;`, `if (!p) return 0;`) is `Unknown` on both sides because `refine_pointer_null` refuses a null test of an `unknown` binding (rule 10b). DISCHARGE: narrow a joined target-free binding on a test of the name it was copied from on every non-null path, or let a null test of a target-free `unknown` binding narrow its own binding without refusing, each with a Lean model and pins; no opt-in corpus status depends on it today (report §6).",
-   "source": "docs/reports/archive/language-and-tooling/untracked-base-null-join/README.md",
-   "recorded_by": "UNTRACKED-BASE-NULL-JOIN-DISCHARGE"
   },
   {
    "id": "RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES",
@@ -14679,13 +14637,6 @@
    "id": "G1-EXCLUDED-CAPABILITIES-WITHOUT-CHECKER",
    "title": "EventTraces, Concurrency and TranslationUnitProjection have no core witness checker, so no certificate exists for them",
    "why": "G1-CLOSURE-FORMULAS: G1's closure covers CoreCertificates only for capabilities with a registered trusted-core WitnessChecker (ResourceContracts, ChunkLifecycle, ObservationHooks). Every v2 request for EventTraces, Concurrency or TranslationUnitProjection is Unknown (QP016, check_evidence_v2), and every v1 request is Unknown (QP009, check_evidence). That is containment, not verification. REEVALUATION_SPEC §6 and §9 G2 require a versioned capability-specific relation check(program, profile, assumptions, witness) with a proof that an accepted witness entails the property. DISCHARGE: a trusted-core checker per capability with its core-derived inventory, a positive and a negative control through verify_v2, and Lean parity; or a recorded decision that the capability stays uncertifiable.",
-   "source": "docs/reports/g1-closure-record/README.md",
-   "recorded_by": "G1-CLOSURE-FORMULAS"
-  },
-  {
-   "id": "G1-EXCLUDED-EMPTY-SCOPE-ARGUMENT",
-   "title": "A genuinely empty verification scope cannot be certified: no independently checked no-obligations argument exists",
-   "why": "G1-CLOSURE-FORMULAS: VP02's containment refuses every empty scope. v1 refuses empty facts, claims or coverage (QP009, check_evidence). v2 refuses an empty core inventory (QP016, check_evidence_v2, tested by g1_vp02_empty_core_inventory_cannot_obtain_a_v2_certificate). A scope that truly has no obligations is therefore Unknown, a precision gap rather than a containment gap. REEVALUATION_SPEC §6: an empty scope is safe only with an independently checked no-obligations argument. DISCHARGE: a core-derived, independently checked no-obligations argument, with a control showing that it certifies a genuinely empty scope and refuses a provider-asserted one; or a recorded decision that empty scopes stay Unknown.",
    "source": "docs/reports/g1-closure-record/README.md",
    "recorded_by": "G1-CLOSURE-FORMULAS"
   },

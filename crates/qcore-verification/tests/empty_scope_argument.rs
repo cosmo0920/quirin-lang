@@ -38,8 +38,7 @@ fn target() -> TargetProfile {
 #[test]
 fn core_derived_empty_observation_scope_certifies_and_independent_recheck_enforces_invariants() {
     let program = parse_source_program("fn noop() -> i32 { return 0; }\n").unwrap();
-    let contract_source =
-        "extern fn hook_a(x: i32) -> i32\n  requires x > 0\n  ensures result == x;\n";
+    let contract_source = "module contract;\nextern fn hook_a(x: i32) -> i32 contract { requires x > 0; ensures normal result == x; };\n";
     let contract_sources = BTreeMap::from([("contracts/a.qc".into(), contract_source.into())]);
 
     // 1. Genuinely empty observation scope: 0 required hooks, complete derivation.

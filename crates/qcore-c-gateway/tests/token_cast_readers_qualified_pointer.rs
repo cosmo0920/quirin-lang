@@ -117,17 +117,20 @@ fn cast_place_reads_qualified_borrowed_actual_and_refuses_volatile() {
         );
     }
 
-    // Use-after-release through a qualified pointer cast must stay non-Safe.
-    let uaf = "void w(void) { void *p = k_alloc(16); k_free(p); k_fflush((char * const) p); }";
-    let result = analyze(uaf);
-    assert!(
-        !matches!(result, UnrestrictedLegacyResult::Safe(_)),
-        "expected non-Safe for use-after-release {uaf}, got {result:?}"
-    );
+    // Double-release and use-after-release through a qualified pointer cast must stay non-Safe.
+    for bad in [
+        "void w(void) { void *p = k_alloc(16); if (!p) return; k_free(p); k_free((char * const) p); }",
+        "void w(void) { void *p = k_alloc(16); if (!p) return; k_free(p); k_fflush((char * const) p); }",
+    ] {
+        let result = analyze(bad);
+        assert!(
+            !matches!(result, UnrestrictedLegacyResult::Safe(_)),
+            "expected non-Safe for {bad}, got {result:?}"
+        );
+    }
 
     // Volatile pointer cast at a borrowed actual must fail closed (never Safe).
-    let volatile_uaf =
-        "void w(void) { void *p = k_alloc(16); k_free(p); k_fflush((char * volatile) p); }";
+    let volatile_uaf = "void w(void) { void *p = k_alloc(16); if (!p) return; k_free(p); k_fflush((char * volatile) p); }";
     let result = analyze(volatile_uaf);
     assert!(
         !matches!(result, UnrestrictedLegacyResult::Safe(_)),
@@ -151,7 +154,8 @@ fn sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile() {
         );
     }
 
-    let volatile_store = "void w(struct k_box *b, char *s) { b->item = (char * volatile) s; }";
+    let volatile_store =
+        "void w(struct k_box *b) { void *s = k_alloc(16); b->item = (char * volatile) s; }";
     let result = analyze(volatile_store);
     assert!(
         !matches!(result, UnrestrictedLegacyResult::Safe(_)),
