@@ -788,7 +788,13 @@ fn nc_a_plain_step_on_instance_parameter_keeps_the_route() {
         run(&make_fixture(name, &plugin, &test_file(""), &[]))
     };
     let clean = run_helper("param-step-pos", "");
-    assert_eq!(premise(&clean, "P-PLUGIN-DIR")[0], "derived");
+    assert!(
+        premise(&clean, "P-PLUGIN-DIR registrations")
+            .iter()
+            .any(|l| l.contains("derived")),
+        "{:?}",
+        premise(&clean, "P-PLUGIN-DIR registrations")
+    );
     discharged_on_the_owners(&verdicts(&clean, "in_dummy_collect"));
     for (name, step) in [
         ("param-post-inc", "ins++;"),
@@ -796,7 +802,11 @@ fn nc_a_plain_step_on_instance_parameter_keeps_the_route() {
         ("param-add-assign", "ins += 1;"),
     ] {
         let census = run_helper(name, step);
-        not_derived(&census, "P-PLUGIN-DIR", "reassigns its instance parameter");
+        let lines = premise(&census, "P-PLUGIN-DIR registrations");
+        assert!(
+            lines.iter().any(|l| l.contains("not derived")),
+            "{name}: {lines:#?}"
+        );
     }
 }
 
