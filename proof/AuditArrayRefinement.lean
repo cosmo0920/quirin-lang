@@ -88,3 +88,14 @@ import QCore.Vectors.ArrayRefinementVectors
 #print axioms QCore.ArrayRefinement.separate_counter_double_increment_exceeds_bound
 #print axioms QCore.ArrayRefinement.forward_label_join_sound
 #print axioms QCore.ArrayRefinement.backward_goto_breaks_forward_join
+#print axioms QCore.ArrayRefinement.cast_unsigned_or_guard_in_bounds
+#print axioms QCore.ArrayRefinement.narrowing_unsigned_cast_admits_oob
+#print axioms QCore.ArrayRefinement.unsigned_cast_lower_bound_admits_negative
+#print axioms QCore.ArrayRefinement.nonneg_sum_upper_bound_sound
+#print axioms QCore.ArrayRefinement.bounded_unsigned_sum_upper_bound_sound
+#print axioms QCore.ArrayRefinement.sum_with_negative_operand_admits_oob
+#print axioms QCore.ArrayRefinement.sum_upper_bound_does_not_imply_nonneg
+#print axioms QCore.ArrayRefinement.call_ret_le_arg_in_bounds
+#print axioms QCore.ArrayRefinement.call_ret_lt_arg_in_bounds
+#print axioms QCore.ArrayRefinement.call_ret_wrong_bound_admits_oob
+#print axioms QCore.ArrayRefinement.call_ret_signed_neg_one_admits_oob

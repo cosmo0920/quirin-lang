@@ -1477,14 +1477,32 @@ fn eval_index_expr(
                 return IndexRefinement::range(0, i128::from(decl.extent) - 1);
             }
         }
-        if let Some((len_idx, strict_lt, may_be_neg_one)) = contracts.ret_bound_param_of(callee) {
-            let args = split_call_args(&slice[2..slice.len() - 1]);
-            if let Some(arg) = args.get(len_idx)
-                && let Some(bound) = eval_bound_const(arg, state, defines, contracts)
+        let args = split_call_args(&slice[2..slice.len() - 1]);
+        let bound_spec = (!state.facts.is_defined_function(callee))
+            .then(|| {
+                contracts.ret_bound_param_of(callee).or_else(|| {
+                    let (arity, idx, strict_lt, may_be_neg_one) =
+                        index_invalidation::builtin_ret_bound_param(callee)?;
+                    (args.len() == arity).then_some((idx, strict_lt, may_be_neg_one))
+                })
+            })
+            .flatten();
+        if let Some((len_idx, strict_lt, may_be_neg_one)) = bound_spec
+            && let Some(arg) = args.get(len_idx)
+        {
+            let arg_ref = eval_index_expr(arg, state, defines, contracts);
+            if arg_ref.lo.is_some_and(|lo| lo >= 0)
+                && let Some(bound) = arg_ref.hi
             {
-                let hi = if strict_lt { bound - 1 } else { bound };
+                let hi = if strict_lt {
+                    bound.checked_sub(1)
+                } else {
+                    Some(bound)
+                };
                 let lo = if may_be_neg_one { -1 } else { 0 };
-                if hi >= lo {
+                if let Some(hi) = hi
+                    && hi >= lo
+                {
                     return IndexRefinement::range(lo, hi);
                 }
             }
@@ -2105,13 +2123,14 @@ fn narrow_state_by_condition(
                     _ => return,
                 }
             };
-            if let Some(lhs_key) = extract_path_key(lhs) {
-                if eff_op == "!=" && lhs.len() == 1 && is_null_literal(rhs) {
+            if let Some((lhs_key, cast_ty)) = extract_cast_path_key(lhs, state) {
+                if cast_ty.is_none() && eff_op == "!=" && lhs.len() == 1 && is_null_literal(rhs) {
                     state.non_null_ptrs.insert(lhs[0].text.clone());
                 }
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
                 let rhs_type = comparison_type(rhs, state, defines);
-                state.narrow_key(&lhs_key, eff_op, &rhs_ref, rhs_type);
+                let eff_type = effective_cast_comparison_type(cast_ty, rhs_type);
+                state.narrow_key(&lhs_key, eff_op, &rhs_ref, eff_type);
             } else if lhs.len() >= 3
                 && let Some(op_idx) = lhs
                     .iter()
@@ -2125,6 +2144,8 @@ fn narrow_state_by_condition(
                 let rhs_ref = eval_index_expr(rhs, state, defines, contracts);
                 let rhs_type = comparison_type(rhs, state, defines);
                 state.narrow_shifted_key(&base_key, eff_op, shift, &rhs_ref, rhs_type);
+            } else if narrow_sum_comparison(lhs, eff_op, rhs, state, defines, contracts) {
+                // Handled by `narrow_sum_comparison`.
             } else if eff_op == "!="
                 && is_null_literal(rhs)
                 && lhs.len() >= 3
@@ -2145,12 +2166,13 @@ fn narrow_state_by_condition(
                 {
                     state.nul_terminated.insert(dst[0].text.clone());
                 }
-            } else if let Some(rhs_key) = extract_path_key(rhs) {
-                if eff_op == "!=" && rhs.len() == 1 && is_null_literal(lhs) {
+            } else if let Some((rhs_key, cast_ty)) = extract_cast_path_key(rhs, state) {
+                if cast_ty.is_none() && eff_op == "!=" && rhs.len() == 1 && is_null_literal(lhs) {
                     state.non_null_ptrs.insert(rhs[0].text.clone());
                 }
                 let lhs_ref = eval_index_expr(lhs, state, defines, contracts);
                 let lhs_type = comparison_type(lhs, state, defines);
+                let eff_type = effective_cast_comparison_type(cast_ty, lhs_type);
                 let flipped = match eff_op {
                     "<" => ">",
                     "<=" => ">=",
@@ -2158,12 +2180,174 @@ fn narrow_state_by_condition(
                     ">=" => "<=",
                     same => same,
                 };
-                state.narrow_key(&rhs_key, flipped, &lhs_ref, lhs_type);
+                state.narrow_key(&rhs_key, flipped, &lhs_ref, eff_type);
+            } else {
+                let flipped = match eff_op {
+                    "<" => ">",
+                    "<=" => ">=",
+                    ">" => "<",
+                    ">=" => "<=",
+                    same => same,
+                };
+                let _ = narrow_sum_comparison(rhs, flipped, lhs, state, defines, contracts);
             }
             events::after_operand(slice, state, contracts);
             return;
         }
     }
+}
+
+/// Extract a path key from a comparison operand, optionally through a single
+/// leading integer cast `(T) x` that either embeds every value of `x`'s type
+/// or changes only negative values into an unsigned type of at least 32 bits
+/// (C11 §6.3.1.8, card `FIXED-ARRAY-WRITE-BOUND-SHAPES`).
+///
+/// Fails closed (`None`) on narrowing casts, unknown source types, or sub-32-bit
+/// unsigned casts.
+fn extract_cast_path_key(tokens: &[Token], state: &FlowState) -> Option<(String, Option<IntType>)> {
+    let slice = strip_outer_parens(tokens);
+    if let Some(key) = extract_path_key(slice) {
+        return Some((key, None));
+    }
+    if slice.first().is_some_and(|t| t.text == "(")
+        && let Some(close) = matching(slice, 0, "(", ")")
+        && close + 1 < slice.len()
+    {
+        let cast_tokens: Vec<&str> = slice[1..close].iter().map(|t| t.text.as_str()).collect();
+        let cast_ty = IntType::of_words(&cast_tokens)?;
+        let key = extract_path_key(&slice[close + 1..])?;
+        let from_ty = state.key_type(&key)?;
+        if from_ty.embeds(cast_ty)
+            || (from_ty.changes_only_negatives(cast_ty) && cast_ty.min_bits >= 32)
+        {
+            return Some((key, Some(cast_ty)));
+        }
+    }
+    None
+}
+
+/// Effective comparison type when the compared operand carried a sound cast
+/// `(cast_ty) x`.
+fn effective_cast_comparison_type(
+    cast_ty: Option<IntType>,
+    other_type: Option<IntType>,
+) -> Option<IntType> {
+    match cast_ty {
+        None => other_type,
+        Some(ty) if ty.is_unsigned() => Some(ty),
+        Some(ty) => other_type.or(Some(ty)),
+    }
+}
+
+/// Narrow operands of a sum comparison `a + b < rhs` / `<= rhs` / `== rhs`
+/// when the sum cannot wrap and the other operand is provably non-negative
+/// (card `FIXED-ARRAY-WRITE-BOUND-SHAPES`).
+///
+/// Only narrows upper bounds of `a` and/or `b`; never infers `a >= 0` or
+/// `b >= 0` from an unsigned comparison on `a + b`.
+fn narrow_sum_comparison(
+    sum_expr: &[Token],
+    eff_op: &str,
+    bound_expr: &[Token],
+    state: &mut FlowState,
+    defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
+) -> bool {
+    if !matches!(eff_op, "<" | "<=" | "==") {
+        return false;
+    }
+    let slice = strip_outer_parens(sum_expr);
+    let mut depth = 0usize;
+    let mut plus_pos = None;
+    for (idx, tok) in slice.iter().enumerate() {
+        match tok.text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            "+" if depth == 0
+                && idx > 0
+                && idx + 1 < slice.len()
+                && slice.get(idx + 1).is_none_or(|t| t.text != "+")
+                && slice[idx - 1].text != "+" =>
+            {
+                if plus_pos.is_some() {
+                    return false;
+                }
+                plus_pos = Some(idx);
+            }
+            _ => {}
+        }
+    }
+    let Some(plus_idx) = plus_pos else {
+        return false;
+    };
+    let a = &slice[..plus_idx];
+    let b = &slice[plus_idx + 1..];
+    let rhs_ref = eval_index_expr(bound_expr, state, defines, contracts);
+    let Some(rhs_hi) = rhs_ref.hi else {
+        return false;
+    };
+    let a_ref = eval_index_expr(a, state, defines, contracts);
+    let b_ref = eval_index_expr(b, state, defines, contracts);
+    let sum_ty = state.expr_type(slice);
+    let rhs_type = comparison_type(bound_expr, state, defines);
+    let no_wrap = match sum_ty {
+        Some(ty) if ty.signed == Some(true) && ty.min_bits >= 32 => {
+            if rhs_type.is_some_and(IntType::is_unsigned) {
+                rhs_hi <= i128::from(i32::MAX)
+            } else {
+                rhs_type.is_some()
+            }
+        }
+        Some(ty) if ty.signed == Some(false) => {
+            let (_, type_max) = ty.guaranteed();
+            matches!(
+                (a_ref.lo, a_ref.hi, b_ref.lo, b_ref.hi),
+                (Some(a_lo), Some(a_hi), Some(b_lo), Some(b_hi))
+                    if a_lo >= 0
+                        && b_lo >= 0
+                        && a_hi.checked_add(b_hi).is_some_and(|s| s <= type_max)
+            )
+        }
+        _ => false,
+    };
+    if !no_wrap {
+        return false;
+    }
+    let upper_op = if eff_op == "<" { "<" } else { "<=" };
+    let mut narrowed = false;
+    if let Some(a_key) = extract_path_key(a)
+        && let Some(b_lo) = b_ref.lo.filter(|&lo| lo >= 0)
+        && let Some(bound) = rhs_hi.checked_sub(b_lo)
+    {
+        state.narrow_key(
+            &a_key,
+            upper_op,
+            &IndexRefinement {
+                lo: None,
+                hi: Some(bound),
+                symbolic_lt: Vec::new(),
+            },
+            Some(IntType::INT),
+        );
+        narrowed = true;
+    }
+    if let Some(b_key) = extract_path_key(b)
+        && let Some(a_lo) = a_ref.lo.filter(|&lo| lo >= 0)
+        && let Some(bound) = rhs_hi.checked_sub(a_lo)
+    {
+        state.narrow_key(
+            &b_key,
+            upper_op,
+            &IndexRefinement {
+                lo: None,
+                hi: Some(bound),
+                symbolic_lt: Vec::new(),
+            },
+            Some(IntType::INT),
+        );
+        narrowed = true;
+    }
+    narrowed
 }
 
 /// `op op` stands at the top level of `tokens`.
@@ -6585,6 +6769,332 @@ void bad_redefined_memcpy(const char *src) {
                 .get("bad_redefined_memcpy"),
             Some(&RefinementVerdict::Unknown),
             "unit-defined memcpy must stay Unknown (fail-closed): {:?}",
+            redefined_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn fixed_array_write_bound_shapes_and_negative_controls() {
+        // Card FIXED-ARRAY-WRITE-BOUND-SHAPES:
+        // 1. Cast-and-`||` sizeof guard (`mk_http_parser.c:601`)
+        // 2. Guard on a sum with non-negative operands (`mk_user.c:60`)
+        // 3. Call return bounded by size argument (`rdkafka_offset.c:209`)
+        let src = r#"
+__SIZE_TYPE__ fread(void *ptr, __SIZE_TYPE__ size, __SIZE_TYPE__ nmemb, void *stream);
+__SIZE_TYPE__ strftime(char *s, __SIZE_TYPE__ max, const char *fmt, const void *tm);
+int snprintf(char *s, __SIZE_TYPE__ n, const char *fmt, ...);
+
+/* Shape 1: cast-and-`||` sizeof guard */
+int ok_cast_or_sizeof_size_t(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_ulong_int(int len) {
+    char tmp[64];
+    if ((unsigned long) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_ptrdiff(__PTRDIFF_TYPE__ len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_swapped(int len) {
+    char tmp[64];
+    if (sizeof(tmp) - 1 < (__SIZE_TYPE__) len || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_len_minus_1(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len - 1] = '\0';
+    return 0;
+}
+
+int bad_cast_narrowing_i64_to_u32(long long len) {
+    char tmp[64];
+    if ((unsigned int) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_narrowing_size_to_u32(__SIZE_TYPE__ len) {
+    char tmp[64];
+    if ((unsigned int) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_wrong_bound_sizeof(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_inverted_condition(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len <= sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_missing_guard(int len) {
+    char tmp[64];
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_unsigned_lower_bound(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len < 1) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_sub32_unsigned_short(short len) {
+    char tmp[50000];
+    if ((unsigned short) len >= 40000) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+/* Shape 2: guard on a sum with non-negative operands */
+int ok_sum_guard_signed_nonneg(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset >= 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_signed_sizeof(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_commuted(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (offset + limit >= 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_swapped_cmp(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (64 <= limit + offset) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_bounded_unsigned(__SIZE_TYPE__ limit, __SIZE_TYPE__ offset) {
+    char user[64];
+    if (limit > 1000 || offset > 1000) { return -1; }
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_negative_offset(int limit, int offset) {
+    char user[64];
+    if (limit < 0) { return -1; }
+    if (limit + offset >= 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_negative_limit_signed_sizeof(int limit, int offset) {
+    char user[64];
+    if (offset < 0) { return -1; }
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_unbounded_unsigned_wrap(__SIZE_TYPE__ limit, __SIZE_TYPE__ offset) {
+    char user[64];
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_wrong_bound(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset > 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_inverted(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset < 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_missing(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+/* Shape 3: call return bounded by size argument (builtin C11) */
+void ok_fread_builtin_sizeof_minus_1(void *fp) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, sizeof(buf) - 1, fp);
+    buf[r] = '\0';
+}
+
+void ok_fread_bounded_var_arg(void *fp, __SIZE_TYPE__ cap) {
+    char buf[64];
+    if (cap >= sizeof(buf)) { return; }
+    __SIZE_TYPE__ r = fread(buf, 1, cap, fp);
+    buf[r] = '\0';
+}
+
+void ok_strftime_builtin_sizeof(const void *tm) {
+    char buf[64];
+    __SIZE_TYPE__ r = strftime(buf, sizeof(buf), "%Y", tm);
+    buf[r] = '\0';
+}
+
+void bad_fread_wrong_bound_sizeof(void *fp) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, sizeof(buf), fp);
+    buf[r] = '\0';
+}
+
+void bad_fread_unbounded_arg(void *fp, __SIZE_TYPE__ n) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, n, fp);
+    buf[r] = '\0';
+}
+
+void bad_fread_negative_signed_arg(void *fp, int n) {
+    char buf[64];
+    if (n > 32) { return; }
+    __SIZE_TYPE__ r = fread(buf, 1, n, fp);
+    buf[r] = '\0';
+}
+
+void bad_snprintf_not_bounded(const char *s) {
+    char buf[64];
+    int r = snprintf(buf, sizeof(buf), "%s", s);
+    if (r < 0) { return; }
+    buf[r] = '\0';
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("bound_shapes.c".into(), src.into())]);
+        let per_fn = &report.function_verdicts;
+        for ok_fn in [
+            "ok_cast_or_sizeof_size_t",
+            "ok_cast_or_sizeof_ulong_int",
+            "ok_cast_or_sizeof_ptrdiff",
+            "ok_cast_or_sizeof_swapped",
+            "ok_cast_or_sizeof_len_minus_1",
+            "ok_sum_guard_signed_nonneg",
+            "ok_sum_guard_signed_sizeof",
+            "ok_sum_guard_commuted",
+            "ok_sum_guard_swapped_cmp",
+            "ok_sum_guard_bounded_unsigned",
+            "ok_fread_builtin_sizeof_minus_1",
+            "ok_fread_bounded_var_arg",
+            "ok_strftime_builtin_sizeof",
+        ] {
+            assert_eq!(
+                per_fn.get(ok_fn),
+                Some(&RefinementVerdict::Safe),
+                "{ok_fn} must prove Safe: {:?}",
+                report.diagnostics
+            );
+        }
+        for bad_fn in [
+            "bad_cast_narrowing_i64_to_u32",
+            "bad_cast_narrowing_size_to_u32",
+            "bad_cast_wrong_bound_sizeof",
+            "bad_cast_inverted_condition",
+            "bad_cast_missing_guard",
+            "bad_cast_unsigned_lower_bound",
+            "bad_cast_sub32_unsigned_short",
+            "bad_sum_guard_negative_offset",
+            "bad_sum_guard_negative_limit_signed_sizeof",
+            "bad_sum_guard_unbounded_unsigned_wrap",
+            "bad_sum_guard_wrong_bound",
+            "bad_sum_guard_inverted",
+            "bad_sum_guard_missing",
+            "bad_fread_wrong_bound_sizeof",
+            "bad_fread_unbounded_arg",
+            "bad_fread_negative_signed_arg",
+            "bad_snprintf_not_bounded",
+        ] {
+            assert_eq!(
+                per_fn.get(bad_fn),
+                Some(&RefinementVerdict::Unknown),
+                "{bad_fn} must stay Unknown (fail-closed): {:?}",
+                report.diagnostics
+            );
+        }
+        assert_eq!(report.unsafe_accesses, 0);
+
+        // Redefined `fread` in the same translation unit must not be trusted.
+        let redefined_src = r#"
+__SIZE_TYPE__ fread(void *ptr, __SIZE_TYPE__ size, __SIZE_TYPE__ nmemb, void *stream) {
+    (void)ptr; (void)size; (void)nmemb; (void)stream;
+    return 999;
+}
+void bad_redefined_fread(void *fp) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, sizeof(buf) - 1, fp);
+    buf[r] = '\0';
+}
+"#;
+        let redefined_report =
+            analyze_c_units_array_bounds(&[("redefined_fread.c".into(), redefined_src.into())]);
+        assert_eq!(
+            redefined_report
+                .function_verdicts
+                .get("bad_redefined_fread"),
+            Some(&RefinementVerdict::Unknown),
+            "unit-defined fread must stay Unknown (fail-closed): {:?}",
             redefined_report.diagnostics
         );
     }

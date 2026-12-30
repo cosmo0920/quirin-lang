@@ -508,6 +508,10 @@ impl FunctionFacts {
             root == dst,
         )
     }
+
+    pub(super) fn is_defined_function(&self, name: &str) -> bool {
+        self.unit.defined_functions.contains(name)
+    }
 }
 
 /// How a name is written.
@@ -629,7 +633,7 @@ impl FlowState {
     }
 
     /// The type a key's value has in an expression, where it is known.
-    fn key_type(&self, key: &str) -> Option<IntType> {
+    pub(super) fn key_type(&self, key: &str) -> Option<IntType> {
         if is_memory_path(key) {
             // Every type this narrow promotes to `int` (C11 §6.3.1.1p2).
             let element = elem_base_refinement_for_path(key, self)?;
@@ -1016,6 +1020,16 @@ impl FlowState {
             (">", Some(lo), _) => current.narrow_gt(lo),
             (">=", Some(lo), _) => current.narrow_ge(lo),
             ("==", Some(lo), Some(hi)) if lo == hi => IndexRefinement::exact(lo),
+            ("!=", Some(lo), Some(hi)) if lo == hi => {
+                let mut trimmed = current;
+                if trimmed.lo == Some(lo) {
+                    trimmed = trimmed.narrow_gt(lo);
+                }
+                if trimmed.hi == Some(hi) {
+                    trimmed = trimmed.narrow_lt(hi);
+                }
+                trimmed
+            }
             _ => current,
         };
         self.vars.insert(key.to_owned(), narrowed);

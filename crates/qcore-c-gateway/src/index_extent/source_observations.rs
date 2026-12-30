@@ -6763,6 +6763,28 @@ impl Review<'_> {
                 let (lo, hi) = self.array_bounds.ret_range_of(&name)?;
                 Some(IndexRefinement::range(lo, hi))
             })
+            .or_else(|| {
+                let args = crate::typed_c_ast::children(call).get(1..)?;
+                let (len_idx, strict_lt, may_be_neg_one) =
+                    self.array_bounds.ret_bound_param_of(&name).or_else(|| {
+                        let (arity, idx, strict_lt, may_be_neg_one) =
+                            index_invalidation::builtin_ret_bound_param(&name)?;
+                        (args.len() == arity).then_some((idx, strict_lt, may_be_neg_one))
+                    })?;
+                let arg = args.get(len_idx)?;
+                let arg_ref = self.index_refinement(arg, state)?;
+                if !arg_ref.lo.is_some_and(|lo| lo >= 0) {
+                    return None;
+                }
+                let bound_hi = arg_ref.hi?;
+                let hi = if strict_lt {
+                    bound_hi.checked_sub(1)?
+                } else {
+                    bound_hi
+                };
+                let lo = if may_be_neg_one { -1 } else { 0 };
+                (hi >= lo).then_some(IndexRefinement::range(lo, hi))
+            })
     }
 
     /// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: record `ptr_id -> target_id` when
@@ -7296,7 +7318,7 @@ impl Review<'_> {
                     let from = IntType::of_spelling(&qual(inner))?;
                     let to = IntType::of_spelling(&qual(node))?;
                     if !from.embeds(to) {
-                        if !from.changes_only_negatives(to) {
+                        if !from.changes_only_negatives(to) || to.min_bits < 32 {
                             return None;
                         }
                         kept = false;
@@ -7421,29 +7443,107 @@ impl Review<'_> {
         let Some((object, kept)) = self.compared_object(lhs) else {
             return;
         };
-        // `x + k` compared in a signed type of at least `int` width is the
-        // mathematical sum (C11 §6.5p5), so its bound less `k` is `x`'s. The
-        // step down reads `x` through its own conversions.
-        if kept
-            && kind(object) == "BinaryOperator"
+        let eff_op = if truth { op } else { op.negated() };
+        // `a + b` compared in a signed type of at least `int` width is the
+        // mathematical sum (C11 §6.5p5), and in an unsigned type it is exact
+        // when `a_hi + b_hi <= type_max` (no wrap, C11 §6.2.5p9).
+        if kind(object) == "BinaryOperator"
             && object["opcode"] == "+"
-            && IntType::of_spelling(&qual(object))
-                .is_some_and(|ty| ty.signed == Some(true) && ty.min_bits >= 32)
             && let [a, b] = crate::typed_c_ast::children(object)
         {
-            let exact = |node: &Value| {
-                let range = self.index_refinement(node, state)?;
-                range.lo.filter(|lo| range.hi == Some(*lo))
-            };
-            let shifted = if let Some(k) = exact(b) {
-                Some((a, k))
-            } else {
-                exact(a).map(|k| (b, k))
-            };
-            if let Some((inner, k)) = shifted
-                && k > 0
+            let sum_ty = IntType::of_spelling(&qual(object));
+            let signed_sum = sum_ty.is_some_and(|ty| ty.signed == Some(true) && ty.min_bits >= 32);
+            if kept && signed_sum {
+                let exact = |node: &Value| {
+                    let range = self.index_refinement(node, state)?;
+                    range.lo.filter(|lo| range.hi == Some(*lo))
+                };
+                let shifted = if let Some(k) = exact(b) {
+                    Some((a, k))
+                } else {
+                    exact(a).map(|k| (b, k))
+                };
+                if let Some((inner, k)) = shifted
+                    && k > 0
+                {
+                    self.narrow_refinement_range(inner, op, &rhs_ref.add_const(-k), truth, state);
+                    return;
+                }
+            }
+            // Card FIXED-ARRAY-WRITE-BOUND-SHAPES: `a + b < rhs` / `<= rhs` /
+            // `== rhs` with non-negative operand(s) narrows each operand's upper
+            // bound (never its lower bound) when `a + b` cannot wrap.
+            if matches!(eff_op, RelationOp::Lt | RelationOp::Le | RelationOp::Eq)
+                && let Some(rhs_hi) = rhs_ref.hi
             {
-                self.narrow_refinement_range(inner, op, &rhs_ref.add_const(-k), truth, state);
+                let a_ref = self.index_refinement(a, state);
+                let b_ref = self.index_refinement(b, state);
+                let no_wrap = if signed_sum {
+                    kept || rhs_hi <= i128::from(i32::MAX)
+                } else if kept
+                    && let Some(ty) = sum_ty
+                    && ty.signed == Some(false)
+                {
+                    let (_, type_max) = ty.guaranteed();
+                    matches!(
+                        (&a_ref, &b_ref),
+                        (
+                            Some(IndexRefinement {
+                                lo: Some(a_lo),
+                                hi: Some(a_hi),
+                                ..
+                            }),
+                            Some(IndexRefinement {
+                                lo: Some(b_lo),
+                                hi: Some(b_hi),
+                                ..
+                            }),
+                        ) if *a_lo >= 0
+                            && *b_lo >= 0
+                            && a_hi.checked_add(*b_hi).is_some_and(|sum| sum <= type_max)
+                    )
+                } else {
+                    false
+                };
+                if no_wrap {
+                    let upper_op = if eff_op == RelationOp::Lt {
+                        RelationOp::Lt
+                    } else {
+                        RelationOp::Le
+                    };
+                    if let Some(b_lo) = b_ref.as_ref().and_then(|r| r.lo).filter(|&lo| lo >= 0)
+                        && let Some(bound) = rhs_hi.checked_sub(b_lo)
+                        && self.compared_object(a).is_some_and(|(_, a_kept)| a_kept)
+                    {
+                        self.narrow_refinement_range(
+                            a,
+                            upper_op,
+                            &IndexRefinement {
+                                lo: None,
+                                hi: Some(bound),
+                                symbolic_lt: Vec::new(),
+                            },
+                            true,
+                            state,
+                        );
+                    }
+                    if let Some(a_lo) = a_ref.as_ref().and_then(|r| r.lo).filter(|&lo| lo >= 0)
+                        && let Some(bound) = rhs_hi.checked_sub(a_lo)
+                        && self.compared_object(b).is_some_and(|(_, b_kept)| b_kept)
+                    {
+                        self.narrow_refinement_range(
+                            b,
+                            upper_op,
+                            &IndexRefinement {
+                                lo: None,
+                                hi: Some(bound),
+                                symbolic_lt: Vec::new(),
+                            },
+                            true,
+                            state,
+                        );
+                    }
+                }
             }
             return;
         }
@@ -17233,6 +17333,335 @@ int subject(unsigned char *ctx, int flag) {
     return 0;
 }
 "#,
+        );
+    }
+
+    #[test]
+    fn fixed_array_write_bound_shapes_and_negative_controls() {
+        // Card FIXED-ARRAY-WRITE-BOUND-SHAPES:
+        // 1. Cast-and-`||` sizeof guard (`mk_http_parser.c:601`)
+        // 2. Guard on a sum with non-negative operands (`mk_user.c:60`)
+        // 3. Call return bounded by size argument (`rdkafka_offset.c:209`)
+        let src = r#"
+__SIZE_TYPE__ fread(void *ptr, __SIZE_TYPE__ size, __SIZE_TYPE__ nmemb, void *stream);
+__SIZE_TYPE__ strftime(char *s, __SIZE_TYPE__ max, const char *fmt, const void *tm);
+int snprintf(char *s, __SIZE_TYPE__ n, const char *fmt, ...);
+
+int ok_cast_or_sizeof_size_t(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_ulong_int(int len) {
+    char tmp[64];
+    if ((unsigned long) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_ptrdiff(__PTRDIFF_TYPE__ len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_swapped(int len) {
+    char tmp[64];
+    if (sizeof(tmp) - 1 < (__SIZE_TYPE__) len || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_cast_or_sizeof_len_minus_1(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len - 1] = '\0';
+    return 0;
+}
+
+int bad_cast_narrowing_i64_to_u32(long long len) {
+    char tmp[64];
+    if ((unsigned int) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_narrowing_size_to_u32(__SIZE_TYPE__ len) {
+    char tmp[64];
+    if ((unsigned int) len > sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_wrong_bound_sizeof(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len > sizeof(tmp) || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_inverted_condition(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len <= sizeof(tmp) - 1 || len == 0) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_missing_guard(int len) {
+    char tmp[64];
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_unsigned_lower_bound(int len) {
+    char tmp[64];
+    if ((__SIZE_TYPE__) len < 1) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int bad_cast_sub32_unsigned_short(short len) {
+    char tmp[50000];
+    if ((unsigned short) len >= 40000) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_signed_nonneg(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset >= 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_signed_sizeof(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_commuted(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (offset + limit >= 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_swapped_cmp(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (64 <= limit + offset) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int ok_sum_guard_bounded_unsigned(__SIZE_TYPE__ limit, __SIZE_TYPE__ offset) {
+    char user[64];
+    if (limit > 1000 || offset > 1000) { return -1; }
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_negative_offset(int limit, int offset) {
+    char user[64];
+    if (limit < 0) { return -1; }
+    if (limit + offset >= 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_negative_limit_signed_sizeof(int limit, int offset) {
+    char user[64];
+    if (offset < 0) { return -1; }
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_unbounded_unsigned_wrap(__SIZE_TYPE__ limit, __SIZE_TYPE__ offset) {
+    char user[64];
+    if (limit + offset >= sizeof(user)) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_wrong_bound(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset > 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_inverted(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    if (limit + offset < 64) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+int bad_sum_guard_missing(int limit, int offset) {
+    char user[64];
+    if (limit < 0 || offset < 0) { return -1; }
+    user[limit] = '\0';
+    return 0;
+}
+
+void ok_fread_builtin_sizeof_minus_1(void *fp) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, sizeof(buf) - 1, fp);
+    buf[r] = '\0';
+}
+
+void ok_fread_bounded_var_arg(void *fp, __SIZE_TYPE__ cap) {
+    char buf[64];
+    if (cap >= sizeof(buf)) { return; }
+    __SIZE_TYPE__ r = fread(buf, 1, cap, fp);
+    buf[r] = '\0';
+}
+
+void ok_strftime_builtin_sizeof(const void *tm) {
+    char buf[64];
+    __SIZE_TYPE__ r = strftime(buf, sizeof(buf), "%Y", tm);
+    buf[r] = '\0';
+}
+
+void bad_fread_wrong_bound_sizeof(void *fp) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, sizeof(buf), fp);
+    buf[r] = '\0';
+}
+
+void bad_fread_unbounded_arg(void *fp, __SIZE_TYPE__ n) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, n, fp);
+    buf[r] = '\0';
+}
+
+void bad_fread_negative_signed_arg(void *fp, int n) {
+    char buf[64];
+    if (n > 32) { return; }
+    __SIZE_TYPE__ r = fread(buf, 1, (__SIZE_TYPE__)n, fp);
+    buf[r] = '\0';
+}
+
+void bad_snprintf_not_bounded(const char *s) {
+    char buf[64];
+    int r = snprintf(buf, sizeof(buf), "%s", s);
+    if (r < 0) { return; }
+    buf[r] = '\0';
+}
+"#;
+        let obs = observe(src, &ResourceContracts::default());
+        for ok_fn in [
+            "ok_cast_or_sizeof_size_t",
+            "ok_cast_or_sizeof_ulong_int",
+            "ok_cast_or_sizeof_ptrdiff",
+            "ok_cast_or_sizeof_swapped",
+            "ok_cast_or_sizeof_len_minus_1",
+            "ok_sum_guard_signed_nonneg",
+            "ok_sum_guard_signed_sizeof",
+            "ok_sum_guard_commuted",
+            "ok_sum_guard_swapped_cmp",
+            "ok_sum_guard_bounded_unsigned",
+            "ok_fread_builtin_sizeof_minus_1",
+            "ok_fread_bounded_var_arg",
+            "ok_strftime_builtin_sizeof",
+        ] {
+            let has_write = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::FixedArrayWrite)
+            });
+            assert!(
+                !has_write,
+                "{ok_fn} must clear FixedArrayWrite, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+        for bad_fn in [
+            "bad_cast_narrowing_i64_to_u32",
+            "bad_cast_narrowing_size_to_u32",
+            "bad_cast_wrong_bound_sizeof",
+            "bad_cast_inverted_condition",
+            "bad_cast_missing_guard",
+            "bad_cast_unsigned_lower_bound",
+            "bad_cast_sub32_unsigned_short",
+            "bad_sum_guard_negative_offset",
+            "bad_sum_guard_negative_limit_signed_sizeof",
+            "bad_sum_guard_unbounded_unsigned_wrap",
+            "bad_sum_guard_wrong_bound",
+            "bad_sum_guard_inverted",
+            "bad_sum_guard_missing",
+            "bad_fread_wrong_bound_sizeof",
+            "bad_fread_unbounded_arg",
+            "bad_fread_negative_signed_arg",
+            "bad_snprintf_not_bounded",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report FixedArrayWrite"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::FixedArrayWrite
+                        && r.status != qcore_schemas::verdict::Verdict::Safe
+                }),
+                "{bad_fn} must stay non-Safe FixedArrayWrite (fail-closed), got {rows:?}"
+            );
+        }
+
+        // Redefined `fread` in the same translation unit must stay fail-closed.
+        let redefined_src = r#"
+__SIZE_TYPE__ fread(void *ptr, __SIZE_TYPE__ size, __SIZE_TYPE__ nmemb, void *stream) {
+    (void)ptr; (void)size; (void)nmemb; (void)stream;
+    return 999;
+}
+void bad_redefined_fread(void *fp) {
+    char buf[64];
+    __SIZE_TYPE__ r = fread(buf, 1, sizeof(buf) - 1, fp);
+    buf[r] = '\0';
+}
+"#;
+        let redefined_obs = observe(redefined_src, &ResourceContracts::default());
+        let rows = redefined_obs
+            .get("bad_redefined_fread")
+            .expect("unit-defined fread must report FixedArrayWrite");
+        assert!(
+            rows.iter().any(|r| {
+                r.kind == ObservationKind::FixedArrayWrite
+                    && r.status != qcore_schemas::verdict::Verdict::Safe
+            }),
+            "unit-defined fread must stay non-Safe (fail-closed), got {rows:?}"
         );
     }
 }

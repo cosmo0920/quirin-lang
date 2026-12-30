@@ -93,6 +93,26 @@ pub(crate) fn range_survives_dest_only_call(
     }
 }
 
+/// C11 standard library calls whose return value is bounded by a size
+/// parameter (when the function is not defined in the translation unit):
+/// returns `(arity, size_param_index, strict_lt, may_be_neg_one)`.
+///
+/// - `fread` (C11 §7.21.8.1): returns `0 <= ret <= nmemb` (arg 2 of 4).
+/// - `fwrite` (C11 §7.21.8.2): returns `0 <= ret <= nmemb` (arg 2 of 4).
+/// - `strftime` (C11 §7.27.3.5): returns `0 <= ret < maxsize` (arg 1 of 4,
+///   when `maxsize >= 1`).
+///
+/// `snprintf`, `vsnprintf`, and `strlcpy` are intentionally excluded because
+/// their return value can exceed the size argument on truncation.
+#[must_use]
+pub(crate) fn builtin_ret_bound_param(callee: &str) -> Option<(usize, usize, bool, bool)> {
+    match callee {
+        "fread" | "fwrite" => Some((4, 2, false, false)),
+        "strftime" => Some((4, 1, true, false)),
+        _ => None,
+    }
+}
+
 /// The functions C11 §7.13.1.1 and POSIX let return more than once. A name
 /// here only ever drops ranges.
 #[must_use]
@@ -205,7 +225,7 @@ impl IntType {
     }
 
     /// Values every target's version of the type holds.
-    fn guaranteed(self) -> (i128, i128) {
+    pub(crate) fn guaranteed(self) -> (i128, i128) {
         let bits = self.min_bits;
         match self.signed {
             Some(false) => (0, (1_i128 << bits) - 1),

@@ -1060,4 +1060,147 @@ theorem backward_goto_breaks_forward_join :
   · simp [satisfies]
   · simp [inBounds]
 
+-- ---------------------------------------------------------------------------
+-- Fixed-array write bound shapes (card FIXED-ARRAY-WRITE-BOUND-SHAPES):
+-- 1. Cast-and-`||` sizeof guard (`if ((unsigned long) len > sizeof(tmp) - 1 || len == 0) return;`)
+-- 2. Guard on a sum with non-negative operands (`if (limit + offset >= user_len) return;`)
+-- 3. Call return bounded by size argument (`r = fread(buf, 1, sizeof(buf) - 1, fp);`)
+-- ---------------------------------------------------------------------------
+
+/-- Shape 1 (cast-and-`||` sizeof guard): when a signed `w`-bit integer `v`
+is cast to an unsigned `u`-bit type with `w ≤ u` (`2^(w-1) ≤ 2^(u-1)`) and
+falls through `if ((unsigned_u) v > b || v == 0) return;` with `b < 2^(u-1)`
+and `b < n`, `v` is provably in `[1, b]` and in bounds for `.constLen n`. -/
+theorem cast_unsigned_or_guard_in_bounds (w u : Nat) (v b : Int) (n : Nat)
+    (hw : 1 ≤ w)
+    (hwu : w ≤ u)
+    (hv_lo : -((2 : Int) ^ (w - 1)) ≤ v)
+    (hv_hi : v < (2 : Int) ^ (w - 1))
+    (hb_half : b < (2 : Int) ^ (u - 1))
+    (hb_n : b < (n : Int))
+    (hfall : ¬ (wrapTo 0 ((2 : Int) ^ u) v > b ∨ v = 0)) :
+    1 ≤ v ∧ v ≤ b ∧ inBounds v (.constLen n) := by
+  have hpow_le : (2 : Int) ^ (w - 1) ≤ (2 : Int) ^ (u - 1) := by
+    have hnat : (2 : Nat) ^ (w - 1) ≤ (2 : Nat) ^ (u - 1) :=
+      Nat.pow_le_pow_right (by omega) (by omega)
+    exact_mod_cast hnat
+  have hpow_u : (2 : Int) ^ u = 2 * (2 : Int) ^ (u - 1) := by
+    cases u with
+    | zero => omega
+    | succ u' =>
+      have hnat : (2 : Nat) ^ (u' + 1) = 2 * (2 : Nat) ^ u' := by
+        rw [Nat.pow_succ]
+        omega
+      simpa using congrArg Int.ofNat hnat
+  have hle : wrapTo 0 ((2 : Int) ^ u) v ≤ b := by omega
+  have hne : v ≠ 0 := by omega
+  by_cases hneg : 0 ≤ v
+  · have hwrap : wrapTo 0 ((2 : Int) ^ u) v = v :=
+      wrapTo_of_in_range 0 ((2 : Int) ^ u) v hneg (by omega)
+    rw [hwrap] at hle
+    exact ⟨by omega, hle, ⟨hneg, by omega⟩⟩
+  · have hshift_lo : 0 ≤ v + (2 : Int) ^ u := by omega
+    have hshift_hi : v + (2 : Int) ^ u < (2 : Int) ^ u := by omega
+    have hwrap : wrapTo 0 ((2 : Int) ^ u) v = v + (2 : Int) ^ u := by
+      unfold wrapTo
+      simp only [Int.sub_zero, Int.add_zero]
+      have h1 : (v + (2 : Int) ^ u) % ((2 : Int) ^ u) = v + (2 : Int) ^ u :=
+        Int.emod_eq_of_lt hshift_lo hshift_hi
+      rw [← h1]
+      exact (Int.add_emod_right v ((2 : Int) ^ u)).symm
+    rw [hwrap] at hle
+    omega
+
+/-- Negative control for Shape 1: a narrowing cast (`int64_t` to `uint32_t`)
+truncates `2^32 + 1` to `1 ≤ 63`, passing the guard while leaving `char tmp[64]`. -/
+theorem narrowing_unsigned_cast_admits_oob :
+    let v : Int := (2 : Int) ^ 32 + 1
+    wrapTo 0 ((2 : Int) ^ 32) v ≤ 63 ∧ v ≠ 0 ∧ ¬ inBounds v (.constLen 64) := by
+  refine ⟨by decide, by decide, ?_⟩
+  simp [inBounds]
+
+/-- Negative control for Shape 1: an unsigned lower-bound check
+`(uint64_t) v >= 1` admits `v = -1`, which leaves `char tmp[64]`. -/
+theorem unsigned_cast_lower_bound_admits_negative :
+    1 ≤ wrapTo 0 ((2 : Int) ^ 64) (-1) ∧ ¬ inBounds (-1) (.constLen 64) := by
+  refine ⟨by decide, ?_⟩
+  simp [inBounds]
+
+/-- Shape 2 (guard on a sum with non-negative operands): if `b ≥ bLo ≥ 0`
+and `a + b < bound` (without overflow), then `a < bound - bLo`; when also
+`0 ≤ a` and `bound ≤ n`, `a` is in bounds for `.constLen n`. -/
+theorem nonneg_sum_upper_bound_sound (r : IndexRefinement) (a b bLo bound : Int) (n : Nat)
+    (hsat : satisfies r a)
+    (hb_lo : 0 ≤ bLo)
+    (hb : bLo ≤ b)
+    (hsum : a + b < bound) :
+    satisfies (narrowLt r (bound - bLo)) a ∧
+    (0 ≤ a → bound ≤ (n : Int) → inBounds a (.constLen n)) := by
+  refine ⟨narrowLt_sound r (bound - bLo) a hsat (by omega), fun ha hbn => ⟨ha, by omega⟩⟩
+
+/-- Shape 2 (bounded unsigned sum): when `0 ≤ a ≤ aHi`, `0 ≤ b ≤ bHi`,
+`aHi + bHi < 2^u` (no unsigned wrap), `0 ≤ bLo ≤ b`, and
+`wrapTo 0 (2^u) (a + b) < bound`, `a` satisfies `a < bound - bLo`. -/
+theorem bounded_unsigned_sum_upper_bound_sound
+    (u : Nat) (a b aHi bLo bHi bound : Int)
+    (ha_lo : 0 ≤ a) (ha_hi : a ≤ aHi)
+    (hb_lo0 : 0 ≤ bLo) (hb_lo : bLo ≤ b) (hb_hi : b ≤ bHi)
+    (hnowrap : aHi + bHi < (2 : Int) ^ u)
+    (hcmp : wrapTo 0 ((2 : Int) ^ u) (a + b) < bound) :
+    a < bound - bLo := by
+  have hwrap : wrapTo 0 ((2 : Int) ^ u) (a + b) = a + b :=
+    wrapTo_of_in_range 0 ((2 : Int) ^ u) (a + b) (by omega) (by omega)
+  rw [hwrap] at hcmp
+  omega
+
+/-- Negative control for Shape 2: when the other summand `b` may be negative
+(`b = -100`), `a + b < 64` admits `a = 150`, leaving `char user[64]`. -/
+theorem sum_with_negative_operand_admits_oob :
+    (150 : Int) + (-100) < 64 ∧ ¬ inBounds (150 : Int) (.constLen 64) := by
+  refine ⟨by omega, ?_⟩
+  simp [inBounds]
+
+/-- Negative control for Shape 2: an unsigned comparison `0 ≤ a + b < 64`
+does NOT imply `0 ≤ a` when `b > 0` (`a = -5, b = 10` leaves `char user[64]`). -/
+theorem sum_upper_bound_does_not_imply_nonneg :
+    0 ≤ (-5 : Int) + 10 ∧ (-5 : Int) + 10 < 64 ∧ ¬ inBounds (-5 : Int) (.constLen 64) := by
+  refine ⟨by omega, by omega, ?_⟩
+  simp [inBounds]
+
+/-- Shape 3 (call return bounded by size argument): if `0 ≤ arg ≤ boundHi`
+and `0 ≤ ret ≤ arg` with `boundHi < n` (e.g. `fread(buf, 1, sizeof(buf) - 1, fp)`),
+then `ret` is in bounds for `.constLen n`. -/
+theorem call_ret_le_arg_in_bounds (arg boundHi ret : Int) (n : Nat)
+    (harg_hi : arg ≤ boundHi)
+    (hret_lo : 0 ≤ ret)
+    (hret_hi : ret ≤ arg)
+    (hbound : boundHi < (n : Int)) :
+    inBounds ret (.constLen n) :=
+  ⟨hret_lo, by omega⟩
+
+/-- Shape 3 (`ret_lt`, e.g. `strftime`): if `1 ≤ arg ≤ boundHi`, `0 ≤ ret < arg`,
+and `boundHi ≤ n`, then `ret` is in bounds for `.constLen n`. -/
+theorem call_ret_lt_arg_in_bounds (arg boundHi ret : Int) (n : Nat)
+    (harg_hi : arg ≤ boundHi)
+    (hret_lo : 0 ≤ ret)
+    (hret_hi : ret < arg)
+    (hbound : boundHi ≤ (n : Int)) :
+    inBounds ret (.constLen n) :=
+  ⟨hret_lo, by omega⟩
+
+/-- Negative control for Shape 3: passing `sizeof(buf)` instead of
+`sizeof(buf) - 1` to `fread` admits `ret = n`, leaving `char buf[n]`. -/
+theorem call_ret_wrong_bound_admits_oob (n : Nat) :
+    0 ≤ (n : Int) ∧ (n : Int) ≤ (n : Int) ∧ ¬ inBounds (n : Int) (.constLen n) := by
+  refine ⟨by omega, by omega, ?_⟩
+  simp [inBounds]
+
+/-- Negative control for Shape 3: a signed size-bounded return (`read`,
+`mayBeNegOne = true`) without a `ret >= 0` guard admits `ret = -1`, leaving
+`char buf[64]`. -/
+theorem call_ret_signed_neg_one_admits_oob :
+    (-1 : Int) ≤ (-1 : Int) ∧ (-1 : Int) ≤ 63 ∧ ¬ inBounds (-1 : Int) (.constLen 64) := by
+  refine ⟨by omega, by omega, ?_⟩
+  simp [inBounds]
+
 end QCore.ArrayRefinement
