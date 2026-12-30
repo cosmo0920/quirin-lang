@@ -31,10 +31,11 @@
 
 use std::collections::BTreeMap;
 
+use qcore_c_gateway::diagnostic_presentation::DiagnosticSources;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, SourceLineMap, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
+    analyze_unrestricted_c11, check_legacy_safety_certificate, prepare_translation_unit,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -410,4 +411,130 @@ fn verdict_lock_matches() {
     }
     assert_eq!(session.len(), CASES.len());
     session.verify_or_emit(include_str!("locks/errno_correlation.verdicts.lock"));
+}
+
+/// Card `CUSTODY-BREAKAGE-ERRNO-REFUSAL-LINE`: when a local header shifts the
+/// preprocessed line numbers away from the primary source lines, presenting the
+/// rule 5h observation-leak refusal maps its acquisition line back to the
+/// original `file:line`, matching how `Leak` presents the same acquisition.
+#[test]
+fn refusal_presentation_maps_shifted_acquisition_line_to_source() {
+    if !clang_available() {
+        return;
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock after epoch")
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "qcore_errno_refusal_line_{}_{}",
+        std::process::id(),
+        stamp
+    ));
+    std::fs::create_dir_all(&dir).expect("create temp include dir");
+    // Multi-line synthetic header (no host system headers; LLP64-safe) so the
+    // preprocessed line numbers in the primary unit are strictly greater than
+    // the original source line numbers.
+    let header_contents = format!(
+        "/* padding to shift preprocessed lines */\n\
+         typedef int qcore_pad_1;\n\
+         typedef int qcore_pad_2;\n\
+         typedef int qcore_pad_3;\n\
+         typedef int qcore_pad_4;\n\
+         typedef int qcore_pad_5;\n\
+         {DECLARATIONS}"
+    );
+    std::fs::write(dir.join("errno_decls.h"), &header_contents).expect("write temp header");
+
+    let body = case("kept_05_refused_beside_a_real_leak");
+    let source = format!("#include \"errno_decls.h\"\n{body}\n");
+    let source_acq_line = source
+        .lines()
+        .enumerate()
+        .find_map(|(idx, line)| line.contains("e_new(n)").then_some(idx + 1))
+        .expect("acquisition line in source");
+    let source_exit_line = source
+        .lines()
+        .enumerate()
+        .find_map(|(idx, line)| line.contains("return e_fail();").then_some(idx + 1))
+        .expect("refused exit line in source");
+
+    let include_path = dir.to_string_lossy().into_owned();
+    let prepared = prepare_translation_unit(&C11TranslationUnit {
+        source: &source,
+        include_paths: vec![include_path],
+        ..Default::default()
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let preprocessed = prepared
+        .preprocessed_source()
+        .expect("fixture preprocesses cleanly");
+    let result = analyze_prepared_translation_unit(&prepared, "w", &contracts())
+        .expect("fixture analysed cleanly");
+    let function = program(&result).functions.get("w").expect("w analysed");
+    let sources = DiagnosticSources::new(prepared.locations(), prepared.raw_source(), preprocessed);
+
+    let leak_diag = function
+        .diagnostics
+        .iter()
+        .find(|d| matches!(d.kind, LegacyDiagnosticKind::Leak { .. }))
+        .expect("kept real leak beside refusal");
+    let refusal_diag = function
+        .diagnostics
+        .iter()
+        .find(|d| matches!(d.kind, LegacyDiagnosticKind::Unsupported { .. }))
+        .expect("rule 5h observation-leak refusal");
+
+    let LegacyDiagnosticKind::Leak {
+        acquisition_line: preprocessed_acq_line,
+    } = leak_diag.kind
+    else {
+        unreachable!();
+    };
+    assert!(
+        preprocessed_acq_line > source_acq_line,
+        "header must shift preprocessed line ({preprocessed_acq_line}) past source line ({source_acq_line})"
+    );
+
+    let expected_acq_site = format!("unit.c:{source_acq_line}");
+    let expected_exit_site = format!("unit.c:{source_exit_line}");
+
+    let presented_leak = sources.describe(leak_diag, "unit.c");
+    let presented_refusal = sources.describe(refusal_diag, "unit.c");
+
+    assert!(
+        presented_leak.description.contains(&expected_acq_site),
+        "leak should name {expected_acq_site}: {}",
+        presented_leak.description
+    );
+    assert_eq!(presented_refusal.site, expected_exit_site);
+    assert!(
+        presented_refusal.description.starts_with(&format!(
+            "unsupported: leak of the acquisition at {expected_acq_site} rests on two uncorrelated "
+        )),
+        "refusal should map acquisition to {expected_acq_site}: {}",
+        presented_refusal.description
+    );
+    assert!(
+        !presented_refusal
+            .description
+            .contains(&format!("line {preprocessed_acq_line}")),
+        "refusal must not leak preprocessed line {preprocessed_acq_line}: {}",
+        presented_refusal.description
+    );
+
+    // Negative control: without an established SourceLineMap, presentation
+    // fails closed to `preprocessed line <N>` rather than fabricating a source
+    // coordinate.
+    let unlocated = SourceLineMap::default();
+    let unlocated_sources = DiagnosticSources::new(&unlocated, prepared.raw_source(), preprocessed);
+    let fallback = unlocated_sources.describe(refusal_diag, "unit.c");
+    assert!(
+        fallback.description.contains(&format!(
+            "acquisition at preprocessed line {preprocessed_acq_line} rests on two uncorrelated "
+        )),
+        "unlocated refusal should fall back to preprocessed line: {}",
+        fallback.description
+    );
 }

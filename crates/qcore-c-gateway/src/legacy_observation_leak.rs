@@ -84,15 +84,42 @@ pub(crate) fn refuses(reaches: bool, guarded: bool, reobserved: bool) -> bool {
     reaches && guarded && reobserved
 }
 
+const REFUSAL_PREFIX: &str = "leak of the line ";
+const REFUSAL_MID: &str = " acquisition rests on two uncorrelated `";
+const REFUSAL_SUFFIX: &str = " is in force (rule 5h)";
+
 /// The refusal a rewritten leak carries.
 #[must_use]
 pub(crate) fn refusal(acquisition_line: usize, callee: &str, literal: &str) -> String {
     format!(
-        "leak of the line {acquisition_line} acquisition rests on two uncorrelated \
-         `*{callee}()` observations (`!= {literal}` before it, `== {literal}` after it): \
-         reachable only if a call between them stores {literal}, and no write-set of \
-         `*{callee}()` is in force (rule 5h)"
+        "{REFUSAL_PREFIX}{acquisition_line}{REFUSAL_MID}*{callee}()` observations \
+         (`!= {literal}` before it, `== {literal}` after it): reachable only if a call \
+         between them stores {literal}, and no write-set of `*{callee}()`{REFUSAL_SUFFIX}"
     )
+}
+
+/// Map the rule 5h observation-leak refusal's embedded preprocessed acquisition
+/// line through `site` for human-readable presentation, matching how `Leak` and
+/// other diagnostics present their acquisition coordinate. Returns `None` for
+/// any description that is not a rule 5h observation-leak refusal.
+#[must_use]
+pub(crate) fn present_refusal(
+    description: &str,
+    site: &impl Fn(usize) -> String,
+) -> Option<String> {
+    let rest = description.strip_prefix(REFUSAL_PREFIX)?;
+    let (digits, tail) = rest.split_once(REFUSAL_MID)?;
+    if digits.is_empty()
+        || !digits.bytes().all(|byte| byte.is_ascii_digit())
+        || !tail.ends_with(REFUSAL_SUFFIX)
+    {
+        return None;
+    }
+    let acquisition_line = digits.parse::<usize>().ok()?;
+    Some(format!(
+        "leak of the acquisition at {} rests on two uncorrelated `{tail}",
+        site(acquisition_line)
+    ))
 }
 
 /// The must fact about `*F()` that one path carries.
@@ -381,5 +408,43 @@ mod tests {
                 bits == 7
             );
         }
+    }
+
+    #[test]
+    fn present_refusal_maps_rule_5h_acquisition_line_and_rejects_others() {
+        let raw = refusal(25033, "__errno_location", "34");
+        let mapped = present_refusal(&raw, &|line| format!("fts_values.c:{}", line - 23628));
+        assert_eq!(
+            mapped.as_deref(),
+            Some(
+                "leak of the acquisition at fts_values.c:1405 rests on two uncorrelated \
+                 `*__errno_location()` observations (`!= 34` before it, `== 34` after it): \
+                 reachable only if a call between them stores 34, and no write-set of \
+                 `*__errno_location()` is in force (rule 5h)"
+            )
+        );
+        // Non-rule-5h unsupported refusal is untouched.
+        assert_eq!(
+            present_refusal("call to uncontracted function `foo`", &|line| {
+                format!("unit.c:{line}")
+            }),
+            None
+        );
+        // Malformed line numbers (signed, non-digit, missing suffix) are rejected fail-closed.
+        let signed = raw.replacen("25033", "+25033", 1);
+        assert_eq!(
+            present_refusal(&signed, &|line| format!("u.c:{line}")),
+            None
+        );
+        let non_digit = raw.replacen("25033", "abc", 1);
+        assert_eq!(
+            present_refusal(&non_digit, &|line| format!("u.c:{line}")),
+            None
+        );
+        let truncated = raw.trim_end_matches(" (rule 5h)");
+        assert_eq!(
+            present_refusal(truncated, &|line| format!("u.c:{line}")),
+            None
+        );
     }
 }

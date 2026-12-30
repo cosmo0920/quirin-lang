@@ -98,7 +98,11 @@ pub fn diagnostic_description(
     site: &impl Fn(usize) -> String,
 ) -> (&'static str, String) {
     match &diagnostic.kind {
-        LegacyDiagnosticKind::Unsupported { description } => ("unsupported", description.clone()),
+        LegacyDiagnosticKind::Unsupported { description } => (
+            "unsupported",
+            crate::legacy_c::observation_leak::present_refusal(description, site)
+                .unwrap_or_else(|| description.clone()),
+        ),
         LegacyDiagnosticKind::UnknownAlias { variable } => (
             "unknown_alias",
             format!("unresolved resource identity `{variable}`"),
@@ -228,5 +232,110 @@ mod tests {
         let sources = DiagnosticSources::new(&map, "secret", "secret");
         assert_eq!(map.site(1, "unit.c"), "preprocessed line 1");
         assert_eq!(sources.snippet(1), None);
+    }
+
+    #[test]
+    fn observation_leak_refusal_maps_acquisition_line_like_leak() {
+        let marked = "# 1 \"header.h\" 1\nint h;\n# 1405 \"fts_values.c\" 2\nvoid *v = make();\n# 1413 \"fts_values.c\"\nreturn fail();\n";
+        let preprocessed = "int h;\nvoid *v = make();\nreturn fail();\n";
+        let map = map_marked_preprocessing(marked, preprocessed);
+        let sources = DiagnosticSources::new(&map, "", preprocessed);
+        let refusal_diag = LegacyDiagnostic {
+            function: "new_integer".to_owned(),
+            line: 3,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: crate::legacy_c::observation_leak::refusal(
+                    2,
+                    "__errno_location",
+                    "34",
+                ),
+            },
+        };
+        let leak_diag = LegacyDiagnostic {
+            function: "new_integer".to_owned(),
+            line: 3,
+            kind: LegacyDiagnosticKind::Leak {
+                acquisition_line: 2,
+            },
+        };
+        let presented_refusal = sources.describe(&refusal_diag, "fts_values.c");
+        let presented_leak = sources.describe(&leak_diag, "fts_values.c");
+        assert_eq!(presented_refusal.site, "fts_values.c:1413");
+        assert_eq!(presented_refusal.site, presented_leak.site);
+        assert!(
+            presented_refusal
+                .description
+                .starts_with("unsupported: leak of the acquisition at fts_values.c:1405 rests on two uncorrelated "),
+            "unexpected refusal presentation: {}",
+            presented_refusal.description
+        );
+        assert!(
+            !presented_refusal.description.contains("line 2 "),
+            "preprocessed line leaked into presentation: {}",
+            presented_refusal.description
+        );
+
+        // Header acquisition coordinate maps to the header file and line.
+        let header_refusal = LegacyDiagnostic {
+            function: "new_integer".to_owned(),
+            line: 3,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: crate::legacy_c::observation_leak::refusal(
+                    1,
+                    "__errno_location",
+                    "34",
+                ),
+            },
+        };
+        assert!(
+            sources
+                .describe(&header_refusal, "fts_values.c")
+                .description
+                .contains("acquisition at header.h:1 rests on two uncorrelated")
+        );
+    }
+
+    #[test]
+    fn observation_leak_refusal_fallback_and_non_matching_unsupported() {
+        // Relabelled frame: acquisition coordinate falls back to preprocessed line,
+        // exposing neither the relabelled filename nor a fabricated source line.
+        let marked = "# 1 \"unit.c\"\n# 1 \"secret.c\"\nvoid *v = make();\nreturn fail();\n";
+        let preprocessed = "void *v = make();\nreturn fail();\n";
+        let map = map_marked_preprocessing(marked, preprocessed);
+        let sources = DiagnosticSources::new(&map, "", preprocessed);
+        let refusal_diag = LegacyDiagnostic {
+            function: "w".to_owned(),
+            line: 2,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: crate::legacy_c::observation_leak::refusal(
+                    1,
+                    "__errno_location",
+                    "34",
+                ),
+            },
+        };
+        let presented = sources.describe(&refusal_diag, "unit.c");
+        assert_eq!(presented.site, "preprocessed line 2");
+        assert!(
+            presented
+                .description
+                .contains("acquisition at preprocessed line 1 rests on two uncorrelated"),
+            "unexpected fallback presentation: {}",
+            presented.description
+        );
+        assert!(!presented.description.contains("secret.c"));
+
+        // An unrelated Unsupported refusal is preserved verbatim.
+        let other = LegacyDiagnostic {
+            function: "w".to_owned(),
+            line: 2,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: "call to uncontracted function `foo`".to_owned(),
+            },
+        };
+        assert_eq!(
+            sources.describe(&other, "unit.c").description,
+            "unsupported: call to uncontracted function `foo`"
+        );
     }
 }
