@@ -161,6 +161,35 @@ fn a_whole_call_return_names_its_uncontracted_callee() {
 }
 
 #[test]
+fn a_cast_whole_call_return_names_its_uncontracted_callee() {
+    if !clang_available() {
+        return;
+    }
+    // Card RETURN-CAST-CALL-UNCONTRACTED-ATTRIBUTION: family K's cast of a
+    // whole call attributes the uncontracted callee while keeping `Unknown`.
+    assert_names_the_callee(
+        "struct st { unsigned int um[4]; };\n\
+         int g(const void *p, int n);\n\
+         unsigned int subject(const struct st *s) { return (unsigned)g(s->um, 1); }",
+        "g",
+    );
+    assert_names_the_callee(
+        "unsigned int subject(struct S *a) { return (unsigned)is_unknown(a->name); }",
+        "is_unknown",
+    );
+    assert_names_the_callee(
+        "int subject(struct S *a) { return ((int)(unsigned)is_unknown2(a->name, a->a + 1)); }",
+        "is_unknown2",
+    );
+    // An unrecognised actual under a result cast still keeps the gate's refusal.
+    assert_keeps_the_gate(
+        "unsigned int subject(struct S *a) {\n\
+         return (unsigned)is_unknown2(a->name, is_count(a->next->name));\n\
+         }",
+    );
+}
+
+#[test]
 fn the_same_call_with_a_contract_is_read_by_rule_w44() {
     if !clang_available() {
         return;

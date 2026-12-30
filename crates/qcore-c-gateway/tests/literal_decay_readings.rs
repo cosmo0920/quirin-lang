@@ -360,12 +360,17 @@ fn fq82_the_cast_form_keeps_every_other_refusal() {
     // A custody-taking position is never read.
     let custody = fq82("unsigned f(struct st *s) {\n return (unsigned)sl_keep(s->name);\n}");
     assert_ne!(custody, Outcome::Safe, "{custody:?}");
-    // An uncontracted callee.
+    // An uncontracted callee: stays `Unknown`, and since card
+    // RETURN-CAST-CALL-UNCONTRACTED-ATTRIBUTION rule 12k attributes the bare
+    // call under the result cast to `g`.
     let uncontracted = fq82(
         "int g(const void *p, int n);\n unsigned f(const struct st *s) {\n \
          return (unsigned)g(s->um, 1);\n}",
     );
-    assert!(refused_with(&uncontracted, INDIRECT), "{uncontracted:?}");
+    assert!(
+        refused_with(&uncontracted, "call to uncontracted function `g`"),
+        "{uncontracted:?}"
+    );
     // A callee defined in the unit (B01's externally-declared premise).
     let local = fq82(
         "static int h(const void *p, int n) { (void)p; return n; }\n \

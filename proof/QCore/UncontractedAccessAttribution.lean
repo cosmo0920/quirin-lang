@@ -276,4 +276,129 @@ example :
         (some (.refusal (.uncontracted "cmt_atomic_load") ["v"])) (.refusal .gate ["v"]) =
       .refusal .gate ["v"] := by decide
 
+/-!
+## Return forms, including family K's cast of a whole call
+
+Card `RETURN-CAST-CALL-UNCONTRACTED-ATTRIBUTION` extends rule 12k's return form
+(`Parser::uncontracted_return_attribution`) from whole-call returns
+(`return g(s->um, 1);`) to family K's cast shape (`return (unsigned)g(s->um, 1);`),
+reclassifying the bare call under the result cast with every memory-reading
+actual read as at a `Borrowed` position. Because the return form only delegates
+to `reattribute` (or `id` for any other return shape), it changes at most the
+refusal's description and never moves any node's verdict or function's status.
+-/
+
+/-- The return expression shapes rule 12k inspects. -/
+inductive ReturnShape where
+  /-- `return f(args);` (whole-call return). -/
+  | wholeCall
+  /-- `return (T) f(args);` (family K's cast of a whole call). -/
+  | castCall
+  /-- Any other return expression: rule 12k declines. -/
+  | other
+  deriving DecidableEq, Repr
+
+/-- Rule 12k's return form: on a whole-call return or family K's cast of a
+whole call, apply `reattribute` to the bare call's borrowed-actuals reading;
+on any other return expression, keep the node unchanged. -/
+def reattributeReturn (shape : ReturnShape) (call : Call) (reading : Option Node) :
+    Node → Node :=
+  match shape with
+  | .wholeCall | .castCall => reattribute call reading
+  | .other => id
+
+theorem return_only_the_gate_refusal_is_read (shape : ReturnShape) (call : Call)
+    (reading : Option Node) (n : Node) (h : ∀ w, n ≠ .refusal .gate w) :
+    reattributeReturn shape call reading n = n := by
+  cases shape with
+  | wholeCall => exact only_the_gate_refusal_is_read call reading n h
+  | castCall => exact only_the_gate_refusal_is_read call reading n h
+  | other => rfl
+
+theorem return_writes_are_kept (shape : ReturnShape) (call : Call)
+    (reading : Option Node) (w : List String) :
+    ∃ d, reattributeReturn shape call reading (.refusal .gate w) = .refusal d w := by
+  cases shape with
+  | wholeCall => exact the_writes_are_kept call reading w
+  | castCall => exact the_writes_are_kept call reading w
+  | other => exact ⟨.gate, rfl⟩
+
+theorem return_result_is_the_gate_refusal_or_the_callees (shape : ReturnShape) (call : Call)
+    (reading : Option Node) (w : List String) :
+    reattributeReturn shape call reading (.refusal .gate w) = .refusal .gate w ∨
+      reattributeReturn shape call reading (.refusal .gate w) =
+        .refusal (.uncontracted call.callee) w := by
+  cases shape with
+  | wholeCall => exact the_result_is_the_gate_refusal_or_the_callees call reading w
+  | castCall => exact the_result_is_the_gate_refusal_or_the_callees call reading w
+  | other => exact Or.inl rfl
+
+theorem return_verdict_of_every_node_is_unchanged (shape : ReturnShape) (call : Call)
+    (reading : Option Node) (n : Node) :
+    verdict (reattributeReturn shape call reading n) = verdict n := by
+  cases shape with
+  | wholeCall => exact the_verdict_of_every_node_is_unchanged call reading n
+  | castCall => exact the_verdict_of_every_node_is_unchanged call reading n
+  | other => rfl
+
+theorem return_status_of_a_function_is_unchanged (shape : Node → ReturnShape)
+    (call : Node → Call) (reading : Node → Option Node) (nodes : List Node) :
+    status (nodes.map fun n => reattributeReturn (shape n) (call n) (reading n) n) =
+      status nodes := by
+  unfold status
+  suffices ∀ v : Verdict, List.foldl (fun (v : Verdict) n => v.join (verdict n)) v
+      (nodes.map fun n => reattributeReturn (shape n) (call n) (reading n) n) =
+      List.foldl (fun (v : Verdict) n => v.join (verdict n)) v nodes from this _
+  induction nodes with
+  | nil => intro v; rfl
+  | cons n rest ih =>
+      intro v
+      simp only [List.map_cons, List.foldl_cons, return_verdict_of_every_node_is_unchanged]
+      exact ih _
+
+theorem cast_call_return_agrees_with_whole_call (call : Call) (reading : Option Node)
+    (n : Node) :
+    reattributeReturn .castCall call reading n =
+      reattributeReturn .wholeCall call reading n := rfl
+
+theorem other_return_shape_is_unchanged (call : Call) (reading : Option Node) (n : Node) :
+    reattributeReturn .other call reading n = n := rfl
+
+theorem cast_call_contracted_callee_keeps_the_gate_refusal (call : Call)
+    (reading : Option Node) (w : List String) (h : call.contracted = true) :
+    reattributeReturn .castCall call reading (.refusal .gate w) = .refusal .gate w :=
+  a_contracted_callee_keeps_the_gate_refusal call reading w h
+
+theorem cast_call_held_callee_keeps_the_gate_refusal (call : Call)
+    (reading : Option Node) (w : List String) (h : call.heldCallee = true) :
+    reattributeReturn .castCall call reading (.refusal .gate w) = .refusal .gate w :=
+  a_held_callee_keeps_the_gate_refusal call reading w h
+
+theorem return_attribution_is_idempotent (shape : ReturnShape) (call : Call)
+    (reading : Option Node) (n : Node) :
+    reattributeReturn shape call reading (reattributeReturn shape call reading n) =
+      reattributeReturn shape call reading n := by
+  cases shape with
+  | wholeCall => exact the_attribution_is_idempotent call reading n
+  | castCall => exact the_attribution_is_idempotent call reading n
+  | other => rfl
+
+/-- `return (unsigned)g(s->um, 1);` with `g` uncontracted attributes `g` and
+keeps verdict `Unknown`. -/
+example :
+    reattributeReturn .castCall ⟨"g", false, false, false⟩
+        (some (.refusal (.uncontracted "g") [])) (.refusal .gate []) =
+      .refusal (.uncontracted "g") [] := by decide
+
+example :
+    verdict (reattributeReturn .castCall ⟨"g", false, false, false⟩
+        (some (.refusal (.uncontracted "g") [])) (.refusal .gate [])) =
+      .unknown := by decide
+
+/-- `return (unsigned)g(s->um, 1);` with an unrecognised actual keeps the
+gate's refusal. -/
+example :
+    reattributeReturn .castCall ⟨"g", false, false, false⟩ none (.refusal .gate []) =
+      .refusal .gate [] := by decide
+
 end QCore.UncontractedAccessAttribution

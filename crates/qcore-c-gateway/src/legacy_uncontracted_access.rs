@@ -48,8 +48,11 @@
 //! description** and the gate's own writes. Anything else (an actual neither
 //! reader recognises, another refusal, an admission) keeps the gate's refusal
 //! byte for byte. A whole-call `return f(args);` is read through its
-//! synthetic statement `PLACE = f(args)` (C-GATEWAY-RETURN-CALL-W4), and only
-//! its returned evaluation's description changes.
+//! synthetic statement `PLACE = f(args)` (C-GATEWAY-RETURN-CALL-W4), and
+//! family K's cast of a whole call `return (T) f(args);` (card
+//! **RETURN-CAST-CALL-UNCONTRACTED-ATTRIBUTION**) is read through its bare
+//! call `f(args)`; in both cases only the returned evaluation's description
+//! changes.
 //!
 //! The reading is never a lowering: its counters are restored and its
 //! instruction discarded. The node stays `Unknown` with the same writes, so
@@ -92,8 +95,10 @@ impl Parser<'_> {
         }
     }
 
-    /// Rule 12k, the whole-call return form: the returned evaluation with the
-    /// uncontracted callee's refusal as its description, or unchanged.
+    /// Rule 12k, the whole-call return form (and family K's cast of a whole
+    /// call, card `RETURN-CAST-CALL-UNCONTRACTED-ATTRIBUTION`): the returned
+    /// evaluation with the uncontracted callee's refusal as its description, or
+    /// unchanged.
     pub(super) fn uncontracted_return_attribution(
         &mut self,
         expression: &[Token],
@@ -105,17 +110,25 @@ impl Parser<'_> {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        if !return_call::place_is_unspelled(self.tokens, return_call::RETURN_RESULT_PLACE)
-            || return_call::whole_expression_call(expression, &texts).is_none()
-        {
+        if !return_call::place_is_unspelled(self.tokens, return_call::RETURN_RESULT_PLACE) {
             return Some((instruction, escapes));
         }
-        let mut synthetic = Vec::with_capacity(expression.len() + 2);
-        synthetic.extend(return_call::assignment_prefix(line));
-        synthetic.extend_from_slice(expression);
-        let reading = self
-            .uncontracted_reading(&synthetic, line, "return", &instruction)
-            .or_else(|| self.uncast_uncontracted_reading(expression, line, &instruction));
+        let reading = if return_call::whole_expression_call(expression, &texts).is_some() {
+            let mut synthetic = Vec::with_capacity(expression.len() + 2);
+            synthetic.extend(return_call::assignment_prefix(line));
+            synthetic.extend_from_slice(expression);
+            self.uncontracted_reading(&synthetic, line, "return", &instruction)
+                .or_else(|| self.uncast_uncontracted_reading(expression, line, &instruction))
+        } else if let Some((call_index, call_end)) = self.family_k_cast_call_span(&texts) {
+            self.uncontracted_reading(
+                &expression[call_index..call_end],
+                line,
+                "cast-return",
+                &instruction,
+            )
+        } else {
+            return Some((instruction, escapes));
+        };
         match reading {
             Some(description) => {
                 let LegacyInstruction::Unknown { writes, .. } = instruction else {
