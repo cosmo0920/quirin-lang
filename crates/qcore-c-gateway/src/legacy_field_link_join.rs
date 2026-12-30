@@ -48,7 +48,10 @@ use super::{
     AbstractPointer, AbstractState, CONTAINED, ESCAPED, LIVE, LegacyDiagnostic,
     LegacyDiagnosticKind, mark_unresolved_effect,
 };
-use crate::field_link_join::{EscapeStep, Link, escape_step, exit_refuses, join_link};
+use crate::field_link_join::{EscapeStep, exit_refuses};
+use crate::one_arm_field_link::{
+    OneArmLink, Reach, escape_step as one_arm_escape_step, join_link as one_arm_join_link,
+};
 use crate::typed_access_path::{parity_enabled, record_row};
 
 /// The refusal an escape reports for a linked child that may be live on a
@@ -63,9 +66,25 @@ pub(crate) const EXIT_WITHHELD: &str =
 type Links = BTreeMap<usize, BTreeMap<String, BTreeSet<usize>>>;
 
 /// The B08 field-link join of `incoming` into `state` (see the module
-/// comment). Both relations only grow over a fixed point's iterates, so the
-/// work list still terminates.
+/// comment), reading `state`'s pre-join `resources` directly. Used by direct
+/// unit tests of this module.
+#[cfg(test)]
 pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
+    let before_resources = state.resources.clone();
+    join_with_resources(state, &before_resources, incoming);
+}
+
+/// The B08 field-link join of `incoming` into `state`, using each side's
+/// pre-join `resources` to classify one-arm links as `Conditional` (child
+/// absent on every unlinked path) vs `Partial` (child present on an unlinked
+/// path, card **W44-CALL-RESULT-ONE-ARM-LINK**). Both `partial_links` and
+/// `conditional_links` form a finite join-semilattice with `field_links`, so
+/// the work list still terminates.
+pub(super) fn join_with_resources(
+    state: &mut AbstractState,
+    before_resources: &BTreeMap<usize, u8>,
+    incoming: &AbstractState,
+) {
     let owners = state
         .field_links
         .keys()
@@ -73,6 +92,7 @@ pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
         .copied()
         .collect::<BTreeSet<_>>();
     let mut partial = Links::new();
+    let mut conditional = Links::new();
     for owner in owners {
         let mine = state.field_links.get(&owner).cloned().unwrap_or_default();
         let theirs = incoming
@@ -93,37 +113,63 @@ pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
             if union.is_empty() {
                 continue;
             }
-            // Each side's link of each child (`Link`), joined by
-            // `join_link`: partial when one side does not link it, or when a
-            // side already did not on some path of its own.
-            let side_link = |links: &BTreeSet<usize>, partial: &Links, child: usize| {
+            let side_link = |links: &BTreeSet<usize>,
+                             partial_map: &Links,
+                             conditional_map: &Links,
+                             child: usize| {
                 if !links.contains(&child) {
-                    Link::Absent
-                } else if partial
+                    OneArmLink::Absent
+                } else if conditional_map
                     .get(&owner)
                     .and_then(|fields| fields.get(&field))
                     .is_some_and(|children| children.contains(&child))
                 {
-                    Link::Partial
+                    OneArmLink::Conditional
+                } else if partial_map
+                    .get(&owner)
+                    .and_then(|fields| fields.get(&field))
+                    .is_some_and(|children| children.contains(&child))
+                {
+                    OneArmLink::Partial
                 } else {
-                    Link::Must
+                    OneArmLink::Must
                 }
             };
-            let one_sided = union
-                .iter()
-                .copied()
-                .filter(|&child| {
-                    join_link(
-                        side_link(&left, &state.partial_links, child),
-                        side_link(&right, &incoming.partial_links, child),
-                    ) == Link::Partial
-                })
-                .collect::<BTreeSet<_>>();
+            let mut one_sided = BTreeSet::new();
+            let mut cond_sided = BTreeSet::new();
+            for &child in &union {
+                match one_arm_join_link(
+                    side_link(&left, &state.partial_links, &state.conditional_links, child),
+                    before_resources.contains_key(&child),
+                    side_link(
+                        &right,
+                        &incoming.partial_links,
+                        &incoming.conditional_links,
+                        child,
+                    ),
+                    incoming.resources.contains_key(&child),
+                ) {
+                    OneArmLink::Conditional => {
+                        one_sided.insert(child);
+                        cond_sided.insert(child);
+                    }
+                    OneArmLink::Partial => {
+                        one_sided.insert(child);
+                    }
+                    OneArmLink::Absent | OneArmLink::Must => {}
+                }
+            }
             if !one_sided.is_empty() {
                 partial
                     .entry(owner)
                     .or_default()
                     .insert(field.clone(), one_sided);
+            }
+            if !cond_sided.is_empty() {
+                conditional
+                    .entry(owner)
+                    .or_default()
+                    .insert(field.clone(), cond_sided);
             }
             joined.insert(field, union);
         }
@@ -134,50 +180,68 @@ pub(super) fn join(state: &mut AbstractState, incoming: &AbstractState) {
         }
     }
     state.partial_links = partial;
+    state.conditional_links = conditional;
 }
 
 /// A store into `owner`'s `field` wrote the link on this path: it holds on
 /// every path from here.
 pub(super) fn stored(state: &mut AbstractState, owner: usize, field: &str) {
-    if let Some(fields) = state.partial_links.get_mut(&owner) {
-        fields.remove(field);
-        if fields.is_empty() {
-            state.partial_links.remove(&owner);
+    for links in [&mut state.partial_links, &mut state.conditional_links] {
+        if let Some(fields) = links.get_mut(&owner) {
+            fields.remove(field);
+            if fields.is_empty() {
+                links.remove(&owner);
+            }
         }
     }
 }
 
-/// Drop every partial triple whose link a transfer removed.
+/// Drop every partial triple whose link a transfer removed, and every
+/// conditional triple whose partial triple went.
 pub(super) fn prune(state: &mut AbstractState) {
-    if state.partial_links.is_empty() {
-        return;
-    }
-    let links = &state.field_links;
-    state.partial_links.retain(|owner, fields| {
-        fields.retain(|field, children| {
-            match links.get(owner).and_then(|linked| linked.get(field)) {
-                Some(linked) => children.retain(|child| linked.contains(child)),
-                None => children.clear(),
-            }
-            !children.is_empty()
+    if !state.partial_links.is_empty() {
+        let links = &state.field_links;
+        state.partial_links.retain(|owner, fields| {
+            fields.retain(|field, children| {
+                match links.get(owner).and_then(|linked| linked.get(field)) {
+                    Some(linked) => children.retain(|child| linked.contains(child)),
+                    None => children.clear(),
+                }
+                !children.is_empty()
+            });
+            !fields.is_empty()
         });
-        !fields.is_empty()
-    });
+    }
+    if !state.conditional_links.is_empty() {
+        let partial = &state.partial_links;
+        state.conditional_links.retain(|owner, fields| {
+            fields.retain(|field, children| {
+                match partial.get(owner).and_then(|linked| linked.get(field)) {
+                    Some(linked) => children.retain(|child| linked.contains(child)),
+                    None => children.clear(),
+                }
+                !children.is_empty()
+            });
+            !fields.is_empty()
+        });
+    }
 }
 
 /// Card CG04-LOOP-SITE-GENERATIONS' shift renames `from` to `into`: the
-/// partial triples follow, as the field links do.
+/// partial and conditional triples follow, as the field links do.
 pub(super) fn rename(state: &mut AbstractState, from: usize, into: usize) {
-    if let Some(fields) = state.partial_links.remove(&from) {
-        let merged = state.partial_links.entry(into).or_default();
-        for (field, children) in fields {
-            merged.entry(field).or_default().extend(children);
+    for links in [&mut state.partial_links, &mut state.conditional_links] {
+        if let Some(fields) = links.remove(&from) {
+            let merged = links.entry(into).or_default();
+            for (field, children) in fields {
+                merged.entry(field).or_default().extend(children);
+            }
         }
-    }
-    for fields in state.partial_links.values_mut() {
-        for children in fields.values_mut() {
-            if children.remove(&from) {
-                children.insert(into);
+        for fields in links.values_mut() {
+            for children in fields.values_mut() {
+                if children.remove(&from) {
+                    children.insert(into);
+                }
             }
         }
     }
@@ -194,34 +258,45 @@ pub(super) fn partial_field(state: &AbstractState, owner: usize, field: &str) ->
 }
 
 /// The children an escape of `owner` reaches through field links (and
-/// through the containment and field links of what it reaches), with
-/// whether some link that reaches each may not hold on every path.
-fn reached(state: &AbstractState, owner: usize) -> BTreeMap<usize, bool> {
-    let mut reached = BTreeMap::<usize, bool>::new();
-    let mut pending = vec![(owner, false)];
+/// through the containment and field links of what it reaches), with the
+/// reach quality (`Must`, `Conditional`, or `Partial`).
+fn reached(state: &AbstractState, owner: usize) -> BTreeMap<usize, Reach> {
+    let mut reached = BTreeMap::<usize, Reach>::new();
+    let mut pending = vec![(owner, Reach::Must)];
     let mut expanded = BTreeSet::new();
-    while let Some((site, partial)) = pending.pop() {
-        if !expanded.insert((site, partial)) {
+    while let Some((site, reach)) = pending.pop() {
+        if !expanded.insert((site, reach)) {
             continue;
         }
-        if site != owner || partial {
-            let entry = reached.entry(site).or_insert(false);
-            *entry |= partial;
+        if site != owner || reach == Reach::Partial {
+            let entry = reached.entry(site).or_insert(Reach::Must);
+            *entry = entry.join(reach);
         }
         for (field, children) in state.field_links.get(&site).into_iter().flatten() {
             for &child in children {
-                let one_sided = partial
-                    || state
-                        .partial_links
-                        .get(&site)
-                        .and_then(|fields| fields.get(field))
-                        .is_some_and(|partial| partial.contains(&child));
-                pending.push((child, one_sided));
+                let edge = if state
+                    .conditional_links
+                    .get(&site)
+                    .and_then(|fields| fields.get(field))
+                    .is_some_and(|cond| cond.contains(&child))
+                {
+                    Reach::Conditional
+                } else if state
+                    .partial_links
+                    .get(&site)
+                    .and_then(|fields| fields.get(field))
+                    .is_some_and(|partial| partial.contains(&child))
+                {
+                    Reach::Partial
+                } else {
+                    Reach::Must
+                };
+                pending.push((child, reach.combine(edge)));
             }
         }
         if site != owner {
             for &child in state.contained.get(&site).into_iter().flatten() {
-                pending.push((child, partial));
+                pending.push((child, reach.combine_contained()));
             }
         }
     }
@@ -229,8 +304,8 @@ fn reached(state: &AbstractState, owner: usize) -> BTreeMap<usize, bool> {
 }
 
 /// Escape `owner`'s linked children (the B08 escape cascade): each child it
-/// reaches is decided by [`escape_step`]. Returns the refused children;
-/// the caller reports them ([`report_escape_refusal`]).
+/// reaches is decided by [`crate::one_arm_field_link::escape_step`]. Returns
+/// the refused children; the caller reports them ([`report_escape_refusal`]).
 pub(super) fn escape_cascade(state: &mut AbstractState, owner: usize) -> BTreeSet<usize> {
     let reached = reached(state, owner);
     // The links are consumed by the escape, as before: the owner's and every
@@ -243,8 +318,8 @@ pub(super) fn escape_cascade(state: &mut AbstractState, owner: usize) -> BTreeSe
     prune(state);
     let mut withdrawn = BTreeSet::new();
     let mut refused = BTreeSet::new();
-    for (&site, &partial) in &reached {
-        match escape_step(partial, state.resources.get(&site).copied()) {
+    for (&site, &reach) in &reached {
+        match one_arm_escape_step(reach, state.resources.get(&site).copied()) {
             EscapeStep::Keep => {}
             EscapeStep::Escape => {
                 state.resources.insert(site, ESCAPED);
@@ -322,7 +397,8 @@ pub(super) fn record_escape_exposure(
     if !parity_enabled() {
         return;
     }
-    for (child, partial) in reached(state, owner) {
+    for (child, reach) in reached(state, owner) {
+        let partial = matches!(reach, Reach::Partial);
         let status = state.resources.get(&child).copied().unwrap_or(0);
         let unresolved = state.unresolved_effect_sites.contains(&child);
         let possibly_live = status & LIVE != 0;
@@ -340,7 +416,7 @@ pub(super) fn record_escape_exposure(
             "partial": partial,
             "unresolved": unresolved,
             "mixed": mixed,
-            "step": escape_step(partial, state.resources.get(&child).copied()).code(),
+            "step": one_arm_escape_step(reach, state.resources.get(&child).copied()).code(),
             "old_route": "flow",
             "old_admitted": true,
             "new_admitted": true,

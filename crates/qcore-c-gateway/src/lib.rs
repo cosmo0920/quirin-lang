@@ -287,6 +287,9 @@ mod transfer_rules;
 // Card B08-FIELD-LINK-JOIN-SILENT-UNRESOLVED (rule 11c): partial field links
 // and the settled-exit floor; the G hooks are in `legacy_field_link_join.rs`.
 mod field_link_join;
+// Card W44-CALL-RESULT-ONE-ARM-LINK: one-arm conditional field links at owner
+// escape; the G hooks are in `legacy_field_link_join.rs`.
+mod one_arm_field_link;
 // Card MONKEY-VHOST-PROPERTY-CUSTODY (rule 12d): a publication carries the
 // owner's field-linked children; the G hooks are in
 // `legacy_container_publication.rs`.

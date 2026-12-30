@@ -601,6 +601,7 @@ pub(super) fn apply_frame(
     residue.nullable_sites.clear();
     residue.field_links.clear();
     residue.partial_links.clear();
+    residue.conditional_links.clear();
     // Card LERI-HELD-AND-LINK-MEMBER-PREMISES (gateway rule 46): as in
     // [`apply`], a link record is not a custody relation.
     residue.link_ready.clear();
@@ -632,6 +633,20 @@ pub(super) fn apply_frame(
             || partial.is_empty()
             || partial.iter().any(|(field, children)| {
                 children.is_empty() || !fields.get(field).is_some_and(|all| children.is_subset(all))
+            })
+    }) {
+        return None;
+    }
+    if state.conditional_links.iter().any(|(owner, conditional)| {
+        *owner != site
+            || conditional.is_empty()
+            || conditional.iter().any(|(field, children)| {
+                children.is_empty()
+                    || !state
+                        .partial_links
+                        .get(owner)
+                        .and_then(|partial| partial.get(field))
+                        .is_some_and(|all| children.is_subset(all))
             })
     }) {
         return None;

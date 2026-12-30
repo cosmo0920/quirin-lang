@@ -256,6 +256,12 @@ pub(super) struct AbstractState {
     /// one-sided link, which keeps the join, and with it the work-list
     /// schedule, as it was there (constraint 6).
     pub(super) partial_links: BTreeMap<usize, BTreeMap<String, BTreeSet<usize>>>,
+    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: the `(owner, field, child)`
+    /// triples of `partial_links` where `child` is absent on every path that
+    /// does not link it, so on every path where `child` exists the link holds.
+    /// Always a subset of `partial_links` (and therefore of `field_links`);
+    /// empty in every function with no one-arm conditional link.
+    pub(super) conditional_links: BTreeMap<usize, BTreeMap<String, BTreeSet<usize>>>,
     /// Custody retained after a rejected effect; its residual is not a proven
     /// leak because the unmodeled action may have discharged it.
     pub(super) unresolved_effect_sites: BTreeSet<usize>,
@@ -756,7 +762,7 @@ impl AbstractState {
             .retain(|key, value| incoming.lookup_links.get(key) == Some(value));
         self.lookup_aliases
             .extend(incoming.lookup_aliases.iter().cloned());
-        self.join_field_links(incoming);
+        self.join_field_links(&before.resources, incoming);
         container_publication::join(&mut self.published, &incoming.published);
         container_publication::join_members(
             &mut self.published_members,
@@ -1489,6 +1495,10 @@ pub(super) fn has_fresh_local_void_provenance(
                 .values()
                 .any(|fields| fields.values().any(|children| children.contains(site)))
             && !state
+                .conditional_links
+                .values()
+                .any(|fields| fields.values().any(|children| children.contains(site)))
+            && !state
                 .retained
                 .iter()
                 .any(|(held, _)| *held == crate::retained_by::HeldObject::Site(*site))
@@ -1609,8 +1619,12 @@ impl AbstractState {
     /// an unresolved effect that no diagnostic reported, so the exit stayed
     /// `Safe` with the child's leak withheld. The union and the partial
     /// triples both only grow, so the work list still terminates.
-    pub(super) fn join_field_links(&mut self, incoming: &Self) {
-        field_link_join_route::join(self, incoming);
+    pub(super) fn join_field_links(
+        &mut self,
+        before_resources: &BTreeMap<usize, u8>,
+        incoming: &Self,
+    ) {
+        field_link_join_route::join_with_resources(self, before_resources, incoming);
     }
 }
 
