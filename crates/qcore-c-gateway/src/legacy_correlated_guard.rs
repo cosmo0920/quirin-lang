@@ -298,6 +298,10 @@ pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
             .released_bindings
             .iter()
             .any(|(_, held)| *held == site)
+        && !state
+            .escaped_bindings
+            .iter()
+            .any(|(_, held)| *held == site)
         && state.retained.is_empty()
         && state.poisoned.is_empty()
         && state.forwarded_lifetimes.is_empty()

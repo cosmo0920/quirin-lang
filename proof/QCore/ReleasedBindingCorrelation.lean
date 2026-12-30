@@ -37,28 +37,33 @@ whether any reaching path binds `var` to `site` while `site` is `RELEASED`.
 * **Exhaustive decision table (`refine_vectors_hold`):** all 16 boolean rows
   match Rust's `legacy_released_binding::REFINE_VECTORS`.
 
-Card LOOP-NULL-STORE-AFTER-RELEASE extends the module to a release through
-`var` itself (`legacy_released_binding::release_status`). A release whose
+Card LOOP-NULL-STORE-AFTER-RELEASE and card LOOP-NULL-STORE-ESCAPE extend the
+module to a release or consumption (escape) through `var` itself
+(`legacy_released_binding::release_status`). A release or consumption whose
 contract accepts null is a no-op on a path where `var` is null, so a path
-double-releases exactly when it binds `var` to `site` while `site` is already
-`RELEASED` (`concreteDoubleRelease`). The release reads the joined status with
-`RELEASED` stripped under the non-null edge's own premises, and only for a
-null-accepting release (never an escape) through a binding that may be null
-(`releaseStrips`).
+double-releases or double-consumes exactly when it binds `var` to `site` while
+`site` already carries that action's terminal bit (`RELEASED` for a release,
+`ESCAPED` for a consumption; `concreteDoubleRelease`). The action reads the
+joined status with its terminal bit stripped under the non-null edge's own
+premises, and only for a null-accepting contract through a binding that may be
+null (`releaseStrips`).
 
 * **Soundness (`release_accuses_every_reachable_double_release`):** whenever
-  some reaching path double-releases, the abstract release accuses, whatever
-  the contract, action and nullness.
-* **No accusation without a witness (`release_accusation_has_a_witness_path`):**
-  for a null-accepting release through a maybe-null binding of a
-  non-summary site that some path holds live, an accusation implies a path
-  that binds `var` to `site` while it is `RELEASED`.
-* **The loop back edge (`back_edge_null_store_is_not_accused`):** the entry
-  path holding `site` live and the back-edge path that released it and
-  stored null join to a state the release does not accuse; without the store
-  (`back_edge_without_store_is_accused`) it does.
+  some reaching path double-releases or double-consumes, the abstract action
+  accuses, whatever the contract, action and nullness.
+* **No accusation without a witness (`release_accusation_has_a_witness_path`,
+  `escape_accusation_has_a_witness_path`):** for a null-accepting release or
+  consumption through a maybe-null binding of a non-summary site that some path
+  holds live, an accusation implies a path that binds `var` to `site` while it
+  already carries that terminal bit.
+* **The loop back edge (`back_edge_null_store_is_not_accused`,
+  `back_edge_null_store_escape_is_not_accused`):** the entry path holding
+  `site` live and the back-edge path that released or consumed it and stored
+  null join to a state the next iteration's null-accepting action does not
+  accuse; without the store (`back_edge_without_store_is_accused`,
+  `back_edge_escape_without_store_is_accused`) it does.
 * **Fail-closed (`non_nullable_release_keeps_released`,
-  `escape_keeps_released`, `non_null_binding_keeps_released`,
+  `non_nullable_escape_keeps_escaped`, `non_null_binding_keeps_released`,
   `summary_release_keeps_released`):** each excluded case reads the status
   whole.
 * **Decision table (`release_vectors_hold`):** all 16 rows match Rust's
@@ -202,13 +207,14 @@ def refineVectorsAgree : Bool :=
 theorem refine_vectors_hold : refineVectorsAgree = true := by
   decide
 
-/-! ## Release through the stored name (card LOOP-NULL-STORE-AFTER-RELEASE) -/
+/-! ## Release and consumption through the stored name (cards LOOP-NULL-STORE-AFTER-RELEASE and LOOP-NULL-STORE-ESCAPE) -/
 
 /-- Decision predicate mirroring Rust `legacy_released_binding::release_strips`:
-the action is a release (not an escape) under a contract that accepts null,
-through a binding that may be null, and the non-null refinement would strip. -/
-def releaseStrips (nullable escape mayBeNull refineStrips : Bool) : Bool :=
-  nullable && !escape && mayBeNull && refineStrips
+the action (release or escape/consumption) is under a contract that accepts
+null, through a binding that may be null, and the non-null refinement would
+strip the action's terminal bit (`RELEASED` or `ESCAPED`). -/
+def releaseStrips (nullable _escape mayBeNull refineStrips : Bool) : Bool :=
+  nullable && mayBeNull && refineStrips
 
 /-- Whether the release through `var` accuses a double release of `site`:
 the status it reads (after `releaseStrips`) still carries `RELEASED`. -/
@@ -281,18 +287,61 @@ theorem release_accusation_has_a_witness_path
       unfold releaseAccuses releaseStrips stripsReleased at h
       simp [hother, hbw] at h
 
-/-- **The loop back edge:** the entry path (`var` bound to a live `site`) and
-the back-edge path (`site` released, then `var = NULL`) join to a state the
-next iteration's null-accepting release does not accuse. -/
+/-- **No accusation without a witness (escape):** for a null-accepting
+consumption through a maybe-null binding of a non-summary site that some
+reaching path holds with another status, an accusation names a reaching path
+that consumes an already-escaped site. -/
+theorem escape_accusation_has_a_witness_path
+    (paths : List PathFact)
+    (hother : (joinPaths paths).hasOther = true)
+    (h : releaseAccuses true true true false (joinPaths paths) = true) :
+    concreteDoubleRelease paths = true := by
+  cases hc : concreteDoubleRelease paths with
+  | true => rfl
+  | false =>
+      exfalso
+      have hnone : ∀ p ∈ paths, (p.bound && p.released) = false := by
+        intro p hp
+        unfold concreteDoubleRelease at hc
+        cases hpb : (p.bound && p.released) with
+        | false => rfl
+        | true =>
+            have : paths.any (fun p => p.bound && p.released) = true :=
+              List.any_eq_true.mpr ⟨p, hp, hpb⟩
+            simp_all
+      have hbw : (joinPaths paths).boundWhileReleased = false :=
+        foldl_bound_false_of_none paths bot rfl hnone
+      unfold releaseAccuses releaseStrips stripsReleased at h
+      simp [hother, hbw] at h
+
+/-- **The loop back edge (release):** the entry path (`var` bound to a live
+`site`) and the back-edge path (`site` released, then `var = NULL`) join to a
+state the next iteration's null-accepting release does not accuse. -/
 theorem back_edge_null_store_is_not_accused :
     releaseAccuses true false true false
       (joinPaths [⟨true, false, true⟩, ⟨false, true, false⟩]) = false := by
   decide
 
-/-- **Control:** without the null store the back-edge path is bound to the
-released site, and the release is accused. -/
+/-- **Control (release):** without the null store the back-edge path is bound
+to the released site, and the release is accused. -/
 theorem back_edge_without_store_is_accused :
     releaseAccuses true false true false
+      (joinPaths [⟨true, false, true⟩, ⟨true, true, false⟩]) = true := by
+  decide
+
+/-- **The loop back edge (escape):** the entry path (`var` bound to a live
+`site`) and the back-edge path (`site` escaped/consumed, then `var = NULL`)
+join to a state the next iteration's null-accepting consumption does not
+accuse. -/
+theorem back_edge_null_store_escape_is_not_accused :
+    releaseAccuses true true true false
+      (joinPaths [⟨true, false, true⟩, ⟨false, true, false⟩]) = false := by
+  decide
+
+/-- **Control (escape):** without the null store the back-edge path is bound
+to the escaped site, and the consumption is accused. -/
+theorem back_edge_escape_without_store_is_accused :
+    releaseAccuses true true true false
       (joinPaths [⟨true, false, true⟩, ⟨true, true, false⟩]) = true := by
   decide
 
@@ -302,10 +351,11 @@ theorem non_nullable_release_keeps_released
     releaseAccuses false escape mayBeNull siteIsSummary st = st.hasReleased := by
   simp [releaseAccuses, releaseStrips]
 
-/-- **Fail-closed:** an escape (consumption) reads the status whole. -/
-theorem escape_keeps_released
-    (nullable mayBeNull siteIsSummary : Bool) (st : Abs) :
-    releaseAccuses nullable true mayBeNull siteIsSummary st = st.hasReleased := by
+/-- **Fail-closed (escape):** a non-nullable consumption contract reads the
+status whole. -/
+theorem non_nullable_escape_keeps_escaped
+    (mayBeNull siteIsSummary : Bool) (st : Abs) :
+    releaseAccuses false true mayBeNull siteIsSummary st = st.hasReleased := by
   simp [releaseAccuses, releaseStrips]
 
 /-- **Fail-closed:** a binding that is never null reads the status whole. -/
@@ -339,7 +389,7 @@ def releaseVectors : List (Bool × Bool × Bool × Bool × Bool) :=
     (true,  true,  false, false, false),
     (true,  true,  false, true,  false),
     (true,  true,  true,  false, false),
-    (true,  true,  true,  true,  false) ]
+    (true,  true,  true,  true,  true) ]
 
 def releaseVectorsAgree : Bool :=
   releaseVectors.all fun (n, e, m, r, expected) =>

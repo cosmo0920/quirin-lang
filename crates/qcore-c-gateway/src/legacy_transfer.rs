@@ -487,6 +487,11 @@ pub(super) struct AbstractState {
     /// pairs where some reaching path bound `var` to `site` (or `unknown`)
     /// while `site` carried `RELEASED`. Joined by union.
     pub(super) released_bindings: BTreeSet<(String, usize)>,
+    /// Card LOOP-NULL-STORE-ESCAPE: binding-status correlation
+    /// ([`released_binding_route`]) for `ESCAPED` sites: `(var, site)` pairs
+    /// where some reaching path bound `var` to `site` (or `unknown`) while
+    /// `site` carried `ESCAPED`. Joined by union.
+    pub(super) escaped_bindings: BTreeSet<(String, usize)>,
     /// Card U3 (§C04.24): untracked pointer names guarded non-null (`p != NULL`)
     /// on every path reaching here. Joined by intersection; cleared on rebind.
     pub(super) guarded_nonnull: BTreeSet<String>,
@@ -4121,6 +4126,7 @@ pub(super) fn transfer(
     let before_pointers = state.pointers.clone();
     let before_resources = state.resources.clone();
     let before_released_bindings = state.released_bindings.clone();
+    let before_escaped_bindings = state.escaped_bindings.clone();
     let before_arena_borrowed = state.arena_borrowed.clone();
     let before_multi_parent_borrows = state.multi_parent_borrows.clone();
     let before_pending_ptr_handoffs = state.pending_ptr_handoffs.clone();
@@ -4297,6 +4303,7 @@ pub(super) fn transfer(
         &before_pointers,
         &before_resources,
         &before_released_bindings,
+        &before_escaped_bindings,
         &mut output,
     );
     container_publication::link_member::retain(&node.instruction, &mut output);
@@ -7538,9 +7545,10 @@ fn resource_action(
             continue;
         }
         let status = state.resources.get(&site).copied().unwrap_or(0);
-        // Card LOOP-NULL-STORE-AFTER-RELEASE: a null-accepting release through
-        // a maybe-null binding that no `RELEASED` path binds to `site` is a
-        // no-op on those paths, so it reads the status without `RELEASED`.
+        // Cards LOOP-NULL-STORE-AFTER-RELEASE and LOOP-NULL-STORE-ESCAPE: a
+        // null-accepting release or consumption through a maybe-null binding
+        // that no `RELEASED`/`ESCAPED` path binds to `site` is a no-op on
+        // those paths, so it reads the status without that terminal bit.
         let status = released_binding_route::release_status(
             state, source, &pointer, site, status, nullable, escape,
         );

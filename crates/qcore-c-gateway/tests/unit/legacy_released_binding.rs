@@ -92,6 +92,7 @@ fn clear_after_release_drops_released_binding_for_cleared_var_only() {
     let before_pointers = state.pointers.clone();
     let before_resources = state.resources.clone();
     let before_bindings = state.released_bindings.clone();
+    let before_escaped = state.escaped_bindings.clone();
     state.pointers.insert(
         "p".to_owned(),
         AbstractPointer {
@@ -106,6 +107,7 @@ fn clear_after_release_drops_released_binding_for_cleared_var_only() {
         &before_pointers,
         &before_resources,
         &before_bindings,
+        &before_escaped,
         &mut state,
     );
     assert!(!state.released_bindings.contains(&("p".to_owned(), 1)));
@@ -194,11 +196,13 @@ fn a_null_accepting_release_after_a_back_edge_store_reads_through_null() {
         release_status(&head, "p", &p, 1, LIVE | RELEASED, true, false),
         LIVE
     );
-    // A non-null contract, an escape, a non-null binding: the status whole.
+    // A non-null contract, a release vs mismatched status bit, a non-null
+    // binding: the status whole.
     assert_eq!(
         release_status(&head, "p", &p, 1, LIVE | RELEASED, false, false),
         LIVE | RELEASED
     );
+    // An escape does not strip RELEASED (it only strips ESCAPED).
     assert_eq!(
         release_status(&head, "p", &p, 1, LIVE | RELEASED, true, true),
         LIVE | RELEASED
@@ -249,4 +253,199 @@ fn a_null_accepting_release_after_a_back_edge_store_reads_through_null() {
         ),
         LIVE | RELEASED
     );
+}
+
+/// The loop head of `for (...) { k_take(p); p = NULL; }`: the entry path
+/// holds site 1 live through `p`, the back edge consumed it (`ESCAPED`) and
+/// cleared `p`.
+fn escape_loop_head() -> AbstractState {
+    let mut entry = AbstractState::default();
+    entry.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
+    );
+    entry.resources.insert(1, LIVE);
+    let mut back_edge = AbstractState::default();
+    back_edge.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
+    );
+    back_edge.resources.insert(1, ESCAPED);
+    entry.join(&back_edge, &BTreeSet::new());
+    entry
+}
+
+#[test]
+fn a_null_accepting_escape_after_a_back_edge_store_reads_through_null() {
+    let head = escape_loop_head();
+    let p = head.pointers["p"].clone();
+    assert_eq!(head.resources[&1], LIVE | ESCAPED);
+    assert!(head.escaped_bindings.is_empty());
+    // The null-accepting consumption through `p` reads the site as live.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | ESCAPED, true, true),
+        LIVE
+    );
+    // A non-null consumption contract keeps ESCAPED.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | ESCAPED, false, true),
+        LIVE | ESCAPED
+    );
+    // A release does not strip ESCAPED.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | ESCAPED, true, false),
+        LIVE | ESCAPED
+    );
+    // A non-null binding keeps ESCAPED.
+    let never_null = AbstractPointer {
+        may_be_null: false,
+        ..p.clone()
+    };
+    assert_eq!(
+        release_status(&head, "p", &never_null, 1, LIVE | ESCAPED, true, true),
+        LIVE | ESCAPED
+    );
+    // An escaped path that still binds `p` to the site keeps the conflict.
+    let mut bound = head.clone();
+    bound.escaped_bindings.insert(("p".to_owned(), 1));
+    assert_eq!(
+        release_status(&bound, "p", &p, 1, LIVE | ESCAPED, true, true),
+        LIVE | ESCAPED
+    );
+    // A consumption through un-cleared alias `q` keeps the conflict.
+    let mut aliased = head.clone();
+    aliased.pointers.insert("q".to_owned(), p.clone());
+    aliased.escaped_bindings.insert(("q".to_owned(), 1));
+    assert_eq!(
+        release_status(&aliased, "q", &p, 1, LIVE | ESCAPED, true, true),
+        LIVE | ESCAPED
+    );
+    // A site escaped on every path has nothing else to read.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, ESCAPED, true, true),
+        ESCAPED
+    );
+    // A site with LIVE | RELEASED | ESCAPED still keeps RELEASED after
+    // stripping ESCAPED, so the custody conflict remains.
+    assert_eq!(
+        release_status(&head, "p", &p, 1, LIVE | RELEASED | ESCAPED, true, true),
+        LIVE | RELEASED
+    );
+    // A summary generation keeps its status whole.
+    let summary = crate::loop_generations::older(1);
+    let generation = AbstractPointer {
+        targets: BTreeSet::from([summary]),
+        ..p.clone()
+    };
+    assert_eq!(
+        release_status(
+            &head,
+            "p",
+            &generation,
+            summary,
+            LIVE | ESCAPED,
+            true,
+            true
+        ),
+        LIVE | ESCAPED
+    );
+}
+
+#[test]
+fn clear_after_escape_drops_escaped_binding_for_cleared_var_only() {
+    let mut state = AbstractState::default();
+    state.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            ..AbstractPointer::default()
+        },
+    );
+    state.pointers.insert(
+        "q".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            ..AbstractPointer::default()
+        },
+    );
+    state.resources.insert(1, LIVE);
+
+    // Transition site 1 from LIVE -> ESCAPED via transfer hook.
+    let before_pointers = state.pointers.clone();
+    let before_resources = state.resources.clone();
+    let before_released = state.released_bindings.clone();
+    let before_escaped = state.escaped_bindings.clone();
+    state.resources.insert(1, ESCAPED);
+    transfer(
+        &LegacyInstruction::Nop,
+        &before_pointers,
+        &before_resources,
+        &before_released,
+        &before_escaped,
+        &mut state,
+    );
+    assert!(state.escaped_bindings.contains(&("p".to_owned(), 1)));
+    assert!(state.escaped_bindings.contains(&("q".to_owned(), 1)));
+
+    // Clear `p = NULL`.
+    let before_pointers = state.pointers.clone();
+    let before_resources = state.resources.clone();
+    let before_released = state.released_bindings.clone();
+    let before_escaped = state.escaped_bindings.clone();
+    state.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
+    );
+    transfer(
+        &LegacyInstruction::Clear {
+            destination: "p".to_owned(),
+        },
+        &before_pointers,
+        &before_resources,
+        &before_released,
+        &before_escaped,
+        &mut state,
+    );
+    assert!(!state.escaped_bindings.contains(&("p".to_owned(), 1)));
+    assert!(state.escaped_bindings.contains(&("q".to_owned(), 1)));
+
+    // Join with a live path where both `p` and `q` still target site 1.
+    let mut live_path = AbstractState::default();
+    live_path.pointers.insert(
+        "p".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            ..AbstractPointer::default()
+        },
+    );
+    live_path.pointers.insert(
+        "q".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            ..AbstractPointer::default()
+        },
+    );
+    live_path.resources.insert(1, LIVE);
+    state.join(&live_path, &BTreeSet::new());
+    assert_eq!(state.resources.get(&1).copied(), Some(LIVE | ESCAPED));
+
+    // Refining `q != NULL` must preserve ESCAPED (q was never cleared).
+    let mut q_nonnull = state.clone();
+    refine_non_null(&mut q_nonnull, "q", 1);
+    assert_eq!(q_nonnull.resources.get(&1).copied(), Some(LIVE | ESCAPED));
+
+    // Refining `p != NULL` strips ESCAPED (p was cleared on the escaped path).
+    let mut p_nonnull = state;
+    refine_non_null(&mut p_nonnull, "p", 1);
+    assert_eq!(p_nonnull.resources.get(&1).copied(), Some(LIVE));
 }
