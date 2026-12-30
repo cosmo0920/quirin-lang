@@ -365,15 +365,23 @@ fn with_parenthesised_destinations(mut out: BTreeSet<String>, body: &[&str]) -> 
 /// character, which the readers of this module expect. Literals keep their
 /// token.
 pub(crate) fn unfused<'a>(body: &[&'a str]) -> Vec<&'a str> {
+    unfused_with_offsets(body).0
+}
+
+/// Like [`unfused`], also returning the starting index in the unfused stream
+/// for each token of `body`.
+pub(crate) fn unfused_with_offsets<'a>(body: &[&'a str]) -> (Vec<&'a str>, Vec<usize>) {
     let mut out = Vec::with_capacity(body.len());
+    let mut offsets = Vec::with_capacity(body.len());
     for text in body {
+        offsets.push(out.len());
         if text.len() > 1 && text.chars().all(|c| "+-*/%&|^<>=!".contains(c)) {
             out.extend((0..text.len()).map(|at| &text[at..=at]));
         } else {
             out.push(*text);
         }
     }
-    out
+    (out, offsets)
 }
 
 /// The first token of the postfix expression whose last member name stands at
@@ -430,12 +438,10 @@ fn matching_open(body: &[&str], close: usize) -> Option<usize> {
     None
 }
 
-/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: whether the member named at
-/// `member` is written in a spelling the token after the name does not show:
-/// `( b - > f ) = …`, `( b - > f ) op= …`, `( b - > f ) ++`, `++ b - > f`,
-/// `++ ( b - > f )`.
-pub(crate) fn member_written_around(body: &[&str], member: usize) -> bool {
-    let (mut start, mut end) = (postfix_start(body, member), member);
+/// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: whether the expression
+/// spanning `start..=end` is written in a spelling around it: `++ expr`,
+/// `( expr ) = …`, `( expr ) op= …`, `( expr ) ++`, `++ ( expr )`.
+pub(crate) fn expr_written_around(body: &[&str], mut start: usize, mut end: usize) -> bool {
     if stepped_before(body, start) {
         return true;
     }
@@ -456,6 +462,14 @@ pub(crate) fn member_written_around(body: &[&str], member: usize) -> bool {
         }
     }
     false
+}
+
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: whether the member named at
+/// `member` is written in a spelling the token after the name does not show:
+/// `( b - > f ) = …`, `( b - > f ) op= …`, `( b - > f ) ++`, `++ b - > f`,
+/// `++ ( b - > f )`.
+pub(crate) fn member_written_around(body: &[&str], member: usize) -> bool {
+    expr_written_around(body, postfix_start(body, member), member)
 }
 
 /// The index of the first `=` token of every `;{}` run: the one assignment a

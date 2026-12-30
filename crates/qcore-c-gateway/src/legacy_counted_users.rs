@@ -1556,6 +1556,23 @@ impl Walker<'_> {
                         }
                     }
                 }
+            } else if matches!(
+                *text,
+                "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>="
+            ) && let Some(name) = index.checked_sub(1).and_then(|at| texts.get(at))
+            {
+                for state in &mut states {
+                    state.values.remove(*name);
+                }
+            }
+        }
+        // Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes
+        // (`(x) = v`, `(x)++`, `--(x)`, `(x) += 1`, `&(x)`) also forget `x`'s
+        // cached value.
+        let unfused = crate::lexical_nested_assignment::unfused(texts);
+        for name in crate::lexical_nested_assignment::written_in_parentheses(&unfused) {
+            for state in &mut states {
+                state.values.remove(&name);
             }
         }
         let returned = |state: &PathState| -> Returned {
@@ -2208,6 +2225,106 @@ mod tests {
         let write = counter_write(&texts, 13, &counters).unwrap();
         assert_eq!(write.reading, Reading::Undecided);
         assert!(counter_write(&texts, 19, &counters).is_none());
+    }
+
+    /// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised counter
+    /// writes are caught while plain reads return `None`.
+    #[test]
+    fn counter_writes_catch_parenthesised_forms_and_ignore_plain_reads() {
+        let counters = BTreeSet::from(["users".to_owned()]);
+        for (source, op_index, expected) in [
+            ("( t -> users ) = 0 ;", 5, Reading::Undecided),
+            ("( ( t -> users ) ) = 0 ;", 7, Reading::Undecided),
+            ("( t -> users ) ++ ;", 5, Reading::Added),
+            ("++ ( t -> users ) ;", 0, Reading::Added),
+            ("( t -> users ) += 1 ;", 5, Reading::Undecided),
+            ("( t -> users ) <<= 1 ;", 5, Reading::Undecided),
+        ] {
+            let texts = words(source);
+            let write = counter_write(&texts, op_index, &counters)
+                .unwrap_or_else(|| panic!("expected write in `{source}`"));
+            assert_eq!(write.reading, expected, "{source}");
+        }
+        for plain in [
+            "x = ( t -> users ) ;",
+            "if ( t -> users ) ++ x ;",
+            "if ( ( t -> users ) >= 1 ) x = 1 ;",
+        ] {
+            let texts = words(plain);
+            assert!(
+                (0..texts.len()).all(|at| counter_write(&texts, at, &counters).is_none()),
+                "{plain}"
+            );
+        }
+    }
+
+    /// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised and
+    /// compound writes to a tracked local forget its cached constant value,
+    /// while plain reads keep it.
+    #[test]
+    fn expression_forgets_cached_value_on_parenthesised_and_compound_writes() {
+        let contracts = ResourceContracts::default();
+        let make_eval = |body_src: &str| {
+            let source = format!("int f(void) {{ {body_src} }}");
+            let tokens = super::super::tokenize(&source);
+            (source, tokens)
+        };
+        let eval_after = |stmt: &str| -> Option<Value> {
+            let (_, tokens) = make_eval(stmt);
+            let unit = Unit {
+                tokens: &tokens,
+                contracts: &contracts,
+                counters: BTreeSet::new(),
+                premises: literal_premise::LiteralPremises::default(),
+                derived: std::cell::RefCell::new(BTreeMap::new()),
+                verified: std::cell::RefCell::new(BTreeMap::new()),
+                consulted: std::cell::RefCell::new(BTreeMap::new()),
+                unnamed: std::cell::RefCell::new(BTreeMap::new()),
+            };
+            let body = unit.body("f").unwrap();
+            let (owned, origins) = unit.fused(body);
+            let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
+            let inner = (0, texts.len());
+            let stable = BTreeSet::new();
+            let walker = Walker {
+                unit: &unit,
+                offset: body.0,
+                origins: &origins,
+                texts: &texts,
+                stable: &stable,
+            };
+            let mut state = PathState {
+                counts: BTreeMap::new(),
+                pending: BTreeMap::new(),
+                checked: BTreeSet::new(),
+                values: BTreeMap::from([("rc".to_owned(), Value::OneOf(BTreeSet::from([0])))]),
+                entry_members: BTreeMap::new(),
+                entry_frozen: false,
+            };
+            let outcomes = walker.expression(inner, state);
+            state = outcomes.into_iter().next().unwrap().0;
+            state.values.get("rc").cloned()
+        };
+        for write in [
+            "(rc) = 1;",
+            "(rc)++;",
+            "--(rc);",
+            "(rc) += 1;",
+            "(rc) <<= 1;",
+            "rc += 1;",
+            "rc <<= 1;",
+        ] {
+            assert!(
+                eval_after(write).is_none(),
+                "expected `{write}` to forget cached value of `rc`"
+            );
+        }
+        for plain in ["if (rc) ++other;", "other = (rc) + 1;"] {
+            assert!(
+                eval_after(plain).is_some(),
+                "expected plain read `{plain}` to preserve cached value of `rc`"
+            );
+        }
     }
 
     #[test]

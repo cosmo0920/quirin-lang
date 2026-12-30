@@ -342,6 +342,14 @@ fn path_stable_with(
 ) -> bool {
     let body = merged_punctuators(body);
     let body = body.iter().map(String::as_str).collect::<Vec<_>>();
+    // Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: also catch parenthesised
+    // writes of `root` or of a member on the path (`(root) = v`,
+    // `(root->f) = v`, `(root->f)++`, `++(root->f)`) and all compound
+    // assignment operators (`*=`, `/=`, `%=`, `<<=`, `>>=`).
+    let (unfused, offsets) = crate::lexical_nested_assignment::unfused_with_offsets(&body);
+    if crate::lexical_nested_assignment::written_in_parentheses(&unfused).contains(root) {
+        return false;
+    }
     let mut seen = false;
     for (index, token) in body.iter().enumerate() {
         if *token != root {
@@ -376,10 +384,32 @@ fn path_stable_with(
         // A prefix of the path (or the path itself, or below it) is written,
         // stepped or has its address taken.
         let prefix = on_path == chain.len().min(fields.len()) && on_path > 0;
+        let shift_assign = matches!(
+            (body.get(at), body.get(at + 1)),
+            (Some(&"<"), Some(&"<="))
+                | (Some(&">"), Some(&">="))
+                | (Some(&"<<"), Some(&"="))
+                | (Some(&">>"), Some(&"="))
+        );
         let written = matches!(
             body.get(at),
-            Some(&"=" | &"+=" | &"-=" | &"++" | &"--" | &"|=" | &"&=" | &"^=")
-        ) || matches!(previous, Some("++" | "--"));
+            Some(
+                &"=" | &"+="
+                    | &"-="
+                    | &"*="
+                    | &"/="
+                    | &"%="
+                    | &"++"
+                    | &"--"
+                    | &"|="
+                    | &"&="
+                    | &"^="
+                    | &"<<="
+                    | &">>="
+            )
+        ) || shift_assign
+            || matches!(previous, Some("++" | "--"))
+            || crate::lexical_nested_assignment::member_written_around(&unfused, offsets[at - 1]);
         // Rule 74e: an odd run of `&` (`p && root->f` takes no address).
         let address = crate::ampersand_runs::ends_in_address(&body, index);
         if prefix && (written || address) {
@@ -2075,6 +2105,44 @@ mod tests {
             // A write below the path is read cautiously as a write of it.
             "{ coll - > evl - > n = 1 ; }",
             "{ }",
+        ] {
+            assert!(
+                !path_stable(&words(unstable), "coll", &fields),
+                "{unstable}"
+            );
+        }
+    }
+
+    /// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes and
+    /// compound assignments (`*=`, `/=`, `%=`, `<<=`, `>>=`) are refused, while
+    /// plain reads stay admitted.
+    #[test]
+    fn path_stability_refuses_parenthesised_and_compound_writes() {
+        let fields = ["evl".to_owned()];
+        for stable in [
+            "{ if ( coll - > evl ) { use ( coll - > evl ) ; } }",
+            "{ ev_add ( ( coll - > evl ) , & coll - > event ) ; }",
+            "{ if ( ( coll - > evl ) > = 1 ) use ( coll - > evl ) ; }",
+            "{ x = ( coll - > evl ) - - 1 ; }",
+        ] {
+            assert!(path_stable(&words(stable), "coll", &fields), "{stable}");
+        }
+        for unstable in [
+            "{ ( coll - > evl ) = other ; }",
+            "{ ( ( coll - > evl ) ) = other ; }",
+            "{ ( coll - > evl ) + + ; }",
+            "{ + + ( coll - > evl ) ; }",
+            "{ ( coll - > evl ) + = 1 ; }",
+            "{ ( coll - > evl ) < < = 1 ; }",
+            "{ if ( c ) ( coll - > evl ) + + ; }",
+            "{ coll - > evl * = 2 ; }",
+            "{ coll - > evl / = 2 ; }",
+            "{ coll - > evl % = 2 ; }",
+            "{ coll - > evl < < = 1 ; }",
+            "{ coll - > evl > > = 1 ; }",
+            "{ coll -> evl <<= 1 ; }",
+            "{ coll -> evl >>= 1 ; }",
+            "{ ( coll ) = other ; coll - > evl ; }",
         ] {
             assert!(
                 !path_stable(&words(unstable), "coll", &fields),

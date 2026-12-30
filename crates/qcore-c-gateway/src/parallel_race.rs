@@ -3801,19 +3801,36 @@ fn is_write_context(tokens: &[Token], start: usize, after: usize) -> bool {
     {
         return true;
     }
-    let Some(next) = tokens.get(after).map(|t| t.text.as_str()) else {
-        return false;
-    };
-    let next2 = tokens.get(after + 1).map(|t| t.text.as_str());
-    let shifted = tokens.get(after + 2).is_some_and(|t| t.text == "=");
-    match (next, next2) {
-        ("<", Some("<")) | (">", Some(">")) => shifted, // `<<=`, `>>=`
-        ("=", Some("=")) => false,                      // `==`
-        ("=", _) => true,                               // `=`
-        ("+", Some("+")) | ("-", Some("-")) => true,
-        ("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^", Some("=")) => true,
-        _ => false,
+    let direct = tokens
+        .get(after)
+        .map(|t| t.text.as_str())
+        .is_some_and(|next| {
+            let next2 = tokens.get(after + 1).map(|t| t.text.as_str());
+            let shifted = tokens.get(after + 2).is_some_and(|t| t.text == "=");
+            match (next, next2) {
+                ("<", Some("<")) | (">", Some(">")) => shifted, // `<<=`, `>>=`
+                ("=", Some("=")) => false,                      // `==`
+                ("=", _) => true,                               // `=`
+                ("+", Some("+")) | ("-", Some("-")) => true,
+                ("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^", Some("=")) => true,
+                _ => false,
+            }
+        });
+    if direct {
+        return true;
     }
+    // Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes
+    // (`(x) = v`, `(b->f) = v`, `(b->f)++`, `++(b->f)`, `(b->f) += 1`,
+    // `(p[0]) = v`).
+    if after > start
+        && start > 0
+        && tokens[start - 1].text == "("
+        && tokens.get(after).is_some_and(|t| t.text == ")")
+    {
+        let texts = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+        return crate::lexical_nested_assignment::expr_written_around(&texts, start, after - 1);
+    }
+    false
 }
 
 fn split_call_args(tokens: &[Token]) -> Vec<&[Token]> {
@@ -8491,6 +8508,51 @@ int run_master(struct job *ctx) {
                 "{label} must stay fail-closed Unknown: {:?}",
                 report.diagnostics
             );
+        }
+    }
+
+    /// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: `is_write_context`
+    /// catches parenthesised writes `(x) = v`, `(b->f) = v`, `(b->f)++`,
+    /// `++(b->f)`, `(b->f) += 1`, `(b->f) <<= 1`, `(p[0]) = v` while leaving
+    /// plain reads admitted.
+    #[test]
+    fn is_write_context_catches_parenthesised_writes_and_keeps_plain_reads() {
+        let check = |src: &str, needle: &str, len: usize| {
+            let tokens = crate::legacy_c::tokenize(src);
+            let start = tokens
+                .iter()
+                .position(|t| t.text == needle)
+                .unwrap_or_else(|| panic!("missing `{needle}` in `{src}`"));
+            is_write_context(&tokens, start, start + len)
+        };
+        for (src, needle, len) in [
+            ("(x) = 1;", "x", 1),
+            ("((x)) = 1;", "x", 1),
+            ("(x)++;", "x", 1),
+            ("++(x);", "x", 1),
+            ("(x) += 1;", "x", 1),
+            ("(x) <<= 1;", "x", 1),
+            ("if (c) (x)++;", "x", 1),
+            ("(b->f) = 1;", "b", 4),
+            ("((b->f)) = 1;", "b", 4),
+            ("(b->f)++;", "b", 4),
+            ("++(b->f);", "b", 4),
+            ("(b->f) += 1;", "b", 4),
+            ("(b->f) <<= 1;", "b", 4),
+            ("(p[0]) = 1;", "p", 4),
+        ] {
+            assert!(check(src, needle, len), "expected write in `{src}`");
+        }
+        for (src, needle, len) in [
+            ("f(x);", "x", 1),
+            ("if (x) ++y;", "x", 1),
+            ("if ((x) >= 1) y = 1;", "x", 1),
+            ("y = (x) - -1;", "x", 1),
+            ("f(b->f);", "b", 4),
+            ("if (b->f) ++y;", "b", 4),
+            ("y = (b->f) + 1;", "b", 4),
+        ] {
+            assert!(!check(src, needle, len), "expected read in `{src}`");
         }
     }
 }

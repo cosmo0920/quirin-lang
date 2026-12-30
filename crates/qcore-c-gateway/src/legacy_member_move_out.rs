@@ -150,11 +150,20 @@ fn member_at(texts: &[&str], at: usize, path: &[&str]) -> bool {
 /// after a read `D = B -> PATH ;`, and never takes `& … -> PATH`.
 fn stated_admitted(tokens: &[Token], path: &str) -> bool {
     let texts = fused(tokens.iter().map(|t| t.text.as_str()));
+    // Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: consult the unfused
+    // stream with `member_written_around` so parenthesised writes (including
+    // after `else` / `return` / `(void)`), prefix steps, and split compound
+    // assignments / postfix steps are refused.
+    let (unfused, offsets) = crate::lexical_nested_assignment::unfused_with_offsets(&texts);
     let segments = path.split('.').collect::<Vec<_>>();
     let width = segments.len() * 2 - 1;
     for at in 0..texts.len() {
         if texts[at] != "->" || !member_at(&texts, at + 1, &segments) {
             continue;
+        }
+        let member_unfused = offsets[at + width];
+        if crate::lexical_nested_assignment::member_written_around(&unfused, member_unfused) {
+            return false;
         }
         let mut after = at + 1 + width;
         // An address of the member, or of something below it.
@@ -179,14 +188,41 @@ fn stated_admitted(tokens: &[Token], path: &str) -> bool {
         // Rule 74e: an odd run of `&` (`a && (b)->M` takes no address).
         if crate::ampersand_runs::ends_in_address(&texts, start)
             || (start > 1 && matches!(texts[start - 2..start], ["+", "+"] | ["-", "-"]))
+            || (start > 0 && matches!(texts[start - 1], "++" | "--"))
         {
             return false;
         }
         let assigned = texts.get(after) == Some(&"=") && texts.get(after + 1) != Some(&"=");
+        let split_compound_or_step = {
+            let u0 = unfused.get(member_unfused + 1).copied();
+            let u1 = unfused.get(member_unfused + 2).copied();
+            let u2 = unfused.get(member_unfused + 3).copied();
+            let starts_operand = |text: &str| {
+                text == "("
+                    || text.starts_with(|c: char| {
+                        c == '_' || c == '"' || c == '\'' || c.is_ascii_alphanumeric()
+                    })
+            };
+            (matches!((u0, u1), (Some("+"), Some("+")) | (Some("-"), Some("-")))
+                && !u2.is_some_and(starts_operand))
+                || matches!(
+                    (u0, u1),
+                    (
+                        Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"),
+                        Some("=")
+                    )
+                )
+                || matches!(
+                    (u0, u1, u2),
+                    (Some("<"), Some("<"), Some("=")) | (Some(">"), Some(">"), Some("="))
+                )
+        };
         let compound = matches!(
             texts.get(after).copied(),
-            Some("+=" | "-=" | "|=" | "&=" | "++" | "--")
-        );
+            Some(
+                "+=" | "-=" | "*=" | "/=" | "%=" | "|=" | "&=" | "^=" | "<<=" | ">>=" | "++" | "--"
+            )
+        ) || split_compound_or_step;
         if compound {
             return false;
         }
@@ -580,9 +616,13 @@ mod tests {
             "",
             "x = b->m;",
             "x = (b)->m;",
+            "x = (b->m);",
             "x = &b->n;",
             "if (a && (b)->m) x = 1;",
             "if (b->m) x = 1;",
+            "if (b->m) ++x;",
+            "if ((b->m) >= 1) x = 1;",
+            "x = (b->m) - -1;",
             "f(b->m);",
         ] {
             assert!(admitted(kept), "{kept}");
@@ -597,6 +637,17 @@ mod tests {
             "(b)->m = x;",
             "(b->m) = x;",
             "((b)->m) = x;",
+            "if (c) (b->m) = x;",
+            "else (b->m) = x;",
+            "if (c) (b->m)++;",
+            "(b->m)++;",
+            "++(b->m);",
+            "(b->m) += 1;",
+            "(b->m) <<= 1;",
+            "b->m++;",
+            "b->m += 1;",
+            "b->m *= 2;",
+            "b->m <<= 1;",
             "++b->m;",
             "x = a && &(b)->m;",
         ] {

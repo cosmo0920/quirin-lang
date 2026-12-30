@@ -2070,6 +2070,11 @@ fn valid_locals(
     contracts: Option<&ResourceContracts>,
 ) -> Option<BTreeSet<String>> {
     let assigned = assignments(body);
+    // Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes
+    // (`(x) = v`, `(x)++`, `--(x)`, `(x) += 1`, `&(x)`) also disqualify a
+    // parent or local from being reached-only.
+    let unfused = crate::lexical_nested_assignment::unfused(body);
+    let parenthesised = crate::lexical_nested_assignment::written_in_parentheses(&unfused);
     // `&name` alone (not `&name->f`, the address of a member).
     let whole_address = |at: usize| {
         // Rule 74e: an odd run of `&` (`p && name` takes no address).
@@ -2082,7 +2087,7 @@ fn valid_locals(
             .enumerate()
             .any(|(at, word)| *word == name && whole_address(at))
     };
-    if assigned.contains_key(parent) || address_taken(parent) {
+    if assigned.contains_key(parent) || address_taken(parent) || parenthesised.contains(parent) {
         return None;
     }
     let mut valid = assigned
@@ -2090,11 +2095,15 @@ fn valid_locals(
         .map(|name| (*name).to_owned())
         .chain(std::iter::once(parent.to_owned()))
         .collect::<BTreeSet<_>>();
-    // A local whose address is taken may be written through it: not reached.
+    // A local whose address is taken or written in parentheses may be
+    // rebound arbitrarily: not reached.
     for (at, word) in body.iter().enumerate() {
         if whole_address(at) && *word != parent {
             valid.remove(*word);
         }
+    }
+    for name in &parenthesised {
+        valid.remove(name);
     }
     loop {
         let before = valid.len();
@@ -2369,6 +2378,40 @@ mod tests {
         assert!(out_validated(&reader, "p", "slice", &contracts));
         let foreign = words("{ * p = other -> data ; return 0 ; }");
         assert!(!out_validated(&foreign, "p", "slice", &contracts));
+    }
+
+    /// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes of
+    /// the parent or of a derived local are refused, while plain reads stay
+    /// admitted.
+    #[test]
+    fn valid_locals_refuses_parenthesised_writes_and_keeps_plain_reads() {
+        let contracts = ResourceContracts::default();
+        for admitted in [
+            "{ x = ( parent ) -> child ; return x ; }",
+            "{ if ( parent ) { x = parent -> child ; return x ; } return NULL ; }",
+            "{ if ( ( parent ) ) { return parent -> child ; } return NULL ; }",
+        ] {
+            assert!(
+                borrowed_validated(&words(admitted), "parent", &contracts),
+                "{admitted}"
+            );
+        }
+        for refused in [
+            "{ ( parent ) = other ; return parent -> child ; }",
+            "{ ( ( parent ) ) = other ; return parent -> child ; }",
+            "{ ( parent ) ++ ; return parent -> child ; }",
+            "{ ( parent ) += 1 ; return parent -> child ; }",
+            "{ x = parent -> child ; ( x ) = other ; return x ; }",
+            "{ x = parent -> child ; ( x ) ++ ; return x ; }",
+            "{ x = parent -> child ; -- ( x ) ; return x ; }",
+            "{ x = parent -> child ; ( x ) += 1 ; return x ; }",
+            "{ x = parent -> child ; y = x -> sub ; ( x ) = other ; return y ; }",
+        ] {
+            assert!(
+                !borrowed_validated(&words(refused), "parent", &contracts),
+                "{refused}"
+            );
+        }
     }
 
     #[test]

@@ -122,6 +122,19 @@ fn is_assignment(texts: &[&str], at: usize) -> bool {
     }
 }
 
+/// Whether the member chain spanning `start..end` (unfused tokens) is written
+/// directly, via prefix step, via address-of, or in a parenthesised write
+/// (`(c->m) = v`, `(c->m)++`, `++(c->m)`, `(c->m) += 1`, `(c->arr[0]) = v`).
+fn member_chain_written(texts: &[&str], start: usize, end: usize) -> bool {
+    is_assignment(texts, end)
+        // Rule 74e: an odd run of `&` (`p && &c->m`).
+        || crate::ampersand_runs::ends_in_address(texts, start)
+        || (start >= 2 && matches!(texts[start - 1], "+" | "-") && texts[start - 2] == texts[start - 1])
+        // Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes.
+        || (end > start
+            && crate::lexical_nested_assignment::expr_written_around(texts, start, end - 1))
+}
+
 /// Where the value spanning `start..=end` goes.
 fn flow_of(texts: &[&str], start: usize, end: usize) -> Flow {
     let mut s = start;
@@ -614,10 +627,7 @@ impl StepB<'_> {
                         break;
                     }
                 }
-                let written = is_assignment(&texts, j)
-                    // Rule 74e: an odd run of `&` (`p && &c->m`).
-                    || crate::ampersand_runs::ends_in_address(&texts, k)
-                    || (matches!(texts[k - 1], "+" | "-") && texts[k - 2] == texts[k - 1]);
+                let written = member_chain_written(&texts, k, j);
                 if written {
                     let member = first.unwrap_or("");
                     if r.file != holder_file {
@@ -865,5 +875,39 @@ mod ampersand_run_parity_tests {
         assert!(matches!(flow_of(&texts, 6, 6), Flow::Refused(_)));
         let texts = "if ( p | | v ) {".split(' ').collect::<Vec<_>>();
         assert!(matches!(flow_of(&texts, 5, 5), Flow::Compared));
+    }
+
+    /// Card FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS: parenthesised writes
+    /// through a carrier member chain are refused while plain reads stay
+    /// admitted.
+    #[test]
+    fn member_chain_written_catches_parenthesised_writes_and_keeps_reads() {
+        use super::member_chain_written;
+
+        let check = |src: &str, start: usize, end: usize| {
+            let texts = src.split_whitespace().collect::<Vec<_>>();
+            member_chain_written(&texts, start, end)
+        };
+        for (src, start, end) in [
+            ("( c - > m ) = 1 ;", 1, 5),
+            ("( ( c - > m ) ) = 1 ;", 2, 6),
+            ("( c - > m ) + + ;", 1, 5),
+            ("+ + ( c - > m ) ;", 3, 7),
+            ("( c - > m ) + = 1 ;", 1, 5),
+            ("( c - > m ) < < = 1 ;", 1, 5),
+            ("if ( cond ) ( c - > m ) + + ;", 5, 9),
+            ("( c - > arr [ 0 ] ) = 1 ;", 1, 8),
+        ] {
+            assert!(check(src, start, end), "expected write in `{src}`");
+        }
+        for (src, start, end) in [
+            ("x = ( c - > m ) ;", 3, 7),
+            ("if ( c - > m ) + + y ;", 2, 6),
+            ("f ( c - > m ) ;", 2, 6),
+            ("if ( ( c - > m ) > = 1 ) x = 1 ;", 3, 7),
+            ("x = ( c - > m ) - - 1 ;", 3, 7),
+        ] {
+            assert!(!check(src, start, end), "expected read in `{src}`");
+        }
     }
 }
