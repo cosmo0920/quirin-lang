@@ -1334,11 +1334,9 @@ pub fn typed_results_from(
     };
     let preprocessed_text = prepared.preprocessed_source().ok();
     let preprocessed_lines: Vec<&str> = preprocessed_text
-        .as_deref()
         .map(|text| text.lines().collect())
         .unwrap_or_default();
     let sources = preprocessed_text
-        .as_deref()
         .filter(|_| {
             summary
                 .functions
