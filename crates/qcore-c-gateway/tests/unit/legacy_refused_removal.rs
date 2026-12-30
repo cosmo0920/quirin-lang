@@ -86,9 +86,8 @@ fn a_refused_text_names_uncontracted_call_owners() {
         .collect(),
     )
     .unwrap();
-    let owners = |text: &str| {
-        uncontracted_owners(&text.split_whitespace().collect::<Vec<_>>(), &contracts)
-    };
+    let owners =
+        |text: &str| uncontracted_owners(&text.split_whitespace().collect::<Vec<_>>(), &contracts);
     assert_eq!(owners("foreign ( owner , item )"), ["owner", "item"]);
     assert_eq!(
         owners("o - > h = foreign ( owner , item )"),
@@ -108,5 +107,8 @@ fn a_refused_text_names_uncontracted_call_owners() {
         owners("foreign ( z_detach ( owner , item ) , other )"),
         ["other"]
     );
-    assert_eq!(owners("outer ( inner ( owner ) , item )"), ["item", "owner"]);
+    assert_eq!(
+        owners("outer ( inner ( owner ) , item )"),
+        ["item", "owner"]
+    );
 }

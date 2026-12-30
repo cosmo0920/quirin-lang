@@ -48,8 +48,8 @@ use std::collections::BTreeSet;
 
 use super::{
     AbstractState, CONTAINED, LIVE, ResourceContracts, ResourceParameterMode, TYPE_OPERATORS,
-    call_arguments, canonical_place, cast_place, is_identifier, is_null_constant,
-    refused_operands, strip_parentheses,
+    call_arguments, canonical_place, cast_place, is_identifier, is_null_constant, refused_operands,
+    strip_parentheses,
 };
 
 /// One declared removal a refused statement's text names: the places of its

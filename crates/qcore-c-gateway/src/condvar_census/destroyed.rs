@@ -643,7 +643,10 @@ impl State {
                     && self.unescaped.contains(name)
                     && base.as_deref().is_some_and(|other| {
                         other != name
-                            && !self.aliases.get(other).is_some_and(|set| set.contains(name))
+                            && !self
+                                .aliases
+                                .get(other)
+                                .is_some_and(|set| set.contains(name))
                     }))
         };
         self.made

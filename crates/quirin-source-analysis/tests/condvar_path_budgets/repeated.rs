@@ -540,33 +540,33 @@ fn a_use_after_an_unseen_destroy_is_refused() {
         ("", "start_something(&b.cond); waiter(&b);"),
         ("", "void *vp = &b; start_something(vp); waiter(&b);"),
         ("", "if (ret) { start_something(&b); } waiter(&b);"),
-        ("", "for (i = 0; i < 2; i++) { waiter(&b); start_something(&b); }"),
+        (
+            "",
+            "for (i = 0; i < 2; i++) { waiter(&b); start_something(&b); }",
+        ),
         (
             "static void wrap(struct box *p) { start_something(p); }\n",
             "wrap(&b); waiter(&b);",
         ),
         // Escaped local object followed by an unread call with no arguments.
         ("", "e.data = &b; start_something(); waiter(&b);"),
-        ("", "struct box *p = &b; e.data = p; start_something(); waiter(&b);"),
+        (
+            "",
+            "struct box *p = &b; e.data = p; start_something(); waiter(&b);",
+        ),
         (
             "static void publish_it(struct engine *o, struct box *p) { o->data = p; }\n",
             "publish_it(&e, &b); start_something(); waiter(&b);",
         ),
         // Re-init after an unread call does not un-escape the object.
-        ("", "start_something(&b); INIT start_something(); waiter(&b);"),
+        (
+            "",
+            "start_something(&b); INIT start_something(); waiter(&b);",
+        ),
         // Indirect calls, `#include`, and non-inert macros.
-        (
-            "void (*table)(struct box *);\n",
-            "table(&b); waiter(&b);",
-        ),
-        (
-            "void (*cb)(void);\n",
-            "e.data = &b; cb(); waiter(&b);",
-        ),
-        (
-            "void (*cb)(void);\n",
-            "e.data = &b; (*cb)(); waiter(&b);",
-        ),
+        ("void (*table)(struct box *);\n", "table(&b); waiter(&b);"),
+        ("void (*cb)(void);\n", "e.data = &b; cb(); waiter(&b);"),
+        ("void (*cb)(void);\n", "e.data = &b; (*cb)(); waiter(&b);"),
         ("", "\n#include \"kill.inc\"\nwaiter(&b);"),
         (
             "#define KILL_B pthread_cond_destroy(&b.cond)\n",
@@ -619,10 +619,7 @@ fn a_use_after_an_unseen_destroy_is_refused() {
     // Use in a function whose callers are not all read (external non-root or
     // address-taken) on a parameter or global condvar is refused.
     let public_wait = "void public_waiter(struct box *b) { waiter(b); }\n";
-    assert_eq!(
-        sites(&census(public_wait, ""), "wait", "waiter"),
-        [REFUSED]
-    );
+    assert_eq!(sites(&census(public_wait, ""), "wait", "waiter"), [REFUSED]);
     let public_global = "static struct box g = { .cond = PTHREAD_COND_INITIALIZER };\n\
                          void public_global_wait(void) {\n\
                              pthread_mutex_lock(&g.mutex);\n\
@@ -674,7 +671,10 @@ fn a_use_after_an_unseen_destroy_is_refused() {
             "",
             "struct box *p = malloc(sizeof(struct box)); free(p); waiter(&b);",
         ),
-        ("", "e.data = &b; void *buf = malloc(16); free(buf); waiter(&b);"),
+        (
+            "",
+            "e.data = &b; void *buf = malloc(16); free(buf); waiter(&b);",
+        ),
         ("", "e.data = &b; waiter(&b);"),
         ("", "start_something(&b); INIT waiter(&b);"),
         (HELPERS, "start_something(&b); make(&b); waiter(&b);"),
