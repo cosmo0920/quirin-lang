@@ -15762,8 +15762,15 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      anonymous member, C11 6.7.2.1p13, also answers to `F`), the base reads
      as `struct TAG *` for that member only (`PartialRecords`,
      `top_level_pointer_members`; read once per function from the unit's
-     tokens, only for aliases rule 61's table refused). A keyword-spelled base
-     of such a struct is not read (CG10-W44-NESTED-RECORD-KEYWORD-BASE).
+     tokens, only for aliases rule 61's table refused). Card
+     **CG10-W44-NESTED-RECORD-KEYWORD-BASE** shares the same
+     `unique_struct_body` + `top_level_pointer_members` reading for a
+     keyword-spelled `struct TAG *` base whose body the shared record reader
+     did not read completely (`AliasBases::keyword_pointer_member`,
+     `admits_keyword_partial`), at admitting positions only (never under hook
+     H-U's uncast lowering, and never overriding a completely read struct;
+     unknown, incomplete, duplicate, union and custody-bearing bases keep
+     their refusal).
      (3) **Position.** The
      table is given only where the position admits a read (`Borrowed` or a data
      tail; rule 12k's reading, which reads every actual as a `Borrowed` one,

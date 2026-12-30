@@ -90,6 +90,41 @@ pub(crate) const fn admits(facts: AliasBaseFacts) -> bool {
         && facts.pointer_member
 }
 
+/// Card **CG10-W44-NESTED-RECORD-KEYWORD-BASE**: the facts that decide whether
+/// rule W44's `B->F` arm reads a top-level pointer member through a
+/// keyword-spelled `struct TAG *` base whose body the shared record reader did
+/// not read completely (e.g., due to a nested member definition), sharing rule
+/// 61a (2)'s [`unique_struct_body`] and [`top_level_pointer_members`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct KeywordPartialFacts {
+    /// The shared declaration reader typed `B` as
+    /// `DeclaredType::RecordPointer(TAG)`.
+    pub(crate) shared_record_pointer: bool,
+    /// The shared record reader did not read `struct TAG`'s body completely
+    /// (`!model.record_definition_is_complete(tag)`), so completely-read
+    /// structs keep W44's shared `pointer_member` as their sole authority.
+    pub(crate) shared_body_incomplete: bool,
+    /// The unit holds exactly one `struct TAG { … }` definition and no
+    /// `union TAG { … }` definition ([`unique_struct_body`]).
+    pub(crate) unique_struct_definition: bool,
+    /// `F` is a top-level `T * F ;` or `struct T * F ;` member whose name the
+    /// body spells exactly once ([`top_level_pointer_members`]).
+    pub(crate) top_level_pointer_member: bool,
+    /// The call position admits a read (`Borrowed` or variadic `Tail`), and
+    /// the statement is not being lowered uncast by hook H-U.
+    pub(crate) position_admits: bool,
+}
+
+/// The keyword-base partial-record decision: admitted only when every fact
+/// holds.
+pub(crate) const fn admits_keyword_partial(facts: KeywordPartialFacts) -> bool {
+    facts.shared_record_pointer
+        && facts.shared_body_incomplete
+        && facts.unique_struct_definition
+        && facts.top_level_pointer_member
+        && facts.position_admits
+}
+
 /// The bases of one function rule 61a reads, each mapped to the struct tag its
 /// alias names. Empty for a function whose declarations the shared reader did
 /// not read.
@@ -101,6 +136,12 @@ pub(crate) struct AliasBases {
     /// base absent here has a completely read struct, whose members the
     /// shared reader decides.
     partial: BTreeMap<String, BTreeSet<String>>,
+    /// Card **CG10-W44-NESTED-RECORD-KEYWORD-BASE**: for a struct tag
+    /// referenced by a keyword-spelled `struct TAG *` base in this function
+    /// whose body the shared record reader did not read completely, the tag's
+    /// top-level pointer members read by [`top_level_pointer_members`] over
+    /// [`unique_struct_body`].
+    keyword_partial: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl AliasBases {
@@ -108,6 +149,7 @@ impl AliasBases {
     pub(crate) const EMPTY: Self = Self {
         tags: BTreeMap::new(),
         partial: BTreeMap::new(),
+        keyword_partial: BTreeMap::new(),
     };
 
     /// Read the alias-spelled bases of one function: `parameters` is the token
@@ -209,7 +251,25 @@ impl AliasBases {
                 }
             }
         }
-        Self { tags, partial }
+        // Card CG10-W44-NESTED-RECORD-KEYWORD-BASE: keyword-spelled
+        // `struct TAG *` bases whose struct body the shared record reader did
+        // not read completely (e.g., due to a nested member definition),
+        // sharing rule 61a (2)'s `unique_struct_body` and
+        // `top_level_pointer_members`.
+        let mut keyword_partial = BTreeMap::new();
+        for (_name, tag) in types.record_pointer_names() {
+            if model.record_definition_is_complete(tag) || keyword_partial.contains_key(tag) {
+                continue;
+            }
+            if let Some(record_body) = unique_struct_body(unit, tag) {
+                keyword_partial.insert(tag.to_owned(), top_level_pointer_members(record_body));
+            }
+        }
+        Self {
+            tags,
+            partial,
+            keyword_partial,
+        }
     }
 
     /// The struct tag `base` reads as for a `base->field` pointer read, when
@@ -227,6 +287,30 @@ impl AliasBases {
             None => pointer_member(tag, field),
         };
         member.then_some(tag.as_str())
+    }
+
+    /// Card **CG10-W44-NESTED-RECORD-KEYWORD-BASE**: whether `field` is a
+    /// top-level pointer member of `tag` for a keyword-spelled `struct TAG *`
+    /// base whose body the shared record reader did not read completely.
+    ///
+    /// Always `false` for [`Self::EMPTY`] (a non-admitting position or hook
+    /// H-U's uncast lowering) and for any `tag` the shared record reader read
+    /// completely.
+    pub(crate) fn keyword_pointer_member(
+        &self,
+        model: &TypedAccessModel,
+        tag: &str,
+        field: &str,
+    ) -> bool {
+        let partial = self.keyword_partial.get(tag);
+        let facts = KeywordPartialFacts {
+            shared_record_pointer: true,
+            shared_body_incomplete: !model.record_definition_is_complete(tag),
+            unique_struct_definition: partial.is_some(),
+            top_level_pointer_member: partial.is_some_and(|members| members.contains(field)),
+            position_admits: true,
+        };
+        admits_keyword_partial(facts)
     }
 }
 
@@ -622,6 +706,67 @@ mod tests {
         assert!(bases.tags.is_empty(), "{:?}", bases.tags);
     }
 
+    #[test]
+    fn a_keyword_base_of_a_nested_struct_reads_top_level_pointer_members_only() {
+        let unit_texts: Vec<&str> = NESTED.split_ascii_whitespace().collect();
+        let model = TypedAccessModel::read(&unit_texts);
+        assert!(!model.record_definition_is_complete("w_s"));
+        let bases = nested_bases(NESTED, &["struct", "w_s", "*", "w"]);
+        assert!(bases.keyword_pointer_member(&model, "w_s", "w_rkb"));
+        // Non-pointer, nested, anonymous, duplicate-name, qualified, and
+        // multi-star members stay refused.
+        for field in [
+            "w_level",
+            "inner",
+            "hidden",
+            "twice",
+            "qualified",
+            "deep",
+            "w_first",
+            "missing",
+        ] {
+            assert!(
+                !bases.keyword_pointer_member(&model, "w_s", field),
+                "{field}"
+            );
+        }
+        // EMPTY (non-admitting position or hook H-U uncast lowering) refuses.
+        assert!(!AliasBases::EMPTY.keyword_pointer_member(&model, "w_s", "w_rkb"));
+    }
+
+    #[test]
+    fn a_keyword_base_refuses_complete_incomplete_duplicate_and_union_structs() {
+        // Completely read struct: shared reader is sole authority; keyword_partial
+        // never populates or overrides it.
+        let writer_texts: Vec<&str> = WRITER.split_ascii_whitespace().collect();
+        let writer_model = TypedAccessModel::read(&writer_texts);
+        assert!(writer_model.record_definition_is_complete("w_s"));
+        let writer_bases = nested_bases(WRITER, &["struct", "w_s", "*", "w"]);
+        assert!(!writer_bases.keyword_pointer_member(&writer_model, "w_s", "w_rkb"));
+
+        // Incomplete (forward-declared only) struct.
+        let incomplete = "struct inc_s ;";
+        let inc_texts: Vec<&str> = incomplete.split_ascii_whitespace().collect();
+        let inc_model = TypedAccessModel::read(&inc_texts);
+        let inc_bases = nested_bases(incomplete, &["struct", "inc_s", "*", "w"]);
+        assert!(!inc_bases.keyword_pointer_member(&inc_model, "inc_s", "p"));
+
+        // Duplicate struct definition.
+        let dup = "struct w_s { char * p ; struct { int a ; } n ; } ; \
+            struct w_s { char * p ; } ;";
+        let dup_texts: Vec<&str> = dup.split_ascii_whitespace().collect();
+        let dup_model = TypedAccessModel::read(&dup_texts);
+        let dup_bases = nested_bases(dup, &["struct", "w_s", "*", "w"]);
+        assert!(!dup_bases.keyword_pointer_member(&dup_model, "w_s", "p"));
+
+        // Union of the same tag.
+        let union = "union w_s { char * p ; struct { int a ; } n ; } ;";
+        let union_texts: Vec<&str> = union.split_ascii_whitespace().collect();
+        let union_model = TypedAccessModel::read(&union_texts);
+        let union_bases = nested_bases(union, &["struct", "w_s", "*", "w"]);
+        assert!(!union_bases.keyword_pointer_member(&union_model, "w_s", "p"));
+    }
+
     fn parse(row: &crate::decision_vectors::VectorRow) -> AliasBaseFacts {
         AliasBaseFacts {
             alias_agrees: row.bool("alias_agrees"),
@@ -630,6 +775,16 @@ mod tests {
             unique: row.bool("unique"),
             shared_opaque: row.bool("shared_opaque"),
             pointer_member: row.bool("pointer_member"),
+        }
+    }
+
+    fn parse_keyword_partial(row: &crate::decision_vectors::VectorRow) -> KeywordPartialFacts {
+        KeywordPartialFacts {
+            shared_record_pointer: row.bool("shared_record_pointer"),
+            shared_body_incomplete: row.bool("shared_body_incomplete"),
+            unique_struct_definition: row.bool("unique_struct_definition"),
+            top_level_pointer_member: row.bool("top_level_pointer_member"),
+            position_admits: row.bool("position_admits"),
         }
     }
 
@@ -646,6 +801,12 @@ mod tests {
             crate::decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(rows.len(), 64);
+        let kw_rows = harness.assert_table(
+            "admits_keyword_partial",
+            |row| admits_keyword_partial(parse_keyword_partial(row)),
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(kw_rows.len(), 32);
         harness.finish();
     }
 }

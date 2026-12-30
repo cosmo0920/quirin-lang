@@ -233,4 +233,112 @@ theorem a_nested_member_is_never_read (body : List Member) (f : String)
     rw [this] at hwp
     exact absurd hwp.1.2 (by simp)
 
+/-! ## Keyword-spelled base of a partly read struct (CG10-W44-NESTED-RECORD-KEYWORD-BASE) -/
+
+/-- The facts deciding whether rule W44's `B->F` arm reads a top-level pointer
+    member through a keyword-spelled `struct TAG *` base whose body the shared
+    record reader did not read completely (`KeywordPartialFacts`). -/
+structure KeywordPartialFacts where
+  sharedRecordPointer : Bool
+  sharedBodyIncomplete : Bool
+  uniqueStructDefinition : Bool
+  topLevelPointerMember : Bool
+  positionAdmits : Bool
+  deriving DecidableEq, Repr
+
+/-- `typedef_alias_actual::admits_keyword_partial`. -/
+def admitsKeywordPartial (f : KeywordPartialFacts) : Bool :=
+  f.sharedRecordPointer && f.sharedBodyIncomplete && f.uniqueStructDefinition
+    && f.topLevelPointerMember && f.positionAdmits
+
+/-- Every keyword-partial fact refuses on its own. -/
+theorem a_missing_keyword_partial_fact_never_admits (f : KeywordPartialFacts)
+    (h : f.sharedRecordPointer = false ∨ f.sharedBodyIncomplete = false ∨
+      f.uniqueStructDefinition = false ∨ f.topLevelPointerMember = false ∨
+      f.positionAdmits = false) :
+    admitsKeywordPartial f = false := by
+  rcases h with h | h | h | h | h <;> simp [admitsKeywordPartial, h]
+
+/-- An admitted keyword-partial read has every fact. -/
+theorem every_keyword_partial_fact_holds_when_admitted (f : KeywordPartialFacts)
+    (h : admitsKeywordPartial f = true) :
+    f.sharedRecordPointer = true ∧ f.sharedBodyIncomplete = true ∧
+      f.uniqueStructDefinition = true ∧ f.topLevelPointerMember = true ∧
+      f.positionAdmits = true := by
+  simp [admitsKeywordPartial] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+
+/-- The partial-record body available to a keyword-spelled base at position `p`
+    in a statement (`uncast = true` for hook H-U's uncast lowering). -/
+def keywordPartialIn (uncast : Bool) (p : Position) (body : Option (List Member)) :
+    Option (List Member) :=
+  if uncast || !p.admits then none else body
+
+/-- Combined pointer-member predicate for a keyword-spelled `struct TAG *` base:
+    when the shared record reader read `TAG`'s body completely
+    (`sharedComplete = true`), its answer is sole authority and `partial` is
+    never consulted; otherwise `partial` supplies rule 61a (2)'s `readsPointer`. -/
+def keywordPointerMember (sharedComplete sharedPointerMember : Bool)
+    (partialBody : Option (List Member)) (f : String) : Bool :=
+  if sharedComplete then sharedPointerMember
+  else sharedPointerMember || match partialBody with
+    | some body => readsPointer body f
+    | none => false
+
+/-- A completely read struct keeps the shared reader's answer verbatim. -/
+theorem a_complete_struct_keeps_the_shared_pointer_member_answer
+    (sharedPM : Bool) (partialBody : Option (List Member)) (f : String) :
+    keywordPointerMember true sharedPM partialBody f = sharedPM := by
+  simp [keywordPointerMember]
+
+/-- When a keyword-spelled base of an incompletely read struct is admitted via
+    rule 61a (2)'s partial body, every member answering to `f` is that
+    top-level pointer member. -/
+theorem a_keyword_partial_read_is_the_designated_pointer
+    (body : List Member) (f : String)
+    (h : keywordPointerMember false false (some body) f = true) :
+    ∀ m ∈ body, m.name = f → m.topLevel = true ∧ m.exactPointer = true := by
+  simp [keywordPointerMember] at h
+  exact a_read_member_is_the_designated_pointer body f h
+
+/-- A non-admitting position (custody, release, beyond, uncontracted) reads no
+    partial record for a keyword-spelled base, keeping the refusal. -/
+theorem a_keyword_partial_read_at_non_admitting_position_is_refused
+    (uncast : Bool) (p : Position) (hp : p.admits = false)
+    (body : Option (List Member)) (f : String) (t : String) (base place : Nat) :
+    shapeOf (fun _ => keywordPointerMember false false (keywordPartialIn uncast p body) f)
+      (some (CTy.ptr (CTy.structT t))) base place = .refused := by
+  simp [shapeOf, recognises, keywordPointerMember, keywordPartialIn, hp]
+
+/-- Hook H-U's uncast lowering reads no partial record for a keyword-spelled
+    base, preserving the FL-05 cast boundary. -/
+theorem a_keyword_partial_read_in_uncast_statement_is_refused
+    (p : Position) (body : Option (List Member)) (f : String) (t : String) (base place : Nat) :
+    shapeOf (fun _ => keywordPointerMember false false (keywordPartialIn true p body) f)
+      (some (CTy.ptr (CTy.structT t))) base place = .refused := by
+  simp [shapeOf, recognises, keywordPointerMember, keywordPartialIn]
+
+/-- An incomplete, duplicate, or union struct (`partialBody = none`) keeps the
+    refusal and is never a W44 candidate. -/
+theorem an_incomplete_or_union_keyword_base_keeps_the_refusal
+    (p : Position) (access : Bool) (names : List Nat)
+    (f t : String) (base place : Nat) :
+    Actual.candidate ⟨p, access,
+      shapeOf (fun _ => keywordPointerMember false false none f)
+        (some (CTy.ptr (CTy.structT t))) base place,
+      names⟩ = false := by
+  simp [shapeOf, recognises, keywordPointerMember, Actual.candidate, Shape.recognised]
+
+/-- An admitted keyword-partial read carries the same W44 base obligations
+    (`Shape.bases` for W43's typed read, `Shape.pointerBases` for W44's
+    `ArgumentReads` sub-custody check) as any `struct TAG *` pointer read. -/
+theorem a_keyword_partial_read_carries_w44_base_obligations
+    (body : List Member) (f t : String) (base place : Nat)
+    (h : keywordPointerMember false false (some body) f = true) :
+    (shapeOf (fun _ => keywordPointerMember false false (some body) f)
+      (some (CTy.ptr (CTy.structT t))) base place).bases = [base] ∧
+    (shapeOf (fun _ => keywordPointerMember false false (some body) f)
+      (some (CTy.ptr (CTy.structT t))) base place).pointerBases = [base] := by
+  simp [shapeOf, recognises, h, Shape.bases, Shape.pointerBases]
+
 end QCore.TypedefAliasActual

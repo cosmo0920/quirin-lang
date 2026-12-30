@@ -303,13 +303,50 @@ fn the_base_keeps_its_typed_read_obligation() {
 /// keyword spelling, and a base this body released.
 const CONTROLS: &[(&str, &str)] = &[
     (
-        // The keyword spelling of the measured writer: the shared reader
-        // refuses its body (the nested member) and rule 61a does not read a
-        // keyword spelling (CG10-W44-NESTED-RECORD-KEYWORD-BASE).
+        // Card CG10-W44-NESTED-RECORD-KEYWORD-BASE: the keyword spelling of the
+        // measured writer now shares rule 61a (2)'s partial-record reading for
+        // top-level pointer members and is `Safe`.
         "keyword_spelling_gzip",
         "int subject(struct rd_kafka_msgset_writer_s *msetw, rd_slice_t *slice, struct iovec *ciov) { \
            rd_kafka_resp_err_t err; \
            err = rd_kafka_gzip_compress(msetw->msetw_rkb, 1, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "keyword_spelling_snappy",
+        "int subject(struct rd_kafka_msgset_writer_s *msetw, rd_slice_t *slice, struct iovec *ciov) { \
+           rd_kafka_resp_err_t err; \
+           err = rd_kafka_snappy_compress_slice(msetw->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "keyword_spelling_local",
+        "int subject(void *opaque, rd_slice_t *slice, struct iovec *ciov) { \
+           struct rd_kafka_msgset_writer_s *w = opaque; rd_kafka_resp_err_t err; \
+           err = rd_kafka_snappy_compress_slice(w->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "keyword_spelling_union_refused",
+        "int subject(union uw_u *msetw, rd_slice_t *slice, struct iovec *ciov) { \
+           rd_kafka_resp_err_t err; \
+           err = rd_kafka_snappy_compress_slice(msetw->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "keyword_spelling_released_base_refused",
+        "int subject(rd_slice_t *slice, struct iovec *ciov) { \
+           struct rd_kafka_msgset_writer_s *w = malloc(sizeof *w); rd_kafka_resp_err_t err; \
+           if (w == 0) return -1; \
+           w->msetw_rkb = 0; free(w); \
+           err = rd_kafka_snappy_compress_slice(w->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
+           return (err ? -1 : 0); }",
+    ),
+    (
+        "keyword_spelling_uncontracted_callee_refused",
+        "int subject(struct rd_kafka_msgset_writer_s *msetw, rd_slice_t *slice, struct iovec *ciov) { \
+           rd_kafka_resp_err_t err; \
+           err = uncontracted_compress(msetw->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
            return (err ? -1 : 0); }",
     ),
     (
@@ -330,6 +367,49 @@ const CONTROLS: &[(&str, &str)] = &[
            return (err ? -1 : 0); }",
     ),
 ];
+
+#[test]
+fn keyword_spelling_nested_record_positive_and_negative_controls() {
+    if !clang_available() {
+        return;
+    }
+    // Positive: keyword-spelled `struct TAG *` base whose body has a nested
+    // struct definition reads its top-level pointer member.
+    for id in [
+        "keyword_spelling_gzip",
+        "keyword_spelling_snappy",
+        "keyword_spelling_local",
+    ] {
+        let (_, source) = CONTROLS.iter().find(|(k, _)| *k == id).unwrap();
+        let res = run(source);
+        assert_eq!(res.status, AnalysisStatus::Safe, "{id}: {res:?}");
+    }
+    // Negative: union base, released (custody-bearing) base, and uncontracted
+    // callee all stay non-Safe fail-closed.
+    for id in [
+        "keyword_spelling_union_refused",
+        "keyword_spelling_released_base_refused",
+        "keyword_spelling_uncontracted_callee_refused",
+    ] {
+        let (_, source) = CONTROLS.iter().find(|(k, _)| *k == id).unwrap();
+        let res = run(source);
+        assert_ne!(res.status, AnalysisStatus::Safe, "{id}: {res:?}");
+    }
+    // Negative: custody-bearing base whose member was released before the call.
+    let released_member = run("int subject(rd_slice_t *slice, struct iovec *ciov) { \
+           struct rd_kafka_msgset_writer_s *w = malloc(sizeof *w); rd_kafka_resp_err_t err; \
+           if (w == 0) return -1; \
+           w->msetw_rkb = malloc(8); \
+           free(w->msetw_rkb); \
+           err = rd_kafka_snappy_compress_slice(w->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
+           free(w); \
+           return (err ? -1 : 0); }");
+    assert_ne!(
+        released_member.status,
+        AnalysisStatus::Safe,
+        "{released_member:?}"
+    );
+}
 
 /// Integration fix (FL-05 cast boundary): the fixture of FL-05's cast
 /// controls (`fl_05_typed_actual_cast_sizeof.rs`), whose base is a defining
@@ -470,6 +550,6 @@ fn verdict_lock_matches() {
             measured.descriptions,
         );
     }
-    assert_eq!(session.len(), 18);
+    assert_eq!(session.len(), 23);
     session.verify_or_emit(include_str!("locks/typedef_alias_actual.verdicts.lock"));
 }

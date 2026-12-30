@@ -92,4 +92,43 @@ theorem admits_vectors_hold :
     admitsVectors.all (fun (i, expected) => admits i == expected) = true := by
   decide
 
+def admitsKeywordPartialVectors : List (KeywordPartialFacts × Bool) :=
+  [ (⟨false, false, false, false, false⟩, false)
+  , (⟨false, false, false, false, true⟩, false)
+  , (⟨false, false, false, true, false⟩, false)
+  , (⟨false, false, false, true, true⟩, false)
+  , (⟨false, false, true, false, false⟩, false)
+  , (⟨false, false, true, false, true⟩, false)
+  , (⟨false, false, true, true, false⟩, false)
+  , (⟨false, false, true, true, true⟩, false)
+  , (⟨false, true, false, false, false⟩, false)
+  , (⟨false, true, false, false, true⟩, false)
+  , (⟨false, true, false, true, false⟩, false)
+  , (⟨false, true, false, true, true⟩, false)
+  , (⟨false, true, true, false, false⟩, false)
+  , (⟨false, true, true, false, true⟩, false)
+  , (⟨false, true, true, true, false⟩, false)
+  , (⟨false, true, true, true, true⟩, false)
+  , (⟨true, false, false, false, false⟩, false)
+  , (⟨true, false, false, false, true⟩, false)
+  , (⟨true, false, false, true, false⟩, false)
+  , (⟨true, false, false, true, true⟩, false)
+  , (⟨true, false, true, false, false⟩, false)
+  , (⟨true, false, true, false, true⟩, false)
+  , (⟨true, false, true, true, false⟩, false)
+  , (⟨true, false, true, true, true⟩, false)
+  , (⟨true, true, false, false, false⟩, false)
+  , (⟨true, true, false, false, true⟩, false)
+  , (⟨true, true, false, true, false⟩, false)
+  , (⟨true, true, false, true, true⟩, false)
+  , (⟨true, true, true, false, false⟩, false)
+  , (⟨true, true, true, false, true⟩, false)
+  , (⟨true, true, true, true, false⟩, false)
+  , (⟨true, true, true, true, true⟩, true)
+  ]
+
+theorem admits_keyword_partial_vectors_hold :
+    admitsKeywordPartialVectors.all (fun (i, expected) => admitsKeywordPartial i == expected) = true := by
+  decide
+
 end QCore.Vectors.TypedefAliasActualVectors

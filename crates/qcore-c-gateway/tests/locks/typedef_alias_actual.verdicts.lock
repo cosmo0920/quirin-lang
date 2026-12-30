@@ -90,12 +90,61 @@
     "keyword_spelling_gzip": {
       "contracts": "libc_memory+librdkafka_compress_out",
       "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": "docs/agents/rules/61a.md",
+      "source_sha256": "a83472483f77151eea6c479df9a67a40d05c202e3d241d645b7ba14dc74b6da2",
+      "verdict": "Safe"
+    },
+    "keyword_spelling_local": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a415d8f46395504ead413ca40906e797d4c77c0d6662b655c16bb1140b64499",
+      "verdict": "Safe"
+    },
+    "keyword_spelling_released_base_refused": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "UnknownAlias { variable: \"w\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b59e724b46a57b6eb994bc275bcd572f2593e17fd29acfdb7018d5f37404fa7e",
+      "verdict": "Unknown"
+    },
+    "keyword_spelling_snappy": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b5f83fa606f605e71af9cbdc95b2917d3b66d4a0326188ce9cdb998c1f4d8ce",
+      "verdict": "Safe"
+    },
+    "keyword_spelling_uncontracted_callee_refused": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
       "diagnostics": [
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "a83472483f77151eea6c479df9a67a40d05c202e3d241d645b7ba14dc74b6da2",
+      "source_sha256": "493e35a160744af2f8662f2dd109b93affb89b84e5f853483d2e82f4bbb7ed13",
+      "verdict": "Unknown"
+    },
+    "keyword_spelling_union_refused": {
+      "contracts": "libc_memory+librdkafka_compress_out",
+      "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c14d8ac28676252c3a49c419f91c1d0ddaef823926de3e3851b45abc8a54d03e",
       "verdict": "Unknown"
     },
     "refused_a_base_redeclared_in_an_inner_scope": {
@@ -182,10 +231,7 @@
       "contracts": "libc_memory+librdkafka_compress_out",
       "contracts_sha256": "eede86eae21f6714ded9b358bec4ba6d07875d135d227ff8a925d65d566c6336",
       "diagnostics": [
-        "UnknownAlias { variable: \"slice/w\" }",
-        "UnknownAlias { variable: \"w\" }",
-        "UnknownAlias { variable: \"w->msetw_rkb/w\" }",
-        "indirect memory access is outside the resource projection"
+        "UnknownAlias { variable: \"w\" }"
       ],
       "entry": "subject",
       "input_rewritten_under": "61a",

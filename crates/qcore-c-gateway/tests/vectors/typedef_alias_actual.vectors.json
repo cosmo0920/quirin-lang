@@ -813,6 +813,395 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "shared_record_pointer"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "shared_body_incomplete"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unique_struct_definition"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "top_level_pointer_member"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "position_admits"
+        }
+      ],
+      "lean_fn": "admitsKeywordPartial",
+      "lean_input_type": "KeywordPartialFacts",
+      "lean_output_type": "Bool",
+      "name": "admits_keyword_partial",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "kw_facts_00",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_01",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_02",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_03",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_04",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_05",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_06",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_07",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_08",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_09",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_10",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_11",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_12",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_13",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_14",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_15",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": false,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_16",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_17",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_18",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_19",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_20",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_21",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_22",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_23",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": false,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_24",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_25",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_26",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_27",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_28",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_29",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": false,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "kw_facts_30",
+          "input": {
+            "position_admits": false,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "kw_facts_31",
+          "input": {
+            "position_admits": true,
+            "shared_body_incomplete": true,
+            "shared_record_pointer": true,
+            "top_level_pointer_member": true,
+            "unique_struct_definition": true
+          }
+        }
+      ]
     }
   ]
 }

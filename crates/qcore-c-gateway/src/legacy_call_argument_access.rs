@@ -369,7 +369,9 @@ fn pointer_read(
                 }
                 return Err(Refusal::UntypedBase);
             };
-            if !pointer_member(model, tag, field) {
+            if !pointer_member(model, tag, field)
+                && !aliases.keyword_pointer_member(model, tag, field)
+            {
                 return Err(Refusal::UntypedMember);
             }
             read.add_base(base, true);
@@ -2171,6 +2173,88 @@ mod tests {
                 .expect("object member")
                 .bases
                 .is_empty()
+        );
+    }
+
+    /// Card CG10-W44-NESTED-RECORD-KEYWORD-BASE: `B->F` through a
+    /// keyword-spelled `struct TAG *` base whose body the shared record reader
+    /// refused (e.g. a nested struct definition) reads top-level pointer
+    /// members via rule 61a (2)'s `top_level_pointer_members`, while keeping
+    /// incomplete, duplicate, union, non-pointer, nested, and non-admitting
+    /// (`AliasBases::EMPTY`) shapes refused.
+    #[test]
+    fn a_pointer_read_through_a_nested_record_keyword_base_is_recognised() {
+        let unit = "typedef struct b_s b_t ; \
+                    struct w_s { b_t * w_rkb ; int w_level ; \
+                      struct { int of ; b_t * inner ; } w_first ; \
+                      struct { b_t * hidden ; } ; \
+                      b_t * twice ; struct { b_t * twice ; } w_other ; \
+                      const b_t * qualified ; b_t * * deep ; } ; \
+                    struct fwd_only_s ; \
+                    struct dup_s { b_t * p ; struct { int a ; } n ; } ; \
+                    struct dup_s { b_t * p ; } ; \
+                    union u_s { b_t * p ; struct { int a ; } n ; } ;";
+        let unit_texts = texts(unit);
+        let model = TypedAccessModel::read(&unit_texts);
+        assert!(!model.record_definition_is_complete("w_s"));
+        let recognised = |parameters: &'static str, body: &'static str, argument: &'static str| {
+            let parameters = texts(parameters);
+            let body = texts(body);
+            let types = FunctionTypes::read(&model, &parameters, &body, &BTreeSet::new());
+            let collections = CollectionTypes::read(&model, &parameters, &body);
+            let aliases = AliasBases::read(&model, &types, &unit_texts, &parameters, &body);
+            recognise(&texts(argument), &model, &types, &collections, &aliases)
+        };
+        let read = recognised("struct w_s * w , int n", "", "w -> w_rkb").expect("keyword base");
+        assert_eq!(read.bases, vec!["w"]);
+        assert_eq!(read.record_bases, vec!["w"]);
+        assert!(read.pointer_valued);
+        let read =
+            recognised("int n", "struct w_s * w = 0 ;", "( w -> w_rkb )").expect("keyword local");
+        assert_eq!(read.record_bases, vec!["w"]);
+        // Non-pointer, nested, anonymous, duplicate-name, qualified, and
+        // multi-star members stay refused.
+        for argument in [
+            "w -> w_level",
+            "w -> inner",
+            "w -> hidden",
+            "w -> twice",
+            "w -> qualified",
+            "w -> deep",
+            "w -> missing",
+        ] {
+            assert_eq!(
+                recognised("struct w_s * w", "", argument),
+                Err(Refusal::UntypedMember),
+                "{argument}"
+            );
+        }
+        // Incomplete, duplicate, and union bases stay refused.
+        assert_eq!(
+            recognised("struct fwd_only_s * f", "", "f -> p"),
+            Err(Refusal::UntypedMember)
+        );
+        assert_eq!(
+            recognised("struct dup_s * d", "", "d -> p"),
+            Err(Refusal::UntypedMember)
+        );
+        assert_eq!(
+            recognised("union u_s * u", "", "u -> p"),
+            Err(Refusal::UntypedBase)
+        );
+        // Non-admitting positions and hook H-U pass `AliasBases::EMPTY`: refused.
+        let parameters = texts("struct w_s * w");
+        let types = FunctionTypes::read(&model, &parameters, &[], &BTreeSet::new());
+        let collections = CollectionTypes::read(&model, &parameters, &[]);
+        assert_eq!(
+            recognise(
+                &texts("w -> w_rkb"),
+                &model,
+                &types,
+                &collections,
+                &AliasBases::EMPTY
+            ),
+            Err(Refusal::UntypedMember)
         );
     }
 
