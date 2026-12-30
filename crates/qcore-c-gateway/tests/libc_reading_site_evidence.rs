@@ -375,3 +375,158 @@ fn detached_effective_environment_missing_changed_noncanonical_or_foreign_contra
         ResourceFunctionContract::new([ResourceParameterMode::Borrowed], ResourceReturnMode::None);
     assert!(validate_observation_environment(&foreign, &recorded.reading_environments).is_err());
 }
+
+const SCALAR_RETURN: &str =
+    "int *__errno_location(void);\nint read_errno_ret(void) { return (*__errno_location ()); }\n";
+
+#[test]
+fn scalar_return_site_publishes_binds_and_replays_with_manifest_predicates() {
+    let c = contracts();
+    let recording = Recording::start();
+    let _ = analyze_legacy_c_translation_unit(SCALAR_RETURN, "read_errno_ret", &c);
+    let recorded = recording.finish();
+    assert!(
+        !recorded.reading_sites.is_empty(),
+        "bound scalar-return route must publish its observation"
+    );
+    assert!(
+        !recorded
+            .reading_site_omissions
+            .contains_key("route-unbound-in-binding-manifest"),
+        "{:?}",
+        recorded.reading_site_omissions
+    );
+    let manifest: serde_json::Value = serde_json::from_str(BINDINGS).unwrap();
+    let formal_leaves: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../docs/reports/libc-reading-site-evidence/formal-leaves.json"
+    ))
+    .unwrap();
+    let manifest_sha = qcore_schemas::sha256_hex(BINDINGS.as_bytes());
+    assert_eq!(
+        formal_leaves["parent_binding_manifest_sha256"].as_str(),
+        Some(manifest_sha.as_str()),
+        "formal-leaves.json must pin the current binding manifest digest"
+    );
+    let graph = hypothesis::replay(c.source_assumptions()).unwrap();
+    let ctx = context(SCALAR_RETURN, "read_errno_ret");
+    let receipts = recorded
+        .reading_sites
+        .iter()
+        .map(|observation| {
+            assert_eq!(observation.route, Route::ScalarReturn);
+            assert_eq!(observation.declaration, "__errno_location");
+            assert!(
+                observation
+                    .model_ids
+                    .contains(&"QCore.ScalarAccessorReturn.admission_needs_every_fact".to_owned(),)
+            );
+            for id in &observation.model_ids {
+                assert!(
+                    manifest["models"].get(id).is_some(),
+                    "unresolved model {id}"
+                );
+            }
+            for id in &observation.prerequisite_ids {
+                assert!(
+                    manifest["prerequisites"].get(id).is_some(),
+                    "unresolved prerequisite {id}"
+                );
+            }
+            validate_observation_environment(observation, &recorded.reading_environments).unwrap();
+            let receipt = bind(observation, &ctx, &graph[&observation.declaration]).unwrap();
+            assert_eq!(receipt.binding_manifest_sha256, manifest_sha);
+            assert_eq!(receipt.universal_disposition, "open");
+            assert_eq!(receipt.coverage, "selected-observations-only");
+            for id in receipt.proposition_ids.values() {
+                let predicates =
+                    manifest["propositions"][id]["local_predicate_ids"]["scalar-return"]
+                        .as_array()
+                        .expect("scalar-return local predicates bound in manifest");
+                assert!(!predicates.is_empty());
+                for predicate in predicates {
+                    assert_eq!(
+                        observation
+                            .checked_predicates
+                            .get(predicate.as_str().unwrap()),
+                        Some(&true),
+                        "missing checked predicate {predicate} for {id}"
+                    );
+                }
+            }
+            receipt
+        })
+        .collect::<Vec<_>>();
+    replay(
+        SCALAR_RETURN,
+        "read_errno_ret",
+        &c,
+        None,
+        CCompilerDialect::C11,
+        &graph,
+        &ctx,
+        &receipts,
+        BINDINGS.as_bytes(),
+        &artifacts(),
+    )
+    .unwrap();
+    let published = publication_environments(&receipts, &recorded.reading_environments).unwrap();
+    assert!(!published.is_empty());
+}
+
+#[test]
+fn scalar_return_negative_shapes_and_unbound_route_refuse_publication() {
+    let c = contracts();
+    for source in [
+        "int *__errno_location(void);\nint read_errno_ret(void) { return (*__errno_location ()) + 1; }\n",
+        "struct x *__errno_location(void);\nint read_errno_ret(void) { return (*__errno_location ()); }\n",
+        "int *__errno_location(int n);\nint read_errno_ret(void) { return (*__errno_location (1)); }\n",
+        "int *__errno_location(void);\nint *read_errno_ret(void) { return (*__errno_location ()); }\n",
+    ] {
+        assert!(observe(source, "read_errno_ret", &c).is_empty(), "{source}");
+    }
+    let observations = observe(SCALAR_RETURN, "read_errno_ret", &c);
+    assert!(!observations.is_empty());
+    let graph = hypothesis::replay(c.source_assumptions()).unwrap();
+    let ctx = context(SCALAR_RETURN, "read_errno_ret");
+    // Unbound `(Route::ScalarReturn, "strerror")` must fail closed in bind().
+    let mut unbound = observations[0].clone();
+    unbound.declaration = "strerror".into();
+    assert!(bind(&unbound, &ctx, &graph["strerror"]).is_err());
+    // Mutating the source or context must fail closed in replay().
+    let receipts = observations
+        .iter()
+        .map(|o| bind(o, &ctx, &graph[&o.declaration]).unwrap())
+        .collect::<Vec<_>>();
+    assert!(
+        replay(
+            &SCALAR_RETURN.replace("return (*__errno_location ());", "return 0;"),
+            "read_errno_ret",
+            &c,
+            None,
+            CCompilerDialect::C11,
+            &graph,
+            &ctx,
+            &receipts,
+            BINDINGS.as_bytes(),
+            &artifacts(),
+        )
+        .is_err()
+    );
+    let mut wrong_ctx = ctx.clone();
+    wrong_ctx.semantic_profile = "changed-profile".into();
+    assert!(
+        replay(
+            SCALAR_RETURN,
+            "read_errno_ret",
+            &c,
+            None,
+            CCompilerDialect::C11,
+            &graph,
+            &wrong_ctx,
+            &receipts,
+            BINDINGS.as_bytes(),
+            &artifacts(),
+        )
+        .is_err()
+    );
+}

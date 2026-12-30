@@ -13,8 +13,13 @@
     },
     "scalar-reader": {
       "path": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
-      "sha256": "6f730a74323de2215c74d22396cb2099d2b35d79e7bc301a0fdda5a250589b21",
+      "sha256": "ddc2105bb3ee27429e93b553efcee44e268ec1b027c7e32ed1040826f8cb7051",
       "symbol": "fn scalar_accessor_condition"
+    },
+    "scalar-return-reader": {
+      "path": "crates/qcore-c-gateway/src/legacy_scalar_accessor_return.rs",
+      "sha256": "362f75afd5fc45209c3e20dc24c23abe88b721ad5c2353c42862e8ca2d150b91",
+      "symbol": "fn scalar_accessor_return"
     },
     "nested-reader": {
       "path": "crates/qcore-c-gateway/src/variadic_nested.rs",
@@ -23,7 +28,7 @@
     },
     "declaration-reader": {
       "path": "crates/qcore-c-gateway/src/typed_field_access.rs",
-      "sha256": "3a2502b289bd30d58760c6432c9f8b14c4c83ac5246149607e657e45d2d11b4c",
+      "sha256": "e3385c7b1d259b3299ed5e567aed02536bbff36bfbb689c50ff71b627dce0c8d",
       "symbol": "fn scalar_pointer_result"
     },
     "receipt-model": {
@@ -39,6 +44,11 @@
     "scalar-model": {
       "path": "proof/QCore/ScalarAccessorCondition.lean",
       "sha256": "5ddd9c4103bc0b954dec09f36ef149b9f068fe7fd84d5ef4b6a3913326f41282",
+      "symbol": "theorem admission_needs_every_fact"
+    },
+    "scalar-return-model": {
+      "path": "proof/QCore/ScalarAccessorReturn.lean",
+      "sha256": "618db818132f99ae48432e890335e0d1ad9c9b7651c946571b5176724f64d83f",
       "symbol": "theorem admission_needs_every_fact"
     },
     "nested-local-model": {
@@ -57,12 +67,14 @@
       "formal_definition": "accessor-model",
       "reader_references": [
         "scalar-reader",
+        "scalar-return-reader",
         "nested-reader",
         "declaration-reader"
       ],
       "conditional_models": [
         "receipt-model",
-        "scalar-model"
+        "scalar-model",
+        "scalar-return-model"
       ],
       "inherited_prerequisites": [
         "boundary28.source-extraction",
@@ -76,6 +88,12 @@
       "local_predicate_ids": {
         "scalar-condition": [
           "exact-zero-argument-scalar-condition",
+          "ordinary-instantiation-succeeded",
+          "instantiated-identity-call"
+        ],
+        "scalar-return": [
+          "exact-zero-argument-scalar-return",
+          "scalar-result-function",
           "ordinary-instantiation-succeeded",
           "instantiated-identity-call"
         ],
@@ -97,12 +115,14 @@
       "formal_definition": "accessor-model",
       "reader_references": [
         "scalar-reader",
+        "scalar-return-reader",
         "nested-reader",
         "declaration-reader"
       ],
       "conditional_models": [
         "receipt-model",
-        "scalar-model"
+        "scalar-model",
+        "scalar-return-model"
       ],
       "inherited_prerequisites": [
         "boundary28.source-extraction",
@@ -115,6 +135,9 @@
       "dependency_rule": "existing declaration/summary consultation closure conservatively reaches every atom; this local observation adds no verdict dependency rule",
       "local_predicate_ids": {
         "scalar-condition": [
+          "single-level-scalar-pointer-declaration"
+        ],
+        "scalar-return": [
           "single-level-scalar-pointer-declaration"
         ],
         "nested-argument": [
@@ -132,12 +155,14 @@
       "formal_definition": "accessor-model",
       "reader_references": [
         "scalar-reader",
+        "scalar-return-reader",
         "nested-reader",
         "declaration-reader"
       ],
       "conditional_models": [
         "receipt-model",
-        "scalar-model"
+        "scalar-model",
+        "scalar-return-model"
       ],
       "inherited_prerequisites": [
         "boundary28.source-extraction",
@@ -150,6 +175,10 @@
       "dependency_rule": "existing declaration/summary consultation closure conservatively reaches every atom; this local observation adds no verdict dependency rule",
       "local_predicate_ids": {
         "scalar-condition": [
+          "instantiated-identity-call",
+          "declared-no-result-or-container-effect"
+        ],
+        "scalar-return": [
           "instantiated-identity-call",
           "declared-no-result-or-container-effect"
         ],
@@ -345,6 +374,7 @@
   "authority": "reference-integrity-only; all eight opaque atoms remain Open",
   "models": {
     "QCore.ScalarAccessorCondition.admission_needs_every_fact": "scalar-model",
+    "QCore.ScalarAccessorReturn.admission_needs_every_fact": "scalar-return-model",
     "QCore.VariadicNested.an_admitted_nested_slot_is_data": "nested-local-model",
     "QCore.LibcReadingPremises": "accessor-model/nested-model selected by declaration; module only, not automatic truth transport"
   }

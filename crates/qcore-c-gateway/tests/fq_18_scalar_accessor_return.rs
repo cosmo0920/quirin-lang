@@ -203,7 +203,9 @@ fn a_pointer_result_function_keeps_its_refusal() {
 }
 
 #[test]
-fn the_return_observation_is_omitted_until_its_route_is_bound() {
+fn the_return_observation_is_published_for_the_bound_route() {
+    use qcore_c_gateway::reading_site_evidence::Route;
+
     let c = contracts();
     let recording = Recording::start();
     let _ = analyze_legacy_c_translation_unit(
@@ -213,17 +215,38 @@ fn the_return_observation_is_omitted_until_its_route_is_bound() {
     );
     let record = recording.finish();
     assert!(
-        record.reading_sites.is_empty(),
+        !record.reading_sites.is_empty(),
+        "bound scalar-return route must publish its reading-site observation"
+    );
+    assert!(
+        record.reading_sites.iter().all(|o| {
+            o.route == Route::ScalarReturn
+                && o.declaration == "__errno_location"
+                && o.model_ids
+                    .contains(&"QCore.ScalarAccessorReturn.admission_needs_every_fact".to_owned())
+        }),
         "{:?}",
         record.reading_sites
     );
     assert!(
-        record
+        !record
             .reading_site_omissions
-            .get("route-unbound-in-binding-manifest")
-            .is_some_and(|n| *n > 0),
+            .contains_key("route-unbound-in-binding-manifest"),
         "{:?}",
         record.reading_site_omissions
+    );
+    // A refused return expression publishes no observation.
+    let recording = Recording::start();
+    let _ = analyze_legacy_c_translation_unit(
+        "int *__errno_location(void);\nint q_run(void) { return (*__errno_location ()) + 1; }\n",
+        "q_run",
+        &c,
+    );
+    let refused = recording.finish();
+    assert!(
+        refused.reading_sites.is_empty(),
+        "{:?}",
+        refused.reading_sites
     );
     // The condition route's capture is unchanged.
     let recording = Recording::start();
@@ -234,6 +257,12 @@ fn the_return_observation_is_omitted_until_its_route_is_bound() {
     );
     let record = recording.finish();
     assert!(!record.reading_sites.is_empty());
+    assert!(
+        record
+            .reading_sites
+            .iter()
+            .all(|o| o.route == Route::ScalarCondition)
+    );
     assert!(
         !record
             .reading_site_omissions

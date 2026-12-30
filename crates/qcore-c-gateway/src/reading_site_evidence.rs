@@ -129,10 +129,12 @@ pub enum Route {
     ScalarReturn,
 }
 
-/// Whether the frozen binding manifest binds `route`'s local predicates for
+/// Whether the binding manifest binds `route`'s local predicates for
 /// every proposition of `declaration`. An unbound route is never published:
 /// its capture is omitted and counted, so no receipt the manifest cannot
-/// check exists (AG3-ERRNO-RETURN-READING-BINDING).
+/// check exists. `AG3-ERRNO-RETURN-READING-BINDING` bound `scalar-return`
+/// for `__errno_location`; any other unbound `(route, declaration)` pair
+/// remains omitted fail-closed.
 fn route_bound(route: &Route, declaration: &str) -> bool {
     static MANIFEST: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
     let manifest =
@@ -351,6 +353,7 @@ pub fn bind(
             .ends_with(&format!("#{}", observation.function))
         || context.property != "resource-custody.v1"
         || observation.schema != SCHEMA
+        || !route_bound(&observation.route, &observation.declaration)
         || observation.checked_predicates.is_empty()
         || observation.checked_predicates.values().any(|x| !x)
         || [
@@ -478,14 +481,16 @@ mod tests {
     }
     #[test]
     fn only_the_routes_the_frozen_manifest_binds_are_published() {
-        // Every existing capture stays publishable; the FQ-18 return route
-        // is omitted until AG3-ERRNO-RETURN-READING-BINDING binds it.
+        // Bound routes are publishable; unbound `(route, declaration)` pairs
+        // stay omitted fail-closed.
         assert!(route_bound(&Route::ScalarCondition, "__errno_location"));
+        assert!(route_bound(&Route::ScalarReturn, "__errno_location"));
         assert!(route_bound(&Route::NestedArgument, "__errno_location"));
         assert!(route_bound(&Route::NestedArgument, "strerror"));
         assert!(!route_bound(&Route::ScalarCondition, "strerror"));
-        assert!(!route_bound(&Route::ScalarReturn, "__errno_location"));
+        assert!(!route_bound(&Route::ScalarReturn, "strerror"));
         assert!(!route_bound(&Route::ScalarCondition, "unselected"));
+        assert!(!route_bound(&Route::ScalarReturn, "unselected"));
     }
     #[test]
     fn transaction_discards_success_on_late_refusal_and_retains_committed_capture() {
