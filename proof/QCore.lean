@@ -887,6 +887,7 @@ import QCore.UninitStoreThroughAddress
 import QCore.UnionArmLayout
 import QCore.UnionBitfieldPlace
 import QCore.UnmapWrapper
+import QCore.UnparenthesisedLogicalAndSeed
 import QCore.UnsanctionedStoreSink
 import QCore.UnsupportedClose
 import QCore.UntrackedMemberStore

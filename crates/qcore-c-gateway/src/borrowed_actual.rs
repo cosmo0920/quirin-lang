@@ -257,8 +257,12 @@ pub(crate) fn closure_reasons(
         }
         let previous = index.checked_sub(1).map(|at| body[at]);
         let next = body.get(index + 1).copied();
-        // Rule 74e: an odd run of `&` (`p && x` takes no address).
-        let reason = if crate::ampersand_runs::ends_in_address(body, index) {
+        // Rule 74e + CG10-UNPARENTHESISED-LOGICAL-AND-SEED: an odd run of `&`
+        // that is not a binary bitwise AND (`p && x` and `p & x` take no
+        // address).
+        let reason = if crate::ampersand_runs::ends_in_address(body, index)
+            && !crate::logical_and_operand::binary_and_before(body, index)
+        {
             "d:address"
         } else if (matches!(next, Some("+") | Some("-")) && body.get(index + 2).copied() == next)
             || matches!(previous, Some("+") | Some("-"))
@@ -414,8 +418,14 @@ fn seed_addresses_and_writes(body: &[&str], risky: &mut BTreeSet<String>) {
         let before = index.checked_sub(2).and_then(|at| body.get(at)).copied();
         let continues = matches!(next, Some("-") if after == Some(">"))
             || matches!(next, Some(".") | Some("[") | Some("("));
-        // Rule 74e: an odd run of `&` (`p && x` takes no address).
-        if crate::ampersand_runs::ends_in_address(body, index) && !continues {
+        // Rule 74e + CG10-UNPARENTHESISED-LOGICAL-AND-SEED: an odd run of `&`
+        // that is not a binary bitwise AND (`x && p` and `x & p` take no
+        // address, while `x && &p`, `(void *)&p`, `f(&p)`, `a = &p`,
+        // `c ? &p : &q`, `!&p`, `return &p` all do).
+        if crate::ampersand_runs::ends_in_address(body, index)
+            && !crate::logical_and_operand::binary_and_before(body, index)
+            && !continues
+        {
             risky.insert(text.to_owned());
             continue;
         }
@@ -1394,5 +1404,37 @@ mod tests {
             };
             assert_eq!(actual, expected, "{spelling}");
         }
+    }
+
+    #[test]
+    fn seed_addresses_and_writes_ignores_logical_and_bitwise_and_but_keeps_unary_address() {
+        let seeded = |source: &str| {
+            let body: Vec<&str> = source.split_whitespace().collect();
+            let mut risky = BTreeSet::new();
+            seed_addresses_and_writes(&body, &mut risky);
+            risky
+        };
+        // Logical AND (`x && p`) and bitwise AND (`x & p`, `0 & p`, `a[0] & p`,
+        // `f(x) & p`, `(a + 1) & p`) do NOT seed `p`.
+        assert!(!seeded("if ( x & & p ) return 1 ;").contains("p"));
+        assert!(!seeded("if ( x & p ) return 1 ;").contains("p"));
+        assert!(!seeded("if ( 0xff & p ) return 1 ;").contains("p"));
+        assert!(!seeded("if ( a [ 0 ] & p ) return 1 ;").contains("p"));
+        assert!(!seeded("if ( f ( x ) & p ) return 1 ;").contains("p"));
+        assert!(!seeded("if ( ( a + 1 ) & p ) return 1 ;").contains("p"));
+
+        // Every genuine unary `&p` IS seeded (fail-closed).
+        assert!(seeded("if ( x & & & p ) return 1 ;").contains("p"));
+        assert!(seeded("f ( & p ) ;").contains("p"));
+        assert!(seeded("( & p ) ;").contains("p"));
+        assert!(seeded("a = & p ;").contains("p"));
+        assert!(seeded("c ? & p : & q ;").contains("p"));
+        assert!(seeded("c ? & p : & q ;").contains("q"));
+        assert!(seeded("if ( ! & p ) return 1 ;").contains("p"));
+        assert!(seeded("return & p ;").contains("p"));
+        assert!(seeded("( void * ) & p ;").contains("p"));
+        assert!(seeded("( T * ) & p ;").contains("p"));
+        assert!(seeded("( a ) & p ;").contains("p"));
+        assert!(seeded("& p ;").contains("p"));
     }
 }

@@ -62,6 +62,70 @@ pub(crate) fn logical_and_before(body: &[&str], amp: usize) -> bool {
     body[amp] == "&" && body[first] == "&" && body[before] != "&" && ends_operand(body[before])
 }
 
+/// Card **CG10-UNPARENTHESISED-LOGICAL-AND-SEED**: whether the single `&`
+/// token immediately before `at` is a binary bitwise AND (`X & p`) rather than
+/// a unary address-of (`&p`).
+///
+/// A single `&` (not preceded by another `&`) after an operand end (a
+/// non-keyword identifier, a numeric literal, `]`, or a `)` that cannot close
+/// a cast per rule 74f's `may_close_a_cast`) is a
+/// binary bitwise AND, not unary `&`. Any cast-closing `)` (`(void *)&p`,
+/// `(T *)&p`, or undecided `(a)&p`), any non-operand-end token (`(`, `,`, `=`,
+/// `?`, `:`, `!`, `;`, `{`, `return`, etc.), start-of-body, or a run of more
+/// than one `&` (e.g. `x && &p`) returns `false` (fail-closed).
+pub(crate) fn binary_and_before(body: &[&str], at: usize) -> bool {
+    let Some(amp) = at.checked_sub(1) else {
+        return false;
+    };
+    let Some(before) = amp.checked_sub(1) else {
+        return false;
+    };
+    if body.get(amp).copied() != Some("&") || body[before] == "&" {
+        return false;
+    }
+    if !ends_operand(body[before]) {
+        return false;
+    }
+    if body[before] == ")"
+        && crate::ampersand_runs::may_close_a_cast(body, before, &std::collections::BTreeSet::new())
+    {
+        return false;
+    }
+    true
+}
+
+/// Card **CG10-UNPARENTHESISED-LOGICAL-AND-SEED**: whether the token run
+/// immediately before `at` ends in a unary address-of `&` (not a logical AND
+/// `&&` and not a binary bitwise AND `&`).
+#[cfg(test)]
+pub(crate) fn unary_address_before(body: &[&str], at: usize) -> bool {
+    crate::ampersand_runs::ends_in_address(body, at) && !binary_and_before(body, at)
+}
+
+/// `(tokens, index of the identifier, unary address?)`: the vectors
+/// `QCore.UnparenthesisedLogicalAndSeed.decisionVectors` restates.
+#[cfg(test)]
+pub(crate) const SEED_DECISION_VECTORS: &[(&str, usize, bool)] = &[
+    ("x & & p", 3, false),
+    ("x & p", 2, false),
+    ("0 & p", 2, false),
+    ("a ] & p", 3, false),
+    ("f ( x ) & p", 5, false),
+    ("( a + 1 ) & p", 6, false),
+    ("x & & & p", 4, true),
+    ("( T * ) & p", 5, true),
+    ("( a ) & p", 4, true),
+    ("f ( & p )", 3, true),
+    ("g ( a , & p )", 5, true),
+    ("a = & p", 3, true),
+    ("c ? & p : & q", 3, true),
+    ("c ? & p : & q", 6, true),
+    ("! & p", 2, true),
+    ("return & p", 2, true),
+    ("& p", 1, true),
+    ("x & & & & p", 5, false),
+];
+
 /// `(tokens, index of the last `&`, logical AND?)`: the vectors
 /// `QCore.LogicalAndOperand.decisionVectors` restates.
 #[cfg(test)]
@@ -79,7 +143,9 @@ pub(crate) const DECISION_VECTORS: &[(&str, usize, bool)] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::{DECISION_VECTORS, logical_and_before};
+    use super::{
+        DECISION_VECTORS, SEED_DECISION_VECTORS, logical_and_before, unary_address_before,
+    };
 
     #[test]
     fn rule_71_decision_vectors_hold() {
@@ -87,6 +153,14 @@ mod tests {
             let body = source.split(' ').collect::<Vec<_>>();
             assert_eq!(body[*amp], "&", "{source}");
             assert_eq!(logical_and_before(&body, *amp), *expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn unparenthesised_seed_decision_vectors_hold() {
+        for (source, at, expected) in SEED_DECISION_VECTORS {
+            let body = source.split(' ').collect::<Vec<_>>();
+            assert_eq!(unary_address_before(&body, *at), *expected, "{source}");
         }
     }
 
