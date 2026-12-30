@@ -31,7 +31,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use qcore_contract::array_bounds_contract::ArrayBoundsContractTable;
-pub use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
+pub use qcore_core::array_refinement::{
+    ArrayExtent, IndexRefinement, RefinementVerdict, SnprintfOverrunPrecondition,
+};
 
 use crate::index_invalidation::{self, IntType};
 use crate::legacy_c::{
@@ -161,6 +163,22 @@ impl ArrayBoundsReport {
 type StaticHelperMap = BTreeMap<String, (Vec<String>, Vec<Token>, Option<IntType>)>;
 type StructFieldTypes = BTreeMap<(String, String), (IndexRefinement, Option<IntType>)>;
 type StaticCallArgsCollector = Rc<std::cell::RefCell<BTreeMap<String, Vec<IndexRefinement>>>>;
+/// Per-callee list of reachable intra-unit call-site string-literal argument
+/// vectors (`callee_name -> [[Some("..."), None, ...], ...]`).
+type CallerStrArgsMap = BTreeMap<String, Vec<Vec<Option<String>>>>;
+type CallerStrArgsCollector = Rc<std::cell::RefCell<CallerStrArgsMap>>;
+
+/// Provenance of a scalar variable initialized or assigned from C99 §7.21.6.5
+/// `snprintf`/`vsnprintf` (card `LOG-VSNPRINTF-RET-OVERRUN-ROUTE`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SnprintfRetOrigin {
+    /// Proved lower bound on the C99 would-be output length when the call
+    /// succeeds (`None` when the format/arguments have no proved lower bound).
+    min_would_be_len: Option<i128>,
+    /// True iff no unproved/nullable callback or external reachability guard
+    /// (such as `if (!ctx->log_cb) return;`) gated reaching the call site.
+    reachable_without_unproved_guard: bool,
+}
 
 #[derive(Clone, Debug, Default)]
 struct FlowState {
@@ -224,6 +242,28 @@ struct FlowState {
     /// True while inside a trial pass of an enclosing loop's fixpoint search,
     /// where diagnostics and static call-arg summaries are discarded.
     in_trial: bool,
+    /// Card `LOG-VSNPRINTF-RET-OVERRUN-ROUTE`: scalar variables holding the
+    /// return value of C99 `snprintf`/`vsnprintf` until reassigned or
+    /// invalidated.
+    snprintf_rets: BTreeMap<String, SnprintfRetOrigin>,
+    /// True when the current path passed through an unproved external/callback
+    /// reachability guard (e.g. `if (!ctx->log_cb) return;` or `if (cb)`).
+    /// Blocks promoting an unguarded `snprintf`/`vsnprintf` write to `Unsafe`.
+    gated_by_unproved_guard: bool,
+    /// Decoded C string literals keyed by absolute token index in the unit's
+    /// token stream (`__qcore_literal__` tokens).
+    token_string_literals: Rc<BTreeMap<usize, String>>,
+    /// Pass-1 collector for intra-unit call-site string-literal arguments.
+    caller_str_args_collector: Option<CallerStrArgsCollector>,
+    /// Pass-2 read-only map of reachable intra-unit call-site string-literal
+    /// arguments per callee.
+    caller_str_args: Rc<CallerStrArgsMap>,
+    /// Parameter names of the function currently being analyzed (in order).
+    param_names: Rc<Vec<String>>,
+    /// Whether the function currently being analyzed is variadic (`...`).
+    is_variadic: bool,
+    /// Set of function names defined in the current translation unit.
+    unit_func_names: Rc<BTreeSet<String>>,
 }
 
 impl FlowState {
@@ -259,6 +299,30 @@ impl FlowState {
             .retain(|k, v| other.str_len_of.get(k) == Some(v));
         self.validated_prefixes
             .retain(|k, v| other.validated_prefixes.get(k) == Some(v));
+        let snp_keys: Vec<String> = self.snprintf_rets.keys().cloned().collect();
+        for k in snp_keys {
+            match (self.snprintf_rets.get(&k), other.snprintf_rets.get(&k)) {
+                (Some(a), Some(b)) => {
+                    let min_would_be_len = match (a.min_would_be_len, b.min_would_be_len) {
+                        (Some(x), Some(y)) => Some(x.min(y)),
+                        _ => None,
+                    };
+                    let reachable_without_unproved_guard =
+                        a.reachable_without_unproved_guard && b.reachable_without_unproved_guard;
+                    self.snprintf_rets.insert(
+                        k,
+                        SnprintfRetOrigin {
+                            min_would_be_len,
+                            reachable_without_unproved_guard,
+                        },
+                    );
+                }
+                _ => {
+                    self.snprintf_rets.remove(&k);
+                }
+            }
+        }
+        self.gated_by_unproved_guard |= other.gated_by_unproved_guard;
     }
 
     /// Join another preprocessor conditional arm into `self`, conservatively
@@ -313,6 +377,8 @@ impl FlowState {
         self.ptr_alias.clear();
         self.str_len_of.clear();
         self.validated_prefixes.clear();
+        self.snprintf_rets.clear();
+        self.gated_by_unproved_guard = true;
     }
 
     /// Enter a `case`: from the statement before, or from the `switch`.
@@ -339,6 +405,7 @@ impl FlowState {
             .cloned()
             .unwrap_or_else(IndexRefinement::top);
         self.vars.insert(name.to_owned(), base);
+        self.snprintf_rets.remove(name);
         self.invalidate_paths_using(name);
     }
 
@@ -1478,6 +1545,12 @@ fn eval_index_expr(
             }
         }
         let args = split_call_args(&slice[2..slice.len() - 1]);
+        // C99 §7.21.6.5: `snprintf`/`vsnprintf` return `< 0` on encoding error
+        // or the would-be length up to `INT_MAX`, unbounded by the buffer size
+        // argument (card `LOG-VSNPRINTF-RET-OVERRUN-ROUTE`).
+        if matches!(callee, "snprintf" | "vsnprintf") && !state.facts.is_defined_function(callee) {
+            return IndexRefinement::snprintf_return();
+        }
         let bound_spec = (!state.facts.is_defined_function(callee))
             .then(|| {
                 contracts.ret_bound_param_of(callee).or_else(|| {
@@ -2831,6 +2904,642 @@ fn find_rhs_array_base<'a>(rhs: &'a [Token], state: &'a FlowState) -> Option<&'a
     None
 }
 
+/// Decode a raw C string literal token (`"..."`) into its byte-level string
+/// contents up to the first NUL byte (`\0`). Returns `None` on malformed or
+/// unrecognized escape sequences (fail-closed).
+fn decode_c_string_literal(raw: &str) -> Option<String> {
+    let bytes = raw.as_bytes();
+    if bytes.len() < 2 || bytes[0] != b'"' || bytes[bytes.len() - 1] != b'"' {
+        return None;
+    }
+    let inner = &bytes[1..bytes.len() - 1];
+    let mut out = String::new();
+    let mut i = 0usize;
+    while i < inner.len() {
+        if inner[i] != b'\\' {
+            if inner[i] == 0 {
+                break;
+            }
+            out.push(inner[i] as char);
+            i += 1;
+            continue;
+        }
+        i += 1;
+        if i >= inner.len() {
+            return None;
+        }
+        match inner[i] {
+            b'\\' => {
+                out.push('\\');
+                i += 1;
+            }
+            b'"' => {
+                out.push('"');
+                i += 1;
+            }
+            b'\'' => {
+                out.push('\'');
+                i += 1;
+            }
+            b'?' => {
+                out.push('?');
+                i += 1;
+            }
+            b'a' => {
+                out.push('\x07');
+                i += 1;
+            }
+            b'b' => {
+                out.push('\x08');
+                i += 1;
+            }
+            b'f' => {
+                out.push('\x0c');
+                i += 1;
+            }
+            b'n' => {
+                out.push('\n');
+                i += 1;
+            }
+            b'r' => {
+                out.push('\r');
+                i += 1;
+            }
+            b't' => {
+                out.push('\t');
+                i += 1;
+            }
+            b'v' => {
+                out.push('\x0b');
+                i += 1;
+            }
+            b'0'..=b'7' => {
+                let mut val = 0u32;
+                let mut digits = 0usize;
+                while i < inner.len() && digits < 3 && (b'0'..=b'7').contains(&inner[i]) {
+                    val = val * 8 + u32::from(inner[i] - b'0');
+                    i += 1;
+                    digits += 1;
+                }
+                if val == 0 {
+                    break;
+                }
+                out.push(char::from_u32(val & 0xFF).unwrap_or('?'));
+            }
+            b'x' => {
+                i += 1;
+                let mut val = 0u32;
+                let mut digits = 0usize;
+                while i < inner.len() && inner[i].is_ascii_hexdigit() {
+                    let d = match inner[i] {
+                        b'0'..=b'9' => u32::from(inner[i] - b'0'),
+                        b'a'..=b'f' => u32::from(inner[i] - b'a') + 10,
+                        b'A'..=b'F' => u32::from(inner[i] - b'A') + 10,
+                        _ => unreachable!(),
+                    };
+                    val = (val << 4) | d;
+                    i += 1;
+                    digits += 1;
+                }
+                if digits == 0 {
+                    return None;
+                }
+                if (val & 0xFF) == 0 {
+                    break;
+                }
+                out.push(char::from_u32(val & 0xFF).unwrap_or('?'));
+            }
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
+/// Extract decoded C string literals from `source` aligned with the
+/// `__qcore_literal__` tokens in `tokens`, keyed by absolute token index.
+/// Lines whose literal count disagrees with `tokens` are dropped fail-closed.
+fn extract_token_string_literals(source: &str, tokens: &[Token]) -> BTreeMap<usize, String> {
+    let bytes = source.as_bytes();
+    let splice = |at: usize| -> Option<usize> {
+        if bytes.get(at) != Some(&b'\\') {
+            return None;
+        }
+        match (bytes.get(at + 1), bytes.get(at + 2)) {
+            (Some(&b'\n'), _) => Some(2),
+            (Some(&b'\r'), Some(&b'\n')) => Some(3),
+            _ => None,
+        }
+    };
+    let mut per_line: BTreeMap<usize, Vec<Option<String>>> = BTreeMap::new();
+    let (mut at, mut line, mut line_start) = (0usize, 1usize, true);
+    while at < bytes.len() {
+        if let Some(width) = splice(at) {
+            line += 1;
+            at += width;
+            continue;
+        }
+        let byte = bytes[at];
+        let next = bytes.get(at + 1);
+        match byte {
+            b'\n' => {
+                line += 1;
+                line_start = true;
+                at += 1;
+            }
+            b'/' if next == Some(&b'*') => {
+                line_start = false;
+                at += 2;
+                while at + 1 < bytes.len() && !(bytes[at] == b'*' && bytes[at + 1] == b'/') {
+                    line += usize::from(bytes[at] == b'\n');
+                    at += 1;
+                }
+                at = (at + 2).min(bytes.len());
+            }
+            b'/' | b'#'
+                if (byte == b'#' && line_start) || (byte == b'/' && next == Some(&b'/')) =>
+            {
+                while at < bytes.len() && bytes[at] != b'\n' {
+                    let width = splice(at);
+                    line += usize::from(width.is_some());
+                    at += width.unwrap_or(1);
+                }
+            }
+            b'"' | b'\'' => {
+                line_start = false;
+                let (start, first_line) = (at, line);
+                at += 1;
+                while at < bytes.len() && bytes[at] != byte {
+                    line += usize::from(bytes[at] == b'\n');
+                    if bytes[at] == b'\\' {
+                        at += 2;
+                    } else {
+                        at += 1;
+                    }
+                }
+                if at < bytes.len() {
+                    at += 1;
+                }
+                let decoded = if byte == b'"' {
+                    source.get(start..at).and_then(decode_c_string_literal)
+                } else {
+                    None
+                };
+                per_line.entry(first_line).or_default().push(decoded);
+            }
+            _ => {
+                line_start &= byte.is_ascii_whitespace();
+                at += 1;
+            }
+        }
+    }
+    let mut tok_indices_by_line: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (idx, tok) in tokens.iter().enumerate() {
+        if tok.text == "__qcore_literal__" {
+            tok_indices_by_line.entry(tok.line).or_default().push(idx);
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (line_no, indices) in tok_indices_by_line {
+        if let Some(decoded_list) = per_line.get(&line_no)
+            && decoded_list.len() == indices.len()
+        {
+            for (tok_idx, decoded) in indices.into_iter().zip(decoded_list.iter()) {
+                if let Some(s) = decoded {
+                    out.insert(tok_idx, s.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Compute a sound lower bound on the C99 §7.21.6.5 would-be formatted byte
+/// length of `fmt` given known string-literal arguments `str_args` (indexed by
+/// 0-based variadic argument position).
+///
+/// Returns `None` on malformed or unmodeled format specifiers (fail-closed).
+fn printf_min_would_be_len(fmt: &str, str_args: &[Option<&str>]) -> Option<i128> {
+    let bytes = fmt.as_bytes();
+    let mut i = 0usize;
+    let mut arg_idx = 0usize;
+    let mut total: i128 = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'%' {
+            total += 1;
+            i += 1;
+            continue;
+        }
+        i += 1;
+        if i >= bytes.len() {
+            return None;
+        }
+        if bytes[i] == b'%' {
+            total += 1;
+            i += 1;
+            continue;
+        }
+        // Flags: '-', '+', ' ', '#', '0'.
+        while i < bytes.len() && matches!(bytes[i], b'-' | b'+' | b' ' | b'#' | b'0') {
+            i += 1;
+        }
+        // Minimum field width (dynamic '*' is unmodeled -> fail-closed).
+        let mut width: i128 = 0;
+        if i < bytes.len() && bytes[i] == b'*' {
+            return None;
+        }
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            width = width
+                .checked_mul(10)?
+                .checked_add(i128::from(bytes[i] - b'0'))?;
+            i += 1;
+        }
+        // Optional precision (dynamic '.*' is unmodeled -> fail-closed).
+        let mut precision: Option<i128> = None;
+        if i < bytes.len() && bytes[i] == b'.' {
+            i += 1;
+            if i < bytes.len() && bytes[i] == b'*' {
+                return None;
+            }
+            let mut p: i128 = 0;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                p = p
+                    .checked_mul(10)?
+                    .checked_add(i128::from(bytes[i] - b'0'))?;
+                i += 1;
+            }
+            precision = Some(p);
+        }
+        // Optional length modifiers.
+        if i < bytes.len() {
+            match bytes[i] {
+                b'h' => {
+                    i += 1;
+                    if i < bytes.len() && bytes[i] == b'h' {
+                        i += 1;
+                    }
+                }
+                b'l' => {
+                    i += 1;
+                    if i < bytes.len() && bytes[i] == b'l' {
+                        i += 1;
+                    }
+                }
+                b'j' | b'z' | b't' | b'L' => {
+                    i += 1;
+                }
+                _ => {}
+            }
+        }
+        if i >= bytes.len() {
+            return None;
+        }
+        let spec = bytes[i];
+        i += 1;
+        match spec {
+            b's' => {
+                let s_min = match str_args.get(arg_idx).copied().flatten() {
+                    Some(s) => {
+                        let slen = i128::try_from(s.len()).ok()?;
+                        match precision {
+                            Some(p) => slen.min(p),
+                            None => slen,
+                        }
+                    }
+                    None => 0,
+                };
+                total = total.checked_add(width.max(s_min))?;
+                arg_idx += 1;
+            }
+            b'd' | b'i' | b'u' | b'o' | b'x' | b'X' => {
+                let min_digits = precision.unwrap_or(1);
+                total = total.checked_add(width.max(min_digits))?;
+                arg_idx += 1;
+            }
+            b'c' | b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'a' | b'A' | b'p' => {
+                total = total.checked_add(width.max(1))?;
+                arg_idx += 1;
+            }
+            _ => return None,
+        }
+    }
+    if total > i128::from(i32::MAX) {
+        return None;
+    }
+    Some(total)
+}
+
+/// Extract parameter names (in declaration order) and whether the parameter
+/// list ends with `...` (variadic).
+fn parse_func_param_names(params: &[Token]) -> (Vec<String>, bool) {
+    let mut names = Vec::new();
+    let mut variadic = false;
+    for param in split_call_args(params) {
+        if param.is_empty() || (param.len() == 1 && param[0].text == "void") {
+            continue;
+        }
+        if param.iter().any(|t| t.text == ".") {
+            variadic = true;
+            continue;
+        }
+        // Strip trailing array brackets `char buf[N]`.
+        let mut end = param.len();
+        while end >= 2 && param[end - 1].text == "]" {
+            if let Some(open) = param[..end].iter().rposition(|t| t.text == "[") {
+                end = open;
+            } else {
+                break;
+            }
+        }
+        if end >= 1 && is_ident(&param[end - 1].text) {
+            names.push(param[end - 1].text.clone());
+        } else {
+            names.push(String::new());
+        }
+    }
+    (names, variadic)
+}
+
+/// Resolve an argument slice that consists purely of one or more adjacent
+/// C string literals (`"a"` or `"a" "b"`) using `state.token_string_literals`.
+fn resolve_arg_string_literal(arg: &[Token], arg_base: usize, state: &FlowState) -> Option<String> {
+    let mut slice = arg;
+    let mut offset = 0usize;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+        offset += 1;
+    }
+    if slice.is_empty() || !slice.iter().all(|t| t.text == "__qcore_literal__") {
+        return None;
+    }
+    let mut out = String::new();
+    for k in 0..slice.len() {
+        let s = state.token_string_literals.get(&(arg_base + offset + k))?;
+        out.push_str(s);
+    }
+    Some(out)
+}
+
+/// Split call arguments inside `tokens[open_paren + 1 .. close_paren]`,
+/// returning `(arg_slice, start_offset_relative_to_tokens)`.
+fn split_call_args_with_offsets(
+    tokens: &[Token],
+    open_paren: usize,
+    close_paren: usize,
+) -> Vec<(&[Token], usize)> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut start = open_paren + 1;
+    for i in open_paren + 1..close_paren {
+        match tokens[i].text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                out.push((&tokens[start..i], start));
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < close_paren {
+        out.push((&tokens[start..close_paren], start));
+    }
+    out
+}
+
+/// Return `true` iff `cond` solely constrains variables in `state.snprintf_rets`
+/// against integer constants (e.g. `ret >= 0`, `ret < 0`, `ret == -1`,
+/// `ret >= 0 && ret < 256`). Any other condition (such as `!ctx->log_cb`,
+/// `ctx->log_cb == NULL`, `level <= ctx->log_level`, `flag`) is treated as an
+/// unproved external reachability guard.
+fn is_pure_snprintf_ret_guard(cond: &[Token], state: &FlowState) -> bool {
+    let slice = strip_outer_parens(cond);
+    if slice.is_empty() {
+        return false;
+    }
+    // Split on top-level `&&` or `||`.
+    let mut depth = 0usize;
+    for i in 0..slice.len().saturating_sub(1) {
+        match slice[i].text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "&" if depth == 0 && slice[i + 1].text == "&" => {
+                return is_pure_snprintf_ret_guard(&slice[..i], state)
+                    && is_pure_snprintf_ret_guard(&slice[i + 2..], state);
+            }
+            "|" if depth == 0 && slice[i + 1].text == "|" => {
+                return is_pure_snprintf_ret_guard(&slice[..i], state)
+                    && is_pure_snprintf_ret_guard(&slice[i + 2..], state);
+            }
+            _ => {}
+        }
+    }
+    if slice[0].text == "!" {
+        return is_pure_snprintf_ret_guard(&slice[1..], state);
+    }
+    // Single comparison `var OP const` or `const OP var`.
+    let mut depth = 0usize;
+    for i in 0..slice.len() {
+        match slice[i].text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "<" | ">" | "=" | "!" if depth == 0 => {
+                let op_end = if slice.get(i + 1).is_some_and(|t| t.text == "=") {
+                    i + 2
+                } else if matches!(slice[i].text.as_str(), "<" | ">") {
+                    i + 1
+                } else {
+                    continue;
+                };
+                let lhs = strip_outer_parens(&slice[..i]);
+                let rhs = strip_outer_parens(&slice[op_end..]);
+                let lhs_is_ret = lhs.len() == 1 && state.snprintf_rets.contains_key(&lhs[0].text);
+                let rhs_is_ret = rhs.len() == 1 && state.snprintf_rets.contains_key(&rhs[0].text);
+                let lhs_is_const = !lhs.is_empty()
+                    && lhs.iter().all(|t| {
+                        t.text.chars().all(|c| c.is_ascii_digit())
+                            || matches!(t.text.as_str(), "-" | "+" | "(" | ")" | "sizeof")
+                            || state.arrays.contains_key(&t.text)
+                    });
+                let rhs_is_const = !rhs.is_empty()
+                    && rhs.iter().all(|t| {
+                        t.text.chars().all(|c| c.is_ascii_digit())
+                            || matches!(t.text.as_str(), "-" | "+" | "(" | ")" | "sizeof")
+                            || state.arrays.contains_key(&t.text)
+                    });
+                return (lhs_is_ret && rhs_is_const) || (rhs_is_ret && lhs_is_const);
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Compute a proved lower bound on the C99 would-be output length of a
+/// `snprintf(buf, cap, fmt, ...)` or `vsnprintf(buf, cap, fmt, ap)` call
+/// appearing as `rhs` (with unit token offset `rhs_base`).
+fn compute_snprintf_origin(
+    rhs: &[Token],
+    rhs_base: Option<usize>,
+    function: &str,
+    state: &FlowState,
+) -> Option<SnprintfRetOrigin> {
+    let mut slice = rhs;
+    let mut offset = 0usize;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+        offset += 1;
+    }
+    if slice.len() < 3
+        || !is_ident(&slice[0].text)
+        || slice[1].text != "("
+        || matching(slice, 1, "(", ")") != Some(slice.len() - 1)
+    {
+        return None;
+    }
+    let callee = slice[0].text.as_str();
+    if !matches!(callee, "snprintf" | "vsnprintf") || state.facts.is_defined_function(callee) {
+        return None;
+    }
+    let args = split_call_args_with_offsets(slice, 1, slice.len() - 1);
+    if args.len() < 3 {
+        return None;
+    }
+    let (fmt_arg, fmt_rel) = args[2];
+    let mut best_min_len: Option<i128> = None;
+    let mut update_best = |cand: Option<i128>| {
+        if let Some(c) = cand {
+            best_min_len = Some(best_min_len.map_or(c, |prev| prev.max(c)));
+        }
+    };
+
+    // Case 1: direct string-literal format in `snprintf`/`vsnprintf`.
+    if let Some(base) = rhs_base
+        && let Some(fmt_str) = resolve_arg_string_literal(fmt_arg, base + offset + fmt_rel, state)
+    {
+        if callee == "vsnprintf" {
+            // `vsnprintf(buf, cap, "<literal>", ap)`: lower bound from literal
+            // format string alone (variadic args unknown).
+            update_best(printf_min_would_be_len(&fmt_str, &[]));
+        } else {
+            // `snprintf(buf, cap, "<fmt>", arg0, arg1, ...)`: resolve literal
+            // arguments directly, and also substitute intra-unit caller
+            // string-literal arguments when an argument is a function parameter.
+            let var_args = &args[3..];
+            let direct_strs: Vec<Option<String>> = var_args
+                .iter()
+                .map(|&(a, rel)| resolve_arg_string_literal(a, base + offset + rel, state))
+                .collect();
+            let direct_refs: Vec<Option<&str>> = direct_strs.iter().map(|s| s.as_deref()).collect();
+            update_best(printf_min_would_be_len(&fmt_str, &direct_refs));
+
+            if let Some(calls) = state.caller_str_args.get(function) {
+                for caller_args in calls {
+                    let sub_strs: Vec<Option<&str>> = var_args
+                        .iter()
+                        .enumerate()
+                        .map(|(k, &(a, _))| {
+                            if let Some(s) = direct_strs[k].as_deref() {
+                                return Some(s);
+                            }
+                            let a_stripped = strip_outer_parens(a);
+                            if a_stripped.len() == 1
+                                && is_ident(&a_stripped[0].text)
+                                && let Some(pi) = state
+                                    .param_names
+                                    .iter()
+                                    .position(|p| p == &a_stripped[0].text)
+                            {
+                                return caller_args.get(pi).and_then(|s| s.as_deref());
+                            }
+                            None
+                        })
+                        .collect();
+                    update_best(printf_min_would_be_len(&fmt_str, &sub_strs));
+                }
+            }
+        }
+    } else {
+        // Case 2: format argument is a parameter `fmt` of `function`; check
+        // reachable intra-unit callers passing a literal format string (and
+        // variadic string-literal arguments for `vsnprintf` wrappers).
+        let fmt_stripped = strip_outer_parens(fmt_arg);
+        if fmt_stripped.len() == 1
+            && is_ident(&fmt_stripped[0].text)
+            && let Some(fmt_pi) = state
+                .param_names
+                .iter()
+                .position(|p| p == &fmt_stripped[0].text)
+            && let Some(calls) = state.caller_str_args.get(function)
+        {
+            for caller_args in calls {
+                if let Some(Some(caller_fmt)) = caller_args.get(fmt_pi) {
+                    if callee == "vsnprintf" && state.is_variadic {
+                        let tail: Vec<Option<&str>> = caller_args
+                            .get(fmt_pi + 1..)
+                            .unwrap_or(&[])
+                            .iter()
+                            .map(|s| s.as_deref())
+                            .collect();
+                        update_best(printf_min_would_be_len(caller_fmt, &tail));
+                    } else if callee == "snprintf" {
+                        let var_args = &args[3..];
+                        let sub_strs: Vec<Option<String>> = var_args
+                            .iter()
+                            .map(|&(a, rel)| {
+                                if let Some(base) = rhs_base
+                                    && let Some(s) =
+                                        resolve_arg_string_literal(a, base + offset + rel, state)
+                                {
+                                    return Some(s);
+                                }
+                                let a_stripped = strip_outer_parens(a);
+                                if a_stripped.len() == 1
+                                    && is_ident(&a_stripped[0].text)
+                                    && let Some(pi) = state
+                                        .param_names
+                                        .iter()
+                                        .position(|p| p == &a_stripped[0].text)
+                                {
+                                    return caller_args.get(pi).and_then(|s| s.clone());
+                                }
+                                None
+                            })
+                            .collect();
+                        let sub_refs: Vec<Option<&str>> =
+                            sub_strs.iter().map(|s| s.as_deref()).collect();
+                        update_best(printf_min_would_be_len(caller_fmt, &sub_refs));
+                    }
+                }
+            }
+        }
+    }
+
+    Some(SnprintfRetOrigin {
+        min_would_be_len: best_min_len,
+        reachable_without_unproved_guard: !state.gated_by_unproved_guard,
+    })
+}
+
+/// If `idx_tokens` (after stripping outer parens) is a single identifier tracked
+/// in `state.snprintf_rets`, return its origin.
+fn snprintf_origin_of_index<'a>(
+    idx_tokens: &[Token],
+    state: &'a FlowState,
+) -> Option<&'a SnprintfRetOrigin> {
+    let stripped = strip_outer_parens(idx_tokens);
+    if stripped.len() == 1 && is_ident(&stripped[0].text) {
+        state.snprintf_rets.get(&stripped[0].text)
+    } else {
+        None
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn record_array_access(
     unit_path: &str,
@@ -2840,8 +3549,11 @@ fn record_array_access(
     extent: Option<u64>,
     is_pure_addr_of: bool,
     idx_ref: &IndexRefinement,
+    snprintf_origin: Option<&SnprintfRetOrigin>,
+    gated_by_unproved_guard: bool,
     report: &mut ArrayBoundsReport,
 ) {
+    let mut snprintf_witness_len: Option<i128> = None;
     let (verdict, reported_extent) = match extent {
         Some(ext) => {
             let effective_extent = if is_pure_addr_of {
@@ -2854,6 +3566,18 @@ fn record_array_access(
             {
                 // Empty/contradictory refinement from an unmodeled branch -> fail-closed Unknown.
                 RefinementVerdict::Unknown
+            } else if let Some(origin) = snprintf_origin {
+                let base_v = idx_ref.check_bounds(&ArrayExtent::Const(effective_extent));
+                let pre = SnprintfOverrunPrecondition {
+                    reachable_without_unproved_guard: origin.reachable_without_unproved_guard
+                        && !gated_by_unproved_guard,
+                    min_would_be_len: origin.min_would_be_len,
+                };
+                let classified = idx_ref.classify_snprintf_write(effective_extent, &pre);
+                if classified == RefinementVerdict::Unsafe && base_v != RefinementVerdict::Unsafe {
+                    snprintf_witness_len = origin.min_would_be_len;
+                }
+                classified
             } else {
                 idx_ref.check_bounds(&ArrayExtent::Const(effective_extent))
             };
@@ -2888,6 +3612,17 @@ fn record_array_access(
         }
         RefinementVerdict::Unsafe => {
             report.unsafe_accesses += 1;
+            let reason = if let Some(min_len) = snprintf_witness_len {
+                format!(
+                    "out-of-bounds snprintf/vsnprintf return into `{array}[{reported_extent}]` (would-be length >= {min_len}, {})",
+                    format_refinement(idx_ref)
+                )
+            } else {
+                format!(
+                    "out-of-bounds index into `{array}[{reported_extent}]` ({})",
+                    format_refinement(idx_ref)
+                )
+            };
             report.diagnostics.push(ArrayBoundsDiagnostic {
                 unit_path: unit_path.to_owned(),
                 function: function.to_owned(),
@@ -2896,10 +3631,7 @@ fn record_array_access(
                 extent: reported_extent,
                 verdict,
                 index_summary: format_refinement(idx_ref),
-                reason: format!(
-                    "out-of-bounds index into `{array}[{reported_extent}]` ({})",
-                    format_refinement(idx_ref)
-                ),
+                reason,
             });
         }
     }
@@ -3021,6 +3753,8 @@ fn check_subscripts_in_expr(
                     ext,
                     is_pure_addr_of,
                     &IndexRefinement::exact(0),
+                    None,
+                    state.gated_by_unproved_guard,
                     report,
                 );
                 matched_deref = true;
@@ -3049,6 +3783,11 @@ fn check_subscripts_in_expr(
                                     ArrayTarget::Exact(name, decl) => (name, Some(decl.extent)),
                                     ArrayTarget::Inexact(name) => (name, None),
                                 };
+                                let snp_origin = if op == "+" {
+                                    snprintf_origin_of_index(rhs, state)
+                                } else {
+                                    None
+                                };
                                 record_array_access(
                                     unit_path,
                                     function,
@@ -3057,6 +3796,8 @@ fn check_subscripts_in_expr(
                                     ext,
                                     is_pure_addr_of,
                                     &idx_ref,
+                                    snp_origin,
+                                    state.gated_by_unproved_guard,
                                     report,
                                 );
                                 check_subscripts_in_expr(
@@ -3074,6 +3815,7 @@ fn check_subscripts_in_expr(
                                     ArrayTarget::Exact(name, decl) => (name, Some(decl.extent)),
                                     ArrayTarget::Inexact(name) => (name, None),
                                 };
+                                let snp_origin = snprintf_origin_of_index(lhs, state);
                                 record_array_access(
                                     unit_path,
                                     function,
@@ -3082,6 +3824,8 @@ fn check_subscripts_in_expr(
                                     ext,
                                     is_pure_addr_of,
                                     &idx_ref,
+                                    snp_origin,
+                                    state.gated_by_unproved_guard,
                                     report,
                                 );
                                 check_subscripts_in_expr(
@@ -3108,6 +3852,11 @@ fn check_subscripts_in_expr(
                                 } else {
                                     raw_ref
                                 };
+                                let snp_origin = if op == "+" {
+                                    snprintf_origin_of_index(rhs, state)
+                                } else {
+                                    None
+                                };
                                 record_array_access(
                                     unit_path,
                                     function,
@@ -3116,6 +3865,8 @@ fn check_subscripts_in_expr(
                                     decl.inner_extents[0],
                                     is_pure_addr_of,
                                     &idx_ref,
+                                    snp_origin,
+                                    state.gated_by_unproved_guard,
                                     report,
                                 );
                                 check_subscripts_in_expr(
@@ -3164,6 +3915,7 @@ fn check_subscripts_in_expr(
                 };
             let idx_tokens = &tokens[i + 2..close];
             let idx_ref = eval_index_expr(idx_tokens, state, defines, contracts);
+            let snp_origin = snprintf_origin_of_index(idx_tokens, state);
             record_array_access(
                 unit_path,
                 function,
@@ -3172,6 +3924,8 @@ fn check_subscripts_in_expr(
                 outer_ext,
                 is_pure_addr_at(close),
                 &idx_ref,
+                snp_origin,
+                state.gated_by_unproved_guard,
                 report,
             );
             // Also check any nested subscripts inside `idx_tokens`.
@@ -3186,6 +3940,7 @@ fn check_subscripts_in_expr(
                 && let Some(next_close) = matching(tokens, cur_close + 1, "[", "]")
             {
                 let inner_idx_tokens = &tokens[cur_close + 2..next_close];
+                let inner_snp_origin = snprintf_origin_of_index(inner_idx_tokens, state);
                 if let Some(&inner_ext) = inner_extents.get(dim_idx) {
                     let inner_idx_ref =
                         eval_index_expr(inner_idx_tokens, state, defines, contracts);
@@ -3197,6 +3952,8 @@ fn check_subscripts_in_expr(
                         inner_ext,
                         is_pure_addr_at(next_close),
                         &inner_idx_ref,
+                        inner_snp_origin,
+                        state.gated_by_unproved_guard,
                         report,
                     );
                 } else if outer_ext.is_none() {
@@ -3210,6 +3967,8 @@ fn check_subscripts_in_expr(
                         None,
                         is_pure_addr_at(next_close),
                         &inner_idx_ref,
+                        inner_snp_origin,
+                        state.gated_by_unproved_guard,
                         report,
                     );
                 }
@@ -3307,8 +4066,10 @@ fn try_parse_array_decl(
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn analyze_simple_stmt(
     stmt: &[Token],
+    stmt_base: Option<usize>,
     unit_path: &str,
     function: &str,
     state: &mut FlowState,
@@ -3321,19 +4082,59 @@ fn analyze_simple_stmt(
     }
     if let Some(parts) = events::comma_parts(stmt) {
         for part in parts {
-            analyze_simple_stmt(part, unit_path, function, state, defines, contracts, report);
+            analyze_simple_stmt(
+                part, None, unit_path, function, state, defines, contracts, report,
+            );
         }
         return;
     }
     if events::is_one_call(stmt, state) {
         events::read_one_call(stmt, state, contracts, |state| {
-            read_simple_stmt(stmt, unit_path, function, state, defines, contracts, report);
+            read_simple_stmt(
+                stmt, stmt_base, unit_path, function, state, defines, contracts, report,
+            );
         });
         return;
     }
     let pending = events::before_statement(stmt, state, contracts);
-    read_simple_stmt(stmt, unit_path, function, state, defines, contracts, report);
+    read_simple_stmt(
+        stmt, stmt_base, unit_path, function, state, defines, contracts, report,
+    );
     events::after_statement(stmt, &pending, state, contracts);
+}
+
+/// Pass-1 collector: record string-literal arguments of direct calls to
+/// intra-unit functions reached without an unproved external guard.
+fn collect_caller_str_args(stmt: &[Token], stmt_base: Option<usize>, state: &FlowState) {
+    let Some(base) = stmt_base else {
+        return;
+    };
+    if state.in_trial || state.gated_by_unproved_guard {
+        return;
+    }
+    let Some(ref collector) = state.caller_str_args_collector else {
+        return;
+    };
+    for idx in 0..stmt.len().saturating_sub(2) {
+        if is_ident(&stmt[idx].text)
+            && stmt[idx + 1].text == "("
+            && let Some(close) = matching(stmt, idx + 1, "(", ")")
+            && state.unit_func_names.contains(&stmt[idx].text)
+        {
+            let args = split_call_args_with_offsets(stmt, idx + 1, close);
+            let str_args: Vec<Option<String>> = args
+                .iter()
+                .map(|&(a, rel)| resolve_arg_string_literal(a, base + rel, state))
+                .collect();
+            if str_args.iter().any(Option::is_some) {
+                let mut map = collector.borrow_mut();
+                let entry = map.entry(stmt[idx].text.clone()).or_default();
+                if entry.len() < 64 {
+                    entry.push(str_args);
+                }
+            }
+        }
+    }
 }
 
 /// Record the argument ranges of direct calls to the unit's `static` functions.
@@ -3372,8 +4173,10 @@ fn collect_static_call_args(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn read_simple_stmt(
     stmt: &[Token],
+    stmt_base: Option<usize>,
     unit_path: &str,
     function: &str,
     state: &mut FlowState,
@@ -3403,8 +4206,10 @@ fn read_simple_stmt(
     check_subscripts_in_expr(stmt, unit_path, function, state, defines, contracts, report);
 
     // 2a. During pass 1, record joined argument refinements for direct calls to
-    //     intra-unit `static` functions.
+    //     intra-unit `static` functions, and string-literal arguments for
+    //     reachable intra-unit calls.
     collect_static_call_args(stmt, state, defines, contracts);
+    collect_caller_str_args(stmt, stmt_base, state);
 
     // 2b. Apply `quant #bounds out_le #OUT, #LEN;` and `out_range #OUT, LO..HI;`
     //     contracts on direct calls.
@@ -3464,6 +4269,7 @@ fn read_simple_stmt(
         {
             let name = stmt[eq - 2].text.clone();
             let rhs = &stmt[eq + 1..];
+            state.snprintf_rets.remove(&name);
             state.invalidate_paths_using(&name);
             if prev == "+"
                 && let Some(k) = eval_const_expr(rhs, defines)
@@ -3576,6 +4382,12 @@ fn read_simple_stmt(
                     }
                 }
                 state.drop_unstable_relations();
+                let rhs_base = stmt_base.map(|b| b + eq + 1);
+                if let Some(origin) = compute_snprintf_origin(rhs, rhs_base, function, state) {
+                    state.snprintf_rets.insert(prev.to_owned(), origin);
+                } else {
+                    state.snprintf_rets.remove(prev);
+                }
                 let val = eval_index_expr(rhs, state, defines, contracts);
                 let val = state.stored(prev, &val, rhs);
                 state.vars.insert(prev.to_owned(), val);
@@ -3940,7 +4752,13 @@ fn walk_block(
                         slice_conds_for_range(conds, c_hi, base + then_start, base + then_end);
                     let then_conds = &conds[t_lo..t_hi];
 
+                    let entry_gated = state.gated_by_unproved_guard;
+                    let pure_snprintf_guard =
+                        !cond_has_pp && is_pure_snprintf_ret_guard(cond, state);
                     let mut then_state = state.clone();
+                    if !pure_snprintf_guard {
+                        then_state.gated_by_unproved_guard = true;
+                    }
                     if !cond_has_pp {
                         update_nul_termination_from_stmt(cond, &mut then_state, defines, contracts);
                         narrow_state_by_condition(cond, true, &mut then_state, defines, contracts);
@@ -3967,6 +4785,9 @@ fn walk_block(
                             slice_conds_for_range(conds, t_hi, base + else_start, base + else_end);
                         let else_conds = &conds[e_lo..e_hi];
                         let mut else_state = state.clone();
+                        if !pure_snprintf_guard {
+                            else_state.gated_by_unproved_guard = true;
+                        }
                         if !cond_has_pp {
                             narrow_state_by_condition(
                                 cond,
@@ -4006,6 +4827,7 @@ fn walk_block(
                             if else_is_pp {
                                 then_state.join_with(state);
                             }
+                            then_state.gated_by_unproved_guard = entry_gated;
                             *state = then_state;
                         }
                         i = else_end;
@@ -4014,6 +4836,9 @@ fn walk_block(
                     }
                     if !cond_has_pp && then_conds.is_empty() && events::always_leaves(then_slice) {
                         narrow_state_by_condition(cond, false, state, defines, contracts);
+                        if !pure_snprintf_guard {
+                            state.gated_by_unproved_guard = true;
+                        }
                     } else {
                         // Implicit `else` path satisfies `!cond`: narrow before joining
                         // so clamp-in-place idioms (`if (len > MAX) len = MAX;`) retain
@@ -4029,6 +4854,7 @@ fn walk_block(
                             );
                         }
                         else_state.join_with(&then_state);
+                        else_state.gated_by_unproved_guard = entry_gated;
                         *state = else_state;
                     }
                     i = then_end;
@@ -4055,6 +4881,7 @@ fn walk_block(
                     let mut loop_state = state.clone();
                     analyze_simple_stmt(
                         init,
+                        Some(base + i + 2),
                         unit_path,
                         function,
                         &mut loop_state,
@@ -4278,7 +5105,16 @@ fn walk_block(
             &tokens[i..end]
         };
         let (s_lo, s_hi) = slice_conds_for_range(conds, mark_idx, base + i, base + end);
-        analyze_simple_stmt(stmt, unit_path, function, state, defines, contracts, report);
+        analyze_simple_stmt(
+            stmt,
+            Some(base + i),
+            unit_path,
+            function,
+            state,
+            defines,
+            contracts,
+            report,
+        );
         if s_lo < s_hi {
             state.widen_for_conditional();
         }
@@ -4608,9 +5444,18 @@ pub fn analyze_c_units_array_bounds_with_contracts(
         }
 
         // Pass 1: collect joined argument refinements for direct calls to
-        // non-address-taken intra-unit `static` functions.
+        // non-address-taken intra-unit `static` functions, and reachable
+        // string-literal arguments for intra-unit calls.
+        let token_string_literals = Rc::new(extract_token_string_literals(&active_source, &tokens));
+        let unit_func_names: Rc<BTreeSet<String>> =
+            Rc::new(unit_funcs.iter().map(|f| f.name.clone()).collect());
         let call_args_collector = Rc::new(std::cell::RefCell::new(BTreeMap::new()));
-        if !static_helpers.is_empty() {
+        let caller_str_args_collector = Rc::new(std::cell::RefCell::new(BTreeMap::new()));
+        let line_char_literals = Rc::new(validated_prefix::character_constants(
+            &active_source,
+            &tokens,
+        ));
+        if !static_helpers.is_empty() || unit_funcs.len() > 1 {
             let mut scratch_report = ArrayBoundsReport {
                 verdict: RefinementVerdict::Safe,
                 checked_functions: 0,
@@ -4622,11 +5467,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 function_verdicts: BTreeMap::new(),
                 diagnostics: Vec::new(),
             };
-            let line_char_literals = Rc::new(validated_prefix::character_constants(
-                &active_source,
-                &tokens,
-            ));
             for func in &unit_funcs {
+                let (param_names, is_variadic) = parse_func_param_names(func.params);
                 let mut state = FlowState {
                     arrays: func.visible_arrays.clone(),
                     static_ret_ranges: Rc::clone(&static_ret_ranges),
@@ -4634,6 +5476,11 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                     struct_field_types: Rc::clone(&struct_field_types),
                     static_call_args: Some(Rc::clone(&call_args_collector)),
                     line_char_literals: Rc::clone(&line_char_literals),
+                    token_string_literals: Rc::clone(&token_string_literals),
+                    caller_str_args_collector: Some(Rc::clone(&caller_str_args_collector)),
+                    param_names: Rc::new(param_names),
+                    is_variadic,
+                    unit_func_names: Rc::clone(&unit_func_names),
                     facts: Rc::new(events::FunctionFacts::of(
                         &unit_facts,
                         func.params,
@@ -4658,20 +5505,23 @@ pub fn analyze_c_units_array_bounds_with_contracts(
             }
         }
         let collected_call_args = call_args_collector.borrow();
+        let collected_caller_str_args = Rc::new(caller_str_args_collector.borrow().clone());
 
         // Pass 2: real bounds check, seeding non-address-taken `static` helpers
         // with the sound join of all in-unit call-site argument refinements.
-        let line_char_literals = Rc::new(validated_prefix::character_constants(
-            &active_source,
-            &tokens,
-        ));
         for func in &unit_funcs {
+            let (param_names, is_variadic) = parse_func_param_names(func.params);
             let mut state = FlowState {
                 arrays: func.visible_arrays.clone(),
                 static_ret_ranges: Rc::clone(&static_ret_ranges),
                 static_helpers: Rc::clone(&static_helpers),
                 struct_field_types: Rc::clone(&struct_field_types),
                 line_char_literals: Rc::clone(&line_char_literals),
+                token_string_literals: Rc::clone(&token_string_literals),
+                caller_str_args: Rc::clone(&collected_caller_str_args),
+                param_names: Rc::new(param_names),
+                is_variadic,
+                unit_func_names: Rc::clone(&unit_func_names),
                 facts: Rc::new(events::FunctionFacts::of(
                     &unit_facts,
                     func.params,
@@ -7095,6 +7945,211 @@ void bad_redefined_fread(void *fp) {
                 .get("bad_redefined_fread"),
             Some(&RefinementVerdict::Unknown),
             "unit-defined fread must stay Unknown (fail-closed): {:?}",
+            redefined_report.diagnostics
+        );
+    }
+
+    #[test]
+    fn log_vsnprintf_ret_overrun_route_trichotomy_and_fail_closed_controls() {
+        // Card LOG-VSNPRINTF-RET-OVERRUN-ROUTE:
+        // Use `__SIZE_TYPE__` (LP64/LLP64 portable) and no hosted headers.
+        let payload_300 = "A".repeat(300);
+        let payload_100 = "B".repeat(100);
+        let src = format!(
+            r#"
+typedef void *va_list;
+int snprintf(char *s, __SIZE_TYPE__ n, const char *fmt, ...);
+int vsnprintf(char *s, __SIZE_TYPE__ n, const char *fmt, va_list ap);
+void va_start(va_list ap, const char *fmt);
+void va_end(va_list ap);
+
+struct log_ctx {{
+    void (*log_cb)(const char *msg);
+    int log_level;
+}};
+
+void unsafe_direct_snprintf_literal(void) {{
+    char buf[256];
+    int ret = snprintf(buf, sizeof(buf) - 1, "{payload_300}");
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void unsafe_direct_snprintf_fmt_width(int x) {{
+    char buf[32];
+    int ret = snprintf(buf, sizeof(buf) - 1, "%40d", x);
+    if (ret < 0) {{
+        return;
+    }}
+    buf[ret] = '\0';
+}}
+
+void unsafe_vsnprintf_reachable_wrapper(const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void trigger_vsnprintf_overrun(void) {{
+    unsafe_vsnprintf_reachable_wrapper("%s", "{payload_300}");
+}}
+
+void unsafe_snprintf_param_wrapper(const char *msg) {{
+    char buf[256];
+    int ret = snprintf(buf, 255, "%s", msg);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void trigger_snprintf_overrun(void) {{
+    unsafe_snprintf_param_wrapper("{payload_300}");
+}}
+
+void safe_guarded_lt_extent(const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0 && ret < 256) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void safe_clamped_extent(void) {{
+    char buf[256];
+    int ret = snprintf(buf, 255, "{payload_300}");
+    if (ret >= 0) {{
+        if (ret >= 256) {{
+            ret = 255;
+        }}
+        buf[ret] = '\0';
+    }}
+}}
+
+void unk_cmt_log_print_nullable_cb(struct log_ctx *ctx, const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    if (!ctx->log_cb) {{
+        return;
+    }}
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void trigger_cmt_log_print_overrun(struct log_ctx *ctx) {{
+    unk_cmt_log_print_nullable_cb(ctx, "%s", "{payload_300}");
+}}
+
+void unk_if_cb_branch_overrun(struct log_ctx *ctx) {{
+    char buf[256];
+    if (ctx->log_cb) {{
+        int ret = snprintf(buf, 255, "{payload_300}");
+        if (ret >= 0) {{
+            buf[ret] = '\0';
+        }}
+    }}
+}}
+
+void unk_short_caller_control(const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void trigger_short_control(void) {{
+    unk_short_caller_control("%s", "{payload_100}");
+}}
+
+void unk_unproved_input_len(const char *s) {{
+    char buf[256];
+    int ret = snprintf(buf, 255, "%s", s);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+"#
+        );
+
+        let report = analyze_c_units_array_bounds(&[("log_vsnprintf.c".into(), src)]);
+        let per_fn = &report.function_verdicts;
+
+        for unsafe_fn in [
+            "unsafe_direct_snprintf_literal",
+            "unsafe_direct_snprintf_fmt_width",
+            "unsafe_vsnprintf_reachable_wrapper",
+            "unsafe_snprintf_param_wrapper",
+        ] {
+            assert_eq!(
+                per_fn.get(unsafe_fn),
+                Some(&RefinementVerdict::Unsafe),
+                "{unsafe_fn} must be Unsafe (proved reachable snprintf/vsnprintf overrun): {:?}",
+                report.diagnostics
+            );
+        }
+
+        for safe_fn in ["safe_guarded_lt_extent", "safe_clamped_extent"] {
+            assert_eq!(
+                per_fn.get(safe_fn),
+                Some(&RefinementVerdict::Safe),
+                "{safe_fn} must prove Safe: {:?}",
+                report.diagnostics
+            );
+        }
+
+        for unk_fn in [
+            "unk_cmt_log_print_nullable_cb",
+            "unk_if_cb_branch_overrun",
+            "unk_short_caller_control",
+            "unk_unproved_input_len",
+        ] {
+            assert_eq!(
+                per_fn.get(unk_fn),
+                Some(&RefinementVerdict::Unknown),
+                "{unk_fn} must stay Unknown (fail-closed): {:?}",
+                report.diagnostics
+            );
+        }
+
+        // Redefined `snprintf` in the same TU must not be modeled as C99 `snprintf`.
+        let redefined_src = format!(
+            r#"
+int snprintf(char *s, __SIZE_TYPE__ n, const char *fmt, ...) {{
+    return 0;
+}}
+void unk_redefined_snprintf(void) {{
+    char buf[256];
+    int ret = snprintf(buf, 255, "{payload_300}");
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+"#
+        );
+        let redefined_report =
+            analyze_c_units_array_bounds(&[("redefined_snprintf.c".into(), redefined_src)]);
+        assert_eq!(
+            redefined_report
+                .function_verdicts
+                .get("unk_redefined_snprintf"),
+            Some(&RefinementVerdict::Unknown),
+            "unit-defined snprintf must stay Unknown (fail-closed): {:?}",
             redefined_report.diagnostics
         );
     }

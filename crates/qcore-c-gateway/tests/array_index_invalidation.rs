@@ -343,3 +343,108 @@ void bad_goto_cleanup_into_loop(void) { char a[10]; int i = 50; if (cond()) { go
         "source review missed ok cases: {ok_missed_by_review:?}"
     );
 }
+
+#[test]
+fn log_vsnprintf_ret_overrun_route_controls() {
+    // Card LOG-VSNPRINTF-RET-OVERRUN-ROUTE:
+    // Use `__SIZE_TYPE__` (LP64/LLP64 portable) and no hosted headers.
+    let payload_300 = "X".repeat(300);
+    let source = format!(
+        r#"
+typedef void *va_list;
+int snprintf(char *s, __SIZE_TYPE__ n, const char *fmt, ...);
+int vsnprintf(char *s, __SIZE_TYPE__ n, const char *fmt, va_list ap);
+void va_start(va_list ap, const char *fmt);
+void va_end(va_list ap);
+
+struct cmt_ctx {{
+    void (*log_cb)(const char *msg);
+}};
+
+void unsafe_log_vsnprintf_reachable(const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void call_unsafe_log(void) {{
+    unsafe_log_vsnprintf_reachable("%s", "{payload_300}");
+}}
+
+void safe_log_vsnprintf_guarded(const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0 && ret < 256) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void safe_log_snprintf_clamped(void) {{
+    char buf[256];
+    int ret = snprintf(buf, 255, "{payload_300}");
+    if (ret >= 0) {{
+        if (ret >= 256) {{
+            ret = 255;
+        }}
+        buf[ret] = '\0';
+    }}
+}}
+
+void unknown_cmt_log_print_nullable_cb(struct cmt_ctx *ctx, const char *fmt, ...) {{
+    char buf[256];
+    va_list args;
+    if (!ctx->log_cb) {{
+        return;
+    }}
+    va_start(args, fmt);
+    int ret = vsnprintf(buf, 255, fmt, args);
+    va_end(args);
+    if (ret >= 0) {{
+        buf[ret] = '\0';
+    }}
+}}
+
+void call_cmt_log_print(struct cmt_ctx *ctx) {{
+    unknown_cmt_log_print_nullable_cb(ctx, "%s", "{payload_300}");
+}}
+"#
+    );
+
+    let report = analyze_c_units_array_bounds(&[("log_vsnprintf_route.c".to_owned(), source)]);
+    assert_eq!(
+        report
+            .function_verdicts
+            .get("unsafe_log_vsnprintf_reachable"),
+        Some(&RefinementVerdict::Unsafe),
+        "reachable unchecked vsnprintf overrun must be Unsafe: {:?}",
+        report.diagnostics
+    );
+    assert_eq!(
+        report.function_verdicts.get("safe_log_vsnprintf_guarded"),
+        Some(&RefinementVerdict::Safe),
+        "guarded ret < 256 must be Safe: {:?}",
+        report.diagnostics
+    );
+    assert_eq!(
+        report.function_verdicts.get("safe_log_snprintf_clamped"),
+        Some(&RefinementVerdict::Safe),
+        "clamped ret = 255 must be Safe: {:?}",
+        report.diagnostics
+    );
+    assert_eq!(
+        report
+            .function_verdicts
+            .get("unknown_cmt_log_print_nullable_cb"),
+        Some(&RefinementVerdict::Unknown),
+        "unchecked buf[ret] behind unproved/null log_cb guard must stay Unknown: {:?}",
+        report.diagnostics
+    );
+}

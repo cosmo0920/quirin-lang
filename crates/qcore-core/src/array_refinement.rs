@@ -71,6 +71,21 @@ pub struct SymbolicUpperBound {
     pub margin: u64,
 }
 
+/// Reachability precondition for promoting an unguarded C99 §7.21.6.5
+/// `snprintf`/`vsnprintf` return write `buf[ret]` from `Unknown` to `Unsafe`.
+///
+/// Mirrors `QCore.ArrayRefinement.SnprintfOverrunPrecondition` in
+/// `proof/QCore/ArrayRefinement.lean` (card `LOG-VSNPRINTF-RET-OVERRUN-ROUTE`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct SnprintfOverrunPrecondition {
+    /// True iff no unproved/nullable callback or external reachability guard
+    /// (such as `if (!ctx->log_cb) return;`) gates the call or write site.
+    pub reachable_without_unproved_guard: bool,
+    /// Proved lower bound on the C99 would-be output length at a reachable
+    /// call site (`None` when the format/input length is unproved).
+    pub min_would_be_len: Option<i128>,
+}
+
 /// Refinement predicate on an integer index variable:
 /// `lo <= v <= hi` intersected with all `v + margin < len(extent)`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -399,6 +414,59 @@ impl IndexRefinement {
         }
     }
 
+    /// C99 §7.21.6.5 `snprintf`/`vsnprintf` return range: `< 0` on encoding
+    /// error or the would-be output length up to `INT_MAX`, **unbounded** by
+    /// the buffer size argument.
+    ///
+    /// Mirrors `QCore.ArrayRefinement.snprintfReturnRange`.
+    #[must_use]
+    pub fn snprintf_return() -> Self {
+        Self::range(i128::from(i32::MIN), i128::from(i32::MAX))
+    }
+
+    /// Whether `v` is admitted by this refinement's `[lo, hi]` interval.
+    ///
+    /// Mirrors `QCore.ArrayRefinement.admits`.
+    #[must_use]
+    pub fn admits(&self, v: i128) -> bool {
+        self.lo.is_none_or(|lo| lo <= v) && self.hi.is_none_or(|hi| v <= hi)
+    }
+
+    /// Reachability-gated classification for a `snprintf`/`vsnprintf` return
+    /// index into a fixed-size array of `extent` elements.
+    ///
+    /// Mirrors `QCore.ArrayRefinement.classifySnprintfWrite`
+    /// (card `LOG-VSNPRINTF-RET-OVERRUN-ROUTE`):
+    /// - Guarded/clamped (`check_bounds == Safe`) -> `Safe`.
+    /// - Universally out-of-bounds (`check_bounds == Unsafe`) -> `Unsafe`.
+    /// - Otherwise (`check_bounds == Unknown`), promotes to `Unsafe` only when
+    ///   `pre.reachable_without_unproved_guard` is `true`,
+    ///   `pre.min_would_be_len` is `Some(min_len)` with `min_len >= extent`,
+    ///   and `self.admits(min_len)` holds.
+    /// - Everything else stays fail-closed `Unknown`.
+    #[must_use]
+    pub fn classify_snprintf_write(
+        &self,
+        extent: u64,
+        pre: &SnprintfOverrunPrecondition,
+    ) -> RefinementVerdict {
+        match self.check_bounds(&ArrayExtent::Const(extent)) {
+            RefinementVerdict::Safe => RefinementVerdict::Safe,
+            RefinementVerdict::Unsafe => RefinementVerdict::Unsafe,
+            RefinementVerdict::Unknown => {
+                if pre.reachable_without_unproved_guard
+                    && let Some(min_len) = pre.min_would_be_len
+                    && min_len >= i128::from(extent)
+                    && self.admits(min_len)
+                {
+                    RefinementVerdict::Unsafe
+                } else {
+                    RefinementVerdict::Unknown
+                }
+            }
+        }
+    }
+
     /// Lift this interval/symbolic refinement into a [`ModularIndexRefinement`]
     /// with congruence constraint `v % modulus == remainder` (fail-closed:
     /// invalid `modulus == 0 || remainder >= modulus` drops the congruence).
@@ -682,5 +750,71 @@ mod tests {
         assert!(mod8.subsumes(&mod4));
         assert!(!mod4.subsumes(&mod8));
         assert_eq!(mod8.join(&mod4).modular, None);
+    }
+
+    #[test]
+    fn snprintf_return_and_reachability_gated_overrun_classification() {
+        let raw_ret = IndexRefinement::snprintf_return();
+        assert_eq!(raw_ret.lo, Some(i128::from(i32::MIN)));
+        assert_eq!(raw_ret.hi, Some(i128::from(i32::MAX)));
+
+        let nonneg_ret = raw_ret.narrow_ge(0);
+        assert_eq!(
+            nonneg_ret.check_bounds(&ArrayExtent::Const(256)),
+            RefinementVerdict::Unknown
+        );
+        assert!(nonneg_ret.admits(300));
+
+        // 1. Reachable without unproved guard and would-be length >= 256 -> Unsafe.
+        let reachable_overrun = SnprintfOverrunPrecondition {
+            reachable_without_unproved_guard: true,
+            min_would_be_len: Some(300),
+        };
+        assert_eq!(
+            nonneg_ret.classify_snprintf_write(256, &reachable_overrun),
+            RefinementVerdict::Unsafe
+        );
+
+        // 2. Guarded (`ret < 256`) or clamped (`ret = 255`) -> Safe even with 300-byte payload.
+        assert_eq!(
+            nonneg_ret
+                .narrow_lt(256)
+                .classify_snprintf_write(256, &reachable_overrun),
+            RefinementVerdict::Safe
+        );
+        assert_eq!(
+            nonneg_ret
+                .clamp_upper(255)
+                .classify_snprintf_write(256, &reachable_overrun),
+            RefinementVerdict::Safe
+        );
+
+        // 3. Behind unproved/nullable callback guard -> Unknown (fail-closed).
+        let gated_by_cb = SnprintfOverrunPrecondition {
+            reachable_without_unproved_guard: false,
+            min_would_be_len: Some(300),
+        };
+        assert_eq!(
+            nonneg_ret.classify_snprintf_write(256, &gated_by_cb),
+            RefinementVerdict::Unknown
+        );
+
+        // 4. Unproved input length or short (< 256) payload -> Unknown (fail-closed).
+        let unproved_len = SnprintfOverrunPrecondition {
+            reachable_without_unproved_guard: true,
+            min_would_be_len: None,
+        };
+        assert_eq!(
+            nonneg_ret.classify_snprintf_write(256, &unproved_len),
+            RefinementVerdict::Unknown
+        );
+        let short_len = SnprintfOverrunPrecondition {
+            reachable_without_unproved_guard: true,
+            min_would_be_len: Some(100),
+        };
+        assert_eq!(
+            nonneg_ret.classify_snprintf_write(256, &short_len),
+            RefinementVerdict::Unknown
+        );
     }
 }

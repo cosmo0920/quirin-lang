@@ -99,3 +99,12 @@ import QCore.Vectors.ArrayRefinementVectors
 #print axioms QCore.ArrayRefinement.call_ret_lt_arg_in_bounds
 #print axioms QCore.ArrayRefinement.call_ret_wrong_bound_admits_oob
 #print axioms QCore.ArrayRefinement.call_ret_signed_neg_one_admits_oob
+#print axioms QCore.ArrayRefinement.admits_iff_satisfies
+#print axioms QCore.ArrayRefinement.snprintf_return_unbounded_by_size
+#print axioms QCore.ArrayRefinement.classifySnprintfWrite_safe_implies_in_bounds
+#print axioms QCore.ArrayRefinement.classifySnprintfWrite_unsafe_has_witness
+#print axioms QCore.ArrayRefinement.classifySnprintfWrite_guarded_safe
+#print axioms QCore.ArrayRefinement.classifySnprintfWrite_unproved_guard_unknown
+#print axioms QCore.ArrayRefinement.classifySnprintfWrite_unproved_len_unknown
+#print axioms QCore.ArrayRefinement.classifySnprintfWrite_short_len_unknown
+#print axioms QCore.ArrayRefinement.cmt_log_vsnprintf_overrun_trichotomy

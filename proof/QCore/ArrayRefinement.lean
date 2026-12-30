@@ -1203,4 +1203,195 @@ theorem call_ret_signed_neg_one_admits_oob :
   refine ⟨by omega, by omega, ?_⟩
   simp [inBounds]
 
+-- ---------------------------------------------------------------------------
+-- C99 §7.21.6.5 `snprintf`/`vsnprintf` return-range model and
+-- reachability-gated overrun classification (card LOG-VSNPRINTF-RET-OVERRUN-ROUTE,
+-- `crates/qcore-core/src/array_refinement.rs` and
+-- `crates/qcore-c-gateway/src/array_bounds.rs`).
+-- ---------------------------------------------------------------------------
+
+/-- C99 `INT_MIN` for 32-bit `int` (`-2^31`). -/
+def c99IntMin : Int := -2147483648
+
+/-- C99 `INT_MAX` for 32-bit `int` (`2^31 - 1`). -/
+def c99IntMax : Int := 2147483647
+
+/-- C99 §7.21.6.5 `snprintf`/`vsnprintf` return refinement: `< 0` on encoding
+error or the would-be output length up to `INT_MAX`, **unbounded** by the
+buffer `size` argument. -/
+def snprintfReturnRange : IndexRefinement :=
+  { lo := some c99IntMin, hi := some c99IntMax }
+
+/-- `snprintf`/`vsnprintf` return after an `if (ret >= 0)` guard: `[0, INT_MAX]`,
+still unbounded by the buffer `size` argument. -/
+def snprintfNonNegReturnRange : IndexRefinement :=
+  narrowGe snprintfReturnRange 0
+
+/-- Reachability precondition for promoting an unguarded `snprintf`/`vsnprintf`
+return write `buf[ret]` from `Unknown` to `Unsafe`.
+- `reachableWithoutUnprovedGuard`: `true` iff no unproved/nullable callback or
+  external reachability guard (e.g. `if (!ctx->log_cb) return;`) gates the site.
+- `minWouldBeLen`: proved lower bound `L` on the C99 would-be output length at
+  a reachable call site (`none` when the format/input length is unproved). -/
+structure SnprintfOverrunPrecondition where
+  reachableWithoutUnprovedGuard : Bool
+  minWouldBeLen : Option Int
+  deriving DecidableEq, Repr
+
+/-- Decidable predicate mirroring `IndexRefinement::admits`: whether `v` lies
+within `r`'s `[lo, hi]` interval. -/
+def admits (r : IndexRefinement) (v : Int) : Bool :=
+  (match r.lo with | some l => decide (l ≤ v) | none => true) &&
+  (match r.hi with | some h => decide (v ≤ h) | none => true)
+
+theorem admits_iff_satisfies (r : IndexRefinement) (v : Int) :
+    admits r v = true ↔ satisfies r v := by
+  unfold admits satisfies
+  cases r.lo <;> cases r.hi <;> simp
+
+/-- Reachability-gated classification for a `snprintf`/`vsnprintf` return index
+into a fixed-size array of extent `ext`. Mirrors
+`IndexRefinement::classify_snprintf_write`:
+- If `checkBounds r (.constLen ext)` already discharges `.safe` (e.g. `ret < N`
+  guard or clamp `if (ret >= N) ret = N - 1;`), returns `.safe`.
+- If `checkBounds r (.constLen ext)` already proves `.unsafeAccess`, returns
+  `.unsafeAccess`.
+- Otherwise (`checkBounds` is `.unknown`), promotes to `.unsafeAccess` **only**
+  when `pre.reachableWithoutUnprovedGuard = true`, `pre.minWouldBeLen = some L`
+  with `ext ≤ L`, and `r` still admits `L` (no `< N` guard excluded `L`).
+- In every other case (unproved callback guard, unproved input length, or
+  would-be length `< ext`), stays fail-closed `.unknown`. -/
+def classifySnprintfWrite (r : IndexRefinement) (ext : Nat)
+    (pre : SnprintfOverrunPrecondition) : RefinementVerdict :=
+  match checkBounds r (.constLen ext) with
+  | .safe => .safe
+  | .unsafeAccess => .unsafeAccess
+  | .unknown =>
+      match pre.reachableWithoutUnprovedGuard, pre.minWouldBeLen with
+      | true, some minLen =>
+          if (ext : Int) ≤ minLen && admits r minLen then .unsafeAccess
+          else .unknown
+      | _, _ => .unknown
+
+/-- C99 `snprintf`/`vsnprintf` return is never bounded by the buffer size
+argument: even after `if (ret >= 0)`, `[0, INT_MAX]` is never `Safe` for any
+array extent `n ≤ INT_MAX`, and admits an out-of-bounds index `n`. -/
+theorem snprintf_return_unbounded_by_size (n : Nat) (hn : (n : Int) ≤ c99IntMax) :
+    checkBounds snprintfNonNegReturnRange (.constLen n) ≠ .safe ∧
+    (∃ v : Int, satisfies snprintfNonNegReturnRange v ∧ ¬ inBounds v (.constLen n)) := by
+  unfold c99IntMax at hn
+  constructor
+  · unfold checkBounds snprintfNonNegReturnRange snprintfReturnRange narrowGe c99IntMin c99IntMax
+    simp only []
+    repeat (first | omega | split | simp)
+  · refine ⟨(n : Int), ?_, ?_⟩
+    · unfold satisfies snprintfNonNegReturnRange snprintfReturnRange narrowGe c99IntMin c99IntMax
+      simp only []
+      constructor <;> omega
+    · simp [inBounds]
+
+/-- Soundness of `Safe`: `classifySnprintfWrite` never certifies an out-of-bounds
+access as `Safe`. -/
+theorem classifySnprintfWrite_safe_implies_in_bounds (r : IndexRefinement) (ext : Nat)
+    (pre : SnprintfOverrunPrecondition) (v : Int)
+    (hsafe : classifySnprintfWrite r ext pre = .safe)
+    (hsat : satisfies r v) :
+    inBounds v (.constLen ext) := by
+  unfold classifySnprintfWrite at hsafe
+  cases hcb : checkBounds r (.constLen ext) with
+  | safe => exact safe_implies_in_bounds r (.constLen ext) v hcb hsat
+  | unsafeAccess => simp [hcb] at hsafe
+  | unknown =>
+      simp [hcb] at hsafe
+      cases hreach : pre.reachableWithoutUnprovedGuard <;>
+        cases hlen : pre.minWouldBeLen <;>
+        simp [hreach, hlen] at hsafe
+      split at hsafe <;> simp at hsafe
+
+/-- Soundness of `Unsafe`: every `.unsafeAccess` produced by
+`classifySnprintfWrite` either comes from a universally out-of-bounds interval
+(`checkBounds = .unsafeAccess`) or carries a proved-reachable witness `v`
+(`pre.reachableWithoutUnprovedGuard = true`, `pre.minWouldBeLen = some v`,
+`satisfies r v`, `¬ inBounds v (.constLen ext)`). -/
+theorem classifySnprintfWrite_unsafe_has_witness (r : IndexRefinement) (ext : Nat)
+    (pre : SnprintfOverrunPrecondition)
+    (hunsafe : classifySnprintfWrite r ext pre = .unsafeAccess) :
+    checkBounds r (.constLen ext) = .unsafeAccess ∨
+    (pre.reachableWithoutUnprovedGuard = true ∧
+      ∃ v : Int, pre.minWouldBeLen = some v ∧ satisfies r v ∧ ¬ inBounds v (.constLen ext)) := by
+  unfold classifySnprintfWrite at hunsafe
+  cases hcb : checkBounds r (.constLen ext) with
+  | safe => simp [hcb] at hunsafe
+  | unsafeAccess => exact Or.inl rfl
+  | unknown =>
+      simp [hcb] at hunsafe
+      cases hreach : pre.reachableWithoutUnprovedGuard with
+      | false => simp [hreach] at hunsafe
+      | true =>
+          cases hlen : pre.minWouldBeLen with
+          | none => simp [hreach, hlen] at hunsafe
+          | some minLen =>
+              simp [hreach, hlen] at hunsafe
+              rcases hunsafe with ⟨hle, hadm⟩
+              refine Or.inr ⟨rfl, minLen, rfl, (admits_iff_satisfies r minLen).mp hadm, ?_⟩
+              simp [inBounds]
+              omega
+
+/-- Guarded or clamped `ret` (`0 ≤ lo` and `hi < ext`) always classifies as
+`Safe`, even when the format/input would-be length exceeds `ext`. -/
+theorem classifySnprintfWrite_guarded_safe (r : IndexRefinement) (ext : Nat)
+    (pre : SnprintfOverrunPrecondition)
+    (hsafe : checkBounds r (.constLen ext) = .safe) :
+    classifySnprintfWrite r ext pre = .safe := by
+  unfold classifySnprintfWrite
+  rw [hsafe]
+
+/-- Fail-closed under unproved/nullable callback guard (e.g. `if (!ctx->log_cb) return;`
+in cmetrics/ctraces): when `reachableWithoutUnprovedGuard = false` and
+`checkBounds` is `.unknown`, `classifySnprintfWrite` stays `.unknown` even when
+`minWouldBeLen` exceeds `ext`. -/
+theorem classifySnprintfWrite_unproved_guard_unknown (r : IndexRefinement) (ext : Nat)
+    (minLen : Option Int)
+    (hunk : checkBounds r (.constLen ext) = .unknown) :
+    classifySnprintfWrite r ext ⟨false, minLen⟩ = .unknown := by
+  unfold classifySnprintfWrite
+  rw [hunk]
+
+/-- Fail-closed under unproved input/format length: when `minWouldBeLen = none`
+and `checkBounds` is `.unknown`, `classifySnprintfWrite` stays `.unknown`. -/
+theorem classifySnprintfWrite_unproved_len_unknown (r : IndexRefinement) (ext : Nat)
+    (reachable : Bool)
+    (hunk : checkBounds r (.constLen ext) = .unknown) :
+    classifySnprintfWrite r ext ⟨reachable, none⟩ = .unknown := by
+  unfold classifySnprintfWrite
+  rw [hunk]
+  cases reachable <;> rfl
+
+/-- Fail-closed when the proved would-be length is strictly below `ext` (e.g.
+`"hi"` into `char buf[32]` without a `ret >= 0` guard): stays `.unknown`. -/
+theorem classifySnprintfWrite_short_len_unknown (r : IndexRefinement) (ext : Nat)
+    (reachable : Bool) (minLen : Int)
+    (hunk : checkBounds r (.constLen ext) = .unknown)
+    (hshort : minLen < (ext : Int)) :
+    classifySnprintfWrite r ext ⟨reachable, some minLen⟩ = .unknown := by
+  unfold classifySnprintfWrite
+  rw [hunk]
+  cases reachable with
+  | false => rfl
+  | true =>
+      have hne : ¬ ((ext : Int) ≤ minLen) := by omega
+      simp [hne]
+
+/-- Concrete witness for the `cmt_log_print` / `ctr_log_print` 256-byte buffer
+shape with a 300-byte payload:
+1. Reachable without unproved guard and unchecked `< 256` -> `.unsafeAccess`.
+2. Behind unproved/null `log_cb` guard -> `.unknown` (fail-closed).
+3. Properly guarded (`[0, 255]`) or clamped -> `.safe`. -/
+theorem cmt_log_vsnprintf_overrun_trichotomy :
+    classifySnprintfWrite snprintfNonNegReturnRange 256 ⟨true, some 300⟩ = .unsafeAccess ∧
+    classifySnprintfWrite snprintfNonNegReturnRange 256 ⟨false, some 300⟩ = .unknown ∧
+    classifySnprintfWrite (narrowLt snprintfNonNegReturnRange 256) 256 ⟨true, some 300⟩ = .safe ∧
+    classifySnprintfWrite (clampUpper snprintfNonNegReturnRange 255) 256 ⟨true, some 300⟩ = .safe := by
+  decide
+
 end QCore.ArrayRefinement

@@ -2856,7 +2856,7 @@ fn one_pass(
         exit = Some(test(&mut state, report));
     } else {
         analyze_simple_stmt(
-            parts.step, unit_path, function, &mut state, defines, contracts, report,
+            parts.step, None, unit_path, function, &mut state, defines, contracts, report,
         );
         if parts.step_has_pp {
             state.widen_for_conditional();
