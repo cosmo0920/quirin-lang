@@ -58,11 +58,67 @@
 //! The Lean model is `QCore.OutSlotCallGlobalReach`, bound by the
 //! single-source vectors `tests/vectors/out_slot_call_global_reach.vectors.json`.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
 use crate::typed_access_path::IndirectCallUnit;
+
+/// The premise a row resting on this reading lists among its assumptions.
+pub(crate) const PREMISE: &str = "P-BORROW-FRAME for out slots: a bodiless callee called with \
+    no actual that may designate caller memory writes no caller object and returns no pointer \
+    through which one may be written";
+
+/// The rule the premise is carried under.
+pub(crate) const RULE: &str = "11ra";
+
+thread_local! {
+    static OBSERVING: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Run `work` while observing whether any accepted summary validation rested
+/// on `P-BORROW-FRAME` for out slots.
+pub(crate) fn observing<R>(work: impl FnOnce() -> R) -> (R, bool) {
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            OBSERVING.with(|stack| {
+                stack.borrow_mut().pop();
+            });
+        }
+    }
+    OBSERVING.with(|stack| {
+        stack.borrow_mut().push(false);
+    });
+    let pop = Pop;
+    let result = work();
+    let used = OBSERVING.with(|stack| stack.borrow().last().copied().unwrap_or(false));
+    drop(pop);
+    (result, used)
+}
+
+/// Whether `summary` relied on `P-BORROW-FRAME` for out slots.
+pub(crate) fn used_in(summary: &crate::legacy_c::LegacyFunctionSummary) -> bool {
+    summary
+        .rule_obligations
+        .premises
+        .iter()
+        .any(|carriage| carriage.rule == RULE && carriage.name == PREMISE)
+}
+
+/// Note that an accepted summary validation `summary` rested on
+/// `P-BORROW-FRAME` for out slots, if its `rule_obligations` carry it.
+pub(crate) fn note_validated(summary: &crate::legacy_c::LegacyFunctionSummary) {
+    if !used_in(summary) {
+        return;
+    }
+    OBSERVING.with(|stack| {
+        if let Some(used) = stack.borrow_mut().last_mut() {
+            *used = true;
+        }
+    });
+}
 
 /// How one function a call names may reach caller memory outside the call's
 /// actuals.
@@ -96,6 +152,13 @@ pub(crate) fn keeps(actual_reaches: bool, callees: &[Callee]) -> bool {
     !actual_reaches && callees.iter().copied().all(callee_excluded)
 }
 
+/// Whether keeping a bound slot across a call rests on `P-BORROW-FRAME` for
+/// out slots: the call keeps the slot and names a bodiless function (directly
+/// or through a global-free body's closure).
+pub(crate) fn rests_on_borrow_frame(actual_reaches: bool, callees: &[Callee]) -> bool {
+    keeps(actual_reaches, callees) && callees.contains(&Callee::Bodiless)
+}
+
 /// One mention a function body makes, as the reading classifies it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mention {
@@ -127,7 +190,10 @@ struct Body {
 pub(crate) struct Reader<'a, 'u> {
     unit: &'a IndirectCallUnit<'u>,
     bodies: BTreeMap<String, Option<Body>>,
-    classified: BTreeMap<String, Callee>,
+    /// `(class, reaches_bodiless)`: `reaches_bodiless` is `true` for a
+    /// bodiless function and for a global-free body whose closure visits at
+    /// least one bodiless function.
+    classified: BTreeMap<String, (Callee, bool)>,
 }
 
 impl<'a, 'u> Reader<'a, 'u> {
@@ -140,52 +206,63 @@ impl<'a, 'u> Reader<'a, 'u> {
     }
 
     /// The classes of every function `call` (a `CallExpr`) names, and
-    /// [`Callee::Indirect`] for every indirect call inside it.
+    /// [`Callee::Indirect`] for every indirect call inside it. A global-free
+    /// body whose closure reaches a bodiless function also contributes
+    /// [`Callee::Bodiless`] so [`rests_on_borrow_frame`] sees the premise.
     pub(crate) fn call_callees(&mut self, call: &Value) -> Vec<Callee> {
         let mut names = BTreeSet::new();
         let mut indirect = false;
         names_in(call, &mut names, &mut indirect);
-        let mut found = names
-            .iter()
-            .map(|name| self.classify(name))
-            .collect::<Vec<_>>();
+        let mut found = Vec::with_capacity(names.len());
+        for name in &names {
+            let (class, reaches_bodiless) = self.classify(name);
+            found.push(class);
+            if class == Callee::GlobalFree && reaches_bodiless {
+                found.push(Callee::Bodiless);
+            }
+        }
         if indirect {
             found.push(Callee::Indirect);
         }
         found
     }
 
-    /// The class of the function `name`: the closure over the functions its
-    /// body reaches.
-    fn classify(&mut self, name: &str) -> Callee {
+    /// The class of the function `name` and whether its closure reaches a
+    /// bodiless function.
+    fn classify(&mut self, name: &str) -> (Callee, bool) {
         if let Some(found) = self.classified.get(name) {
             return *found;
         }
         let found = match self.unit.bodies(name) {
-            0 => Callee::Bodiless,
+            0 => (Callee::Bodiless, true),
             1 => self.closure(name),
-            _ => Callee::Ambiguous,
+            _ => (Callee::Ambiguous, false),
         };
         self.classified.insert(name.to_owned(), found);
         found
     }
 
     /// Every function reachable from `root`'s body (each read once): the
-    /// root is global-free only when every reachable body is.
-    fn closure(&mut self, root: &str) -> Callee {
+    /// root is global-free only when every reachable body is. Also reports
+    /// whether the closure visited any bodiless function.
+    fn closure(&mut self, root: &str) -> (Callee, bool) {
         let mut seen = BTreeSet::from([root.to_owned()]);
         let mut pending = vec![root.to_owned()];
+        let mut saw_bodiless = false;
         while let Some(name) = pending.pop() {
             match self.unit.bodies(&name) {
-                0 => continue,
+                0 => {
+                    saw_bodiless = true;
+                    continue;
+                }
                 1 => {}
-                _ => return Callee::Reaching,
+                _ => return (Callee::Reaching, false),
             }
             let Some(body) = self.body(&name) else {
-                return Callee::Reaching;
+                return (Callee::Reaching, false);
             };
             if !body.own_free {
-                return Callee::Reaching;
+                return (Callee::Reaching, false);
             }
             for next in &body.names {
                 if seen.insert(next.clone()) {
@@ -193,7 +270,7 @@ impl<'a, 'u> Reader<'a, 'u> {
                 }
             }
         }
-        Callee::GlobalFree
+        (Callee::GlobalFree, saw_bodiless)
     }
 
     fn body(&mut self, name: &str) -> Option<&Body> {

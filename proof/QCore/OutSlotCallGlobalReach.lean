@@ -96,6 +96,15 @@ structure KeepQuery where
 def keepsOne (q : KeepQuery) : Bool :=
   keeps q.actualReaches [q.callee]
 
+/-- Whether keeping a bound slot across a call rests on `P-BORROW-FRAME` for
+out slots: the call keeps the slot and names a bodiless function (directly or
+through a global-free body's closure). -/
+def restsOnBorrowFrame (actualReaches : Bool) (callees : List Callee) : Bool :=
+  keeps actualReaches callees && callees.any (· == .bodiless)
+
+def restsOnBorrowFrameOne (q : KeepQuery) : Bool :=
+  restsOnBorrowFrame q.actualReaches [q.callee]
+
 /-- One mention a body makes (`Mention`). -/
 inductive Mention where
   | automatic
@@ -310,5 +319,89 @@ theorem a_static_mention_reaches (before after : List Mention)
 theorem an_indirect_call_reaches (rest : List (List Mention)) :
     classify 1 ([.indirectCall] :: rest) = .reaching := by
   simp [classify, closureFree, ownFree, mentionExcluded]
+
+/-- Whether keeping a bound slot across `c` rests on `P-BORROW-FRAME` for
+out slots. -/
+def callRestsOnBorrowFrame (c : Call) : Bool :=
+  restsOnBorrowFrame (OutSlotCallWrite.writes (actualClasses c)) (calleeClasses c)
+
+/-- The premises needed when `P-BORROW-FRAME` for out slots is NOT invoked:
+only excluded actuals (11r(8)) and global-free bodies, with no hypothesis
+for bodiless callees. -/
+structure GlobalFreePremises (c : Call) : Prop where
+  excluded_actual : ∀ p ∈ c.actuals, excluded p.1 = true → p.2 = false
+  excluded_global_free : ∀ p ∈ c.callees, p.1 = .globalFree → p.2 = false
+
+theorem rests_on_borrow_frame_implies_kept (actualReaches : Bool) (callees : List Callee)
+    (h : restsOnBorrowFrame actualReaches callees = true) :
+    keeps actualReaches callees = true := by
+  unfold restsOnBorrowFrame at h
+  simp only [Bool.and_eq_true] at h
+  exact h.1
+
+theorem no_borrow_frame_without_bodiless (actualReaches : Bool) (callees : List Callee)
+    (h : ∀ k ∈ callees, k ≠ .bodiless) :
+    restsOnBorrowFrame actualReaches callees = false := by
+  unfold restsOnBorrowFrame
+  have hany : callees.any (· == .bodiless) = false := by
+    rw [List.any_eq_false]
+    intro k hk
+    simp [h k hk]
+  simp [hany]
+
+theorem bodiless_kept_call_rests_on_borrow_frame (c : Call)
+    (hk : kept c = true) (hb : .bodiless ∈ calleeClasses c) :
+    callRestsOnBorrowFrame c = true := by
+  unfold callRestsOnBorrowFrame restsOnBorrowFrame
+  rw [Bool.and_eq_true]
+  refine ⟨hk, ?_⟩
+  rw [List.any_eq_true]
+  exact ⟨.bodiless, hb, by decide⟩
+
+theorem global_free_only_needs_no_borrow_frame (c : Call)
+    (hg : ∀ k ∈ calleeClasses c, k = .globalFree) :
+    callRestsOnBorrowFrame c = false := by
+  apply no_borrow_frame_without_bodiless
+  intro k hk
+  rw [hg k hk]
+  decide
+
+theorem no_kept_call_designates_without_borrow_frame (c : Call)
+    (h : GlobalFreePremises c) (hk : kept c = true)
+    (hn : callRestsOnBorrowFrame c = false) :
+    designatesSlot c = false := by
+  unfold kept keeps at hk
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hk
+  obtain ⟨hw, hall⟩ := hk
+  have hnobod : ∀ k ∈ calleeClasses c, k ≠ .bodiless := by
+    intro k hkmem hkeq
+    subst hkeq
+    have htrue : callRestsOnBorrowFrame c = true :=
+      bodiless_kept_call_rests_on_borrow_frame c (by
+        unfold kept keeps
+        simp [hw, hall]) hkmem
+    rw [hn] at htrue
+    cases htrue
+  unfold designatesSlot
+  simp only [Bool.or_eq_false_iff]
+  constructor
+  · rw [List.any_eq_false]
+    intro p hp
+    have hx : excluded p.1 = true := by
+      unfold OutSlotCallWrite.writes actualClasses at hw
+      rw [List.any_eq_false] at hw
+      have := hw p.1 (List.mem_map.mpr ⟨p, hp, rfl⟩)
+      simpa using this
+    simp [h.excluded_actual p hp hx]
+  · rw [List.any_eq_false]
+    intro p hp
+    have hmem : p.1 ∈ calleeClasses c := List.mem_map.mpr ⟨p, hp, rfl⟩
+    have hx : calleeExcluded p.1 = true := by
+      rw [List.all_eq_true] at hall
+      exact hall p.1 hmem
+    have hne : p.1 ≠ .bodiless := hnobod p.1 hmem
+    have hgf : p.1 = .globalFree := by
+      cases h1 : p.1 <;> simp [h1, calleeExcluded] at hx hne ⊢
+    simp [h.excluded_global_free p hp hgf]
 
 end QCore.OutSlotCallGlobalReach

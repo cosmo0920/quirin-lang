@@ -51,4 +51,23 @@ theorem mention_vectors_hold :
     mentionVectors.all (fun (a0, expected) => mentionExcluded a0 == expected) = true := by
   decide
 
+def restsOnBorrowFrameVectors : List (KeepQuery × Bool) :=
+  [ (⟨false, .bodiless⟩, true)
+  , (⟨false, .globalFree⟩, false)
+  , (⟨false, .reaching⟩, false)
+  , (⟨false, .indirect⟩, false)
+  , (⟨false, .ambiguous⟩, false)
+  , (⟨false, .unread⟩, false)
+  , (⟨true, .bodiless⟩, false)
+  , (⟨true, .globalFree⟩, false)
+  , (⟨true, .reaching⟩, false)
+  , (⟨true, .indirect⟩, false)
+  , (⟨true, .ambiguous⟩, false)
+  , (⟨true, .unread⟩, false)
+  ]
+
+theorem rests_on_borrow_frame_vectors_hold :
+    restsOnBorrowFrameVectors.all (fun (i, expected) => restsOnBorrowFrameOne i == expected) = true := by
+  decide
+
 end QCore.Vectors.OutSlotCallGlobalReachVectors

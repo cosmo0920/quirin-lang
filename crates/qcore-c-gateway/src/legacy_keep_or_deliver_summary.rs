@@ -201,6 +201,7 @@ fn validates(
     {
         return Validated::Neither;
     }
+    crate::legacy_c::out_slot_call_write::global_reach::note_validated(&run);
     let null_mode = summary.delivered.parameters.get(slot).copied();
     let held = owned_entry_holds(parameters, cfg, summary);
     match mode(null_mode, &[held]) {
@@ -291,7 +292,11 @@ fn owned_entry_holds(
             kept_observation
         })
         .collect::<Vec<_>>();
-    observations_match_contract(&kept, &entry, &run, &kept_observations)
+    let ok = observations_match_contract(&kept, &entry, &run, &kept_observations);
+    if ok {
+        crate::legacy_c::out_slot_call_write::global_reach::note_validated(&run);
+    }
+    ok
 }
 
 /// The mode the two runs read (`QCore.OutSlotKeepOrDeliver.keepOrDeliver`):

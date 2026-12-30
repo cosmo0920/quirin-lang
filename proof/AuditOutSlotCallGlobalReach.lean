@@ -32,5 +32,11 @@ write a non-automatic object poisons a bound out slot. -/
 #print axioms QCore.OutSlotCallGlobalReach.classify_global_free_iff
 #print axioms QCore.OutSlotCallGlobalReach.a_static_mention_reaches
 #print axioms QCore.OutSlotCallGlobalReach.an_indirect_call_reaches
+#print axioms QCore.OutSlotCallGlobalReach.rests_on_borrow_frame_implies_kept
+#print axioms QCore.OutSlotCallGlobalReach.no_borrow_frame_without_bodiless
+#print axioms QCore.OutSlotCallGlobalReach.bodiless_kept_call_rests_on_borrow_frame
+#print axioms QCore.OutSlotCallGlobalReach.global_free_only_needs_no_borrow_frame
+#print axioms QCore.OutSlotCallGlobalReach.no_kept_call_designates_without_borrow_frame
 #print axioms QCore.Vectors.OutSlotCallGlobalReachVectors.keep_vectors_hold
 #print axioms QCore.Vectors.OutSlotCallGlobalReachVectors.mention_vectors_hold
+#print axioms QCore.Vectors.OutSlotCallGlobalReachVectors.rests_on_borrow_frame_vectors_hold

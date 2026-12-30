@@ -332,3 +332,191 @@ fn verdict_lock_matches() {
         "locks/out_slot_call_global_reach.verdicts.lock"
     ));
 }
+
+fn has_borrow_frame_premise(result: &UnrestrictedLegacyResult, function: &str) -> bool {
+    let row = program(result)
+        .functions
+        .get(function)
+        .unwrap_or_else(|| panic!("no row for `{function}`"));
+    row.rule_obligations
+        .premises
+        .iter()
+        .any(|carriage| carriage.rule == "11ra" && carriage.name.contains("P-BORROW-FRAME"))
+}
+
+fn analyze_fixture(entry: &str, body: &str, extra_contracts: &str) -> UnrestrictedLegacyResult {
+    let source = format!("{DECLARATIONS}\n{body}");
+    let combined = if extra_contracts.is_empty() {
+        CONTRACTS.to_owned()
+    } else {
+        format!("{CONTRACTS}\n{extra_contracts}")
+    };
+    let loaded = load_resource_contract_sources(&BTreeMap::from([(
+        "out_slot_call_global_reach.qv".to_owned(),
+        combined,
+    )]))
+    .expect("the synthetic contracts load");
+    let result = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        entry,
+        &loaded,
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    if let UnrestrictedLegacyResult::Safe(certificate) = &result {
+        check_legacy_safety_certificate(certificate)
+            .expect("a Safe result carries a certificate that rechecks");
+    }
+    result
+}
+
+/// Card OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING: `P-BORROW-FRAME` for out
+/// slots (rule `11ra`) appears in `rule_obligations.premises` when and only
+/// when a validated bound out slot survives a call resting on a bodiless
+/// function (directly or through a global-free helper's closure), and is
+/// attributed to in-unit callers whose derivation reads that summary.
+#[test]
+fn borrow_frame_premise_listed_when_and_only_when_used() {
+    if !clang_available() {
+        return;
+    }
+
+    // Positive 1: direct call to bodiless `x_peek` after `*buf = data` (exit-specific
+    // relational summary + 12s(2) row for `r`, and attributed to caller `w`,
+    // NOT to an unrelated function `u` in the same translation unit).
+    let bodiless_tu = format!(
+        "{}\nint u(void) {{\n char *p = x_alloc(8);\n if (!p) return -1;\n x_free(p);\n return 0;\n }}",
+        slot_then("", "x_peek(1u);")
+    );
+    let r_direct = analyze_fixture("r", &bodiless_tu, "");
+    assert!(matches!(r_direct, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&r_direct, "r"),
+        "r keeps bound *buf across bodiless x_peek: must list P-BORROW-FRAME"
+    );
+    let w_direct = analyze_fixture("w", &bodiless_tu, "");
+    assert!(matches!(w_direct, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&w_direct, "w"),
+        "caller w reads r's inferred summary: must list P-BORROW-FRAME"
+    );
+    let u_direct = analyze_fixture("u", &bodiless_tu, "");
+    assert!(matches!(u_direct, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        !has_borrow_frame_premise(&u_direct, "u"),
+        "unrelated function u in the same TU must not list P-BORROW-FRAME"
+    );
+
+    // Positive 2: global-free helper `twice` whose closure calls bodiless `x_peek`.
+    let transitive_body = slot_then(
+        "static int pure(int k) {\n return k + 1;\n }\n\
+         static int twice(int k) {\n return pure(pure(k)) + x_peek(1u);\n }",
+        "twice(1);",
+    );
+    let r_trans = analyze_fixture("r", &transitive_body, "");
+    assert!(matches!(r_trans, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&r_trans, "r"),
+        "r keeps bound *buf across global-free twice reaching bodiless x_peek"
+    );
+    let w_trans = analyze_fixture("w", &transitive_body, "");
+    assert!(matches!(w_trans, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&w_trans, "w"),
+        "caller w reads r's summary resting on transitive bodiless x_peek"
+    );
+
+    // Positive 3: W4 every-exit Out summary (always writes `*buf`, then calls bodiless `x_peek`).
+    let w4_out_body = "\
+        static void fill(char **buf) {\n char *data = x_alloc(8);\n *buf = data;\n x_peek(1u);\n }\n\
+        int w(void) {\n char *b;\n fill(&b);\n x_free(b);\n return 0;\n }";
+    let fill_res = analyze_fixture("fill", w4_out_body, "");
+    assert!(matches!(fill_res, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&fill_res, "fill"),
+        "W4 Out function fill keeping *buf across x_peek must list P-BORROW-FRAME"
+    );
+    let w_fill = analyze_fixture("w", w4_out_body, "");
+    assert!(matches!(w_fill, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&w_fill, "w"),
+        "caller w reading W4 Out summary of fill must list P-BORROW-FRAME"
+    );
+
+    // Positive 4: declared `resource_out` contract on `fill_decl` keeping `*buf` across `x_peek`.
+    let declared_out_contract = "\
+        extern fn fill_decl(buf: ptr<mut, ptr<mut, u8>>) -> unit\n\
+        contract { requires resource_contract_v1;\n\
+                   ensures normal resource_out(buf, nullable);\n\
+                   ensures normal resource_return_none(); };";
+    let declared_out_body = "\
+        void fill_decl(char **buf) {\n char *data = x_alloc(8);\n *buf = data;\n x_peek(1u);\n }";
+    let decl_res = analyze_fixture("fill_decl", declared_out_body, declared_out_contract);
+    assert!(matches!(decl_res, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        has_borrow_frame_premise(&decl_res, "fill_decl"),
+        "declared resource_out body keeping *buf across x_peek must list P-BORROW-FRAME"
+    );
+
+    // Negative 1: pure global-free helper (calls no bodiless function).
+    let pure_body = slot_then("static int pure(int k) {\n return k + 1;\n }", "pure(1);");
+    let r_pure = analyze_fixture("r", &pure_body, "");
+    assert!(matches!(r_pure, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        !has_borrow_frame_premise(&r_pure, "r"),
+        "pure global-free helper needs no P-BORROW-FRAME"
+    );
+    let w_pure = analyze_fixture("w", &pure_body, "");
+    assert!(matches!(w_pure, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        !has_borrow_frame_premise(&w_pure, "w"),
+        "caller of pure global-free helper needs no P-BORROW-FRAME"
+    );
+
+    // Negative 2: pointer-free global read helper (calls no bodiless function).
+    let read_body = slot_then(
+        "static int check(int l) {\n return level >= l;\n }",
+        "check(2);",
+    );
+    let r_read = analyze_fixture("r", &read_body, "");
+    assert!(matches!(r_read, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        !has_borrow_frame_premise(&r_read, "r"),
+        "pointer-free global read helper needs no P-BORROW-FRAME"
+    );
+
+    // Negative 3: bodiless call BEFORE `*buf = data` (slot not yet bound).
+    let before_body = format!(
+        "static int r(char **buf) {{\n char *data = x_alloc(8);\n \
+         if (!data) {{\n return -1;\n }} x_peek(1u);\n *buf = data;\n return 0;\n }} {CALLER}"
+    );
+    let r_before = analyze_fixture("r", &before_body, "");
+    assert!(matches!(r_before, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        !has_borrow_frame_premise(&r_before, "r"),
+        "bodiless call before slot is bound must not list P-BORROW-FRAME"
+    );
+
+    // Negative 4: bodiless call on the unwritten path only (slot not bound there).
+    let unwritten_body = format!(
+        "static int r(char **buf) {{\n char *data = x_alloc(8);\n \
+         if (!data) {{\n x_peek(1u);\n return -1;\n }} *buf = data;\n return 0;\n }} {CALLER}"
+    );
+    let r_unwritten = analyze_fixture("r", &unwritten_body, "");
+    assert!(matches!(r_unwritten, UnrestrictedLegacyResult::Safe(_)));
+    assert!(
+        !has_borrow_frame_premise(&r_unwritten, "r"),
+        "bodiless call on unwritten path must not list P-BORROW-FRAME"
+    );
+
+    // Negative 5: poisoned call (`reset()` writes file-scope `g`, falls back to Unknown).
+    let poisoned_body = slot_then(RESET, "reset();");
+    let r_poison = analyze_fixture("r", &poisoned_body, "");
+    assert!(matches!(r_poison, UnrestrictedLegacyResult::Unknown { .. }));
+    assert!(
+        !has_borrow_frame_premise(&r_poison, "r"),
+        "poisoned fallback row must not list P-BORROW-FRAME"
+    );
+}

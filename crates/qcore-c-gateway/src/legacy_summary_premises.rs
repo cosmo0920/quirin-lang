@@ -168,13 +168,19 @@ pub(super) fn class_validates_under_reported_premises(
                 true,
                 EntryCustody::build(&cfg, parameters, analysis).is_some_and(|entry| {
                     let (summary, observations) = analyze_cfg_with_entry(cfg, &entry);
-                    super::observations_match_class(
+                    let ok = super::observations_match_class(
                         analysis,
                         unwritten,
                         &entry,
                         &summary,
                         &observations,
-                    )
+                    );
+                    if ok {
+                        crate::legacy_c::out_slot_call_write::global_reach::note_validated(
+                            &summary,
+                        );
+                    }
+                    ok
                 }),
             ),
         }
@@ -200,7 +206,11 @@ pub(super) fn validates_on(
         return false;
     };
     let (summary, observations) = analyze_cfg_with_entry(cfg, &entry);
-    observations_match_contract(candidate, &entry, &summary, &observations)
+    let ok = observations_match_contract(candidate, &entry, &summary, &observations);
+    if ok {
+        crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
+    }
+    ok
 }
 
 /// The contextual (ranked recursive) route: both context CFGs rebuilt with

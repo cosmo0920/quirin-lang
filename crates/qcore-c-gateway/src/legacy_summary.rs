@@ -552,22 +552,29 @@ pub(crate) fn derive_custody_summaries(
                     }
                     continue;
                 }
-                let ordinary = infer_validated_summary(tokens, &name, &derivation.environment)
-                    .or_else(|| {
-                        if contracts.contract(&name).is_some() {
-                            return places.read(&name, |tokens| {
-                                infer_validated_summary(tokens, &name, &derivation.environment)
-                            });
-                        }
-                        let (found, used) = effective_type::with_premise(&name, || {
-                            infer_validated_summary(tokens, &name, &derivation.environment)
-                        });
-                        found.filter(|contract| {
-                            used && contract
-                                .parameters
-                                .iter()
-                                .any(|mode| matches!(mode, ResourceParameterMode::Out { .. }))
-                        })
+                let (ordinary, borrow_frame) =
+                    crate::legacy_c::out_slot_call_write::global_reach::observing(|| {
+                        infer_validated_summary(tokens, &name, &derivation.environment).or_else(
+                            || {
+                                if contracts.contract(&name).is_some() {
+                                    return places.read(&name, |tokens| {
+                                        infer_validated_summary(
+                                            tokens,
+                                            &name,
+                                            &derivation.environment,
+                                        )
+                                    });
+                                }
+                                let (found, used) = effective_type::with_premise(&name, || {
+                                    infer_validated_summary(tokens, &name, &derivation.environment)
+                                });
+                                found.filter(|contract| {
+                                    used && contract.parameters.iter().any(|mode| {
+                                        matches!(mode, ResourceParameterMode::Out { .. })
+                                    })
+                                })
+                            },
+                        )
                     });
                 match ordinary {
                     Some(contract) => {
@@ -624,6 +631,13 @@ pub(crate) fn derive_custody_summaries(
                             }
                             Some(_) => {}
                             None => {
+                                if borrow_frame {
+                                    crate::arm_obligations::carry_declaration_premise(
+                                        &name,
+                                        crate::legacy_c::out_slot_call_write::global_reach::RULE,
+                                        crate::legacy_c::out_slot_call_write::global_reach::PREMISE,
+                                    );
+                                }
                                 derivation
                                     .environment
                                     .insert_contract(name.clone(), contract.clone());
@@ -696,12 +710,15 @@ pub(crate) fn derive_custody_summaries(
                     // Card CG23-RELATIONAL-POSTCONDITIONS (rule 11r): the
                     // exit-specific route, after every ordinary one.
                     None if contracts.contract(&name).is_none() => {
-                        let inferred = relational::infer_exit_specific(
-                            tokens,
-                            &name,
-                            &derivation.environment,
-                            infer_exit_class_premised,
-                        );
+                        let (inferred, borrow_frame) =
+                            crate::legacy_c::out_slot_call_write::global_reach::observing(|| {
+                                relational::infer_exit_specific(
+                                    tokens,
+                                    &name,
+                                    &derivation.environment,
+                                    infer_exit_class_premised,
+                                )
+                            });
                         // Card OUT-PARAMETER-SCALAR-FRAME-PREMISE (rule
                         // 11r(7)): whether a class rests on the premise.
                         let premised = effective_type::take_premised(&name);
@@ -719,38 +736,77 @@ pub(crate) fn derive_custody_summaries(
                                         effective_type::PREMISE,
                                     );
                                 }
+                                if borrow_frame {
+                                    crate::arm_obligations::carry_declaration_premise(
+                                        &name,
+                                        crate::legacy_c::out_slot_call_write::global_reach::RULE,
+                                        crate::legacy_c::out_slot_call_write::global_reach::PREMISE,
+                                    );
+                                }
                                 derivation.environment.insert_relational(name, summary);
                                 installed = true;
                             }
                             Some(_) => still_pending.push(name),
                             // Card CALLEE-RETENTION-CLASS1 (rule 12s): the
                             // forwarding route, after the exit-specific one.
-                            None => match relational_forwarding::infer_forwarded(
-                                tokens,
-                                &name,
-                                &derivation.environment,
-                                infer_validated_summary,
-                            ) {
-                                Some(summary) => {
-                                    derivation.environment.insert_relational(name, summary);
-                                    installed = true;
+                            None => {
+                                let (forwarded, fwd_borrow_frame) =
+                                    crate::legacy_c::out_slot_call_write::global_reach::observing(
+                                        || {
+                                            relational_forwarding::infer_forwarded(
+                                                tokens,
+                                                &name,
+                                                &derivation.environment,
+                                                infer_validated_summary,
+                                            )
+                                        },
+                                    );
+                                match forwarded {
+                                    Some(summary) => {
+                                        if fwd_borrow_frame {
+                                            crate::arm_obligations::carry_declaration_premise(
+                                                &name,
+                                                crate::legacy_c::out_slot_call_write::global_reach::RULE,
+                                                crate::legacy_c::out_slot_call_write::global_reach::PREMISE,
+                                            );
+                                        }
+                                        derivation.environment.insert_relational(name, summary);
+                                        installed = true;
+                                    }
+                                    // Card OUT-SLOT-CONDITIONAL-DELIVERY (rule
+                                    // 85), after every other route: an in-out
+                                    // slot kept where non-null and delivered
+                                    // where null, in its own table.
+                                    None if component.len() == 1 => {
+                                        let (kod, kod_borrow_frame) =
+                                            crate::legacy_c::out_slot_call_write::global_reach::observing(
+                                                || {
+                                                    keep_or_deliver::infer(
+                                                        tokens,
+                                                        &name,
+                                                        &derivation.environment,
+                                                    )
+                                                },
+                                            );
+                                        if let Some(summary) = kod {
+                                            if kod_borrow_frame {
+                                                crate::arm_obligations::carry_declaration_premise(
+                                                    &name,
+                                                    crate::legacy_c::out_slot_call_write::global_reach::RULE,
+                                                    crate::legacy_c::out_slot_call_write::global_reach::PREMISE,
+                                                );
+                                            }
+                                            derivation
+                                                .environment
+                                                .insert_keep_or_deliver(name, summary);
+                                            installed = true;
+                                        } else {
+                                            still_pending.push(name);
+                                        }
+                                    }
+                                    None => still_pending.push(name),
                                 }
-                                // Card OUT-SLOT-CONDITIONAL-DELIVERY (rule
-                                // 85), after every other route: an in-out
-                                // slot kept where non-null and delivered
-                                // where null, in its own table.
-                                None if component.len() == 1
-                                    && let Some(summary) = keep_or_deliver::infer(
-                                        tokens,
-                                        &name,
-                                        &derivation.environment,
-                                    ) =>
-                                {
-                                    derivation.environment.insert_keep_or_deliver(name, summary);
-                                    installed = true;
-                                }
-                                None => still_pending.push(name),
-                            },
+                            }
                         }
                     }
                     None => still_pending.push(name),
@@ -790,12 +846,16 @@ pub(crate) fn derive_custody_summaries(
             && !pending.is_empty()
             && component.iter().all(|n| !declared(n))
         {
-            if let Some(contexts) = infer_contextual_component(
-                tokens,
-                &component,
-                &derivation.environment,
-                RankedRoute::ZeroNonzero,
-            ) {
+            let (contexts, ctx_borrow_frame) =
+                crate::legacy_c::out_slot_call_write::global_reach::observing(|| {
+                    infer_contextual_component(
+                        tokens,
+                        &component,
+                        &derivation.environment,
+                        RankedRoute::ZeroNonzero,
+                    )
+                });
+            if let Some(contexts) = contexts {
                 let mut ranked = Vec::new();
                 for (name, (contract, cfg)) in contexts {
                     // Card CG23-RELATIONAL-POSTCONDITIONS: an exit-specific
@@ -804,6 +864,13 @@ pub(crate) fn derive_custody_summaries(
                         || derivation.environment.relational_contract(&name).is_some()
                     {
                         continue;
+                    }
+                    if ctx_borrow_frame {
+                        crate::arm_obligations::carry_declaration_premise(
+                            &name,
+                            crate::legacy_c::out_slot_call_write::global_reach::RULE,
+                            crate::legacy_c::out_slot_call_write::global_reach::PREMISE,
+                        );
                     }
                     derivation
                         .environment
@@ -1009,6 +1076,7 @@ fn infer_contextual_component(
         if !observations_match_contract(&contract, &entry, &summary, &observations) {
             return None;
         }
+        crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
         // Card W47-SUMMARY-VALIDATION-PROTECTED-FORMALS (rule 4b): the
         // combined CFG rebuilt with the candidate in force, which is also the
         // one the reported run reads.
@@ -1541,6 +1609,7 @@ fn infer_cfg_summary(
         let entry = EntryCustody::build(&cfg, parameters, &candidate)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
         if observations_match_contract(&candidate, &entry, &summary, &observations) {
+            crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
             return Some(candidate);
         }
         // Card LERI-HELD-FORMAL-LINK-OBLIGATION (gateway rule 91 (5)): the
@@ -1551,8 +1620,11 @@ fn infer_cfg_summary(
         )?;
         let entry = EntryCustody::build(&cfg, parameters, &widened)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg, &entry);
-        return observations_match_contract(&widened, &entry, &summary, &observations)
-            .then_some(widened);
+        if observations_match_contract(&widened, &entry, &summary, &observations) {
+            crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
+            return Some(widened);
+        }
+        return None;
     }
     None
 }

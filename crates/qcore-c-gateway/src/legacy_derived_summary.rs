@@ -337,6 +337,7 @@ fn infer_for_base(
             .ok_or(DerivedRefusal::ValidationFailed)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
         return if observations_match_contract(&candidate, &entry, &summary, &observations) {
+            crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
             Ok(candidate)
         } else {
             Err(DerivedRefusal::ValidationFailed)

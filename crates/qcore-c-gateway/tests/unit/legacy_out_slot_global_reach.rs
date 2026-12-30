@@ -62,6 +62,12 @@ fn decision_vectors_hold() {
         decision_vectors::VectorRow::expected_bool,
     );
     assert_eq!(excluded.len(), 4);
+    let borrow_frame = harness.assert_table(
+        "rests_on_borrow_frame",
+        |row| rests_on_borrow_frame(row.bool("actual_reaches"), &[callee(row.str("callee"))]),
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(borrow_frame.len(), 12);
     harness.finish();
 }
 
@@ -71,6 +77,17 @@ fn every_named_function_must_be_excluded() {
     assert!(keeps(false, &[Callee::Bodiless, Callee::GlobalFree]));
     assert!(!keeps(false, &[Callee::Bodiless, Callee::Reaching]));
     assert!(!keeps(true, &[Callee::GlobalFree]));
+    assert!(!rests_on_borrow_frame(false, &[]));
+    assert!(!rests_on_borrow_frame(false, &[Callee::GlobalFree]));
+    assert!(rests_on_borrow_frame(
+        false,
+        &[Callee::GlobalFree, Callee::Bodiless]
+    ));
+    assert!(!rests_on_borrow_frame(
+        false,
+        &[Callee::Bodiless, Callee::Reaching]
+    ));
+    assert!(!rests_on_borrow_frame(true, &[Callee::Bodiless]));
 }
 
 fn global(name: &str, ty: &str) -> serde_json::Value {

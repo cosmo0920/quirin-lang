@@ -164,8 +164,11 @@ fn infer_cfg(
         let analysis = analysis_contract(&contract, &unwritten);
         let entry = EntryCustody::build(&cfg, parameters, &analysis)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg, &entry);
-        return observations_match_class(&analysis, &unwritten, &entry, &summary, &observations)
-            .then_some((contract, unwritten));
+        if observations_match_class(&analysis, &unwritten, &entry, &summary, &observations) {
+            crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
+            return Some((contract, unwritten));
+        }
+        return None;
     }
     None
 }

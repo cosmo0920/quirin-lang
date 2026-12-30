@@ -157,6 +157,21 @@ pub(crate) enum Frame {
     Unread,
 }
 
+/// Outcome of checking a call-bearing instruction against the out-slot call-write
+/// frame (rules 11r(8), 11r(9), and 11ra).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CallCheck {
+    /// No call-bearing instruction, or the call keeps every bound out slot
+    /// without resting on `P-BORROW-FRAME` for out slots.
+    Keep,
+    /// The call keeps every bound out slot, resting on `P-BORROW-FRAME` for
+    /// out slots (at least one named function is bodiless or reaches a
+    /// bodiless function).
+    KeepUnderBorrowFrame,
+    /// The call may write caller memory and poisons bound out slots.
+    Poison,
+}
+
 impl Frame {
     /// Whether `name` is an automatic local array variable of this function
     /// (storage strictly in this frame, disjoint from every caller out-slot).
@@ -187,9 +202,21 @@ impl Frame {
         instruction: &LegacyInstruction,
         fresh_slot_places: &BTreeSet<&str>,
     ) -> bool {
+        self.check_call(line, instruction, fresh_slot_places) == CallCheck::Poison
+    }
+
+    /// Check the call-bearing instruction at `line`, distinguishing whether it
+    /// poisons bound out slots, keeps them under `P-BORROW-FRAME` for out
+    /// slots, or keeps them without resting on that premise.
+    pub(crate) fn check_call(
+        &self,
+        line: usize,
+        instruction: &LegacyInstruction,
+        fresh_slot_places: &BTreeSet<&str>,
+    ) -> CallCheck {
         let applied = call_bearing(instruction);
         if applied.is_empty() {
-            return false;
+            return CallCheck::Keep;
         }
         let (on_line, modeled_lines) = match self {
             Self::Read {
@@ -207,10 +234,15 @@ impl Frame {
         };
         if on_line.is_empty() {
             // Rule 11ra: no AST call is no reading of the callee's reach.
-            return !global_reach::keeps(false, &[global_reach::Callee::Unread]);
+            return if global_reach::keeps(false, &[global_reach::Callee::Unread]) {
+                CallCheck::Keep
+            } else {
+                CallCheck::Poison
+            };
         }
         let mut any_matched = false;
-        let poisoned = on_line.iter().any(|call| {
+        let mut used_borrow_frame = false;
+        for call in &on_line {
             let matching = applied
                 .iter()
                 .filter(|applied| {
@@ -236,7 +268,7 @@ impl Frame {
                 // a desugared `if (a() || b())` or a macro-expanded
                 // `if (check()) log(...)`) that has its own call-bearing CFG
                 // node in this statement's line range, where it is checked.
-                return false;
+                continue;
             }
             let out = matching
                 .iter()
@@ -287,17 +319,27 @@ impl Frame {
             });
             // Rule 11ra: and every function the call names must be bodiless
             // or read global-free.
-            !global_reach::keeps(actual_reaches, &call.callees)
-        });
-        if poisoned {
-            return true;
+            if !global_reach::keeps(actual_reaches, &call.callees) {
+                return CallCheck::Poison;
+            }
+            if global_reach::rests_on_borrow_frame(actual_reaches, &call.callees) {
+                used_borrow_frame = true;
+            }
         }
         if !any_matched {
             // Rule 11ra: no AST call matches the applied callee, so its
             // reach is unread.
-            return !global_reach::keeps(false, &[global_reach::Callee::Unread]);
+            return if global_reach::keeps(false, &[global_reach::Callee::Unread]) {
+                CallCheck::Keep
+            } else {
+                CallCheck::Poison
+            };
         }
-        false
+        if used_borrow_frame {
+            CallCheck::KeepUnderBorrowFrame
+        } else {
+            CallCheck::Keep
+        }
     }
 }
 

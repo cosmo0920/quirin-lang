@@ -165,6 +165,124 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "actual_reaches"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Callee",
+          "name": "callee"
+        }
+      ],
+      "lean_fn": "restsOnBorrowFrameOne",
+      "lean_input_type": "KeepQuery",
+      "lean_output_type": "Bool",
+      "name": "rests_on_borrow_frame",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "excluded_actual_bodiless",
+          "input": {
+            "actual_reaches": false,
+            "callee": "bodiless"
+          }
+        },
+        {
+          "expected": false,
+          "id": "excluded_actual_globalFree",
+          "input": {
+            "actual_reaches": false,
+            "callee": "globalFree"
+          }
+        },
+        {
+          "expected": false,
+          "id": "excluded_actual_reaching",
+          "input": {
+            "actual_reaches": false,
+            "callee": "reaching"
+          }
+        },
+        {
+          "expected": false,
+          "id": "excluded_actual_indirect",
+          "input": {
+            "actual_reaches": false,
+            "callee": "indirect"
+          }
+        },
+        {
+          "expected": false,
+          "id": "excluded_actual_ambiguous",
+          "input": {
+            "actual_reaches": false,
+            "callee": "ambiguous"
+          }
+        },
+        {
+          "expected": false,
+          "id": "excluded_actual_unread",
+          "input": {
+            "actual_reaches": false,
+            "callee": "unread"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reaching_actual_bodiless",
+          "input": {
+            "actual_reaches": true,
+            "callee": "bodiless"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reaching_actual_globalFree",
+          "input": {
+            "actual_reaches": true,
+            "callee": "globalFree"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reaching_actual_reaching",
+          "input": {
+            "actual_reaches": true,
+            "callee": "reaching"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reaching_actual_indirect",
+          "input": {
+            "actual_reaches": true,
+            "callee": "indirect"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reaching_actual_ambiguous",
+          "input": {
+            "actual_reaches": true,
+            "callee": "ambiguous"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reaching_actual_unread",
+          "input": {
+            "actual_reaches": true,
+            "callee": "unread"
+          }
+        }
+      ]
     }
   ]
 }

@@ -539,6 +539,7 @@ fn relational_row_read(
     // a path ending in another class's exit is sanctioned, and validates only
     // when every one of its exits leaves the slot unwritten.
     let mut first = None;
+    let mut class_obligations = crate::arm_obligations::Carried::default();
     for (index, class) in contract.classes.iter().enumerate() {
         let (restricted, under) = restrict(tokens, body, &returns, class.relation, environment)?;
         let cfg = build_function_cfg(&restricted, function, &under).ok()?;
@@ -580,12 +581,16 @@ fn relational_row_read(
                 .then_some(candidate)
             });
         let candidate = validated?;
+        class_obligations.extend(candidate.rule_obligations.clone());
         first.get_or_insert(candidate);
     }
     if forwards {
         // The forwarded call's value is read only through its classes: the
         // published row is the first class's restricted analysis, every class
         // having validated with no diagnostic.
+        if let Some(ref mut row) = first {
+            row.rule_obligations.extend(class_obligations);
+        }
         return first;
     }
     // Literal returns only: the whole body under the common entry, which
@@ -599,9 +604,13 @@ fn relational_row_read(
         &unwritten_class::unwritten_slots(&contract.classes, 0),
     );
     let entry = EntryCustody::build(&cfg, &parameters, &common)?;
-    let (candidate, _) = analyze_cfg_with_entry(cfg, &entry);
-    (candidate.status == AnalysisStatus::Safe && candidate.diagnostics.is_empty())
-        .then_some(candidate)
+    let (mut candidate, _) = analyze_cfg_with_entry(cfg, &entry);
+    if candidate.status == AnalysisStatus::Safe && candidate.diagnostics.is_empty() {
+        candidate.rule_obligations.extend(class_obligations);
+        Some(candidate)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]

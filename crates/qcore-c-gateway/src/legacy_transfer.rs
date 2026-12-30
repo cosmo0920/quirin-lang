@@ -2781,6 +2781,10 @@ pub(super) struct TransferContext<'a> {
     /// may write caller memory, which poison every bound sanctioned out slot;
     /// `None` in an analysis that sanctions no slot.
     pub(super) out_slot_call_write: Option<out_slot_call_write::Frame>,
+    /// Card OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING (rule 11ra): set when
+    /// a bound sanctioned out slot survives a call resting on `P-BORROW-FRAME`
+    /// for out slots.
+    pub(super) out_slot_borrow_frame_used: std::cell::Cell<bool>,
     /// Card **R130-CFL-ARENA-EXT** (rule 111): the CFG's owned-unless callees
     /// with their selecting positions; empty elsewhere.
     pub(super) owned_unless: BTreeMap<String, usize>,
@@ -3022,6 +3026,7 @@ fn analyze_cfg_with_entry_collected(
             &entry_custody.sanctioned_places(),
             cfg.nodes.iter().map(|node| (node.line, &node.instruction)),
         ),
+        out_slot_borrow_frame_used: std::cell::Cell::new(false),
         traversal: cfg.traversal.clone(),
         thread_local_reads: cfg.thread_local_reads.clone(),
         site_kinds: descriptor_custody::site_kinds(cfg.nodes.iter().map(|node| &node.instruction))
@@ -3581,6 +3586,15 @@ fn analyze_cfg_with_entry_collected(
     // Card CG04-LOOP-SITE-GENERATIONS: the census of Safe results resting on
     // a possibly-live identity whose effect is unresolved (parity only).
     loop_generations_route::record_withheld(&cfg.function, status, &withheld, &acquisition_lines);
+    let mut rule_obligations = crate::arm_obligations::Carried::default();
+    if context.out_slot_borrow_frame_used.get() {
+        rule_obligations
+            .premises
+            .insert(crate::arm_obligations::Carriage {
+                rule: out_slot_call_write::global_reach::RULE.to_owned(),
+                name: out_slot_call_write::global_reach::PREMISE.to_owned(),
+            });
+    }
     (
         LegacyFunctionSummary {
             function: cfg.function.clone(),
@@ -3593,7 +3607,7 @@ fn analyze_cfg_with_entry_collected(
             refutations: Vec::new(),
             null_premises: Vec::new(),
             lifetime_effects,
-            rule_obligations: crate::arm_obligations::Carried::default(),
+            rule_obligations,
         },
         observations,
     )
@@ -4332,21 +4346,40 @@ pub(super) fn transfer(
     } else {
         BTreeSet::new()
     };
-    if let Some(frame) = &context.out_slot_call_write
-        && frame.writes(node.line, &node.instruction, &fresh_slot_places)
-    {
-        let written = out_slot_call_write::call_bearing(&node.instruction)
-            .into_iter()
-            .flat_map(|applied| applied.out_places)
-            .collect::<BTreeSet<_>>();
-        for place in &context.sanctioned {
-            if written.contains(place) {
-                continue;
+    if let Some(frame) = &context.out_slot_call_write {
+        match frame.check_call(node.line, &node.instruction, &fresh_slot_places) {
+            out_slot_call_write::CallCheck::Poison => {
+                let written = out_slot_call_write::call_bearing(&node.instruction)
+                    .into_iter()
+                    .flat_map(|applied| applied.out_places)
+                    .collect::<BTreeSet<_>>();
+                for place in &context.sanctioned {
+                    if written.contains(place) {
+                        continue;
+                    }
+                    if let Some(pointer) = output.pointers.get_mut(*place) {
+                        pointer.unknown = true;
+                        pointer.may_be_null = true;
+                    }
+                }
             }
-            if let Some(pointer) = output.pointers.get_mut(*place) {
-                pointer.unknown = true;
-                pointer.may_be_null = true;
+            out_slot_call_write::CallCheck::KeepUnderBorrowFrame => {
+                let written = out_slot_call_write::call_bearing(&node.instruction)
+                    .into_iter()
+                    .flat_map(|applied| applied.out_places)
+                    .collect::<BTreeSet<_>>();
+                let kept_bound_slot = context.sanctioned.iter().any(|place| {
+                    !written.contains(place)
+                        && output
+                            .pointers
+                            .get(*place)
+                            .is_some_and(|pointer| !pointer.unknown)
+                });
+                if kept_bound_slot {
+                    context.out_slot_borrow_frame_used.set(true);
+                }
             }
+            out_slot_call_write::CallCheck::Keep => {}
         }
     }
     // Card OUT-SLOT-DIRECT-GLOBAL-STORE: a direct by-name mention of a
