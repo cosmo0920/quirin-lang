@@ -183,14 +183,64 @@ fn every_other_shape_keeps_the_return_refusal() {
 }
 
 #[test]
-fn the_bare_spelling_stays_refused_before_this_route() {
-    // Measured boundary (follow-up AG3-ERRNO-RETURN-BARE-SPELLING): the
-    // hand-written `return *F ();`, which glibc's `errno` never produces, is
-    // refused before rule 10u's fallback is asked with the accessor's contract
-    // in force, so this route never sees it. It stays refused, fail-closed.
-    let (status, unsupported) = verdict("int q_run(void) { return *__errno_location (); }");
+fn the_bare_spelling_is_admitted_under_the_same_premises() {
+    // Card AG3-ERRNO-RETURN-BARE-SPELLING: `return *F ();` without outer
+    // parentheses is admitted under the exact same premises as `return (*F ());`.
+    for body in [
+        "int q_run(void) { return *__errno_location (); }",
+        "int q_run(void) { return *q_slot (); }",
+        "int q_run(int n) { if (n) return 0; return *__errno_location (); }",
+    ] {
+        assert_eq!(verdict(body), (AnalysisStatus::Safe, Vec::new()), "{body}");
+    }
+    // A live resource beside the bare spelling still reports its Leak.
+    let (status, _, kinds) = analyse(
+        "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; \
+         return *__errno_location (); }",
+    );
     assert_ne!(status, AnalysisStatus::Safe);
-    assert_eq!(unsupported, vec![REFUSAL.to_owned()]);
+    assert!(
+        kinds
+            .iter()
+            .any(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
+        "{kinds:?}"
+    );
+}
+
+#[test]
+fn bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences() {
+    // Card AG3-ERRNO-RETURN-BARE-SPELLING: every negative premise stays
+    // strictly refused fail-closed for the bare spelling as well.
+    for body in [
+        // Richer residuals than the bare dereference.
+        "int q_run(void) { return *__errno_location () + 1; }",
+        "int q_run(void) { return -*__errno_location (); }",
+        "int q_run(void) { return (int) *__errno_location (); }",
+        // Non-scalar (pointer-valued) pointee.
+        "int q_run(void) { return *q_handle (); }",
+        "int q_run(void) { return **q_handle (); }",
+        // Volatile pointee.
+        "int q_run(void) { return *q_vslot (); }",
+        // Custody-bearing (owned) result.
+        "int q_run(void) { return *q_owned (); }",
+        // Parameterized accessor.
+        "int q_run(void) { return *q_slot_of (1); }",
+        // Local body.
+        "int q_run(void) { return *q_local (); }",
+        // Undeclared accessor.
+        "int q_run(void) { return *q_undeclared (); }",
+        // Uncontracted accessor.
+        "int *q_uncontracted(void);\nint q_run(void) { return *q_uncontracted (); }",
+        // Pointer-result enclosing function.
+        "int *q_run(void) { return *q_handle (); }",
+    ] {
+        let (status, unsupported) = verdict(body);
+        assert_ne!(status, AnalysisStatus::Safe, "{body}");
+        assert!(
+            !unsupported.is_empty(),
+            "{body}: refused without a diagnostic"
+        );
+    }
 }
 
 #[test]
@@ -300,8 +350,12 @@ fn verdict_lock_matches() {
                 every_other_shape_keeps_the_return_refusal as fn(),
             ),
             (
-                "the_bare_spelling_stays_refused_before_this_route",
-                the_bare_spelling_stays_refused_before_this_route as fn(),
+                "the_bare_spelling_is_admitted_under_the_same_premises",
+                the_bare_spelling_is_admitted_under_the_same_premises as fn(),
+            ),
+            (
+                "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences",
+                bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences as fn(),
             ),
             (
                 "a_pointer_result_function_keeps_its_refusal",

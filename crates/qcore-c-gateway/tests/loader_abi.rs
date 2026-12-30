@@ -2265,3 +2265,59 @@ int w_ptr(k_reader_t *r) {
         ),
     }
 }
+
+/// Card AG3-ERRNO-RETURN-BARE-SPELLING: `return *F ();` and other expression-
+/// position calls ending in `;` are not declarations and must not poison `F`'s
+/// agreeing unit declaration via `AmbiguousDeclaration`, while genuine
+/// disagreeing or unreadable declarations at a declaration boundary stay
+/// withdrawn fail-closed.
+#[test]
+fn expression_position_bare_deref_call_does_not_poison_declaration() {
+    let contracts = load(
+        "\
+extern fn k_slot() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+",
+    );
+    for (label, source, expected) in [
+        (
+            "bare return *k_slot(); keeps the agreeing declaration",
+            "int *k_slot(void);\nint q_run(void) { return *k_slot (); }\n",
+            AbiOutcome::Agreed,
+        ),
+        (
+            "multiplication expression before ; keeps the agreeing declaration",
+            "int *k_slot(void);\nint q_run(int a) { int x; x = a * k_slot(); return x; }\n",
+            AbiOutcome::Agreed,
+        ),
+        (
+            "disagreeing declaration beside bare return still withdraws",
+            "int *k_slot(int n);\nint q_run(void) { return *k_slot (); }\n",
+            AbiOutcome::Withdrawn(AbiRefusal::ArityDisagreement),
+        ),
+        (
+            "unreadable declaration with storage class at boundary still withdraws",
+            "static *k_slot(void);\nint q_run(void) { return *k_slot (); }\n",
+            AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration),
+        ),
+        (
+            "unreadable bare-star declaration at unit start still withdraws",
+            "*k_slot(void);\nint q_run(void) { return 0; }\n",
+            AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration),
+        ),
+    ] {
+        let measured = declared_abi_census(source, &contracts);
+        assert_eq!(
+            measured
+                .iter()
+                .map(|row| row.outcome)
+                .collect::<Vec<_>>()
+                .as_slice(),
+            [expected],
+            "{label}: {source}"
+        );
+    }
+}

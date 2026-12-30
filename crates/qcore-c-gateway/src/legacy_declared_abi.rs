@@ -1855,6 +1855,16 @@ fn read_declaration(
     if raw_prefix_rev.is_empty() {
         return None;
     }
+    // Card AG3-ERRNO-RETURN-BARE-SPELLING: a function declaration starts the
+    // translation unit or follows `;`, `{` or `}` (the same boundary
+    // `typed_field_access::read_scalar_pointer_results` enforces). Without
+    // this, an expression ending in `;` such as `return *__errno_location ();`
+    // or `x = a * f();` collects a non-empty prefix (`*` or `a *`) and is
+    // misread as a second declaration whose `result: None` collides with the
+    // real declaration and withdraws the contract as `AmbiguousDeclaration`.
+    if start > 0 && !matches!(texts[start - 1], ";" | "{" | "}") {
+        return None;
+    }
     raw_prefix_rev.reverse();
     if raw_prefix_rev.contains(&"typedef") {
         return None;

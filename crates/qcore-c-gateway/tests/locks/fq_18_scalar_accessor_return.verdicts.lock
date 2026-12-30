@@ -11,6 +11,138 @@
       "source_sha256": "6a1320d1920f04e65d85182272be15d614bd2191fb38836c1c79830a8ecc5cc7",
       "verdict": "Unknown"
     },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#01": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "3b429867ce9a906f4e6732500397c9e20c9de04c3cc29aba07d0bc42e4f43dcc",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#02": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "71956d5c79b03c69a8bb047fef088b728d48065e0a585f01103762ce25db31b3",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#03": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "944f7bea82e00bff14e7d062b21c007b9de37db2a592f6a352db0f0aac430820",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#04": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "5bcbdf2f1cb43bca270569b4d851a697846e41b363f326781ba2006a3c285da3",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#05": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "6c9d9556e9172369058c471fc0cc9a06a98d914649ae44d04eef7850adea2d0c",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#06": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "d5228e065910742f3e7330980e7fbbaa6e481f497f94e6d5179f49b9e522b14b",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#07": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "9567c2571d7329507cc2d19b09480ae92129ebaddd5ea7dc93d64a18457ea9dc",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#08": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "4646f043b8bfc2775f70d5c8eed5b0df5042daef0ad9fa5649565ee1f3ebfbfb",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#09": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "dcac7bad83941d72c117946376f1f485b636ca25c80d78aaf49c29ed5dc605ac",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#10": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "f159132e44488acd191c620932efe34536dc30dbfa7ca6c8ee8eb94166d3e45e",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#11": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "dcbef1e64b3e0e4b7e201ba9168bc0bb1405d4fdad40210af0b41b40cd8bdb44",
+      "verdict": "Unknown"
+    },
+    "bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences#12": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "68c4d78f04f4c5e30ada335af520356702bdf8f361f2866dff0e0e9375be790d",
+      "verdict": "Unknown"
+    },
     "every_other_shape_keeps_the_return_refusal#01": {
       "contracts": "errno+fq_18_inserted",
       "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
@@ -132,16 +264,43 @@
       "source_sha256": "9676d0294489f3251436206026a452894b443f86ec0534fac3d9751f1f39b809",
       "verdict": "Unsafe"
     },
-    "the_bare_spelling_stays_refused_before_this_route#01": {
+    "the_bare_spelling_is_admitted_under_the_same_premises#01": {
       "contracts": "errno+fq_18_inserted",
       "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
-      "diagnostics": [
-        "unsupported:unmodeled call, aggregate or indirect access in return expression"
-      ],
+      "diagnostics": [],
       "entry": "q_run",
       "rule_citation": null,
       "source_sha256": "e1f6a01fd22672a9cff42b4624245e593183ebab023bfd52a6732331370ce3e0",
-      "verdict": "Unknown"
+      "verdict": "Safe"
+    },
+    "the_bare_spelling_is_admitted_under_the_same_premises#02": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "030c6dd2b45708ff7ede52258ced9430f093b4ee77b229facd615ecdf9f78987",
+      "verdict": "Safe"
+    },
+    "the_bare_spelling_is_admitted_under_the_same_premises#03": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "c4bde7c322e7d57bcb1fbec22b89f39f55c154ac24bfe2cc1520af6223a30582",
+      "verdict": "Safe"
+    },
+    "the_bare_spelling_is_admitted_under_the_same_premises#04": {
+      "contracts": "errno+fq_18_inserted",
+      "contracts_sha256": "f3eb945d6ce9629e7070cf2e3884cc7d566cf2070c1e0abcf77962f7ddcd0661",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "q_run",
+      "rule_citation": null,
+      "source_sha256": "68e72cc9bb93fc4a8d253c1809a0e50d36ebd943077f27a3f323986c624cdba5",
+      "verdict": "Unsafe"
     },
     "the_production_errno_return_is_admitted#01": {
       "contracts": "errno+fq_18_inserted",
@@ -178,6 +337,12 @@
       "rule_citation": null,
       "source_sha256": "75e75235f5d9c0a24e8501cbf9007f44ed7fcf17a18afb23e608e683e6a96258",
       "verdict": "Safe"
+    }
+  },
+  "retired_cases": {
+    "the_bare_spelling_stays_refused_before_this_route#01": {
+      "reason": "AG3-ERRNO-RETURN-BARE-SPELLING: bare return *F(); is now admitted under rule 10u and QCore.ScalarAccessorReturn, replaced by positive and negative bare-spelling tests",
+      "rule_citation": "QCore.ScalarAccessorReturn"
     }
   },
   "schema_version": 1,

@@ -94,4 +94,118 @@ theorem the_value_decides_nothing {σ ε : Type} (v w : Int)
     returned v o = returned w o := by
   cases o <;> rfl
 
+/-!
+## Bare spelling (`AG3-ERRNO-RETURN-BARE-SPELLING`)
+
+`return *F();` and `return (*F());` are the same return operand after stripping
+redundant whole-operand parentheses, and are admitted under the exact same
+`eligible` premises. The bare spelling was previously refused because the
+declared-ABI reader (`legacy_declared_abi::read_declaration`) did not require
+a declaration boundary (`start == 0` or preceding `;`, `{`, `}`), so it misread
+`return *F();` as a second declaration with `result: None` and withdrew `F`'s
+contract as `AmbiguousDeclaration`.
+-/
+
+/-- The syntactic shape of a scalar `return` operand seen by
+    `scalar_accessor_return::callee`. -/
+inductive ReturnOperand where
+  | bare (callee : String)
+  | paren (inner : ReturnOperand)
+  | other
+  deriving DecidableEq, Repr
+
+/-- Extract the accessor name from `*F()` or `(*F())` (with any number of
+    redundant whole-operand parentheses). Every other shape returns `none`. -/
+def extractCallee : ReturnOperand → Option String
+  | .bare name => some name
+  | .paren inner => extractCallee inner
+  | .other => none
+
+/-- Combined operand + premise admission for scalar accessor returns. -/
+def admitOperand (op : ReturnOperand) (r a b c d e : Bool) : Option String :=
+  if eligible r a b c d e then extractCallee op else none
+
+theorem bare_and_paren_extract_same_callee (name : String) :
+    extractCallee (.bare name) = extractCallee (.paren (.bare name)) := by rfl
+
+theorem strip_parens_preserves_callee (op : ReturnOperand) :
+    extractCallee (.paren op) = extractCallee op := by rfl
+
+theorem other_shape_never_extracts :
+    extractCallee .other = none := by rfl
+
+theorem bare_and_paren_admit_identically (name : String) (r a b c d e : Bool) :
+    admitOperand (.bare name) r a b c d e =
+      admitOperand (.paren (.bare name)) r a b c d e := by
+  rfl
+
+theorem bare_admission_requires_all_premises (name : String) (r a b c d e : Bool)
+    (h : (admitOperand (.bare name) r a b c d e).isSome = true) :
+    r = true ∧ a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true := by
+  unfold admitOperand at h
+  cases he : eligible r a b c d e
+  · simp [he] at h
+  · exact admission_needs_every_fact r a b c d e he
+
+theorem bare_non_scalar_result_refuses (name : String) (a b c d e : Bool) :
+    admitOperand (.bare name) false a b c d e = none := by
+  simp [admitOperand, eligible]
+
+theorem bare_custody_result_refuses (name : String) (r a b c e : Bool) :
+    admitOperand (.bare name) r a b c false e = none := by
+  simp [admitOperand, eligible, QCore.ScalarAccessorCondition.eligible]
+
+theorem bare_unread_pointee_refuses (name : String) (r a c d e : Bool) :
+    admitOperand (.bare name) r a false c d e = none := by
+  simp [admitOperand, eligible, QCore.ScalarAccessorCondition.eligible]
+
+/-- The token immediately preceding a candidate declaration prefix in
+    `legacy_declared_abi::read_declaration`. -/
+inductive BoundaryToken where
+  | startOfUnit
+  | semicolon
+  | lbrace
+  | rbrace
+  | returnKeyword
+  | expressionToken
+  deriving DecidableEq, Repr
+
+/-- A C function declaration starts the translation unit or follows `;`, `{`
+    or `}`. Expression-position tokens (`return`, `=`, etc.) never start one. -/
+def isDeclarationBoundary : BoundaryToken → Bool
+  | .startOfUnit | .semicolon | .lbrace | .rbrace => true
+  | .returnKeyword | .expressionToken => false
+
+/-- Candidate declaration reading gated by the declaration boundary. -/
+def readCandidate {α : Type} (prev : BoundaryToken) (candidate : α) : Option α :=
+  if isDeclarationBoundary prev then some candidate else none
+
+/-- Composing an existing unit declaration reading with an optional candidate
+    site reading. -/
+def combineReading {α : Type} (existing : Option α) (site : Option α)
+    (merge : α → α → α) : Option α :=
+  match existing, site with
+  | none, s => s
+  | some a, none => some a
+  | some a, some b => some (merge a b)
+
+theorem return_position_is_not_declaration_boundary :
+    isDeclarationBoundary .returnKeyword = false := by rfl
+
+theorem return_position_never_poisons_declaration {α : Type}
+    (existing : Option α) (spurious : α) (merge : α → α → α) :
+    combineReading existing (readCandidate .returnKeyword spurious) merge = existing := by
+  cases existing <;> rfl
+
+theorem expression_position_never_poisons_declaration {α : Type}
+    (existing : Option α) (spurious : α) (merge : α → α → α) :
+    combineReading existing (readCandidate .expressionToken spurious) merge = existing := by
+  cases existing <;> rfl
+
+theorem declaration_boundary_reads_candidate {α : Type}
+    (prev : BoundaryToken) (candidate : α)
+    (h : isDeclarationBoundary prev = true) :
+    readCandidate prev candidate = some candidate := by
+  simp [readCandidate, h]
+
 end QCore.ScalarAccessorReturn
