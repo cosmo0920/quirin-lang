@@ -1,0 +1,631 @@
+{
+  "lean_audit": "AuditMeasureConnect.lean",
+  "lean_module": "QCore.MeasureConnect",
+  "module": "measure_connect",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 20,
+      "fields": [
+        {
+          "ctor_arities": {
+            "edge": 4,
+            "empty": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "DepGraph",
+          "name": "graph"
+        },
+        {
+          "ctor_arities": {
+            "empty": 0,
+            "hold": 2
+          },
+          "lean_kind": "ctor",
+          "lean_type": "EnvHolds",
+          "name": "env"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "query"
+        }
+      ],
+      "lean_fn": "execResolveIter",
+      "lean_output_type": "Bool",
+      "name": "resolve_iter",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "empty_graph_not_held",
+          "input": {
+            "env": "empty",
+            "graph": "empty",
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_graph_env_held",
+          "input": {
+            "env": {
+              "args": [
+                0,
+                "empty"
+              ],
+              "ctor": "hold"
+            },
+            "graph": "empty",
+            "query": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_satisfied",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                1,
+                2,
+                true,
+                "empty"
+              ],
+              "ctor": "edge"
+            },
+            "query": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_local_failure",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                1,
+                2,
+                false,
+                "empty"
+              ],
+              "ctor": "edge"
+            },
+            "query": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "direct_local_failure_target_unheld",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                1,
+                2,
+                false,
+                "empty"
+              ],
+              "ctor": "edge"
+            },
+            "query": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct_env_target_held",
+          "input": {
+            "env": {
+              "args": [
+                2,
+                "empty"
+              ],
+              "ctor": "hold"
+            },
+            "graph": {
+              "args": [
+                1,
+                2,
+                true,
+                "empty"
+              ],
+              "ctor": "edge"
+            },
+            "query": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "transitive_chain_forward",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    1,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        2,
+                        3,
+                        false,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "transitive_chain_reversed",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                2,
+                3,
+                false,
+                {
+                  "args": [
+                    1,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        0,
+                        1,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "transitive_chain_env_reversed",
+          "input": {
+            "env": {
+              "args": [
+                3,
+                "empty"
+              ],
+              "ctor": "hold"
+            },
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    1,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        2,
+                        3,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "transitive_chain_all_ok",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    1,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        2,
+                        3,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "diamond_one_branch_fails",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    0,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        1,
+                        3,
+                        true,
+                        {
+                          "args": [
+                            2,
+                            3,
+                            false,
+                            "empty"
+                          ],
+                          "ctor": "edge"
+                        }
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "diamond_shared_leaf_env_held",
+          "input": {
+            "env": {
+              "args": [
+                3,
+                "empty"
+              ],
+              "ctor": "hold"
+            },
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    0,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        1,
+                        3,
+                        true,
+                        {
+                          "args": [
+                            2,
+                            3,
+                            true,
+                            "empty"
+                          ],
+                          "ctor": "edge"
+                        }
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "diamond_all_ok",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    0,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        1,
+                        3,
+                        true,
+                        {
+                          "args": [
+                            2,
+                            3,
+                            true,
+                            "empty"
+                          ],
+                          "ctor": "edge"
+                        }
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "cycle_two_nodes",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    1,
+                    0,
+                    true,
+                    "empty"
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "cycle_three_nodes",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    1,
+                    2,
+                    true,
+                    {
+                      "args": [
+                        2,
+                        0,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "cycle_dependent_outside",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                3,
+                0,
+                true,
+                {
+                  "args": [
+                    0,
+                    1,
+                    true,
+                    {
+                      "args": [
+                        1,
+                        0,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "cycle_unrelated_node_unheld",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                true,
+                {
+                  "args": [
+                    1,
+                    0,
+                    true,
+                    {
+                      "args": [
+                        2,
+                        3,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "order_reversal_diamond",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                2,
+                3,
+                false,
+                {
+                  "args": [
+                    1,
+                    3,
+                    true,
+                    {
+                      "args": [
+                        0,
+                        2,
+                        true,
+                        {
+                          "args": [
+                            0,
+                            1,
+                            true,
+                            "empty"
+                          ],
+                          "ctor": "edge"
+                        }
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "order_reversal_cycle_dependent",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                1,
+                0,
+                true,
+                {
+                  "args": [
+                    0,
+                    1,
+                    true,
+                    {
+                      "args": [
+                        3,
+                        0,
+                        true,
+                        "empty"
+                      ],
+                      "ctor": "edge"
+                    }
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "disconnected_clean_component",
+          "input": {
+            "env": "empty",
+            "graph": {
+              "args": [
+                0,
+                1,
+                false,
+                {
+                  "args": [
+                    2,
+                    3,
+                    true,
+                    "empty"
+                  ],
+                  "ctor": "edge"
+                }
+              ],
+              "ctor": "edge"
+            },
+            "query": 2
+          }
+        }
+      ]
+    }
+  ]
+}

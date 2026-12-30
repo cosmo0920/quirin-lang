@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.MeasureConnect
+import QCore.Vectors.MeasureConnectVectors
 
 /-! Audited companion to QUIRIN-AUDIT-CONNECT (measure chain, measure compose,
 declared contract dependencies). -/
@@ -130,3 +131,32 @@ declared contract dependencies). -/
 #print axioms QCore.MeasureConnect.formula_cx_observation_accepted
 #print axioms QCore.MeasureConnect.formula_cx_effect_refusal_fails_the_check
 #print axioms QCore.MeasureConnect.formula_cx_failed_effect_check_has_a_refusal
+#print axioms QCore.MeasureConnect.Model.walkNodes_trans
+#print axioms QCore.MeasureConnect.Model.walkNodes_nil_eq
+#print axioms QCore.MeasureConnect.Model.reach_has_outgoing
+#print axioms QCore.MeasureConnect.Model.reach_iff_exists_walkNodes
+#print axioms QCore.MeasureConnect.Model.walkNodes_split
+#print axioms QCore.MeasureConnect.Model.walkNodes_to_nodup
+#print axioms QCore.MeasureConnect.Model.nodup_length_le_of_subset
+#print axioms QCore.MeasureConnect.Model.walkNodes_bounded
+#print axioms QCore.MeasureConnect.Model.iterHeld_mono_fuel
+#print axioms QCore.MeasureConnect.Model.walkNodes_to_iterHeld
+#print axioms QCore.MeasureConnect.Model.held_exists_walkNodes
+#print axioms QCore.MeasureConnect.Model.iterHeld_sound
+#print axioms QCore.MeasureConnect.Model.resolveIter_sound
+#print axioms QCore.MeasureConnect.Model.resolveIter_complete
+#print axioms QCore.MeasureConnect.Model.resolveIter_iff_held
+#print axioms QCore.MeasureConnect.Model.resolveIter_fixed_point
+#print axioms QCore.MeasureConnect.Model.resolveIter_order_independent
+#print axioms QCore.MeasureConnect.mem_addUnique
+#print axioms QCore.MeasureConnect.mem_execReachStep
+#print axioms QCore.MeasureConnect.execReachIter_sound
+#print axioms QCore.MeasureConnect.execReachIter_mono_fuel
+#print axioms QCore.MeasureConnect.walkNodes_to_execReachIter
+#print axioms QCore.MeasureConnect.execOnCycle_iff_onCycle
+#print axioms QCore.MeasureConnect.mem_execSeed_iff
+#print axioms QCore.MeasureConnect.mem_execIter_iff
+#print axioms QCore.MeasureConnect.execResolveIter_iff_resolveIter
+#print axioms QCore.MeasureConnect.execResolveIter_iff_held
+#print axioms QCore.Vectors.MeasureConnectVectors.resolve_iter_vectors_hold
+#print axioms QCore.Vectors.MeasureConnectVectors.resolve_iter_vectors_count

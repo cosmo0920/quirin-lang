@@ -946,6 +946,7 @@ import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.LiteralReaderVectors
 import QCore.Vectors.LiteralRenderingVectors
 import QCore.Vectors.MayAliasVectors
+import QCore.Vectors.MeasureConnectVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MultiParentBorrowVectors

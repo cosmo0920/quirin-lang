@@ -66,10 +66,18 @@ by `crates/qcore-frontend/tests/connect_formulas.rs`).
   effect is never refused, and the check passes for a bundle exactly when it
   refuses none of its declarations (`effectCheckPasses`).
 
+* **Bounded fixed-point iteration** (card `CONNECT-RESOLVER-ITERATION-PARITY`).
+  `Model.resolveIter` models the bounded fixed-point iteration with
+  `fuel = ds.length` matching `qcore_schemas::connect::resolve`, and
+  `Model.resolveIter_iff_held` proves both soundness (`Model.resolveIter_sound`)
+  and completeness (`Model.resolveIter_complete`) against `Model.Held`.
+  `execResolveIter` is the computable counterpart bound to `Model.Held` by
+  `execResolveIter_iff_held` and to Rust `qcore_schemas::connect::resolve` by
+  decision vectors (`QCore.Vectors.MeasureConnectVectors`).
+
 Premises stated, not proved: a side's report is a function of its identity
 (the measurement's determinism, checked by byte comparison elsewhere); the
-Rust resolver's iteration reaches this least fixed point; the records the
-tools read are the ones the trusted producers wrote.
+records the tools read are the ones the trusted producers wrote.
 -/
 
 namespace QCore.MeasureConnect
@@ -894,7 +902,498 @@ theorem holdVerdict_le_contribution (b g : Nat) :
   unfold contribution
   exact Nat.le_trans (le_join_right _ _) (le_join_right _ _)
 
+/-! ### Bounded fixed-point iteration (card CONNECT-RESOLVER-ITERATION-PARITY) -/
+
+/-- A walk through `ds` from `x` to `y`, recording its traversed source nodes
+in `vs`. -/
+inductive WalkNodes (ds : List Dep) : List Node → Node → Node → Prop where
+  | nil (x : Node) : WalkNodes ds [] x x
+  | cons {vs : List Node} {d : Dep} {y : Node} :
+      d ∈ ds → WalkNodes ds vs d.goal y → WalkNodes ds (d.source :: vs) d.source y
+
+theorem walkNodes_trans {ds : List Dep} {vs₁ vs₂ : List Node} {x y z : Node}
+    (w₁ : WalkNodes ds vs₁ x y) (w₂ : WalkNodes ds vs₂ y z) :
+    WalkNodes ds (vs₁ ++ vs₂) x z := by
+  induction w₁ with
+  | nil _ => exact w₂
+  | cons hd _ ih => exact .cons hd (ih w₂)
+
+theorem walkNodes_nil_eq {ds : List Dep} {x y : Node} (w : WalkNodes ds [] x y) : x = y := by
+  cases w; rfl
+
+theorem reach_has_outgoing {ds : List Dep} {x y : Node} (h : Reach ds x y) :
+    ∃ d ∈ ds, d.source = x := by
+  induction h with
+  | edge hd => exact ⟨_, hd, rfl⟩
+  | trans _ _ ih₁ _ => exact ih₁
+
+theorem reach_iff_exists_walkNodes {ds : List Dep} {x y : Node} :
+    Reach ds x y ↔ ∃ vs, 0 < vs.length ∧ WalkNodes ds vs x y := by
+  constructor
+  · intro h
+    induction h with
+    | edge hd => exact ⟨[_], Nat.succ_pos _, .cons hd (.nil _)⟩
+    | trans _ _ ih₁ ih₂ =>
+      obtain ⟨vs₁, hpos₁, w₁⟩ := ih₁
+      obtain ⟨vs₂, _, w₂⟩ := ih₂
+      exact ⟨vs₁ ++ vs₂, by simp; omega, walkNodes_trans w₁ w₂⟩
+  · rintro ⟨vs, hpos, w⟩
+    induction w with
+    | nil _ => simp at hpos
+    | @cons vs d y hd hw ih =>
+      cases vs with
+      | nil =>
+        have hgy : d.goal = y := walkNodes_nil_eq hw
+        rw [← hgy]
+        exact .edge hd
+      | cons _ _ => exact .trans (.edge hd) (ih (Nat.succ_pos _))
+
+theorem walkNodes_split {ds : List Dep} {vs : List Node} {a y : Node}
+    (w : WalkNodes ds vs a y) (hnd : vs.Nodup) :
+    ∀ x ∈ vs, ∃ vs', vs'.Nodup ∧ (∀ v ∈ vs', v ∈ vs) ∧ 0 < vs'.length ∧ WalkNodes ds vs' x y := by
+  induction w with
+  | nil _ => intro _ h; simp at h
+  | @cons vs₁ d y hd hw ih =>
+    intro x hx
+    simp only [List.mem_cons] at hx
+    rcases hx with rfl | hx
+    · exact ⟨_, hnd, fun _ h => h, Nat.succ_pos _, .cons hd hw⟩
+    · obtain ⟨_, hnd'⟩ := List.nodup_cons.mp hnd
+      obtain ⟨vs', hvs_nd, hvs_sub, hvs_pos, hvs_w⟩ := ih hnd' x hx
+      exact ⟨vs', hvs_nd, fun v hv => List.mem_cons_of_mem _ (hvs_sub v hv), hvs_pos, hvs_w⟩
+
+theorem walkNodes_to_nodup {ds : List Dep} {vs : List Node} {x y : Node}
+    (w : WalkNodes ds vs x y) :
+    ∃ vs', vs'.Nodup ∧ (∀ v ∈ vs', v ∈ ds.map Dep.source) ∧
+      (0 < vs.length → 0 < vs'.length) ∧ WalkNodes ds vs' x y := by
+  induction w with
+  | nil a => exact ⟨[], List.nodup_nil, fun _ h => by simp at h, fun h => by simp at h, .nil a⟩
+  | @cons vs₁ d y hd hw ih =>
+    obtain ⟨vs', hnd', hsub', _, hw'⟩ := ih
+    by_cases hmem : d.source ∈ vs'
+    · obtain ⟨vs'', hnd'', hsub'', hpos'', hw''⟩ := walkNodes_split hw' hnd' d.source hmem
+      exact ⟨vs'', hnd'', fun v hv => hsub' v (hsub'' v hv), fun _ => hpos'', hw''⟩
+    · refine ⟨d.source :: vs', List.nodup_cons.mpr ⟨hmem, hnd'⟩, ?_,
+        fun _ => Nat.succ_pos _, .cons hd hw'⟩
+      intro v hv
+      simp only [List.mem_cons] at hv
+      rcases hv with rfl | hv
+      · exact List.mem_map.mpr ⟨d, hd, rfl⟩
+      · exact hsub' v hv
+
+theorem nodup_length_le_of_subset {α : Type} [DecidableEq α] :
+    ∀ (xs bound : List α), xs.Nodup → (∀ x ∈ xs, x ∈ bound) → xs.length ≤ bound.length
+  | [], _, _, _ => Nat.zero_le _
+  | a :: tl, bound, hnd, hsub => by
+    obtain ⟨ha_not, htl_nd⟩ := List.nodup_cons.mp hnd
+    have ha_mem : a ∈ bound := hsub a (List.mem_cons_self ..)
+    have htl_sub : ∀ x ∈ tl, x ∈ bound.erase a := by
+      intro x hx
+      have hne : x ≠ a := fun h => ha_not (h ▸ hx)
+      exact List.mem_erase_of_ne hne |>.mpr (hsub x (List.mem_cons_of_mem _ hx))
+    have ih := nodup_length_le_of_subset tl (bound.erase a) htl_nd htl_sub
+    have herase : (bound.erase a).length = bound.length - 1 := List.length_erase_of_mem ha_mem
+    have hpos : 0 < bound.length := List.length_pos_of_mem ha_mem
+    simp only [List.length_cons]
+    omega
+
+/-- Any walk through `ds` can be shortened to one of length at most
+`ds.length`, preserving non-emptiness. -/
+theorem walkNodes_bounded {ds : List Dep} {vs : List Node} {x y : Node}
+    (w : WalkNodes ds vs x y) :
+    ∃ vs', vs'.length ≤ ds.length ∧ (0 < vs.length → 0 < vs'.length) ∧ WalkNodes ds vs' x y := by
+  obtain ⟨vs', hnd', hsub', hpos', hw'⟩ := walkNodes_to_nodup w
+  have hle : vs'.length ≤ (ds.map Dep.source).length :=
+    nodup_length_le_of_subset vs' (ds.map Dep.source) hnd' hsub'
+  rw [List.length_map] at hle
+  exact ⟨vs', hle, hpos', hw'⟩
+
+/-- The initial seed holds before fixed-point propagation: environment holds,
+local check failures, and cycle members. -/
+def seedHeld (ds : List Dep) (x : Node) : Prop :=
+  m.env x ≠ none ∨ (∃ d ∈ ds, d.source = x ∧ ¬ m.localOk d) ∨ OnCycle ds x
+
+/-- One propagation step of the resolver: keep held nodes and add dependents
+of held targets. -/
+def stepHeld (ds : List Dep) (S : Node → Prop) (x : Node) : Prop :=
+  S x ∨ ∃ d ∈ ds, d.source = x ∧ S d.goal
+
+/-- Bounded fixed-point iteration for `k` steps starting from `S`. -/
+def iterHeld (ds : List Dep) : Nat → (Node → Prop) → Node → Prop
+  | 0, S, x => S x
+  | k + 1, S, x => stepHeld ds (iterHeld ds k S) x
+
+/-- Bounded fixed-point resolution with `fuel = ds.length`, matching
+`qcore_schemas::connect::resolve`. -/
+def resolveIter (ds : List Dep) (x : Node) : Prop :=
+  iterHeld ds ds.length (m.seedHeld ds) x
+
+theorem iterHeld_mono_fuel {ds : List Dep} {S : Node → Prop} {k₁ k₂ : Nat}
+    (hle : k₁ ≤ k₂) {x : Node} (h : iterHeld ds k₁ S x) : iterHeld ds k₂ S x := by
+  induction hle with
+  | refl => exact h
+  | step _ ih => exact Or.inl ih
+
+theorem walkNodes_to_iterHeld {ds : List Dep} {S : Node → Prop} {vs : List Node} {x y : Node}
+    (w : WalkNodes ds vs x y) (hy : S y) : iterHeld ds vs.length S x := by
+  induction w with
+  | nil _ => exact hy
+  | cons hd _ ih => exact Or.inr ⟨_, hd, rfl, ih hy⟩
+
+theorem held_exists_walkNodes {ds : List Dep} {x : Node} (h : m.Held ds x) :
+    ∃ vs y, WalkNodes ds vs x y ∧ m.seedHeld ds y := by
+  induction h with
+  | env h => exact ⟨[], _, .nil _, Or.inl h⟩
+  | fails hd hnf => exact ⟨[], _, .nil _, Or.inr (Or.inl ⟨_, hd, rfl, hnf⟩)⟩
+  | cycle hc => exact ⟨[], _, .nil _, Or.inr (Or.inr hc)⟩
+  | through hd _ ih =>
+    obtain ⟨vs, y, w, hy⟩ := ih
+    exact ⟨_ :: vs, y, .cons hd w, hy⟩
+
+theorem iterHeld_sound {ds : List Dep} :
+    ∀ (k : Nat) {x : Node}, iterHeld ds k (m.seedHeld ds) x → m.Held ds x
+  | 0, _, h => by
+    rcases h with he | ⟨d, hd, rfl, hnf⟩ | hc
+    · exact .env he
+    · exact .fails hd hnf
+    · exact .cycle hc
+  | k + 1, _, h => by
+    rcases h with hprev | ⟨d, hd, rfl, hgoal⟩
+    · exact iterHeld_sound k hprev
+    · exact .through hd (iterHeld_sound k hgoal)
+
+/-- **Soundness of bounded fixed-point iteration**: every node held by
+`resolveIter` satisfies `Held`. -/
+theorem resolveIter_sound {ds : List Dep} {x : Node} (h : m.resolveIter ds x) : m.Held ds x :=
+  m.iterHeld_sound ds.length h
+
+/-- **Completeness of bounded fixed-point iteration**: every `Held` node is
+produced by `resolveIter` within `ds.length` iterations. -/
+theorem resolveIter_complete {ds : List Dep} {x : Node} (h : m.Held ds x) : m.resolveIter ds x := by
+  obtain ⟨vs, y, w, hy⟩ := m.held_exists_walkNodes h
+  obtain ⟨vs', hle, _, w'⟩ := walkNodes_bounded w
+  exact iterHeld_mono_fuel hle (walkNodes_to_iterHeld w' hy)
+
+/-- **Equivalence of bounded fixed-point iteration and `Held`**: `resolveIter`
+with `fuel = ds.length` equals the inductive least fixed point `Held`. -/
+theorem resolveIter_iff_held (ds : List Dep) (x : Node) :
+    m.resolveIter ds x ↔ m.Held ds x :=
+  ⟨m.resolveIter_sound, m.resolveIter_complete⟩
+
+/-- `resolveIter` is a fixed point of `stepHeld`. -/
+theorem resolveIter_fixed_point (ds : List Dep) (x : Node) :
+    stepHeld ds (m.resolveIter ds) x ↔ m.resolveIter ds x := by
+  constructor
+  · rintro (hx | ⟨d, hd, rfl, hg⟩)
+    · exact hx
+    · exact m.resolveIter_complete (.through hd (m.resolveIter_sound hg))
+  · exact Or.inl
+
+/-- `resolveIter` is independent of the order of dependencies. -/
+theorem resolveIter_order_independent {ds ds' : List Dep} (same : ∀ d, d ∈ ds ↔ d ∈ ds')
+    (x : Node) : m.resolveIter ds x ↔ m.resolveIter ds' x := by
+  rw [m.resolveIter_iff_held, m.resolveIter_iff_held]
+  exact m.held_is_order_independent same x
+
 end Model
+
+/-! ## Executable bounded fixed-point resolver (for decision vectors) -/
+
+/-- An executable dependency edge for bounded fixed-point resolution. -/
+structure ExecDep where
+  dependent : Nat
+  target : Nat
+  localOk : Bool
+  deriving DecidableEq, Repr
+
+/-- Lift an executable dependency edge to a `Dep` in bundle `0`. -/
+def ExecDep.toDep (d : ExecDep) : Dep :=
+  ⟨0, d.dependent, 0, d.target, d.localOk = true, True, True, True⟩
+
+/-- Constructor-encoded dependency list for decision vectors. -/
+inductive DepGraph where
+  | empty
+  | edge (dependent : Nat) (target : Nat) (localOk : Bool) (rest : DepGraph)
+  deriving DecidableEq, Repr
+
+def DepGraph.toList : DepGraph → List ExecDep
+  | .empty => []
+  | .edge dep tgt ok rest => ⟨dep, tgt, ok⟩ :: rest.toList
+
+/-- Constructor-encoded environment hold list for decision vectors. -/
+inductive EnvHolds where
+  | empty
+  | hold (node : Nat) (rest : EnvHolds)
+  deriving DecidableEq, Repr
+
+def EnvHolds.toList : EnvHolds → List Nat
+  | .empty => []
+  | .hold n rest => n :: rest.toList
+
+/-- Append elements of `xs` to `acc` without introducing duplicates. -/
+def addUnique (acc : List Nat) : List Nat → List Nat
+  | [] => acc
+  | x :: xs => addUnique (if acc.contains x then acc else x :: acc) xs
+
+theorem mem_addUnique (acc xs : List Nat) (y : Nat) :
+    y ∈ addUnique acc xs ↔ y ∈ acc ∨ y ∈ xs := by
+  induction xs generalizing acc with
+  | nil => simp [addUnique]
+  | cons x xs ih =>
+    simp only [addUnique, ih, List.mem_cons]
+    by_cases h : acc.contains x
+    · simp only [h, ↓reduceIte]
+      have hx : x ∈ acc := List.contains_iff_mem.mp h
+      constructor
+      · rintro (hy | hy)
+        · exact Or.inl hy
+        · exact Or.inr (Or.inr hy)
+      · rintro (hy | rfl | hy)
+        · exact Or.inl hy
+        · exact Or.inl hx
+        · exact Or.inr hy
+    · simp only [h, Bool.false_eq_true, ↓reduceIte, List.mem_cons]
+      constructor
+      · rintro ((rfl | hy) | hy)
+        · exact Or.inr (Or.inl rfl)
+        · exact Or.inl hy
+        · exact Or.inr (Or.inr hy)
+      · rintro (hy | rfl | hy)
+        · exact Or.inl (Or.inr hy)
+        · exact Or.inl (Or.inl rfl)
+        · exact Or.inr hy
+
+/-- One forward reachability step over `ds`. -/
+def execReachStep (ds : List ExecDep) (reached : List Nat) : List Nat :=
+  addUnique reached ((ds.filter (fun d => reached.contains d.dependent)).map ExecDep.target)
+
+/-- Bounded forward reachability iteration for `k` steps. -/
+def execReachIter (ds : List ExecDep) : Nat → List Nat → List Nat
+  | 0, reached => reached
+  | k + 1, reached => execReachStep ds (execReachIter ds k reached)
+
+/-- Computable cycle check: whether `x` reaches itself in `1 .. ds.length + 1`
+steps through `ds`. -/
+def execOnCycle (ds : List ExecDep) (x : Nat) : Bool :=
+  let init := (ds.filter (fun d => d.dependent == x)).map ExecDep.target
+  (execReachIter ds ds.length init).contains x
+
+/-- Computable initial seed holds: environment holds, local failures, and
+cycle members. -/
+def execSeed (ds : List ExecDep) (env : List Nat) : List Nat :=
+  let localFails := (ds.filter (fun d => !d.localOk)).map ExecDep.dependent
+  let cycleNodes := (ds.filter (fun d => execOnCycle ds d.dependent)).map ExecDep.dependent
+  addUnique (addUnique (addUnique [] env) localFails) cycleNodes
+
+/-- One backward hold-propagation step over `ds`. -/
+def execStep (ds : List ExecDep) (held : List Nat) : List Nat :=
+  addUnique held ((ds.filter (fun d => held.contains d.target)).map ExecDep.dependent)
+
+/-- Bounded hold-propagation iteration for `k` steps. -/
+def execIter (ds : List ExecDep) : Nat → List Nat → List Nat
+  | 0, held => held
+  | k + 1, held => execStep ds (execIter ds k held)
+
+/-- Computable bounded fixed-point resolver with `fuel = ds.length`, matching
+`qcore_schemas::connect::resolve` and `Model.resolveIter`. -/
+def execResolveIter (g : DepGraph) (env : EnvHolds) (query : Nat) : Bool :=
+  let ds := g.toList
+  let es := env.toList
+  (execIter ds ds.length (execSeed ds es)).contains query
+
+/-- The `Model` corresponding to an executable `EnvHolds` configuration. -/
+def execModel (env : EnvHolds) : Model where
+  bundles := []
+  text := fun _ _ => none
+  libcName := fun _ => False
+  libcOwner := fun _ => True
+  stampsDecide := fun _ => True
+  host := fun _ => .safe
+  claim := fun _ _ => .none
+  recorded := fun _ _ => .safe
+  plugin := fun _ => False
+  written := []
+  checks := fun _ => ⟨True, True, True, True⟩
+  env := fun x => if x.1 = 0 ∧ x.2 ∈ env.toList then some .unknown else none
+  reads := fun _ _ _ _ => False
+  decides := fun _ _ _ _ => False
+  coUsed := fun _ _ _ _ => False
+  marked := fun _ _ => False
+  effectCallee := fun _ _ _ => False
+  observesCall := fun _ _ _ => False
+
+theorem mem_execReachStep (ds : List ExecDep) (reached : List Nat) (y : Nat) :
+    y ∈ execReachStep ds reached ↔
+      y ∈ reached ∨ ∃ d ∈ ds, d.dependent ∈ reached ∧ d.target = y := by
+  simp only [execReachStep, mem_addUnique, List.mem_map, List.mem_filter, List.contains_iff_mem,
+    and_assoc]
+
+theorem execReachIter_sound (ds : List ExecDep) (x : Nat) :
+    ∀ (k : Nat) (y : Nat),
+      y ∈ execReachIter ds k ((ds.filter (fun d => d.dependent == x)).map ExecDep.target) →
+        Model.Reach (ds.map ExecDep.toDep) (0, x) (0, y)
+  | 0, y, hy => by
+    simp only [execReachIter, List.mem_map, List.mem_filter, beq_iff_eq] at hy
+    obtain ⟨d, ⟨hd, rfl⟩, rfl⟩ := hy
+    exact .edge (List.mem_map.mpr ⟨d, hd, rfl⟩)
+  | k + 1, y, hy => by
+    rw [execReachIter, mem_execReachStep] at hy
+    rcases hy with hprev | ⟨d, hd, hdep, rfl⟩
+    · exact execReachIter_sound ds x k y hprev
+    · exact .trans (execReachIter_sound ds x k d.dependent hdep)
+        (.edge (List.mem_map.mpr ⟨d, hd, rfl⟩))
+
+theorem execReachIter_mono_fuel (ds : List ExecDep) (init : List Nat) {k₁ k₂ : Nat}
+    (hle : k₁ ≤ k₂) {y : Nat} (hy : y ∈ execReachIter ds k₁ init) :
+    y ∈ execReachIter ds k₂ init := by
+  induction hle with
+  | refl => exact hy
+  | step _ ih => rw [execReachIter, mem_execReachStep]; exact Or.inl ih
+
+theorem walkNodes_to_execReachIter (ds : List ExecDep) {vs : List Node} {x y : Nat}
+    (w : Model.WalkNodes (ds.map ExecDep.toDep) vs (0, x) (0, y)) (hpos : 0 < vs.length) :
+    y ∈ execReachIter ds (vs.length - 1)
+      ((ds.filter (fun d => d.dependent == x)).map ExecDep.target) := by
+  suffices ∀ (a b : Node) (vs : List Node),
+      Model.WalkNodes (ds.map ExecDep.toDep) vs a b → 0 < vs.length →
+      ∀ (x' : Nat), a = (0, x') →
+        b.1 = 0 ∧ b.2 ∈ execReachIter ds (vs.length - 1)
+          ((ds.filter (fun d => d.dependent == x')).map ExecDep.target) by
+    exact (this (0, x) (0, y) vs w hpos x rfl).2
+  intro a b vs w
+  induction w with
+  | nil _ => intro hpos; simp at hpos
+  | @cons vs₁ d_dep z hd hw ih =>
+    intro _ x' ha
+    obtain ⟨d, hd_mem, rfl⟩ := List.mem_map.mp hd
+    have hx' : d.dependent = x' := by
+      simp only [Dep.source, ExecDep.toDep, Prod.mk.injEq] at ha
+      exact ha.2
+    cases vs₁ with
+    | nil =>
+      have hgz : d.toDep.goal = z := Model.walkNodes_nil_eq hw
+      rw [← hgz]
+      refine ⟨rfl, ?_⟩
+      simp only [List.length_cons, List.length_nil, Nat.sub_self, execReachIter,
+        List.mem_map, List.mem_filter, beq_iff_eq, Dep.goal, ExecDep.toDep]
+      exact ⟨d, ⟨hd_mem, hx'⟩, rfl⟩
+    | cons _ vs₂ =>
+      obtain ⟨hz1, hmem⟩ := ih (Nat.succ_pos _) d.target rfl
+      refine ⟨hz1, ?_⟩
+      have hshift : ∀ (k : Nat) (u : Nat),
+          u ∈ execReachIter ds k ((ds.filter (fun e => e.dependent == d.target)).map ExecDep.target) →
+          u ∈ execReachIter ds (k + 1) ((ds.filter (fun e => e.dependent == x')).map ExecDep.target) := by
+        intro k
+        induction k with
+        | zero =>
+          intro u hu
+          simp only [execReachIter, List.mem_map, List.mem_filter, beq_iff_eq] at hu
+          obtain ⟨e, ⟨he, he_dep⟩, rfl⟩ := hu
+          rw [execReachIter, mem_execReachStep]
+          right
+          refine ⟨e, he, ?_, rfl⟩
+          rw [he_dep]
+          simp only [execReachIter, List.mem_map, List.mem_filter, beq_iff_eq]
+          exact ⟨d, ⟨hd_mem, hx'⟩, rfl⟩
+        | succ k ihk =>
+          intro u hu
+          rw [execReachIter, mem_execReachStep] at hu
+          rw [execReachIter, mem_execReachStep]
+          rcases hu with hprev | ⟨e, he, hdep, rfl⟩
+          · exact Or.inl (ihk u hprev)
+          · exact Or.inr ⟨e, he, ihk e.dependent hdep, rfl⟩
+      simpa only [List.length_cons, Nat.add_sub_cancel] using hshift vs₂.length z.2 hmem
+
+/-- `execOnCycle` decides `Model.OnCycle` over `ds.map ExecDep.toDep`. -/
+theorem execOnCycle_iff_onCycle (ds : List ExecDep) (x : Nat) :
+    execOnCycle ds x = true ↔ Model.OnCycle (ds.map ExecDep.toDep) (0, x) := by
+  unfold execOnCycle Model.OnCycle
+  rw [List.contains_iff_mem]
+  constructor
+  · exact execReachIter_sound ds x ds.length x
+  · intro h
+    obtain ⟨vs, hpos, w⟩ := Model.reach_iff_exists_walkNodes.mp h
+    obtain ⟨vs', hle, hpos', w'⟩ := Model.walkNodes_bounded w
+    rw [List.length_map] at hle
+    have hmem := walkNodes_to_execReachIter ds w' (hpos' hpos)
+    exact execReachIter_mono_fuel ds _ (by omega) hmem
+
+theorem mem_execSeed_iff (ds : List ExecDep) (env : EnvHolds) (x : Nat) :
+    x ∈ execSeed ds env.toList ↔ (execModel env).seedHeld (ds.map ExecDep.toDep) (0, x) := by
+  unfold execSeed Model.seedHeld
+  simp only [mem_addUnique, List.not_mem_nil, false_or, List.mem_map, List.mem_filter,
+    Bool.not_eq_true']
+  constructor
+  · rintro ((hx | ⟨d, ⟨hd, hfail⟩, rfl⟩) | ⟨d, ⟨hd, hcyc⟩, rfl⟩)
+    · left; simp [execModel, hx]
+    · right; left
+      refine ⟨d.toDep, ⟨d, hd, rfl⟩, rfl, ?_⟩
+      intro hok
+      have : d.localOk = true := hok.1
+      rw [hfail] at this; cases this
+    · right; right
+      exact (execOnCycle_iff_onCycle ds d.dependent).mp hcyc
+  · rintro (he | ⟨d_dep, ⟨d, hd, rfl⟩, hsrc, hnf⟩ | hc)
+    · left; left
+      simp only [execModel, true_and] at he
+      by_cases hx : x ∈ env.toList
+      · exact hx
+      · simp [hx] at he
+    · simp only [Dep.source, ExecDep.toDep, Prod.mk.injEq] at hsrc
+      obtain ⟨_, rfl⟩ := hsrc
+      left; right
+      refine ⟨d, ⟨hd, ?_⟩, rfl⟩
+      cases hok : d.localOk with
+      | false => rfl
+      | true =>
+        exfalso
+        apply hnf
+        exact ⟨hok, trivial, trivial, trivial, by simp [Model.ownerNamed, execModel]⟩
+    · right
+      have hcyc : execOnCycle ds x = true := (execOnCycle_iff_onCycle ds x).mpr hc
+      obtain ⟨d_dep, hd_mem, hsrc⟩ := Model.reach_has_outgoing hc
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd_mem
+      simp only [Dep.source, ExecDep.toDep, Prod.mk.injEq] at hsrc
+      obtain ⟨_, rfl⟩ := hsrc
+      exact ⟨d, ⟨hd, hcyc⟩, rfl⟩
+
+theorem mem_execIter_iff (ds : List ExecDep) (env : EnvHolds) :
+    ∀ (k : Nat) (x : Nat),
+      x ∈ execIter ds k (execSeed ds env.toList) ↔
+        Model.iterHeld (ds.map ExecDep.toDep) k
+          ((execModel env).seedHeld (ds.map ExecDep.toDep)) (0, x)
+  | 0, x => by
+    simp only [execIter, Model.iterHeld]
+    exact mem_execSeed_iff ds env x
+  | k + 1, x => by
+    simp only [execIter, execStep, mem_addUnique, List.mem_map, List.mem_filter,
+      List.contains_iff_mem, Model.iterHeld, Model.stepHeld]
+    constructor
+    · rintro (hprev | ⟨d, ⟨hd, htgt⟩, rfl⟩)
+      · exact Or.inl ((mem_execIter_iff ds env k x).mp hprev)
+      · exact Or.inr ⟨d.toDep, ⟨d, hd, rfl⟩, rfl,
+          (mem_execIter_iff ds env k d.target).mp htgt⟩
+    · rintro (hprev | ⟨d_dep, ⟨d, hd, rfl⟩, hsrc, hgoal⟩)
+      · exact Or.inl ((mem_execIter_iff ds env k x).mpr hprev)
+      · simp only [Dep.source, ExecDep.toDep, Prod.mk.injEq] at hsrc
+        obtain ⟨_, rfl⟩ := hsrc
+        exact Or.inr ⟨d, ⟨hd, (mem_execIter_iff ds env k d.target).mpr hgoal⟩, rfl⟩
+
+/-- **Executable bounded iteration equals `Model.resolveIter`**. -/
+theorem execResolveIter_iff_resolveIter (g : DepGraph) (env : EnvHolds) (query : Nat) :
+    execResolveIter g env query = true ↔
+      (execModel env).resolveIter (g.toList.map ExecDep.toDep) (0, query) := by
+  unfold execResolveIter Model.resolveIter
+  rw [List.contains_iff_mem, List.length_map]
+  exact mem_execIter_iff g.toList env g.toList.length query
+
+/-- **Executable bounded iteration equals `Model.Held`**: binds the
+computable decision-vector evaluator to the inductive least fixed point. -/
+theorem execResolveIter_iff_held (g : DepGraph) (env : EnvHolds) (query : Nat) :
+    execResolveIter g env query = true ↔
+      (execModel env).Held (g.toList.map ExecDep.toDep) (0, query) := by
+  rw [execResolveIter_iff_resolveIter]
+  exact (execModel env).resolveIter_iff_held _ _
 
 /-! ## The formulas, one theorem each -/
 
