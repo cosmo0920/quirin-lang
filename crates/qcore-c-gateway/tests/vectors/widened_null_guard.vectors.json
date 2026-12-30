@@ -1,0 +1,185 @@
+{
+  "lean_audit": "AuditWidenedNullGuard.lean",
+  "lean_module": "QCore.WidenedNullGuard",
+  "module": "widened_null_guard",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "refused"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "absent"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "bound"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unknown"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "in_targets"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "in_resources"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tied"
+        }
+      ],
+      "lean_fn": "settledSite",
+      "lean_input_type": "SiteQuery",
+      "lean_output_type": "Bool",
+      "name": "site",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "widened_tied_resource_settled",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": false,
+            "refused": true,
+            "tied": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "widened_untied_resource_kept",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": false,
+            "refused": true,
+            "tied": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "widened_non_null_edge_kept",
+          "input": {
+            "absent": false,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": false,
+            "refused": true,
+            "tied": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "widened_decided_test_kept",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": false,
+            "refused": false,
+            "tied": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "widened_not_in_resources_kept",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": false,
+            "in_targets": false,
+            "refused": true,
+            "tied": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "known_target_tied_settled",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": true,
+            "refused": true,
+            "tied": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "known_target_untied_kept",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": true,
+            "refused": true,
+            "tied": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "known_other_resource_kept",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": false,
+            "refused": true,
+            "tied": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unbound_tied_resource_kept",
+          "input": {
+            "absent": true,
+            "bound": false,
+            "in_resources": true,
+            "in_targets": false,
+            "refused": true,
+            "tied": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unknown_with_target_tied_settled",
+          "input": {
+            "absent": true,
+            "bound": true,
+            "in_resources": true,
+            "in_targets": true,
+            "refused": true,
+            "tied": true,
+            "unknown": true
+          }
+        }
+      ]
+    }
+  ]
+}

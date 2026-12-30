@@ -144,3 +144,78 @@ fn only_a_member_address_through_a_name_is_read_as_one() {
         assert_eq!(read(kept), (kept.to_owned(), false), "{kept}");
     }
 }
+
+#[test]
+fn widened_null_guard_decision_vectors_hold() {
+    use crate::decision_vectors;
+
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/widened_null_guard.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let rows = harness.assert_table(
+        "site",
+        |row| {
+            let mut state = AbstractState::default();
+            if row.bool("in_resources") {
+                state.resources.insert(1, LIVE);
+            }
+            state.resources.insert(2, LIVE);
+            if row.bool("bound") {
+                let targets = if row.bool("in_targets") {
+                    BTreeSet::from([1])
+                } else if row.bool("unknown") {
+                    BTreeSet::new()
+                } else {
+                    BTreeSet::from([2])
+                };
+                state.pointers.insert(
+                    "tmp".to_owned(),
+                    AbstractPointer {
+                        targets,
+                        unknown: row.bool("unknown"),
+                        ..AbstractPointer::default()
+                    },
+                );
+            }
+            let targeted = candidate_targets(&state, "tmp").contains(&1);
+            edge_step(
+                row.bool("refused"),
+                row.bool("absent"),
+                row.bool("tied"),
+                targeted,
+            ) == EdgeStep::Settle
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(rows.len(), 10);
+    harness.finish();
+}
+
+#[test]
+fn widened_binding_settles_only_tied_resources() {
+    let mut before = AbstractState::default();
+    before.resources.insert(1, LIVE);
+    before.resources.insert(2, LIVE);
+    before.resources.insert(3, LIVE);
+    before.pointers.insert(
+        "tmp".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::new(),
+            unknown: true,
+            may_be_null: true,
+            ..AbstractPointer::default()
+        },
+    );
+    let joined = BTreeMap::from([
+        (1, BTreeSet::from(["tmp".to_owned()])),
+        (2, BTreeSet::from(["tmp".to_owned()])),
+        (3, BTreeSet::from(["other".to_owned()])),
+    ]);
+    let mut edge_output = before.clone();
+    let settled = settle_absent_edge(&null_test("tmp"), 0, &before, &joined, &mut edge_output);
+    assert_eq!(settled, BTreeSet::from([1, 2]));
+    assert!(!edge_output.resources.contains_key(&1));
+    assert!(!edge_output.resources.contains_key(&2));
+    assert!(edge_output.resources.contains_key(&3));
+}

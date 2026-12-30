@@ -652,11 +652,7 @@ fn settle(
                             .then(|| refused_test::absent_edge_source(&node.instruction, edge))
                             .flatten()
                             .map(|source| {
-                                let targets = output
-                                    .pointers
-                                    .get(source)
-                                    .map(|pointer| pointer.targets.clone())
-                                    .unwrap_or_default();
+                                let targets = refused_test::candidate_targets(&output, source);
                                 let tied = refused_test::tied_sites(&tie[node_id], source)
                                     .intersection(&targets)
                                     .copied()
@@ -969,11 +965,7 @@ fn record_refused_tests(
             ) {
                 continue;
             }
-            let targets = state
-                .pointers
-                .get(source)
-                .map(|pointer| pointer.targets.clone())
-                .unwrap_or_default();
+            let targets = refused_test::candidate_targets(state, source);
             if targets.is_empty() {
                 continue;
             }

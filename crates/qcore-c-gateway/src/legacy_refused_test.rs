@@ -180,15 +180,38 @@ pub(crate) const EDGE_VECTORS: &[EdgeVector] = &[
     ((true, true, true, true), "settle"),
 ];
 
+/// The sites `source` may denote in `state`: its tracked targets when the
+/// binding is known (`!pointer.unknown`), or every tracked resource site
+/// (plus any retained targets) when `pointer.unknown` is true — including a
+/// binding the join widened past `MAX_ALIAS_TARGETS` and cleared its targets
+/// (card `CUSTODY-BREAKAGE-WIDENED-NULL-GUARD`). An unbound name denotes
+/// nothing.
+pub(super) fn candidate_targets(state: &AbstractState, source: &str) -> BTreeSet<usize> {
+    let Some(pointer) = state.pointers.get(source) else {
+        return BTreeSet::new();
+    };
+    if pointer.unknown {
+        state
+            .resources
+            .keys()
+            .copied()
+            .chain(pointer.targets.iter().copied())
+            .collect()
+    } else {
+        pointer.targets.clone()
+    }
+}
+
 /// The work-list hook (rule 12e), called for an edge whose test the older
 /// refinement could not decide (`PointerRefinement::Unknown`: the identity
 /// refusal is already reported and the edge already carries `unmodeled`).
 ///
 /// `before` is the node's output before the edge was refined (a test's
 /// transfer is empty, so it is the test's own state); `joined` is joined
-/// provenance's facts at the node. Each site the tested binding denotes in
-/// `before` and provenance ties to the tested name is settled on the absent
-/// edge; nothing else changes. Returns the settled sites.
+/// provenance's facts at the node. Each site the tested binding may denote in
+/// `before` ([`candidate_targets`]) and provenance ties to the tested name is
+/// settled on the absent edge; nothing else changes. Returns the settled
+/// sites.
 ///
 /// A status witness's test (rule 11v) is not this rule's: its edges decide
 /// another name's storage and are left as they are.
@@ -205,11 +228,7 @@ pub(super) fn settle_absent_edge(
     if in_place_custody::witnessed_storage(before, source).is_some() {
         return BTreeSet::new();
     }
-    let targets = before
-        .pointers
-        .get(source)
-        .map(|pointer| pointer.targets.clone())
-        .unwrap_or_default();
+    let targets = candidate_targets(before, source);
     let tied = tied_sites(joined, source);
     let settled = targets
         .iter()
