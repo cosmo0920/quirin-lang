@@ -484,6 +484,15 @@ pub struct LinkContext {
     /// [`check_linked_call`]'s conditions or be refused fail-closed. Without
     /// it only the units' targets must agree.
     pub enforce_link_standing: bool,
+    /// Card `FRAGMENT-PARTIAL-LINK`: opt-in selective discharge of named
+    /// waiting function-symbol obligations. When `true`, a row whose Stage 1
+    /// typed audit was non-`Safe` solely because of attributed waiting
+    /// function-symbol obligations may discharge to `Safe` once every waiting
+    /// callee is resolved through admitted cross-unit link standing and
+    /// re-analysis proves `Safe`; all other rows keep the conservative join
+    /// `Safe < Pending < Unknown < Unsafe`. Default `false` preserves
+    /// byte-identical Rule 110 floor behavior.
+    pub enable_partial_link_discharge: bool,
 }
 
 /// Assemble a run-wide [`LinkContext`] from per-unit [`UnitFragmentManifest`]s.
@@ -570,6 +579,7 @@ pub fn link_context_from_manifests(
         link_exports,
         caller_expectations,
         enforce_link_standing,
+        enable_partial_link_discharge: false,
     }
 }
 
@@ -974,6 +984,7 @@ fn audit_single_component(
     let base_contracts = contracts.of(target);
 
     let mut callee_imports = BTreeMap::new();
+    let mut callee_import_units: BTreeMap<String, String> = BTreeMap::new();
     let mut has_cross_unit_import = false;
     for &member in members {
         let member_qname = link_plan.audit_plan().name(member);
@@ -994,6 +1005,10 @@ fn audit_single_component(
                     if member_unit != Some(planned_callee.unit_label.as_str()) {
                         has_cross_unit_import = true;
                     }
+                    callee_import_units.insert(
+                        planned_callee.function.clone(),
+                        planned_callee.unit_label.clone(),
+                    );
                     callee_imports.insert(planned_callee.function.clone(), summary.clone());
                 }
             }
@@ -1037,6 +1052,7 @@ fn audit_single_component(
     )?;
     if !has_run_facts
         && !ctx.enforce_link_standing
+        && !ctx.enable_partial_link_discharge
         && let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&cache_key)
     {
         for (qname, verdict) in cached.verdicts {
@@ -1103,7 +1119,7 @@ fn audit_single_component(
                 component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
                 results.insert(planned.qualified_name.clone(), verdict_record);
             }
-            if !has_run_facts && !ctx.enforce_link_standing {
+            if !has_run_facts && !ctx.enforce_link_standing && !ctx.enable_partial_link_discharge {
                 let _ = store.write_component_cache(
                     &cache_key,
                     &CachedComponentVerdict {
@@ -1179,7 +1195,7 @@ fn audit_single_component(
             component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
             results.insert(planned.qualified_name.clone(), verdict_record);
         }
-        if !has_run_facts && !ctx.enforce_link_standing {
+        if !has_run_facts && !ctx.enforce_link_standing && !ctx.enable_partial_link_discharge {
             let _ = store.write_component_cache(
                 &cache_key,
                 &CachedComponentVerdict {
@@ -1242,13 +1258,77 @@ fn audit_single_component(
 
             for (planned, fragment) in &loaded {
                 if let Some(summary) = partial.summary.functions.get(&planned.function) {
-                    // Rule 110: a re-analysis from the fragment's tokens never
-                    // improves the Stage 1 typed (floored) verdict.
-                    let floor = fragment
-                        .typed_audit
-                        .as_ref()
-                        .map_or(Verdict::Safe, |typed| typed.verdict);
-                    let verdict = status_to_verdict(summary.status).join(floor);
+                    let relinked = status_to_verdict(summary.status);
+                    // Rule 110: by default, a re-analysis from the fragment's
+                    // tokens never improves the Stage 1 typed (floored) verdict.
+                    // Under opt-in `FRAGMENT-PARTIAL-LINK`, a row whose Stage 1
+                    // non-Safe verdict came solely from attributed waiting
+                    // function-symbol obligations may discharge to Safe when
+                    // every waiting obligation is Discharged and re-analysis
+                    // proves Safe; all other rows keep the conservative join.
+                    let verdict = if ctx.enable_partial_link_discharge
+                        && let Some(typed) = &fragment.typed_audit
+                    {
+                        let (non_ob_verdict, waiting_syms) =
+                            crate::fragment_partial_link::non_obligation_verdict(
+                                typed,
+                                &fragment.symbols,
+                            );
+                        if !waiting_syms.is_empty() && non_ob_verdict == Verdict::Safe {
+                            let caller_refusals = link_plan
+                                .link_refusals
+                                .get(&planned.qualified_name)
+                                .map(Vec::as_slice)
+                                .unwrap_or(&[]);
+                            let waiting_states: Vec<crate::fragment_partial_link::ObligationState> =
+                                waiting_syms
+                                    .iter()
+                                    .map(|sym| {
+                                        if let Some(home_unit) = callee_import_units.get(sym) {
+                                            if relinked == Verdict::Safe {
+                                                crate::fragment_partial_link::ObligationState::Discharged {
+                                                    symbol: sym.clone(),
+                                                    home_unit: home_unit.clone(),
+                                                    summary_digest: String::new(),
+                                                }
+                                            } else {
+                                                crate::fragment_partial_link::ObligationState::Resolved {
+                                                    symbol: sym.clone(),
+                                                    home_unit: home_unit.clone(),
+                                                    summary_digest: String::new(),
+                                                }
+                                            }
+                                        } else if caller_refusals
+                                            .iter()
+                                            .any(|r| r.callee() == Some(sym.as_str()))
+                                        {
+                                            crate::fragment_partial_link::ObligationState::Refused {
+                                                symbol: sym.clone(),
+                                                reason: "link-standing-refused".to_owned(),
+                                            }
+                                        } else {
+                                            crate::fragment_partial_link::ObligationState::Undefined {
+                                                symbol: sym.clone(),
+                                            }
+                                        }
+                                    })
+                                    .collect();
+                            crate::fragment_partial_link::linked_row_verdict(
+                                non_ob_verdict,
+                                relinked,
+                                &waiting_states,
+                                false,
+                            )
+                        } else {
+                            relinked.join(typed.verdict)
+                        }
+                    } else {
+                        let floor = fragment
+                            .typed_audit
+                            .as_ref()
+                            .map_or(Verdict::Safe, |typed| typed.verdict);
+                        relinked.join(floor)
+                    };
                     let mut diagnostics: Vec<LinkedDiagnostic> = summary
                         .diagnostics
                         .iter()

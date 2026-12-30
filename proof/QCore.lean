@@ -307,6 +307,7 @@ import QCore.FormalCallbackRegistryDelegation
 import QCore.FragmentCacheSoundness
 import QCore.FragmentFunctionLink
 import QCore.FragmentLinkStanding
+import QCore.FragmentPartialLink
 import QCore.FragmentSymbolTable
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask

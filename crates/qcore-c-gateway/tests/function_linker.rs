@@ -1316,3 +1316,401 @@ int ok_fn(int x) {
         entry.diagnostics
     );
 }
+
+#[test]
+fn fragment_partial_link_discharges_named_obligation_when_opted_in_and_keeps_floor_by_default() {
+    use qcore_c_gateway::fragment_partial_link::{
+        merge_partial_links, non_obligation_verdict, partial_link_from_fragment,
+    };
+    use qcore_c_gateway::function_fragment::extract_prepared_unit;
+    use qcore_c_gateway::function_linker::{link_audit_with_context, link_context_from_manifests};
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+
+    let callee_src = r#"
+void touch_buf(void *p) {
+    (void)p;
+}
+"#;
+    let caller_src = r#"
+void *malloc(__SIZE_TYPE__ n);
+void free(void *p);
+void touch_buf(void *p);
+void use_buf(void) {
+    void *p = malloc(16);
+    if (!p) {
+        return;
+    }
+    touch_buf(p);
+    free(p);
+}
+"#;
+
+    let callee_receipt = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: callee_src,
+            ..Default::default()
+        }),
+        "callee.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let caller_receipt = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: caller_src,
+            ..Default::default()
+        }),
+        "caller.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+
+    let callee_manifest = store.read_manifest(&callee_receipt.manifest_id).unwrap();
+    let caller_manifest = store.read_manifest(&caller_receipt.manifest_id).unwrap();
+    let caller_frag = store
+        .read_function(&caller_manifest.functions[0].fragment_id)
+        .unwrap();
+    let callee_frag = store
+        .read_function(&callee_manifest.functions[0].fragment_id)
+        .unwrap();
+
+    // Stage 1 typed audit of `caller.c::use_buf` is Unknown solely because of
+    // the attributed call obligation on `touch_buf`.
+    let caller_typed = caller_frag.typed_audit.as_ref().expect("typed audit");
+    assert_eq!(caller_typed.verdict, Verdict::Unknown);
+    let (non_ob, waiting) = non_obligation_verdict(caller_typed, &caller_frag.symbols);
+    assert_eq!(non_ob, Verdict::Safe);
+    assert_eq!(waiting, vec!["touch_buf".to_owned()]);
+
+    // Order-independent partial link merge over the extracted fragments.
+    let mut discharges = BTreeMap::new();
+    discharges.insert("touch_buf".to_owned(), true);
+    let pl_caller = partial_link_from_fragment(&caller_frag, &caller_manifest, &discharges);
+    let pl_callee = partial_link_from_fragment(&callee_frag, &callee_manifest, &discharges);
+    let merged_ab = merge_partial_links(&pl_caller, &pl_callee);
+    let merged_ba = merge_partial_links(&pl_callee, &pl_caller);
+    assert_eq!(merged_ab, merged_ba);
+    assert_eq!(
+        merged_ab.partial_verdict("caller.c::use_buf"),
+        Verdict::Safe
+    );
+
+    let manifests = vec![callee_manifest, caller_manifest];
+    let mut homes = BTreeMap::new();
+    homes.insert("touch_buf".to_owned(), "callee.c".to_owned());
+    let premise = ExternalLinkPremise {
+        premise: "partial-link-discharge-test".to_owned(),
+        homes,
+    };
+
+    // Default (opt-out): Rule 110 floor keeps `caller.c::use_buf` Unknown.
+    let default_ctx = link_context_from_manifests(&manifests, true);
+    let default_report = link_audit_with_context(
+        &store,
+        &manifests,
+        &contracts,
+        &premise,
+        &default_ctx,
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        default_report.functions["caller.c::use_buf"].verdict,
+        Verdict::Unknown
+    );
+
+    // Opt-in partial-link discharge: all waiting obligations discharged -> Safe.
+    let mut opt_in_ctx = default_ctx;
+    opt_in_ctx.enable_partial_link_discharge = true;
+    let opt_in_report =
+        link_audit_with_context(&store, &manifests, &contracts, &premise, &opt_in_ctx, false)
+            .unwrap();
+    assert_eq!(
+        opt_in_report.functions["callee.c::touch_buf"].verdict,
+        Verdict::Safe
+    );
+    assert_eq!(
+        opt_in_report.functions["caller.c::use_buf"].verdict,
+        Verdict::Safe
+    );
+}
+
+#[test]
+fn fragment_partial_link_refuses_duplicate_weak_and_type_mismatched_definitions() {
+    use qcore_c_gateway::fragment_partial_link::{merge_partial_links, partial_link_from_fragment};
+    use qcore_c_gateway::function_fragment::extract_prepared_unit;
+    use qcore_c_gateway::function_linker::{link_audit_with_context, link_context_from_manifests};
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+
+    let contracts = malloc_free_contracts();
+    let caller_src = r#"
+void free(void *p);
+void *make_buf(void);
+void use_buf(void) {
+    void *p = make_buf();
+    free(p);
+}
+"#;
+    let callee_src = r#"
+void *malloc(__SIZE_TYPE__ n);
+void *make_buf(void) {
+    return malloc(16);
+}
+"#;
+
+    // 1. Duplicate external definition across two units refuses fail-closed.
+    {
+        let scratch = Scratch::new();
+        let store = scratch.store();
+        let c1 = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: callee_src,
+                ..Default::default()
+            }),
+            "callee1.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let c2 = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: callee_src,
+                ..Default::default()
+            }),
+            "callee2.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let caller = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: caller_src,
+                ..Default::default()
+            }),
+            "caller.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let manifests = vec![
+            store.read_manifest(&c1.manifest_id).unwrap(),
+            store.read_manifest(&c2.manifest_id).unwrap(),
+            store.read_manifest(&caller.manifest_id).unwrap(),
+        ];
+        let mut homes = BTreeMap::new();
+        homes.insert("make_buf".to_owned(), "callee1.c".to_owned());
+        let premise = ExternalLinkPremise {
+            premise: "dup-def".to_owned(),
+            homes,
+        };
+        let mut ctx = link_context_from_manifests(&manifests, true);
+        ctx.enable_partial_link_discharge = true;
+        let report =
+            link_audit_with_context(&store, &manifests, &contracts, &premise, &ctx, false).unwrap();
+        assert_eq!(
+            report.functions["caller.c::use_buf"].verdict,
+            Verdict::Unknown,
+            "duplicate external definition must refuse fail-closed"
+        );
+    }
+
+    // 2. Weak definition refuses fail-closed in partial link merge.
+    {
+        let scratch = Scratch::new();
+        let store = scratch.store();
+        let weak_src = r#"
+void *malloc(__SIZE_TYPE__ n);
+__attribute__((weak)) void *make_buf(void) {
+    return malloc(16);
+}
+"#;
+        let weak_r = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: weak_src,
+                ..Default::default()
+            }),
+            "weak.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let caller_r = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: caller_src,
+                ..Default::default()
+            }),
+            "caller.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let weak_m = store.read_manifest(&weak_r.manifest_id).unwrap();
+        let caller_m = store.read_manifest(&caller_r.manifest_id).unwrap();
+        let weak_f = store
+            .read_function(&weak_m.functions[0].fragment_id)
+            .unwrap();
+        let caller_f = store
+            .read_function(&caller_m.functions[0].fragment_id)
+            .unwrap();
+        let mut discharges = BTreeMap::new();
+        discharges.insert("make_buf".to_owned(), true);
+        let merged = merge_partial_links(
+            &partial_link_from_fragment(&caller_f, &caller_m, &discharges),
+            &partial_link_from_fragment(&weak_f, &weak_m, &discharges),
+        );
+        assert!(merged.refused_symbols.contains_key("make_buf"));
+        assert_eq!(
+            merged.partial_verdict("caller.c::use_buf"),
+            Verdict::Unknown
+        );
+    }
+
+    // 3. Type-different (signature-mismatched) definition refuses fail-closed.
+    {
+        let scratch = Scratch::new();
+        let store = scratch.store();
+        let wrong_sig_callee = r#"
+void *malloc(__SIZE_TYPE__ n);
+void *make_buf(int n) {
+    return malloc(16);
+}
+"#;
+        let c_r = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: wrong_sig_callee,
+                ..Default::default()
+            }),
+            "wrong_sig.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let caller_r = extract_prepared_unit(
+            &store,
+            prepare_translation_unit(&C11TranslationUnit {
+                source: caller_src,
+                ..Default::default()
+            }),
+            "caller.c",
+            "options",
+            &contracts,
+        )
+        .unwrap();
+        let manifests = vec![
+            store.read_manifest(&c_r.manifest_id).unwrap(),
+            store.read_manifest(&caller_r.manifest_id).unwrap(),
+        ];
+        let mut homes = BTreeMap::new();
+        homes.insert("make_buf".to_owned(), "wrong_sig.c".to_owned());
+        let premise = ExternalLinkPremise {
+            premise: "type-mismatch".to_owned(),
+            homes,
+        };
+        let mut ctx = link_context_from_manifests(&manifests, true);
+        ctx.enable_partial_link_discharge = true;
+        let report =
+            link_audit_with_context(&store, &manifests, &contracts, &premise, &ctx, false).unwrap();
+        assert_eq!(
+            report.functions["caller.c::use_buf"].verdict,
+            Verdict::Unknown,
+            "type-different definition must refuse fail-closed"
+        );
+    }
+}
+
+#[test]
+fn fragment_partial_link_never_promotes_when_unattributed_refusal_or_unsafe_stands() {
+    use qcore_c_gateway::function_fragment::extract_prepared_unit;
+    use qcore_c_gateway::function_linker::{link_audit_with_context, link_context_from_manifests};
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+
+    let callee_src = r#"
+void *malloc(__SIZE_TYPE__ n);
+void *make_buf(void) {
+    return malloc(16);
+}
+"#;
+    // `leak_after_call` has a resolved callee AND an Unsafe resource leak.
+    // `unattributed_with_call` has a resolved callee AND an unattributed indirect call refusal.
+    let caller_src = r#"
+void *malloc(__SIZE_TYPE__ n);
+void free(void *p);
+void *make_buf(void);
+void leak_after_call(void) {
+    void *p = make_buf();
+    void *q = malloc(8);
+    free(p);
+    (void)q;
+}
+void unattributed_with_call(void (*fp)(void)) {
+    void *p = make_buf();
+    fp();
+    free(p);
+}
+"#;
+
+    let callee_r = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: callee_src,
+            ..Default::default()
+        }),
+        "callee.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let caller_r = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&C11TranslationUnit {
+            source: caller_src,
+            ..Default::default()
+        }),
+        "caller.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let manifests = vec![
+        store.read_manifest(&callee_r.manifest_id).unwrap(),
+        store.read_manifest(&caller_r.manifest_id).unwrap(),
+    ];
+    let mut homes = BTreeMap::new();
+    homes.insert("make_buf".to_owned(), "callee.c".to_owned());
+    let premise = ExternalLinkPremise {
+        premise: "non-promotion-test".to_owned(),
+        homes,
+    };
+    let mut ctx = link_context_from_manifests(&manifests, true);
+    ctx.enable_partial_link_discharge = true;
+    let report =
+        link_audit_with_context(&store, &manifests, &contracts, &premise, &ctx, false).unwrap();
+
+    assert_eq!(
+        report.functions["caller.c::leak_after_call"].verdict,
+        Verdict::Unsafe,
+        "Unsafe row must never be promoted by partial link discharge"
+    );
+    assert_eq!(
+        report.functions["caller.c::unattributed_with_call"].verdict,
+        Verdict::Unknown,
+        "Unattributed refusal must never be promoted by partial link discharge"
+    );
+}

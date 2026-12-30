@@ -52,6 +52,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use qcore_schemas::verdict::Verdict;
 use serde::{Deserialize, Serialize};
 
+use crate::fragment_symbols::{
+    Binding, Symbol, SymbolKind, SymbolTable, WaitingObligationFamily, Waits,
+};
+use crate::function_fragment::{
+    FunctionFragment, FunctionLinkage, TypedFunctionAudit, UnitFragmentManifest,
+};
+
 const REASON_DUPLICATE_EXTERNAL: &str = "duplicate-external-definition";
 const REASON_WEAK_BINDING: &str = "weak-definition-refused";
 const REASON_COMMON_BINDING: &str = "common-definition-refused";
@@ -512,6 +519,251 @@ impl PartialLinkObject {
             .map(|name| (name.clone(), self.partial_verdict(name)))
             .collect()
     }
+}
+
+/// Alias for an order-independent, mergeable partial link result
+/// (`QCore.FragmentPartialLink.PartialLinkResult`).
+pub type PartialLinkResult = PartialLinkObject;
+
+/// Order-independent (commutative, associative, idempotent) merge of two
+/// partial link results (`QCore.FragmentPartialLink.merge_partial_links`).
+#[must_use]
+pub fn merge_partial_links(a: &PartialLinkResult, b: &PartialLinkResult) -> PartialLinkResult {
+    PartialLinkObject::merge(a, b)
+}
+
+/// Map a fragment symbol-table [`Binding`] onto [`SymbolBinding`].
+///
+/// Only [`Binding::External`] maps to [`SymbolBinding::External`];
+/// `Weak`, `Common`/`ExternalOrCommon`, and `Internal`/`InlineOnly` map to
+/// their respective refused bindings, and `Compiler`/`NotLinked`/`NotShown`
+/// return `None` (refused fail-closed).
+#[must_use]
+pub const fn symbol_binding_from_fragment(binding: Binding) -> Option<SymbolBinding> {
+    match binding {
+        Binding::External => Some(SymbolBinding::External),
+        Binding::Weak => Some(SymbolBinding::Weak),
+        Binding::Common | Binding::ExternalOrCommon => Some(SymbolBinding::Common),
+        Binding::Internal | Binding::InlineOnly => Some(SymbolBinding::Internal),
+        Binding::Compiler | Binding::NotLinked | Binding::NotShown => None,
+    }
+}
+
+/// Compute `(non_obligation_verdict, waiting_function_symbols)` for a Stage 1
+/// [`TypedFunctionAudit`] and its [`SymbolTable`].
+///
+/// Fail-closed rules:
+/// - `Verdict::Safe` yields `(Verdict::Safe, [])`.
+/// - `Verdict::Unsafe` always yields `(Verdict::Unsafe, [])` (never promoted).
+/// - If `symbols` is not complete for [`SymbolKind::Function`], or if any
+///   diagnostic in `typed.diagnostics` is NOT covered by a structured
+///   function-symbol call waiting obligation (`CallRefusal` / `HeldCall`,
+///   `!is_place`) attributed to an undefined [`Symbol::Function`] use site in
+///   `symbols`, returns `(typed.verdict, [])` so the row keeps its full Stage 1
+///   floor.
+/// - Only when every diagnostic of a non-`Unsafe` Stage 1 audit is attributed
+///   to a named waiting function-symbol obligation does `non_obligation_verdict`
+///   equal [`Verdict::Safe`], returning the sorted unique waiting callee names.
+#[must_use]
+pub fn non_obligation_verdict(
+    typed: &TypedFunctionAudit,
+    symbols: &SymbolTable,
+) -> (Verdict, Vec<String>) {
+    if typed.verdict == Verdict::Safe {
+        return (Verdict::Safe, Vec::new());
+    }
+    if typed.verdict == Verdict::Unsafe {
+        return (Verdict::Unsafe, Vec::new());
+    }
+    if !symbols.complete_for(SymbolKind::Function)
+        || typed.diagnostics.is_empty()
+        || typed.waiting_obligations.is_empty()
+    {
+        return (typed.verdict, Vec::new());
+    }
+
+    let attributed_undefined_fns: BTreeSet<&str> = symbols
+        .undefined
+        .iter()
+        .filter_map(|u| {
+            match &u.symbol {
+            Symbol::Function(name)
+                if u.uses.iter().any(|site| {
+                    matches!(&site.waits, Waits::Obligations(indices) if !indices.is_empty())
+                }) =>
+            {
+                Some(name.as_str())
+            }
+            _ => None,
+        }
+        })
+        .collect();
+
+    let mut covered_diagnostics: BTreeSet<usize> = BTreeSet::new();
+    let mut waiting_symbols: BTreeSet<String> = BTreeSet::new();
+
+    for record in &typed.waiting_obligations {
+        let diag_idx = record.diagnostic_index as usize;
+        if diag_idx >= typed.diagnostics.len() || record.is_place || record.symbol.is_empty() {
+            continue;
+        }
+        if !matches!(
+            record.family,
+            WaitingObligationFamily::CallRefusal | WaitingObligationFamily::HeldCall
+        ) {
+            continue;
+        }
+        if attributed_undefined_fns.contains(record.symbol.as_str()) {
+            covered_diagnostics.insert(diag_idx);
+            waiting_symbols.insert(record.symbol.clone());
+        }
+    }
+
+    if covered_diagnostics.len() == typed.diagnostics.len() && !waiting_symbols.is_empty() {
+        (Verdict::Safe, waiting_symbols.into_iter().collect())
+    } else {
+        (typed.verdict, Vec::new())
+    }
+}
+
+/// Main row-verdict rule matching `QCore.FragmentPartialLink.linkedRowVerdict`.
+///
+/// Over `Safe < Pending < Unknown < Unsafe`:
+/// - A linked [`Verdict::Safe`] requires `non_obligation_verdict == Verdict::Safe`,
+///   `relinked_verdict == Verdict::Safe`, and (whenever `waiting_states` is
+///   non-empty) `!open_runtime_plugins` and every waiting obligation
+///   [`ObligationState::Discharged`].
+/// - All other rows retain the conservative join `Safe < Pending < Unknown < Unsafe`.
+#[must_use]
+pub fn linked_row_verdict(
+    non_obligation_verdict: Verdict,
+    relinked_verdict: Verdict,
+    waiting_states: &[ObligationState],
+    open_runtime_plugins: bool,
+) -> Verdict {
+    let base = relinked_verdict.join(non_obligation_verdict);
+    if waiting_states.is_empty() {
+        return base;
+    }
+    if !open_runtime_plugins && waiting_states.iter().all(ObligationState::is_discharged) {
+        base
+    } else {
+        base.join(Verdict::Unknown)
+    }
+}
+
+/// Construct a single-fragment [`PartialLinkResult`] from an extracted
+/// [`FunctionFragment`] and its [`UnitFragmentManifest`], integrating
+/// [`SymbolTable`] bindings and waiting obligations.
+#[must_use]
+pub fn partial_link_from_fragment(
+    fragment: &FunctionFragment,
+    manifest: &UnitFragmentManifest,
+    discharges: &BTreeMap<String, bool>,
+) -> PartialLinkResult {
+    let unit_label = fragment.unit_identity.unit_label.as_str();
+    let target = manifest
+        .link_unit
+        .target
+        .as_deref()
+        .unwrap_or(fragment.unit_identity.dialect.as_str());
+    let qualified_name = format!("{unit_label}::{}", fragment.function);
+
+    let mut obj = PartialLinkObject::new();
+
+    // Record the fragment's defined function symbol using the stricter of
+    // symbol-table binding and fragment linkage.
+    let table_binding = fragment
+        .symbols
+        .defined
+        .iter()
+        .find(|d| matches!(&d.symbol, Symbol::Function(name) if name == &fragment.function))
+        .and_then(|d| symbol_binding_from_fragment(d.binding));
+    let linkage_binding = match fragment.linkage {
+        FunctionLinkage::External => SymbolBinding::External,
+        FunctionLinkage::Internal => SymbolBinding::Internal,
+    };
+    let effective_binding = match (table_binding, linkage_binding) {
+        (Some(SymbolBinding::External), SymbolBinding::External) => SymbolBinding::External,
+        (Some(other), _) => other,
+        (None, b) => b,
+    };
+
+    let export = manifest.link_exports.get(&fragment.function);
+    let signature = export
+        .and_then(|e| e.defined_signature.as_ref())
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    let layout_sha256 = export
+        .map(|e| e.config_id.clone())
+        .unwrap_or_else(|| target.to_owned());
+    let summary_digest = manifest
+        .functions
+        .iter()
+        .find(|entry| entry.function == fragment.function)
+        .map(|entry| entry.fragment_id.as_str().to_owned())
+        .unwrap_or_default();
+    let discharges_obligation = discharges.get(&fragment.function).copied().unwrap_or(false);
+
+    if effective_binding == SymbolBinding::External {
+        obj.defined.insert(
+            fragment.function.clone(),
+            DefinedFunctionSymbol {
+                symbol: fragment.function.clone(),
+                home_unit: unit_label.to_owned(),
+                target: target.to_owned(),
+                binding: effective_binding,
+                visibility: SymbolVisibility::Default,
+                signature,
+                layout_sha256,
+                summary_digest,
+                discharges_obligation,
+            },
+        );
+    } else if let Some(reason) = binding_refusal_reason(effective_binding) {
+        record_refusal(&mut obj.refused_symbols, fragment.function.clone(), reason);
+    }
+
+    let (base_verdict, waiting_syms) = fragment
+        .typed_audit
+        .as_ref()
+        .map_or((Verdict::Unknown, Vec::new()), |typed| {
+            non_obligation_verdict(typed, &fragment.symbols)
+        });
+
+    let caller_expectations = manifest.caller_expectations.get(&fragment.function);
+    let mut obligations = Vec::with_capacity(waiting_syms.len());
+    for sym in waiting_syms {
+        let expectation =
+            caller_expectations.and_then(|list| list.iter().find(|exp| exp.callee == sym));
+        let expected_signature = expectation
+            .and_then(|e| e.declared_signature.as_ref())
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let expected_layout_sha256 = expectation
+            .map(|e| e.config_id.clone())
+            .unwrap_or_else(|| target.to_owned());
+        obj.undefined.insert(sym.clone());
+        obligations.push(WaitingObligation {
+            obligation_id: format!("CalleeContract:{qualified_name}->{sym}"),
+            symbol: sym.clone(),
+            expected_target: target.to_owned(),
+            expected_signature,
+            expected_layout_sha256,
+            state: ObligationState::Undefined { symbol: sym },
+        });
+    }
+
+    obj.rows.insert(
+        qualified_name.clone(),
+        FragmentRow {
+            qualified_name,
+            base_verdict,
+            obligations,
+        },
+    );
+
+    obj
 }
 
 #[cfg(test)]
@@ -1091,5 +1343,228 @@ mod tests {
         let from_postcard: PartialLinkObject =
             postcard::from_bytes(&bytes).expect("postcard deserialize");
         assert_eq!(from_postcard, obj);
+    }
+
+    #[test]
+    fn merge_partial_links_is_commutative_associative_and_idempotent() {
+        let a = single_row_obj(
+            "u_a::caller",
+            Verdict::Safe,
+            vec![waiting_ob("ob-1", "callee_b")],
+            vec![ext_def("caller", "u_a", true)],
+        );
+        let b = single_row_obj(
+            "u_b::callee_b",
+            Verdict::Safe,
+            vec![waiting_ob("ob-2", "callee_c")],
+            vec![ext_def("callee_b", "u_b", true)],
+        );
+        let c = single_row_obj(
+            "u_c::callee_c",
+            Verdict::Safe,
+            vec![],
+            vec![ext_def("callee_c", "u_c", true)],
+        );
+
+        let ab = merge_partial_links(&a, &b);
+        let ba = merge_partial_links(&b, &a);
+        assert_eq!(ab, ba);
+        assert_eq!(merge_partial_links(&ab, &ab), ab);
+
+        let ab_c = merge_partial_links(&ab, &c);
+        let a_bc = merge_partial_links(&a, &merge_partial_links(&b, &c));
+        assert_eq!(ab_c, a_bc);
+        assert_eq!(ab_c.partial_verdict("u_a::caller"), Verdict::Safe);
+    }
+
+    #[test]
+    fn linked_row_verdict_matches_soundness_theorem() {
+        let discharged = ObligationState::Discharged {
+            symbol: "callee".to_owned(),
+            home_unit: "u_b".to_owned(),
+            summary_digest: "d1".to_owned(),
+        };
+        let resolved = ObligationState::Resolved {
+            symbol: "callee".to_owned(),
+            home_unit: "u_b".to_owned(),
+            summary_digest: "d1".to_owned(),
+        };
+        let undefined = ObligationState::Undefined {
+            symbol: "callee".to_owned(),
+        };
+        let refused = ObligationState::Refused {
+            symbol: "callee".to_owned(),
+            reason: REASON_WEAK_BINDING.to_owned(),
+        };
+
+        // Safe requires non_obligation == Safe, relinked == Safe, all discharged, closed world.
+        assert_eq!(
+            linked_row_verdict(Verdict::Safe, Verdict::Safe, &[discharged.clone()], false),
+            Verdict::Safe
+        );
+        // Open runtime plugins prevents Safe even if discharged.
+        assert_eq!(
+            linked_row_verdict(Verdict::Safe, Verdict::Safe, &[discharged.clone()], true),
+            Verdict::Unknown
+        );
+        // Resolved / Undefined / Refused keep Unknown floor.
+        for non_discharged in [&resolved, &undefined, &refused] {
+            assert_eq!(
+                linked_row_verdict(
+                    Verdict::Safe,
+                    Verdict::Safe,
+                    &[discharged.clone(), non_discharged.clone()],
+                    false
+                ),
+                Verdict::Unknown
+            );
+        }
+        // Non-Safe non_obligation_verdict is never promoted.
+        assert_eq!(
+            linked_row_verdict(
+                Verdict::Pending,
+                Verdict::Safe,
+                &[discharged.clone()],
+                false
+            ),
+            Verdict::Pending
+        );
+        assert_eq!(
+            linked_row_verdict(
+                Verdict::Unknown,
+                Verdict::Safe,
+                &[discharged.clone()],
+                false
+            ),
+            Verdict::Unknown
+        );
+        assert_eq!(
+            linked_row_verdict(Verdict::Unsafe, Verdict::Safe, &[discharged], false),
+            Verdict::Unsafe
+        );
+        assert_eq!(
+            linked_row_verdict(Verdict::Unsafe, Verdict::Safe, &[undefined], false),
+            Verdict::Unsafe
+        );
+    }
+
+    #[test]
+    fn non_obligation_verdict_requires_complete_attribution_and_never_promotes_unsafe() {
+        use crate::fragment_symbols::{
+            Access, OpenCause, OpenMark, Operand, UndefinedSymbol, UseSite, WaitingObligationRecord,
+        };
+
+        let make_table = |open: Vec<OpenMark>, waits: Waits| SymbolTable {
+            defined: Vec::new(),
+            undefined: vec![UndefinedSymbol {
+                symbol: Symbol::Function("callee".to_owned()),
+                binding: Binding::External,
+                defined_in_unit: false,
+                link_name: None,
+                uses: vec![UseSite {
+                    line: 10,
+                    column: 4,
+                    source_line: 10,
+                    access: Access::Call,
+                    operand: Operand::Callee,
+                    waits,
+                }],
+            }],
+            obligations: vec!["call to `callee`".to_owned()],
+            open,
+        };
+
+        let record = WaitingObligationRecord {
+            diagnostic_index: 0,
+            family: WaitingObligationFamily::CallRefusal,
+            symbol: "callee".to_owned(),
+            is_place: false,
+            line: 10,
+            source_line: 10,
+        };
+
+        let typed_attributed = TypedFunctionAudit {
+            verdict: Verdict::Unknown,
+            diagnostics: vec![(10, "call to `callee`".to_owned())],
+            presentations: Vec::new(),
+            waiting_obligations: vec![record.clone()],
+            inferred_summary: None,
+            refutations: Vec::new(),
+            contracts_digest: "d".to_owned(),
+        };
+
+        // Fully attributed function call refusal -> non_obligation_verdict is Safe.
+        let (non_ob, syms) = non_obligation_verdict(
+            &typed_attributed,
+            &make_table(Vec::new(), Waits::Obligations(vec![0])),
+        );
+        assert_eq!(non_ob, Verdict::Safe);
+        assert_eq!(syms, vec!["callee".to_owned()]);
+
+        // An extra unattributed diagnostic keeps Unknown.
+        let mut typed_extra = typed_attributed.clone();
+        typed_extra
+            .diagnostics
+            .push((12, "unattributed refusal".to_owned()));
+        let (non_ob, syms) = non_obligation_verdict(
+            &typed_extra,
+            &make_table(Vec::new(), Waits::Obligations(vec![0])),
+        );
+        assert_eq!(non_ob, Verdict::Unknown);
+        assert!(syms.is_empty());
+
+        // An Unsafe Stage 1 verdict is NEVER promoted even with waiting obligations.
+        let mut typed_unsafe = typed_attributed.clone();
+        typed_unsafe.verdict = Verdict::Unsafe;
+        let (non_ob, syms) = non_obligation_verdict(
+            &typed_unsafe,
+            &make_table(Vec::new(), Waits::Obligations(vec![0])),
+        );
+        assert_eq!(non_ob, Verdict::Unsafe);
+        assert!(syms.is_empty());
+
+        // An open symbol table affecting functions keeps Unknown.
+        let open_table = make_table(
+            vec![OpenMark {
+                cause: OpenCause::ComputedCall,
+                detail: "fn ptr".to_owned(),
+                line: 11,
+                count: 1,
+            }],
+            Waits::Obligations(vec![0]),
+        );
+        let (non_ob, syms) = non_obligation_verdict(&typed_attributed, &open_table);
+        assert_eq!(non_ob, Verdict::Unknown);
+        assert!(syms.is_empty());
+    }
+
+    #[test]
+    fn symbol_binding_from_fragment_refuses_non_external_bindings() {
+        assert_eq!(
+            symbol_binding_from_fragment(Binding::External),
+            Some(SymbolBinding::External)
+        );
+        assert_eq!(
+            symbol_binding_from_fragment(Binding::Weak),
+            Some(SymbolBinding::Weak)
+        );
+        assert_eq!(
+            symbol_binding_from_fragment(Binding::Common),
+            Some(SymbolBinding::Common)
+        );
+        assert_eq!(
+            symbol_binding_from_fragment(Binding::ExternalOrCommon),
+            Some(SymbolBinding::Common)
+        );
+        assert_eq!(
+            symbol_binding_from_fragment(Binding::Internal),
+            Some(SymbolBinding::Internal)
+        );
+        assert_eq!(
+            symbol_binding_from_fragment(Binding::InlineOnly),
+            Some(SymbolBinding::Internal)
+        );
+        assert_eq!(symbol_binding_from_fragment(Binding::NotShown), None);
+        assert_eq!(symbol_binding_from_fragment(Binding::Compiler), None);
     }
 }
