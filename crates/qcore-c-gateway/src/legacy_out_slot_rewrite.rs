@@ -69,6 +69,7 @@ use super::{ExpressionRole, Parser, PointerNullCondition, RefusedWrites, Stateme
 
 /// How an `if` this rule read takes the final `return` on its edges.
 #[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
 enum Tail {
     /// The whole condition is the slot test (rule 85's own reading).
     Whole,
