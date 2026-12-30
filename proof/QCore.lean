@@ -851,7 +851,6 @@ import QCore.TypeGroupNestedDeclarator
 import QCore.TypeGroupQualifiedPointer
 import QCore.TypeQueryAndScalarForget
 import QCore.TypeQueryPositions
-import QCore.TypeSwitchedReleaseEntry
 import QCore.TypedAccessPathPositionResiduals
 import QCore.TypedAccessPathPositions
 import QCore.TypedAccessPathStatements

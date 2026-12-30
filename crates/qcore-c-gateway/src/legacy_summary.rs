@@ -243,21 +243,9 @@ impl CustodyDerivation {
         self.environment.contract(function).or_else(|| {
             self.environment
                 .retaining_contract(function)
-                .filter(|declared| {
-                    declared.is_member_paths_only() || declared.is_type_switched_release_entry()
-                })
+                .filter(|declared| declared.is_member_paths_only())
                 .map(|declared| &declared.contract)
         })
-    }
-
-    /// Card **RK-OP-DESTROY-FORMAL-IDENTITY** (rule 12o): whether `function`'s
-    /// entry contract comes from a type-switched release retaining declaration
-    /// rather than the plain function map.
-    pub(crate) fn has_type_switched_release_entry(&self, function: &str) -> bool {
-        self.environment.contract(function).is_none()
-            && self.environment.retaining_contract(function).is_some_and(
-                qcore_schemas::retained_by::RetainingContract::is_type_switched_release_entry,
-            )
     }
 
     /// The validated summary this derivation read off `function`'s own body,
