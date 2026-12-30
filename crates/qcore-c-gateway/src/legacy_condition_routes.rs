@@ -91,12 +91,7 @@ impl Parser<'_> {
         }
         // Expression-position writes need an evaluation model. In particular
         // a condition must not erase an increment into a neutral CFG node.
-        if tokens.windows(2).any(|pair| {
-            matches!(
-                (pair[0].text.as_str(), pair[1].text.as_str()),
-                ("+", "+") | ("-", "-")
-            )
-        }) {
+        if Token::contains_step(tokens) {
             return false;
         }
         if tokens.iter().enumerate().any(|(i, token)| {
@@ -128,8 +123,8 @@ impl Parser<'_> {
         if supported_neutral_expression(tokens) {
             return true;
         }
-        crate::neutral_position::is_neutral_expression_with_file_scope_scalars(
-            &texts,
+        crate::neutral_position::is_neutral_expression_tokens_with_file_scope_scalars(
+            tokens,
             role,
             self.contracts,
             &self.typed_model,
@@ -162,7 +157,7 @@ impl Parser<'_> {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        let (start, end) = crate::legacy_condition_call::unconditional_call_span(&texts)?;
+        let (start, end) = crate::legacy_condition_call::unconditional_call_token_span(condition)?;
         // This widening is for a call whose contract is established outside
         // the translation unit. A locally defined callee can carry a
         // provisional neutral summary while its recursive component is being

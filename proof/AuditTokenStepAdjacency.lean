@@ -26,5 +26,9 @@ import QCore.Vectors.TokenStepAdjacencyVectors
 #print axioms QCore.TokenStepAdjacency.a_flag_needs_the_same_sign_and_a_gap
 #print axioms QCore.TokenStepAdjacency.stepDecision_matches_isStepPair
 #print axioms QCore.TokenStepAdjacency.a_lexed_pair_is_a_step_iff_no_blank
+#print axioms QCore.TokenStepAdjacency.hasStepPair_implies_hasTextStep
+#print axioms QCore.TokenStepAdjacency.unflagged_hasStepPair_eq_hasTextStep
+#print axioms QCore.TokenStepAdjacency.separated_operand_has_no_step
+#print axioms QCore.TokenStepAdjacency.adjacent_operand_has_step
 #print axioms QCore.Vectors.TokenStepAdjacencyVectors.step_pair_vectors_hold
 #print axioms QCore.Vectors.TokenStepAdjacencyVectors.lexed_pair_vectors_hold

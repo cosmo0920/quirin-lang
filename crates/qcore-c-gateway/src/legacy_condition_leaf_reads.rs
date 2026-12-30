@@ -189,12 +189,10 @@ fn direct_calls(texts: &[&str]) -> Option<(Vec<(usize, usize)>, bool)> {
     Some((calls, hinted))
 }
 
-/// Whether `texts` holds an assignment, compound assignment, increment or
+/// Whether `tokens` holds an assignment, compound assignment, increment or
 /// decrement (tokens are single characters: `==` is `=` `=`).
-fn writes_anything(texts: &[&str]) -> bool {
-    texts
-        .windows(2)
-        .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+fn writes_anything(tokens: &[Token], texts: &[&str]) -> bool {
+    Token::contains_step(tokens)
         || (0..texts.len()).any(|index| {
             if texts[index] != "=" {
                 return false;
@@ -267,7 +265,7 @@ impl Parser<'_> {
         texts: &[&str],
         calls: &[(usize, usize)],
     ) -> Option<Box<ConditionPlan>> {
-        if !RESIDUAL_READS || has_connective(texts) || writes_anything(texts) {
+        if !RESIDUAL_READS || has_connective(texts) || writes_anything(condition, texts) {
             return None;
         }
         let saved = self.probe_state();

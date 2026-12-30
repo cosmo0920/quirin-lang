@@ -303,16 +303,39 @@ fn pointer_member(model: &TypedAccessModel, tag: &str, field: &str) -> bool {
     model.borrowable_field(tag, field) && !model.scalar_field(tag, field)
 }
 
+fn contains_step(texts: &[&str], tokens: Option<&[Token]>) -> bool {
+    if let Some(tokens) = tokens {
+        Token::contains_step(tokens)
+    } else {
+        texts
+            .windows(2)
+            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+    }
+}
+
+/// Strip matching enclosing parentheses from both `texts` and optional
+/// `tokens`, preserving index alignment.
+fn strip_parentheses_with<'a>(
+    texts: &'a [&'a str],
+    tokens: Option<&'a [Token]>,
+) -> (&'a [&'a str], Option<&'a [Token]>) {
+    let stripped = strip_parentheses(texts);
+    let dropped = (texts.len() - stripped.len()) / 2;
+    let stripped_tokens = tokens.map(|tokens| &tokens[dropped..tokens.len() - dropped]);
+    (stripped, stripped_tokens)
+}
+
 /// A typed **pointer** read spanning the whole actual (after enclosing
 /// parentheses): `B[I]`, `*B`, `B->F`, `S.F`.
 fn pointer_read(
     argument: &[&str],
+    tokens: Option<&[Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
     collections: &CollectionTypes,
     aliases: &AliasBases,
 ) -> Result<ArgumentRead, Refusal> {
-    let texts = strip_parentheses(argument);
+    let (texts, tokens) = strip_parentheses_with(argument, tokens);
     let mut read = ArgumentRead {
         pointer_valued: true,
         ..ArgumentRead::default()
@@ -334,14 +357,17 @@ fn pointer_read(
                 return Err(Refusal::UntypedBase);
             }
             let index = &texts[2..close];
-            if index
-                .windows(2)
-                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
-                || index.contains(&"=")
-            {
+            let index_tokens = tokens.map(|tokens| &tokens[2..close]);
+            if contains_step(index, index_tokens) || index.contains(&"=") {
                 return Err(Refusal::Write);
             }
-            if !crate::typed_field_access::is_scalar_value_expression(index, model, types) {
+            let scalar = index_tokens.map_or_else(
+                || crate::typed_field_access::is_scalar_value_expression(index, model, types),
+                |toks| {
+                    crate::typed_field_access::is_scalar_value_expression_tokens(toks, model, types)
+                },
+            );
+            if !scalar {
                 return Err(Refusal::Other);
             }
             read.add_base(base, false);
@@ -455,6 +481,54 @@ fn fold_type_sizes<'a>(
     folded
 }
 
+fn fold_type_size_tokens(
+    argument: &[Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Vec<Token> {
+    let texts = argument
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    let mut folded = Vec::with_capacity(argument.len());
+    let mut index = 0usize;
+    while index < texts.len() {
+        if texts[index] == "sizeof"
+            && texts.get(index + 1) == Some(&"(")
+            && let Some(close) = texts[index + 1..]
+                .iter()
+                .position(|text| *text == ")")
+                .map(|offset| index + 1 + offset)
+        {
+            let operand = &texts[index + 2..close];
+            let type_name = !operand.is_empty()
+                && operand.iter().enumerate().all(|(position, text)| {
+                    *text == "*"
+                        || TYPE_KEYWORDS.contains(text)
+                        || (is_name(text)
+                            && types.declared_type(text).is_none()
+                            && (model.declares_typedef(text)
+                                || position.checked_sub(1).is_some_and(|before| {
+                                    matches!(operand[before], "struct" | "union" | "enum")
+                                })))
+                });
+            if type_name {
+                folded.push(Token {
+                    text: "1".to_owned(),
+                    line: argument[index].line,
+                    separated_sign: false,
+                    offset: None,
+                });
+                index = close + 1;
+                continue;
+            }
+        }
+        folded.push(argument[index].clone());
+        index += 1;
+    }
+    folded
+}
+
 /// The address of a typed **non-pointer** sub-object: `& B -> F` (`B` declared
 /// `struct T *`), `& S . F` (`S` declared `struct T`) with `F` declared with no
 /// `*` ([`TypedAccessModel::addressable_field`]), or `& B [ I ]` with `B`
@@ -466,10 +540,11 @@ fn fold_type_sizes<'a>(
 /// holds no pointer. What it keeps is `B`'s dereference obligation, as a read.
 fn member_address(
     argument: &[&str],
+    tokens: Option<&[Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> Option<ArgumentRead> {
-    let texts = strip_parentheses(argument);
+    let (texts, tokens) = strip_parentheses_with(argument, tokens);
     let mut read = ArgumentRead::default();
     match texts {
         ["&", base, "-", ">", field] if is_name(base) && is_name(field) => {
@@ -493,12 +568,14 @@ fn member_address(
                 return None;
             }
             let index = &texts[3..close];
-            if index.contains(&"=")
-                || index
-                    .windows(2)
-                    .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
-                || !crate::typed_field_access::is_scalar_value_expression(index, model, types)
-            {
+            let index_tokens = tokens.map(|tokens| &tokens[3..close]);
+            let scalar = index_tokens.map_or_else(
+                || crate::typed_field_access::is_scalar_value_expression(index, model, types),
+                |toks| {
+                    crate::typed_field_access::is_scalar_value_expression_tokens(toks, model, types)
+                },
+            );
+            if index.contains(&"=") || contains_step(index, index_tokens) || !scalar {
                 return None;
             }
             read.add_base(base, false);
@@ -785,9 +862,61 @@ fn unparenthesise_names<'a>(argument: &[&'a str], types: &FunctionTypes) -> Vec<
     rewritten
 }
 
+fn unparenthesise_name_tokens(argument: &[Token], types: &FunctionTypes) -> Vec<Token> {
+    let mut rewritten = Vec::with_capacity(argument.len());
+    let mut index = 0usize;
+    while index < argument.len() {
+        if argument[index].text == "("
+            && argument.get(index + 2).is_some_and(|t| t.text == ")")
+            && let Some(name) = argument.get(index + 1)
+            && is_name(&name.text)
+            && types.declared_type(&name.text).is_some()
+            && !index.checked_sub(1).is_some_and(|before| {
+                is_name(&argument[before].text) || argument[before].text == "sizeof"
+            })
+        {
+            rewritten.push(name.clone());
+            index += 3;
+            continue;
+        }
+        rewritten.push(argument[index].clone());
+        index += 1;
+    }
+    rewritten
+}
+
 /// Recognise one whole actual, or say why not.
+#[cfg(test)]
 pub(super) fn recognise(
     argument: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    collections: &CollectionTypes,
+    aliases: &AliasBases,
+) -> Result<ArgumentRead, Refusal> {
+    recognise_inner(argument, None, model, types, collections, aliases)
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`recognise`] over the
+/// tokens themselves, so `p[i - -1]` and `&p[i - -1]` are not misread as
+/// containing `--`.
+pub(super) fn recognise_tokens(
+    argument: &[Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    collections: &CollectionTypes,
+    aliases: &AliasBases,
+) -> Result<ArgumentRead, Refusal> {
+    let texts = argument
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    recognise_inner(&texts, Some(argument), model, types, collections, aliases)
+}
+
+fn recognise_inner(
+    argument: &[&str],
+    tokens: Option<&[Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
     collections: &CollectionTypes,
@@ -796,8 +925,10 @@ pub(super) fn recognise(
     if !types.is_readable() {
         return Err(Refusal::Unreadable);
     }
+    let unparenthesised_tokens = tokens.map(|tokens| unparenthesise_name_tokens(tokens, types));
     let unparenthesised = unparenthesise_names(argument, types);
     let argument = unparenthesised.as_slice();
+    let tokens = unparenthesised_tokens.as_deref();
     if argument
         .iter()
         .enumerate()
@@ -805,8 +936,13 @@ pub(super) fn recognise(
     {
         return Err(Refusal::Call);
     }
+    let folded_tokens = tokens.map(|tokens| fold_type_size_tokens(tokens, model, types));
     let folded = fold_type_sizes(argument, model, types);
-    if let Some(plan) = crate::typed_field_access::typed_scalar_value(&folded, model, types) {
+    let scalar_plan = folded_tokens.as_deref().map_or_else(
+        || crate::typed_field_access::typed_scalar_value(&folded, model, types),
+        |toks| crate::typed_field_access::typed_scalar_value_tokens(toks, model, types),
+    );
+    if let Some(plan) = scalar_plan {
         return Ok(ArgumentRead {
             bases: plan.bases,
             record_bases: plan.record_bases,
@@ -818,30 +954,29 @@ pub(super) fn recognise(
     // `sizeof (T) * n`: the lexical gate reads a `*` after `)` as a possible
     // dereference; once the type size is folded the actual is a scalar value
     // with no memory access at all, and carries no obligation.
-    if folded.len() != argument.len()
-        && crate::typed_field_access::is_scalar_value_expression(&folded, model, types)
-    {
+    let folded_is_scalar = folded_tokens.as_deref().map_or_else(
+        || crate::typed_field_access::is_scalar_value_expression(&folded, model, types),
+        |toks| crate::typed_field_access::is_scalar_value_expression_tokens(toks, model, types),
+    );
+    if folded.len() != argument.len() && folded_is_scalar {
         return Ok(ArgumentRead::default());
     }
-    if let Some(read) = member_address(argument, model, types) {
+    if let Some(read) = member_address(argument, tokens, model, types) {
         return Ok(read);
     }
-    match pointer_read(argument, model, types, collections, aliases) {
+    match pointer_read(argument, tokens, model, types, collections, aliases) {
         Ok(read) => Ok(read),
         Err(refusal) => {
             // Classify the most common refusals for the census; every one of
             // them refuses.
-            let stripped = strip_parentheses(argument);
+            let (stripped, stripped_tokens) = strip_parentheses_with(argument, tokens);
             if stripped.first() == Some(&"&") {
                 return Err(Refusal::Address);
             }
             if stripped.first() == Some(&"(") {
                 return Err(Refusal::Cast);
             }
-            if stripped
-                .windows(2)
-                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
-            {
+            if contains_step(stripped, stripped_tokens) {
                 return Err(Refusal::Write);
             }
             let selections = stripped
@@ -1418,6 +1553,7 @@ impl Parser<'_> {
     /// answer. `None` when the statement carries no call.
     fn candidate_arguments(
         &self,
+        tokens: &[Token],
         texts: &[&str],
         lines: &[usize],
     ) -> Option<(String, Vec<AdmittedArgument>, Vec<ArgumentFacts>)> {
@@ -1464,8 +1600,8 @@ impl Parser<'_> {
                 } else {
                     &AliasBases::EMPTY
                 };
-                let lexical = recognise(
-                    argument,
+                let lexical = recognise_tokens(
+                    &tokens[start..end],
                     &self.typed_model,
                     &self.typed_types,
                     &self.collection_types,
@@ -1636,7 +1772,7 @@ impl Parser<'_> {
             )
             .is_some();
         let lines = tokens.iter().map(|token| token.line).collect::<Vec<_>>();
-        let (callee, admitted, facts) = self.candidate_arguments(&texts, &lines)?;
+        let (callee, admitted, facts) = self.candidate_arguments(tokens, &texts, &lines)?;
         if descriptor || admitted.is_empty() {
             #[cfg(feature = "indirect-census")]
             self.census_call_arguments(tokens, &callee, &facts, descriptor, None, &[]);
@@ -1715,8 +1851,8 @@ impl Parser<'_> {
             if !super::contains_unmodeled_access(argument) {
                 continue;
             }
-            let read = match recognise(
-                argument,
+            let read = match recognise_tokens(
+                &tokens[start..end],
                 &self.typed_model,
                 &self.typed_types,
                 &self.collection_types,

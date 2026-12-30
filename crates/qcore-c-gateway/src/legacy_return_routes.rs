@@ -222,7 +222,7 @@ impl Parser<'_> {
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
         if let Some((call_index, call_end)) =
-            crate::legacy_condition_call::unconditional_call_span(&texts)
+            crate::legacy_condition_call::unconditional_call_token_span(expression)
         {
             // This widening is for calls backed by a declared API contract.
             // A locally defined callee may acquire a provisional summary

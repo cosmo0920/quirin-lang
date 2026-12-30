@@ -3316,3 +3316,71 @@ mod traversal_exit_publication {
         );
     }
 }
+
+/// Card TOKENIZER-STEP-ADJACENCY-OTHER-READERS: unit tests for the token-aware
+/// step readers (`Token::contains_step`, `leaf_token_features`,
+/// `unconditional_call_token_span`, `is_sizeof_token_actual`).
+#[test]
+fn token_step_adjacency_other_readers_unit() {
+    // Token::contains_step
+    assert!(!Token::contains_step(&tokenize("a - -1")));
+    assert!(!Token::contains_step(&tokenize("a + +1")));
+    assert!(!Token::contains_step(&tokenize("a -/**/-1")));
+    assert!(Token::contains_step(&tokenize("a--")));
+    assert!(Token::contains_step(&tokenize("++a")));
+    assert!(Token::contains_step(&tokenize("a-\\\n-")));
+
+    // Synthetic unflagged tokens stay fail-closed (treated as a step).
+    let synthetic = ["a", "-", "-", "1"].map(|text| Token {
+        text: text.to_owned(),
+        line: 1,
+        separated_sign: false,
+        offset: None,
+    });
+    assert!(Token::contains_step(&synthetic));
+
+    // legacy_condition_acquisition::leaf_token_features
+    let separated_leaf =
+        super::condition_acquisition_route::leaf_token_features(&tokenize("f(p) == a - -1"))
+            .expect("separated leaf features");
+    assert!(!separated_leaf.increment);
+    assert!(separated_leaf.call);
+    let step_leaf =
+        super::condition_acquisition_route::leaf_token_features(&tokenize("f(p) == a--"))
+            .expect("step leaf features");
+    assert!(step_leaf.increment);
+
+    // legacy_condition_call::unconditional_call_token_span
+    assert_eq!(
+        crate::legacy_condition_call::unconditional_call_token_span(&tokenize(
+            "probe(p) == a - -1"
+        )),
+        Some((0, 4))
+    );
+    assert_eq!(
+        crate::legacy_condition_call::unconditional_call_token_span(&tokenize("probe(p) == a--")),
+        None
+    );
+
+    // legacy_link_member::is_sizeof_token_actual
+    assert!(
+        super::container_publication::link_member::is_sizeof_token_actual(&tokenize(
+            "sizeof(a - -1)"
+        ))
+    );
+    assert!(
+        super::container_publication::link_member::is_sizeof_token_actual(&tokenize(
+            "sizeof(a + +1)"
+        ))
+    );
+    assert!(
+        !super::container_publication::link_member::is_sizeof_token_actual(&tokenize(
+            "sizeof(a--)"
+        ))
+    );
+    assert!(
+        !super::container_publication::link_member::is_sizeof_token_actual(&tokenize(
+            "sizeof(++a)"
+        ))
+    );
+}

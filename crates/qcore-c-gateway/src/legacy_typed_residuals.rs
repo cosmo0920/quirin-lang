@@ -63,9 +63,7 @@ impl Parser<'_> {
         // No assignment, compound assignment, increment or decrement (the
         // tokens are single characters: `==` is `=` `=`, `+=` is `+` `=`).
         if (0..texts.len()).any(|index| is_assignment(&texts, index))
-            || texts
-                .windows(2)
-                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+            || Token::contains_step(expression)
         {
             return None;
         }

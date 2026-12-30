@@ -166,12 +166,7 @@ fn condition_is_pure(cond: &[Token]) -> bool {
     if cond.is_empty() || contains_braces(cond) || contains_call(cond) {
         return false;
     }
-    if cond.windows(2).any(|pair| {
-        matches!(
-            (pair[0].text.as_str(), pair[1].text.as_str()),
-            ("+", "+") | ("-", "-")
-        )
-    }) {
+    if Token::contains_step(cond) {
         return false;
     }
     for (index, token) in cond.iter().enumerate() {

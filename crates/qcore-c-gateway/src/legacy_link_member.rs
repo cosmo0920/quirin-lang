@@ -347,8 +347,11 @@ pub(crate) fn decided(actuals: &[Kind], nested: &[&[Kind]]) -> bool {
 /// place that names no binding), or, at a position with no place, an
 /// admitted nested call's dereferenced result, or a whole parenthesised
 /// `sizeof` ([`is_sizeof_actual`]). Every other position keeps its reading.
-pub(crate) fn scalar_actuals(
-    raw: Option<&[&[&str]]>,
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`scalar_token_actuals`]
+/// over the raw argument tokens, so `sizeof(a - -1)` is not misread as
+/// containing `--`.
+pub(crate) fn scalar_token_actuals(
+    raw: Option<&[&[crate::legacy_c::Token]]>,
     arguments: &[Option<String>],
     nested: &[crate::variadic_nested::NestedCallActual],
 ) -> Vec<usize> {
@@ -357,7 +360,11 @@ pub(crate) fn scalar_actuals(
         .enumerate()
         .filter(|(index, place)| {
             raw.and_then(|raw| raw.get(*index)).is_some_and(|actual| {
-                is_literal_or_predefined_actual(actual) || is_sizeof_actual(actual)
+                let texts = actual
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                is_literal_or_predefined_actual(&texts) || is_sizeof_token_actual(actual)
             }) || (place.is_none()
                 && nested
                     .iter()
@@ -390,7 +397,22 @@ fn is_literal_or_predefined_actual(actual: &[&str]) -> bool {
 /// no call, assignment, increment or decrement writes no memory, so the
 /// actual writes nothing either way. `sizeof (T) + p`, `sizeof x` and every
 /// other spelling stay undecided.
+#[cfg(test)]
 pub(crate) fn is_sizeof_actual(actual: &[&str]) -> bool {
+    is_sizeof_actual_inner(actual, None)
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`is_sizeof_actual`] over
+/// the tokens themselves, so `sizeof(a - -1)` is not misread as containing `--`.
+pub(crate) fn is_sizeof_token_actual(actual: &[crate::legacy_c::Token]) -> bool {
+    let texts = actual
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    is_sizeof_actual_inner(&texts, Some(actual))
+}
+
+fn is_sizeof_actual_inner(actual: &[&str], tokens: Option<&[crate::legacy_c::Token]>) -> bool {
     let [first, open, operand @ .., close] = actual else {
         return false;
     };
@@ -411,11 +433,17 @@ pub(crate) fn is_sizeof_actual(actual: &[&str]) -> bool {
             _ => {}
         }
     }
+    let has_step = tokens.map_or_else(
+        || {
+            operand
+                .windows(2)
+                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+        },
+        |tokens| crate::legacy_c::Token::contains_step(&tokens[2..tokens.len() - 1]),
+    );
     depth == 1
         && !operand.contains(&"=")
-        && !operand
-            .windows(2)
-            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+        && !has_step
         && !operand.windows(2).any(|pair| {
             pair[1] == "("
                 && crate::typed_field_access::is_name(pair[0])

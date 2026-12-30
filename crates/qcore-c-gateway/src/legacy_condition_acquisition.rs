@@ -103,7 +103,21 @@ pub(super) fn holds_real_call(tokens: &[Token]) -> bool {
 }
 
 /// The lexical features of one leaf, `None` for an unread type operand.
+#[cfg(test)]
 pub(super) fn leaf_features(texts: &[&str]) -> Option<LeafFeatures> {
+    leaf_features_with(texts, |at| {
+        matches!(&texts[at..at + 2], ["+", "+"] | ["-", "-"])
+    })
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`leaf_features`] over the
+/// tokens themselves, so a separated `- -` or `+ +` is not read as a step.
+pub(super) fn leaf_token_features(tokens: &[Token]) -> Option<LeafFeatures> {
+    let texts = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+    leaf_features_with(&texts, |at| Token::is_step_pair(&tokens[at..at + 2]))
+}
+
+fn leaf_features_with(texts: &[&str], step: impl Fn(usize) -> bool) -> Option<LeafFeatures> {
     let spans = type_operand_spans(texts)?;
     let mut features = LeafFeatures::default();
     // Call spans outside the type operands, to skip their actuals when
@@ -132,9 +146,7 @@ pub(super) fn leaf_features(texts: &[&str]) -> Option<LeafFeatures> {
         }
         index += 1;
     }
-    features.increment = texts
-        .windows(2)
-        .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]));
+    features.increment = (0..texts.len().saturating_sub(1)).any(step);
     Some(features)
 }
 

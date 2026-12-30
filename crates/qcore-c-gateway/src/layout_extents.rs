@@ -344,9 +344,7 @@ fn bound_class(bound: &str, function: &Value) -> BoundClass {
         .windows(2)
         .any(|pair| crate::legacy_c::is_identifier(pair[0]) && pair[1] == "(")
         || texts.iter().any(|text| matches!(*text, "=" | "++" | "--"))
-        || texts
-            .windows(2)
-            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+        || crate::legacy_c::Token::contains_step(&tokens)
     {
         return BoundClass::Effect;
     }

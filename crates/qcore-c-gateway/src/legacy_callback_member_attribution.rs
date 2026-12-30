@@ -82,7 +82,7 @@ impl Parser<'_> {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        let (start, end) = crate::legacy_condition_call::unconditional_call_span(&texts)?;
+        let (start, end) = crate::legacy_condition_call::unconditional_call_token_span(condition)?;
         let callee = texts[start];
         if find_function_body(self.tokens, callee).is_some()
             || !self

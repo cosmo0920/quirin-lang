@@ -2957,8 +2957,56 @@ pub(crate) fn scalar_field_noop_pointer_bases(
 /// scalar field, and a scalar-only right-hand side with no access of its own.
 /// Calls, member chains, subscripts, dereferences, pointer fields and a second
 /// assignment all remain refused.
+/// Whether the pair at `at..at + 2` is a `++`/`--` step. When `tokens` is
+/// supplied, respects `Token.separated_sign` via [`crate::legacy_c::Token::is_step_pair`];
+/// otherwise falls back to the fail-closed text window.
+fn is_step_at(texts: &[&str], tokens: Option<&[crate::legacy_c::Token]>, at: usize) -> bool {
+    if let Some(tokens) = tokens {
+        tokens
+            .get(at..at + 2)
+            .is_some_and(crate::legacy_c::Token::is_step_pair)
+    } else {
+        matches!(texts.get(at..at + 2), Some(["+", "+"] | ["-", "-"]))
+    }
+}
+
+/// Whether the slice contains any `++`/`--` step.
+fn contains_step(texts: &[&str], tokens: Option<&[crate::legacy_c::Token]>) -> bool {
+    if let Some(tokens) = tokens {
+        crate::legacy_c::Token::contains_step(tokens)
+    } else {
+        texts
+            .windows(2)
+            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn scalar_member_store_base<'a>(
     texts: &'a [&'a str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<&'a str> {
+    scalar_member_store_base_inner(texts, None, model, types)
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`scalar_member_store_base`]
+/// over the tokens themselves, so `s->a = x - -1` is not misread as a step.
+pub(crate) fn scalar_member_store_base_tokens<'a>(
+    tokens: &'a [crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<&'a str> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    scalar_member_store_base_inner(&texts, Some(tokens), model, types)
+}
+
+fn scalar_member_store_base_inner<'a>(
+    texts: &[&'a str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> Option<&'a str> {
@@ -2979,12 +3027,11 @@ pub(crate) fn scalar_member_store_base<'a>(
     // reader now reads past a function-pointer member stays outside it, so
     // every statement keeps the route order it had: the reader repair only
     // admits, it never hands a decided statement to a refusing route.
+    let right_tokens = tokens.map(|tokens| &tokens[5..]);
     if !model.scalar_field_of_a_fully_read_record(tag, field)
         || right.is_empty()
         || right.contains(&"=")
-        || right
-            .windows(2)
-            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+        || contains_step(right, right_tokens)
         || scalar_statement_accesses(right, model, types) != Some(0)
     {
         return None;
@@ -3057,6 +3104,7 @@ fn continues_access(texts: &[&str], at: usize) -> bool {
 /// function's reader committed to; nothing is inferred from spelling alone.
 fn typed_access<'a>(
     texts: &[&'a str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     index: usize,
     model: &TypedAccessModel,
     types: &FunctionTypes,
@@ -3069,12 +3117,7 @@ fn typed_access<'a>(
         }
         let end = index + 2;
         // `* p ++` increments the pointer, not the object: never an access here.
-        if continues_access(texts, end)
-            || matches!(
-                (texts.get(end).copied(), texts.get(end + 1).copied()),
-                (Some("+"), Some("+")) | (Some("-"), Some("-"))
-            )
-        {
+        if continues_access(texts, end) || is_step_at(texts, tokens, end) {
             return None;
         }
         return Some(TypedAccess {
@@ -3128,12 +3171,11 @@ fn typed_access<'a>(
             // takes. An index that increments, decrements or assigns now
             // refuses here; `crate::index_traversal::stepped_access` admits
             // the `[ X ++ ]` shape with the forget it needs.
+            let subscript_tokens = tokens.map(|tokens| &tokens[index + 2..close]);
             if subscript.is_empty()
                 || scalar_statement_accesses(subscript, model, types) != Some(0)
                 || subscript.contains(&"=")
-                || subscript
-                    .windows(2)
-                    .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+                || contains_step(subscript, subscript_tokens)
             {
                 return None;
             }
@@ -3154,11 +3196,12 @@ fn typed_access<'a>(
 /// an increment, a pointer-valued name, or an unbalanced parenthesis.
 fn typed_scalar_expression(
     texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
     plan: &mut TypedScalarPlan,
 ) -> Option<usize> {
-    typed_operand_expression(texts, model, types, plan, false, &no_extension)
+    typed_operand_expression(texts, tokens, model, types, plan, false, &no_extension)
 }
 
 /// Card **W44-INDIRECT-CHAIN-ACCESS**: an opt-in reader for one access the
@@ -3186,6 +3229,7 @@ fn no_extension(_: &[&str], _: usize) -> Option<usize> {
 /// for every statement value, which must stay scalar.
 fn typed_operand_expression(
     texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
     plan: &mut TypedScalarPlan,
@@ -3226,7 +3270,7 @@ fn typed_operand_expression(
                 continue;
             }
             if matches!(text, "-" | "+" | "!" | "~") {
-                if matches!(text, "-" | "+") && texts.get(index + 1) == Some(&text) {
+                if is_step_at(texts, tokens, index) {
                     return None;
                 }
                 index += 1;
@@ -3237,7 +3281,7 @@ fn typed_operand_expression(
                 index += 1;
                 continue;
             }
-            if let Some(access) = typed_access(texts, index, model, types) {
+            if let Some(access) = typed_access(texts, tokens, index, model, types) {
                 accesses += 1;
                 if let Some(base) = access.base {
                     plan.add_base(base, access.record);
@@ -3263,8 +3307,10 @@ fn typed_operand_expression(
             index += 1;
             continue;
         }
+        if is_step_at(texts, tokens, index) {
+            return None;
+        }
         match (text, texts.get(index + 1).copied().unwrap_or("")) {
-            ("+", "+") | ("-", "-") => return None,
             ("=", "=")
             | ("!", "=")
             | ("<", "=")
@@ -3292,30 +3338,28 @@ fn typed_operand_expression(
     (!expect_operand && depth == 0).then_some(accesses)
 }
 
-/// Strip parentheses that enclose the whole run.
-fn strip_enclosing<'a, 'b>(mut texts: &'b [&'a str]) -> &'b [&'a str] {
-    while texts.len() >= 2
-        && texts[0] == "("
-        && matching_close(texts, 0, "(", ")") == Some(texts.len() - 1)
-    {
-        texts = &texts[1..texts.len() - 1];
-    }
-    texts
-}
-
 /// Exactly one typed access spanning `texts`, after enclosing parentheses.
 /// `dereferencing` additionally requires a base: an increment is admitted only
 /// through a pointer, while an assignment may also store into `S . F`.
 fn single_typed_access(
     texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
     plan: &mut TypedScalarPlan,
     dereferencing: bool,
     extension: &AccessExtension<'_>,
 ) -> Option<()> {
-    let texts = strip_enclosing(texts);
-    let Some(access) = typed_access(texts, 0, model, types) else {
+    let mut texts = texts;
+    let mut tokens = tokens;
+    while texts.len() >= 2
+        && texts[0] == "("
+        && matching_close(texts, 0, "(", ")") == Some(texts.len() - 1)
+    {
+        texts = &texts[1..texts.len() - 1];
+        tokens = tokens.map(|tokens| &tokens[1..tokens.len() - 1]);
+    }
+    let Some(access) = typed_access(texts, tokens, 0, model, types) else {
         // Card W44-INDIRECT-CHAIN-ACCESS: a whole-run access the opt-in
         // extension admits. It selects a scalar member, so it writes one
         // scalar and never through `*B`/`B[I]`.
@@ -3365,11 +3409,36 @@ pub(crate) fn typed_scalar_statement(
     typed_scalar_statement_with(texts, model, types, &no_extension)
 }
 
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`typed_scalar_statement`]
+/// over the tokens themselves, so `a[i - -1] = x - -1` is not misread as a
+/// step.
+pub(crate) fn typed_scalar_statement_tokens(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<TypedScalarPlan> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    typed_scalar_statement_inner(&texts, Some(tokens), model, types, &no_extension)
+}
+
 /// Card **W44-INDIRECT-CHAIN-ACCESS**: [`typed_scalar_statement`] with an
 /// opt-in reader for accesses the single-selection reader refuses, admitted
 /// wherever a typed access is (destination, increment operand, value).
 pub(crate) fn typed_scalar_statement_with(
     texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    extension: &AccessExtension<'_>,
+) -> Option<TypedScalarPlan> {
+    typed_scalar_statement_inner(texts, None, model, types, extension)
+}
+
+fn typed_scalar_statement_inner(
+    texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
     extension: &AccessExtension<'_>,
@@ -3384,23 +3453,30 @@ pub(crate) fn typed_scalar_statement_with(
     }
     let mut plan = TypedScalarPlan::default();
     let Some((equal, operator)) = statement_assignment(texts) else {
-        let body = match texts {
-            ["+", "+", rest @ ..] | ["-", "-", rest @ ..] => rest,
-            [rest @ .., "+", "+"] | [rest @ .., "-", "-"] => {
+        let (body, body_tokens) = match texts {
+            ["+", "+", rest @ ..] | ["-", "-", rest @ ..] if is_step_at(texts, tokens, 0) => {
+                (rest, tokens.map(|tokens| &tokens[2..]))
+            }
+            [rest @ .., "+", "+"] | [rest @ .., "-", "-"]
+                if is_step_at(texts, tokens, texts.len() - 2) =>
+            {
                 // `* p ++` is `* (p ++)`: it increments the pointer.
                 if rest.first() == Some(&"*") {
                     return None;
                 }
-                rest
+                (rest, tokens.map(|tokens| &tokens[..tokens.len() - 2]))
             }
             _ => return None,
         };
-        single_typed_access(body, model, types, &mut plan, true, extension)?;
+        single_typed_access(body, body_tokens, model, types, &mut plan, true, extension)?;
         return Some(plan);
     };
     let left = &texts[..equal - operator];
+    let left_tokens = tokens.map(|tokens| &tokens[..equal - operator]);
     let right = &texts[equal + 1..];
-    let lhs_access = single_typed_access(left, model, types, &mut plan, false, extension).is_some();
+    let right_tokens = tokens.map(|tokens| &tokens[equal + 1..]);
+    let lhs_access =
+        single_typed_access(left, left_tokens, model, types, &mut plan, false, extension).is_some();
     if !lhs_access {
         plan = TypedScalarPlan::default();
         let (&name, specifiers) = left.split_last()?;
@@ -3412,7 +3488,15 @@ pub(crate) fn typed_scalar_statement_with(
         }
         plan.destination = Some(name.to_owned());
     }
-    let accesses = typed_operand_expression(right, model, types, &mut plan, false, extension)?;
+    let accesses = typed_operand_expression(
+        right,
+        right_tokens,
+        model,
+        types,
+        &mut plan,
+        false,
+        extension,
+    )?;
     (lhs_access || accesses > 0).then_some(plan)
 }
 
@@ -3456,7 +3540,7 @@ pub(crate) fn typed_scalar_condition_with(
         return None;
     }
     let mut plan = TypedScalarPlan::default();
-    let accesses = typed_operand_expression(texts, model, types, &mut plan, true, extension)?;
+    let accesses = typed_operand_expression(texts, None, model, types, &mut plan, true, extension)?;
     (accesses > 0).then_some(plan)
 }
 
@@ -3469,12 +3553,37 @@ pub(crate) fn is_scalar_value_expression(
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> bool {
+    is_scalar_value_expression_inner(texts, None, model, types)
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**:
+/// [`is_scalar_value_expression`] over the tokens themselves, so `a - -1` is
+/// read as binary and unary minus rather than `--`.
+pub(crate) fn is_scalar_value_expression_tokens(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> bool {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    is_scalar_value_expression_inner(&texts, Some(tokens), model, types)
+}
+
+fn is_scalar_value_expression_inner(
+    texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> bool {
     types.variables.is_some()
         && !texts.is_empty()
         && !texts
             .iter()
             .any(|text| matches!(*text, "{" | "}" | ";" | ","))
-        && typed_scalar_expression(texts, model, types, &mut TypedScalarPlan::default()) == Some(0)
+        && typed_scalar_expression(texts, tokens, model, types, &mut TypedScalarPlan::default())
+            == Some(0)
 }
 
 /// Card **W44-INDIRECT-CALL-ARGUMENT-ACCESS**: one whole call actual that is a
@@ -3488,6 +3597,29 @@ pub(crate) fn typed_scalar_value(
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> Option<TypedScalarPlan> {
+    typed_scalar_value_inner(texts, None, model, types)
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`typed_scalar_value`]
+/// over the tokens themselves, so `p[i - -1]` is not misread as a step.
+pub(crate) fn typed_scalar_value_tokens(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<TypedScalarPlan> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    typed_scalar_value_inner(&texts, Some(tokens), model, types)
+}
+
+fn typed_scalar_value_inner(
+    texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<TypedScalarPlan> {
     types.variables.as_ref()?;
     if texts.is_empty()
         || texts
@@ -3497,7 +3629,7 @@ pub(crate) fn typed_scalar_value(
         return None;
     }
     let mut plan = TypedScalarPlan::default();
-    let accesses = typed_scalar_expression(texts, model, types, &mut plan)?;
+    let accesses = typed_scalar_expression(texts, tokens, model, types, &mut plan)?;
     (accesses > 0).then_some(plan)
 }
 

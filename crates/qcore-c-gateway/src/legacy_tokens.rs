@@ -61,6 +61,40 @@ impl Token {
                     && !second.separated_sign
         )
     }
+
+    /// Card TOKENIZER-STEP-ADJACENCY-OTHER-READERS: whether `tokens` contains
+    /// any adjacent `++` or `--` step pair (never a separated `- -` or `+ +`).
+    pub(crate) fn contains_step(tokens: &[Token]) -> bool {
+        tokens.windows(2).any(Self::is_step_pair)
+    }
+
+    /// Strip balanced enclosing parentheses from a token slice while preserving
+    /// each inner token's `separated_sign` and source metadata.
+    pub(crate) fn strip_parentheses(mut tokens: &[Token]) -> &[Token] {
+        while tokens.len() >= 2 && tokens[0].text == "(" && tokens[tokens.len() - 1].text == ")" {
+            let mut depth = 0usize;
+            let mut closes_at_end = true;
+            for (index, token) in tokens.iter().enumerate() {
+                match token.text.as_str() {
+                    "(" => depth += 1,
+                    ")" => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 && index + 1 != tokens.len() {
+                            closes_at_end = false;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if closes_at_end && depth == 0 {
+                tokens = &tokens[1..tokens.len() - 1];
+            } else {
+                break;
+            }
+        }
+        tokens
+    }
 }
 
 /// Width of a C11 5.1.1.2 phase-2 line splice at `cursor`, if there is one.

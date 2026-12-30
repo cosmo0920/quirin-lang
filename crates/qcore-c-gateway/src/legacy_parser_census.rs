@@ -401,15 +401,15 @@ impl Parser<'_> {
                     )
                     .is_some(),
                 scalar_member_store: !contains_call
-                    && crate::typed_field_access::scalar_member_store_base(
-                        texts,
+                    && crate::typed_field_access::scalar_member_store_base_tokens(
+                        tokens,
                         &self.typed_model,
                         &self.typed_types,
                     )
                     .is_some(),
                 typed_scalar: !contains_call
-                    && crate::typed_field_access::typed_scalar_statement(
-                        texts,
+                    && crate::typed_field_access::typed_scalar_statement_tokens(
+                        tokens,
                         &self.typed_model,
                         &self.typed_types,
                     )

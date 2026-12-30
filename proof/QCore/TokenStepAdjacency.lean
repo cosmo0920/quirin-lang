@@ -218,4 +218,53 @@ theorem a_lexed_pair_is_a_step_iff_no_blank (blankBetween spliceBetween : Bool) 
     lexedPairIsStep blankBetween spliceBetween = !blankBetween := by
   cases blankBetween <;> cases spliceBetween <;> decide
 
+/-! ## Sequence step scan (`Token::contains_step`, card TOKENIZER-STEP-ADJACENCY-OTHER-READERS) -/
+
+/-- The old text-only window scan (`texts.windows(2).any(...)`). -/
+def hasTextStep : List Tok → Bool
+  | a :: b :: rest => textStep a b || hasTextStep (b :: rest)
+  | _ => false
+
+/-- `Token::contains_step`: whether any adjacent pair is a step pair. -/
+def hasStepPair : List Tok → Bool
+  | a :: b :: rest => isStepPair a b || hasStepPair (b :: rest)
+  | _ => false
+
+/-- Every reader using `Token::contains_step` refines the text-only window:
+it only ever removes steps, never invents one. -/
+theorem hasStepPair_implies_hasTextStep :
+    ∀ ts : List Tok, hasStepPair ts = true → hasTextStep ts = true
+  | [], h => by simp [hasStepPair] at h
+  | [_], h => by simp [hasStepPair] at h
+  | a :: b :: rest, h => by
+    simp only [hasStepPair, Bool.or_eq_true] at h
+    simp only [hasTextStep, Bool.or_eq_true]
+    cases h with
+    | inl hab => exact Or.inl (step_pair_implies_text_step a b hab)
+    | inr hrest => exact Or.inr (hasStepPair_implies_hasTextStep (b :: rest) hrest)
+
+/-- Fail-closed default for sequences: when every token is unflagged (e.g.
+synthetic tokens), `Token::contains_step` agrees identically with the text
+window. -/
+theorem unflagged_hasStepPair_eq_hasTextStep :
+    ∀ ts : List Tok, (∀ t ∈ ts, t.separated = false) → hasStepPair ts = hasTextStep ts
+  | [], _ => rfl
+  | [_], _ => rfl
+  | a :: b :: rest, h => by
+    have hb : b.separated = false := h b (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    have hrest : ∀ t ∈ b :: rest, t.separated = false :=
+      fun t ht => h t (List.mem_cons_of_mem _ ht)
+    simp only [hasStepPair, hasTextStep, an_unflagged_pair_reads_as_the_text_pair a b hb,
+      unflagged_hasStepPair_eq_hasTextStep (b :: rest) hrest]
+
+/-- `a - -1` and `a + +1` carry no step pair in any sequence reader. -/
+theorem separated_operand_has_no_step (s : Sign) :
+    hasStepPair (lex [.other, .sign s, .blank, .sign s, .other]) = false := by
+  cases s <;> decide
+
+/-- `a--` and `a++` remain a step pair in every sequence reader. -/
+theorem adjacent_operand_has_step (s : Sign) :
+    hasStepPair (lex [.other, .sign s, .sign s, .other]) = true := by
+  cases s <;> decide
+
 end QCore.TokenStepAdjacency

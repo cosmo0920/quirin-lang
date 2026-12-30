@@ -287,6 +287,7 @@ pub(crate) fn is_neutral_expression(
     )
 }
 
+#[cfg(test)]
 pub(crate) fn is_neutral_expression_with_file_scope_scalars(
     texts: &[&str],
     role: ExpressionRole,
@@ -299,7 +300,37 @@ pub(crate) fn is_neutral_expression_with_file_scope_scalars(
         return false;
     }
     neutral(
-        texts,
+        (texts, None),
+        contracts,
+        model,
+        types,
+        file_scope_scalars,
+        0,
+        role == ExpressionRole::Decides,
+    )
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**:
+/// neutral-expression predicate over the tokens themselves, so a separated
+/// `- -` or `+ +` next to a type query (`sizeof(int) - -1`) is not misread as
+/// a step.
+pub(crate) fn is_neutral_expression_tokens_with_file_scope_scalars(
+    tokens: &[crate::legacy_c::Token],
+    role: ExpressionRole,
+    contracts: &ResourceContracts,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    file_scope_scalars: &crate::file_scope_scalars::FileScopeScalars,
+) -> bool {
+    if tokens.is_empty() || tokens.len() > EXPRESSION_TOKEN_LIMIT {
+        return false;
+    }
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    neutral(
+        (&texts, Some(tokens)),
         contracts,
         model,
         types,
@@ -310,7 +341,7 @@ pub(crate) fn is_neutral_expression_with_file_scope_scalars(
 }
 
 fn neutral(
-    texts: &[&str],
+    (texts, tokens): (&[&str], Option<&[crate::legacy_c::Token]>),
     contracts: &ResourceContracts,
     model: &TypedAccessModel,
     types: &FunctionTypes,
@@ -324,12 +355,15 @@ fn neutral(
     // Query operands are replaced only for this custody predicate. The caller
     // still builds/refines control flow from the original expression bytes.
     let queries = crate::type_query::scalar_operands(texts, model, types);
-    if queries.is_some()
-        && (contains_assignment(texts)
-            || texts
+    let has_step = tokens.map_or_else(
+        || {
+            texts
                 .windows(2)
-                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"])))
-    {
+                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+        },
+        crate::legacy_c::Token::contains_step,
+    );
+    if queries.is_some() && (contains_assignment(texts) || has_step) {
         // This position emits NoOp, so it has no place to forget the stale
         // scalar facts a mutation would invalidate. Statement assignments use
         // OpaqueValue instead; expression mutations need their own lowering.
@@ -440,7 +474,7 @@ fn admitted_neutral_call(
         // REACH-GATE unchanged.
         if argument.is_empty()
             || !neutral(
-                argument,
+                (argument, None),
                 contracts,
                 model,
                 types,

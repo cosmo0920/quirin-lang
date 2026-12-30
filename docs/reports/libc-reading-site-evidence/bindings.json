@@ -13,7 +13,7 @@
     },
     "scalar-reader": {
       "path": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
-      "sha256": "ddc2105bb3ee27429e93b553efcee44e268ec1b027c7e32ed1040826f8cb7051",
+      "sha256": "c3d0caf54c4015d65592a4a7e3356de84d96a7141f6cac591b3ac98747bcb9ff",
       "symbol": "fn scalar_accessor_condition"
     },
     "scalar-return-reader": {
@@ -28,7 +28,7 @@
     },
     "declaration-reader": {
       "path": "crates/qcore-c-gateway/src/typed_field_access.rs",
-      "sha256": "e3385c7b1d259b3299ed5e567aed02536bbff36bfbb689c50ff71b627dce0c8d",
+      "sha256": "2ffc24414261a1613ac3d46f54c48691985f3405399038147e2c13525a475a74",
       "symbol": "fn scalar_pointer_result"
     },
     "receipt-model": {
@@ -48,7 +48,7 @@
     },
     "scalar-return-model": {
       "path": "proof/QCore/ScalarAccessorReturn.lean",
-      "sha256": "618db818132f99ae48432e890335e0d1ad9c9b7651c946571b5176724f64d83f",
+      "sha256": "2e52fa46665ec537d2c846148f06a87147671de81c03c89d402c2a9638b17ce7",
       "symbol": "theorem admission_needs_every_fact"
     },
     "nested-local-model": {

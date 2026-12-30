@@ -738,10 +738,7 @@ impl Parser<'_> {
         if texts.iter().any(|text| TYPE_OPERATORS.contains(text)) {
             return Err(refuse(Refusal::TypeOperator));
         }
-        if texts
-            .windows(2)
-            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
-        {
+        if Token::contains_step(expression) {
             return Err(refuse(Refusal::IncrementOrDecrement));
         }
         if texts.windows(2).any(|pair| pair == ["?", ":"]) {
@@ -768,7 +765,7 @@ impl Parser<'_> {
             .collect::<Vec<_>>();
         // Card CG04-CONDITION-ACQUISITION (rule 10x): the leaf's route, from
         // its features with every type operand set apart.
-        let features = acquisition::leaf_features(&texts).ok_or(Refusal::TypeOperator)?;
+        let features = acquisition::leaf_token_features(tokens).ok_or(Refusal::TypeOperator)?;
         let route = acquisition_rule::leaf_route(features).map_err(Refusal::LeafShape)?;
         if texts.iter().any(|text| TYPE_OPERATORS.contains(text)) {
             self.condition_widening

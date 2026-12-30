@@ -27,11 +27,37 @@
 /// type operators stay refused too: an ordinary call nested in `sizeof` need
 /// not execute.  The restriction is conservative; it can withhold a modeled
 /// effect, but can never apply one on a path where C skipped it.
+#[cfg(test)]
 pub(crate) fn unconditional_call_span(tokens: &[&str]) -> Option<(usize, usize)> {
+    unconditional_call_span_with(tokens, |at| {
+        matches!(&tokens[at..at + 2], ["+", "+"] | ["-", "-"])
+    })
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`unconditional_call_span`]
+/// over the tokens themselves, so a separated `- -` or `+ +` (e.g.
+/// `probe(p) == a - -1`) is not misread as a step.
+pub(crate) fn unconditional_call_token_span(
+    tokens: &[crate::legacy_c::Token],
+) -> Option<(usize, usize)> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    unconditional_call_span_with(&texts, |at| {
+        crate::legacy_c::Token::is_step_pair(&tokens[at..at + 2])
+    })
+}
+
+fn unconditional_call_span_with(
+    tokens: &[&str],
+    step: impl Fn(usize) -> bool,
+) -> Option<(usize, usize)> {
     if tokens.iter().any(|token| matches!(*token, "?" | ":"))
         || tokens
             .windows(2)
-            .any(|pair| matches!(pair, ["&", "&"] | ["|", "|"] | ["+", "+"] | ["-", "-"]))
+            .any(|pair| matches!(pair, ["&", "&"] | ["|", "|"]))
+        || (0..tokens.len().saturating_sub(1)).any(step)
         || contains_assignment(tokens)
     {
         return None;

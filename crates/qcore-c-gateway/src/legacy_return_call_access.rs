@@ -293,7 +293,8 @@ impl Parser<'_> {
         if self.returned_call_hides_a_place(expression) {
             return None;
         }
-        let (call_index, call_end) = crate::legacy_condition_call::unconditional_call_span(&texts)?;
+        let (call_index, call_end) =
+            crate::legacy_condition_call::unconditional_call_token_span(expression)?;
         let externally_declared = find_function_body(self.tokens, texts[call_index]).is_none();
         let outside = texts[..call_index]
             .iter()

@@ -283,8 +283,8 @@ impl Parser<'_> {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        let Some(plan) = crate::typed_field_access::typed_scalar_statement(
-            &texts,
+        let Some(plan) = crate::typed_field_access::typed_scalar_statement_tokens(
+            tokens,
             &self.typed_model,
             &self.typed_types,
         ) else {
@@ -585,12 +585,11 @@ impl Parser<'_> {
         {
             return None;
         }
-        let texts = tokens
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect::<Vec<_>>();
-        let (plan, effects) =
-            crate::index_traversal::stepped_access(&texts, &self.typed_model, &self.typed_types)?;
+        let (plan, effects) = crate::index_traversal::stepped_access_tokens(
+            tokens,
+            &self.typed_model,
+            &self.typed_types,
+        )?;
         // Past the formal-mutation gate only when nothing the statement writes
         // is a formal: every step and forget names a local, and so does the
         // scalar destination. A write through a formal's object is not a
@@ -988,29 +987,33 @@ impl Parser<'_> {
         // a reachable branch. Admit only a complete unary statement over a
         // declared scalar; nested writes and pointer arithmetic stay refused.
         if has_increment {
-            let expression = strip_parentheses(&texts);
-            let operand = match expression {
-                ["+", "+", rest @ ..] | ["-", "-", rest @ ..] => Some(rest),
-                [rest @ .., "+", "+"] | [rest @ .., "-", "-"] => Some(rest),
-                _ => None,
+            let expression = Token::strip_parentheses(tokens);
+            let operand = if expression.len() >= 2 && Token::is_step_pair(&expression[..2]) {
+                Some(&expression[2..])
+            } else if expression.len() >= 2
+                && Token::is_step_pair(&expression[expression.len() - 2..])
+            {
+                Some(&expression[..expression.len() - 2])
+            } else {
+                None
             };
-            if let Some([name]) = operand.map(strip_parentheses)
+            if let Some([name]) = operand.map(Token::strip_parentheses)
                 && crate::typed_field_access::is_scalar_initializer(
-                    name,
+                    name.text.as_str(),
                     &["1"],
                     &self.typed_model,
                     &self.typed_types,
                 )
             {
                 return LegacyInstruction::ForgetScalar {
-                    destination: (*name).to_owned(),
+                    destination: name.text.clone(),
                 };
             }
             // Pure-borrowed variadic data-tail call (e.g. `printf("[%zd] ", cnt++)`)
             // whose only increment/decrement is a single unary step on a declared
             // non-formal scalar: the call transfers no custody and forgets that
             // scalar's value fact.
-            if let Some(scalar) = self.variadic_data_call_scalar_increment(&texts) {
+            if let Some(scalar) = self.variadic_data_call_scalar_increment(tokens) {
                 return LegacyInstruction::ForgetScalar {
                     destination: scalar,
                 };
@@ -1031,9 +1034,7 @@ impl Parser<'_> {
                 &self.typed_types,
             )
             && !right.contains(&"=")
-            && !right
-                .windows(2)
-                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+            && !Token::contains_step(&tokens[equal + 1..])
             && crate::typed_field_access::is_scalar_initializer(
                 &destination,
                 &right,
@@ -1051,8 +1052,8 @@ impl Parser<'_> {
         // premise 8; lower it to an explicit instruction so transfer can
         // require the identity to be settled and live at this program point.
         if !contains_call(tokens)
-            && let Some(base) = crate::typed_field_access::scalar_member_store_base(
-                &texts,
+            && let Some(base) = crate::typed_field_access::scalar_member_store_base_tokens(
+                tokens,
                 &self.typed_model,
                 &self.typed_types,
             )
@@ -2305,8 +2306,14 @@ impl Parser<'_> {
                 }
                 // Card LINK-RECORD-KILL-POLICY-SCALAR-CALLS (rule 46's kill
                 // policy): the actuals that denote no object.
-                let scalar_actuals = container_publication::link_member::scalar_actuals(
-                    raw_arguments.as_deref(),
+                let raw_token_arguments = argument_spans.as_ref().map(|spans| {
+                    spans
+                        .iter()
+                        .map(|&(start, end)| &tokens[start..end])
+                        .collect::<Vec<_>>()
+                });
+                let scalar_actuals = container_publication::link_member::scalar_token_actuals(
+                    raw_token_arguments.as_deref(),
                     &arguments,
                     &nested,
                 );
@@ -2674,8 +2681,12 @@ impl Parser<'_> {
     /// declared non-formal scalar variable. Returns that scalar's name so the
     /// transfer forgets its scalar value fact while admitting the custody-neutral
     /// call.
-    fn variadic_data_call_scalar_increment(&self, texts: &[&str]) -> Option<String> {
-        let [callee, "(", .., ")"] = texts else {
+    fn variadic_data_call_scalar_increment(&self, tokens: &[Token]) -> Option<String> {
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let [callee, "(", .., ")"] = texts.as_slice() else {
             return None;
         };
         if !self.variadic_tails.contains(*callee) && !self.variadic_borrowed_tails.contains(*callee)
@@ -2692,26 +2703,27 @@ impl Parser<'_> {
         {
             return None;
         }
-        let spans = super::call_argument_spans(texts, 0)?;
+        let spans = super::call_argument_spans(&texts, 0)?;
         if spans.len() < contract.parameters.len() {
             return None;
         }
         let mut incremented: Option<String> = None;
         for &(start, end) in &spans {
-            let arg = strip_parentheses(&texts[start..end]);
-            let has_inc = arg
-                .windows(2)
-                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]));
+            let arg = Token::strip_parentheses(&tokens[start..end]);
+            let has_inc = Token::contains_step(arg);
             if has_inc {
-                let operand = match arg {
-                    ["+", "+", rest @ ..] | ["-", "-", rest @ ..] => Some(rest),
-                    [rest @ .., "+", "+"] | [rest @ .., "-", "-"] => Some(rest),
-                    _ => None,
+                let operand = if arg.len() >= 2 && Token::is_step_pair(&arg[..2]) {
+                    Some(&arg[2..])
+                } else if arg.len() >= 2 && Token::is_step_pair(&arg[arg.len() - 2..]) {
+                    Some(&arg[..arg.len() - 2])
+                } else {
+                    None
                 };
-                let [name] = operand.map(strip_parentheses)? else {
+                let [name] = operand.map(Token::strip_parentheses)? else {
                     return None;
                 };
-                if self.formal_parameters.contains(*name)
+                let name = name.text.as_str();
+                if self.formal_parameters.contains(name)
                     || !crate::typed_field_access::is_scalar_initializer(
                         name,
                         &["1"],
@@ -2724,10 +2736,10 @@ impl Parser<'_> {
                 if incremented.is_some() {
                     return None;
                 }
-                incremented = Some((*name).to_owned());
+                incremented = Some(name.to_owned());
             } else if arg
                 .iter()
-                .any(|t| matches!(*t, "(" | ")" | "*" | "&" | "->"))
+                .any(|t| matches!(t.text.as_str(), "(" | ")" | "*" | "&" | "->"))
             {
                 return None;
             }

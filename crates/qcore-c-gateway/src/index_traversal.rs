@@ -216,15 +216,51 @@ pub(crate) fn pointer_step(
 /// that also steps a pointer it dereferences or an index it subscripts with,
 /// and split it into the access over the old values and the effects that
 /// follow. See the module documentation.
+#[cfg(any(test, feature = "indirect-census"))]
 pub(crate) fn stepped_access(
     texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<(TypedScalarPlan, Vec<TraversalEffect>)> {
+    stepped_access_inner(texts, None, model, types)
+}
+
+/// Card **TOKENIZER-STEP-ADJACENCY-OTHER-READERS**: [`stepped_access`] over
+/// the tokens themselves, so a separated `- -` or `+ +` (e.g. `*p++ = a - -1`)
+/// is never misread as a step.
+pub(crate) fn stepped_access_tokens(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<(TypedScalarPlan, Vec<TraversalEffect>)> {
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    stepped_access_inner(&texts, Some(tokens), model, types)
+}
+
+fn stepped_access_inner(
+    texts: &[&str],
+    tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> Option<(TypedScalarPlan, Vec<TraversalEffect>)> {
     if !types.is_readable() {
         return None;
     }
+    let is_step_at = |at: usize| -> bool {
+        if let Some(tokens) = tokens {
+            tokens
+                .get(at..at + 2)
+                .is_some_and(crate::legacy_c::Token::is_step_pair)
+        } else {
+            matches!(texts.get(at..at + 2), Some(["+", "+"] | ["-", "-"]))
+        }
+    };
     let mut rewritten: Vec<&str> = Vec::with_capacity(texts.len());
+    let mut rewritten_tokens: Option<Vec<crate::legacy_c::Token>> =
+        tokens.map(|t| Vec::with_capacity(t.len()));
     let mut effects = Vec::new();
     let mut stepped: Vec<&str> = Vec::new();
     let mut index = 0usize;
@@ -232,17 +268,25 @@ pub(crate) fn stepped_access(
         let rest = &texts[index..];
         // `* P ++`, `* P --`, `* ( P ++ )`, `* ( P -- )`.
         let deref = match rest {
-            ["*", name, "+", "+", ..] => Some((*name, true, 4)),
-            ["*", name, "-", "-", ..] => Some((*name, false, 4)),
-            ["*", "(", name, "+", "+", ")", ..] => Some((*name, true, 6)),
-            ["*", "(", name, "-", "-", ")", ..] => Some((*name, false, 6)),
+            ["*", name, "+", "+", ..] if is_step_at(index + 2) => Some((*name, true, 4, 1)),
+            ["*", name, "-", "-", ..] if is_step_at(index + 2) => Some((*name, false, 4, 1)),
+            ["*", "(", name, "+", "+", ")", ..] if is_step_at(index + 3) => {
+                Some((*name, true, 6, 2))
+            }
+            ["*", "(", name, "-", "-", ")", ..] if is_step_at(index + 3) => {
+                Some((*name, false, 6, 2))
+            }
             _ => None,
         };
-        if let Some((name, increment, width)) = deref {
+        if let Some((name, increment, width, name_offset)) = deref {
             if !is_name(name) || types.pointer_kind(name) != Some(PointerKind::Scalar) {
                 return None;
             }
             rewritten.extend(["*", name]);
+            if let (Some(out), Some(toks)) = (&mut rewritten_tokens, tokens) {
+                out.push(toks[index].clone());
+                out.push(toks[index + name_offset].clone());
+            }
             effects.push(TraversalEffect::Step(PointerStepPlan {
                 destination: name.to_owned(),
                 source: name.to_owned(),
@@ -258,30 +302,48 @@ pub(crate) fn stepped_access(
         }
         // `[ X ++ ]`, `[ X -- ]`, `[ ++ X ]`, `[ -- X ]`.
         let subscript = match rest {
-            ["[", name, "+", "+", "]", ..]
-            | ["[", name, "-", "-", "]", ..]
-            | ["[", "+", "+", name, "]", ..]
-            | ["[", "-", "-", name, "]", ..] => Some(*name),
+            ["[", name, "+", "+", "]", ..] | ["[", name, "-", "-", "]", ..]
+                if is_step_at(index + 2) =>
+            {
+                Some((*name, 1))
+            }
+            ["[", "+", "+", name, "]", ..] | ["[", "-", "-", name, "]", ..]
+                if is_step_at(index + 1) =>
+            {
+                Some((*name, 3))
+            }
             _ => None,
         };
-        if let Some(name) = subscript {
+        if let Some((name, name_offset)) = subscript {
             if !is_name(name) || !types.declared_is_scalar(name) {
                 return None;
             }
             rewritten.extend(["[", name, "]"]);
+            if let (Some(out), Some(toks)) = (&mut rewritten_tokens, tokens) {
+                out.push(toks[index].clone());
+                out.push(toks[index + name_offset].clone());
+                out.push(toks[index + 4].clone());
+            }
             effects.push(TraversalEffect::Forget(name.to_owned()));
             stepped.push(name);
             index += 5;
             continue;
         }
         rewritten.push(texts[index]);
+        if let (Some(out), Some(toks)) = (&mut rewritten_tokens, tokens) {
+            out.push(toks[index].clone());
+        }
         index += 1;
     }
-    if effects.is_empty()
-        || rewritten
-            .windows(2)
-            .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
-    {
+    let rewritten_has_step = rewritten_tokens.as_deref().map_or_else(
+        || {
+            rewritten
+                .windows(2)
+                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]))
+        },
+        crate::legacy_c::Token::contains_step,
+    );
+    if effects.is_empty() || rewritten_has_step {
         return None;
     }
     // A stepped name read or written anywhere else in the statement is an
@@ -292,7 +354,11 @@ pub(crate) fn stepped_access(
             return None;
         }
     }
-    let plan = typed_scalar_statement(&rewritten, model, types)?;
+    let plan = if let Some(out) = rewritten_tokens.as_deref() {
+        crate::typed_field_access::typed_scalar_statement_tokens(out, model, types)?
+    } else {
+        typed_scalar_statement(&rewritten, model, types)?
+    };
     if plan
         .destination
         .as_deref()
