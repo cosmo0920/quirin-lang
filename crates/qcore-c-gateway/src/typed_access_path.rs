@@ -2230,7 +2230,84 @@ impl<'a> Reader<'a> {
         // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12j): a place rule 12j
         // admitted reads no pointer, so it carries no chain.
         let mut record_object = false;
-        if first.0 == "[]" && !seen_hop && steps[1..].iter().all(|(op, _)| *op == ".") {
+        // K7-OWN-ARRAY-ELEMENT-PLACES hook: read-only scalar member access
+        // (`arr[idx].field`) on this function's own block-scope (automatic or
+        // `static`) non-union, non-volatile, non-atomic, never-address-taken
+        // array of records.
+        if first.0 == "[]"
+            && !seen_hop
+            && steps.len() >= 2
+            && steps[1..].iter().all(|(op, _)| *op == ".")
+        {
+            let storage = match (self.function, cursor["referencedDecl"]["id"].as_str()) {
+                (Some(function), Some(decl)) => {
+                    crate::own_array_element_place::array_storage(function, decl)
+                }
+                _ => crate::own_array_element_place::ArrayStorage::Outside,
+            };
+            let own_handled = matches!(
+                storage,
+                crate::own_array_element_place::ArrayStorage::BlockStatic
+            ) || (!store
+                && matches!(
+                    storage,
+                    crate::own_array_element_place::ArrayStorage::Automatic
+                ));
+            if own_handled {
+                let access = if address || pointer_store || aggregate || !self.scalar(node) {
+                    crate::own_array_element_place::ElementAccess::Other
+                } else if store {
+                    crate::own_array_element_place::ElementAccess::ScalarStore
+                } else {
+                    crate::own_array_element_place::ElementAccess::ScalarRead
+                };
+                let no_union = !member_steps.iter().any(|step| {
+                    matches!(
+                        step.storage,
+                        crate::union_bitfield::MemberStorage::Union
+                            | crate::union_bitfield::MemberStorage::UnionBitfield
+                            | crate::union_bitfield::MemberStorage::Unread
+                    )
+                }) && qual(cursor).is_some_and(|t| !t.contains("union "));
+                let no_volatile_or_atomic = qual(cursor)
+                    .is_some_and(|t| !t.contains("volatile") && !t.contains("_Atomic"))
+                    && qual(node)
+                        .is_some_and(|t| !t.contains("volatile") && !t.contains("_Atomic"));
+                let not_address_taken =
+                    match (self.function, cursor["referencedDecl"]["id"].as_str()) {
+                        (Some(function), Some(decl)) => {
+                            !crate::own_array_element_place::array_is_address_taken(function, decl)
+                        }
+                        _ => false,
+                    };
+                let decision = crate::own_array_element_place::decide(
+                    true,
+                    storage,
+                    access,
+                    no_union,
+                    no_volatile_or_atomic,
+                    not_address_taken,
+                );
+                crate::own_array_element_place::record(
+                    self.decisions,
+                    root,
+                    storage,
+                    access,
+                    decision,
+                );
+                if decision == crate::own_array_element_place::Decision::Admit {
+                    record_object = true;
+                } else {
+                    return None;
+                }
+            }
+        }
+        // End K7-OWN-ARRAY-ELEMENT-PLACES hook.
+        if !record_object
+            && first.0 == "[]"
+            && !seen_hop
+            && steps[1..].iter().all(|(op, _)| *op == ".")
+        {
             // Local automatic array subscript (`ArrayToPointerDecay`, no pointer
             // hop, optionally followed by direct `.` struct/union member steps
             // already validated by `union_bitfield::decide_path`): scalar

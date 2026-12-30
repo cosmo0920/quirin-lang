@@ -551,6 +551,7 @@ import QCore.OutSlotRewriteAfterOwnTest
 import QCore.OuterContract
 import QCore.OuterListCandidates
 import QCore.OutlivingStoreRefusal
+import QCore.OwnArrayElementPlace
 import QCore.OwnedFieldCopyReach
 import QCore.OwnedNullableNullConstant
 import QCore.OwnedOutFormalDelivery

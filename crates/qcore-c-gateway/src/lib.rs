@@ -482,6 +482,11 @@ mod pointer_offset_place;
 // observations (`(*__ctype_b_loc())[expr]`, `(*__ctype_tolower_loc())[expr]`,
 // `(*__ctype_toupper_loc())[expr]`).
 mod ctype_table_read;
+// Card K7-OWN-ARRAY-ELEMENT-PLACES: read-only scalar member accesses
+// (`arr[idx].field`) on a function's own block-scope (automatic or `static`)
+// non-union, never-address-taken array of records; the hook is
+// `typed_access_path::Reader::path`.
+mod own_array_element_place;
 mod pointer_pair_scalar;
 // Card K2-NO-TYPED-ACCESS (rule 79): a connective condition with a type
 // query, and `NAME * sizeof` read as no declaration; the hooks are
