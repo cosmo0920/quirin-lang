@@ -5005,6 +5005,11 @@ fn build_function_cfg_unscoped(
         .unwrap_or(tokens);
     let class_environment = relational_route::class_environment(body_slice, contracts);
     let contracts = class_environment.as_ref().unwrap_or(contracts);
+    // Card ONIGMO-REGION-FREE-ARRAYS-ARM (§C04.5): each arm of a multi-arm
+    // literal-argument callee the body calls, under its minted name. The
+    // identity on an environment with none.
+    let literal_arm_environment = literal_premise::literal_arm_environment(body_slice, contracts);
+    let contracts = literal_arm_environment.as_ref().unwrap_or(contracts);
     // Card CALLEE-RETENTION-CLASS1 (rule 12t): the custody contract of every
     // retaining declaration the body names, under its minted name. The
     // identity on an environment with none.

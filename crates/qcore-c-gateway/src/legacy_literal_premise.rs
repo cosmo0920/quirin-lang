@@ -79,6 +79,17 @@ use super::Token;
 /// (asserted by the tests), so the rewrite can never collide with a real name.
 pub(crate) const UNMET_PREFIX: &str = "qcore_premise_unmet__";
 
+/// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): prefix stamped onto a call
+/// site of a multi-arm literal-argument callee that uniquely matches arm
+/// `index`, resolved via [`literal_arm_environment`].
+pub(crate) const LITERAL_ARM_PREFIX: &str = "qcore_literal_arm__";
+
+/// The minted callee name for arm `index` of a multi-arm literal-argument
+/// declaration of `callee`.
+pub(crate) fn arm_minted_name(callee: &str, index: usize) -> String {
+    format!("{LITERAL_ARM_PREFIX}{index}__{callee}")
+}
+
 /// The mark that follows [`UNMET_PREFIX`] when the unmet premise is a declared
 /// loop-owner obligation (card **W47-LOOP-OWNER-CONTRACTS**, rule 10p). It
 /// sits under the same reserved prefix, so every reader that already
@@ -161,6 +172,10 @@ pub(super) struct LiteralArgument {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct LiteralPremises {
     required: BTreeMap<String, Vec<LiteralArgument>>,
+    /// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): multi-arm literal
+    /// declarations (2+ pairwise-disjoint arms in one module), keyed by
+    /// function name in declaration order.
+    arms: BTreeMap<String, Vec<Vec<LiteralArgument>>>,
     /// Card W47-LOOP-OWNER-CONTRACTS: every callee with a declared loop-owner
     /// obligation. No per-unit route derives a thread, so each of their call
     /// sites is refused here, whatever its arguments.
@@ -265,17 +280,30 @@ impl LiteralPremises {
         }) {
             return premises;
         }
-        match qcore_contract::contract_loader::declared_literal_argument_premises(contracts) {
+        match qcore_contract::contract_loader::declared_literal_argument_premise_arms(contracts) {
             Ok(declared) => {
-                for (function, clauses) in declared {
-                    let entry = premises.required.entry(function).or_default();
-                    for clause in clauses {
-                        entry.push(LiteralArgument {
-                            index: clause.parameter,
-                            literal: clause.literal,
-                            pointer: clause.pointer,
-                            nonnull: clause.nonnull,
-                        });
+                for (function, arm_list) in declared {
+                    let converted = arm_list
+                        .into_iter()
+                        .map(|clauses| {
+                            clauses
+                                .into_iter()
+                                .map(|clause| LiteralArgument {
+                                    index: clause.parameter,
+                                    literal: clause.literal,
+                                    pointer: clause.pointer,
+                                    nonnull: clause.nonnull,
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .collect::<Vec<_>>();
+                    if converted.len() == 1 {
+                        let mut iter = converted.into_iter();
+                        if let Some(clauses) = iter.next() {
+                            premises.required.insert(function, clauses);
+                        }
+                    } else if converted.len() > 1 {
+                        premises.arms.insert(function, converted);
                     }
                 }
             }
@@ -298,6 +326,7 @@ impl LiteralPremises {
     #[must_use]
     pub(super) fn is_empty(&self) -> bool {
         self.required.is_empty()
+            && self.arms.is_empty()
             && self.loop_owner.is_empty()
             && self.thread_sync.is_empty()
             && self.lifecycle.is_empty()
@@ -331,9 +360,41 @@ impl LiteralPremises {
     pub(super) fn withdraws_candidate(&self, function: &str) -> bool {
         self.malformed.is_some()
             || !self.declared(function).is_empty()
+            || self.arms.contains_key(function)
             || self.loop_owner.contains(function)
             || self.thread_sync.contains(function)
             || self.lifecycle.contains(function)
+    }
+
+    /// Whether `function` has multiple literal-argument arms.
+    pub(super) fn has_arms(&self, function: &str) -> bool {
+        self.arms.contains_key(function)
+    }
+
+    /// The unique arm index of `function` whose premises all hold at this call
+    /// site, or `None` if zero or more than one arm matches (fail-closed).
+    pub(super) fn matching_arm(
+        &self,
+        function: &str,
+        arguments: Option<&[Vec<String>]>,
+        arrays: &BTreeSet<String>,
+    ) -> Option<usize> {
+        let arms = self.arms.get(function)?;
+        let mut matched = None;
+        for (index, premises) in arms.iter().enumerate() {
+            let ok = premises.iter().all(|premise| {
+                arguments
+                    .and_then(|args| args.get(premise.index))
+                    .is_some_and(|actual| meets(actual, premise, arrays))
+            });
+            if ok {
+                if matched.is_some() {
+                    return None;
+                }
+                matched = Some(index);
+            }
+        }
+        matched
     }
 
     /// The premises declared for `function`, in declaration order.
@@ -367,6 +428,10 @@ impl LiteralPremises {
         self.declared(function)
             .iter()
             .any(|premise| premise.nonnull)
+            || self
+                .arms
+                .get(function)
+                .is_some_and(|arms| arms.iter().flatten().any(|premise| premise.nonnull))
     }
 }
 
@@ -671,7 +736,10 @@ pub(super) fn restrict_to_declared_literals(
                 // declaration is withheld from the map and may carry one.
                 && !contracts
                     .owned_unless_declarations()
-                    .contains_key(callee.as_str()))
+                    .contains_key(callee.as_str())
+                // Card ONIGMO-REGION-FREE-ARRAYS-ARM: multi-arm literal
+                // declarations are withheld from `functions` and dispatched here.
+                && !contracts.literal_arms().contains_key(callee.as_str()))
         {
             continue;
         }
@@ -713,6 +781,26 @@ pub(super) fn restrict_to_declared_literals(
             target[index].text = format!("{UNMET_PREFIX}{LIFECYCLE_MARK}{callee}");
             continue;
         }
+        if !poisoned && premises.has_arms(callee) {
+            let arguments = call_arguments(tokens, index + 1);
+            let arrays: &BTreeSet<String> = if premises.declares_nonnull(callee) {
+                arrays.get_or_insert_with(|| array_objects(caller))
+            } else {
+                const NONE: &BTreeSet<String> = &BTreeSet::new();
+                NONE
+            };
+            let target = rewritten.get_or_insert_with(|| tokens.to_vec());
+            if let Some(arm_index) = premises.matching_arm(callee, arguments.as_deref(), arrays)
+                && contracts
+                    .literal_arms_for(callee)
+                    .is_some_and(|arms| arm_index < arms.len())
+            {
+                target[index].text = arm_minted_name(callee, arm_index);
+            } else {
+                target[index].text = format!("{UNMET_PREFIX}{callee}");
+            }
+            continue;
+        }
         if !poisoned && premises.declared(callee).is_empty() {
             continue;
         }
@@ -735,6 +823,41 @@ pub(super) fn restrict_to_declared_literals(
         target[index].text = format!("{UNMET_PREFIX}{callee}");
     }
     rewritten
+}
+
+/// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): install each arm of every
+/// multi-arm literal-argument callee that `tokens` mentions under its minted
+/// name (`qcore_literal_arm__<index>__<callee>`). Returns `None` (the
+/// identity) when the environment has no multi-arm declarations or the body
+/// mentions none.
+pub(super) fn literal_arm_environment(
+    tokens: &[Token],
+    contracts: &ResourceContracts,
+) -> Option<ResourceContracts> {
+    if contracts.literal_arms().is_empty() {
+        return None;
+    }
+    let mut needed: BTreeSet<String> = BTreeSet::new();
+    for token in tokens {
+        if let Some(rest) = token.text.strip_prefix(LITERAL_ARM_PREFIX)
+            && let Some((_, callee)) = rest.split_once("__")
+            && contracts.literal_arms().contains_key(callee)
+        {
+            needed.insert(callee.to_owned());
+        }
+    }
+    if needed.is_empty() {
+        return None;
+    }
+    let mut copy = contracts.clone();
+    for callee in needed {
+        if let Some(arms) = contracts.literal_arms_for(&callee) {
+            for (index, arm) in arms.iter().enumerate() {
+                copy.insert_contract(arm_minted_name(&callee, index), arm.contract.clone());
+            }
+        }
+    }
+    Some(copy)
 }
 
 /// Whether the name at `index` occurs where a *call* can occur.

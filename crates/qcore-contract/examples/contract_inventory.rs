@@ -122,6 +122,8 @@ fn resource_tables(
                 "owned_unless",
                 contracts.owned_unless_declarations().contains_key(name),
             ),
+            // Card ONIGMO-REGION-FREE-ARRAYS-ARM (C04.5).
+            ("literal_arms", contracts.literal_arms().contains_key(name)),
         ]
         .into_iter()
         .filter_map(|(table, present)| present.then_some(table))

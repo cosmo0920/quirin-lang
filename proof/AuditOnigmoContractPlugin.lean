@@ -21,9 +21,12 @@ C04.2, C04.5, C04.14, C11.1).
 **`onig_new`'s slot.** Fresh exactly on the `0` result; NULL on every other;
 so the unconditional nullable out states every exit.
 
-**`onig_region_free`.** The declaration bounded by `free_self == 1` agrees
-with the body there; every other actual is undeclared and never `Safe`; the
-`0` arm is not a release.
+**`onig_region_free`.** The two-arm declaration (card
+**ONIGMO-REGION-FREE-ARRAYS-ARM**) bounded by `free_self == 1` (release) and
+`free_self == 0` (arrays only, object borrowed) agrees with the body on both
+arms; the `0` arm is not a release, keeps a live region live, and composes
+cleanly with a subsequent `1` arm; every other literal or variable actual is
+undeclared and never `Safe`.
 
 **The `global` holder.** It admits only static storage or no object, and
 whatever it admits every holder admits.
@@ -39,8 +42,14 @@ caller is never `Safe`; `flb_regex_init` over `onig_init` is `Pending`. -/
 
 -- onig_region_free's free_self split.
 #print axioms QCore.OnigmoContractPlugin.the_declared_arm_agrees_with_the_body
+#print axioms QCore.OnigmoContractPlugin.the_declared_zero_arm_agrees_with_the_body
+#print axioms QCore.OnigmoContractPlugin.the_declared_arms_are_disjoint
 #print axioms QCore.OnigmoContractPlugin.other_actuals_are_undeclared
+#print axioms QCore.OnigmoContractPlugin.variable_actual_is_undeclared
 #print axioms QCore.OnigmoContractPlugin.the_zero_arm_is_not_a_release
+#print axioms QCore.OnigmoContractPlugin.zero_arm_keeps_region_live
+#print axioms QCore.OnigmoContractPlugin.zero_then_one_releases_cleanly
+#print axioms QCore.OnigmoContractPlugin.one_twice_is_double_free
 #print axioms QCore.OnigmoContractPlugin.an_undeclared_region_free_is_never_safe
 
 -- The global holder.

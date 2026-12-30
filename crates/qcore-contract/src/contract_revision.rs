@@ -324,25 +324,58 @@ impl DeclaredText {
 /// Refuses a source that does not parse as a contract module, and two
 /// declarations of one function with one scope (the loader refuses them too).
 pub fn declared_texts(sources: &BTreeMap<String, String>) -> Result<Vec<DeclaredText>, String> {
-    let mut texts: BTreeMap<DeclarationKey, DeclaredText> = BTreeMap::new();
+    let mut texts: BTreeMap<DeclarationKey, (DeclaredText, Vec<String>)> = BTreeMap::new();
     for (module, source) in sources {
+        let mut module_literal_arms: Option<std::collections::BTreeSet<String>> = None;
         for declaration in module_declaration_digests(module, source)? {
             let key = DeclarationKey::new(declaration.name, &declaration.scope);
-            let declared = DeclaredText {
-                key: key.clone(),
-                module: module.clone(),
-                contract_sha256: declaration.contract_sha256,
-                base: key.scope.is_unrestricted(),
-            };
-            if let Some(other) = texts.insert(key.clone(), declared) {
+            if let Some((other, digests)) = texts.get_mut(&key) {
+                let allowed_multi_arm = if other.module == *module && key.scope.is_unrestricted() {
+                    let multi = module_literal_arms.get_or_insert_with(|| {
+                        let single = BTreeMap::from([(module.clone(), source.clone())]);
+                        crate::contract_loader::literal_argument_premise_arms(&single)
+                            .map(|map| {
+                                map.into_iter()
+                                    .filter_map(|(name, arms)| (arms.len() > 1).then_some(name))
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    });
+                    multi.contains(&key.function)
+                } else {
+                    false
+                };
+                if allowed_multi_arm {
+                    digests.push(declaration.contract_sha256);
+                    continue;
+                }
                 return Err(format!(
                     "{module}: `{key}` is also declared by {}: duplicate function contract",
                     other.module
                 ));
             }
+            let declared = DeclaredText {
+                key: key.clone(),
+                module: module.clone(),
+                contract_sha256: declaration.contract_sha256.clone(),
+                base: key.scope.is_unrestricted(),
+            };
+            texts.insert(key, (declared, vec![declaration.contract_sha256]));
         }
     }
-    Ok(texts.into_values().collect())
+    Ok(texts
+        .into_values()
+        .map(|(mut declared, digests)| {
+            if digests.len() > 1 {
+                let combined = digests
+                    .iter()
+                    .map(|digest| format!("{digest}\n"))
+                    .collect::<String>();
+                declared.contract_sha256 = qcore_schemas::sha256_hex(combined.as_bytes());
+            }
+            declared
+        })
+        .collect())
 }
 
 /// Card CONTRACT-PIN-PER-PLATFORM: the identity a declared dependency

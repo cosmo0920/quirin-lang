@@ -45,18 +45,30 @@ contract {
 // The body switches on the scalar `free_self` (doc/API "free_self: [1: free
 // all, 0: free memory used in region but not self]"): with `free_self != 0`
 // the region object itself is released, with `free_self == 0` only its
-// arrays and the object stays the caller's, to be reused or freed. One
-// declaration states one arm, so the literal-argument premise (C04.5) bounds
-// it to the calls whose actual is exactly `1`: there the call releases
-// `region`, NULL accepted. At every other call (`0`, any other value, a
-// variable) the declaration does not apply and the call is an uncontracted
-// callee. The `free_self == 0` arm is not stated (ONIGMO-REGION-FREE-ARRAYS-ARM).
+// arrays and the object stays the caller's, to be reused or freed. Two
+// pairwise-disjoint literal-argument arms (C04.5, card
+// ONIGMO-REGION-FREE-ARRAYS-ARM) state both documented literal values:
+// - `free_self == 1`: releases `region` (NULL accepted);
+// - `free_self == 0`: borrows `region` (frees internal `beg`/`end` arrays
+//   only, keeping `region` live for reuse or a subsequent release).
+// At every other call (any other integer or a non-literal variable) neither
+// arm applies and the call is treated as an uncontracted callee (`Unknown`).
 extern fn onig_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
 contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     requires resource_literal_argument(free_self, 1);
     ensures normal resource_released(region, nullable);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+
+extern fn onig_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_library_version(onigmo, documented "6.1.2");
+    requires resource_literal_argument(free_self, 0);
+    ensures normal resource_borrowed(region);
     ensures normal resource_borrowed(free_self);
     ensures normal resource_return_none();
 };

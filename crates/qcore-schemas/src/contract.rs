@@ -1705,6 +1705,26 @@ pub struct CrossUnitRelationalImport {
     pub bases: BTreeMap<String, CrossUnitBaseStanding>,
 }
 
+/// One declared literal-argument premise on a multi-arm contract
+/// (card **ONIGMO-REGION-FREE-ARRAYS-ARM**, §C04.5).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct LiteralArmPremise {
+    pub parameter: usize,
+    pub literal: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pointer: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nonnull: bool,
+}
+
+/// One arm of a multi-arm literal-argument contract: the premises that select
+/// this arm and the plain custody contract applied when all of them hold.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiteralArmContract {
+    pub premises: Vec<LiteralArmPremise>,
+    pub contract: ResourceFunctionContract,
+}
+
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceContracts {
     /// Card MEASURE-LOOKUP-RECORD-REUSE: the lookup recorder attached to this
@@ -1859,6 +1879,13 @@ pub struct ResourceContracts {
     /// so every environment without one serializes as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
+    /// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): functions declared
+    /// with multiple pairwise-disjoint `resource_literal_argument` arms, keyed
+    /// by function name and disjoint from `functions` so unaware consumers
+    /// fail closed (seeing an uncontracted callee). Omitted when empty, so
+    /// every environment without multi-arm declarations serializes as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    literal_arms: BTreeMap<String, Vec<LiteralArmContract>>,
     /// Card **CUSTODY-BREAKAGE-HELPER-ADOPTION**: derived helper adoption
     /// summaries, keyed by function name and disjoint from `functions`. Never
     /// in [`Self::functions`]: every consumer that does not read helper
@@ -1927,6 +1954,7 @@ pub struct RestrictedEnvironment {
     member_effects: BTreeMap<String, crate::member_effect::MemberEffectSummary>,
     keep_or_deliver: BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>,
     owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
+    literal_arms: BTreeMap<String, Vec<LiteralArmContract>>,
     helper_adoptions: BTreeMap<String, crate::helper_adoption::HelperAdoptionContract>,
     written_on_return: BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>>,
     platform_functions: BTreeMap<String, Vec<PlatformScopedContract>>,
@@ -1942,6 +1970,7 @@ pub struct RestrictedEnvironment {
     whole_member_effects: Option<BTreeMap<String, crate::member_effect::MemberEffectSummary>>,
     whole_keep_or_deliver: Option<BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>>,
     whole_owned_unless: Option<BTreeMap<String, crate::owned_unless::OwnedUnlessContract>>,
+    whole_literal_arms: Option<BTreeMap<String, Vec<LiteralArmContract>>>,
     whole_helper_adoptions:
         Option<BTreeMap<String, crate::helper_adoption::HelperAdoptionContract>>,
 }
@@ -1983,6 +2012,7 @@ impl RestrictedEnvironment {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            literal_arms,
             helper_adoptions,
             written_on_return,
             platform_functions,
@@ -2033,6 +2063,10 @@ impl RestrictedEnvironment {
                 .as_ref()
                 .is_some_and(|whole| whole != owned_unless)
             || self
+                .whole_literal_arms
+                .as_ref()
+                .is_some_and(|whole| whole != literal_arms)
+            || self
                 .whole_helper_adoptions
                 .as_ref()
                 .is_some_and(|whole| whole != helper_adoptions)
@@ -2067,6 +2101,7 @@ impl RestrictedEnvironment {
                 && self.member_effects.get(name) == member_effects.get(name)
                 && self.keep_or_deliver.get(name) == keep_or_deliver.get(name)
                 && self.owned_unless.get(name) == owned_unless.get(name)
+                && self.literal_arms.get(name) == literal_arms.get(name)
                 && self.helper_adoptions.get(name) == helper_adoptions.get(name)
                 && self.written_on_return.get(name) == written_on_return.get(name)
                 && self.platform_functions.get(name) == platform_functions.get(name)
@@ -2400,6 +2435,9 @@ impl std::fmt::Debug for ResourceContracts {
         if !self.owned_unless.is_empty() {
             formatter.field("owned_unless", &self.owned_unless);
         }
+        if !self.literal_arms.is_empty() {
+            formatter.field("literal_arms", &self.literal_arms);
+        }
         if !self.helper_adoptions.is_empty() {
             formatter.field("helper_adoptions", &self.helper_adoptions);
         }
@@ -2599,6 +2637,7 @@ impl ResourceContracts {
                 || self.retaining.contains_key(name)
                 || self.guarded_retaining.contains_key(name)
                 || self.owned_unless.contains_key(name)
+                || self.literal_arms.contains_key(name)
                 || self.helper_adoptions.contains_key(name)
                 || self.pending_review.contains_key(name)
                 || self.inferred_lifetimes.contains_key(name))
@@ -2613,6 +2652,7 @@ impl ResourceContracts {
         self.retaining.remove(name);
         self.guarded_retaining.remove(name);
         self.declared_guarded.remove(name);
+        self.literal_arms.remove(name);
         self.written_on_return.remove(name);
     }
 
@@ -2666,6 +2706,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            literal_arms,
             helper_adoptions,
             written_on_return,
             platform_functions,
@@ -2699,6 +2740,7 @@ impl ResourceContracts {
             && *member_effects == other.member_effects
             && *keep_or_deliver == other.keep_or_deliver
             && *owned_unless == other.owned_unless
+            && *literal_arms == other.literal_arms
             && *helper_adoptions == other.helper_adoptions
             && *written_on_return == other.written_on_return
             && *platform_functions == other.platform_functions
@@ -2836,6 +2878,7 @@ impl ResourceContracts {
         let mut read_member_effects = false;
         let mut read_keep_or_deliver = false;
         let mut read_owned_unless = false;
+        let mut read_literal_arms = false;
         let mut read_helper_adoptions = false;
         for accessor in &log.whole_map_reads {
             match accessor.as_str() {
@@ -2852,6 +2895,7 @@ impl ResourceContracts {
                 "member_effects" => read_member_effects = true,
                 "keep_or_deliver" => read_keep_or_deliver = true,
                 "owned_unless" => read_owned_unless = true,
+                "literal_arms" => read_literal_arms = true,
                 "helper_adoptions" => read_helper_adoptions = true,
                 _ => return None,
             }
@@ -2888,6 +2932,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            literal_arms,
             helper_adoptions,
             written_on_return,
             platform_functions,
@@ -2937,6 +2982,7 @@ impl ResourceContracts {
             member_effects: pick(member_effects, &names),
             keep_or_deliver: pick(keep_or_deliver, &names),
             owned_unless: pick(owned_unless, &names),
+            literal_arms: pick(literal_arms, &names),
             helper_adoptions: pick(helper_adoptions, &names),
             written_on_return: pick(written_on_return, &names),
             platform_functions: pick(platform_functions, &names),
@@ -2950,6 +2996,7 @@ impl ResourceContracts {
             whole_member_effects: read_member_effects.then(|| member_effects.clone()),
             whole_keep_or_deliver: read_keep_or_deliver.then(|| keep_or_deliver.clone()),
             whole_owned_unless: read_owned_unless.then(|| owned_unless.clone()),
+            whole_literal_arms: read_literal_arms.then(|| literal_arms.clone()),
             whole_helper_adoptions: read_helper_adoptions.then(|| helper_adoptions.clone()),
             names,
         };
@@ -3002,6 +3049,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            literal_arms,
             helper_adoptions,
             written_on_return,
             platform_functions,
@@ -3052,6 +3100,11 @@ impl ResourceContracts {
             if let Some(declaration) = owned_unless.get(name) {
                 tables["owned_unless"] =
                     serde_json::to_value(declaration).map_err(|error| error.to_string())?;
+            }
+            // Card ONIGMO-REGION-FREE-ARRAYS-ARM: likewise multi-arm literal declarations.
+            if let Some(arms) = literal_arms.get(name) {
+                tables["literal_arms"] =
+                    serde_json::to_value(arms).map_err(|error| error.to_string())?;
             }
             // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: likewise a derived
             // adoption summary.
@@ -3142,6 +3195,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            literal_arms,
             helper_adoptions,
             written_on_return,
             platform_functions,
@@ -3171,6 +3225,7 @@ impl ResourceContracts {
             || member_effects.contains_key(name)
             || keep_or_deliver.contains_key(name)
             || owned_unless.contains_key(name)
+            || literal_arms.contains_key(name)
             || helper_adoptions.contains_key(name)
             || written_on_return.contains_key(name)
             || platform_functions.contains_key(name)
@@ -3211,6 +3266,7 @@ impl ResourceContracts {
             member_effects: BTreeMap::new(),
             keep_or_deliver: BTreeMap::new(),
             owned_unless: BTreeMap::new(),
+            literal_arms: BTreeMap::new(),
             helper_adoptions: BTreeMap::new(),
             written_on_return: BTreeMap::new(),
             platform_functions: BTreeMap::new(),
@@ -3306,6 +3362,33 @@ impl ResourceContracts {
     ) -> &BTreeMap<String, crate::owned_unless::OwnedUnlessContract> {
         self.lookups.whole("owned_unless");
         &self.owned_unless
+    }
+
+    /// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): `name`'s multi-arm
+    /// literal-argument declarations, if it has any.
+    #[must_use]
+    pub fn literal_arms_for(&self, name: &str) -> Option<&[LiteralArmContract]> {
+        let found = self.literal_arms.get(name);
+        self.lookups.name(name, found.is_some());
+        found.map(Vec::as_slice)
+    }
+
+    /// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): every multi-arm
+    /// literal-argument declaration in force.
+    #[must_use]
+    pub fn literal_arms(&self) -> &BTreeMap<String, Vec<LiteralArmContract>> {
+        self.lookups.whole("literal_arms");
+        &self.literal_arms
+    }
+
+    /// Card **ONIGMO-REGION-FREE-ARRAYS-ARM** (§C04.5): install `name`'s
+    /// pairwise-disjoint literal-argument arms. The name leaves `functions`:
+    /// unaware consumers fail closed (seeing an uncontracted callee).
+    pub fn insert_literal_arms(&mut self, name: impl Into<String>, arms: Vec<LiteralArmContract>) {
+        let name = name.into();
+        self.lookups.name(&name, self.functions.contains_key(&name));
+        self.functions.remove(&name);
+        self.literal_arms.insert(name, arms);
     }
 
     /// Card **CUSTODY-BREAKAGE-HELPER-ADOPTION**: `name`'s derived helper
@@ -3918,6 +4001,12 @@ impl ResourceContracts {
             .or_else(|| self.guarded_retaining.remove(name))
         {
             (retaining.contract.clone(), None, Some(retaining))
+        } else if let Some(arms) = self.literal_arms.remove(name) {
+            let first = arms
+                .first()
+                .map(|arm| arm.contract.clone())
+                .ok_or_else(|| format!("`{name}` states no literal arm"))?;
+            (first, None, None)
         } else {
             return Err(format!("`{name}` is not a contract in force"));
         };
@@ -3961,6 +4050,7 @@ impl ResourceContracts {
             self.functions.contains_key(name)
                 || self.relational.contains_key(name)
                 || self.retaining.contains_key(name)
+                || self.literal_arms.contains_key(name)
                 || self.guarded_retaining.contains_key(name)
                 || self
                     .platform_functions
@@ -4153,6 +4243,7 @@ impl ResourceContracts {
         // interface no inference may replace either.
         let found = self.declared_guarded.contains(name)
             || self.owned_unless.contains_key(name)
+            || self.literal_arms.contains_key(name)
             || self.guarded_retaining.contains_key(name)
             || self
                 .pin_mismatch
@@ -4408,6 +4499,13 @@ impl ResourceContracts {
                 self.owned_unless.insert(name.clone(), declaration.clone());
             }
         }
+        // Card ONIGMO-REGION-FREE-ARRAYS-ARM: multi-arm literal declarations
+        // travel with the side tables.
+        for (name, arms) in &from.literal_arms {
+            if !withdrawn(name) {
+                self.literal_arms.insert(name.clone(), arms.clone());
+            }
+        }
         // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: derived helper adoptions
         // travel with the side tables.
         for (name, adoption) in &from.helper_adoptions {
@@ -4436,6 +4534,7 @@ impl ResourceContracts {
         self.retaining.remove(name);
         self.guarded_retaining.remove(name);
         self.owned_unless.remove(name);
+        self.literal_arms.remove(name);
         self.helper_adoptions.remove(name);
         self.written_on_return.remove(name);
         // Card PLATFORM-ONLY-DECLARATION-SCOPE: nor does a target bring a

@@ -63,14 +63,27 @@ pub const LIBRARY: &str = "onigmo";
 /// The crate name a request's translation unit carries.
 pub const CRATE: &str = "quirin-provider-onigmo";
 
-/// What the vendored body and the documentation support for one function.
+/// One additional literal-argument arm of a multi-arm documented function
+/// (card **ONIGMO-REGION-FREE-ARRAYS-ARM**, §C04.5).
 #[derive(Clone, Copy, Debug)]
-pub struct DocumentedFunction {
-    pub function: &'static str,
+pub struct DocumentedArm {
     /// The exact `ensures` clauses, whitespace-collapsed.
     pub ensures: &'static [&'static str],
     /// The `requires` clauses beyond `resource_contract_v1` and the range.
     pub premises: &'static [&'static str],
+}
+
+/// What the vendored body and the documentation support for one function.
+#[derive(Clone, Copy, Debug)]
+pub struct DocumentedFunction {
+    pub function: &'static str,
+    /// The exact `ensures` clauses of the primary arm, whitespace-collapsed.
+    pub ensures: &'static [&'static str],
+    /// The `requires` clauses of the primary arm beyond `resource_contract_v1`
+    /// and the range.
+    pub premises: &'static [&'static str],
+    /// Additional pairwise-disjoint literal-argument arms in declaration order.
+    pub extra_arms: &'static [DocumentedArm],
     /// The result classes the body and the documentation give, as formulas
     /// over `#result` (recorded; no result set is a clause, C09.4).
     pub result_classes: &'static [&'static str],
@@ -91,6 +104,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &["#result == 0", "#result != 0 -> #result == #ran(func)"],
         evidence: &[
             "Iterate function call for all names.",
@@ -106,6 +120,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &[],
         evidence: &["Free memory used by regex object."],
     },
@@ -113,6 +128,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_init",
         ensures: &["ensures normal resource_return_none()"],
         premises: &[],
+        extra_arms: &[],
         result_classes: &["#result == 0"],
         evidence: &["Initialize library."],
     },
@@ -128,6 +144,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &["#result >= 0", "#result == -1", "#result <= -2"],
         evidence: &[
             "normal return: match length (>= 0) not match: ONIG_MISMATCH ( < 0)",
@@ -144,6 +161,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &["#result >= 1", "#result <= -1"],
         evidence: &[
             "Return the group number corresponding to the named backref (\\k<name>).",
@@ -168,6 +186,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &["#result == 0", "#result != 0"],
         evidence: &[
             "Create a regex object.",
@@ -183,6 +202,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &[],
         evidence: &["Return the number of names defined in the pattern."],
     },
@@ -193,6 +213,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &[],
         evidence: &["Clear contents of region."],
     },
@@ -204,6 +225,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &["requires resource_literal_argument(free_self, 1)"],
+        extra_arms: &[DocumentedArm {
+            ensures: &[
+                "ensures normal resource_borrowed(region)",
+                "ensures normal resource_borrowed(free_self)",
+                "ensures normal resource_return_none()",
+            ],
+            premises: &["requires resource_literal_argument(free_self, 0)"],
+        }],
         result_classes: &[],
         evidence: &[
             "Free memory used by region.",
@@ -214,6 +243,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_region_new",
         ensures: &["ensures normal resource_return_owned(nullable)"],
         premises: &[],
+        extra_arms: &[],
         result_classes: &[],
         evidence: &["Create a region."],
     },
@@ -230,6 +260,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         premises: &[],
+        extra_arms: &[],
         result_classes: &["#result >= 0", "#result == -1", "#result <= -2"],
         evidence: &[
             "Search string and return search result and matching region.",
@@ -241,6 +272,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_version",
         ensures: &["ensures normal resource_return_none()"],
         premises: &[],
+        extra_arms: &[],
         result_classes: &[],
         evidence: &["Return version string."],
     },
@@ -285,37 +317,64 @@ fn split_top(list: &str) -> Vec<&str> {
     pieces
 }
 
-/// The declaration of `function` in a module's text.
+/// Every declaration of `function` in a module's text, in source order.
 #[must_use]
-pub fn declaration(module: &str, function: &str) -> Option<Declaration> {
+pub fn declarations(module: &str, function: &str) -> Vec<Declaration> {
     let text = strip_comments(module);
     let opening = format!("extern fn {function}(");
-    let start = text.find(&opening)?;
-    let rest = &text[start + opening.len()..];
-    let close = rest.find(')')?;
-    let parameters = split_top(&rest[..close])
-        .into_iter()
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .map(|p| {
-            let (name, ty) = p.split_once(':')?;
-            Some((name.trim().to_owned(), collapse(ty)))
-        })
-        .collect::<Option<Vec<_>>>()?;
-    let after = &rest[close + 1..];
-    let result = collapse(after.split_once("->")?.1.split("contract").next()?);
-    let body_start = after.find('{')?;
-    let body_end = after.find("};")?;
-    let clauses = after[body_start + 1..body_end]
-        .split(';')
-        .map(collapse)
-        .filter(|clause| !clause.is_empty())
-        .collect();
-    Some(Declaration {
-        parameters,
-        result,
-        clauses,
-    })
+    let mut found = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(offset) = text[cursor..].find(&opening) {
+        let start = cursor + offset + opening.len();
+        let rest = &text[start..];
+        let Some(close) = rest.find(')') else {
+            break;
+        };
+        let Some(parameters) = split_top(&rest[..close])
+            .into_iter()
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(|p| {
+                let (name, ty) = p.split_once(':')?;
+                Some((name.trim().to_owned(), collapse(ty)))
+            })
+            .collect::<Option<Vec<_>>>()
+        else {
+            break;
+        };
+        let after = &rest[close + 1..];
+        let Some(result) = after
+            .split_once("->")
+            .and_then(|(_, r)| r.split("contract").next())
+            .map(collapse)
+        else {
+            break;
+        };
+        let Some(body_start) = after.find('{') else {
+            break;
+        };
+        let Some(body_end) = after.find("};") else {
+            break;
+        };
+        let clauses = after[body_start + 1..body_end]
+            .split(';')
+            .map(collapse)
+            .filter(|clause| !clause.is_empty())
+            .collect();
+        found.push(Declaration {
+            parameters,
+            result,
+            clauses,
+        });
+        cursor = start + close + 1 + body_end + 2;
+    }
+    found
+}
+
+/// The first declaration of `function` in a module's text.
+#[must_use]
+pub fn declaration(module: &str, function: &str) -> Option<Declaration> {
+    declarations(module, function).into_iter().next()
 }
 
 /// The contract type a header spelling projects to, as the C gateway's ABI
@@ -482,66 +541,40 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
         .iter()
         .find(|entry| entry.function == function)
         .ok_or_else(|| refuse(function, &format!("{function} in #documented")))?;
-    let declaration = declaration(module, function).ok_or_else(|| {
-        refuse(
+    let decls = declarations(module, function);
+    if decls.is_empty() {
+        return Err(refuse(
             function,
             &format!("{function} in #declared(\"{module_path}\")"),
-        )
-    })?;
+        ));
+    }
+    let expected_arms: Vec<(&[&str], &[&str])> =
+        std::iter::once((documented.premises, documented.ensures))
+            .chain(
+                documented
+                    .extra_arms
+                    .iter()
+                    .map(|arm| (arm.premises, arm.ensures)),
+            )
+            .collect();
+    if decls.len() != expected_arms.len() {
+        return Err(refuse(
+            function,
+            &format!(
+                "#count(#arms(#contract)) == {} && #count(#arms(#documented)) == {} && {} == {}",
+                decls.len(),
+                expected_arms.len(),
+                decls.len(),
+                expected_arms.len()
+            ),
+        ));
+    }
     let pinned: Value = serde_json::from_str(crate::PINNED_PROTOTYPES)
         .map_err(|_| refuse(function, "#parses(#pinned_prototypes)"))?;
     let pinned_version = pinned["version"]
         .as_str()
         .and_then(|text| LibraryVersion::parse(text).ok())
         .ok_or_else(|| refuse(function, "#version(#pinned_prototypes) in #versions"))?;
-    // 2. The prototype.
-    let prototype = check_prototype(function, &declaration, &pinned)?;
-    let header_sha256 = pinned["headers"]["onigmo.h"].as_str().unwrap_or_default();
-    // 3. The range, and 4. the revision and premises.
-    let requires = declaration
-        .clauses
-        .iter()
-        .filter(|clause| clause.starts_with("requires "))
-        .cloned()
-        .collect::<Vec<_>>();
-    let ranges = requires
-        .iter()
-        .filter(|clause| clause.starts_with("requires resource_library_version("))
-        .collect::<Vec<_>>();
-    let [range] = ranges.as_slice() else {
-        return Err(refuse(
-            function,
-            &format!(
-                "#count(#ranges(#contract)) == {} && {} == 1",
-                ranges.len(),
-                ranges.len()
-            ),
-        ));
-    };
-    let mut expected_requires = vec!["requires resource_contract_v1".to_owned(), (*range).clone()];
-    expected_requires.extend(documented.premises.iter().map(|p| collapse(p)));
-    let mut sorted_requires = requires.clone();
-    sorted_requires.sort();
-    expected_requires.sort();
-    if sorted_requires != expected_requires {
-        return Err(refuse(
-            function,
-            &format!(
-                "#requires(#contract) == {{{}}} && #requires(#documented) == {{{}}} && #requires(#contract) == #requires(#documented)",
-                sorted_requires.join("; "),
-                expected_requires.join("; ")
-            ),
-        ));
-    }
-    if declaration.clauses.iter().any(|clause| {
-        clause.contains('"') && !clause.starts_with("requires resource_library_version(")
-    }) {
-        return Err(refuse(
-            function,
-            "quant all #c in #clauses(#contract): #c in #formulas",
-        ));
-    }
-    let range = range.trim_start_matches("requires ").to_owned();
     let snapshots: Value = serde_json::from_str(crate::DOC_SNAPSHOTS)
         .map_err(|_| refuse(function, "#parses(#doc_snapshots)"))?;
     let section = snapshots["functions"]
@@ -554,52 +587,108 @@ pub fn check_function(module_path: &str, module: &str, function: &str) -> Result
         .as_str()
         .ok_or_else(|| refuse(function, "#series(#section) in #versions"))?;
     let supported = format!("resource_library_version({LIBRARY}, documented \"{series}\")");
-    if range != supported {
-        return Err(refuse(
-            function,
-            &format!(
-                "#range(#contract) == {range} && #range(#documentation) == {supported} && #range(#contract) == #range(#documentation)"
-            ),
-        ));
+    let header_sha256 = pinned["headers"]["onigmo.h"].as_str().unwrap_or_default();
+    let mut prototype = String::new();
+    let mut range_out = String::new();
+    for (declaration, (expected_premises, expected_ensures)) in
+        decls.iter().zip(expected_arms.iter())
+    {
+        // 2. The prototype.
+        prototype = check_prototype(function, declaration, &pinned)?;
+        // 3. The range, and 4. the revision and premises.
+        let requires = declaration
+            .clauses
+            .iter()
+            .filter(|clause| clause.starts_with("requires "))
+            .cloned()
+            .collect::<Vec<_>>();
+        let ranges = requires
+            .iter()
+            .filter(|clause| clause.starts_with("requires resource_library_version("))
+            .collect::<Vec<_>>();
+        let [range] = ranges.as_slice() else {
+            return Err(refuse(
+                function,
+                &format!(
+                    "#count(#ranges(#contract)) == {} && {} == 1",
+                    ranges.len(),
+                    ranges.len()
+                ),
+            ));
+        };
+        let mut expected_requires =
+            vec!["requires resource_contract_v1".to_owned(), (*range).clone()];
+        expected_requires.extend(expected_premises.iter().map(|p| collapse(p)));
+        let mut sorted_requires = requires.clone();
+        sorted_requires.sort();
+        expected_requires.sort();
+        if sorted_requires != expected_requires {
+            return Err(refuse(
+                function,
+                &format!(
+                    "#requires(#contract) == {{{}}} && #requires(#documented) == {{{}}} && #requires(#contract) == #requires(#documented)",
+                    sorted_requires.join("; "),
+                    expected_requires.join("; ")
+                ),
+            ));
+        }
+        if declaration.clauses.iter().any(|clause| {
+            clause.contains('"') && !clause.starts_with("requires resource_library_version(")
+        }) {
+            return Err(refuse(
+                function,
+                "quant all #c in #clauses(#contract): #c in #formulas",
+            ));
+        }
+        let range = range.trim_start_matches("requires ").to_owned();
+        if range != supported {
+            return Err(refuse(
+                function,
+                &format!(
+                    "#range(#contract) == {range} && #range(#documentation) == {supported} && #range(#contract) == #range(#documentation)"
+                ),
+            ));
+        }
+        let (lower, removed, _) =
+            parse_range(&range).ok_or_else(|| refuse(function, &format!("#parses({range})")))?;
+        if !(lower <= pinned_version && removed.is_none_or(|removed| pinned_version < removed)) {
+            return Err(refuse(
+                function,
+                &format!("{pinned_version} in #admitted({range})"),
+            ));
+        }
+        range_out = range;
+        // 5. The custody, and the documentation it rests on.
+        let mut ensures = declaration
+            .clauses
+            .iter()
+            .filter(|clause| clause.starts_with("ensures "))
+            .cloned()
+            .collect::<Vec<_>>();
+        ensures.sort();
+        let mut wanted = expected_ensures
+            .iter()
+            .map(|clause| collapse(clause))
+            .collect::<Vec<_>>();
+        wanted.sort();
+        if ensures != wanted {
+            return Err(refuse(
+                function,
+                &format!(
+                    "#ensures(#contract) == {{{}}} && #ensures(#body) == {{{}}} && #ensures(#contract) == #ensures(#body)",
+                    ensures.join("; "),
+                    wanted.join("; ")
+                ),
+            ));
+        }
+        if declaration.clauses.len() != ensures.len() + requires.len() {
+            return Err(refuse(
+                function,
+                "quant all #c in #clauses(#contract): #c in #requires(#contract) | #ensures(#contract)",
+            ));
+        }
     }
-    let (lower, removed, _) =
-        parse_range(&range).ok_or_else(|| refuse(function, &format!("#parses({range})")))?;
-    if !(lower <= pinned_version && removed.is_none_or(|removed| pinned_version < removed)) {
-        return Err(refuse(
-            function,
-            &format!("{pinned_version} in #admitted({range})"),
-        ));
-    }
-    // 5. The custody, and the documentation it rests on.
-    let mut ensures = declaration
-        .clauses
-        .iter()
-        .filter(|clause| clause.starts_with("ensures "))
-        .cloned()
-        .collect::<Vec<_>>();
-    ensures.sort();
-    let mut wanted = documented
-        .ensures
-        .iter()
-        .map(|clause| collapse(clause))
-        .collect::<Vec<_>>();
-    wanted.sort();
-    if ensures != wanted {
-        return Err(refuse(
-            function,
-            &format!(
-                "#ensures(#contract) == {{{}}} && #ensures(#body) == {{{}}} && #ensures(#contract) == #ensures(#body)",
-                ensures.join("; "),
-                wanted.join("; ")
-            ),
-        ));
-    }
-    if declaration.clauses.len() != ensures.len() + requires.len() {
-        return Err(refuse(
-            function,
-            "quant all #c in #clauses(#contract): #c in #requires(#contract) | #ensures(#contract)",
-        ));
-    }
+    let range = range_out;
     let text = collapse(section["section"].as_str().unwrap_or_default());
     for sentence in documented.evidence {
         if !text.contains(&collapse(sentence)) {
@@ -869,8 +958,8 @@ mod tests {
             "onig_new",
         );
         let (path, text) = module("onigmo/region.qv");
-        // The free_self premise dropped (both arms read as releases), or
-        // bound to the arrays-only arm.
+        // The free_self premise dropped, or the 0 arm misread as a release,
+        // or the 0 arm dropped.
         for drift in [
             text.replace(
                 "    requires resource_literal_argument(free_self, 1);\n",
@@ -879,6 +968,14 @@ mod tests {
             text.replace(
                 "resource_literal_argument(free_self, 1)",
                 "resource_literal_argument(free_self, 0)",
+            ),
+            text.replace(
+                "    ensures normal resource_borrowed(region);\n",
+                "    ensures normal resource_released(region, nullable);\n",
+            ),
+            text.replace(
+                "    requires resource_literal_argument(free_self, 0);\n",
+                "",
             ),
         ] {
             assert!(check_function(path, &drift, "onig_region_free").is_err());

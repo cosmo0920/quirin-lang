@@ -501,6 +501,9 @@ impl AbiAgreement {
             // Card R130-CFL-ARENA-EXT (§C04.3.7): an owned-unless
             // declaration is compared like every other declaration.
             .chain(contracts.owned_unless_declarations().keys())
+            // Card ONIGMO-REGION-FREE-ARRAYS-ARM (§C04.5): multi-arm literal
+            // declarations are compared like every other declaration.
+            .chain(contracts.literal_arms().keys())
             .map(String::as_str)
             .collect::<BTreeSet<_>>();
         if names.is_empty() {

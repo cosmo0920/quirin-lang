@@ -231,6 +231,27 @@ int region_arrays_only(void)
     return 0;
 }
 
+int region_arrays_then_free(void)
+{
+    OnigRegion *region = onig_region_new();
+    if (!region) {
+        return -1;
+    }
+    onig_region_free(region, 0);
+    onig_region_free(region, 1);
+    return 0;
+}
+
+int region_other_literal(void)
+{
+    OnigRegion *region = onig_region_new();
+    if (!region) {
+        return -1;
+    }
+    onig_region_free(region, 2);
+    return 0;
+}
+
 int region_variable_self(int free_self)
 {
     OnigRegion *region = onig_region_new();
@@ -441,12 +462,22 @@ fn the_crate_modules_load_as_declared() {
         "onig_search",
         "onig_match",
         "onig_region_new",
-        "onig_region_free",
         "onig_name_to_backref_number",
         "onig_init",
     ] {
         assert!(contracts.contract(name).is_some(), "{name} is declared");
     }
+    assert!(
+        contracts.contract("onig_region_free").is_none(),
+        "onig_region_free is withheld from plain functions (multi-arm literal)"
+    );
+    assert_eq!(
+        contracts
+            .literal_arms_for("onig_region_free")
+            .map(<[_]>::len),
+        Some(2),
+        "onig_region_free has two literal-argument arms (free_self == 1 and 0)"
+    );
     for name in ["onig_new", "onig_foreach_name"] {
         assert!(contracts.contract(name).is_none(), "{name} is withheld");
         assert!(
@@ -486,6 +517,9 @@ fn admitted_shapes() {
         "destroy",
         // onig_region_new, onig_region_free(_, 1).
         "region_cycle",
+        // Card ONIGMO-REGION-FREE-ARRAYS-ARM: onig_region_free(_, 0) borrows
+        // region (arrays only), followed by onig_region_free(_, 1) (not a double free).
+        "region_arrays_then_free",
         // onig_search and onig_match with a live region.
         "search_region",
         "match_region",
@@ -530,10 +564,13 @@ fn refused_and_accused_near_misses() {
         ("search_null", AnalysisStatus::Unknown),
         // A regex read from a member: no custody this body can show.
         ("search_member", AnalysisStatus::Unknown),
-        // A region leaked, freed with `free_self` 0 (the undeclared arm), with
-        // a variable `free_self`, freed twice, used after free.
+        // A region leaked, freed with `free_self` 0 alone (arrays only, still
+        // leaks the region object — card ONIGMO-REGION-FREE-ARRAYS-ARM), with
+        // an undeclared literal `2`, with a variable `free_self`, freed twice,
+        // used after free.
         ("region_leak", AnalysisStatus::Unsafe),
-        ("region_arrays_only", AnalysisStatus::Unknown),
+        ("region_arrays_only", AnalysisStatus::Unsafe),
+        ("region_other_literal", AnalysisStatus::Unknown),
         ("region_variable_self", AnalysisStatus::Unknown),
         ("region_double_free", AnalysisStatus::Unsafe),
         ("search_region_after_free", AnalysisStatus::Unknown),
@@ -563,6 +600,7 @@ fn refusal_reasons() {
     reason("compile_leak", "Leak");
     reason("compile_double_free", "DoubleRelease");
     reason("region_leak", "Leak");
+    reason("region_arrays_only", "Leak");
     reason("region_double_free", "DoubleRelease");
     // A null constant at `resource_owned(reg, nonnull)` is still refused
     // (card FQ-25 admits one only at a nullable position).
@@ -574,7 +612,7 @@ fn refusal_reasons() {
     for name in ["compile_use_after_free", "search_failed_compile"] {
         reason(name, "UnknownAlias { variable: \"reg\" }");
     }
-    for name in ["region_arrays_only", "region_variable_self"] {
+    for name in ["region_other_literal", "region_variable_self"] {
         reason(
             name,
             "call to `onig_region_free` outside its declared literal-argument premise",
@@ -587,7 +625,7 @@ fn refusal_reasons() {
 }
 
 /// Every fixture function, in source order.
-const ROWS: [&str; 27] = [
+const ROWS: [&str; 29] = [
     "init_once",
     "compile_frame",
     "compile_fluent_bit",
@@ -599,6 +637,8 @@ const ROWS: [&str; 27] = [
     "region_cycle",
     "region_leak",
     "region_arrays_only",
+    "region_arrays_then_free",
+    "region_other_literal",
     "region_variable_self",
     "region_double_free",
     "search_region",
@@ -648,7 +688,7 @@ fn verdict_lock_matches() {
             keys,
         );
     }
-    assert_eq!(session.len(), 27);
+    assert_eq!(session.len(), 29);
     session.verify_or_emit(include_str!(
         "locks/onigmo_user_crate_fixtures.verdicts.lock"
     ));

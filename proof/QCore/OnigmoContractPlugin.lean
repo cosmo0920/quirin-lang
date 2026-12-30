@@ -29,12 +29,15 @@ composition:
   NULL or a fresh object, and fresh exactly on the `0` result. So the
   unconditional `resource_out(reg, nullable)` states every exit, and a
   non-null slot is always the fresh object.
-* **`onig_region_free`'s `free_self` split** (`regexec.c:342-355`). The body
-  releases the region object exactly when `free_self ≠ 0` (a NULL region:
-  nothing); the declaration, bounded by the literal-argument premise
-  `free_self == 1`, states the release only there, agrees with the body
-  there, and leaves every other call undeclared (`Unknown`, never `Safe`).
-  Reading the `0` arm as a release would be wrong.
+* **`onig_region_free`'s `free_self` split** (`regexec.c:342-355`, card
+  **ONIGMO-REGION-FREE-ARRAYS-ARM**). The body releases the region object
+  exactly when `free_self ≠ 0` (a NULL region: nothing) and frees only the
+  internal `beg`/`end` arrays when `free_self = 0`, keeping the region object
+  live. The two-arm declaration (C04.5) states `resource_released(region,
+  nullable)` under `free_self == 1` and `resource_borrowed(region)` under
+  `free_self == 0`, agreeing with the body on both arms, and leaves every
+  other literal or runtime variable undeclared (`Unknown`, never `Safe`).
+  Reading the `0` arm as a release would be wrong (`the_zero_arm_is_not_a_release`).
 * **The `global` holder** (C04.14, rule 12t's table). `onig_new` keeps `enc`
   and `syntax` in the object its slot receives, a holder the vocabulary
   cannot name; the declaration names `global`. Whatever `global` admits
@@ -118,38 +121,104 @@ object itself exactly when `free_self ≠ 0`. -/
 def regionFree (isNull : Bool) (freeSelf : Int) : RegionEffect :=
   if isNull then .nothing else if freeSelf ≠ 0 then .releasesObject else .arraysOnly
 
-/-- How the declaration reads a call: applied only where the actual at
-`free_self` is the literal `1` (C04.5), there `resource_released(region,
-nullable)`; elsewhere undeclared. -/
-def declared (literalOne : Bool) : Option (Bool → RegionEffect) :=
-  if literalOne then some (fun isNull => if isNull then .nothing else .releasesObject) else none
+/-- How the two-arm declaration reads a call (card
+**ONIGMO-REGION-FREE-ARRAYS-ARM**, C04.5):
+* at the literal `1`, `resource_released(region, nullable)`;
+* at the literal `0`, `resource_borrowed(region)` (arrays only, object kept);
+* at every other literal or runtime variable (`none`), undeclared. -/
+def declared (literalArg : Option Int) : Option (Bool → RegionEffect) :=
+  match literalArg with
+  | some 1 => some (fun isNull => if isNull then .nothing else .releasesObject)
+  | some 0 => some (fun isNull => if isNull then .nothing else .arraysOnly)
+  | _ => none
 
-/-- Where the declaration applies, it states exactly what the body does with
-the actual `1`. -/
+/-- Where the `1` arm applies, it states exactly what the body does with the
+actual `1`. -/
 theorem the_declared_arm_agrees_with_the_body (isNull : Bool) :
-    ∃ f, declared true = some f ∧ f isNull = regionFree isNull 1 := by
+    ∃ f, declared (some 1) = some f ∧ f isNull = regionFree isNull 1 := by
   refine ⟨_, rfl, ?_⟩
   cases isNull <;> simp [regionFree]
 
-/-- Every other actual (`0`, another value, a variable) is undeclared. -/
-theorem other_actuals_are_undeclared : declared false = none := rfl
+/-- Where the `0` arm applies, it states exactly what the body does with the
+actual `0`: freeing only the arrays and keeping the region object live. -/
+theorem the_declared_zero_arm_agrees_with_the_body (isNull : Bool) :
+    ∃ f, declared (some 0) = some f ∧ f isNull = regionFree isNull 0 := by
+  refine ⟨_, rfl, ?_⟩
+  cases isNull <;> simp [regionFree]
+
+/-- The two declared arms have distinct effects on a non-null region: `0`
+keeps the object, `1` releases it. -/
+theorem the_declared_arms_are_disjoint :
+    ∀ f0 f1, declared (some 0) = some f0 → declared (some 1) = some f1 →
+      f0 false ≠ f1 false := by
+  intro f0 f1 h0 h1
+  simp [declared] at h0 h1
+  subst h0; subst h1
+  decide
+
+/-- Every other actual (any literal other than `0` or `1`, or a non-literal
+variable `none`) is undeclared. -/
+theorem other_actuals_are_undeclared (arg : Option Int) (h0 : arg ≠ some 0) (h1 : arg ≠ some 1) :
+    declared arg = none := by
+  cases arg with
+  | none => rfl
+  | some n =>
+    have hn0 : n ≠ 0 := fun h => h0 (congrArg some h)
+    have hn1 : n ≠ 1 := fun h => h1 (congrArg some h)
+    unfold declared
+    split <;> simp_all
+
+/-- A non-literal variable at `free_self` is always undeclared. -/
+theorem variable_actual_is_undeclared : declared none = none := rfl
 
 /-- The `0` arm keeps the object: a release reading there would be wrong,
-which is why the premise bounds the declaration. -/
+which is why it is declared `resource_borrowed(region)` rather than a release. -/
 theorem the_zero_arm_is_not_a_release : regionFree false 0 ≠ .releasesObject := by
   simp [regionFree]
 
+/-- Custody state of an allocated region object. -/
+inductive RegionCustody where
+  | live
+  | released
+  | doubleFree
+  deriving DecidableEq, Repr
+
+/-- Custody step induced by a non-null `RegionEffect`. -/
+def stepCustody (state : RegionCustody) (effect : RegionEffect) : RegionCustody :=
+  match state, effect with
+  | .live, .releasesObject => .released
+  | .live, .arraysOnly => .live
+  | .live, .nothing => .live
+  | .released, .releasesObject => .doubleFree
+  | .released, _ => .released
+  | .doubleFree, _ => .doubleFree
+
+/-- Calling `onig_region_free(r, 0)` keeps a live region live (so omitting a
+subsequent release leaks `r`). -/
+theorem zero_arm_keeps_region_live :
+    stepCustody .live (regionFree false 0) = .live := rfl
+
+/-- Calling `onig_region_free(r, 0)` followed by `onig_region_free(r, 1)`
+releases a live region cleanly (not a double free). -/
+theorem zero_then_one_releases_cleanly :
+    stepCustody (stepCustody .live (regionFree false 0)) (regionFree false 1) = .released := rfl
+
+/-- Calling `onig_region_free(r, 1)` twice is a double free. -/
+theorem one_twice_is_double_free :
+    stepCustody (stepCustody .live (regionFree false 1)) (regionFree false 1) = .doubleFree := rfl
+
 /-- The verdict of one call: an undeclared callee is `Unknown`; a declared
 one decides by its custody (here `Safe` is the host's reading). -/
-def callValue (literalOne : Bool) (custodyOk : Bool) : V :=
-  match declared literalOne with
+def callValue (literalArg : Option Int) (custodyOk : Bool) : V :=
+  match declared literalArg with
   | none => .unknown
   | some _ => if custodyOk then .safe else .unknown
 
 /-- An undeclared `onig_region_free` call is never `Safe`. -/
-theorem an_undeclared_region_free_is_never_safe (custodyOk : Bool) :
-    callValue false custodyOk ≠ .safe := by
-  simp [callValue, declared]
+theorem an_undeclared_region_free_is_never_safe (arg : Option Int)
+    (h0 : arg ≠ some 0) (h1 : arg ≠ some 1) (custodyOk : Bool) :
+    callValue arg custodyOk ≠ .safe := by
+  simp [callValue, other_actuals_are_undeclared arg h0 h1]
 
 /-! ## The `global` holder -/
 

@@ -1330,11 +1330,11 @@ pub fn load_resource_contract_sources_unioned(
                 }
                 continue;
             }
-            if let Some(revision) = loaded.revision {
-                revisions.insert(decl.name.clone(), revision);
+            if let Some(ref revision) = loaded.revision {
+                revisions.insert(decl.name.clone(), revision.clone());
             }
-            if let Some(range) = loaded.library_version {
-                library_versions.insert(decl.name.clone(), range);
+            if let Some(ref range) = loaded.library_version {
+                library_versions.insert(decl.name.clone(), range.clone());
             }
             if !loaded.contract_dependencies.is_empty() {
                 contract_dependencies.insert(
@@ -1412,6 +1412,19 @@ fn load_resource_contract_sources_strict(
     // Card QUIRIN-AUDIT-CONNECT: the declared contract dependencies of every
     // declaration that states one, pending declarations included.
     let mut contract_dependencies: BTreeMap<String, Vec<_>> = BTreeMap::new();
+    // Card ONIGMO-REGION-FREE-ARRAYS-ARM: track plain unrestricted
+    // literal-argument declarations per function so a second pairwise-disjoint
+    // arm in the same module promotes the function into `literal_arms`.
+    struct LiteralArmMeta {
+        module: String,
+        abi: DeclaredAbiSignature,
+        revision: Option<qcore_schemas::contract_revision::DeclaredRevision>,
+        library_version: Option<qcore_schemas::library_version::LibraryVersionBound>,
+        dependencies: Vec<qcore_schemas::connect::DeclaredDependency>,
+        arms: Vec<qcore_schemas::contract::LiteralArmContract>,
+        raw_premises: Vec<Vec<DeclaredLiteralArgument>>,
+    }
+    let mut literal_arm_meta: BTreeMap<String, LiteralArmMeta> = BTreeMap::new();
     for (path, source) in sources {
         reject_retired_premise_directive(path, source)?;
         reject_unresolved_inclusion(path, source)?;
@@ -1446,7 +1459,56 @@ fn load_resource_contract_sources_strict(
                 return Ok(Err(context));
             }
             if contracts.functions().contains_key(&decl.name) && scope.is_unrestricted() {
-                return Ok(Err(context));
+                let loaded =
+                    load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+                let Some(meta) = literal_arm_meta.get_mut(&decl.name) else {
+                    return Ok(Err(context));
+                };
+                if !is_compatible_literal_arm(
+                    path,
+                    &loaded,
+                    &meta.module,
+                    &meta.abi,
+                    &meta.revision,
+                    &meta.library_version,
+                    &meta.dependencies,
+                    &meta.raw_premises,
+                ) {
+                    return Ok(Err(context));
+                }
+                meta.raw_premises.push(loaded.literal_arguments.clone());
+                meta.arms.push(to_literal_arm_contract(
+                    &loaded.literal_arguments,
+                    loaded.contract,
+                ));
+                contracts.insert_literal_arms(&decl.name, meta.arms.clone());
+                continue;
+            }
+            if contracts.literal_arms().contains_key(&decl.name) && scope.is_unrestricted() {
+                let loaded =
+                    load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+                let Some(meta) = literal_arm_meta.get_mut(&decl.name) else {
+                    return Ok(Err(context));
+                };
+                if !is_compatible_literal_arm(
+                    path,
+                    &loaded,
+                    &meta.module,
+                    &meta.abi,
+                    &meta.revision,
+                    &meta.library_version,
+                    &meta.dependencies,
+                    &meta.raw_premises,
+                ) {
+                    return Ok(Err(context));
+                }
+                meta.raw_premises.push(loaded.literal_arguments.clone());
+                meta.arms.push(to_literal_arm_contract(
+                    &loaded.literal_arguments,
+                    loaded.contract,
+                ));
+                contracts.insert_literal_arms(&decl.name, meta.arms.clone());
+                continue;
             }
             let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
             let siblings = contracts.platform_functions().get(&decl.name);
@@ -1491,11 +1553,11 @@ fn load_resource_contract_sources_strict(
                     return Ok(Err(context));
                 }
             }
-            if let Some(revision) = loaded.revision {
-                revisions.insert(decl.name.clone(), revision);
+            if let Some(ref revision) = loaded.revision {
+                revisions.insert(decl.name.clone(), revision.clone());
             }
-            if let Some(range) = loaded.library_version {
-                library_versions.insert(decl.name.clone(), range);
+            if let Some(ref range) = loaded.library_version {
+                library_versions.insert(decl.name.clone(), range.clone());
             }
             if !loaded.contract_dependencies.is_empty() {
                 contract_dependencies.insert(
@@ -1542,6 +1604,31 @@ fn load_resource_contract_sources_strict(
                 // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
                 contracts.insert_written_on_return(&decl.name, loaded.written);
             } else if loaded.review.is_empty() {
+                if !loaded.literal_arguments.is_empty()
+                    && loaded.written.is_empty()
+                    && siblings.is_empty()
+                {
+                    let deps = loaded
+                        .contract_dependencies
+                        .iter()
+                        .map(|written| written.of("", &decl.name, path))
+                        .collect::<Vec<_>>();
+                    literal_arm_meta.insert(
+                        decl.name.clone(),
+                        LiteralArmMeta {
+                            module: path.clone(),
+                            abi: loaded.abi.clone(),
+                            revision: loaded.revision.clone(),
+                            library_version: loaded.library_version.clone(),
+                            dependencies: deps,
+                            arms: vec![to_literal_arm_contract(
+                                &loaded.literal_arguments,
+                                loaded.contract.clone(),
+                            )],
+                            raw_premises: vec![loaded.literal_arguments.clone()],
+                        },
+                    );
+                }
                 contracts.insert_contract(&decl.name, loaded.contract);
                 // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
                 contracts.insert_written_on_return(&decl.name, loaded.written);
@@ -1971,7 +2058,15 @@ pub fn declared_abi_signatures_for_target(
 ) -> Result<BTreeMap<String, DeclaredAbiSignature>, String> {
     let scopes = platform_scopes(sources);
     let mut seen = DeclaredScopes::default();
-    let mut signatures = BTreeMap::new();
+    let mut signatures: BTreeMap<String, DeclaredAbiSignature> = BTreeMap::new();
+    let mut arm_records: BTreeMap<
+        String,
+        (
+            String,
+            DeclaredAbiSignature,
+            Vec<Vec<DeclaredLiteralArgument>>,
+        ),
+    > = BTreeMap::new();
     for (path, source) in sources {
         let reading = module_reading(path, source);
         let reading = reading.as_ref().as_ref().map_err(Clone::clone)?;
@@ -1981,11 +2076,33 @@ pub fn declared_abi_signatures_for_target(
                 .as_ref()
                 .map_err(|e| format!("{}: {e}", declaration.context))?;
             let (name, scope) = (&declaration.name, &declaration.scope);
+            if scope.is_unrestricted()
+                && !loaded.literal_arguments.is_empty()
+                && let Some((mod_path, prev_abi, prev_arms)) = arm_records.get_mut(name)
+                && mod_path == path
+                && *prev_abi == loaded.abi
+                && prev_arms
+                    .iter()
+                    .all(|other| literal_premises_disjoint(other, &loaded.literal_arguments))
+            {
+                prev_arms.push(loaded.literal_arguments.clone());
+                continue;
+            }
             if !seen.admit(name, scope) {
                 return Err(format!(
                     "{}: duplicate function contract",
                     declaration.context
                 ));
+            }
+            if scope.is_unrestricted() && !loaded.literal_arguments.is_empty() {
+                arm_records.insert(
+                    name.clone(),
+                    (
+                        path.clone(),
+                        loaded.abi.clone(),
+                        vec![loaded.literal_arguments.clone()],
+                    ),
+                );
             }
             if applies(&scopes, name, scope, target) {
                 signatures.insert(name.clone(), loaded.abi.clone());
@@ -2012,6 +2129,14 @@ pub fn declared_abi_signatures_by_key(
 ) -> Result<BTreeMap<qcore_schemas::contract::DeclarationKey, DeclaredAbiSignature>, String> {
     let mut seen = DeclaredScopes::default();
     let mut signatures = BTreeMap::new();
+    let mut arm_records: BTreeMap<
+        String,
+        (
+            String,
+            DeclaredAbiSignature,
+            Vec<Vec<DeclaredLiteralArgument>>,
+        ),
+    > = BTreeMap::new();
     for (path, source) in sources {
         let reading = module_reading(path, source);
         let reading = reading.as_ref().as_ref().map_err(Clone::clone)?;
@@ -2021,11 +2146,33 @@ pub fn declared_abi_signatures_by_key(
                 .as_ref()
                 .map_err(|e| format!("{}: {e}", declaration.context))?;
             let (name, scope) = (&declaration.name, &declaration.scope);
+            if scope.is_unrestricted()
+                && !loaded.literal_arguments.is_empty()
+                && let Some((mod_path, prev_abi, prev_arms)) = arm_records.get_mut(name)
+                && mod_path == path
+                && *prev_abi == loaded.abi
+                && prev_arms
+                    .iter()
+                    .all(|other| literal_premises_disjoint(other, &loaded.literal_arguments))
+            {
+                prev_arms.push(loaded.literal_arguments.clone());
+                continue;
+            }
             if !seen.admit(name, scope) {
                 return Err(format!(
                     "{}: duplicate function contract",
                     declaration.context
                 ));
+            }
+            if scope.is_unrestricted() && !loaded.literal_arguments.is_empty() {
+                arm_records.insert(
+                    name.clone(),
+                    (
+                        path.clone(),
+                        loaded.abi.clone(),
+                        vec![loaded.literal_arguments.clone()],
+                    ),
+                );
             }
             signatures.insert(
                 qcore_schemas::contract::DeclarationKey {
@@ -2125,6 +2272,143 @@ pub fn declared_abi_signatures_of_cached(
     Ok(parsed)
 }
 
+/// Two literal-argument premise sets are pairwise disjoint when some parameter
+/// carries conflicting premises in `a` and `b`: either distinct canonical
+/// decimal literals, or `0` against `nonnull` on a pointer parameter.
+pub(crate) fn literal_premises_disjoint(
+    a: &[DeclaredLiteralArgument],
+    b: &[DeclaredLiteralArgument],
+) -> bool {
+    a.iter().any(|pa| {
+        b.iter().any(|pb| {
+            pa.parameter == pb.parameter
+                && if !pa.nonnull && !pb.nonnull {
+                    pa.literal != pb.literal
+                } else if pa.nonnull && !pb.nonnull {
+                    pa.pointer && pb.literal == ["0"]
+                } else if !pa.nonnull && pb.nonnull {
+                    pb.pointer && pa.literal == ["0"]
+                } else {
+                    false
+                }
+        })
+    })
+}
+
+fn to_literal_arm_contract(
+    premises: &[DeclaredLiteralArgument],
+    contract: ResourceFunctionContract,
+) -> qcore_schemas::contract::LiteralArmContract {
+    qcore_schemas::contract::LiteralArmContract {
+        premises: premises
+            .iter()
+            .map(|p| qcore_schemas::contract::LiteralArmPremise {
+                parameter: p.parameter,
+                literal: p.literal.clone(),
+                pointer: p.pointer,
+                nonnull: p.nonnull,
+            })
+            .collect(),
+        contract,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn is_compatible_literal_arm(
+    path: &str,
+    loaded: &LoadedDeclaration,
+    first_module: &str,
+    first_abi: &DeclaredAbiSignature,
+    first_revision: &Option<qcore_schemas::contract_revision::DeclaredRevision>,
+    first_library_version: &Option<qcore_schemas::library_version::LibraryVersionBound>,
+    first_dependencies: &[qcore_schemas::connect::DeclaredDependency],
+    existing_premises: &[Vec<DeclaredLiteralArgument>],
+) -> bool {
+    if path != first_module
+        || loaded.literal_arguments.is_empty()
+        || loaded.ffi.is_some()
+        || loaded.relational.is_some()
+        || loaded.quant_variant.is_some()
+        || loaded.owned_unless.is_some()
+        || loaded.retaining.is_some()
+        || !loaded.review.is_empty()
+        || !loaded.written.is_empty()
+        || loaded.abi != *first_abi
+        || loaded.revision != *first_revision
+        || loaded.library_version != *first_library_version
+    {
+        return false;
+    }
+    let deps = loaded
+        .contract_dependencies
+        .iter()
+        .map(|written| written.of("", "", path))
+        .collect::<Vec<_>>();
+    let first_deps = first_dependencies
+        .iter()
+        .map(|d| {
+            let mut copy = d.clone();
+            copy.dependent.clear();
+            copy
+        })
+        .collect::<Vec<_>>();
+    if deps != first_deps {
+        return false;
+    }
+    existing_premises
+        .iter()
+        .all(|other| literal_premises_disjoint(other, &loaded.literal_arguments))
+}
+
+/// All literal-argument premise arms declared in `sources`, keyed by function
+/// name (card **ONIGMO-REGION-FREE-ARRAYS-ARM**, §C04.5).
+///
+/// Single-arm functions map to a 1-element `Vec`; multi-arm functions declared
+/// in one module with pairwise-disjoint premises map to all their arms in
+/// declaration order. Overlapping arms or cross-module duplicates fail closed.
+pub fn literal_argument_premise_arms<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
+) -> Result<BTreeMap<String, Vec<Vec<DeclaredLiteralArgument>>>, String> {
+    let mut arms: BTreeMap<String, (String, Vec<Vec<DeclaredLiteralArgument>>)> = BTreeMap::new();
+    each_loaded_declaration(sources.into(), |name, context, loaded| {
+        if !loaded.literal_arguments.is_empty() {
+            let module = context.split(':').next().unwrap_or("");
+            if let Some((prev_module, prev_arms)) = arms.get_mut(name) {
+                if prev_module == module
+                    && prev_arms
+                        .iter()
+                        .all(|other| literal_premises_disjoint(other, &loaded.literal_arguments))
+                {
+                    prev_arms.push(loaded.literal_arguments.clone());
+                } else {
+                    return Err(format!("{context}: duplicate function contract"));
+                }
+            } else {
+                arms.insert(
+                    name.to_owned(),
+                    (module.to_owned(), vec![loaded.literal_arguments.clone()]),
+                );
+            }
+        }
+        Ok(())
+    })?;
+    Ok(arms
+        .into_iter()
+        .map(|(name, (_, list))| (name, list))
+        .collect())
+}
+
+/// The literal-argument premise arms of an environment, rederived from its
+/// **retained trusted sources**.
+pub fn declared_literal_argument_premise_arms(
+    contracts: &ResourceContracts,
+) -> Result<BTreeMap<String, Vec<Vec<DeclaredLiteralArgument>>>, String> {
+    if contracts.source_assumptions().is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    literal_argument_premise_arms(contracts)
+}
+
 /// The literal-argument premises `sources` declares, keyed by function name
 /// (card HASH-CLAUSE).
 ///
@@ -2132,27 +2416,22 @@ pub fn declared_abi_signatures_of_cached(
 /// and total-or-reject in the same way: a source set this loader would reject
 /// yields an error here too, never a partial set. A function with no premise is
 /// absent from the map, which is *unrestricted* — so a consumer must treat an
-/// error as a refusal rather than as an empty map.
+/// error as a refusal rather than as an empty map. Multi-arm functions are
+/// omitted here and read through [`literal_argument_premise_arms`].
 pub fn literal_argument_premises<'a>(
     sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, Vec<DeclaredLiteralArgument>>, String> {
-    let mut premises = BTreeMap::new();
-    each_loaded_declaration(sources.into(), |name, context, loaded| {
-        if !loaded.literal_arguments.is_empty() {
-            // Function names are unique across a selection, so a name that
-            // is already present is a duplicate declaration, which
-            // `load_resource_contract_sources` rejects; refuse here too
-            // rather than silently keeping one of them.
-            if premises
-                .insert(name.to_owned(), loaded.literal_arguments.clone())
-                .is_some()
-            {
-                return Err(format!("{context}: duplicate function contract"));
+    let arms = literal_argument_premise_arms(sources)?;
+    Ok(arms
+        .into_iter()
+        .filter_map(|(name, mut list)| {
+            if list.len() == 1 {
+                Some((name, list.remove(0)))
+            } else {
+                None
             }
-        }
-        Ok(())
-    })?;
-    Ok(premises)
+        })
+        .collect())
 }
 
 /// The literal-argument premises of an environment, rederived from its
@@ -2290,6 +2569,7 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
             || contracts.relational().contains_key(name)
             || contracts.retaining().contains_key(name)
             || contracts.guarded_retaining().contains_key(name)
+            || contracts.literal_arms().contains_key(name)
         {
             return Err(format!(
                 "`{name}` is both in force and withheld for a pin mismatch"
@@ -2317,6 +2597,7 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
             || loaded.retaining() != &declared_retaining(contracts, false)
             || loaded.guarded_retaining() != &declared_retaining(contracts, true)
             || loaded.declared_guarded() != contracts.declared_guarded()
+            || loaded.literal_arms() != contracts.literal_arms()
         {
             return Err("resource contracts differ from their declared source assumptions".into());
         }
@@ -8728,5 +9009,60 @@ contract {
                 "invalid realloc_reads_before_free case {idx} must be rejected"
             );
         }
+    }
+
+    #[test]
+    fn multi_arm_literal_argument_declarations_load_and_reject_overlaps() {
+        let valid = "\
+module contract;
+
+extern fn my_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(free_self, 1);
+    ensures normal resource_released(region, nullable);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+
+extern fn my_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(free_self, 0);
+    ensures normal resource_borrowed(region);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+";
+        let sources = BTreeMap::from([("arms.qv".to_owned(), valid.to_owned())]);
+        let contracts = load_resource_contract_sources(&sources).expect("disjoint arms load");
+        // Withheld from `functions` so unaware consumers fail closed.
+        assert!(contracts.contract("my_region_free").is_none());
+        let arms = contracts
+            .literal_arms_for("my_region_free")
+            .expect("multi-arm entry present");
+        assert_eq!(arms.len(), 2);
+        assert_eq!(arms[0].premises[0].literal, vec!["1"]);
+        assert_eq!(arms[1].premises[0].literal, vec!["0"]);
+        let rederived = declared_literal_argument_premise_arms(&contracts).expect("rederives");
+        assert_eq!(rederived["my_region_free"].len(), 2);
+        // Certificate recheck passes.
+        recheck_resource_contracts(&contracts).expect("recheck passes");
+
+        // Overlapping arms (same literal `1` twice) are rejected (withheld as conflict or error).
+        let overlap = valid.replace(
+            "requires resource_literal_argument(free_self, 0);",
+            "requires resource_literal_argument(free_self, 1);",
+        );
+        let overlap_sources = BTreeMap::from([("arms.qv".to_owned(), overlap)]);
+        assert!(literal_argument_premise_arms(&overlap_sources).is_err());
+
+        // ABI mismatch between arms is rejected.
+        let abi_mismatch = valid.replace(
+            "extern fn my_region_free(region: ptr<mut, u8>, free_self: i32) -> unit\ncontract {\n    requires resource_contract_v1;\n    requires resource_literal_argument(free_self, 0);",
+            "extern fn my_region_free(region: ptr<mut, u8>, free_self: u32) -> unit\ncontract {\n    requires resource_contract_v1;\n    requires resource_literal_argument(free_self, 0);",
+        );
+        let abi_sources = BTreeMap::from([("arms.qv".to_owned(), abi_mismatch)]);
+        assert!(declared_abi_signatures(&abi_sources).is_err());
     }
 }
