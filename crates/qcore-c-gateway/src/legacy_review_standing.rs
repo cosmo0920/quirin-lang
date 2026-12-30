@@ -78,14 +78,15 @@
 //! declaration some other unit's body would refute once accepted is not
 //! known here (`W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION`).
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::verdict::Verdict;
 
 use super::{
     AnalysisStatus, LegacyCError, LegacyDiagnostic, LegacyDiagnosticKind, LegacyFunctionSummary,
-    verdict,
+    Token, verdict,
 };
 
 /// The fixed opening of every standing reason's description. It is not a
@@ -153,6 +154,128 @@ fn violation_name(kind: &LegacyDiagnosticKind) -> &'static str {
 pub fn any_pending<'a>(rows: impl IntoIterator<Item = &'a LegacyFunctionSummary>) -> bool {
     rows.into_iter()
         .any(|row| row.status == AnalysisStatus::Pending)
+}
+
+/// The names of the `Pending` rows that [`settle`] reads.
+#[must_use]
+pub(crate) fn pending_names<'a>(
+    rows: impl IntoIterator<Item = (&'a String, &'a LegacyFunctionSummary)>,
+) -> BTreeSet<String> {
+    rows.into_iter()
+        .filter(|(_, row)| row.status == AnalysisStatus::Pending)
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+/// Card **REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT**: diagnostic observation of
+/// which functions the lifted-hold second pass derived and analysed. Empty when
+/// no second pass ran.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SecondPassObservation {
+    /// Functions passed into the second pass's derivation / withdrawal /
+    /// refutation settlement (`scope`).
+    pub derivation_scope: BTreeSet<String>,
+    /// Functions whose rows were analysed in the second pass (`names`).
+    pub analysed_rows: BTreeSet<String>,
+}
+
+thread_local! {
+    static SECOND_PASS_OBSERVER: RefCell<Option<SecondPassObservation>> =
+        const { RefCell::new(None) };
+}
+
+/// Run `f` while recording the functions derived and analysed by any
+/// lifted-hold second pass executed on the current thread.
+pub fn observe_second_pass_scope<T>(f: impl FnOnce() -> T) -> (T, SecondPassObservation) {
+    struct Guard(Option<SecondPassObservation>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            let prev = self.0.take();
+            SECOND_PASS_OBSERVER.with(|slot| {
+                *slot.borrow_mut() = prev;
+            });
+        }
+    }
+    let prev = SECOND_PASS_OBSERVER
+        .with(|slot| slot.borrow_mut().replace(SecondPassObservation::default()));
+    let _guard = Guard(prev);
+    let result = f();
+    let observed = SECOND_PASS_OBSERVER
+        .with(|slot| slot.borrow_mut().take())
+        .unwrap_or_default();
+    (result, observed)
+}
+
+pub(crate) fn note_second_pass_scope(scope: &[String], analysed: &[String]) {
+    SECOND_PASS_OBSERVER.with(|slot| {
+        if let Some(observed) = slot.borrow_mut().as_mut() {
+            observed.derivation_scope.extend(scope.iter().cloned());
+            observed.analysed_rows.extend(analysed.iter().cloned());
+        }
+    });
+}
+
+/// Card **REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT**: compute the fail-closed
+/// subset of `full_scope` whose derivation, mode-withdrawal, checked-spec, and
+/// refutation checks can influence any function in `targets` (the `Pending`
+/// rows that [`settle`] reads).
+///
+/// Starting from `targets`, this takes the forward transitive closure over
+/// every edge a function in `full_scope` can follow:
+///
+/// 1. every identifier token inside the function's body that names a member of
+///    `full_scope` (a sound over-approximation of direct calls, rewritten
+///    indirect calls, and function-pointer references);
+/// 2. every callback target returned by `callback_route::callback_edges`;
+/// 3. every callback designator returned by
+///    `callback_route::invocation_designators`.
+///
+/// Fail-closed: if any target is missing from `full_scope`, or if any reached
+/// function's body cannot be located or matched cleanly in `tokens`, this
+/// returns `None`, instructing the caller to fall back to `full_scope`
+/// unchanged.
+pub(crate) fn second_pass_scope(
+    tokens: &[Token],
+    full_scope: &[String],
+    targets: &BTreeSet<String>,
+    contracts: &ResourceContracts,
+) -> Option<BTreeSet<String>> {
+    if targets.is_empty() {
+        return Some(BTreeSet::new());
+    }
+    let candidates = full_scope.iter().cloned().collect::<BTreeSet<_>>();
+    let mut reached = BTreeSet::new();
+    let mut work = Vec::new();
+    for target in targets {
+        if !candidates.contains(target) {
+            return None;
+        }
+        if reached.insert(target.clone()) {
+            work.push(target.clone());
+        }
+    }
+    while let Some(name) = work.pop() {
+        let (open, _) = super::find_function_body(tokens, &name)?;
+        let close = super::matching(tokens, open, "{", "}")?;
+        for token in &tokens[open + 1..close] {
+            if candidates.contains(&token.text) && reached.insert(token.text.clone()) {
+                work.push(token.text.clone());
+            }
+        }
+        for callee in super::callback_route::callback_edges(tokens, &name, &candidates, contracts) {
+            if reached.insert(callee.clone()) {
+                work.push(callee);
+            }
+        }
+        for callee in
+            super::callback_route::invocation_designators(tokens, &name, &candidates, contracts)
+        {
+            if reached.insert(callee.clone()) {
+                work.push(callee);
+            }
+        }
+    }
+    Some(reached)
 }
 
 /// The environment of the second analysis, or `None` when nothing is held
@@ -230,17 +353,24 @@ pub fn settle(
 /// Settle the rows of one analysis: when some row is `Pending`, run
 /// `analyse` under the environment with every held declaration in force
 /// (parity rows muted, since the second pass repeats the first's statements
-/// under other premises) and [`settle`] every `Pending` row against it.
-/// Returns `true` when some row moved. With no `Pending` row nothing runs.
+/// under other premises), passing the set of `Pending` function names so the
+/// caller may scope the second pass to their forward-closed cone while
+/// reusing first-pass rows outside it, and [`settle`] every `Pending` row
+/// against the result. Returns `true` when some row moved. With no `Pending`
+/// row nothing runs.
 pub(crate) fn settle_with<F>(
     rows: &mut BTreeMap<String, LegacyFunctionSummary>,
     contracts: &ResourceContracts,
     analyse: F,
 ) -> bool
 where
-    F: FnOnce(&ResourceContracts) -> Result<BTreeMap<String, LegacyFunctionSummary>, LegacyCError>,
+    F: FnOnce(
+        &ResourceContracts,
+        &BTreeSet<String>,
+    ) -> Result<BTreeMap<String, LegacyFunctionSummary>, LegacyCError>,
 {
-    if !any_pending(rows.values()) {
+    let pending = pending_names(rows.iter());
+    if pending.is_empty() {
         return false;
     }
     // Card FQ-41 (rule 12t amended): a `Pending` row may stand on a named
@@ -270,13 +400,115 @@ where
     match crate::contract_dependencies::hypothetical(|| {
         crate::typed_access_path::without_parity_rows(|| {
             if retention_held {
-                crate::retained_by::with_retention_reviews_accepted(|| analyse(&resolved))
+                crate::retained_by::with_retention_reviews_accepted(|| analyse(&resolved, &pending))
             } else {
-                analyse(&resolved)
+                analyse(&resolved, &pending)
             }
         })
     }) {
         Ok(resolved_rows) => settle(rows, Ok(&resolved_rows)),
         Err(error) => settle(rows, Err(&error.to_string())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::legacy_c::tokenize;
+
+    #[test]
+    fn second_pass_scope_keeps_pending_cone_and_excludes_unrelated_functions() {
+        let source = "\
+            void leaf_used(void) { }
+            void mid_used(void) { leaf_used(); }
+            void pending_root(void) { mid_used(); }
+            void unrelated_leaf(void) { }
+            void unrelated_root(void) { unrelated_leaf(); }
+        ";
+        let tokens = tokenize(source);
+        let full_scope = vec![
+            "leaf_used".to_owned(),
+            "mid_used".to_owned(),
+            "pending_root".to_owned(),
+            "unrelated_leaf".to_owned(),
+            "unrelated_root".to_owned(),
+        ];
+        let targets = BTreeSet::from(["pending_root".to_owned()]);
+        let reached = second_pass_scope(
+            &tokens,
+            &full_scope,
+            &targets,
+            &ResourceContracts::default(),
+        )
+        .expect("well-formed bodies resolve");
+        assert_eq!(
+            reached,
+            BTreeSet::from([
+                "pending_root".to_owned(),
+                "mid_used".to_owned(),
+                "leaf_used".to_owned(),
+            ])
+        );
+    }
+
+    #[test]
+    fn second_pass_scope_handles_mutual_recursion_and_function_pointer_refs() {
+        let source = "\
+            void take_cb(void (*cb)(void));
+            void b(void);
+            void cb_target(void) { }
+            void a(void) { b(); }
+            void b(void) { a(); take_cb(cb_target); }
+            void unrelated(void) { }
+        ";
+        let tokens = tokenize(source);
+        let full_scope = vec![
+            "cb_target".to_owned(),
+            "a".to_owned(),
+            "b".to_owned(),
+            "unrelated".to_owned(),
+        ];
+        let targets = BTreeSet::from(["a".to_owned()]);
+        let reached = second_pass_scope(
+            &tokens,
+            &full_scope,
+            &targets,
+            &ResourceContracts::default(),
+        )
+        .expect("recursive cone terminates");
+        assert_eq!(
+            reached,
+            BTreeSet::from(["a".to_owned(), "b".to_owned(), "cb_target".to_owned()])
+        );
+    }
+
+    #[test]
+    fn second_pass_scope_fails_closed_on_missing_target_or_malformed_body() {
+        let source = "void ok(void) { }";
+        let tokens = tokenize(source);
+        let full_scope = vec!["ok".to_owned()];
+        let missing = BTreeSet::from(["not_in_scope".to_owned()]);
+        assert_eq!(
+            second_pass_scope(
+                &tokens,
+                &full_scope,
+                &missing,
+                &ResourceContracts::default()
+            ),
+            None
+        );
+
+        let malformed = tokenize("void broken(void) { int x = 1;");
+        let broken_scope = vec!["broken".to_owned()];
+        let broken_target = BTreeSet::from(["broken".to_owned()]);
+        assert_eq!(
+            second_pass_scope(
+                &malformed,
+                &broken_scope,
+                &broken_target,
+                &ResourceContracts::default()
+            ),
+            None
+        );
     }
 }

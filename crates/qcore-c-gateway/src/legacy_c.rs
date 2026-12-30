@@ -2979,7 +2979,7 @@ fn analyze_legacy_c_tokens(
     // Card W45-REVIEW-HOLD-PREEMPTS-STATEMENT-REFUSAL: the same settlement as
     // the translation-unit route, over this entry's one row.
     let mut rows = BTreeMap::from([(summary.function.clone(), summary)]);
-    review_standing::settle_with(&mut rows, contracts, |resolved| {
+    review_standing::settle_with(&mut rows, contracts, |resolved, _pending| {
         analyze_legacy_c_tokens_under_holds(tokens, function, resolved)
             .map(|resolved| BTreeMap::from([(resolved.function.clone(), resolved)]))
     });
@@ -3952,17 +3952,21 @@ pub(crate) fn analyze_legacy_c_translation_unit_selected_partial(
     // only if its function carries no other reason with every held
     // declaration in force; a unit without a `Pending` row is untouched and
     // analysed once.
-    let moved =
-        review_standing::settle_with(&mut analysis.summary.functions, contracts, |resolved| {
-            analyze_translation_unit_under_holds(
+    let moved = review_standing::settle_with(
+        &mut analysis.summary.functions,
+        contracts,
+        |resolved, pending| {
+            analyze_translation_unit_under_holds_scoped(
                 source,
                 entry,
                 resolved,
                 selected_functions,
                 typed_context,
+                Some(pending),
             )
             .map(|resolved| resolved.summary.functions)
-        });
+        },
+    );
     if moved {
         analysis.summary.status = verdict::unit_status(
             analysis.summary.functions.values(),
@@ -4083,6 +4087,24 @@ fn analyze_translation_unit_under_holds(
     contracts: &ResourceContracts,
     selected_functions: Option<&[String]>,
     typed_context: (CCompilerDialect, Option<&LegacyCertificateRequest>),
+) -> Result<PartialTranslationUnitAnalysis, LegacyCError> {
+    analyze_translation_unit_under_holds_scoped(
+        source,
+        entry,
+        contracts,
+        selected_functions,
+        typed_context,
+        None,
+    )
+}
+
+fn analyze_translation_unit_under_holds_scoped(
+    source: &str,
+    entry: &str,
+    contracts: &ResourceContracts,
+    selected_functions: Option<&[String]>,
+    typed_context: (CCompilerDialect, Option<&LegacyCertificateRequest>),
+    second_pass_targets: Option<&BTreeSet<String>>,
 ) -> Result<PartialTranslationUnitAnalysis, LegacyCError> {
     let (dialect, request) = typed_context;
     // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): every held
@@ -4226,13 +4248,30 @@ fn analyze_translation_unit_under_holds(
     // Card W44-CORPUS-CALLEE-SUMMARIES: W4 derives over the selection plus the
     // unselected internal-linkage definitions it reaches (`callee_scope`); the
     // rows analysed and reported below stay `names` alone.
-    let scope = callee_scope::derivation_scope(
+    let mut scope = callee_scope::derivation_scope(
         &tokens,
         &names,
         &definitions,
         selected_functions.is_some(),
         contracts,
     );
+    // Card REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT: when re-analysing a unit
+    // to settle its `Pending` rows under lifted holds, restrict both the
+    // derivation scope and the analysed rows to the forward-closed cone of
+    // those `Pending` rows (including every direct call, body-token reference,
+    // and callback edge/designator). Functions outside that cone cannot
+    // influence any `Pending` row's summaries, withdrawals, refutations, or
+    // standing reasons; fail closed to the full scope if any target or body
+    // cannot be resolved cleanly.
+    if let Some(targets) = second_pass_targets {
+        if let Some(reached) =
+            review_standing::second_pass_scope(&tokens, &scope, targets, contracts)
+        {
+            scope.retain(|name| reached.contains(name));
+            names.retain(|name| reached.contains(name));
+        }
+        review_standing::note_second_pass_scope(&scope, &names);
+    }
     // Card W45-FB-BACKLOG-CUSTODY: a checked specification stays in the
     // environment the gate derives over only while its body establishes it.
     // Card W45-REFUTED-CONTRACT-WITHDRAWAL: then every call site of a refuted

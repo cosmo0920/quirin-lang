@@ -35,9 +35,11 @@
 //! projection under the premises the fixture names, and every `Unsafe` is
 //! provisional.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use qcore_c_gateway::legacy_c::review_standing::{STANDING_PREFIX, is_standing_reason};
+use qcore_c_gateway::legacy_c::review_standing::{
+    STANDING_PREFIX, is_standing_reason, observe_second_pass_scope,
+};
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
     LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_legacy_c,
@@ -382,4 +384,264 @@ fn the_unit_is_unknown_not_pending_through_the_production_route() {
         } => assert_eq!(summary.status, AnalysisStatus::Unknown),
         other => panic!("the held unit is Unknown: {other:?}"),
     }
+}
+
+// ---------------------------------------------------------------------------
+// Card REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT: scoped lifted-hold second pass.
+// ---------------------------------------------------------------------------
+
+/// (1) Unrelated non-Pending functions (Safe, Unknown, and their helpers) are
+/// NOT derived or re-analysed in the lifted-hold second pass; their first-pass
+/// rows are preserved unchanged.
+#[test]
+fn second_pass_skips_unrelated_non_pending_functions() {
+    let source = format!(
+        "{PRELUDE}\
+         static void unrelated_helper(void *h) {{ k_close(h, 0); }}\n\
+         void unrelated_safe(void) {{ void *h; h = k_open(); if (!h) {{ return; }} unrelated_helper(h); }}\n\
+         int unrelated_unknown(struct k_ctx *x) {{ x->next->next = x; return 0; }}\n\
+         int w(struct k_config *config, const char *input, void *data) \
+         {{ void *i; i = k_input_new(config, input, data, 1); if (!i) {{ return -1; }} return 0; }}\n"
+    );
+    let contracts = deferred("k_input_new");
+    let (summary, obs) = observe_second_pass_scope(|| {
+        analyze_legacy_c_translation_unit(&source, "w", &contracts)
+            .expect("the multi-function unit analyses")
+    });
+    assert_eq!(summary.functions["w"].status, AnalysisStatus::Pending);
+    assert_eq!(
+        summary.functions["unrelated_safe"].status,
+        AnalysisStatus::Safe
+    );
+    assert_eq!(
+        summary.functions["unrelated_unknown"].status,
+        AnalysisStatus::Unknown
+    );
+    assert_eq!(
+        obs.derivation_scope,
+        BTreeSet::from(["w".to_owned()]),
+        "only the Pending cone should be derived in pass 2"
+    );
+    assert_eq!(
+        obs.analysed_rows,
+        BTreeSet::from(["w".to_owned()]),
+        "only the Pending cone should be analysed in pass 2"
+    );
+    assert!(!obs.derivation_scope.contains("unrelated_safe"));
+    assert!(!obs.derivation_scope.contains("unrelated_helper"));
+    assert!(!obs.derivation_scope.contains("unrelated_unknown"));
+
+    // Control: a unit with no Pending rows runs no second pass at all.
+    let (_no_pending, no_obs) = observe_second_pass_scope(|| {
+        analyze_legacy_c_translation_unit(&source, "w", &load(BARE))
+            .expect("the bare unit analyses")
+    });
+    assert!(no_obs.derivation_scope.is_empty());
+    assert!(no_obs.analysed_rows.is_empty());
+}
+
+/// (2) Pending rows and their transitive callees reaching a lifted hold ARE
+/// re-analysed in the second pass and produce the exact standing reason that
+/// lifting the hold exposes through the helper's W4 summary, while unrelated
+/// functions in the same unit are still skipped.
+#[test]
+fn second_pass_reanalyses_transitive_callees_of_pending_rows() {
+    let source = format!(
+        "{PRELUDE}\
+         static void close_helper(void *h) {{ k_close(h, 0); }}\n\
+         void unrelated_safe(void) {{ void *h; h = k_open(); if (!h) {{ return; }} }}\n\
+         void w(void) {{ void *h; h = k_open(); if (!h) {{ return; }} close_helper(h); k_close(h, 0); }}\n"
+    );
+    let contracts = deferred("k_close");
+    let (_summary, obs) = observe_second_pass_scope(|| {
+        analyze_legacy_c_translation_unit(&source, "w", &contracts)
+            .expect("the transitive-callee unit analyses")
+    });
+    // In pass 1, `k_close` is held so `close_helper` publishes no summary,
+    // `w` calls both `close_helper` (uncontracted -> Unknown) or if `w` only
+    // calls `k_close` directly and `close_helper` is `Pending`. Check both:
+    // `close_helper` itself is `Pending` in pass 1 (its only open reason is
+    // the held call to `k_close`), so pass 2 MUST re-analyse `close_helper`
+    // and NOT `unrelated_safe`.
+    assert!(obs.derivation_scope.contains("close_helper"));
+    assert!(!obs.derivation_scope.contains("unrelated_safe"));
+
+    // Now test a Pending caller whose own standing violation only appears when
+    // its transitive helper `open_helper` (which calls `k_open`) is derived in
+    // pass 2 alongside the lifted hold on `k_close`:
+    let transitive_source = format!(
+        "{PRELUDE}\
+         static void *open_helper(void) {{ return k_open(); }}\n\
+         static void unrelated_work(void) {{ void *h; h = k_open(); if (!h) {{ return; }} }}\n\
+         void w(void) {{ void *h; h = open_helper(); if (!h) {{ return; }} k_close(h, 0); k_close(h, 0); }}\n"
+    );
+    let (trans_summary, trans_obs) = observe_second_pass_scope(|| {
+        analyze_legacy_c_translation_unit(&transitive_source, "w", &contracts)
+            .expect("the transitive unit analyses")
+    });
+    let row = &trans_summary.functions["w"];
+    assert_eq!(row.status, AnalysisStatus::Unknown, "{:?}", row.diagnostics);
+    assert!(no_violation(row), "{:?}", row.diagnostics);
+    assert!(
+        standing(row)
+            .iter()
+            .any(|description| description.contains("double release candidate, not validated")),
+        "expected double-release standing reason via transitive helper: {:?}",
+        row.diagnostics
+    );
+    assert_eq!(
+        trans_obs.derivation_scope,
+        BTreeSet::from(["w".to_owned(), "open_helper".to_owned()])
+    );
+    assert!(!trans_obs.derivation_scope.contains("unrelated_work"));
+    // Parity check: the standing reasons match analysing `w` + `open_helper`
+    // alone without `unrelated_work`.
+    let alone_source = format!(
+        "{PRELUDE}\
+         static void *open_helper(void) {{ return k_open(); }}\n\
+         void w(void) {{ void *h; h = open_helper(); if (!h) {{ return; }} k_close(h, 0); k_close(h, 0); }}\n"
+    );
+    let alone = analyze_legacy_c_translation_unit(&alone_source, "w", &contracts)
+        .expect("the isolated unit analyses");
+    assert_eq!(
+        standing(row),
+        standing(&alone.functions["w"]),
+        "scoped second pass must produce byte-identical standing reasons"
+    );
+}
+
+/// (3a) Mode withdrawal (`ModeGate`) is preserved fail-closed in the scoped
+/// second pass: a declared callee whose body contradicts its contract when
+/// the hold is lifted stays withdrawn for the Pending caller, while unrelated
+/// functions are still skipped.
+#[test]
+fn second_pass_preserves_mode_withdrawal_fail_closed() {
+    let contracts_text = format!(
+        "{BARE}\n\
+         extern fn bad_release(h: ptr<mut, u8>) -> unit\n\
+         contract {{\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_released(h, nonnull);\n\
+             ensures normal resource_return_none();\n\
+         }};\n"
+    );
+    // Defer `k_close`; `bad_release` is declared as releasing `h` but its body
+    // actually does nothing (only borrows `h`), so ModeGate withdraws
+    // `bad_release`. `w` calls `bad_release` and held `k_close`.
+    let marker = "extern fn k_input_new(";
+    let start = contracts_text.find(marker).unwrap();
+    let requires = contracts_text[start..]
+        .find("    requires resource_contract_v1;\n")
+        .map(|offset| start + offset + "    requires resource_contract_v1;\n".len())
+        .unwrap();
+    let mut deferred_text = contracts_text.clone();
+    deferred_text.insert_str(
+        requires,
+        "    requires resource_review_pending(\"under review\");\n",
+    );
+    let contracts = load(&deferred_text);
+
+    // Put `bad_release` under review? No: `bad_release` is declared and its
+    // body contradicts its mode ONLY when `k_input_new` is lifted (in pass 1,
+    // `bad_release` calls held `k_input_new`, so W4 derives no summary for
+    // `bad_release` and ModeGate cannot contradict it yet; in pass 2,
+    // `k_input_new` is lifted, `bad_release`'s body validates as borrowing `h`,
+    // contradicting `resource_released(h)`, so ModeGate withdraws `bad_release`!).
+    let source = format!(
+        "{PRELUDE}\
+         void bad_release(void *h) {{ void *i; i = k_input_new((struct k_config *)0, (const char *)0, h, 1); }}\n\
+         void unrelated_safe(void) {{ void *h; h = k_open(); if (!h) {{ return; }} k_close(h, 0); }}\n\
+         int w(struct k_config *config, const char *input, void *data) {{\n\
+             void *h; void *i;\n\
+             h = k_open();\n\
+             if (!h) {{ return -1; }}\n\
+             i = k_input_new(config, input, data, 1);\n\
+             bad_release(h);\n\
+             return 0;\n\
+         }}\n"
+    );
+    let (summary, obs) = observe_second_pass_scope(|| {
+        analyze_legacy_c_translation_unit(&source, "w", &contracts)
+            .expect("the mode-withdrawal unit analyses")
+    });
+    // `w` was Pending in pass 1 (only `k_input_new` held; `bad_release` was
+    // trusted because its body had a held call so W4 could not contradict it).
+    // In pass 2, `bad_release` MUST be in `derivation_scope`, ModeGate MUST
+    // withdraw `bad_release`, and `w` MUST settle to `Unknown` (never stay
+    // `Pending`!).
+    assert!(
+        obs.derivation_scope.contains("bad_release"),
+        "declared callee in Pending cone must be derived for ModeGate: {:?}",
+        obs.derivation_scope
+    );
+    assert!(
+        !obs.derivation_scope.contains("unrelated_safe"),
+        "unrelated function must not be derived in pass 2: {:?}",
+        obs.derivation_scope
+    );
+    let row = &summary.functions["w"];
+    assert_eq!(row.status, AnalysisStatus::Unknown, "{:?}", row.diagnostics);
+    assert!(
+        !standing(row).is_empty(),
+        "mode withdrawal in pass 2 must produce a standing reason: {:?}",
+        row.diagnostics
+    );
+}
+
+/// (3b) Checked-specification withdrawal (`checked_spec`) is preserved
+/// fail-closed in the scoped second pass.
+#[test]
+fn second_pass_preserves_checked_spec_withdrawal_fail_closed() {
+    let mut contracts_text = format!(
+        "{BARE}\n\
+         extern fn spec_helper(h: ptr<mut, u8>) -> unit\n\
+         contract {{\n\
+             requires resource_contract_v1;\n\
+             requires resource_body_checked;\n\
+             ensures normal resource_released(h, nonnull);\n\
+             ensures normal resource_return_none();\n\
+         }};\n"
+    );
+    let marker = "extern fn k_input_new(";
+    let start = contracts_text.find(marker).unwrap();
+    let requires = contracts_text[start..]
+        .find("    requires resource_contract_v1;\n")
+        .map(|offset| start + offset + "    requires resource_contract_v1;\n".len())
+        .unwrap();
+    contracts_text.insert_str(
+        requires,
+        "    requires resource_review_pending(\"under review\");\n",
+    );
+    let contracts = load(&contracts_text);
+
+    // `spec_helper` claims `resource_body_checked` + `resource_released(h)`,
+    // but its body does not release `h`, so `checked_spec` withdraws it.
+    let source = format!(
+        "{PRELUDE}\
+         void spec_helper(void *h) {{ }}\n\
+         void unrelated_safe(void) {{ void *h; h = k_open(); if (!h) {{ return; }} k_close(h, 0); }}\n\
+         int w(struct k_config *config, const char *input, void *data) {{\n\
+             void *h; void *i;\n\
+             h = k_open();\n\
+             if (!h) {{ return -1; }}\n\
+             i = k_input_new(config, input, data, 1);\n\
+             spec_helper(h);\n\
+             return 0;\n\
+         }}\n"
+    );
+    let (summary, obs) = observe_second_pass_scope(|| {
+        analyze_legacy_c_translation_unit(&source, "w", &contracts)
+            .expect("the checked-spec unit analyses")
+    });
+    assert_eq!(
+        summary.functions["unrelated_safe"].status,
+        AnalysisStatus::Safe
+    );
+    assert_ne!(summary.functions["w"].status, AnalysisStatus::Safe);
+    assert_ne!(summary.functions["w"].status, AnalysisStatus::Pending);
+    assert!(
+        !obs.derivation_scope.contains("unrelated_safe"),
+        "unrelated function must not be derived in pass 2: {:?}",
+        obs.derivation_scope
+    );
 }
