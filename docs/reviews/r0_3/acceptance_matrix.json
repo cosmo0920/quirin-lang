@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1173
+  "named_followups": 1163
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15815,13 +15815,6 @@
    "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
   },
   {
-   "id": "POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY",
-   "title": "Twelve functions Linux also has are declared for Windows only",
-   "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a). quirin-provider-libc declares ntohs, inet_ntop, wcslen, wcscmp, wcsncmp, wcschr, wcsrchr, wcscspn and wcspbrk only under [[quant #platform Windows]], although POSIX or ISO C define them; qcore-provider-libevent does the same for evutil_closesocket, evutil_make_socket_nonblocking and evutil_socket_geterror. Linux callers were read by the Windows text until this card and now have no contract. One audited row lost Safe for it: get_server_port, plugins/in_event_test/event_test.c:246, by ntohs. DISCHARGE: audited default (or Linux) declarations for these names with their own pins, beside the Windows ones, and the Linux rows that move listed.",
-   "source": "docs/reports/platform-only-declaration-scope/README.md",
-   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
-  },
-  {
    "id": "ADDRINFO-STALE-MODULE-COMMENTS",
    "title": "libc module comments still say getaddrinfo and freeaddrinfo are undeclared",
    "why": "Two passages of libc/socket.qv before its address lookup section, and the omission list of libc/stream_path_helpers.qv, say getaddrinfo/freeaddrinfo are not declared and that the closed kind set has no addrinfo kind. Both are false since d4dfa8f5e. No verdict depends on them. DISCHARGE: correct the comments, run providers/contracts.py sync and resync the verdict locks whose contracts_sha256 covers the two modules, in one commit.",
@@ -15832,12 +15825,6 @@
    "id": "CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE",
    "title": "An uninitialised object that unread code stores where a read pointer finds it is not seen",
    "why": "Soundness, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by it. What a call that is not read returns, or leaves in a pointer it is given the address of, is refused until an init; what it stores in a field or a void pointer is not. Measured on a fixture: `start_something(&e); p = e.data;`, where start_something is not read, keeps a use of p's condvar admitted where the program initialises the field somewhere. DISCHARGE: derive which unread calls can store an object with this condvar field (a declared effect, or the type's visibility), refuse a use through a pointer loaded after one, with controls and the moved rows listed. The control `an_object_unread_code_stores_is_not_seen_yet` pins today's answer.",
-   "source": "docs/reports/condvar-never-initialised/README.md"
-  },
-  {
-   "id": "CONDVAR-INIT-LOST-PRECISION",
-   "title": "Six Fluent Bit condvar uses are refused because their init is not derived",
-   "why": "Precision, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a). On Fluent Bit 1a9b0d532 and 046accf6 (line in the second after a slash) six uses move from Discharged to Unresolved, and by reading each condvar is initialised: lib/monkey/mk_server/mk_scheduler.c:456 (another mk_server comes from mk_mem_alloc, which is not read); plugins/filter_kubernetes/kubernetes.c:917/913 (init and signal are under two flags that agree); src/flb_input_thread.c:717/693 and :734/710 (a test in another program declares an instance it never initialises); tests/internal/thread_storage.c:40/39 (a pointer to a local condvar, thread->cond); tests/internal/downstream_worker.c:160 (the declaring function has a goto, so its body is not read). DISCHARGE: recover them one cause at a time (raw objects separated by linked program, a read allocator wrapper, a pointer to a condvar followed, bodies with a forward goto read, correlated flags), each with a control where the object really is uninitialised.",
    "source": "docs/reports/condvar-never-initialised/README.md"
   },
   {
@@ -15867,12 +15854,6 @@
    "why": "Queued after CROSS-MODULE-POINTER-USE-SUMMARY and FRAGMENT-PARTIAL-LINK. DISCHARGE: an opt-in join over the closed set of linked units that decides a place only when every unit able to name it has a complete summary; an open or missing unit, or a run-time loaded plugin able to name it, keeps Unknown. First slice: a field with one storing owner and one releasing unit. Cross-unit accusations stay Unknown until one path and one object are shown. Lean: adding a unit never turns Unknown into Safe. All routes byte-identical when off. CROSS-MODULE-POINTER-CENSUS ranks the record field first: 2,360 crossing places, sole blocker of 10 confirmed rows. For the first slice it recommends a field one unit both stores and releases and others only read (674 places, 3 of the 10 rows). One storing and one different releasing unit has 168 places and none of the rows. Refuse general-purpose records (mk_ptr_t.data, rd_chariov_s.ptr, mk_list.next), whose field names many unrelated objects.",
    "source": "docs/plans/fragment-linking/README.md, docs/reports/cross-module-pointer-census-linked/README.md",
    "recorded_by": "CROSS-MODULE-POINTER-LINKS"
-  },
-  {
-   "id": "CG10-UNTRACKED-ALIAS-RETURN",
-   "title": "A return of a null-tested untracked alias stays refused unless rule 77 admits the local",
-   "why": "Measured by CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (base 68ec4a45e, rule 77a). Rule 77a decides the null test of an alias read from an untracked object that is no rule-5b formal, but not its return. context_get_head (lib/monkey/tls/tls_openssl.c:488, return cur) keeps that one leaf and no other; the control return-of-the-alias pins today's refusal. DISCHARGE: decide whether a returned alias with no target escapes nothing under rule 77a's conditions (nothing tracked, nothing refused on a reaching path), with controls for a value read out of a tracked owner and for a caller that takes the result as owned, Lean parity and every moved row listed.",
-   "source": "docs/reports/cg10-bound-root-nullable/README.md"
   },
   {
    "id": "CG10-R5-OPT-IN-PROVIDER-SELECTION",
@@ -15910,20 +15891,6 @@
    "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
   },
   {
-   "id": "FORMAL-MUTATION-POINTER-TO-POINTER-STEP",
-   "title": "A step of a cursor behind a protected pointer-to-pointer formal keeps the formal-mutation refusal",
-   "why": "`(*pp)++` and `++(*input)` over T ** step a pointer the caller owns. They change an identity, not a scalar, so rule 41 refuses them by type and the gate's refusal stands. In the last opt-in audit (1a9b0d532): lz4.c:1785 and :1921, cJSON.c:2864, :2877 and :2893, rdkafka_sasl_oauthbearer.c:526 and :531. DISCHARGE: a derived-pointer transfer for the slot *pp (the caller's slot stays an interior pointer of the same object), or a measured statement that the summary cannot carry it.",
-   "source": "docs/reports/w43-indirect-protected-formal-increment/README.md",
-   "recorded_by": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT"
-  },
-  {
-   "id": "W44-CALL-RESULT-ONE-ARM-LINK",
-   "title": "An owned call result linked into a returned record on one arm only stays refused at the escape",
-   "why": "`rd_kafka_ElectLeaders_new` (rdkafka_admin.c:9586, Fluent Bit 1a9b0d532): `if (partitions) r->partitions = copy(partitions); return r;`. Rule 68b links the store at 9593, and rule 11c then refuses the return, because the child may be live on a path the escape does not carry. The record is zero-allocated and the arm's condition is stable, so the member is null exactly where no child exists. DISCHARGE: a join that keeps a link conditional on its arm (or a null member proved on the other arm) so that the escape carries the child on each path, with Lean parity, the reversed and re-assigned conditions as controls, and a measurement; or a recorded decision that partial links stay refused.",
-   "source": "docs/reports/w44-call-result-indirect-destination/README.md",
-   "recorded_by": "W44-CALL-RESULT-INDIRECT-DESTINATION"
-  },
-  {
    "id": "W44-CALL-RESULT-UNION-PATH",
    "title": "An owned call result stored through a union member, or into a record holding an inline union, stays refused",
    "why": "`rko->rko_u.err.errstr = rd_strdup(buf)` (`rd_kafka_q_op_err`, rdkafka_op.c:641; also rdkafka_op.c:686 and 748, rdunittest_fetcher.c:120) and `alteration->user = rd_strdup(username)` in a record that holds an inline union (`rd_kafka_UserScramCredentialDeletion_new`, rdkafka_admin.c:6063), Fluent Bit 1a9b0d532. The record reader refuses a body with an inline aggregate, and a link through a union member could be overwritten through another member. DISCHARGE: a reading that keeps the plain members of such a record, and separately a link for a union member with the premise that no other member of the union is written while the link is held, with Lean parity and a measurement; or a recorded decision.",
@@ -15938,25 +15905,11 @@
    "recorded_by": "CROSS-MODULE-POINTER-CENSUS"
   },
   {
-   "id": "FRAGMENT-SITE-OBLIGATION-ATTRIBUTION",
-   "title": "Most use sites of a fragment name no waiting obligation",
-   "why": "Reported by FRAGMENT-SYMBOL-TABLE (base 6812d2c8d). A use site names its obligation only when a diagnostic of the typed audit quotes the symbol and one site can be meant. On eight Fluent Bit units 144 of 4,843 sites do, 298 wait for nothing, and 4,401 are unattributed. FRAGMENT-PARTIAL-LINK can decide again only a named obligation. DISCHARGE: the typed audit records with each refusal the symbol and source position it waits for, the table reads that record instead of diagnostic text, and a control per refusal family shows it; a refusal without a symbol stays unattributed.",
-   "source": "docs/reports/fragment-symbol-table/README.md",
-   "recorded_by": "FRAGMENT-SYMBOL-TABLE"
-  },
-  {
    "id": "ASAN-TASK-WORKERS-UNREGISTERED",
    "title": "AddressSanitizer does not register the task route's worker threads",
    "why": "Measured on Linux with Clang 21: AddressSanitizer intercepts pthread_create and not thrd_create, so a worker created by the emitted runtime has no fake stack and a stack-use-after-return in it is silent (a program that reads a dead frame exits 0 under thrd_create and is reported under pthread_create). Every ASan row that runs the emitted C with its own thrd_create (CONF-02's runners, compiler/tests/nested_task_workers.rs BUILDS) therefore says nothing about use after return in a worker; what else those rows miss in a worker (stack-buffer bounds, leak roots) has not been measured. DISCHARGE: measure which AddressSanitizer checks an unregistered worker loses, then run the task route's ASan rows through thread_sanitizer::PTHREAD_BINDING where a lost check matters, each with a planted defect the row reports.",
    "source": "docs/reports/conf-nested-workers-stack-cells/README.md",
    "recorded_by": "CONF-NESTED-WORKERS-STACK-CELLS"
-  },
-  {
-   "id": "TASK-TRACE-ABORTED-JOIN",
-   "title": "The source-to-trace scripts have no backend join failure",
-   "why": "Row R02, task route. QCore.SourceTaskFailures.Script has allocation and creation decisions; TaskExecutionScript.join_outcomes (CTP-7) also lets a backend join fail, which aborts the run with no root result and leaves Buffers and children unsettled. DISCHARGE: the script gains join decisions, a monitor over QCore.TaskTraceJoinFailure's alphabet admits the terminal joinFailed event, its order check is proved 0 for every accepted program and script, and vectors compare the aborted reference run, with a mutation caught.",
-   "source": "docs/reports/task-trace-failure-scripts/README.md",
-   "recorded_by": "TASK-TRACE-FAILURE-SCRIPTS"
   },
   {
    "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
@@ -15978,13 +15931,6 @@
    "why": "PRECISION. On Fluent Bit 1a9b0d532 the compile-database route goes from 5 to 104 diagnostics: 99 functions gain one Unknown for `p->a->f`, `p->a[i].f` or a cast base. Both reports were already provisional Unsafe, so no report verdict moves. DISCHARGE: the extractor resolves a chain to an object path and compares held locks on it.",
    "source": "docs/reports/unread-member-spellings/README.md",
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
-  },
-  {
-   "id": "DECLARED-MEMBER-READING-VIEW",
-   "title": "A kept conversion that is only read is refused",
-   "why": "PRECISION. `const void *u = t;`, `queue->opaque = t;` and a comparator taking `const void *` with its body in the unit undecide the counts although nothing is written. No verdict of Fluent Bit 1a9b0d532 moves. DISCHARGE: a converted pointer handed to a body in the unit is followed into it, and one of a const type counts as a view only where the const is cast away.",
-   "source": "docs/reports/declared-member-indirect-writes/README.md",
-   "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
   },
   {
    "id": "DECLARED-MEMBER-UNREAD-POINTEE",
@@ -16010,19 +15956,6 @@
    "title": "In-bounds accesses the bounds readers do not prove after rule 11rd",
    "why": "Precision. Named by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287). The source review: a separate counter, a count-down loop, an unsigned `for`, a `while` with a step, a loop left by break or goto (six ok_* cases in tests/array_index_invalidation.rs). The token auditor: `8 + i` (ok_for_sum); an array or index whose address is given out anywhere in the function is treated as given out from the start (flb_opentelemetry_logs.c:105,301,401); a label with any jump behind it drops every fact. DISCHARGE: add the readings that are sound, with controls, and record the rest as boundaries. NOTE by the second step of ARRAY-BOUNDS-INDEX-INVALIDATION (main e1f022803): the source review now proves ok_loop_break, by the bound after a for; ok_counter, ok_goto_cleanup, ok_loop_down, ok_unsigned_for and ok_while_step stay unproved.",
    "source": "docs/reports/array-bounds-index-invalidation/README.md"
-  },
-  {
-   "id": "DEPENDS-ON-UNFOUNDED-CLEARANCES",
-   "title": "Three clearances from quant #depends_on facts have no foundation, two pinned by a unit test",
-   "why": "Soundness, rule 11rd. Found by ARRAY-BOUNDS-INDEX-INVALIDATION when merged with main e1f022803; kept until decided. (1) quant_depends_on_discharges_verified_static_callers_and_refuses_violations expects copy_prefix_in_bounds clear: `int len = (int)(zone - base); if (len < 46) addr_buf[len] = 0;`. A difference above INT_MAX is negative as an int (Lean nonneg_difference_narrows_to_negative). Only a known difference converted directly to int is kept. (2) The same test expects parse_subseconds_ok clear: its clause gives nonneg(#len) when flb_strptime returned non-null, but caller_ok passes its own unchecked s_len, and -100 writes buf[-98]; the clause relates nothing to len. The shipped contract of parse_subseconds has the same form. (3) An initialized(#out) clause of a function whose body is in the unit is not checked against that body (control open_redefined_initialized). DISCHARGE: decide the two expectations, for instance a ptrdiff_t length and a clause that names the checked value; check a clause against a body in the unit; turn the open_ controls of array_index_facts into bad_ ones.",
-   "source": "docs/reports/array-bounds-index-invalidation/README.md"
-  },
-  {
-   "id": "MAY-ALIAS-RELEASED-IN-CALLEE",
-   "title": "A read after a call that releases a member of its formal is Safe",
-   "why": "SOUNDNESS, measured, pre-existing. With `static void d(struct h *p) { k_free(p->m); }` in the unit, `int w(struct h *h, struct s *q) { d(h); return q->n; }` is Safe: the summary of `d` states nothing of the member it releases, so the caller relates that release to no read. DISCHARGE: a summary carries the records its body releases through its formals, and a call of it is a release of a place of each; measured on Fluent Bit first.",
-   "source": "docs/reports/may-alias-pointer-member-and-released-place/README.md",
-   "recorded_by": "MAY-ALIAS-RELEASED-PLACE"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
