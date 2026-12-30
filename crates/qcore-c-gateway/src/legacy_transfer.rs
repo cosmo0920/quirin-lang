@@ -9102,6 +9102,10 @@ pub(super) fn published_derived_exit(pointer: &AbstractPointer) -> Option<Return
 /// object (C11 7.22.3.3p2 requires the value an allocator returned). An exact
 /// alias is the base's own value, so releasing it is a release of the base
 /// that this projection declines to credit, and is refused instead.
+///
+/// Card **TRAVERSAL-ACCUSABLE-GUARD-VECTOR-BINDING**: the `accusable` table in
+/// `tests/vectors/traversal_exit_publication.vectors.json` binds this guard
+/// exhaustively to `QCore.IndexTraversal.exitAccusable`.
 pub(super) fn derived_release_is_accusable(
     mode: ResourceParameterMode,
     pointer: &AbstractPointer,

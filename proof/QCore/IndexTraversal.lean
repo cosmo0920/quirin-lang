@@ -805,4 +805,68 @@ theorem exit_join_agrees_with_the_lattice :
       (exitJoin a b).toLattice = a.toLattice.bind fun la => b.toLattice.map (join la) := by
   decide
 
+/-! ## Release accusation on `ExitDerivation` (card TRAVERSAL-ACCUSABLE-GUARD-VECTOR-BINDING)
+
+Models `derived_release_is_accusable` in
+`crates/qcore-c-gateway/src/legacy_transfer.rs` over `ExitDerivation` (all
+three extents, including rule 12y's borrowed extent), release mode,
+knownness, and single-target resolution, and binds it to the Rust guard via
+the `accusable` table in
+`crates/qcore-c-gateway/tests/vectors/traversal_exit_publication.vectors.json`. -/
+
+/-- `derived_release_is_accusable`: release mode, known, one target, interior
+derived, and not `Any`. -/
+def exitAccusable (released unknown oneTarget : Bool) : ExitDerivation → Bool
+  | .derived .interior .no => released && !unknown && oneTarget
+  | .derived .interior .forward => released && !unknown && oneTarget
+  | _ => false
+
+/-- An `Any`-stepped pointer is never accusable at a release, regardless of
+mode, knownness, target count or extent. -/
+theorem an_any_stepped_release_is_never_accusable (released unknown oneTarget : Bool)
+    (e : ExitExtent) :
+    exitAccusable released unknown oneTarget (.derived e .any) = false := by
+  cases e <;> rfl
+
+/-- A non-release parameter mode is never accusable. -/
+theorem a_non_release_is_never_accusable (unknown oneTarget : Bool) (d : ExitDerivation) :
+    exitAccusable false unknown oneTarget d = false := by
+  cases d with
+  | identity => rfl
+  | mixed => rfl
+  | derived e s => cases e <;> cases s <;> rfl
+
+/-- An unknown binding, or one over several (or zero) targets, is never accusable. -/
+theorem an_unresolved_release_is_never_accusable (released oneTarget : Bool)
+    (d : ExitDerivation) :
+    exitAccusable released true oneTarget d = false ∧
+      exitAccusable released false false d = false := by
+  cases d with
+  | identity => exact ⟨rfl, rfl⟩
+  | mixed => exact ⟨rfl, rfl⟩
+  | derived e s => cases e <;> cases s <;> simp [exitAccusable]
+
+/-- Exact and borrowed derivations are never accusable at a release. -/
+theorem a_borrowed_or_exact_release_is_never_accusable (released unknown oneTarget : Bool)
+    (s : Stepped) :
+    exitAccusable released unknown oneTarget (.derived .exact s) = false ∧
+      exitAccusable released unknown oneTarget (.derived .borrowed s) = false :=
+  ⟨rfl, rfl⟩
+
+/-- On a known, single-site release, `exitAccusable` agrees with the lattice's
+`accusable` predicate (with borrowed derivations never accused). -/
+theorem exit_accusable_agrees_with_the_lattice :
+    ∀ d ∈ allExit,
+      exitAccusable true false true d = (d.toLattice.map accusable).getD false := by
+  decide
+
+/-- A known, single-site release of a `Forward`-stepped interior pointer is
+accusable and lies strictly after its base's start. -/
+theorem an_accusable_forward_release_lies_after_its_base :
+    exitAccusable true false true (.derived .interior .forward) = true ∧
+      ∀ (c : Bool) (o : Nat), admits (.derived .interior c .forward) o → 0 < o := by
+  refine ⟨rfl, ?_⟩
+  intro c o ho
+  simpa [admits, kind] using ho
+
 end QCore.IndexTraversal

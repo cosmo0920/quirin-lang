@@ -3390,6 +3390,1355 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 88,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "released"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unknown"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "one_target"
+        },
+        {
+          "ctor_arities": {
+            "derived": 2,
+            "identity": 0,
+            "mixed": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "ExitDerivation",
+          "name": "derivation"
+        }
+      ],
+      "lean_fn": "exitAccusable",
+      "lean_output_type": "Bool",
+      "name": "accusable",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "accusable_identity_non_release_known_several",
+          "input": {
+            "derivation": "identity",
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_non_release_known_one",
+          "input": {
+            "derivation": "identity",
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_non_release_unknown_several",
+          "input": {
+            "derivation": "identity",
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_non_release_unknown_one",
+          "input": {
+            "derivation": "identity",
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_released_known_several",
+          "input": {
+            "derivation": "identity",
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_released_known_one",
+          "input": {
+            "derivation": "identity",
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_released_unknown_several",
+          "input": {
+            "derivation": "identity",
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_identity_released_unknown_one",
+          "input": {
+            "derivation": "identity",
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_non_release_known_several",
+          "input": {
+            "derivation": "mixed",
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_non_release_known_one",
+          "input": {
+            "derivation": "mixed",
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_non_release_unknown_several",
+          "input": {
+            "derivation": "mixed",
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_non_release_unknown_one",
+          "input": {
+            "derivation": "mixed",
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_released_known_several",
+          "input": {
+            "derivation": "mixed",
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_released_known_one",
+          "input": {
+            "derivation": "mixed",
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_released_unknown_several",
+          "input": {
+            "derivation": "mixed",
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_mixed_released_unknown_one",
+          "input": {
+            "derivation": "mixed",
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_no_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_forward_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_exact_any_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "exact",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "accusable_interior_no_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_no_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "accusable_interior_forward_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_forward_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_interior_any_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "interior",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_no_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "no"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_forward_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "forward"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_non_release_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_non_release_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_non_release_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_non_release_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": false,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_released_known_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_released_known_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_released_unknown_several",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": false,
+            "released": true,
+            "unknown": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "accusable_borrowed_any_released_unknown_one",
+          "input": {
+            "derivation": {
+              "args": [
+                "borrowed",
+                "any"
+              ],
+              "ctor": "derived"
+            },
+            "one_target": true,
+            "released": true,
+            "unknown": true
+          }
+        }
+      ]
     }
   ]
 }

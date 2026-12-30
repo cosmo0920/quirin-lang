@@ -86,9 +86,17 @@ exit-publication section and its single-source decision vectors. -/
 #print axioms QCore.IndexTraversal.a_published_forward_interior_exit_lies_after_its_base
 #print axioms QCore.IndexTraversal.exit_step_agrees_with_the_lattice
 #print axioms QCore.IndexTraversal.exit_join_agrees_with_the_lattice
+#print axioms QCore.IndexTraversal.an_any_stepped_release_is_never_accusable
+#print axioms QCore.IndexTraversal.a_non_release_is_never_accusable
+#print axioms QCore.IndexTraversal.an_unresolved_release_is_never_accusable
+#print axioms QCore.IndexTraversal.a_borrowed_or_exact_release_is_never_accusable
+#print axioms QCore.IndexTraversal.exit_accusable_agrees_with_the_lattice
+#print axioms QCore.IndexTraversal.an_accusable_forward_release_lies_after_its_base
 #print axioms QCore.Vectors.IndexTraversalVectors.exit_publish_vectors_hold
 #print axioms QCore.Vectors.IndexTraversalVectors.exit_publish_vectors_count
 #print axioms QCore.Vectors.IndexTraversalVectors.exit_step_vectors_hold
 #print axioms QCore.Vectors.IndexTraversalVectors.exit_step_vectors_count
 #print axioms QCore.Vectors.IndexTraversalVectors.exit_join_vectors_hold
 #print axioms QCore.Vectors.IndexTraversalVectors.exit_join_vectors_count
+#print axioms QCore.Vectors.IndexTraversalVectors.accusable_vectors_hold
+#print axioms QCore.Vectors.IndexTraversalVectors.accusable_vectors_count

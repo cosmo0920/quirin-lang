@@ -3184,6 +3184,135 @@ mod traversal_exit_publication {
             expected_derivation,
         );
         assert_eq!(joins.len(), 121);
+        let release_modes = [
+            ResourceParameterMode::Released { nullable: false },
+            ResourceParameterMode::Released { nullable: true },
+            ResourceParameterMode::ReleasedIfHeap { nullable: false },
+            ResourceParameterMode::ReleasedIfHeap { nullable: true },
+        ];
+        let non_release_modes = [
+            ResourceParameterMode::Borrowed,
+            ResourceParameterMode::Owned { nullable: false },
+            ResourceParameterMode::Owned { nullable: true },
+            ResourceParameterMode::Consumed { nullable: false },
+            ResourceParameterMode::Consumed { nullable: true },
+            ResourceParameterMode::Out { nullable: false },
+            ResourceParameterMode::Out { nullable: true },
+            ResourceParameterMode::Stored {
+                owner_parameter: 0,
+                nullable: false,
+            },
+            ResourceParameterMode::Stored {
+                owner_parameter: 0,
+                nullable: true,
+            },
+            ResourceParameterMode::Removed {
+                owner_parameter: 0,
+                nullable: false,
+            },
+            ResourceParameterMode::Removed {
+                owner_parameter: 0,
+                nullable: true,
+            },
+        ];
+        let accusable = harness.assert_table(
+            "accusable",
+            |row| {
+                let modes: &[ResourceParameterMode] = if row.bool("released") {
+                    &release_modes
+                } else {
+                    &non_release_modes
+                };
+                let target_counts: &[usize] = if row.bool("one_target") {
+                    &[1]
+                } else {
+                    &[0, 2]
+                };
+                let base_derivation = derivation(row.ctor("derivation"), &row.id);
+                let mut first = None;
+                for &mode in modes {
+                    for &count in target_counts {
+                        let pointer = AbstractPointer {
+                            targets: (0..count).collect(),
+                            unknown: row.bool("unknown"),
+                            may_be_null: false,
+                            derivation: base_derivation,
+                        };
+                        let result = derived_release_is_accusable(mode, &pointer);
+                        if let Some(prev) = first {
+                            assert_eq!(
+                                result, prev,
+                                "vector `{}`: mode {mode:?} / target count {count} disagreed",
+                                row.id
+                            );
+                        } else {
+                            first = Some(result);
+                        }
+                    }
+                }
+                first.expect("non-empty mode and target combinations")
+            },
+            VectorRow::expected_bool,
+        );
+        assert_eq!(accusable.len(), 88);
         harness.finish();
+    }
+
+    /// Card TRAVERSAL-ACCUSABLE-GUARD-VECTOR-BINDING: confirms the `accusable`
+    /// table contains the `Stepped::Any` negative witness so widening
+    /// `derived_release_is_accusable` from `Stepped::No | Stepped::Forward` to
+    /// `stepped: _` fails the vector binding.
+    #[test]
+    fn accusable_table_rejects_widened_stepped_guard() {
+        let vf = VectorFile::from_json(include_str!(
+            "../vectors/traversal_exit_publication.vectors.json"
+        ));
+        let table = vf
+            .tables
+            .iter()
+            .find(|t| t.name == "accusable")
+            .expect("accusable table present");
+        let any_witness = table
+            .vectors
+            .iter()
+            .find(|row| row.id == "accusable_interior_any_released_known_one")
+            .expect("interior+any+released+known+one witness present");
+        assert!(
+            !any_witness.expected_bool(),
+            "Stepped::Any witness must expect false"
+        );
+
+        let widened_guard = |released: bool, unknown: bool, one_target: bool, d: Derivation| {
+            released
+                && !unknown
+                && one_target
+                && matches!(
+                    d,
+                    Derivation::Derived {
+                        extent: DerivedExtent::Interior,
+                        stepped: _,
+                        ..
+                    }
+                )
+        };
+        let mismatches: Vec<&str> = table
+            .vectors
+            .iter()
+            .filter(|row| {
+                let actual = widened_guard(
+                    row.bool("released"),
+                    row.bool("unknown"),
+                    row.bool("one_target"),
+                    derivation(row.ctor("derivation"), &row.id),
+                );
+                actual != row.expected_bool()
+            })
+            .map(|row| row.id.as_str())
+            .collect();
+        assert_eq!(
+            mismatches,
+            vec!["accusable_interior_any_released_known_one"],
+            "widening stepped to `_` must fail on the Stepped::Any witness"
+        );
     }
 }
