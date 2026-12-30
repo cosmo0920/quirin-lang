@@ -369,6 +369,7 @@ import QCore.JoinedProvenanceCallFrames
 import QCore.JoinedProvenanceCycles
 import QCore.JoinedProvenanceRoundBound
 import QCore.JumpedShadowFormalReadings
+import QCore.KeyedLookupComparatorEffects
 import QCore.KeyedRemovedSelection
 import QCore.KindedCustody
 import QCore.LaterDeclarator

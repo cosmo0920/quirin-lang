@@ -77,9 +77,10 @@ use std::collections::BTreeSet;
 use qcore_gateway_rule_api::traits::RulePackage;
 use qcore_gateway_rule_api::{BodyQuery, EntryRow, StatementExpansion};
 use rule_33_removed_selection::{
-    Disposition, ExitFacts, FRAME_SPAN, ITEM_PLACE, KeyedFrameFacts, MaterializeFacts, RESERVED,
-    RemovedSelection, Returned, Selected, SelectionKind, ValidationRun, accept_keyed_frame,
-    materialize as decide,
+    ComparatorBodyFacts, ComparatorDeclarationFacts, ComparatorEvidence, Disposition, ExitFacts,
+    FRAME_SPAN, ITEM_PLACE, KeyedFrameFacts, MaterializeFacts, RESERVED, RemovedSelection,
+    Returned, Selected, SelectionKind, ValidationRun, accept_both_comparators,
+    accept_comparator_declaration, accept_keyed_frame, materialize as decide,
 };
 
 use super::{
@@ -412,6 +413,350 @@ fn detach_frame(tokens: &[Token], function: &str, contracts: &ResourceContracts)
     })
 }
 
+/// Card **KEYED-LOOKUP-COMPARATOR-EFFECTS**: check whether `name` has an
+/// in-force pure declaration with `arity` borrowed arguments, a scalar
+/// (`None`) result, and no container, link, write, retaining, lifetime,
+/// guarded, or relational effect.
+fn comparator_declaration_facts(
+    contracts: &ResourceContracts,
+    name: &str,
+    arity: usize,
+) -> ComparatorDeclarationFacts {
+    let Some(contract) = contracts.contract(name) else {
+        return ComparatorDeclarationFacts {
+            in_force: false,
+            all_args_borrowed: false,
+            scalar_result: false,
+            no_container_or_global_effect: false,
+        };
+    };
+    let all_args_borrowed = contract.parameters.len() == arity
+        && contract
+            .parameters
+            .iter()
+            .all(|mode| *mode == ResourceParameterMode::Borrowed);
+    let scalar_result = contract.result == ResourceReturnMode::None;
+    let pure_shape = qcore_schemas::ResourceFunctionContract {
+        parameters: contract.parameters.clone(),
+        result: ResourceReturnMode::None,
+        ..Default::default()
+    };
+    let no_container_or_global_effect = *contract == pure_shape
+        && contracts.lifetime_contract(name).is_none()
+        && contracts.lifetime_summary(name).is_none()
+        && !contracts.retaining().contains_key(name)
+        && !contracts.has_guarded_interface(name)
+        && contracts.relational_contract(name).is_none();
+    ComparatorDeclarationFacts {
+        in_force: true,
+        all_args_borrowed,
+        scalar_result,
+        no_container_or_global_effect,
+    }
+}
+
+fn const_byte_pointer_parameter(group: &[&str], name: &str) -> bool {
+    matches!(
+        group,
+        ["const", "char", "*", n]
+            | ["const", "char", "*", "const", n]
+            | ["const", "unsigned", "char", "*", n]
+            | ["const", "unsigned", "char", "*", "const", n]
+            if *n == name
+    )
+}
+
+fn is_scalar_type_word(word: &str) -> bool {
+    matches!(
+        word,
+        "const" | "unsigned" | "signed" | "char" | "short" | "int" | "long" | "size_t"
+    )
+}
+
+fn is_comparator_keyword(word: &str) -> bool {
+    matches!(
+        word,
+        "if" | "else"
+            | "while"
+            | "for"
+            | "do"
+            | "return"
+            | "break"
+            | "continue"
+            | "void"
+            | "const"
+            | "unsigned"
+            | "signed"
+            | "char"
+            | "short"
+            | "int"
+            | "long"
+            | "size_t"
+            | "NULL"
+    )
+}
+
+fn matching_open_paren(body: &[Token], close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for idx in (0..=close).rev() {
+        match body[idx].text.as_str() {
+            ")" => depth += 1,
+            "(" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(idx);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn call_arity(body: &[Token], open: usize) -> Option<usize> {
+    let close = matching(body, open, "(", ")")?;
+    if close == open + 1 {
+        return Some(0);
+    }
+    let mut depth = 0usize;
+    let mut commas = 0usize;
+    for token in &body[open + 1..close] {
+        match token.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.checked_sub(1)?,
+            "," if depth == 0 => commas += 1,
+            _ => {}
+        }
+    }
+    (depth == 0).then_some(commas + 1)
+}
+
+/// Card **KEYED-LOOKUP-COMPARATOR-EFFECTS**: check whether `name` is a
+/// same-unit pure read-only byte comparator (such as cJSON's
+/// `case_insensitive_strcmp`) that cannot mutate the parent's `child`/`next`
+/// chain, any struct record, or any global state.
+fn comparator_body_facts(
+    tokens: &[Token],
+    contracts: &ResourceContracts,
+    name: &str,
+) -> ComparatorBodyFacts {
+    let refused = ComparatorBodyFacts {
+        runs_this_body: false,
+        const_char_ptr_params_and_int_return: false,
+        no_heap_or_global_write: false,
+        all_calls_pure_declared: false,
+    };
+    let Some((start, _)) = find_function_body(tokens, name) else {
+        return refused;
+    };
+    let Some(end) = matching(tokens, start, "{", "}") else {
+        return refused;
+    };
+    let runs_body = runs_this_body(tokens, name);
+    let Some(parameters) = function_parameters(tokens, name) else {
+        return ComparatorBodyFacts {
+            runs_this_body: runs_body,
+            ..refused
+        };
+    };
+    let [Some(p1), Some(p2)] = parameters.as_slice() else {
+        return ComparatorBodyFacts {
+            runs_this_body: runs_body,
+            ..refused
+        };
+    };
+    let Some((open, close)) = function_parameter_range(tokens, name, start) else {
+        return ComparatorBodyFacts {
+            runs_this_body: runs_body,
+            ..refused
+        };
+    };
+    let param_words = words(&tokens[open + 1..close]);
+    let groups = param_words.split(|w| *w == ",").collect::<Vec<_>>();
+    let signature_ok = p1 != p2
+        && matches!(
+            groups.as_slice(),
+            [first, second]
+                if const_byte_pointer_parameter(first, p1)
+                    && const_byte_pointer_parameter(second, p2)
+        )
+        && open >= 2
+        && tokens[open - 2].text == "int"
+        && (open == 2 || matches!(tokens[open - 3].text.as_str(), ";" | "}" | "static"));
+    if !signature_ok {
+        return ComparatorBodyFacts {
+            runs_this_body: runs_body,
+            const_char_ptr_params_and_int_return: false,
+            no_heap_or_global_write: false,
+            all_calls_pure_declared: false,
+        };
+    }
+
+    let body = &tokens[start + 1..end];
+    // Pass 1: collect local scalar variable declarations (`[const] <scalar-type> x [= ...];`).
+    let mut locals = BTreeSet::new();
+    let mut i = 0;
+    while i < body.len() {
+        let at_stmt_start = i == 0
+            || matches!(body[i - 1].text.as_str(), ";" | "{" | "}")
+            || (i >= 2 && body[i - 1].text == "(" && body[i - 2].text == "for");
+        if at_stmt_start && is_scalar_type_word(body[i].text.as_str()) {
+            let mut j = i;
+            while j < body.len() && is_scalar_type_word(body[j].text.as_str()) {
+                j += 1;
+            }
+            if let Some(local) = body.get(j).map(|t| t.text.as_str())
+                && identifier(local)
+                && !is_comparator_keyword(local)
+                && local != p1
+                && local != p2
+                && local != name
+                && matches!(body.get(j + 1).map(|t| t.text.as_str()), Some(";" | "="))
+            {
+                locals.insert(local);
+            }
+        }
+        i += 1;
+    }
+
+    // Pass 2: verify every token in the body is read-only and every call is pure-declared.
+    let mut no_heap_or_global_write = true;
+    let mut all_calls_pure_declared = true;
+    let is_local_or_param = |w: &str| w == p1 || w == p2 || locals.contains(w);
+
+    for idx in 0..body.len() {
+        let w = body[idx].text.as_str();
+        let prev = idx.checked_sub(1).map(|k| body[k].text.as_str());
+        let prev2 = idx.checked_sub(2).map(|k| body[k].text.as_str());
+        let next = body.get(idx + 1).map(|t| t.text.as_str());
+
+        if w == "." || (w == "-" && next == Some(">")) {
+            no_heap_or_global_write = false;
+            continue;
+        }
+        if w == "&" {
+            let is_logical_and = (prev == Some("&")) ^ (next == Some("&"));
+            if !is_logical_and {
+                no_heap_or_global_write = false;
+            }
+            continue;
+        }
+        if w == "(" {
+            if next == Some("{") {
+                no_heap_or_global_write = false;
+            }
+            if prev == Some(")") {
+                let is_scalar_cast = matching_open_paren(body, idx - 1).is_some_and(|open_cast| {
+                    open_cast + 1 < idx - 1
+                        && body[open_cast + 1..idx - 1]
+                            .iter()
+                            .all(|t| t.text == "void" || is_scalar_type_word(&t.text))
+                });
+                if !is_scalar_cast {
+                    all_calls_pure_declared = false;
+                }
+            }
+            continue;
+        }
+        if w == "=" {
+            let is_eq_cmp = prev == Some("=") || next == Some("=");
+            let is_ne_cmp = prev == Some("!");
+            let is_ord_cmp = matches!(prev, Some("<" | ">")) && prev2 != prev;
+            if !(is_eq_cmp || is_ne_cmp || is_ord_cmp) {
+                let lhs_idx = if matches!(prev, Some("<" | ">")) && prev2 == prev {
+                    idx.checked_sub(3)
+                } else if matches!(prev, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^")) {
+                    idx.checked_sub(2)
+                } else {
+                    idx.checked_sub(1)
+                };
+                let valid_lhs = lhs_idx.is_some_and(|lhs| {
+                    is_local_or_param(body[lhs].text.as_str())
+                        && match lhs.checked_sub(1) {
+                            None => true,
+                            Some(before) => {
+                                let bw = body[before].text.as_str();
+                                if matches!(bw, ";" | "{" | "}" | ",") || is_scalar_type_word(bw) {
+                                    true
+                                } else if bw == ")" {
+                                    matching_open_paren(body, before).is_some_and(|open_ctrl| {
+                                        open_ctrl.checked_sub(1).is_some_and(|kw| {
+                                            matches!(body[kw].text.as_str(), "if" | "while" | "for")
+                                        })
+                                    })
+                                } else {
+                                    false
+                                }
+                            }
+                        }
+                });
+                if !valid_lhs {
+                    no_heap_or_global_write = false;
+                }
+            }
+            continue;
+        }
+        if matches!(w, "+" | "-") && next == Some(w) && !body[idx + 1].separated_sign {
+            let postfix_ok = idx >= 1
+                && is_local_or_param(body[idx - 1].text.as_str())
+                && match idx.checked_sub(2) {
+                    None => true,
+                    Some(before) => {
+                        let bw = body[before].text.as_str();
+                        matches!(bw, ";" | "{" | "}" | "," | "(")
+                            || (bw == ")"
+                                && before >= 2
+                                && body[before - 2].text == "("
+                                && body[before - 1].text == "void")
+                    }
+                };
+            let prefix_ok = body
+                .get(idx + 2)
+                .is_some_and(|t| is_local_or_param(t.text.as_str()))
+                && (idx == 0 || matches!(prev, Some(";" | "{" | "}" | "," | "(")))
+                && !matches!(
+                    body.get(idx + 3).map(|t| t.text.as_str()),
+                    Some("[" | "." | "-")
+                );
+            if !postfix_ok && !prefix_ok {
+                no_heap_or_global_write = false;
+            }
+            continue;
+        }
+        if identifier(w) {
+            if w == "__qcore_literal__" || is_comparator_keyword(w) {
+                continue;
+            }
+            if is_local_or_param(w) {
+                if next == Some("(") {
+                    all_calls_pure_declared = false;
+                }
+                continue;
+            }
+            if next == Some("(") {
+                let pure_call = w != name
+                    && call_arity(body, idx + 1).is_some_and(|arity| {
+                        accept_comparator_declaration(comparator_declaration_facts(
+                            contracts, w, arity,
+                        ))
+                    });
+                if !pure_call {
+                    all_calls_pure_declared = false;
+                }
+            } else {
+                no_heap_or_global_write = false;
+            }
+        }
+    }
+
+    ComparatorBodyFacts {
+        runs_this_body: runs_body,
+        const_char_ptr_params_and_int_return: true,
+        no_heap_or_global_write,
+        all_calls_pure_declared,
+    }
+}
+
 fn keyed_detach_frame(
     tokens: &[Token],
     function: &str,
@@ -426,6 +771,18 @@ fn keyed_detach_frame(
     // Lean-bound `accept_keyed_frame`.
     let wrapper = super::lookup_route::read_keyed_wrapper(tokens, &lookup);
     let read = wrapper.is_some();
+    let comparators_readonly = wrapper.as_ref().is_some_and(|wrapper| {
+        let [cmp_s, cmp_i] = &wrapper.comparators;
+        let ev_s = ComparatorEvidence {
+            decl: comparator_declaration_facts(contracts, cmp_s, 2),
+            body: comparator_body_facts(tokens, contracts, cmp_s),
+        };
+        let ev_i = ComparatorEvidence {
+            decl: comparator_declaration_facts(contracts, cmp_i, 2),
+            body: comparator_body_facts(tokens, contracts, cmp_i),
+        };
+        accept_both_comparators(ev_s, ev_i)
+    });
     let facts = KeyedFrameFacts {
         complete_record: wrapper
             .as_ref()
@@ -433,6 +790,7 @@ fn keyed_detach_frame(
         child_next_fields: read,
         string_field: read,
         readonly_lookup_body: read,
+        comparators_readonly,
         borrowed_lookup_contracts: borrowed_lookup(contracts, &lookup)
             && wrapper
                 .as_ref()

@@ -203,6 +203,8 @@ pub(super) struct KeyedFrame {
     pub key: String,
     pub case_sensitive: String,
     pub cursor: String,
+    /// The two loop-condition comparator identifiers (`[case_sensitive, case_insensitive]`).
+    pub comparators: [String; 2],
 }
 
 /// Exact two-parameter wrapper over a checked [`KeyedFrame`]
@@ -212,6 +214,8 @@ pub(super) struct KeyedWrapper {
     pub record: String,
     pub callee: String,
     pub case_sensitive: bool,
+    /// The two loop-condition comparator identifiers of `callee`.
+    pub comparators: [String; 2],
 }
 
 const KEYED_BODY: &str = "{ TYPE * C = 0; \
@@ -418,6 +422,7 @@ pub(super) fn read_keyed(tokens: &[Token], function: &str) -> Option<KeyedFrame>
         key: key.clone(),
         case_sensitive: case_sensitive.clone(),
         cursor: cursor.to_owned(),
+        comparators: [cmp_s, cmp_i],
     })
 }
 
@@ -489,6 +494,7 @@ pub(super) fn read_keyed_wrapper(tokens: &[Token], function: &str) -> Option<Key
         record: inner.record,
         callee: (*callee).to_owned(),
         case_sensitive,
+        comparators: inner.comparators,
     })
 }
 

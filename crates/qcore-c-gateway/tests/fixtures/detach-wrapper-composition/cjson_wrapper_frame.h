@@ -38,7 +38,29 @@ typedef struct cJSON
     char *string;
 } cJSON;
 extern int strcmp(const char *__s1, const char *__s2);
-static int case_insensitive_strcmp(const unsigned char *string1, const unsigned char *string2);
+extern int tolower(int __c);
+static int case_insensitive_strcmp(const unsigned char *string1, const unsigned char *string2)
+{
+    if ((string1 == ((void*)0)) || (string2 == ((void*)0)))
+    {
+        return 1;
+    }
+
+    if (string1 == string2)
+    {
+        return 0;
+    }
+
+    for(; tolower(*string1) == tolower(*string2); (void)string1++, string2++)
+    {
+        if (*string1 == '\0')
+        {
+            return 0;
+        }
+    }
+
+    return tolower(*string1) - tolower(*string2);
+}
 void cJSON_Delete(cJSON *item);
 static cJSON* get_array_item(const cJSON *array, size_t index)
 {

@@ -46,6 +46,14 @@ extern fn dt_store(parent: ptr<mut, u8>, item: ptr<mut, u8>) -> unit contract {
 extern fn dt_touch(parent: ptr<mut, u8>) -> unit contract {
  requires resource_contract_v1; ensures normal resource_borrowed(parent); ensures normal resource_return_none();
 };
+extern fn strcmp(s1: ptr<const, u8>, s2: ptr<const, u8>) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(s1);
+ ensures normal resource_borrowed(s2); ensures normal resource_return_none();
+};
+extern fn tolower(c: i32) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(c);
+ ensures normal resource_return_none();
+};
 "#;
 const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void free(void*); void dt_store(struct cJSON*,struct cJSON*); void dt_touch(struct cJSON*);";
 const REPRESENTATION: &str = "#parent in #live && (quant all #c in #owned(#parent): #c in #children(#parent)) && (quant all #c in #children(#parent): #c in #owned(#parent) && #c in #live) && (quant all #c in #child(#parent): #c in #first(#parent)) && (quant all #c in #first(#parent): #c in #child(#parent)) && (quant all #b in #children(#parent): quant all #a in #pred(#parent, #b): #b in #next(#a)) && (quant all #c in #children(#parent): #c in #next_reach(#c) -> #false) && ((quant all #c in #child(#parent): #false) -> quant all #c in #children(#parent): #false) && ((quant all #c in #children(#parent): #false) -> quant all #c in #child(#parent): #false) && (quant all #b in #children(#parent): quant all #a in #pred(#parent, #b): #a in #prev(#b)) && (quant all #f in #first(#parent): quant all #l in #last(#parent): #l in #prev(#f)) && #nodup(#parent) && (quant all #c in #children(#parent): quant all #y in #next(#c) | #prev(#c): #y in #children(#parent) && #y in #live) && (quant all #l in #last(#parent): quant all #y in #next(#l): #false) && (#parent in #children(#parent) -> #false) && #concurrent |-> #keeps_links(#parent)";
@@ -486,5 +494,221 @@ fn keyed_object_wrappers_mutations_and_callers_stay_fail_closed() {
             AnalysisStatus::Unknown,
             "keyed caller must stay Unknown (no string-key membership): {body}"
         );
+    }
+}
+
+/// Card KEYED-LOOKUP-COMPARATOR-EFFECTS: each comparator in `get_object_item`
+/// must be verified chain-preserving (either an in-force pure borrowed-args
+/// scalar-result declaration or a checked read-only same-unit body). Any
+/// uncontracted external comparator, or any comparator that mutates, releases,
+/// or retains, is refused fail-closed.
+#[test]
+fn keyed_lookup_comparator_effects_positive_and_negative_controls() {
+    let base = frame();
+
+    // Positive 1: production libc `string.qv` (`strcmp`) + `stdlib.qv` (`tolower`)
+    // + retained same-unit `case_insensitive_strcmp` -> all 4 keyed object wrappers Safe.
+    let prod_libc_env = qcore_contract::contract_loader::load_resource_contract_sources(
+        &std::collections::BTreeMap::from([
+            ("cjson.qv".to_owned(), PRODUCTION_MODULE.to_owned()),
+            (
+                "libc_string.qv".to_owned(),
+                include_str!("../../../providers/quirin-provider-libc/contracts/libc/string.qv")
+                    .to_owned(),
+            ),
+            (
+                "libc_stdlib.qv".to_owned(),
+                include_str!("../../../providers/quirin-provider-libc/contracts/libc/stdlib.qv")
+                    .to_owned(),
+            ),
+        ]),
+    )
+    .expect("production cjson + libc modules load");
+    let program = unit(&base, "cJSON_DetachItemFromObject", &prod_libc_env);
+    for wrapper in OBJECT_WRAPPERS {
+        assert_eq!(
+            status(&program, wrapper),
+            AnalysisStatus::Safe,
+            "production libc + pure same-unit comparator must admit {wrapper}"
+        );
+    }
+
+    // Positive 2: pure same-unit `case_insensitive_strcmp` with inline ASCII folding
+    // (no external helper calls) + declared `strcmp` -> all 4 keyed object wrappers Safe.
+    let original_ci_body = "    for(; tolower(*string1) == tolower(*string2); (void)string1++, string2++)\n    {\n        if (*string1 == '\\0')\n        {\n            return 0;\n        }\n    }\n\n    return tolower(*string1) - tolower(*string2);";
+    let inline_fold_ci_body = "    while (*string1 != 0 && *string2 != 0) {\n        unsigned char c1 = *string1;\n        unsigned char c2 = *string2;\n        if (c1 >= 'A' && c1 <= 'Z') { c1 = (unsigned char)(c1 + 32); }\n        if (c2 >= 'A' && c2 <= 'Z') { c2 = (unsigned char)(c2 + 32); }\n        if (c1 != c2) { return (int)c1 - (int)c2; }\n        string1++;\n        string2++;\n    }\n    return (int)*string1 - (int)*string2;";
+    let pure_inline_src = base.replace(original_ci_body, inline_fold_ci_body);
+    assert_ne!(pure_inline_src, base);
+    let strcmp_only_env = qcore_contract::contract_loader::load_resource_contract_sources(
+        &std::collections::BTreeMap::from([
+            ("cjson.qv".to_owned(), PRODUCTION_MODULE.to_owned()),
+            (
+                "strcmp_only.qv".to_owned(),
+                r#"module contract;
+extern fn strcmp(s1: ptr<const, u8>, s2: ptr<const, u8>) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(s1);
+ ensures normal resource_borrowed(s2); ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            ),
+        ]),
+    )
+    .unwrap();
+    let program = unit(
+        &pure_inline_src,
+        "cJSON_DetachItemFromObject",
+        &strcmp_only_env,
+    );
+    for wrapper in OBJECT_WRAPPERS {
+        assert_eq!(
+            status(&program, wrapper),
+            AnalysisStatus::Safe,
+            "pure inline-folding comparator must admit {wrapper}"
+        );
+    }
+
+    // Negative 1: undeclared external comparator (`strcmp` absent from contracts) -> refused.
+    let no_strcmp_env = qcore_contract::contract_loader::load_resource_contract_sources(
+        &std::collections::BTreeMap::from([
+            ("cjson.qv".to_owned(), PRODUCTION_MODULE.to_owned()),
+            (
+                "tolower_only.qv".to_owned(),
+                r#"module contract;
+extern fn tolower(c: i32) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(c);
+ ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            ),
+        ]),
+    )
+    .unwrap();
+    let program = unit(&base, "cJSON_DetachItemFromObject", &no_strcmp_env);
+    for wrapper in OBJECT_WRAPPERS {
+        assert_eq!(
+            status(&program, wrapper),
+            AnalysisStatus::Unknown,
+            "undeclared strcmp must refuse {wrapper}"
+        );
+    }
+
+    // Negative 2: comparator contract that releases an argument -> refused.
+    let releasing_cmp_env = qcore_contract::contract_loader::load_resource_contract_sources(
+        &std::collections::BTreeMap::from([
+            ("cjson.qv".to_owned(), PRODUCTION_MODULE.to_owned()),
+            (
+                "bad_cmp.qv".to_owned(),
+                r#"module contract;
+extern fn strcmp(s1: ptr<const, u8>, s2: ptr<const, u8>) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(s1);
+ ensures normal resource_released(s2, nullable); ensures normal resource_return_none();
+};
+extern fn tolower(c: i32) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(c);
+ ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            ),
+        ]),
+    )
+    .unwrap();
+    let program = unit(&base, "cJSON_DetachItemFromObject", &releasing_cmp_env);
+    for wrapper in OBJECT_WRAPPERS {
+        assert_eq!(
+            status(&program, wrapper),
+            AnalysisStatus::Unknown,
+            "releasing comparator contract must refuse {wrapper}"
+        );
+    }
+
+    // Negative 3: comparator contract with an unconditional write effect -> refused.
+    let writing_cmp_env = qcore_contract::contract_loader::load_resource_contract_sources(
+        &std::collections::BTreeMap::from([
+            ("cjson.qv".to_owned(), PRODUCTION_MODULE.to_owned()),
+            (
+                "write_cmp.qv".to_owned(),
+                r#"module contract;
+extern fn strcmp(s1: ptr<mut, u8>, s2: ptr<const, u8>) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(s1);
+ ensures normal resource_written(s1);
+ ensures normal resource_borrowed(s2); ensures normal resource_return_none();
+};
+extern fn tolower(c: i32) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(c);
+ ensures normal resource_return_none();
+};
+"#
+                .to_owned(),
+            ),
+        ]),
+    )
+    .unwrap();
+    let program = unit(&base, "cJSON_DetachItemFromObject", &writing_cmp_env);
+    for wrapper in OBJECT_WRAPPERS {
+        assert_eq!(
+            status(&program, wrapper),
+            AnalysisStatus::Unknown,
+            "writing comparator contract must refuse {wrapper}"
+        );
+    }
+
+    // Negative 4..9: same-unit comparator body mutations that must all refuse fail-closed.
+    let full_ci_def = "static int case_insensitive_strcmp(const unsigned char *string1, const unsigned char *string2)\n{\n    if ((string1 == ((void*)0)) || (string2 == ((void*)0)))\n    {\n        return 1;\n    }\n\n    if (string1 == string2)\n    {\n        return 0;\n    }\n\n    for(; tolower(*string1) == tolower(*string2); (void)string1++, string2++)\n    {\n        if (*string1 == '\\0')\n        {\n            return 0;\n        }\n    }\n\n    return tolower(*string1) - tolower(*string2);\n}";
+    for (label, from, to) in [
+        (
+            "undeclared external comparator name",
+            "strcmp(name, current_element->string)",
+            "ext_cmp(name, current_element->string)",
+        ),
+        (
+            "bodyless static comparator with no contract",
+            full_ci_def,
+            "static int case_insensitive_strcmp(const unsigned char *string1, const unsigned char *string2);",
+        ),
+        (
+            "pointer store inside comparator body",
+            "if (string1 == string2)\n    {\n        return 0;\n    }",
+            "if (string1 == string2)\n    {\n        *(char *)string1 = 0;\n        return 0;\n    }",
+        ),
+        (
+            "global variable write inside comparator body",
+            "extern int tolower(int __c);",
+            "extern int tolower(int __c);\nstatic int g_mutated = 0;",
+        ),
+        (
+            "uncontracted helper call inside comparator body",
+            "return tolower(*string1) - tolower(*string2);",
+            "return unknown_lower(*string1) - tolower(*string2);",
+        ),
+        (
+            "releasing helper call inside comparator body",
+            "if (string1 == string2)\n    {\n        return 0;\n    }",
+            "if (string1 == string2)\n    {\n        cJSON_Delete(((void*)0));\n        return 0;\n    }",
+        ),
+        (
+            "external-linkage inline comparator body",
+            "static int case_insensitive_strcmp(",
+            "inline int case_insensitive_strcmp(",
+        ),
+    ] {
+        let mut changed = base.replace(from, to);
+        if label == "global variable write inside comparator body" {
+            changed = changed.replace(
+                "return 0;\n    }",
+                "g_mutated = 1;\n        return 0;\n    }",
+            );
+        }
+        assert_ne!(changed, base, "control must edit source: {label}");
+        let program = unit(&changed, "cJSON_DetachItemFromObject", &environment());
+        for wrapper in OBJECT_WRAPPERS {
+            assert_eq!(
+                status(&program, wrapper),
+                AnalysisStatus::Unknown,
+                "{label}: must refuse {wrapper}"
+            );
+        }
     }
 }

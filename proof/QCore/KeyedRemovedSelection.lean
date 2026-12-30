@@ -217,6 +217,7 @@ structure KeyedFrameFacts where
   childNextFields : Bool
   stringField : Bool
   readonlyLookupBody : Bool
+  comparatorsReadonly : Bool
   borrowedLookupContracts : Bool
   lookupWrapperBody : Bool
   detachContract : Bool
@@ -226,27 +227,30 @@ deriving DecidableEq, Repr
 /-- `rule_33_removed_selection::accept_keyed_frame`. -/
 def acceptKeyedFrame (f : KeyedFrameFacts) : Bool :=
   f.completeRecord && f.childNextFields && f.stringField && f.readonlyLookupBody &&
-    f.borrowedLookupContracts && f.lookupWrapperBody && f.detachContract && f.runsThisBody
+    f.comparatorsReadonly && f.borrowedLookupContracts && f.lookupWrapperBody &&
+    f.detachContract && f.runsThisBody
 
 theorem accept_keyed_frame_needs_every_fact (f : KeyedFrameFacts) :
     acceptKeyedFrame f = true ↔
       f.completeRecord = true ∧ f.childNextFields = true ∧ f.stringField = true ∧
-      f.readonlyLookupBody = true ∧ f.borrowedLookupContracts = true ∧
-      f.lookupWrapperBody = true ∧ f.detachContract = true ∧ f.runsThisBody = true := by
+      f.readonlyLookupBody = true ∧ f.comparatorsReadonly = true ∧
+      f.borrowedLookupContracts = true ∧ f.lookupWrapperBody = true ∧
+      f.detachContract = true ∧ f.runsThisBody = true := by
   cases f
   simp [acceptKeyedFrame, Bool.and_eq_true, and_assoc]
 
 /-- Shared with `rule_33_removed_selection::KEYED_FRAME_VECTORS`. -/
 def frameVectors : List (KeyedFrameFacts × Bool) := [
-  (⟨true, true, true, true, true, true, true, true⟩, true),
-  (⟨false, true, true, true, true, true, true, true⟩, false),
-  (⟨true, false, true, true, true, true, true, true⟩, false),
-  (⟨true, true, false, true, true, true, true, true⟩, false),
-  (⟨true, true, true, false, true, true, true, true⟩, false),
-  (⟨true, true, true, true, false, true, true, true⟩, false),
-  (⟨true, true, true, true, true, false, true, true⟩, false),
-  (⟨true, true, true, true, true, true, false, true⟩, false),
-  (⟨true, true, true, true, true, true, true, false⟩, false)
+  (⟨true, true, true, true, true, true, true, true, true⟩, true),
+  (⟨false, true, true, true, true, true, true, true, true⟩, false),
+  (⟨true, false, true, true, true, true, true, true, true⟩, false),
+  (⟨true, true, false, true, true, true, true, true, true⟩, false),
+  (⟨true, true, true, false, true, true, true, true, true⟩, false),
+  (⟨true, true, true, true, false, true, true, true, true⟩, false),
+  (⟨true, true, true, true, true, false, true, true, true⟩, false),
+  (⟨true, true, true, true, true, true, false, true, true⟩, false),
+  (⟨true, true, true, true, true, true, true, false, true⟩, false),
+  (⟨true, true, true, true, true, true, true, true, false⟩, false)
 ]
 
 theorem frame_vectors_hold :

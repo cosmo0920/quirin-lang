@@ -59,6 +59,14 @@ extern fn dt_store(parent: ptr<mut, u8>, item: ptr<mut, u8>) -> unit contract {
  requires resource_contract_v1; ensures normal resource_owned(parent, nonnull);
  ensures normal resource_stored(item, parent, nonnull); ensures normal resource_return_none();
 };
+extern fn strcmp(s1: ptr<const, u8>, s2: ptr<const, u8>) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(s1);
+ ensures normal resource_borrowed(s2); ensures normal resource_return_none();
+};
+extern fn tolower(c: i32) -> i32 contract {
+ requires resource_contract_v1; ensures normal resource_borrowed(c);
+ ensures normal resource_return_none();
+};
 "#;
 const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void dt_store(struct cJSON*,struct cJSON*);";
 const CALLER: &str = "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);";

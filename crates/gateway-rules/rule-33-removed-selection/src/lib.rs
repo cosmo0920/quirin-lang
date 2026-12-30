@@ -697,6 +697,10 @@ pub struct KeyedFrameFacts {
     /// The underlying keyed lookup (`get_object_item`) matches the exact
     /// read-only traversal frame.
     pub readonly_lookup_body: bool,
+    /// Both loop-condition comparators in `get_object_item` are verified
+    /// chain-preserving (either an in-force pure borrowed-args scalar-result
+    /// declaration or a checked read-only same-unit body).
+    pub comparators_readonly: bool,
     /// Both the keyed lookup (3-arg) and its 2-arg wrapper carry exact
     /// borrowed-from contracts/summaries.
     pub borrowed_lookup_contracts: bool,
@@ -717,10 +721,67 @@ pub const fn accept_keyed_frame(f: KeyedFrameFacts) -> bool {
         && f.child_next_fields
         && f.string_field
         && f.readonly_lookup_body
+        && f.comparators_readonly
         && f.borrowed_lookup_contracts
         && f.lookup_wrapper_body
         && f.detach_contract
         && f.runs_this_body
+}
+
+/// Facts for admitting a keyed-lookup comparator (or helper called by a
+/// comparator body) through an in-force pure declaration.
+/// Shared with `QCore.KeyedLookupComparatorEffects.ComparatorDeclarationFacts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ComparatorDeclarationFacts {
+    pub in_force: bool,
+    pub all_args_borrowed: bool,
+    pub scalar_result: bool,
+    pub no_container_or_global_effect: bool,
+}
+
+/// Shared with `QCore.KeyedLookupComparatorEffects.acceptComparatorDeclaration`.
+#[must_use]
+pub const fn accept_comparator_declaration(f: ComparatorDeclarationFacts) -> bool {
+    f.in_force && f.all_args_borrowed && f.scalar_result && f.no_container_or_global_effect
+}
+
+/// Facts for admitting a same-unit comparator through its checked body.
+/// Shared with `QCore.KeyedLookupComparatorEffects.ComparatorBodyFacts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ComparatorBodyFacts {
+    pub runs_this_body: bool,
+    pub const_char_ptr_params_and_int_return: bool,
+    pub no_heap_or_global_write: bool,
+    pub all_calls_pure_declared: bool,
+}
+
+/// Shared with `QCore.KeyedLookupComparatorEffects.acceptComparatorBody`.
+#[must_use]
+pub const fn accept_comparator_body(f: ComparatorBodyFacts) -> bool {
+    f.runs_this_body
+        && f.const_char_ptr_params_and_int_return
+        && f.no_heap_or_global_write
+        && f.all_calls_pure_declared
+}
+
+/// Combined evidence for one comparator identifier in `read_keyed`.
+/// Shared with `QCore.KeyedLookupComparatorEffects.ComparatorEvidence`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ComparatorEvidence {
+    pub decl: ComparatorDeclarationFacts,
+    pub body: ComparatorBodyFacts,
+}
+
+/// Shared with `QCore.KeyedLookupComparatorEffects.acceptComparator`.
+#[must_use]
+pub const fn accept_comparator(e: ComparatorEvidence) -> bool {
+    accept_comparator_declaration(e.decl) || accept_comparator_body(e.body)
+}
+
+/// Shared with `QCore.KeyedLookupComparatorEffects.acceptBothComparators`.
+#[must_use]
+pub const fn accept_both_comparators(cmp_s: ComparatorEvidence, cmp_i: ComparatorEvidence) -> bool {
+    accept_comparator(cmp_s) && accept_comparator(cmp_i)
 }
 
 /// Whether caller statements of a frame of this kind may expand into the
@@ -762,13 +823,14 @@ pub fn keyed_selection(
 }
 
 /// Shared with `QCore.KeyedRemovedSelection.frameVectors`.
-pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
+pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 10] = [
     (
         KeyedFrameFacts {
             complete_record: true,
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: true,
@@ -782,6 +844,7 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: true,
@@ -795,6 +858,7 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: false,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: true,
@@ -808,6 +872,7 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: false,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: true,
@@ -821,6 +886,7 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: false,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: true,
@@ -834,6 +900,21 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: false,
+            borrowed_lookup_contracts: true,
+            lookup_wrapper_body: true,
+            detach_contract: true,
+            runs_this_body: true,
+        },
+        false,
+    ),
+    (
+        KeyedFrameFacts {
+            complete_record: true,
+            child_next_fields: true,
+            string_field: true,
+            readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: false,
             lookup_wrapper_body: true,
             detach_contract: true,
@@ -847,6 +928,7 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: false,
             detach_contract: true,
@@ -860,6 +942,7 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: false,
@@ -873,10 +956,109 @@ pub const KEYED_FRAME_VECTORS: [(KeyedFrameFacts, bool); 9] = [
             child_next_fields: true,
             string_field: true,
             readonly_lookup_body: true,
+            comparators_readonly: true,
             borrowed_lookup_contracts: true,
             lookup_wrapper_body: true,
             detach_contract: true,
             runs_this_body: false,
+        },
+        false,
+    ),
+];
+
+/// Shared with `QCore.KeyedLookupComparatorEffects.declarationVectors`.
+pub const COMPARATOR_DECLARATION_VECTORS: [(ComparatorDeclarationFacts, bool); 5] = [
+    (
+        ComparatorDeclarationFacts {
+            in_force: true,
+            all_args_borrowed: true,
+            scalar_result: true,
+            no_container_or_global_effect: true,
+        },
+        true,
+    ),
+    (
+        ComparatorDeclarationFacts {
+            in_force: false,
+            all_args_borrowed: true,
+            scalar_result: true,
+            no_container_or_global_effect: true,
+        },
+        false,
+    ),
+    (
+        ComparatorDeclarationFacts {
+            in_force: true,
+            all_args_borrowed: false,
+            scalar_result: true,
+            no_container_or_global_effect: true,
+        },
+        false,
+    ),
+    (
+        ComparatorDeclarationFacts {
+            in_force: true,
+            all_args_borrowed: true,
+            scalar_result: false,
+            no_container_or_global_effect: true,
+        },
+        false,
+    ),
+    (
+        ComparatorDeclarationFacts {
+            in_force: true,
+            all_args_borrowed: true,
+            scalar_result: true,
+            no_container_or_global_effect: false,
+        },
+        false,
+    ),
+];
+
+/// Shared with `QCore.KeyedLookupComparatorEffects.bodyVectors`.
+pub const COMPARATOR_BODY_VECTORS: [(ComparatorBodyFacts, bool); 5] = [
+    (
+        ComparatorBodyFacts {
+            runs_this_body: true,
+            const_char_ptr_params_and_int_return: true,
+            no_heap_or_global_write: true,
+            all_calls_pure_declared: true,
+        },
+        true,
+    ),
+    (
+        ComparatorBodyFacts {
+            runs_this_body: false,
+            const_char_ptr_params_and_int_return: true,
+            no_heap_or_global_write: true,
+            all_calls_pure_declared: true,
+        },
+        false,
+    ),
+    (
+        ComparatorBodyFacts {
+            runs_this_body: true,
+            const_char_ptr_params_and_int_return: false,
+            no_heap_or_global_write: true,
+            all_calls_pure_declared: true,
+        },
+        false,
+    ),
+    (
+        ComparatorBodyFacts {
+            runs_this_body: true,
+            const_char_ptr_params_and_int_return: true,
+            no_heap_or_global_write: false,
+            all_calls_pure_declared: true,
+        },
+        false,
+    ),
+    (
+        ComparatorBodyFacts {
+            runs_this_body: true,
+            const_char_ptr_params_and_int_return: true,
+            no_heap_or_global_write: true,
+            all_calls_pure_declared: false,
         },
         false,
     ),
@@ -1334,6 +1516,7 @@ mod tests {
                     facts.child_next_fields,
                     facts.string_field,
                     facts.readonly_lookup_body,
+                    facts.comparators_readonly,
                     facts.borrowed_lookup_contracts,
                     facts.lookup_wrapper_body,
                     facts.detach_contract,
@@ -1344,6 +1527,110 @@ mod tests {
             assert_eq!(result == "true", expected);
             assert_eq!(accept_keyed_frame(facts), expected);
         }
+    }
+
+    #[test]
+    fn lean_comparator_effect_vectors_match_the_rust_decision() {
+        let lean_cmp = include_str!("../../../../proof/QCore/KeyedLookupComparatorEffects.lean");
+        let decl_rows = table(
+            lean_cmp,
+            "def declarationVectors : List (ComparatorDeclarationFacts × Bool) := [",
+        );
+        assert_eq!(decl_rows.len(), COMPARATOR_DECLARATION_VECTORS.len());
+        for (row, (facts, expected)) in decl_rows.iter().zip(COMPARATOR_DECLARATION_VECTORS) {
+            let (inside, result) = row.trim_start_matches("(⟨").split_once("⟩,").unwrap();
+            let values = bools(inside);
+            assert_eq!(
+                values,
+                [
+                    facts.in_force,
+                    facts.all_args_borrowed,
+                    facts.scalar_result,
+                    facts.no_container_or_global_effect,
+                ]
+            );
+            let result = result.trim().trim_end_matches(',').trim_end_matches(')');
+            assert_eq!(result == "true", expected);
+            assert_eq!(accept_comparator_declaration(facts), expected);
+        }
+        let body_rows = table(
+            lean_cmp,
+            "def bodyVectors : List (ComparatorBodyFacts × Bool) := [",
+        );
+        assert_eq!(body_rows.len(), COMPARATOR_BODY_VECTORS.len());
+        for (row, (facts, expected)) in body_rows.iter().zip(COMPARATOR_BODY_VECTORS) {
+            let (inside, result) = row.trim_start_matches("(⟨").split_once("⟩,").unwrap();
+            let values = bools(inside);
+            assert_eq!(
+                values,
+                [
+                    facts.runs_this_body,
+                    facts.const_char_ptr_params_and_int_return,
+                    facts.no_heap_or_global_write,
+                    facts.all_calls_pure_declared,
+                ]
+            );
+            let result = result.trim().trim_end_matches(',').trim_end_matches(')');
+            assert_eq!(result == "true", expected);
+            assert_eq!(accept_comparator_body(facts), expected);
+        }
+        let ok_decl = ComparatorDeclarationFacts {
+            in_force: true,
+            all_args_borrowed: true,
+            scalar_result: true,
+            no_container_or_global_effect: true,
+        };
+        let no_decl = ComparatorDeclarationFacts {
+            in_force: false,
+            all_args_borrowed: false,
+            scalar_result: false,
+            no_container_or_global_effect: false,
+        };
+        let ok_body = ComparatorBodyFacts {
+            runs_this_body: true,
+            const_char_ptr_params_and_int_return: true,
+            no_heap_or_global_write: true,
+            all_calls_pure_declared: true,
+        };
+        let no_body = ComparatorBodyFacts {
+            runs_this_body: false,
+            const_char_ptr_params_and_int_return: false,
+            no_heap_or_global_write: false,
+            all_calls_pure_declared: false,
+        };
+        assert!(accept_both_comparators(
+            ComparatorEvidence {
+                decl: ok_decl,
+                body: no_body,
+            },
+            ComparatorEvidence {
+                decl: no_decl,
+                body: ok_body,
+            },
+        ));
+        assert!(!accept_both_comparators(
+            ComparatorEvidence {
+                decl: no_decl,
+                body: no_body,
+            },
+            ComparatorEvidence {
+                decl: no_decl,
+                body: ok_body,
+            },
+        ));
+        assert!(!accept_both_comparators(
+            ComparatorEvidence {
+                decl: ok_decl,
+                body: no_body,
+            },
+            ComparatorEvidence {
+                decl: no_decl,
+                body: ComparatorBodyFacts {
+                    no_heap_or_global_write: false,
+                    ..ok_body
+                },
+            },
+        ));
     }
 
     #[test]
