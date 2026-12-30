@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1057
+  "named_followups": 1050
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14787,23 +14787,9 @@
    "recorded_by": "FB-RETRY-LIFECYCLE-CONTRACTS"
   },
   {
-   "id": "FB-RETRY-CONTRACT-FIXTURES",
-   "title": "Retry-lifecycle contracts in force that no test loads as production text",
-   "why": "FB-RETRY-LIFECYCLE-CONTRACTS' census lists, per declaration a lifecycle row resolves in force, the Rust test files that state it (extern fn NAME( in their contract text) or load its module (include_str!). At base 56584db0b 15 have none, among them the retry lifecycle's own flb_task_retry_destroy, flb_task_users_inc, flb_task_users_dec, flb_task_retry_count, flb_task_running_count, flb_task_set_route_status, flb_output_thread_pool_flush and flb_output_flush_id_get (the counted-user ones have generic analogues in retry_lifetime.rs's u_* family). Their clauses are pinned and checked by the route where a body is analysed, but no fixture reproduces each callee's shape against the production text and refuses a violating body. DISCHARGE: a fixture per declaration in an existing test file, as retry_lifetime.rs's retry_lifecycle_contracts module does for retry_lifecycle.qv.",
-   "source": "docs/reports/fb-retry-lifecycle-contracts/README.md",
-   "recorded_by": "FB-RETRY-LIFECYCLE-CONTRACTS"
-  },
-  {
    "id": "OTEL-NULL-UNPACKED-NO-WRITE-PREMISE",
    "title": "The premise that no write reaches an unpacked OpenTelemetry message is listed, not checked across callees",
    "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93): a fact on a place inside a marked message survives calls and stores, and a mark survives calls, under the listed premise that no write reaches an unpacked message before its release. The analysed body's own stores into a protocol message record (or through a marked value) forget every mark and fact; a callee's stores, a store through an unmarked alias and a write in another unit are not checked. A per-function summary of writes into protocol records (in-unit, transitively) would check the premise for in-unit callees. DISCHARGE: the premise checked for in-unit callees (a callee that may write a protocol record forgets the marks at its call), with the rows it moves predicted, or recorded as a standing premise by a user decision.",
-   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
-   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
-  },
-  {
-   "id": "OTEL-NULL-STRING-BYTES-FACTS",
-   "title": "The null walk does not read the OTP block's string and bytes facts",
-   "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING reads only message-typed members (singular, repeated, oneof) of a marked message. The OTEL-PROTO-AUDIT facts otp_string_nonnull (an unpacked string member is never NULL) and otp_bytes_data_iff_length (data is non-NULL exactly when len is positive) are not read, nor proto3 optional has_ flags, so a dereference of a decoded string or bytes data stays a candidate. DISCHARGE: the two facts read through the mark with Lean parity and the rows they move predicted, or refused with a reason.",
    "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
    "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
   },
@@ -14912,13 +14898,6 @@
    "recorded_by": "AUDIT-WALL-TIME-MEASURE"
   },
   {
-   "id": "CHECKPOINT-RESUME-REPAYS-PREPASSES",
-   "title": "quirin-audit current --resume reruns setup and both pre-passes before reusing any checkpoint",
-   "why": "Found by AUDIT-WALL-TIME-MEASURE (base 95fca963b): run_current_route_with_checkpoints runs the member-facts and 10p/10q sync pre-passes before checkpoint_run::run, so a --resume rerun on unchanged inputs repays them. Measured small (51-entry database, one unit): fresh 26.9 s, fill 27.8 s, resume 18.7 s, which reused the unit (0.2 s) and paid its 17.2 s setup and both pre-passes. At full size the reusable unit phase is about 2,135 s of a route whose setup and pre-passes exceed 7,800 s. DISCHARGE: checkpoint the pre-pass products under the database and contract digests so a resume reuses them, with the run's facts and reports byte-identical. RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): the two pre-passes now take 167.0 s (member 142.8 s, sync 24.2 s) of a 2,709.7 s run, after 31.9 s of setup, so a resume repays about 199 s, not more than 7,800 s.",
-   "source": "docs/reports/audit-wall-time-measure/README.md, docs/reports/sync-prepass-remainder/README.md",
-   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
-  },
-  {
    "id": "AUDIT-MEMORY-PERFORMANCE-FOLLOW-ONS",
    "title": "audit-memory-performance's three performance follow-ons were never registered",
    "why": "The archived report docs/reports/archive/language-and-tooling/audit-memory-performance/README.md owns three follow-ons: per-function Clang parsing in the Boolean source importer; repeated typed-access model reconstruction in CFG building (cache only with exact source/frontend identity); bounded handling of buffered Clang stdout and retained final report products. AUDIT-WALL-TIME-MEASURE bounded them on the opt-in current route at base 95fca963b (16 jobs, a run without the two sync-declaring modules): the route's Clang preparation is 24.2 s over 558 invocations (0.4 % of 6,045.6 s of unit time), so the first two lie inside the remaining in-process unit time, which this host's perf and ptrace limits did not let it split; the third is memory, and that run peaked at 11.1 GiB. DISCHARGE: per follow-on, a profiled share on the current route, then the change with byte-identical reports, or a recorded decision that its share does not justify it.",
@@ -14945,12 +14924,6 @@
    "why": "Registered by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE. `flb_http_stream_destroy` (Fluent Bit 1a9b0d532, src/flb_http_common.c:1596-1610) always tears down the stream's members but calls `flb_free(stream)` only when `stream->releasable` is set (true from `flb_http_stream_create`, false for embedded streams such as `&session->stream`). Resource v1 has no mode chosen by a field of the argument (contract specification C04.4 item 3 forbids value-dependent modes), so neither `resource_released` nor `resource_borrowed` holds at every call and the function stays undeclared (Unknown at its callers). The same shape kept `flb_log_event_encoder_destroy` and `flb_log_event_decoder_destroy` undeclared (`dynamically_allocated`, queue row 2). Closing it needs either a premise or kind tying the flag to the allocation origin, or caller-side correlation of the flag with the constructor that set it.",
    "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
    "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
-  },
-  {
-   "id": "LINKER-SYNC-CENSUS",
-   "title": "The function-linker route computes no 10p/10q census",
-   "why": "Every resource_loop_owner and resource_thread_sync call keeps its per-unit refusal on the --function-linker route, where the standard route may discharge it from sync_prepass facts. A draft that computed the census once per linker run was withdrawn: on the whole 1,412-entry 046accf6 database the standard route spun one core for 2 h with no output after the member pre-pass and was stopped by gate_slot (SYNC-PREPASS-WALL-TIME). Wire it once the census is affordable; RunSyncFacts is three string sets and is easy to hand to the workers.",
-   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
   },
   {
    "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
@@ -14981,13 +14954,6 @@
    "title": "The nine-leg chunk lifecycle composition runs on no audit route",
    "why": "pinned_lifecycle.rs, qcore_verification::chunk_lifecycle_coverage and qcore_core::chunk_lifecycle (W42/W43: 0 Safe / 96 Unknown, nine legs outstanding per row) are invoked only from compiler/tests/chunk_lifecycle_coverage.rs and compiler/tests/unit/pinned_lifecycle.rs over vendored 66910c10 units; neither the current, function-linker nor pinned route computes or publishes a lifecycle leg. Related: CHUNK-LIFECYCLE-COMPOSITION-FIXTURE-BOUND.",
    "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
-  },
-  {
-   "id": "LIBC-PTHREAD-TRYLOCK-CUSTODY",
-   "title": "Custody-only pthread_mutex_trylock declaration after a C04.10 amendment",
-   "why": "pthread_mutex_trylock (4 calls / 4 files at Fluent Bit 1a9b0d532: src/flb_lock.c:42, src/aws/flb_aws_credentials.c:862, plugins/in_kubernetes_events/kubernetes_events.c:978, plugins/out_stackdriver/stackdriver.c:466) stays undeclared because contract spec C04.10 lists try/timed mutex locks among the intentionally undeclared APIs (constraint 27, rule 10q; libc/pthread_sync.qv's NOT-declared list). Its custody is pthread_mutex_lock's (libc/pthread_mutex.qv): the mutex is caller storage on both sides, borrowed, and the int result is resource_return_none(); the condvar census already refuses it by name (ReadRefusal::TryOrTimedLock, condvar_census.rs:181), as it refuses the custody-declared cnd_wait and pthread_rwlock_rdlock. DISCHARGE: amend C04.10 (and the wording of constraint 27 and rule 10q) to admit a custody-only try-lock declaration that carries no lock-state claim, declare it in quirin-provider-libc with the pin and lock diff, update pthread_sync.qv's comment, and show the census verdicts unchanged.",
-   "source": "docs/reports/missing-contracts-47-libc-pthread/README.md",
-   "recorded_by": "MISSING-CONTRACTS-47-LIBC-PTHREAD"
   },
   {
    "id": "OPENSSL-GLOBAL-RAND-METHOD",
@@ -15119,13 +15085,6 @@
    "recorded_by": "UNINIT-ARG-CENSUS"
   },
   {
-   "id": "FIXED-ARRAY-WRITE-BOUND-SHAPES",
-   "title": "17 FixedArrayWrite sites refused bounds-unsupported-range for index shapes the interval model does not read",
-   "why": "UNINIT-ARG-CENSUS classified the 20 FixedArrayWrite sites of the core-throttle and current function-linker routes (Fluent Bit 26af7778b). Three are `vsnprintf`-return indices (LOG-VSNPRINTF-OVERRUN-WITNESS). The other 17 are:\n- 7 post-incremented counters with no fact tying them to the array (`seen[seen_count++]`, nanopb pb_encode_varint_32 x3, rdkafka_mock_handlers.c:4589,5067, mk_lib.c:645).\n- 5 loop counters bounded by a symbolic count.\n- 3 indices from a call bounded by an argument or by a guard the model does not read: rdkafka_offset.c:209 `r = fread(buf, 1, sizeof(buf) - 1, ...)`; mk_user.c:60 `limit + offset >= user_len` then return; mk_http_parser.c:601 `(unsigned long) len > sizeof(tmp) - 1 || len == 0` then return.\n- 1 callback-loop counter (ctr_mpack_utils.c:429).\n- 1 `8 + i` (rdkafka.c:7231).\nDISCHARGE: pick the shapes with a sound reading (the cast-and-`||` sizeof guard, the guard on a sum, and a call whose return is bounded by its size argument by contract), implement them with Lean parity and controls, and record the rest as boundaries. NOTE by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287): a write in a counted `for` whose index is the counter or a constant plus the counter is now proved, because the increment reads the condition's true edge; rdkafka.c:7231 (`8 + i`) is one of the 17 and is gone at Fluent Bit 1a9b0d532. The other shapes are open.",
-   "source": "docs/reports/uninit-arg-census/README.md, docs/reports/array-bounds-index-invalidation/README.md",
-   "recorded_by": "UNINIT-ARG-CENSUS"
-  },
-  {
    "id": "OUT-PARAM-ON-RETURN-WRITERS-REMAINDER",
    "title": "Census A-direct writers still without a return-correlated write, by writer",
    "why": "Of UNINIT-ARG-CENSUS's 269 A-direct sites (79 writers, Fluent Bit 26af7778b), OUT-PARAM-ON-RETURN-INIT and OUT-PARAM-ON-RETURN-WRITERS-2 move 63. Open by writer: (a) acquisitions needing a C04.13 resource_out disposition and releaser kind, not a written clause: cprof_mpack_consume_binary_tag 12, unpack_basic_type 6, flb_notification_receive 6 (also a possibly partial pipe read), build_profiles_dictionary 3, clone_variant 2 (seven same-named statics), cprof_mpack_consume_string_tag 2, unpack_cfl_kvlist 1, LZ4F_createCompressionContext 4, LZ4F_createDecompressionContext 3, PKCS12_parse 4, rd_kafka_mock_connection_read_request 2, flb_wasm_load_wasm_binary 1; (b) result not a signed integer (pointer, bool, size_t, unsigned long, enum): cmt_double_non_finite_name 3, rd_kafka_txn_curr_api_begin 7, rd_http_get 6, rd_kafka_consumer_group_metadata_write 9, pb_decode_tag 5, pb_decode_varint32 3, pb_get_encoded_size 3, rd_slice_reader 5 and the other rdbuf readers, ERR_get_error_all 3, ERR_peek_last_error_all 3, wasm_runtime_module_malloc 1, rd_kafka_share_find_ack_entry 2 and others in the report's table; (c) cast actual or byte count: flb_ring_buffer_read 1, read 1, sasl_getprop 3, flb_random_bytes 1, rd_kafka_transport_get_socket_error 1; (d) unreviewed librdkafka writers: rd_kafka_cgrp_metadata_refresh 1, rd_kafka_broker_ApiVersion_supported 1, rd_kafka_transport_framed_recv 1, rd_string_split 1, rd_buf_get_write_iov 1, sasl_client_start 2, sasl_client_step 2; (e) already C04.13 dispositions whose rows remain: ctr_mpack_consume_string_or_nil_tag 10, ctr_/cmt_mpack_consume_string_tag 2+2. Unconditional writers (flb_input_chunk_drop_task_route 4, input_metrics_encode 3, request_data_point_count 1) belong to OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER. DISCHARGE: per group, the C04.13 dispositions with kinds, a reading for non-int results or counted writes where sound, review of (d), and the audit of (e); each measured against the census.",
@@ -15177,13 +15136,6 @@
    "id": "FQ70-VIEW-CHAIN-PRECISION",
    "title": "Hook H-U removes one cast over a plain name only, so a chain of views over a still-bound name stays Unknown",
    "why": "Measured by card FQ-70: `cg_pair((char *)(void *) t, 1); q_free(t);` is Unknown at base and tip. The gate refuses the chain, and H-U's removable() reads one cast over a DeclRef only. Removing the whole chain at a value position is sound by QCore.UncastLaterLowerings.chain_preserves_identity, but it would move rows from Unknown to Safe and needs its own controls and measurement. DISCHARGE: extend removable() to chains of object views over a plain name at value positions, with Lean parity and a corpus measurement.",
-   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
-   "recorded_by": "FQ-70"
-  },
-  {
-   "id": "FQ70-FIRST-CLASSIFICATION-NO-NODE",
-   "title": "Hook H-U0 keeps a first classification whose statement has no unique Clang node, even when it spells a pointer cast at an actual",
-   "why": "Card FQ-70's later-route guard counts a statement with no unique Clang node and a spelled pointer cast as hiding a place. H-U0 at the first classification still keeps the original admission in that case: elaboration_node returns None. A `(T * const) t` or chained actual in such a statement (for example a macro expansion repeated on one line) stays read as no place. DISCHARGE: refuse an admitted first classification with no unique node whose actual spells a pointer cast that cast_place does not read, measured on the corpus.",
    "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
    "recorded_by": "FQ-70"
   },

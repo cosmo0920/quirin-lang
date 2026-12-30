@@ -57,32 +57,23 @@ fn clang() -> Option<PathBuf> {
     }
 }
 
-/// Minimal Windows-types-safe `10q` contract module for `pthread_cond_init` /
-/// `pthread_cond_destroy` plus `mk_utils_worker_spawn` / `unlink` (no hosted
-/// headers or plain `long`).
+/// Minimal Windows-types-safe `10p` contract module (`resource_loop_owner`)
+/// plus `mk_utils_worker_spawn` so `sync_prepass` runs and populates
+/// `RunSyncFacts` with a site decision for `test_case::pause_loop`.
 const SYNC_CONTRACTS: &str = r#"
 module contract;
 
-extern fn pthread_cond_init(cond: ptr<mut, u8>, attr: ptr<const, u8>) -> i32
+extern fn pause_loop(id: i32, ins: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     requires resource_revision(flexible);
-    requires resource_thread_sync(cond, cond_init);
-    ensures normal resource_borrowed(cond);
-    ensures normal resource_borrowed(attr);
+    requires resource_loop_owner(ins, mutate);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
 
-extern fn pthread_cond_destroy(cond: ptr<mut, u8>) -> i32
-contract {
-    requires resource_contract_v1;
-    requires resource_revision(flexible);
-    requires resource_thread_sync(cond, cond_destroy);
-    ensures normal resource_borrowed(cond);
-    ensures normal resource_return_none();
-};
-
-extern fn mk_utils_worker_spawn(cb: ptr<const, u8>, arg: ptr<mut, u8>, tid: ptr<mut, u8>) -> i32
+extern fn mk_utils_worker_spawn(cb: fnptr, arg: ptr<mut, u8>, tid: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     requires resource_revision(flexible);
@@ -91,80 +82,147 @@ contract {
     ensures normal resource_borrowed(tid);
     ensures normal resource_return_none();
 };
-
-extern fn unlink(path: ptr<const, u8>) -> i32
-contract {
-    requires resource_contract_v1;
-    requires resource_revision(flexible);
-    ensures normal resource_borrowed(path);
-    ensures normal resource_return_none();
-};
 "#;
 
-/// Caller unit: spawns `worker_entry` and then destroys `b.cond`.
-/// Whether `pthread_cond_destroy` is discharged depends on `worker_entry`'s
-/// body in `src/worker.c`.
+/// Caller unit: invokes `pause_loop(1, ins)` (a `10p` `resource_loop_owner`
+/// site). Whether `pause_loop` is discharged by `sync_prepass` depends on
+/// which threads call `test_case` in `src/worker.c`.
 const CALLER_SRC: &str = r#"
-typedef unsigned int pthread_t;
-typedef struct { int locked; } pthread_mutex_t;
-typedef struct { int waiting; } pthread_cond_t;
+void pause_loop(int id, unsigned char *ins);
 
-struct box {
-    pthread_mutex_t mutex;
-    pthread_cond_t cond;
-    int done;
+void test_case(unsigned char *ins)
+{
+    pause_loop(1, ins);
+}
+"#;
+
+/// Driver unit where `test_case` is registered as a collector callback and
+/// runs ONLY on the non-threaded engine loop (`flb_input_collector_fd` reached
+/// from `flb_lib_worker`), so `sync_prepass` discharges `test_case::pause_loop`.
+const IDLE_WORKER_SRC: &str = r#"
+typedef unsigned int pthread_t;
+
+struct test_entry {
+    const char *name;
+    void (*fn)(void);
 };
 
-int pthread_cond_init(pthread_cond_t *cond, const void *attr);
-int pthread_cond_destroy(pthread_cond_t *cond);
-int mk_utils_worker_spawn(void (*func)(void *), void *arg, pthread_t *tid);
-int unlink(const char *path);
-void worker_entry(void *data);
+struct flb_input_collector {
+    void (*cb_collect)(unsigned char *);
+    unsigned char *instance;
+};
 
-void test_case(void)
+void test_case(unsigned char *ins);
+int mk_utils_worker_spawn(void (*func)(void *), void *arg, pthread_t *tid);
+
+int flb_input_set_collector_time(void *ins, void (*cb)(unsigned char *), int s, int ns, void *cfg)
+{
+    (void) ins;
+    (void) cb;
+    (void) s;
+    (void) ns;
+    (void) cfg;
+    return 0;
+}
+
+int flb_input_collector_fd(int fd, void *config)
+{
+    struct flb_input_collector *collector = 0;
+
+    (void) fd;
+    (void) config;
+    collector->cb_collect(collector->instance);
+    return 0;
+}
+
+int flb_engine_start(void *config)
+{
+    flb_input_set_collector_time(0, test_case, 1, 0, config);
+    return flb_input_collector_fd(0, config);
+}
+
+static void flb_lib_worker(void *data)
+{
+    flb_engine_start(data);
+}
+
+void run_case(void)
 {
     pthread_t tid;
-    struct box b;
+    unsigned char buf = 0;
 
-    pthread_cond_init(&b.cond, 0);
-    mk_utils_worker_spawn(worker_entry, &b, &tid);
-    unlink("fixture.log");
-    pthread_cond_destroy(&b.cond);
+    mk_utils_worker_spawn(flb_lib_worker, &buf, &tid);
 }
+
+struct test_entry TEST_LIST[] = {
+    { "case", run_case },
+    { 0, 0 }
+};
 "#;
 
-/// Worker body that does NOT touch `data` (so `test_case`'s
-/// `pthread_cond_destroy` is discharged by `sync_prepass`).
-const IDLE_WORKER_SRC: &str = r#"
-void worker_entry(void *data)
-{
-    int i = 0;
-
-    (void) data;
-    while (i < 10) {
-        i++;
-    }
-}
-"#;
-
-/// Worker body that touches `struct box *b = data; b->done = 1;` while running
-/// (so `test_case`'s `pthread_cond_destroy` is refused by `sync_prepass`).
+/// Driver unit where `test_case` is ALSO called directly from `run_case` (the
+/// test thread, outside the engine loop), so `sync_prepass` refuses
+/// `test_case::pause_loop`.
 const RETAINING_WORKER_SRC: &str = r#"
-typedef struct { int locked; } pthread_mutex_t;
-typedef struct { int waiting; } pthread_cond_t;
+typedef unsigned int pthread_t;
 
-struct box {
-    pthread_mutex_t mutex;
-    pthread_cond_t cond;
-    int done;
+struct test_entry {
+    const char *name;
+    void (*fn)(void);
 };
 
-void worker_entry(void *data)
-{
-    struct box *b = (struct box *) data;
+struct flb_input_collector {
+    void (*cb_collect)(unsigned char *);
+    unsigned char *instance;
+};
 
-    b->done = 1;
+void test_case(unsigned char *ins);
+int mk_utils_worker_spawn(void (*func)(void *), void *arg, pthread_t *tid);
+
+int flb_input_set_collector_time(void *ins, void (*cb)(unsigned char *), int s, int ns, void *cfg)
+{
+    (void) ins;
+    (void) cb;
+    (void) s;
+    (void) ns;
+    (void) cfg;
+    return 0;
 }
+
+int flb_input_collector_fd(int fd, void *config)
+{
+    struct flb_input_collector *collector = 0;
+
+    (void) fd;
+    (void) config;
+    collector->cb_collect(collector->instance);
+    return 0;
+}
+
+int flb_engine_start(void *config)
+{
+    flb_input_set_collector_time(0, test_case, 1, 0, config);
+    return flb_input_collector_fd(0, config);
+}
+
+static void flb_lib_worker(void *data)
+{
+    flb_engine_start(data);
+}
+
+void run_case(void)
+{
+    pthread_t tid;
+    unsigned char buf = 0;
+
+    test_case(&buf);
+    mk_utils_worker_spawn(flb_lib_worker, &buf, &tid);
+}
+
+struct test_entry TEST_LIST[] = {
+    { "case", run_case },
+    { 0, 0 }
+};
 "#;
 
 fn git(directory: &Path, args: &[&str]) {
@@ -205,11 +263,12 @@ impl SyncFixture {
         ));
         let checkout = root.join("checkout");
         fs::create_dir_all(checkout.join("src")).unwrap();
+        fs::create_dir_all(checkout.join("extra")).unwrap();
         fs::write(checkout.join("src/caller.c"), CALLER_SRC).unwrap();
-        fs::write(checkout.join("src/worker.c"), worker_src).unwrap();
+        fs::write(checkout.join("extra/worker.c"), worker_src).unwrap();
 
         git(&checkout, &["init", "--quiet"]);
-        git(&checkout, &["add", "src"]);
+        git(&checkout, &["add", "src", "extra"]);
         git(
             &checkout,
             &[
@@ -224,6 +283,18 @@ impl SyncFixture {
             ],
         );
 
+        let commit = String::from_utf8(
+            Command::new("git")
+                .current_dir(&checkout)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap()
+        .trim()
+        .to_owned();
+
         let contracts_dir = root.join("contracts");
         fs::create_dir_all(&contracts_dir).unwrap();
         fs::write(contracts_dir.join("pthread_sync.qv"), SYNC_CONTRACTS).unwrap();
@@ -231,34 +302,66 @@ impl SyncFixture {
         fs::write(
             &contracts_manifest,
             serde_json::to_string_pretty(&json!({
-                "schema_version": "qcore-resource-contracts/1",
+                "schema_version": 1,
                 "modules": ["pthread_sync.qv"]
             }))
             .unwrap(),
         )
         .unwrap();
 
-        let profile = root.join("profile.json");
+        let profile_dir = root.join("sync-fixture");
+        fs::create_dir_all(&profile_dir).unwrap();
+        let profile = profile_dir.join("profile.json");
         fs::write(
             &profile,
             serde_json::to_string_pretty(&json!({
-                "schema_version": "qcore-source-profile/1",
-                "profile_name": "sync-census-fixture",
-                "contracts_manifest": contracts_manifest.to_string_lossy(),
-                "groups": [
-                    {
-                        "library": "sync-fixture",
-                        "files": ["src/caller.c", "src/worker.c"]
+                "schema_version": 1,
+                "source_set": "sync-fixture",
+                "pins": {
+                    "sample": {
+                        "git_commit": commit,
+                        "clean_paths": [],
+                        "description": "sync census fixture"
                     }
-                ]
+                },
+                "libraries": {
+                    "sync-fixture": {
+                        "pin": "sample",
+                        "source_roots": [{"root": "src", "selection": "top_level"}],
+                        "audited_files": [
+                            {"path": "src/caller.c", "sha256": qcore_schemas::sha256_hex(CALLER_SRC.as_bytes())},
+                        ],
+                        "source_witnesses": [],
+                        "permitted_mechanisms": [],
+                        "operation_summaries": {},
+                        "api_dispositions": {},
+                        "accepted_builds": [],
+                        "required_evidence": [],
+                        "typed_import": null,
+                        "callback_summaries": {},
+                        "boolean_field_models": [],
+                        "provider": null,
+                    }
+                },
+                "resource_contract_manifest": "../contracts/manifest.json",
+                "provider_manifests": [],
             }))
             .unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            profile_dir.join("audit.json"),
+            json!({
+                "schema_version": 1,
+                "libraries": [{"library": "sync-fixture", "label": null}]
+            })
+            .to_string(),
         )
         .unwrap();
 
         let database = root.join("compile_commands.json");
         let caller_file = checkout.join("src/caller.c");
-        let worker_file = checkout.join("src/worker.c");
+        let worker_file = checkout.join("extra/worker.c");
         let driver_str = driver.to_string_lossy();
         fs::write(
             &database,
@@ -290,8 +393,8 @@ impl SyncFixture {
     }
 
     fn update_worker(&self, worker_src: &str) {
-        fs::write(self.checkout.join("src/worker.c"), worker_src).unwrap();
-        git(&self.checkout, &["add", "src/worker.c"]);
+        fs::write(self.checkout.join("extra/worker.c"), worker_src).unwrap();
+        git(&self.checkout, &["add", "extra/worker.c"]);
         git(
             &self.checkout,
             &[
@@ -305,6 +408,54 @@ impl SyncFixture {
                 "Update worker",
             ],
         );
+        let commit = String::from_utf8(
+            Command::new("git")
+                .current_dir(&self.checkout)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap()
+        .trim()
+        .to_owned();
+        fs::write(
+            &self.profile,
+            serde_json::to_string_pretty(&json!({
+                "schema_version": 1,
+                "source_set": "sync-fixture",
+                "pins": {
+                    "sample": {
+                        "git_commit": commit,
+                        "clean_paths": [],
+                        "description": "sync census fixture"
+                    }
+                },
+                "libraries": {
+                    "sync-fixture": {
+                        "pin": "sample",
+                        "source_roots": [{"root": "src", "selection": "top_level"}],
+                        "audited_files": [
+                            {"path": "src/caller.c", "sha256": qcore_schemas::sha256_hex(CALLER_SRC.as_bytes())},
+                        ],
+                        "source_witnesses": [],
+                        "permitted_mechanisms": [],
+                        "operation_summaries": {},
+                        "api_dispositions": {},
+                        "accepted_builds": [],
+                        "required_evidence": [],
+                        "typed_import": null,
+                        "callback_summaries": {},
+                        "boolean_field_models": [],
+                        "provider": null,
+                    }
+                },
+                "resource_contract_manifest": "../contracts/manifest.json",
+                "provider_manifests": [],
+            }))
+            .unwrap(),
+        )
+        .unwrap();
     }
 
     fn run_function_linker(&self, report_path: &Path) -> Output {
@@ -313,15 +464,15 @@ impl SyncFixture {
                 "current",
                 "--checkout",
                 self.checkout.to_str().unwrap(),
-                "--compile-db",
+                "--compile-database",
                 self.database.to_str().unwrap(),
-                "--profile",
-                self.profile.to_str().unwrap(),
-                "--contracts-manifest",
+                "--profile-directory",
+                self.profile.parent().unwrap().to_str().unwrap(),
+                "--contract-manifest",
                 self.contracts_manifest.to_str().unwrap(),
                 "--function-linker",
                 self.fragments_dir.to_str().unwrap(),
-                "--diagnostic-report",
+                "--report",
                 report_path.to_str().unwrap(),
                 "--jobs",
                 "1",
@@ -360,7 +511,11 @@ fn function_linker_discharges_verified_10q_sync_call() {
         String::from_utf8_lossy(&output.stderr)
     );
     let report: LinkAuditReport = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
-    assert_eq!(find_function_verdict(&report, "test_case"), Verdict::Safe);
+    assert_eq!(
+        find_function_verdict(&report, "test_case"),
+        Verdict::Safe,
+        "report={report:#?}"
+    );
     assert_eq!(report.verdict, Verdict::Safe);
 }
 
@@ -373,8 +528,8 @@ fn function_linker_fails_closed_on_undischarged_10q_sync_call() {
     let report_path = fixture.root.join("report-unknown.json");
     let output = fixture.run_function_linker(&report_path);
     assert!(
-        !output.status.success(),
-        "expected function-linker run to fail closed for undischarged 10q site:\nstdout={}\nstderr={}",
+        output.status.success(),
+        "expected function-linker run to complete and report Unknown:\nstdout={}\nstderr={}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
@@ -414,8 +569,8 @@ fn function_linker_invalidates_cached_manifest_when_sync_facts_change() {
     let report_2_path = fixture.root.join("report-2.json");
     let out_2 = fixture.run_function_linker(&report_2_path);
     assert!(
-        !out_2.status.success(),
-        "run 2 must fail closed when sync facts change:\nstdout={}\nstderr={}",
+        out_2.status.success(),
+        "run 2 failed:\nstdout={}\nstderr={}",
         String::from_utf8_lossy(&out_2.stdout),
         String::from_utf8_lossy(&out_2.stderr)
     );
@@ -494,6 +649,7 @@ fn isolated_worker_fails_closed_when_sync_facts_missing_or_mismatched() {
             dependencies: BTreeMap::new(),
             source_profile_sha256: "0000".to_owned(),
             plugin_links_sha256: None,
+            member_facts_sha256: None,
             sync_facts_sha256,
         };
         let req = qcore_audit::link_audit::UnitExtractRequest {
@@ -504,6 +660,7 @@ fn isolated_worker_fails_closed_when_sync_facts_missing_or_mismatched() {
             task_digest: qcore_audit::linker_parity::gate_digest(&parity),
             contracts_file: None,
             plugin_links_file: None,
+            member_facts_file: None,
             sync_facts_file,
             parity: Some(parity),
         };

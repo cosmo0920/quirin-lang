@@ -42,10 +42,10 @@
 //!   widening (rule 11w's T7/T8 statement fallback) is applied here with the
 //!   original statement's Clang node for the promoted-type check.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{LegacyInstruction, Parser, Statement, Token};
-use crate::cast_semantics::{explicit_casts, CastSite, ConversionClass, Position};
+use crate::cast_semantics::{CastSite, ConversionClass, Position, explicit_casts};
 use crate::typed_access_path::{qual, record_row};
 use crate::typed_c_ast::{children, kind};
 
@@ -1415,7 +1415,7 @@ mod uncast_later_lowerings_tests {
             .map(|(offset, text)| crate::legacy_c::Token {
                 text: (*text).to_owned(),
                 line: 1,
-                offset,
+                offset: Some(offset),
                 separated_sign: false,
             })
             .collect()

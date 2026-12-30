@@ -29,7 +29,7 @@ mod clang_gap;
 #[path = "support/verdict_lock.rs"]
 mod verdict_lock;
 
-use clang_gap::{clang_available, contract_sources, g_function, DECLARATIONS};
+use clang_gap::{DECLARATIONS, clang_available, contract_sources, g_function};
 
 const RECORDS: &str = "struct T { int x; char *name; };\n\
                        struct R { int code; struct T *t; };\n";

@@ -291,23 +291,23 @@ pub fn extract_gated(
             qcore_c_gateway::member_run_facts::scoped(member_facts.clone(), || {
                 qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
                     crate::projection::project_prepared_unit_observed(
-                    &context.library,
-                    &context.file,
-                    &prepared,
-                    contracts,
-                    &[],
-                    None,
-                    PreparedAuditCertificateContext {
-                        compile_task_identity: &identity,
-                        source_profile_sha256: &context.source_profile_sha256,
-                    },
-                    &mut report,
-                    &mut counts,
-                    &mut out,
-                    &mut |result| {
-                        typed = typed_results_from(result, &unit_label, contracts, &prepared)
-                    },
-                )
+                        &context.library,
+                        &context.file,
+                        &prepared,
+                        contracts,
+                        &[],
+                        None,
+                        PreparedAuditCertificateContext {
+                            compile_task_identity: &identity,
+                            source_profile_sha256: &context.source_profile_sha256,
+                        },
+                        &mut report,
+                        &mut counts,
+                        &mut out,
+                        &mut |result| {
+                            typed = typed_results_from(result, &unit_label, contracts, &prepared)
+                        },
+                    )
                 })
             })
         })?;

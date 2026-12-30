@@ -1140,6 +1140,7 @@ TEST_LIST = {{
     // Negative (fail-closed): `exit` is no longer hardcoded when `libc/stdlib.qv`
     // is absent from contracts.
     assert_ne!(run_with_callee("exit", false), SyncVerdict::Discharged);
+}
 
 /// Card LIBC-PTHREAD-TRYLOCK-CUSTODY (C04.10, constraint 27, rule 10q as
 /// amended): the custody-only `pthread_mutex_trylock` declaration in

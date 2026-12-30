@@ -1417,6 +1417,7 @@ contract {{\n\
     let entries = protocols["evidence"]["protocols"].as_array().unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0]["host"], "register_collector");
+}
 
 #[test]
 fn prepass_checkpoint_reuses_on_resume_and_fails_closed_on_changes_or_corruption() {
