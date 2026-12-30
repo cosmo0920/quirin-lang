@@ -238,12 +238,14 @@ fn unnamed_member_record_address_handed_to_callee_stays_sound() {
     if !clang_available() {
         return;
     }
-    let (_, plain_keys) = outcome("x_look(&dst->a);");
-    assert!(
-        !mentions(&plain_keys, "argument 1 of x_look"),
-        "plain unnamed member should not trigger declared_member_fill: {plain_keys:?}"
-    );
-    for stmt in ["x_look(&dst->bad_users);", "x_look(&dst->bad_chan);"] {
+    // Since DECLARED-MEMBER-FILL-EXTENT, passing `&dst->a` to an unbounded
+    // callee `x_look` is also refused when the enclosing record `dst` holds
+    // declared counter/cell fields (`bad_users`/`bad_chan`).
+    for stmt in [
+        "x_look(&dst->a);",
+        "x_look(&dst->bad_users);",
+        "x_look(&dst->bad_chan);",
+    ] {
         let (status, keys) = outcome(stmt);
         assert_eq!(status, "Unknown", "{stmt}: {keys:?}");
         assert!(
