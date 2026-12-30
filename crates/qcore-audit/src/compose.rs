@@ -280,6 +280,22 @@ pub(crate) fn compose_to(
         if let Some(parent) = report.parent() {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
+        // Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: write the component
+        // sidecar (`<report>.components.json`) before the report, matching
+        // `AuditReport::write_with_revision_key` byte for byte.
+        let provenance: qcore_schemas::composition::Provenance =
+            serde_json::from_value(global.component_provenance.to_json()?)
+                .map_err(|error| format!("malformed component provenance in checkpoint: {error}"))?;
+        let sidecar_path = crate::report_components::sidecar_path(report);
+        let temporary_sidecar = PathBuf::from(format!("{}.composing", sidecar_path.display()));
+        let sidecar_written =
+            write_components_sidecar(&temporary_sidecar, &provenance, &mut members);
+        if let Err(error) = sidecar_written {
+            let _ = fs::remove_file(&temporary_sidecar);
+            return Err(error);
+        }
+        fs::rename(&temporary_sidecar, &sidecar_path)
+            .map_err(|error| format!("{}: {error}", sidecar_path.display()))?;
         let document = AuditReport::skeleton(
             &global.source_revision,
             totals.diagnostic_counts.clone(),
@@ -394,18 +410,14 @@ fn member_fold_section(
                 .into(),
         );
     }
-    let Some(carried) = carried else {
+    let lifetime_carried = global
+        .lifetime_fold
+        .as_ref()
+        .map(crate::checkpoint::BinaryValue::to_json)
+        .transpose()?;
+    if carried.is_none() && lifetime_carried.is_none() {
         return Ok(None);
-    };
-    let environment: crate::callback_member_fold::FoldEnvironment =
-        serde_json::from_value(carried["environment"].clone())
-            .map_err(|error| format!("the carried fold environment: {error}"))?;
-    let closures = match &carried["run"] {
-        Value::Null => None,
-        run => Some(crate::callback_member_fold::closures_from_value(
-            &run["closures"],
-        )?),
-    };
+    }
     let mut rows = Vec::new();
     let mut facts = Vec::new();
     for member in members.iter_mut() {
@@ -435,40 +447,89 @@ fn member_fold_section(
             }
             rows.push(Value::Object(unit));
         }
-        let contracts = member.reader.section::<ContractsSection>("contracts")?;
-        for unit in &contracts.callback_members {
-            facts.push(
-                serde_json::from_value::<crate::callback_member_fold::UnitFacts>(unit.to_json()?)
+        if carried.is_some() {
+            let contracts = member.reader.section::<ContractsSection>("contracts")?;
+            for unit in &contracts.callback_members {
+                facts.push(
+                    serde_json::from_value::<crate::callback_member_fold::UnitFacts>(
+                        unit.to_json()?,
+                    )
                     .map_err(|error| {
-                    format!("{}: carried unit facts: {error}", member.path.display())
-                })?,
-            );
+                        format!("{}: carried unit facts: {error}", member.path.display())
+                    })?,
+                );
+            }
         }
     }
     let mut scratch = BTreeMap::new();
-    let mut section = crate::callback_member_fold::fold_in(
-        &environment,
-        &mut rows,
-        &facts,
-        &mut scratch,
-        closures.as_ref(),
-    );
+    let mut section = Value::Null;
+    if let Some(carried) = carried {
+        let environment: crate::callback_member_fold::FoldEnvironment =
+            serde_json::from_value(carried["environment"].clone())
+                .map_err(|error| format!("the carried fold environment: {error}"))?;
+        let closures = match &carried["run"] {
+            Value::Null => None,
+            run => Some(crate::callback_member_fold::closures_from_value(
+                &run["closures"],
+            )?),
+        };
+        section = crate::callback_member_fold::fold_in(
+            &environment,
+            &mut rows,
+            &facts,
+            &mut scratch,
+            closures.as_ref(),
+        );
+        if !section.is_null() {
+            let demoted = crate::callback_member_fold::demoted_functions(&section);
+            if let Some((library, file, function)) = demoted.iter().next() {
+                return Err(format!(
+                    "the run's member fold (rule 12n) demotes {} row(s) these checkpoints hold as Safe \
+                     or Pending (first: {library}/{file}: {function}); a composer does not rewrite rows: \
+                     run it without checkpoints",
+                    demoted.len()
+                ));
+            }
+            if let Value::Object(_) = &carried["run"]["section"] {
+                section["prepass"] = carried["run"]["section"].clone();
+            }
+        }
+    }
+    // Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: compose the S3
+    // lifetime-protocol fold identically to `AuditReport::fold_callback_members`,
+    // refusing composition if it would demote any checkpointed row.
+    if let Some(lifetime_carried) = lifetime_carried {
+        let evidence: Option<qcore_c_gateway::loop_lifetime_summary::RunEvidence> =
+            serde_json::from_value(lifetime_carried["evidence"].clone())
+                .map_err(|error| format!("the carried lifetime-protocol evidence: {error}"))?;
+        let (lifetimes, _) =
+            crate::loop_lifetime_fold::fold_evidence(&mut rows, evidence.as_ref(), &mut scratch);
+        if let Some(first) = lifetimes["demoted"]
+            .as_array()
+            .and_then(|list| list.first())
+        {
+            let count = lifetimes["demoted"].as_array().map_or(0, Vec::len);
+            return Err(format!(
+                "the run's lifetime-protocol fold demotes {count} row(s) these checkpoints hold \
+                 as Safe or Pending (first: {}/{}: {}); a composer does not rewrite rows: run it \
+                 without checkpoints",
+                first["library"].as_str().unwrap_or(""),
+                first["file"].as_str().unwrap_or(""),
+                first["function"].as_str().unwrap_or(""),
+            ));
+        }
+        if !lifetimes.is_null() {
+            if section.is_null() {
+                section = json!({});
+            }
+            section["lifetime_protocols"] = lifetimes;
+        }
+    }
     if section.is_null() {
-        return Ok(None);
+        Ok(None)
+    } else {
+        Ok(Some(section))
     }
-    let demoted = crate::callback_member_fold::demoted_functions(&section);
-    if let Some((library, file, function)) = demoted.iter().next() {
-        return Err(format!(
-            "the run's member fold (rule 12n) demotes {} row(s) these checkpoints hold as Safe \
-             or Pending (first: {library}/{file}: {function}); a composer does not rewrite rows: \
-             run it without checkpoints",
-            demoted.len()
-        ));
-    }
-    if let Value::Object(_) = &carried["run"]["section"] {
-        section["prepass"] = carried["run"]["section"].clone();
-    }
-    Ok(Some(section))
 }
 
 /// Print the unit summary and tally refutations in the same pass over the rows.
@@ -779,6 +840,66 @@ impl Totals {
         }
         Ok(())
     }
+}
+
+/// Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: write `<report>.components.json`
+/// from the checkpointed unit rows and carried provenance, matching
+/// [`crate::report::AuditReport::write_with_revision_key`] byte for byte.
+fn write_components_sidecar(
+    path: &Path,
+    provenance: &qcore_schemas::composition::Provenance,
+    members: &mut [Member],
+) -> Result<(), String> {
+    let mut rows = Vec::new();
+    for member in members.iter_mut() {
+        let preparation = member.reader.section::<RowStepSection>("preparation")?;
+        let lowering = member.reader.section::<RowStepSection>("lowering")?;
+        let verdicts = member.reader.section::<RowStepSection>("verdicts")?;
+        let expected = member.identity.group.units.len();
+        if preparation.units.len() != expected
+            || lowering.units.len() != expected
+            || verdicts.units.len() != expected
+        {
+            return Err(format!(
+                "{}: step sections disagree on the unit count",
+                member.path.display()
+            ));
+        }
+        for ((preparation, lowering), verdicts) in preparation
+            .units
+            .iter()
+            .zip(&lowering.units)
+            .zip(&verdicts.units)
+        {
+            let mut object = serde_json::Map::new();
+            for field in preparation
+                .members
+                .iter()
+                .chain(&lowering.members)
+                .chain(&verdicts.members)
+            {
+                if object
+                    .insert(field.key.clone(), field.value.to_json()?)
+                    .is_some()
+                {
+                    return Err(format!(
+                        "{}: unit row repeats key `{}` across steps",
+                        member.path.display(),
+                        field.key
+                    ));
+                }
+            }
+            rows.push(Value::Object(object));
+        }
+    }
+    let sidecar = crate::report_components::sidecar(&rows, &Ok(provenance.clone()));
+    let file = File::create(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let mut writer = BufWriter::new(file);
+    let io = |error: std::io::Error| format!("{}: {error}", path.display());
+    serde_json::to_writer(&mut writer, &sidecar)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    writer.write_all(b"\n").map_err(io)?;
+    writer.flush().map_err(io)
 }
 
 /// Stream every group's rows into `path`, one unit's step sections at a time.

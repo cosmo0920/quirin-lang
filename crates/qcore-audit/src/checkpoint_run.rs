@@ -842,6 +842,28 @@ fn global_section(
     } else {
         None
     };
+    // Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS (schema 8): carry the run's
+    // component provenance and S3 lifetime-protocol evidence so composed runs
+    // write `.components.json` and `callback_members.lifetime_protocols`
+    // byte-identically to a fresh run.
+    let component_provenance = BinaryValue::from_json(
+        &serde_json::to_value(crate::report_components::provenance(BTreeMap::from([(
+            crate::report_components::RESOURCE_CONTRACTS_BUNDLE.to_owned(),
+            crate::report_components::contracts_digest(audit.contracts())?,
+        )])))
+        .map_err(|error| error.to_string())?,
+    )?;
+    let lifetime_fold = crate::loop_lifetime_fold::is_active(audit.contracts())
+        .then(|| {
+            let evidence = audit.member_prepass().map(|prepass| {
+                qcore_c_gateway::loop_lifetime_summary::run_evidence(
+                    &prepass.facts,
+                    audit.contracts(),
+                )
+            });
+            BinaryValue::from_json(&json!({ "evidence": evidence }))
+        })
+        .transpose()?;
     Ok(GlobalSection {
         console_preamble: preamble,
         source_revision: audit.revision().to_owned(),
@@ -872,6 +894,8 @@ fn global_section(
         historical_reference_revision: route.historical_reference_revision.to_owned(),
         member_fold,
         bounds_selection,
+        component_provenance,
+        lifetime_fold,
     })
 }
 

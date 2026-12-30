@@ -74,7 +74,12 @@ pub const FORMAT_VERSION: u16 = 1;
 // Card RETENTION-HOLD-RUN-SECTION: schema 7 carries each unit's named
 // `retention-undecided` holds (`held_retentions`) in its contracts section for
 // run-wide composition alongside `held_calls`.
-pub const SCHEMA_VERSION: u32 = 7;
+// Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: schema 8 carries the run's
+// report-component provenance (`component_provenance`) and S3 lifetime-protocol
+// fold evidence (`lifetime_fold`) in the global section so composed runs write
+// `.components.json` and `callback_members.lifetime_protocols` byte-identically
+// to a fresh run.
+pub const SCHEMA_VERSION: u32 = 8;
 /// The sections of a schema-1 file, in file order.
 pub const SECTIONS: [&str; 10] = [
     "identity",
@@ -507,6 +512,18 @@ pub struct GlobalSection {
     /// composition of `ROWS.contracts.json` and `body_evidence`; `None` when
     /// bounds were not selected.
     pub bounds_selection: Option<BinaryValue>,
+    /// Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS (schema 8): the run's
+    /// component provenance (`qcore_schemas::composition::Provenance`:
+    /// analyzer revision, rule set, and contract bundle digests) so
+    /// composition writes `<report>.components.json` byte-identically to a
+    /// fresh run.
+    pub component_provenance: BinaryValue,
+    /// Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS (schema 8): when the
+    /// contract set activates S3 lifetime-protocol folding
+    /// (`loop_lifetime_fold::is_active`), carries `{ "evidence": Option<RunEvidence> }`
+    /// for run-wide composition of `callback_members.lifetime_protocols`;
+    /// `None` when inactive.
+    pub lifetime_fold: Option<BinaryValue>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -872,6 +889,10 @@ fn validate_payloads(
         value.to_json()?;
     }
     if let Some(value) = &global.bounds_selection {
+        value.to_json()?;
+    }
+    global.component_provenance.to_json()?;
+    if let Some(value) = &global.lifetime_fold {
         value.to_json()?;
     }
     if let Some(value) = &contracts.provider_selection {
@@ -1571,6 +1592,17 @@ pub(crate) mod tests {
                 historical_reference_revision: "h".into(),
                 member_fold: None,
                 bounds_selection: None,
+                component_provenance: BinaryValue::from_json(
+                    &serde_json::to_value(crate::report_components::provenance(BTreeMap::from([
+                        (
+                            crate::report_components::RESOURCE_CONTRACTS_BUNDLE.to_owned(),
+                            "0".repeat(64),
+                        ),
+                    ])))
+                    .unwrap(),
+                )
+                .unwrap(),
+                lifetime_fold: None,
             },
             preparation: RowStepSection {
                 units: vec![preparation],
@@ -1814,7 +1846,7 @@ pub(crate) mod tests {
     #[test]
     fn old_and_future_schema_versions_are_refused() {
         let sections = sample().encode_sections().unwrap();
-        for version in [2, 3, SCHEMA_VERSION + 1] {
+        for version in [2, 3, 7, SCHEMA_VERSION + 1] {
             let header = Header {
                 schema_version: version,
                 sections: sections
@@ -1938,6 +1970,16 @@ pub(crate) mod tests {
             ("global.bounds_selection", {
                 let mut cp = sample();
                 cp.global.bounds_selection = Some(bad.clone());
+                cp
+            }),
+            ("global.component_provenance", {
+                let mut cp = sample();
+                cp.global.component_provenance = bad.clone();
+                cp
+            }),
+            ("global.lifetime_fold", {
+                let mut cp = sample();
+                cp.global.lifetime_fold = Some(bad.clone());
                 cp
             }),
             ("contracts.callback_members", {

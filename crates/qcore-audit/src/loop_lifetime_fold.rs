@@ -21,13 +21,8 @@ use qcore_c_gateway::{
 use qcore_schemas::contract::ResourceContracts;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-pub(crate) fn fold(
-    rows: &mut [Value],
-    contracts: &ResourceContracts,
-    run: Option<&RunMemberFacts>,
-    diagnostic_counts: &mut BTreeMap<String, usize>,
-) -> (Value, BTreeSet<String>) {
-    let active = contracts.lifetime_declarations().any(|(_, d)| {
+pub(crate) fn is_active(contracts: &ResourceContracts) -> bool {
+    contracts.lifetime_declarations().any(|(_, d)| {
         d.lifetime.as_ref().is_some_and(|l| {
             !l.registered.is_empty()
                 || l.blocks.iter().any(|b| {
@@ -36,13 +31,28 @@ pub(crate) fn fold(
                     })
                 })
         })
-    });
-    if !active {
+    })
+}
+
+pub(crate) fn fold(
+    rows: &mut [Value],
+    contracts: &ResourceContracts,
+    run: Option<&RunMemberFacts>,
+    diagnostic_counts: &mut BTreeMap<String, usize>,
+) -> (Value, BTreeSet<String>) {
+    if !is_active(contracts) {
         return (Value::Null, BTreeSet::new());
     }
     let evidence = run.map(|r| loop_lifetime_summary::run_evidence(r, contracts));
+    fold_evidence(rows, evidence.as_ref(), diagnostic_counts)
+}
+
+pub(crate) fn fold_evidence(
+    rows: &mut [Value],
+    evidence: Option<&loop_lifetime_summary::RunEvidence>,
+    diagnostic_counts: &mut BTreeMap<String, usize>,
+) -> (Value, BTreeSet<String>) {
     let withdrawn = evidence
-        .as_ref()
         .map(|e| {
             e.protocols
                 .iter()
@@ -52,7 +62,6 @@ pub(crate) fn fold(
         })
         .unwrap_or_default();
     let known_roots = evidence
-        .as_ref()
         .map(|e| {
             e.summaries
                 .iter()
@@ -80,7 +89,7 @@ pub(crate) fn fold(
                 if roots.is_empty() {
                     continue;
                 }
-                let missing_or_refused = match &evidence {
+                let missing_or_refused = match evidence {
                     None => true,
                     Some(e) => roots
                         .iter()

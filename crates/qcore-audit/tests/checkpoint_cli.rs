@@ -251,6 +251,7 @@ impl Fixture {
     fn outputs(&self, out: &str) -> Vec<Vec<u8>> {
         [
             "report.json",
+            "report.components.json",
             "report.contracts.json",
             "report.chunk-contracts.json",
             "report.source-effects.json",
@@ -366,8 +367,10 @@ fn per_configuration_checkpoints_match_whole_and_resume_independently() {
     let summary: serde_json::Value = serde_json::from_slice(&summary.stdout).unwrap();
     // Card MEMBER-PREPASS-OTHER-ROUTES: schema 5 carries the run's member facts;
     // card FL-02: schema 6 carries the bounds selection; card
-    // RETENTION-HOLD-RUN-SECTION: schema 7 carries held retentions.
-    assert_eq!(summary["schema_version"], 7);
+    // RETENTION-HOLD-RUN-SECTION: schema 7 carries held retentions; card
+    // CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: schema 8 carries component
+    // provenance and S3 lifetime-protocol fold evidence.
+    assert_eq!(summary["schema_version"], 8);
     assert_eq!(summary["units"].as_array().unwrap().len(), 1);
     let full = fixture.dump(&["--full", sample_path]);
     succeeded(&full);
@@ -1303,4 +1306,111 @@ fn a_stale_bounds_checkpoint_recomputes_on_environment_or_refutation_change() {
         fs::read(root.join("refute-qo/bounds.contracts.json")).unwrap(),
         fs::read(root.join("refute-whole/bounds.contracts.json")).unwrap()
     );
+}
+
+/// Card CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: a fresh run, a `--checkpoint-dir`
+/// fill run, its `--resume` run, and a standalone `checkpoint compose` run
+/// produce byte-identical artifacts for EVERY report file, including
+/// `<report>.components.json` and `callback_members.lifetime_protocols` in
+/// `<report>.contracts.json`.
+#[test]
+fn checkpointed_runs_compose_components_and_lifetime_protocols_byte_identically() {
+    let Some(driver) = clang() else { return };
+    let fixture = Fixture::new(&driver);
+    let lifetime_contract = format!(
+        "{HEAP}\n\
+extern fn register_collector(ins: ptr<mut, u8>, cb_collect: fnptr, config: ptr<mut, u8>) -> i32\n\
+contract {{\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ins);\n\
+    ensures normal resource_borrowed(cb_collect);\n\
+    ensures normal resource_borrowed(config);\n\
+    quant registered #coll: sample_collector.event |-> sample_collector.evl;\n\
+    ensures normal resource_return_none();\n\
+}};\n"
+    );
+    fs::write(fixture.path("contracts/heap.qcore"), lifetime_contract).unwrap();
+
+    let fresh = fixture.run("fresh", &["--jobs", "1"]);
+    succeeded(&fresh);
+    let fill = fixture.run("fill", &["--jobs", "2", "--checkpoint-dir", "qo"]);
+    succeeded(&fill);
+    let resume = fixture.run(
+        "resume",
+        &["--jobs", "2", "--checkpoint-dir", "qo", "--resume"],
+    );
+    succeeded(&resume);
+    assert_eq!(
+        String::from_utf8_lossy(&resume.stderr)
+            .matches("reused (identity equal)")
+            .count(),
+        6
+    );
+
+    let paths = checkpoint_paths(&fixture, "qo");
+    let mut compose_args = vec!["compose"];
+    let path_strings = paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>();
+    compose_args.extend(path_strings.iter().map(String::as_str));
+    compose_args.extend([
+        "--report",
+        "composed/report.json",
+        "--monkey-source-report",
+        "composed/monkey-source.json",
+    ]);
+    let composed = fixture.checkpoint(&compose_args);
+    succeeded(&composed);
+
+    let list_files = |dir: &str| -> Vec<String> {
+        let mut names = fs::read_dir(fixture.path(dir))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let expected_files = list_files("fresh");
+    assert!(
+        expected_files.contains(&"report.components.json".to_owned()),
+        "fresh run must write report.components.json: {expected_files:?}"
+    );
+    for dir in ["fill", "resume", "composed"] {
+        assert_eq!(
+            list_files(dir),
+            expected_files,
+            "file set differs for {dir}"
+        );
+        for name in &expected_files {
+            assert_eq!(
+                fs::read(fixture.path(&format!("{dir}/{name}"))).unwrap(),
+                fs::read(fixture.path(&format!("fresh/{name}"))).unwrap(),
+                "{dir}/{name} differs from fresh/{name}"
+            );
+        }
+    }
+    assert_eq!(console(&fill), console(&fresh));
+    assert_eq!(console(&resume), console(&fresh));
+    assert_eq!(console(&composed), console(&fresh));
+
+    // Verify `.components.json` re-derives the report.
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(fixture.path("fill/report.json")).unwrap()).unwrap();
+    let sidecar: qcore_schemas::composition::ComponentSidecar =
+        serde_json::from_slice(&fs::read(fixture.path("fill/report.components.json")).unwrap())
+            .unwrap();
+    let summary = qcore_audit::report_components::check(&report, &sidecar).unwrap();
+    assert_eq!(summary.rows, 6);
+    assert_eq!(summary.conflicts, 0);
+
+    // Verify `.contracts.json` carries `callback_members.lifetime_protocols`.
+    let contracts: serde_json::Value =
+        serde_json::from_slice(&fs::read(fixture.path("fill/report.contracts.json")).unwrap())
+            .unwrap();
+    let protocols = &contracts["callback_members"]["lifetime_protocols"];
+    assert_eq!(protocols["demoted"], json!([]));
+    let entries = protocols["evidence"]["protocols"].as_array().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["host"], "register_collector");
 }
