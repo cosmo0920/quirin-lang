@@ -2161,7 +2161,10 @@ int caller(struct ctrace_id *cid)
     {
         let sources = BTreeMap::from([
             ("ctraces/resource_mpack_core.qv".to_owned(), core.to_owned()),
-            ("ambient.qv".to_owned(), AMBIENT.to_owned()),
+            (
+                "ambient.qv".to_owned(),
+                format!("module contract;\n{AMBIENT}"),
+            ),
         ]);
         let contracts = load_resource_contract_sources(&sources).expect("contracts load");
         let source = "typedef char *cfl_sds_t;

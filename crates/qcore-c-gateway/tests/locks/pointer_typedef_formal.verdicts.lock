@@ -15,7 +15,6 @@
       "contracts": "pointer_typedef_formal",
       "contracts_sha256": "21d2fe84b88ecafe49d198d9d310030a55e2994fef2245f5c6df9f0dcb16f1da",
       "diagnostics": [
-        "unknown_alias:d",
         "unknown_alias:f"
       ],
       "entry": "w",

@@ -229,8 +229,11 @@ fn cases() -> Vec<(&'static str, String, &'static str, Vec<&'static str>)> {
             "Unknown",
             RELEASED_REFUSAL.to_vec(),
         ),
-        // Negative controls: a qualified formal and a block-scope local are
-        // not read under this rule and keep the earlier answer.
+        // Negative controls: a qualified formal is not read under this rule and
+        // keeps the earlier answer; a block-scope local initialized from a
+        // formal now resolves its own pointer-typedef element type under
+        // K4-TYPEDEF-POINTER-LOCAL-ELEMENT while still refusing the unmodeled
+        // alias of `f`.
         (
             "n01_qualified_typedef_formal",
             reduced("const x_sds_t"),
@@ -244,7 +247,7 @@ fn cases() -> Vec<(&'static str, String, &'static str, Vec<&'static str>)> {
                default: x_cat(buf, d + i, 1); break; } } }"
                 .to_owned(),
             "Unknown",
-            vec!["unknown_alias:d", "unknown_alias:f"],
+            vec!["unknown_alias:f"],
         ),
     ]
 }

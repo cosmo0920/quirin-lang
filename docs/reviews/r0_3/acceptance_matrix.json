@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1108
+  "named_followups": 1101
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15194,32 +15194,11 @@
    "recorded_by": "CB-5-ERRNO-CORRELATION"
   },
   {
-   "id": "CUSTODY-BREAKAGE-ERRNO-REFUSAL-LINE",
-   "title": "The rule 5h observation-leak refusal names its acquisition by the preprocessed line",
-   "why": "Card CB-5's refusal text (legacy_observation_leak.rs `refusal`) embeds the Leak's acquisition_line, which is the gateway's preprocessed line: at Fluent Bit 26af7778b95 new_integer's two refusals read `leak of the line 25033 acquisition` / `25037`, while the base's leak leaves were presented as `fts_values.c:1405` / `:1409` (diagnostic_presentation maps Leak acquisition lines; an Unsupported description is not mapped). Presentation only: the verdict and the diagnostic's origin (fts_values.c:1413) are correct. DISCHARGE: carry the acquisition coordinate through presentation (a structured refusal field mapped like a Leak's, or the source coordinate in the text), re-sync the errno_correlation lock if its keys change, and re-measure new_integer.",
-   "source": "docs/reports/cb-5-errno-correlation/README.md",
-   "recorded_by": "CB-5-ERRNO-CORRELATION"
-  },
-  {
-   "id": "K4-TYPEDEF-POINTER-LOCAL-ELEMENT",
-   "title": "A block-scope local, or a formal spelled through a pointer typedef to a struct, is still read differently from its pointer spelling",
-   "why": "FQ-22 (rule 68a) reads only a formal declared exactly `A NAME` through an agreeing `typedef SPEC * A;` with a scalar `SPEC` (typed_field_access.rs::read_parameters). Two readings of the same synonym remain: (1) a block-scope local `A NAME;` (read_locals/read_declaration) still has no scalar element (`flb_sds_t s;`, `cfl_sds_t buf;` are common in Fluent Bit), and (2) a formal or local `T_p p` with `typedef struct T *T_p;` still has declared type Opaque where `struct T *p` has RecordPointer(T). Both are C11 6.7.8p3 synonym readings over the same consumers, but their verdict movement on the corpus route is unmeasured. DISCHARGE: extend rule 68a's reading to locals and to record pointees (or record a measured reason not to), with Lean parity in QCore.PointerTypedefFormal, typedef/spelled fixture pairs, and the opt-in `current` route measured before and after.",
-   "source": "docs/reports/fq-22-k4-typedef-pointer-formal-arithmetic/README.md",
-   "recorded_by": "FQ-22"
-  },
-  {
    "id": "R12H-PLAIN-NAME-VIEW-AT-ACTUAL",
    "title": "A punned or unclassified-pointee view of a plain name at a call actual is still admitted, though rule 10k's FL-05 table refuses it",
    "why": "R12H-NARROW narrowed only rule 12h (3)'s member-place table (round 3) to FL-05's. A probe on its tip (scratch test, not committed) found `int w(struct t *t) { d_len((int *)t); return 0; }` (a punned view of a plain name at a Borrowed actual, FL-05's fixture declarations) Safe; FL-05's typed reader would refuse the cast. The admission is by H-U's plain-name arm (`removable`, every identity-preserving class at a value position) or by hook H-U0 (`hides_an_identity`) after the lexical reader admitted the call; which was not attributed. Rule 12h's original text admits a punned view at a value position, so this is a policy divergence between the two readers of one position, not a measured defect. Not measured on the corpus. DISCHARGE: decide, with the user, whether the plain-name arm and H-U0's re-classification at a call actual share FL-05's table as the member-place arm now does; if so narrow them with Lean parity, migrated pins and a measured arbiter; otherwise record the divergence in rules 12h and 10k as intended.",
    "source": "docs/reports/r12h-narrow-place-view/README.md",
    "recorded_by": "R12H-NARROW"
-  },
-  {
-   "id": "BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS",
-   "title": "A call-free `while`/`for`/`do`-`while` connective with a null leaf keeps the neutral reading without refining the leaf",
-   "why": "FQ-26 lowers a call-free `if` connective with a null leaf through rule 5h's edges; loop positions are unchanged. A probe at base and tip: `while (p && n) { k_free(p); p = 0; } k_free(p);` reports a double release, as the single test `while (p != 0)` does (LOOP-NULL-STORE-AFTER-RELEASE's mechanism: the null store after the release does not reach the back edge), so a loop-position lowering shows no benefit until that follow-up lands. DEPENDS ON: LOOP-NULL-STORE-AFTER-RELEASE. DISCHARGE: extend the FQ-26 hook to the loop positions (each exit edge a loop_exit_edge, constraint 5c), with fixtures, Lean parity (QCore.BareConnectiveNullLeaf's facts over every visit, cf. ConditionCallDesugar.every_visit_re_evaluates_the_condition) and a measured route.",
-   "source": "docs/reports/fq-26-bare-connective-null-leaf-refinement/README.md",
-   "recorded_by": "FQ-26"
   },
   {
    "id": "OPENSSL-VERIFY-PATHS-WRITTEN-BUILTIN-LOOKUP-TABLES",
@@ -15256,13 +15235,6 @@
    "recorded_by": "FQ-35"
   },
   {
-   "id": "CHECKOUT-CRLF-DIGEST-PYTHON-ALL-HOST",
-   "title": "Two Python tooling digests read CRLF as LF on every host, outside the shared checkout-digest rule",
-   "why": "FQ-37 put every Rust production integrity check over checked-out text on one rule (qcore_schemas::checkout_pinned_content: raw bytes everywhere, the CRLF translation of the pinned LF content on Windows only). Two Python digests still replace CRLF with LF on every host: providers/contracts.py canonical_lf_sha256 (the load-path manifest pin check, line 1181) and scripts/call_boundary_acceptance.py fixtures_revision (the fixture tree identity). No tracked text file carries a CR, so neither has a current impact. DISCHARGE: apply the same rule (sys.platform == 'win32' for the translation, a CR only before LF) with a control that a CR-altered file is refused off Windows, or state the all-host scope as intended in docs/development/platform-evidence.md's checkout section.",
-   "source": "docs/reports/fq-37-checkout-crlf-digest-acceptance-unscoped/README.md",
-   "recorded_by": "FQ-37"
-  },
-  {
    "id": "RETENTION-HOLD-RUN-SECTION",
    "title": "Held retentions are named per row but have no run-wide section, and their standing reason names a held declaration",
    "why": "Since FQ-41 a named retention held for a lifetime review is Pending and listed in its row's review_holds (scope retention). The run-wide pending_human_review section (qcore_audit::pending_review, composed across checkpoints by HeldCalls) counts held declarations only, and legacy_review_standing's standing description says 'with every held declaration in force as written' also when the act is a retention review. DISCHARGE: a run-wide held-retention tally composed like HeldCalls, and standing-reason wording naming the act, with no verdict moving.",
@@ -15296,30 +15268,11 @@
    "source": "docs/reports/fq-52-unbounded-depth-ast-readers/README.md"
   },
   {
-   "id": "TOKEN-ROUTE-STATEMENT-NESTING-STACK",
-   "title": "The token route still recurses once per nested statement level and overflows a 2 MiB thread on deep nesting",
-   "why": "Registered by FQ-55 (rule 13za), which made the `else if` chain iterative. Nested statements that are not a chain (blocks, `if` inside `if`, loops) still recurse once per level in the legacy parser (`parse_statement` -> `parse_block` / `parse_statement_body`), the CFG builder (`compile` -> `compile_sequence`) and the `Statement` drop. Measured on a 2 MiB thread with nested `if (...) {` levels: token route overflows at 45 (debug) and 1,183 (release), unit route at 44 and 1,176 (base: 43 / 382 and 42 / 379); Clang read 300 nested braces, so no Clang bound applies. A stack overflow is a crash, not a refusal. DISCHARGE: a nesting-depth bound in the parser that refuses by name before the measured debug overflow (with the corpus's deepest nesting measured below it), or an explicit-stack reading of nested statements and an iterative drop.",
-   "source": "docs/reports/fq-55-token-route-else-if-recursion-stack/README.md"
-  },
-  {
-   "id": "AUDIT-WITHHELD-SAFE-UNITS-SHADOWED",
-   "title": "The audit's `withheld_safe_units` counter counts an arm the gateway pre-empts on the audit route",
-   "why": "MEASURED by card FQ-60 (route fixture and mutation harness): every audit route analyses under `LegacyFunctionScope::MainSourceDefinitions`, where the gateway's certificate-scope gate (`build_certificate_scope_from_evidence`, crates/qcore-c-gateway/src/legacy_c.rs) rebuilds the enumeration inventory from the same raw and line-marked evidence and returns `Unknown` (reason `certificate target scope could not be established: ...`) before the audit's `withhold_by_inventory` sees a `Safe` result. So `AuditCounts::withheld_safe_units` (published in compose totals and checkpoints) is reached only if the two inventories differ, and a unit withheld for its inventory is counted as an ordinary `unknown_units` row. Fail-closed (the verdict is Unknown either way); a records/precision-of-accounting gap. DISCHARGE: count a gateway scope withholding as withheld (e.g. a typed reason on the gateway's Unknown), or state the counter as the backstop's and measure it 0 over the pinned corpus.",
-   "source": "docs/reports/fq-60-w45-sr5-pending-inventory-arm-undriven/README.md"
-  },
-  {
    "id": "SOURCE-REVIEW-FOR-INCREMENT-PRECISION",
    "title": "The source review keeps two conservative joins around a for statement",
    "why": "Found by SOURCE-REVIEW-FOR-INCREMENT-ORDER. To stay narrowing-only, rule 11rc reads a for statement's increment once from the condition-test state (so for (;; use(x)) { x = 1; } stays Unknown although every path to the increment writes x) and joins the post-loop state with the state before the initializer (so for (x = 0; c; ) {} use(x); stays Unknown). DISCHARGE: read the increment only from the body's end joined with every continue, and exit from the condition-test states only, with Lean parity (a precision gain, Unknown -> Safe), controls and the measured review rows it moves.",
    "source": "docs/reports/source-review-for-increment-order/README.md",
    "recorded_by": "SOURCE-REVIEW-FOR-INCREMENT-ORDER"
-  },
-  {
-   "id": "LOADER-ABI-MODES-REFINEMENT-ORDERING",
-   "title": "Five declarations stay withdrawn by FQ-56's refinement arm: three weaker than their bodies, two Derived results the derived-result route does not reproduce",
-   "why": "FQ-56 (narrowed) compares a declared Derived result over an ordinary None against the validated W43/rule 119 derived-result route, admitting flb_input_name, flb_output_name and ctr_resource_span_get_resource. Remaining withdrawals: cio_chunk_unlock, cio_file_native_resize, flb_oauth2_invalidate_token declare resource_borrowed where W4 derives Owned{nonnull} (a contract review: declare resource_owned, provider sync and lock diff); ctr_id_get_buf (return cid->buf through an implicit char* to void* conversion, outside rule 119's Clang-confirmed shapes) and yyjson_doc_get_root (declared Interior, const_dropped; the route publishes neither). The latter two cost precision only. DISCHARGE: review the three Borrowed/Owned contracts; extend rule 119 (pointer-conversion returns, an Interior/const_dropped reading of a ternary member return) with Lean parity, or leave them withdrawn with this measured reason.",
-   "source": "docs/reports/fq-56-loader-abi-modes-corpus-property/README.md",
-   "recorded_by": "FQ-56"
   },
   {
    "id": "LOADER-ABI-MODES-CENSUS-REMAINDER",

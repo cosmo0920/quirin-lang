@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn observation_leak_refusal_maps_acquisition_line_like_leak() {
-        let marked = "# 1 \"header.h\" 1\nint h;\n# 1405 \"fts_values.c\" 2\nvoid *v = make();\n# 1413 \"fts_values.c\"\nreturn fail();\n";
+        let marked = "# 1 \"fts_values.c\"\n# 1 \"header.h\" 1\nint h;\n# 1405 \"fts_values.c\" 2\nvoid *v = make();\nreturn fail();\n";
         let preprocessed = "int h;\nvoid *v = make();\nreturn fail();\n";
         let map = map_marked_preprocessing(marked, preprocessed);
         let sources = DiagnosticSources::new(&map, "", preprocessed);
@@ -260,7 +260,7 @@ mod tests {
         };
         let presented_refusal = sources.describe(&refusal_diag, "fts_values.c");
         let presented_leak = sources.describe(&leak_diag, "fts_values.c");
-        assert_eq!(presented_refusal.site, "fts_values.c:1413");
+        assert_eq!(presented_refusal.site, "fts_values.c:1406");
         assert_eq!(presented_refusal.site, presented_leak.site);
         assert!(
             presented_refusal
