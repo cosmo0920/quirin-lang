@@ -151,6 +151,19 @@ fn assert_safe(entry: &str, unit: &str) {
     assert_eq!(status, AnalysisStatus::Safe, "{entry}: {found:?}");
 }
 
+/// `entry` is refused for the typedef'd `view` alone (rule 12h), and Safe with
+/// the view spelled `tagged`.
+fn assert_view_spelling_decides(entry: &str, unit: &str, view: &str, tagged: &str) {
+    assert_eq!(
+        assert_not_safe(entry, unit),
+        ["pointer view of plain name at call actual refused by rule 12h/10k"],
+        "{entry}"
+    );
+    let spelled = unit.replace(view, tagged);
+    assert_ne!(spelled, unit);
+    assert_safe(entry, &spelled);
+}
+
 fn assert_not_safe(entry: &str, unit: &str) -> Vec<String> {
     let (status, found) = leaves(entry, unit);
     assert_ne!(status, AnalysisStatus::Safe, "{entry}: {found:?}");
@@ -219,7 +232,15 @@ fn the_corpus_destructors_that_release_the_base_too() {
     assert_safe("rd_kafka_Node_destroy", node);
     // Its one-line wrapper (`rdkafka_aux.c`), in the same unit, reads the
     // destructor's published summary.
-    assert_safe("rd_kafka_Node_free", node);
+    // Deliberate pin update, card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h):
+    // the typedef'd pointee of its cast is unclassified, so the wrapper is
+    // refused for that alone; spelled with the tag it is Safe.
+    assert_view_spelling_decides(
+        "rd_kafka_Node_free",
+        node,
+        "(rd_kafka_Node_t *)node",
+        "(struct rd_kafka_Node_s *)node",
+    );
     assert_safe(
         "rd_kafka_mock_error_stack_destroy",
         "typedef struct rd_kafka_mock_error_stack_s {\n  int id;\n  int cnt;\n  int size;\n  int *errs;\n} rd_kafka_mock_error_stack_t;\n\
@@ -231,7 +252,12 @@ fn the_corpus_destructors_that_release_the_base_too() {
          static void rd_kafka_share_ack_batch_entry_destroy_free(void *ptr) {\n        rd_kafka_share_ack_batch_entry_destroy(\n            (rd_kafka_share_ack_batch_entry_t *)ptr);\n}\n\
          void (*entry_free_cb)(void *) = rd_kafka_share_ack_batch_entry_destroy_free;\n";
     assert_safe("rd_kafka_share_ack_batch_entry_destroy", entry);
-    assert_safe("rd_kafka_share_ack_batch_entry_destroy_free", entry);
+    assert_view_spelling_decides(
+        "rd_kafka_share_ack_batch_entry_destroy_free",
+        entry,
+        "(rd_kafka_share_ack_batch_entry_t *)ptr",
+        "(struct rd_kafka_share_ack_batch_entry_s *)ptr",
+    );
 }
 
 /// Rule 5k's shape over a typedef-spelled base (the parent released after its

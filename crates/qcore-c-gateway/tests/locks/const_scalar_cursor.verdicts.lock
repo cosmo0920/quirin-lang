@@ -1,0 +1,55 @@
+{
+  "cases": {
+    "is_float_and_json_find_escapable_simd_are_decided_by_their_view_spelling#01": {
+      "contracts": "const_scalar_cursor",
+      "contracts_sha256": "d2a3fe6cefcd894fe50b6a97bea55e6295e6da7cca27fb6dbc5930da594a1f48",
+      "diagnostics": [
+        "Unsupported { description: \"pointer view of plain name at call actual refused by rule 12h/10k\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "71089f49548f0da8792552ef554acc0884f703772d25da37f4f6237e73f24406",
+      "verdict": "Unknown"
+    },
+    "is_float_and_json_find_escapable_simd_are_decided_by_their_view_spelling#02": {
+      "contracts": "const_scalar_cursor",
+      "contracts_sha256": "d2a3fe6cefcd894fe50b6a97bea55e6295e6da7cca27fb6dbc5930da594a1f48",
+      "diagnostics": [
+        "Unsupported { description: \"pointer view of plain name at call actual refused by rule 12h/10k\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f2b599e45b2866f35381e67b598a322fa97f007f822d8bb4c65e00a28d60c60a",
+      "verdict": "Unknown"
+    },
+    "is_float_and_json_find_escapable_simd_are_decided_by_their_view_spelling#03": {
+      "contracts": "const_scalar_cursor",
+      "contracts_sha256": "d2a3fe6cefcd894fe50b6a97bea55e6295e6da7cca27fb6dbc5930da594a1f48",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4fd2452d04674f3dff011f972ad9cc7782d1f9a42e057e4c4d3d10eade68880c",
+      "verdict": "Safe"
+    },
+    "is_float_and_json_find_escapable_simd_are_decided_by_their_view_spelling#04": {
+      "contracts": "const_scalar_cursor",
+      "contracts_sha256": "d2a3fe6cefcd894fe50b6a97bea55e6295e6da7cca27fb6dbc5930da594a1f48",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "36220715a5986b186d053b77edea92542f6009c4c400cce55dd9457d688fb6f9",
+      "verdict": "Safe"
+    },
+    "is_float_and_json_find_escapable_simd_are_decided_by_their_view_spelling#05": {
+      "contracts": "const_scalar_cursor",
+      "contracts_sha256": "d2a3fe6cefcd894fe50b6a97bea55e6295e6da7cca27fb6dbc5930da594a1f48",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2f0c2098e6016da76a3d9aec3085332fac1a874143145e62974ae5e6ac370fb0",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "const_scalar_cursor"
+}

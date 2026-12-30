@@ -1,0 +1,138 @@
+{
+  "cases": {
+    "address_taken_widened_binding_stays_fail_closed#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"call to uncontracted function `touch`\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4912cddda93198f0d7aca57698edf1642c44cbcea3ce8093596905faddb334d4",
+      "verdict": "Unsafe"
+    },
+    "decided_single_arm_null_guard_remains_safe#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "710ff4b17f7c981aba1a5ead17fa0965f2501db680c00eb7c2f37b44924540df",
+      "verdict": "Safe"
+    },
+    "widened_null_guard_before_out_slot_store_is_unknown_without_leaks#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a4cd01b14cf8b73b905ccb44cd459fc130a18d71d2767d0045bf10136aae8cc4",
+      "verdict": "Unknown"
+    },
+    "widened_null_guard_before_out_slot_store_is_unknown_without_leaks#02": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3eeba5e214705ccfa68a02c263d00862c347d3c1e59bde9891412385b76f16b9",
+      "verdict": "Unknown"
+    },
+    "widened_null_guard_keeps_double_release_before_guard#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7062fef9977e0a561e0cd7417082695b7f6770d9404300c3f1a7cb3e0aef04ff",
+      "verdict": "Unsafe"
+    },
+    "widened_null_guard_keeps_double_release_on_null_edge#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a16008e32e7c275ef3a6aa4da6a72f274f5d427abf375ed970e323e6d2d30959",
+      "verdict": "Unsafe"
+    },
+    "widened_null_guard_keeps_non_null_leak_across_join#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c7f0ee8ffb693215c97b06982fdeb77ca4cef3e7a3b36dbb685f98f03082f264",
+      "verdict": "Unsafe"
+    },
+    "widened_null_guard_keeps_overwritten_site_leak_on_null_edge#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fb7c4dc94911b009eb43bc8c37e49e91e87fdedbefebbaccfc1c0c1d0101c613",
+      "verdict": "Unsafe"
+    },
+    "widened_null_guard_keeps_real_leak_on_non_null_edge#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a25afd796f3f2bec2721cf705398b44dd31cf8673dd37b76c7e67d9823e6ec6",
+      "verdict": "Unsafe"
+    },
+    "widened_null_guard_keeps_unrelated_live_leak_on_null_edge#01": {
+      "contracts": "widened_null_guard",
+      "contracts_sha256": "d326c25bc32cb1928eb7bd245dc459e294ea6be40ac06c34b99ff7859592e7f5",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b2ae097684332695956f39e642a82952e2a7ab29c19e19500d2208ee402eab6a",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "widened_null_guard"
+}
