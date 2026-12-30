@@ -155,6 +155,24 @@ fn standalone_host_refuses_v1_assertions_with_empty_and_nonempty_coverage() {
 }
 
 #[cfg(unix)]
+fn create_fifo(path: &std::path::Path) {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let c_path = CString::new(path.as_os_str().as_bytes()).unwrap();
+    // SAFETY: `c_path` is a valid NUL-terminated C string; `mkfifo` only reads
+    // the pointer for the duration of the syscall.
+    let rc = unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) };
+    assert_eq!(
+        rc,
+        0,
+        "mkfifo({}): {}",
+        path.display(),
+        std::io::Error::last_os_error()
+    );
+}
+
+#[cfg(unix)]
 #[test]
 fn closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request() {
     use std::{
@@ -189,22 +207,88 @@ fn closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request() {
     // The descendant outlives the declared budget by construction; the bound
     // below is derived from these two declared figures, never from a fixed
     // wall-clock constant (card `VERIFIER-HOST-EARLY-ARM-OVERLOAD`).
+    //
+    // Synchronize the direct child with its background descendant via a FIFO
+    // handshake so the direct child exits 0 only after the descendant has
+    // started and written its started marker. Under heavy CPU load the 40 ms
+    // deadline can fire before the shell finishes starting the descendant and
+    // exiting; such a run is demonstrably vacuous (`exit_code.is_none()` while
+    // the full budget elapsed without the descendant finishing) and is retried
+    // up to a bounded limit rather than silently accepted as a passing
+    // exercise of the arm (card `VERIFIER-HOST-EARLY-ARM-VACUOUS-UNDER-LOAD`).
     let budget_ms = manifest.limits.timeout_ms;
     let descendant_ms: u64 = 300;
     assert!(budget_ms < descendant_ms);
-    write_script(&format!(
-        "exec 0<&-\n(/bin/sleep {}.{:03}; : > descendant.marker) &\nexit 0",
-        descendant_ms / 1000,
-        descendant_ms % 1000
-    ));
-    let provider = UnverifiedProvider::new(manifest.clone(), &package).unwrap();
-    let start = Instant::now();
-    assert_eq!(provider.verify(&request), Err(ProviderFailure::Timeout));
-    let observed = start.elapsed();
-    // Causal, so load cannot move it: the descendant writes its marker before
-    // it exits, so a host that waited for the descendant anywhere before
-    // returning finds the marker already present.
-    assert!(!package.join("descendant.marker").exists());
+    const MAX_EARLY_ARM_ATTEMPTS: usize = 16;
+    let mut vacuous_retries: usize = 0;
+    let mut exercised = None;
+    for attempt in 0..MAX_EARLY_ARM_ATTEMPTS {
+        let ready_fifo_name = format!("descendant-{attempt}.ready.fifo");
+        let started_name = format!("descendant-{attempt}.started");
+        let marker_name = format!("descendant-{attempt}.marker");
+        let ready_fifo = package.join(&ready_fifo_name);
+        let started_marker = package.join(&started_name);
+        let descendant_marker = package.join(&marker_name);
+        create_fifo(&ready_fifo);
+        write_script(&format!(
+            "exec 0<&-\n\
+             (: > {started_name}; : > {ready_fifo_name}; /bin/sleep {}.{:03}; : > {marker_name}) &\n\
+             : < {ready_fifo_name}\n\
+             exit 0",
+            descendant_ms / 1000,
+            descendant_ms % 1000
+        ));
+        let provider = UnverifiedProvider::new(manifest.clone(), &package).unwrap();
+        let start = Instant::now();
+        let result = provider.verify(&request);
+        let observed = start.elapsed();
+        let record = provider.last_execution().unwrap();
+        // Causal, so load cannot move it: the descendant writes its marker
+        // before it exits, so a host that waited for the descendant anywhere
+        // before returning finds the marker already present.
+        assert!(
+            !descendant_marker.exists(),
+            "attempt {attempt} (vacuous_retries={vacuous_retries}): descendant finished before verify returned: result={result:?}, record={record:?}"
+        );
+        // An early deadline is never a load-induced vacuous run; fail
+        // immediately rather than retrying.
+        assert!(
+            budget_ms <= record.wall_time_ms,
+            "attempt {attempt} (vacuous_retries={vacuous_retries}): budget {budget_ms} ms, record {} ms, observed {observed:?}, result={result:?}",
+            record.wall_time_ms
+        );
+        let descendant_started = started_marker.exists();
+        let direct_child_exited_zero = record.exit_code == Some(0);
+        if !direct_child_exited_zero || !descendant_started {
+            // Demonstrably vacuous: the deadline beat the shell before the
+            // direct child could start the descendant, finish the FIFO
+            // handshake, and exit 0. Only a timeout or deadline-time broken
+            // pipe with no direct-child exit qualifies; any other outcome fails
+            // immediately.
+            assert!(
+                record.exit_code.is_none()
+                    && matches!(
+                        result,
+                        Err(ProviderFailure::Timeout) | Err(ProviderFailure::RequestUnconsumed(_))
+                    ),
+                "attempt {attempt} (vacuous_retries={vacuous_retries}): non-vacuous mismatch: result={result:?}, record={record:?}, descendant_started={descendant_started}"
+            );
+            vacuous_retries += 1;
+            continue;
+        }
+        exercised = Some((result, observed, record, descendant_marker));
+        break;
+    }
+    let (result, observed, record, descendant_marker) = exercised.unwrap_or_else(|| {
+        panic!(
+            "early arm remained vacuous across all {MAX_EARLY_ARM_ATTEMPTS} attempts (vacuous_retries={vacuous_retries}): descendant never started and handed off before the {budget_ms} ms deadline"
+        )
+    });
+    assert_eq!(
+        result,
+        Err(ProviderFailure::Timeout),
+        "exercised after {vacuous_retries} vacuous retries: record={record:?}"
+    );
     // The declared budget governs the host's execution record, which starts
     // after the request is encoded. Encoding the 8 MiB request is host work
     // outside the budget and, unoptimised, dominates `observed` under load:
@@ -213,17 +297,20 @@ fn closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request() {
     // `docs/reports/fq-84-verifier-host-early-arm-overload/`). The deadline
     // fired no earlier than the budget, the record fits inside the caller's
     // own observation, and the execution ended before the descendant could.
-    let record = provider.last_execution().unwrap();
     assert_eq!(record.outcome, ProcessOutcome::WallClockTimeout);
+    assert_eq!(record.exit_code, Some(0));
     assert!(
         budget_ms <= record.wall_time_ms
             && u128::from(record.wall_time_ms) <= observed.as_millis()
             && record.wall_time_ms < descendant_ms,
-        "budget {budget_ms} ms, record {} ms, observed {observed:?}, descendant {descendant_ms} ms",
+        "budget {budget_ms} ms, record {} ms, observed {observed:?}, descendant {descendant_ms} ms, vacuous_retries {vacuous_retries}",
         record.wall_time_ms
     );
     std::thread::sleep(Duration::from_millis(descendant_ms + 50));
-    assert!(!package.join("descendant.marker").exists());
+    assert!(
+        !descendant_marker.exists(),
+        "descendant survived timeout and wrote marker (vacuous_retries={vacuous_retries})"
+    );
 
     write_script("exec 0<&-\n/bin/sleep 0.3\n: > live.marker");
     // Allow the shell to execute the close even on a slower macOS scheduler;
