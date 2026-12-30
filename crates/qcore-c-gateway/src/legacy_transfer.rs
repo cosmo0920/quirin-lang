@@ -3458,16 +3458,7 @@ fn analyze_cfg_with_entry_collected(
     );
     // Card W44-LEAK-PIN-AUDIT: the leak-witness census (a measurement only).
     #[cfg(feature = "indirect-census")]
-    leak_witness::record(
-        &cfg,
-        &incoming,
-        &acquisition_lines,
-        &context,
-        &alias,
-        &joined,
-        entry_custody,
-        &diagnostics,
-    );
+    leak_witness::record(&replay, &incoming, &diagnostics);
 
     // Read the settled exit states once the work list is stable, so that a
     // summary describes the joined behavior of every reachable return rather

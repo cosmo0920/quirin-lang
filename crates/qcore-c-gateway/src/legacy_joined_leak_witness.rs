@@ -93,11 +93,11 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::{
-    AbstractState, EntryCustody, LIVE, LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind,
-    NodeAliasFacts, PointerRefinement, TransferContext, field_link_join_route,
-    instruction_produced_sites, is_path_poisoning, joined_provenance, loop_generations_route,
-    refine_collection_edge, refine_edge, refine_nonzero_flag_edge, refused_operands, refused_test,
-    transfer, update_nonzero_scalar_flags,
+    AbstractState, EntryCustody, LIVE, LegacyCfg, LegacyCfgNode, LegacyDiagnostic,
+    LegacyDiagnosticKind, NodeAliasFacts, PointerRefinement, TransferContext,
+    field_link_join_route, instruction_produced_sites, is_path_poisoning, joined_provenance,
+    loop_generations_route, refine_collection_edge, refine_edge, refine_nonzero_flag_edge,
+    refused_operands, refused_test, transfer, update_nonzero_scalar_flags,
 };
 
 /// The decision (`QCore.SettledLeakJoined.publishes`): a held report is
@@ -134,6 +134,81 @@ pub(super) struct Step {
     edges: Vec<Option<AbstractState>>,
 }
 
+/// One node's output, per-edge outputs, and census metadata recorded during
+/// the exact same work-list replay step (`Replay::step_census`).
+#[cfg(feature = "indirect-census")]
+pub(super) struct CensusStep {
+    pub(super) output: AbstractState,
+    pub(super) edges: Vec<Option<AbstractState>>,
+    pub(super) read: BTreeSet<usize>,
+    pub(super) called: BTreeSet<usize>,
+    pub(super) withdrawn: BTreeSet<usize>,
+    pub(super) local: BTreeSet<LegacyDiagnostic>,
+    pub(super) edge_unknown: Vec<bool>,
+}
+
+trait StepObserver {
+    fn on_post_shift(
+        &mut self,
+        _cfg: &LegacyCfg,
+        _node: &LegacyCfgNode,
+        _state: &AbstractState,
+        _handed: &BTreeSet<usize>,
+    ) {
+    }
+
+    fn on_local_diagnostics(&mut self, _local: BTreeSet<LegacyDiagnostic>) {}
+
+    fn on_edge_unknown(&mut self, _is_unknown: bool) {}
+}
+
+struct NoopObserver;
+
+impl StepObserver for NoopObserver {}
+
+#[cfg(feature = "indirect-census")]
+#[derive(Default)]
+struct CensusObserver {
+    read: BTreeSet<usize>,
+    called: BTreeSet<usize>,
+    withdrawn: BTreeSet<usize>,
+    local: BTreeSet<LegacyDiagnostic>,
+    edge_unknown: Vec<bool>,
+}
+
+#[cfg(feature = "indirect-census")]
+impl StepObserver for CensusObserver {
+    fn on_post_shift(
+        &mut self,
+        cfg: &LegacyCfg,
+        node: &LegacyCfgNode,
+        state: &AbstractState,
+        handed: &BTreeSet<usize>,
+    ) {
+        self.read = refused_operands::handed_sites(
+            state,
+            &cfg.publications.line_reads,
+            node,
+            refused_operands::HandOn::Escape,
+        );
+        self.called = refused_operands::handed_sites(
+            state,
+            &cfg.publications.line_reads,
+            node,
+            refused_operands::HandOn::Operand,
+        );
+        self.withdrawn = handed.clone();
+    }
+
+    fn on_local_diagnostics(&mut self, local: BTreeSet<LegacyDiagnostic>) {
+        self.local = local;
+    }
+
+    fn on_edge_unknown(&mut self, is_unknown: bool) {
+        self.edge_unknown.push(is_unknown);
+    }
+}
+
 fn live(state: &AbstractState, site: usize) -> bool {
     state
         .resources
@@ -154,6 +229,39 @@ impl Replay<'_, '_> {
     /// outputs, exactly as `analyze_cfg_with_entry_collected` computes them
     /// (diagnostics discarded). An edge the refinement removes is `None`.
     fn step(&self, node_id: usize, state: AbstractState) -> Step {
+        self.step_with(node_id, state, &mut NoopObserver)
+    }
+
+    /// Execute [`Self::step`] while recording the leak-witness census metadata
+    /// from the exact same post-shift state, local diagnostics, and edge
+    /// refinements (card LEAK-WITNESS-CENSUS-REPLAY-DRIFT).
+    #[cfg(feature = "indirect-census")]
+    pub(super) fn step_census(&self, node_id: usize, state: AbstractState) -> CensusStep {
+        let mut observer = CensusObserver::default();
+        let step = self.step_with(node_id, state, &mut observer);
+        CensusStep {
+            output: step.output,
+            edges: step.edges,
+            read: observer.read,
+            called: observer.called,
+            withdrawn: observer.withdrawn,
+            local: observer.local,
+            edge_unknown: observer.edge_unknown,
+        }
+    }
+
+    /// Whether the uncut replay reproduces the settled work-list states
+    /// exactly (rule 84 premise P3, shared with the leak-witness census).
+    pub(super) fn agrees_with(&self, settled: &[Option<AbstractState>]) -> bool {
+        self.fixed_point(None) == settled
+    }
+
+    fn step_with<O: StepObserver>(
+        &self,
+        node_id: usize,
+        state: AbstractState,
+        observer: &mut O,
+    ) -> Step {
         let cfg = self.cfg;
         let context = self.context;
         let node = &cfg.nodes[node_id];
@@ -170,6 +278,7 @@ impl Replay<'_, '_> {
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
         let handed_interior =
             refused_operands::read_interior(&state, &cfg.publications.line_reads, node);
+        observer.on_post_shift(cfg, node, &state, &handed);
         // Card R130-CFL-ARENA-EXT (rule 111): as in the work list.
         let watched = super::owned_unless::watch(&state);
         // Card FIX-SCALAR-FLAG-LOOP-REPLAY: the scalar-flag correlation the
@@ -199,6 +308,7 @@ impl Replay<'_, '_> {
         loop_generations_route::settle_refused(&shifted, &mut output, &local);
         field_link_join_route::prune(&mut output);
         output.unmodeled |= local.iter().any(is_path_poisoning);
+        observer.on_local_diagnostics(local);
         let edges = (0..node.successors.len())
             .map(|edge| {
                 let mut edge_output = output.clone();
@@ -220,18 +330,22 @@ impl Replay<'_, '_> {
                     &cfg.scalar_eq_one_branches,
                     &mut edge_output,
                 );
-                if let Some((_, refinement)) = refine_edge(
+                let refinement = refine_edge(
                     &node.instruction,
                     edge,
                     &mut edge_output,
                     &context.site_kinds,
-                ) {
-                    let refinement = super::borrowed_path_local_route::guard_refinement(
+                )
+                .map(|(_, refinement)| {
+                    super::borrowed_path_local_route::guard_refinement(
                         refinement,
                         &node.instruction,
                         &output,
                         &context.traversal,
-                    );
+                    )
+                });
+                observer.on_edge_unknown(matches!(refinement, Some(PointerRefinement::Unknown)));
+                if let Some(refinement) = refinement {
                     match refinement {
                         PointerRefinement::Infeasible if node.loop_exit_edge == Some(edge) => {
                             edge_output = output.clone();
@@ -487,7 +601,7 @@ pub(super) fn settle(
     // candidate (card FIX-SCALAR-FLAG-LOOP-REPLAY), so no leak is settled
     // from a state the work list never reached. A withdrawn candidate sits
     // beside an `Unknown` or `Pending` leaf, so the row is never `Safe`.
-    let agrees = replay.fixed_point(None) == settled;
+    let agrees = replay.agrees_with(settled);
     debug_assert!(agrees, "the replay must reproduce the custody work list");
     if !agrees {
         return;

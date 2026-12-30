@@ -56,11 +56,11 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::sync::Mutex;
 
+use super::joined_leak_route::Replay;
 use super::{
     AbstractState, EntryCustody, LIVE, LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind,
-    LegacyInstruction, NodeAliasFacts, PointerRefinement, TransferContext,
-    instruction_produced_sites, joined_provenance, refine_collection_edge, refine_edge,
-    refused_operands, refused_test, transfer,
+    LegacyInstruction, PointerRefinement, TransferContext, instruction_produced_sites, refine_edge,
+    refused_operands, refused_test,
 };
 
 /// The environment variable naming the witness stream. Read only with the
@@ -263,25 +263,19 @@ fn live(state: &AbstractState, site: usize) -> bool {
 
 /// Record the witnesses of one settled analysis. A no-op unless
 /// [`LEAK_WITNESS_PATH_VARIABLE`] names a path.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn record(
-    cfg: &LegacyCfg,
+    replay: &Replay<'_, '_>,
     incoming: &[Option<AbstractState>],
-    acquisition_lines: &BTreeMap<usize, usize>,
-    context: &TransferContext<'_>,
-    alias: &[NodeAliasFacts],
-    joined: &[BTreeMap<usize, BTreeSet<String>>],
-    entry: &EntryCustody,
     diagnostics: &BTreeSet<LegacyDiagnostic>,
 ) {
     if std::env::var_os(LEAK_WITNESS_PATH_VARIABLE).is_none() {
         return;
     }
+    let cfg = replay.cfg;
     // Card SUP07-REFUSED-TEST-ACCUSATION: rule 12e's provenance, as in the
     // work list.
-    let tie_owned = refused_test::tie_facts(cfg);
-    let tie = tie_owned.as_deref().unwrap_or(joined);
-    record_refused_tests(cfg, incoming, acquisition_lines, context, tie);
+    let tie = replay.tie.unwrap_or(replay.joined);
+    record_refused_tests(cfg, incoming, replay.acquisition_lines, replay.context, tie);
     let reported = diagnostics
         .iter()
         .filter_map(|diagnostic| match diagnostic.kind {
@@ -294,16 +288,21 @@ pub(super) fn record(
     if reported.is_empty() {
         return;
     }
-    let invocation = INVOCATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let settled = settle(
-        cfg,
-        incoming,
-        acquisition_lines,
-        context,
-        alias,
-        joined,
-        tie,
+    // Card LEAK-WITNESS-CENSUS-REPLAY-DRIFT: assert agreement with the
+    // settled work-list states just as rule 84's replay does. Under
+    // `debug_assertions` a disagreement panics; in every build it suppresses
+    // witness emission so no census row is computed over states the work list
+    // never reached.
+    let agrees = replay.agrees_with(incoming);
+    debug_assert!(
+        agrees,
+        "the leak-witness census replay must reproduce the custody work list"
     );
+    if !agrees {
+        return;
+    }
+    let invocation = INVOCATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let settled = settle(replay, incoming, tie);
     let producers = cfg
         .nodes
         .iter()
@@ -323,7 +322,8 @@ pub(super) fn record(
     let refused_reacquisitions =
         super::loop_generations_route::refused_reacquisitions(cfg, incoming);
     for &(line, acquisition_line) in &reported {
-        let bases = acquisition_lines
+        let bases = replay
+            .acquisition_lines
             .iter()
             .filter(|(_, acquired)| **acquired == acquisition_line)
             .map(|(site, _)| *site)
@@ -357,7 +357,7 @@ pub(super) fn record(
             let best = best_witness(
                 cfg,
                 incoming,
-                entry,
+                replay.entry,
                 &settled,
                 &producers,
                 &refused_reacquisitions,
@@ -507,17 +507,16 @@ fn best_witness(
 }
 
 /// Re-run every reachable node's transfer and edge refinement from its settled
-/// incoming state, as the work list does.
+/// incoming state, sharing [`Replay::step_census`] with rule 84's replay so
+/// every work-list hook is applied identically.
 fn settle(
-    cfg: &LegacyCfg,
+    replay: &Replay<'_, '_>,
     incoming: &[Option<AbstractState>],
-    acquisition_lines: &BTreeMap<usize, usize>,
-    context: &TransferContext<'_>,
-    alias: &[NodeAliasFacts],
-    joined: &[BTreeMap<usize, BTreeSet<String>>],
     tie: &[BTreeMap<usize, BTreeSet<String>>],
 ) -> Vec<Settled> {
-    cfg.nodes
+    replay
+        .cfg
+        .nodes
         .iter()
         .enumerate()
         .map(|(node_id, node)| {
@@ -536,54 +535,10 @@ fn settle(
                     refusals: Vec::new(),
                 };
             };
-            // Card CG04-LOOP-SITE-GENERATIONS: as in the work list.
-            let mut local = BTreeSet::new();
-            let (state, shifted) = super::loop_generations_route::shift(
-                &cfg.function,
-                &cfg.pass_guarded_sites,
-                node,
-                state,
-                &mut local,
-            );
-            let read = refused_operands::handed_sites(
-                &state,
-                &cfg.publications.line_reads,
-                node,
-                refused_operands::HandOn::Escape,
-            );
-            let called = refused_operands::handed_sites(
-                &state,
-                &cfg.publications.line_reads,
-                node,
-                refused_operands::HandOn::Operand,
-            );
-            let withdrawn =
-                refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
-            let conditional = joined_provenance::release_site(node, &state, &joined[node_id]);
-            // Card R130-CFL-ARENA-EXT (rule 111): as in the work list.
-            let watched = super::owned_unless::watch(&state);
-            let mut output = transfer(
-                &cfg.function,
-                node_id,
-                node,
-                state,
-                acquisition_lines,
-                context,
-                &alias[node_id],
-                &mut local,
-            );
-            super::owned_unless::after_node(
-                &cfg.function,
-                node.line,
-                watched,
-                &mut output,
-                &mut local,
-            );
-            joined_provenance::finish_release(conditional, &mut output, &local);
-            refused_operands::apply(&mut output, &withdrawn, &local);
-            super::loop_generations_route::settle_refused(&shifted, &mut output, &local);
-            let refused = refused_operands::refused(&local);
-            let refusals = local
+            let step = replay.step_census(node_id, state);
+            let refused = refused_operands::refused(&step.local);
+            let refusals = step
+                .local
                 .iter()
                 .filter(|diagnostic| {
                     super::verdict::diagnostic_verdict(&diagnostic.kind)
@@ -595,20 +550,19 @@ fn settle(
                     text
                 })
                 .collect();
-            let marked = if refused && !withdrawn.is_empty() {
-                let mut probe = output.clone();
+            let marked = if refused && !step.withdrawn.is_empty() {
+                let mut probe = step.output.clone();
                 probe.unresolved_effect_sites.clear();
-                refused_operands::withdraw(&mut probe, &withdrawn);
+                refused_operands::withdraw(&mut probe, &step.withdrawn);
                 probe.unresolved_effect_sites
             } else {
                 BTreeSet::new()
             };
-            let mut edge_unknown = Vec::new();
-            let mut absent = Vec::new();
-            let edges = node
-                .successors
+            let absent = step
+                .edge_unknown
                 .iter()
                 .enumerate()
+<<<<<<< HEAD
                 .map(|(edge, _)| {
                     let mut edge_output = output.clone();
                     // Card CB-2 (rule 11qc): as the work list.
@@ -674,16 +628,35 @@ fn settle(
                         &context.collection_owners(),
                     )
                     .then_some(edge_output)
+=======
+                .map(|(edge, &is_unknown)| {
+                    is_unknown
+                        .then(|| refused_test::absent_edge_source(&node.instruction, edge))
+                        .flatten()
+                        .map(|source| {
+                            let targets = step
+                                .output
+                                .pointers
+                                .get(source)
+                                .map(|pointer| pointer.targets.clone())
+                                .unwrap_or_default();
+                            let tied = refused_test::tied_sites(&tie[node_id], source)
+                                .intersection(&targets)
+                                .copied()
+                                .collect();
+                            AbsentEdge { targets, tied }
+                        })
+>>>>>>> e73180284 (fix(gateway): share Replay::step with leak-witness census and assert settled agreement)
                 })
                 .collect();
             Settled {
-                output: Some(output),
+                output: Some(step.output),
                 refused,
-                read,
-                called,
+                read: step.read,
+                called: step.called,
                 marked,
-                edges,
-                edge_unknown,
+                edges: step.edges,
+                edge_unknown: step.edge_unknown,
                 absent,
                 instruction,
                 refusals,
