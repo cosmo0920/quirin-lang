@@ -34,9 +34,10 @@
 //!   their consumers' existing test files.
 //!
 //! A fact retired from production (destination (ii) of the card's plan)
-//! moves here with the fixture that exercises it. Running such facts through
-//! `quirin-audit` itself (a test profile whose load path adds this crate) is
-//! registered follow-up RSCM-E2E-AUDIT-ROUTE.
+//! moves here with the fixture that exercises it. Card
+//! **RSCM-E2E-AUDIT-ROUTE** exercises this crate through `quirin-audit`
+//! itself (`crates/qcore-audit/tests/rscm_e2e_audit_route.rs`) under a test
+//! profile whose extending load path adds `contracts/`.
 
 /// A frame-effect module (gateway rule 48 as amended) declaring the fixture
 /// callee `e2e_probe_reads_only` to write no object.
@@ -45,5 +46,12 @@ pub const FRAME_EFFECTS: &str = include_str!("../contracts/e2e/frame_effects.qv"
 /// The logical path of [`FRAME_EFFECTS`] under this crate's `contracts/`.
 pub const FRAME_EFFECTS_MODULE: &str = "e2e/frame_effects.qv";
 
-/// The fixture callee [`FRAME_EFFECTS`] declares.
+/// A resource-contract module (card RSCM-E2E-AUDIT-ROUTE) declaring the
+/// fixture callee `e2e_probe_reads_only` for `quirin-audit` end-to-end tests.
+pub const RESOURCE_PROBE: &str = include_str!("../contracts/e2e/probe.qv");
+
+/// The logical path of [`RESOURCE_PROBE`] under this crate's `contracts/`.
+pub const RESOURCE_PROBE_MODULE: &str = "e2e/probe.qv";
+
+/// The fixture callee [`FRAME_EFFECTS`] and [`RESOURCE_PROBE`] declare.
 pub const PROBE_CALLEE: &str = "e2e_probe_reads_only";

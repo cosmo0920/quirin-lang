@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// TESTING ONLY (card RSCM-E2E-AUDIT-ROUTE): resource-contract declaration for
+// the testing-only fixture callee `e2e_probe_reads_only` (whose frame-effect
+// fact lives beside it in `e2e/frame_effects.qv`). No production route or
+// shipped load path reads this module; an audit-level end-to-end test loads
+// `crates/qcore-e2e-contracts/contracts` through an extending load-path
+// manifest (`qcore_contract::load_path_manifest`).
+extern fn e2e_probe_reads_only(buf: ptr<const, u8>, len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

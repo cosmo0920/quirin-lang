@@ -49,3 +49,6 @@ libc = "0.2.189"
 
 [dev-dependencies]
 ed25519-dalek = { version = "2.2.0", default-features = false }
+# Card RSCM-E2E-AUDIT-ROUTE: testing-only contract crate; dev-dependency only
+# (`compiler/tests/workspace_layering.rs::e2e_contracts_are_a_dev_dependency_only`).
+qcore-e2e-contracts = { path = "../qcore-e2e-contracts", version = "0.1.0" }

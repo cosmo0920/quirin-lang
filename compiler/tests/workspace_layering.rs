@@ -189,6 +189,9 @@ const ALLOWED: &[(&str, &[&str])] = &[
             // Card W45-AUDIT-SUBCOMMAND-PLUGINS: the external-subcommand
             // protocol, a leaf SDK above the schema crate only.
             "quirin-audit-plugin",
+            // Card RSCM-E2E-AUDIT-ROUTE: testing-only contract crate; a
+            // dev-dependency only (`e2e_contracts_are_a_dev_dependency_only`).
+            "qcore-e2e-contracts",
         ],
     ),
     // The subcommand-plugin SDK links no core analysis crate (SHA-256 from the

@@ -216,6 +216,7 @@ dependencies = [
  "postcard",
  "qcore-c-gateway",
  "qcore-contract",
+ "qcore-e2e-contracts",
  "qcore-schemas",
  "qcore-verification",
  "qcore-verifier-host",
