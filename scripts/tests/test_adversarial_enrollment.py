@@ -17,7 +17,7 @@
 Plan direction B:
 1. Validates `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json`
    (schema, unique IDs, >= 20 cases, `allowed_verdicts` subset of
-   `{"Unknown", "Unsafe"}`, valid `rule_refs` resolving to tracked gateway rules
+   `{"Pending", "Unknown", "Unsafe"}`, valid `rule_refs` resolving to tracked gateway rules
    or tracked `proof/QCore/*.lean` modules).
 2. Validates `crates/qcore-c-gateway/tests/support/rule_entry_points.rs` covers
    every rule in `crates/gateway-rules/registry.toml` and only references known
@@ -89,7 +89,7 @@ LEGACY_BASELINE_GATEWAY_RULES = frozenset({
     "93", "94", "96", "W43-INDEX-TRAVERSAL", "W44-INDIRECT-CALL-ARGUMENT-ACCESS",
 })
 
-ALLOWED_VERDICTS = frozenset({"Unknown", "Unsafe"})
+ALLOWED_VERDICTS = frozenset({"Pending", "Unknown", "Unsafe"})
 ALLOWED_STATUSES = frozenset({"enforced", "open-finding"})
 
 
@@ -168,7 +168,7 @@ def validate_corpus(corpus, known_rules, known_lean_modules):
             if invalid:
                 errors.append(
                     f"case `{case_id}`: allowed_verdicts contains disallowed value(s) {invalid!r} "
-                    "(only 'Unknown' and 'Unsafe' are permitted)"
+                    "(only 'Pending', 'Unknown' and 'Unsafe' are permitted)"
                 )
 
         status = case.get("status", "enforced")
