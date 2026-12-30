@@ -237,6 +237,73 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ForIncrementPhase",
+          "name": "phase"
+        }
+      ],
+      "lean_fn": "recordsIncrementObservations",
+      "lean_output_type": "Bool",
+      "name": "records_increment_observations",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "preBodyInvalidation",
+          "input": {
+            "phase": "preBodyInvalidation"
+          }
+        },
+        {
+          "expected": true,
+          "id": "postBodyJoined",
+          "input": {
+            "phase": "postBodyJoined"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ForExitSource",
+          "name": "source"
+        }
+      ],
+      "lean_fn": "joinsForExit",
+      "lean_output_type": "Bool",
+      "name": "joins_for_exit",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "beforeInit",
+          "input": {
+            "source": "beforeInit"
+          }
+        },
+        {
+          "expected": true,
+          "id": "conditionTest",
+          "input": {
+            "source": "conditionTest"
+          }
+        },
+        {
+          "expected": true,
+          "id": "breakExit",
+          "input": {
+            "source": "breakExit"
+          }
+        }
+      ]
     }
   ]
 }

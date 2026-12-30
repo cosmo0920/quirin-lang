@@ -59,4 +59,23 @@ theorem rejoins_pass_vectors_hold :
     rejoinsPassVectors.all (fun (a0, a1, expected) => rejoinsPass a0 a1 == expected) = true := by
   decide
 
+def recordsIncrementObservationsVectors : List (ForIncrementPhase × Bool) :=
+  [ (.preBodyInvalidation, false)
+  , (.postBodyJoined, true)
+  ]
+
+theorem records_increment_observations_vectors_hold :
+    recordsIncrementObservationsVectors.all (fun (a0, expected) => recordsIncrementObservations a0 == expected) = true := by
+  decide
+
+def joinsForExitVectors : List (ForExitSource × Bool) :=
+  [ (.beforeInit, false)
+  , (.conditionTest, true)
+  , (.breakExit, true)
+  ]
+
+theorem joins_for_exit_vectors_hold :
+    joinsForExitVectors.all (fun (a0, expected) => joinsForExit a0 == expected) = true := by
+  decide
+
 end QCore.Vectors.SourceReviewForIncrementOrderVectors

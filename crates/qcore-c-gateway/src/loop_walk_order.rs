@@ -84,6 +84,48 @@ pub fn rejoins_pass(kind: LoopKind, end: PassEnd) -> bool {
     matches!(next_part(kind, end), Next::Increment | Next::Condition)
 }
 
+/// Card **SOURCE-REVIEW-FOR-INCREMENT-PRECISION** (gateway rule 11rc): which
+/// phase of a `for` statement's walk is reading the increment expression.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForIncrementPhase {
+    /// Pre-body invalidation pass from the condition-test state: computes
+    /// guard/status/refinement invalidations for later passes without
+    /// recording observations.
+    PreBodyInvalidation,
+    /// Post-body pass from the body's fall-through joined with every
+    /// `continue` state: records observations.
+    PostBodyJoined,
+}
+
+/// Whether the walk records observations when reading a `for` statement's
+/// increment in `phase`.
+#[must_use]
+pub fn records_increment_observations(phase: ForIncrementPhase) -> bool {
+    matches!(phase, ForIncrementPhase::PostBodyJoined)
+}
+
+/// Card **SOURCE-REVIEW-FOR-INCREMENT-PRECISION** (gateway rule 11rc): a
+/// candidate state to join into a `for` statement's post-loop exit state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForExitSource {
+    /// The state before the initializer ran (never joined: C11 §6.8.5.3
+    /// executes the initializer before the first condition test).
+    BeforeInit,
+    /// The condition-test state (after the initializer and condition).
+    ConditionTest,
+    /// The joined states of `break` statements targeting this loop.
+    BreakExit,
+}
+
+/// Whether a `for` statement's post-loop exit state joins `source`.
+#[must_use]
+pub fn joins_for_exit(source: ForExitSource) -> bool {
+    matches!(
+        source,
+        ForExitSource::ConditionTest | ForExitSource::BreakExit
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,8 +159,26 @@ mod tests {
         }
     }
 
-    /// `QCore.SourceReviewForIncrementOrder.nextPart` and `rejoinsPass`,
-    /// bound through `tests/vectors/loop_walk_order.vectors.json`.
+    fn increment_phase(name: &str) -> ForIncrementPhase {
+        match name {
+            "preBodyInvalidation" => ForIncrementPhase::PreBodyInvalidation,
+            "postBodyJoined" => ForIncrementPhase::PostBodyJoined,
+            other => panic!("unknown increment phase {other}"),
+        }
+    }
+
+    fn exit_source(name: &str) -> ForExitSource {
+        match name {
+            "beforeInit" => ForExitSource::BeforeInit,
+            "conditionTest" => ForExitSource::ConditionTest,
+            "breakExit" => ForExitSource::BreakExit,
+            other => panic!("unknown exit source {other}"),
+        }
+    }
+
+    /// `QCore.SourceReviewForIncrementOrder.nextPart`, `rejoinsPass`,
+    /// `recordsIncrementObservations` and `joinsForExit`, bound through
+    /// `tests/vectors/loop_walk_order.vectors.json`.
     #[test]
     fn decision_vectors_hold() {
         let vf = decision_vectors::VectorFile::from_json(include_str!(
@@ -137,6 +197,18 @@ mod tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(rows.len(), 12);
+        let rows = harness.assert_table(
+            "records_increment_observations",
+            |row| records_increment_observations(increment_phase(row.str("phase"))),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 2);
+        let rows = harness.assert_table(
+            "joins_for_exit",
+            |row| joins_for_exit(exit_source(row.str("source"))),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 3);
         harness.finish();
     }
 
@@ -147,5 +219,14 @@ mod tests {
         assert_eq!(next_part(LoopKind::Do, PassEnd::Continue), Next::Condition);
         assert!(!rejoins_pass(LoopKind::For, PassEnd::Break));
         assert!(!rejoins_pass(LoopKind::While, PassEnd::Leave));
+        assert!(!records_increment_observations(
+            ForIncrementPhase::PreBodyInvalidation
+        ));
+        assert!(records_increment_observations(
+            ForIncrementPhase::PostBodyJoined
+        ));
+        assert!(!joins_for_exit(ForExitSource::BeforeInit));
+        assert!(joins_for_exit(ForExitSource::ConditionTest));
+        assert!(joins_for_exit(ForExitSource::BreakExit));
     }
 }

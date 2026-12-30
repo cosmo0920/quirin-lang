@@ -116,6 +116,45 @@ theorem leave_never_rejoins (k : LoopKind) : rejoinsPass k .left = false := by
 theorem continue_always_rejoins (k : LoopKind) : rejoinsPass k .continued = true := by
   cases k <;> rfl
 
+/-- `loop_walk_order::ForIncrementPhase` (card SOURCE-REVIEW-FOR-INCREMENT-PRECISION). -/
+inductive ForIncrementPhase where
+  | preBodyInvalidation
+  | postBodyJoined
+  deriving DecidableEq, Repr
+
+/-- `loop_walk_order::records_increment_observations`. -/
+def recordsIncrementObservations : ForIncrementPhase → Bool
+  | .preBodyInvalidation => false
+  | .postBodyJoined => true
+
+theorem pre_body_invalidation_records_no_observations :
+    recordsIncrementObservations .preBodyInvalidation = false := rfl
+
+theorem post_body_joined_records_observations :
+    recordsIncrementObservations .postBodyJoined = true := rfl
+
+/-- `loop_walk_order::ForExitSource` (card SOURCE-REVIEW-FOR-INCREMENT-PRECISION). -/
+inductive ForExitSource where
+  | beforeInit
+  | conditionTest
+  | breakExit
+  deriving DecidableEq, Repr
+
+/-- `loop_walk_order::joins_for_exit`. -/
+def joinsForExit : ForExitSource → Bool
+  | .beforeInit => false
+  | .conditionTest => true
+  | .breakExit => true
+
+theorem before_init_never_joins_for_exit :
+    joinsForExit .beforeInit = false := rfl
+
+theorem condition_test_joins_for_exit :
+    joinsForExit .conditionTest = true := rfl
+
+theorem break_exit_joins_for_exit :
+    joinsForExit .breakExit = true := rfl
+
 /-- A straight-line statement. -/
 inductive Stmt where
   | write (v : Nat)
@@ -308,11 +347,16 @@ theorem walkEnd_sound (s : List Stmt) :
       · exact Or.inl h.1
       · exact Or.inl h.1
 
-/-- The walk reads the increment twice: from the entry state (so it keeps
-every observation the previous order made there) and from the body's pass
-ends joined. A use is admitted only if both readings admit it, which for the
-written set is the reading from their meet. -/
+/-- Card SOURCE-REVIEW-FOR-INCREMENT-PRECISION: the walk reads the increment
+only from the body's end joined with every `continue` (not intersected with
+the pre-body condition-test state). The pre-body invalidation pass computes
+only guard/status invalidations for later passes and records no observations. -/
 def incrementEntry (l : ForLoop) (y : Nat) : Bool :=
+  walkEnd (written (l.init ++ l.cond)) l.body y
+
+/-- The previous conservative increment entry (SOURCE-REVIEW-FOR-INCREMENT-ORDER),
+which also recorded observations from the pre-body condition-test state. -/
+def incrementEntryConservative (l : ForLoop) (y : Nat) : Bool :=
   written (l.init ++ l.cond) y && walkEnd (written (l.init ++ l.cond)) l.body y
 
 /-- **An increment use is admitted only if every first pass reaching the
@@ -320,18 +364,57 @@ increment wrote the variable before it.** -/
 theorem increment_use_dominated (l : ForLoop) (v : Nat) (p : List Stmt)
     (h : (v, p) ∈ admittedUses (incrementEntry l) [] l.inc) :
     ∀ q ∈ passes l.body, v ∈ writes (l.init ++ l.cond ++ q ++ p) := by
-  intro q _
-  have := admittedUses_sound (fun y => y ∈ writes (l.init ++ l.cond)) l.inc
-    (incrementEntry l) [] (by
+  intro q hq
+  have := admittedUses_sound
+    (fun y => y ∈ writes (l.init ++ l.cond) ∨ y ∈ writes q)
+    l.inc (incrementEntry l) []
+    (by
       intro y hy
-      simp only [incrementEntry, written, Bool.and_eq_true, decide_eq_true_eq] at hy
-      exact Or.inl hy.1) v p h
+      have hs := walkEnd_sound l.body (written (l.init ++ l.cond)) y hy q hq
+      simp only [written, decide_eq_true_eq] at hs
+      exact Or.inl hs)
+    v p h
   simp only [writes_append, List.mem_append] at this ⊢
-  rcases this with h' | h'
+  rcases this with (h' | h') | h'
   · rcases h' with h' | h'
     · exact Or.inl (Or.inl (Or.inl h'))
     · exact Or.inl (Or.inl (Or.inr h'))
+  · exact Or.inl (Or.inr h')
   · exact Or.inr h'
+
+/-- `for (;; use(x)) { x = 1; }`: every path to the increment writes `x`. -/
+def bodyWriteIncUseProbe : ForLoop :=
+  { init := [], cond := [], inc := [.use 0], body := [.write 0] }
+
+/-- **Precision gain**: the previous conservative reading refused
+`for (;; use(x)) { x = 1; }`; reading the increment only from the joined
+body end admits it. -/
+theorem conservative_refused_body_write_inc_use :
+    admittedUses (incrementEntryConservative bodyWriteIncUseProbe) [] bodyWriteIncUseProbe.inc = [] ∧
+      admittedUses (incrementEntry bodyWriteIncUseProbe) [] bodyWriteIncUseProbe.inc = [(0, [])] := by
+  decide
+
+/-- `for (;; use(x)) { if (c) continue; x = 1; }`: `continue` skips the write. -/
+def continueBeforeWriteIncUseProbe : ForLoop :=
+  { init := [], cond := [], inc := [.use 0], body := [.skipRest, .write 0] }
+
+/-- **Fail-closed control**: a `continue` before the write still refuses the
+increment use. -/
+theorem continue_before_write_inc_use_refused :
+    admittedUses (incrementEntry continueBeforeWriteIncUseProbe) []
+      continueBeforeWriteIncUseProbe.inc = [] := by
+  decide
+
+/-- `for (;; use(x)) { x = 1; if (c) continue; }`: every `continue` follows the write. -/
+def continueAfterWriteIncUseProbe : ForLoop :=
+  { init := [], cond := [], inc := [.use 0], body := [.write 0, .skipRest] }
+
+/-- Positive control: when every `continue` follows the write, the increment use
+is admitted. -/
+theorem continue_after_write_inc_use_admitted :
+    admittedUses (incrementEntry continueAfterWriteIncUseProbe) []
+      continueAfterWriteIncUseProbe.inc = [(0, [])] := by
+  decide
 
 /-- **A `do` loop's exit reads a state written on every pass end.** The exit
 after one pass sees the joined body end; the condition is read from it. -/
@@ -407,6 +490,71 @@ theorem before_join_refused_the_init_probe :
 /-- `for (j = 0; j < n; j++) k = j; sink(k);` stays refused. -/
 theorem body_only_probe_stays_refused :
     exitAfterInit { initProbe with body := [.use 0, .write 1] } 1 = false := by
+  decide
+
+/-! ### Condition-test exit state (card SOURCE-REVIEW-FOR-INCREMENT-PRECISION)
+
+Every way out of `for (init; cond; inc) body` runs `init` and the first
+`cond` before exiting (C11 §6.8.5.3). Joining the post-loop exit state from
+the condition-test states only (without the pre-initializer state) preserves
+guaranteed writes from both `init` and `cond` while keeping body-only writes
+unproved when the loop may execute zero times. -/
+
+/-- `walkEnd` is monotone: anything written before a pass stays written after. -/
+theorem walkEnd_mono (s : List Stmt) :
+    ∀ (w : Nat → Bool) (y : Nat), w y = true → walkEnd w s y = true := by
+  induction s with
+  | nil => intro w y h; exact h
+  | cons st s ih =>
+    intro w y h
+    cases st with
+    | write v =>
+      simp only [walkEnd]
+      exact ih (extend w v) y (by simp [extend, h])
+    | use _ => exact ih w y h
+    | skipRest =>
+      simp only [walkEnd, Bool.and_eq_true]
+      exact ⟨h, ih w y h⟩
+
+/-- Every way out of a `for` runs `init` and the first `cond` before `rest`. -/
+def condExitPath (l : ForLoop) (rest : List Stmt) : List Stmt :=
+  l.init ++ l.cond ++ rest
+
+/-- The post-loop exit state from condition-test states only (the first
+condition test joined with the post-body state, without `before`). -/
+def exitFromConditionTest (l : ForLoop) (y : Nat) : Bool :=
+  written (l.init ++ l.cond) y && walkEnd (written (l.init ++ l.cond)) l.body y
+
+/-- **Soundness of condition-test exit**: every variable held written on exit
+was written on every way out of the `for` loop. -/
+theorem for_cond_exit_sound (l : ForLoop) (y : Nat) (h : exitFromConditionTest l y = true)
+    (rest : List Stmt) : y ∈ writes (condExitPath l rest) := by
+  simp only [exitFromConditionTest, written, Bool.and_eq_true, decide_eq_true_eq] at h
+  have h1 := h.1
+  simp only [writes_append, List.mem_append] at h1
+  simp only [condExitPath, writes_append, List.mem_append]
+  rcases h1 with h1 | h1
+  · exact Or.inl (Or.inl h1)
+  · exact Or.inl (Or.inr h1)
+
+/-- **Precision**: writes in `init` or `cond` reach the post-loop exit. -/
+theorem init_or_cond_write_reaches_cond_exit (l : ForLoop) (v : Nat)
+    (h : v ∈ writes (l.init ++ l.cond)) : exitFromConditionTest l v = true := by
+  have hw : written (l.init ++ l.cond) v = true := by simp [written, h]
+  simp only [exitFromConditionTest, Bool.and_eq_true]
+  exact ⟨hw, walkEnd_mono l.body (written (l.init ++ l.cond)) v hw⟩
+
+/-- **Fail-closed control**: a write in the body alone never reaches the
+condition-test exit (when the loop may execute zero times). -/
+theorem body_only_write_never_reaches_cond_exit (l : ForLoop) (v : Nat)
+    (h : v ∉ writes (l.init ++ l.cond)) : exitFromConditionTest l v = false := by
+  simp [exitFromConditionTest, written, h]
+
+/-- Precision gain vs. fail-closed control on `initProbe`. -/
+theorem for_cond_exit_admits_init_and_refuses_body_only :
+    exitBefore (fun _ => false) initProbe 0 = false ∧
+      exitFromConditionTest initProbe 0 = true ∧
+      exitFromConditionTest { initProbe with body := [.use 0, .write 1] } 1 = false := by
   decide
 
 /-! ### The true edge of a `for` condition

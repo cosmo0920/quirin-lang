@@ -10,7 +10,10 @@ use super::{
 };
 use crate::index_invalidation::{self, Event, IntType};
 use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
-use crate::loop_walk_order::{LoopKind, PassEnd, rejoins_pass};
+use crate::loop_walk_order::{
+    ForExitSource, ForIncrementPhase, LoopKind, PassEnd, joins_for_exit,
+    records_increment_observations, rejoins_pass,
+};
 use qcore_contract::array_bounds_contract::{bounds_provider_search, load_bounds_providers};
 use qcore_contract::audited_project::AuditedProject;
 use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
@@ -3713,18 +3716,41 @@ impl Review<'_> {
                 // loop can exit (C11 §6.8.5.3).
                 let entry = state.clone();
                 let saved = self.enter_loop();
-                // A later pass starts after the increment. Reading it from the
-                // entry state keeps every observation the condition-order walk
-                // made there, and joining its result into the body's state
-                // keeps every status and guard it may invalidate invalidated;
-                // its writes reach no first pass, and the join keeps the
-                // entry's missing set.
+                // Card SOURCE-REVIEW-FOR-INCREMENT-PRECISION (rule 11rc):
+                // A later pass starts after the increment, so any status,
+                // guard, or refinement the increment invalidates must stay
+                // invalidated for the body (e.g. `mutate(c)` in the
+                // increment). Compute that invalidation state without
+                // recording observations, writes, or verdicts from the
+                // pre-body condition-test state: the increment only runs
+                // after the body falls through or hits `continue`, where it
+                // is walked and checked below.
                 let mut after_increment = entry.clone();
                 // RETURN-CORRELATED-WRITE-FOR-CONDITION: an increment runs only
                 // after a true condition (Lean
                 // `for_true_edge_holds_in_increment`).
                 self.on_edge(condition, true, &mut after_increment);
-                self.walk(increment, &mut after_increment);
+                if records_increment_observations(ForIncrementPhase::PreBodyInvalidation) {
+                    self.walk(increment, &mut after_increment);
+                } else {
+                    let saved_observations = self.observations.clone();
+                    let saved_unsafe_observations = self.unsafe_observations.clone();
+                    let saved_writes = self.writes.clone();
+                    let saved_verdicts = self.write_verdicts.clone();
+                    let saved_gotos = self.goto_targets.clone();
+                    let saved_const_locals = self.const_locals.clone();
+                    let saved_break = self.break_exit.clone();
+                    let saved_continue = self.continue_exit.clone();
+                    self.walk(increment, &mut after_increment);
+                    self.observations = saved_observations;
+                    self.unsafe_observations = saved_unsafe_observations;
+                    self.writes = saved_writes;
+                    self.write_verdicts = saved_verdicts;
+                    self.goto_targets = saved_gotos;
+                    self.const_locals = saved_const_locals;
+                    self.break_exit = saved_break;
+                    self.continue_exit = saved_continue;
+                }
                 state.join(after_increment);
                 for (id, r) in &entry.refinements {
                     if r.lo.is_some_and(|lo| lo >= 0)
@@ -3843,22 +3869,36 @@ impl Review<'_> {
                 let after_cond_true_refs = state.refinements.clone();
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
-                // `break` skips it.
+                // `break` skips it. Observations in the increment are
+                // recorded only here, from the body's end joined with every
+                // `continue` (`ForIncrementPhase::PostBodyJoined`).
                 let break_exit = self.leave_loop(LoopKind::For, saved, state);
+                debug_assert!(records_increment_observations(
+                    ForIncrementPhase::PostBodyJoined
+                ));
                 self.walk(increment, state);
                 if always_true {
-                    if let Some(exit) = break_exit {
+                    if let Some(exit) = break_exit
+                        && joins_for_exit(ForExitSource::BreakExit)
+                    {
                         *state = exit;
                     } else {
                         state.returned = true;
                     }
                 } else {
-                    // The loop exits at a condition test; `entry` reflects both
-                    // `init` and the first `condition` evaluation (C11 §6.8.5.3),
-                    // preserving guaranteed initializations from both while
-                    // keeping short-circuited RHS and loop-body writes unproved.
-                    state.join(entry);
-                    if let Some(exit) = break_exit {
+                    // Card SOURCE-REVIEW-FOR-INCREMENT-PRECISION (rule 11rc):
+                    // the loop exits from condition-test states (not the state
+                    // before the initializer) and any `break` exits. `entry`
+                    // reflects both `init` and the first `condition`
+                    // evaluation (C11 §6.8.5.3), preserving guaranteed
+                    // initializations from both while keeping short-circuited
+                    // RHS and loop-body writes unproved.
+                    if joins_for_exit(ForExitSource::ConditionTest) {
+                        state.join(entry);
+                    }
+                    if let Some(exit) = break_exit
+                        && joins_for_exit(ForExitSource::BreakExit)
+                    {
                         state.join(exit);
                     }
                 }
@@ -15881,6 +15921,211 @@ void bad_alias_double_deref(void) {
             "bad_alias_compound_assign",
             "bad_alias_chained",
             "bad_alias_double_deref",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                }),
+                "{bad_fn} must stay Unknown UninitializedCallArgument (fail-closed), got {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn source_review_for_increment_precision_positive_and_negative() {
+        // LLP64-clean: only `int` and pointers, no plain `long` or enum.
+        let src = r#"
+void use_int(int v);
+int cond(void);
+struct ctx { const char *limit; };
+void mutate(struct ctx *c);
+
+// Positive 1: increment read only from body end (body always writes x).
+void ok_for_body_writes_increment_uses(void) {
+    int x;
+    for (;; use_int(x)) {
+        x = 1;
+    }
+}
+
+// Positive 2: bounded for loop where body writes x before increment uses it.
+void ok_for_bounded_body_writes_increment_uses(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++, use_int(x)) {
+        x = i;
+    }
+}
+
+// Positive 3: every continue writes x before reaching the increment.
+void ok_for_continue_after_write_increment_uses(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++, use_int(x)) {
+        x = i;
+        if (cond()) {
+            continue;
+        }
+        x = i + 1;
+    }
+}
+
+// Positive 4: break skips the increment, so every path reaching increment wrote x.
+void ok_for_break_before_write_increment_uses(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++, use_int(x)) {
+        if (cond()) {
+            break;
+        }
+        x = i;
+    }
+}
+
+// Positive 5: body always returns, so increment is unreachable.
+void ok_for_body_returns_increment_unreachable(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; use_int(x)) {
+        return;
+    }
+}
+
+// Positive 6: initializer write survives post-loop exit (not joined with before-init).
+void ok_for_init_write_survives_exit(int c) {
+    int x;
+    for (x = 0; c; ) {
+    }
+    use_int(x);
+}
+
+// Positive 7: always-true loop where break always follows write.
+void ok_for_always_true_break_after_write(void) {
+    int x;
+    for (;;) {
+        x = 1;
+        if (cond()) {
+            break;
+        }
+    }
+    use_int(x);
+}
+
+// Negative 1: continue skips initialization before reaching increment.
+void bad_for_continue_skips_write_increment_uses(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++, use_int(x)) {
+        if (cond()) {
+            continue;
+        }
+        x = i;
+    }
+}
+
+// Negative 2: conditional body write leaves x uninitialized at increment.
+void bad_for_partial_body_write_increment_uses(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++, use_int(x)) {
+        if (cond()) {
+            x = i;
+        }
+    }
+}
+
+// Negative 3: break before initialization reaches post-loop use.
+void bad_for_break_before_init_post_use(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++) {
+        if (cond()) {
+            break;
+        }
+        x = 1;
+    }
+    use_int(x);
+}
+
+// Negative 4: always-true loop with break before initialization.
+void bad_for_always_true_break_before_init(void) {
+    int x;
+    for (;;) {
+        if (cond()) {
+            break;
+        }
+        x = 1;
+    }
+    use_int(x);
+}
+
+// Negative 5: body-only init when loop may execute 0 times MUST stay Unknown.
+void bad_for_body_only_init_zero_iters(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; i++) {
+        x = 1;
+    }
+    use_int(x);
+}
+
+// Negative 6: increment call still invalidates pre-loop guard for later passes.
+void bad_for_increment_invalidates_guard(struct ctx *c, int n) {
+    int i;
+    int m;
+    if (c->limit) {
+        m = 100;
+    }
+    for (i = 0; i < n; mutate(c), i++) {
+        if (c->limit) {
+            use_int(m);
+        }
+    }
+}
+
+// Negative 7: increment write still does not initialize first-pass body use.
+void bad_for_increment_write_body_use(int n) {
+    int i;
+    int x;
+    for (i = 0; i < n; x = 1, i++) {
+        use_int(x);
+    }
+}
+"#;
+        let obs = observe(src, &ResourceContracts::default());
+
+        for ok_fn in [
+            "ok_for_body_writes_increment_uses",
+            "ok_for_bounded_body_writes_increment_uses",
+            "ok_for_continue_after_write_increment_uses",
+            "ok_for_break_before_write_increment_uses",
+            "ok_for_body_returns_increment_unreachable",
+            "ok_for_init_write_survives_exit",
+            "ok_for_always_true_break_after_write",
+        ] {
+            let has_uninit = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+            });
+            assert!(
+                !has_uninit,
+                "{ok_fn} must discharge UninitializedCallArgument, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+
+        for bad_fn in [
+            "bad_for_continue_skips_write_increment_uses",
+            "bad_for_partial_body_write_increment_uses",
+            "bad_for_break_before_init_post_use",
+            "bad_for_always_true_break_before_init",
+            "bad_for_body_only_init_zero_iters",
+            "bad_for_increment_invalidates_guard",
+            "bad_for_increment_write_body_use",
         ] {
             let rows = obs
                 .get(bad_fn)
