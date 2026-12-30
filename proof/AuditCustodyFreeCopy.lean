@@ -39,5 +39,16 @@ import QCore.Vectors.CustodyFreeCopyVectors
 #print axioms QCore.CustodyFreeCopy.parens_preserve_admits
 #print axioms QCore.CustodyFreeCopy.parens_preserve_alias
 #print axioms QCore.CustodyFreeCopy.grouped_custody_use_of_a_copy_withholds
+#print axioms QCore.CustodyFreeCopy.pointer_formal_never_admitted
+#print axioms QCore.CustodyFreeCopy.shadowed_scalar_formal_never_admitted
+#print axioms QCore.CustodyFreeCopy.custody_bearing_scalar_formal_never_admitted
+#print axioms QCore.CustodyFreeCopy.address_taken_scalar_formal_never_admitted
+#print axioms QCore.CustodyFreeCopy.scalar_formal_alias_preserves_obligations
+#print axioms QCore.CustodyFreeCopy.scalar_formal_alias_preserves_all_bindings
+#print axioms QCore.CustodyFreeCopy.scalar_formal_alias_reports_nothing
+#print axioms QCore.CustodyFreeCopy.bound_scalar_formal_keeps_old_answer
+#print axioms QCore.CustodyFreeCopy.bound_source_into_scalar_formal_keeps_old_answer
+#print axioms QCore.CustodyFreeCopy.withheld_scalar_formal_keeps_report
+#print axioms QCore.CustodyFreeCopy.scalar_formal_release_still_refuses
 
 #print axioms QCore.Vectors.CustodyFreeCopyVectors.decision_vectors_hold

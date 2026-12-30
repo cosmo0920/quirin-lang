@@ -398,4 +398,108 @@ theorem grouped_custody_use_of_a_copy_withholds (nb : Bool)
     List.mem_map_of_mem (f := fun (s, a) => (s, classifyAncestors a)) h
   simpa [parens_preserve_use, classifyAncestors] using hm
 
+/-! ## Literal or enumeration constant into a by-value scalar formal
+(card AG2-LITERAL-OR-CONSTANT-INTO-FORMAL, gateway rule 62) -/
+
+/-- Static eligibility of a formal parameter to receive a literal or
+enumeration constant (`custody_free_copy::admits_scalar_formal`). -/
+def admitsScalarFormal
+    (isScalarOrEnum uniqueUnshadowed noCustodyKindOrMode neverAddressTaken : Bool) : Bool :=
+  isScalarOrEnum && uniqueUnshadowed && noCustodyKindOrMode && neverAddressTaken
+
+/-- Dynamic transfer guard for storing a literal or enumeration constant into
+a by-value scalar formal (`custody_free_copy::admits_scalar_formal_transfer`). -/
+def admitsScalarFormalTransfer
+    (sourceBound destBound staticAdmitted : Bool) : Bool :=
+  !sourceBound && !destBound && staticAdmitted
+
+/-- Rule 62's scalar-formal constant store transfer: when admitted statically
+and neither the source nor the scalar formal is bound on the incoming state,
+leave the formal unbound with no report; everywhere else keep the old alias
+transfer. -/
+def scalarFormalAlias (staticAdmitted : Bool) (st : State) (d src : Nat) : State × Bool :=
+  if admitsScalarFormalTransfer (st.bindings src).isSome (st.bindings d).isSome staticAdmitted
+  then (unbind st d, false)
+  else oldAlias st d src
+
+/-- A pointer (non-scalar, non-enum) formal is never admitted. -/
+theorem pointer_formal_never_admitted (u c a : Bool) :
+    admitsScalarFormal false u c a = false := rfl
+
+/-- A shadowed or multiply-declared formal is never admitted. -/
+theorem shadowed_scalar_formal_never_admitted (s c a : Bool) :
+    admitsScalarFormal s false c a = false := by
+  cases s <;> rfl
+
+/-- A custody-bearing scalar formal (descriptor kind, released/owned/out mode)
+is never admitted. -/
+theorem custody_bearing_scalar_formal_never_admitted (s u a : Bool) :
+    admitsScalarFormal s u false a = false := by
+  cases s <;> cases u <;> rfl
+
+/-- An address-taken scalar formal is never admitted. -/
+theorem address_taken_scalar_formal_never_admitted (s u c : Bool) :
+    admitsScalarFormal s u c false = false := by
+  cases s <;> cases u <;> cases c <;> rfl
+
+/-- Storing a literal or constant into a scalar formal creates or discharges
+no obligation. -/
+theorem scalar_formal_alias_preserves_obligations
+    (staticAdmitted : Bool) (st : State) (d src : Nat) :
+    (scalarFormalAlias staticAdmitted st d src).1.obligations = st.obligations := by
+  unfold scalarFormalAlias oldAlias unbind
+  split
+  · rfl
+  · cases st.bindings src <;> rfl
+
+/-- When admitted and both the source and the scalar formal are unbound, the
+transfer leaves every binding (including the formal's own) unchanged. -/
+theorem scalar_formal_alias_preserves_all_bindings
+    (st : State) (d src p : Nat)
+    (hsrc : st.bindings src = none) (hd : st.bindings d = none) :
+    (scalarFormalAlias true st d src).1.bindings p = st.bindings p := by
+  simp only [scalarFormalAlias, admitsScalarFormalTransfer, hsrc, hd, Option.isSome_none,
+    Bool.not_false, Bool.and_self, ite_true, unbind]
+  split
+  · next heq => subst heq; exact hd.symm
+  · rfl
+
+/-- When admitted and both the source and the scalar formal are unbound, no
+unresolved-identity report is emitted. -/
+theorem scalar_formal_alias_reports_nothing
+    (st : State) (d src : Nat)
+    (hsrc : st.bindings src = none) (hd : st.bindings d = none) :
+    (scalarFormalAlias true st d src).2 = false := by
+  simp [scalarFormalAlias, admitsScalarFormalTransfer, hsrc, hd]
+
+/-- A bound formal (e.g. seeded by a contract or W4 summary, or holding an
+acquired descriptor) is never silently unbound: it keeps the old alias
+transfer. -/
+theorem bound_scalar_formal_keeps_old_answer
+    (staticAdmitted : Bool) (st : State) (d src : Nat) (b : Binding)
+    (hd : st.bindings d = some b) :
+    scalarFormalAlias staticAdmitted st d src = oldAlias st d src := by
+  simp [scalarFormalAlias, admitsScalarFormalTransfer, hd]
+
+/-- A bound source is never read by the scalar-formal constant rule. -/
+theorem bound_source_into_scalar_formal_keeps_old_answer
+    (staticAdmitted : Bool) (st : State) (d src : Nat) (b : Binding)
+    (hsrc : st.bindings src = some b) :
+    scalarFormalAlias staticAdmitted st d src = oldAlias st d src := by
+  simp [scalarFormalAlias, admitsScalarFormalTransfer, hsrc]
+
+/-- When statically withheld for an unbound source, the unresolved-identity
+report stands. -/
+theorem withheld_scalar_formal_keeps_report
+    (st : State) (d src : Nat) (hsrc : st.bindings src = none) :
+    (scalarFormalAlias false st d src).2 = true := by
+  simp [scalarFormalAlias, admitsScalarFormalTransfer, oldAlias, hsrc]
+
+/-- A subsequent release of the unbound scalar formal still refuses. -/
+theorem scalar_formal_release_still_refuses
+    (st : State) (d src : Nat)
+    (hsrc : st.bindings src = none) (hd : st.bindings d = none) :
+    release (scalarFormalAlias true st d src).1 d = .refused := by
+  simp [release, scalarFormalAlias, admitsScalarFormalTransfer, unbind, hsrc, hd]
+
 end QCore.CustodyFreeCopy

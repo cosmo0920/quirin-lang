@@ -50,7 +50,13 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n
            ensures normal resource_return_none(); };\n\
 extern fn x_cmp(a: ptr<const, u8>, b: ptr<const, u8>) -> i32\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(a);\n\
-           ensures normal resource_borrowed(b); ensures normal resource_return_none(); };";
+           ensures normal resource_borrowed(b); ensures normal resource_return_none(); };\n\
+extern fn x_fd_close(fd: i32) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_released(fd, nonnull);\n\
+           ensures normal resource_kind(fd, descriptor); ensures normal resource_return_none(); };\n\
+extern fn x_fd_read(fd: i32) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(fd);\n\
+           ensures normal resource_kind(fd, descriptor); ensures normal resource_return_none(); };";
 
 // Target-portable spellings: plain `long` (and a typedef of it) is unreadable to
 // the declared-ABI reader unless the analysing Clang is LP64 (rule 11q), and
@@ -60,7 +66,8 @@ const DECLARATIONS: &str = "\
 typedef __SIZE_TYPE__ x_size; typedef int x_i32; typedef unsigned int x_u32; \
 char *x_fresh(x_size n); void x_free(void *p); \
 x_size x_len(const char *s); int x_cmp(const char *a, const char *b); \
-void x_unknown(void *p); \
+int x_fd_close(int fd); int x_fd_read(int fd); \
+void x_unknown(void *p); int x_unknown_scalar(void); \
 struct x_rec { int count; unsigned long total; struct x_rec *next; char *name; }; \
 typedef struct x_rec x_rec_t; \
 enum x_err { X_OK = 0, X_FAIL = -1 }; typedef enum x_err x_err_t; \
@@ -295,6 +302,143 @@ fn an_enumerator_of_an_anonymous_enum_carries_no_identity() {
          y_err_t w(int c) { y_err_t err = Y_OK; if (c) err = Y_BAD; return err; }",
         "Safe",
         &[],
+    );
+}
+
+// -- AG2-LITERAL-OR-CONSTANT-INTO-FORMAL: literal or enumerator into scalar formal
+
+#[test]
+fn a_literal_or_enumerator_into_a_by_value_scalar_formal_is_admitted() {
+    expect(
+        "`if (blockSizeID == 0) blockSizeID = LZ4F_BLOCKSIZEID_DEFAULT;` (LZ4F_getBlockSize shape, anonymous enum typedef)",
+        "typedef enum { B_DEFAULT = 0, B_64KB = 4 } bsid_t; \
+         unsigned int w(bsid_t blockSizeID) { \
+             if (blockSizeID == 0) blockSizeID = B_64KB; \
+             return blockSizeID; \
+         }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "unsigned int typedef enum formal rebound to enumerator (LLP64-portable spelling)",
+        "typedef unsigned int ubsid_t; enum { UB_DEFAULT = 0, UB_64KB = 4 }; \
+         ubsid_t w(ubsid_t blockSizeID) { \
+             if (blockSizeID == 0) blockSizeID = UB_64KB; \
+             return blockSizeID; \
+         }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "named enum formal rebound to an enumerator",
+        "enum x_err w(enum x_err e) { if (e == 0) e = X_FAIL; return e; }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "character literal stored into a by-value scalar formal",
+        "int w(char c) { if (c == 0) c = 'a'; return c; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn a_custody_bearing_or_address_taken_or_non_constant_formal_store_refuses() {
+    expect(
+        "custody-bearing integer formal (Descriptor kind, Released mode) stays refused",
+        "int w(int fd) { if (fd < 0) fd = 'a'; return x_fd_close(fd); }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__", "unknown_alias:fd"],
+    );
+    expect(
+        "custody-bearing integer formal (Descriptor kind, Borrowed mode) stays refused",
+        "int w(int fd) { if (fd < 0) fd = 'a'; return x_fd_read(fd); }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__"],
+    );
+    expect(
+        "address-taken scalar formal stays refused",
+        "typedef enum { B_DEFAULT = 0, B_64KB = 4 } bsid_t; \
+         unsigned int w(bsid_t blockSizeID) { \
+             bsid_t *p = &blockSizeID; (void) p; \
+             if (blockSizeID == 0) blockSizeID = B_64KB; \
+             return blockSizeID; \
+         }",
+        "Unknown",
+        &["unknown_alias:B_64KB", ASSIGNMENT],
+    );
+    expect(
+        "non-constant RHS (file-scope global) into scalar formal stays refused",
+        "typedef unsigned int ubsid_t; \
+         ubsid_t w(ubsid_t blockSizeID) { \
+             if (blockSizeID == 0) blockSizeID = x_global; \
+             return blockSizeID; \
+         }",
+        "Unknown",
+        &["unknown_alias:x_global"],
+    );
+    expect(
+        "non-constant RHS (uncontracted call) into scalar formal stays refused",
+        "int w(int blockSizeID) { \
+             if (blockSizeID == 0) blockSizeID = x_unknown_scalar(); \
+             return blockSizeID; \
+         }",
+        "Unknown",
+        &["unsupported:call to uncontracted function `x_unknown_scalar`"],
+    );
+    expect(
+        "volatile scalar formal stays refused",
+        "int w(volatile int x) { if (x == 0) x = 'a'; return x; }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__"],
+    );
+}
+
+#[test]
+fn a_descriptor_kinded_own_contract_formal_refuses_constant_store() {
+    if !clang_available() {
+        return;
+    }
+    let extra = format!(
+        "{CONTRACTS}\n\
+         extern fn w(fd: i32) -> i32\n\
+         contract {{ requires resource_contract_v1; ensures normal resource_borrowed(fd);\n\
+                    ensures normal resource_kind(fd, descriptor); ensures normal resource_return_none(); }};"
+    );
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "ag2_descriptor_own.qcore".to_owned(),
+        extra,
+    )]))
+    .expect("contracts with own descriptor formal load");
+    let source = format!("{DECLARATIONS}\nint w(int fd) {{ if (fd < 0) fd = 'a'; return fd; }}");
+    let result = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "w",
+        &contracts,
+    )
+    .expect("fixture accepted by Clang");
+    assert!(
+        matches!(result, UnrestrictedLegacyResult::Unknown { .. }),
+        "descriptor-kinded own-contract formal must stay Unknown, got {result:?}"
+    );
+    let diag_vars: Vec<_> = program(&result)
+        .functions
+        .get("w")
+        .expect("missing w")
+        .diagnostics
+        .iter()
+        .filter_map(|d| match &d.kind {
+            LegacyDiagnosticKind::UnknownAlias { variable } => Some(variable.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        diag_vars.contains(&"__qcore_literal__"),
+        "expected unknown_alias:__qcore_literal__, got {diag_vars:?}"
     );
 }
 

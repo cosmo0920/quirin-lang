@@ -21,6 +21,8 @@
 
 use std::collections::BTreeSet;
 
+use qcore_schemas::contract::{ResourceFunctionContract, ResourceParameterMode};
+
 use super::{LegacyCfg, LegacyInstruction, Parser};
 use crate::custody_free_copy::{CustodyFreeCopies, read};
 
@@ -30,6 +32,8 @@ impl Parser<'_> {
         cfg: &LegacyCfg,
         scalars: &BTreeSet<String>,
         pointers: &BTreeSet<String>,
+        own_contract: Option<&ResourceFunctionContract>,
+        parameters: &[Option<String>],
     ) -> CustodyFreeCopies {
         let asked = cfg.nodes.iter().any(|node| match &node.instruction {
             LegacyInstruction::Alias { source, .. } => {
@@ -44,11 +48,38 @@ impl Parser<'_> {
             return CustodyFreeCopies::default();
         };
         let function = std::sync::Arc::clone(&index.function);
+        let enums = std::sync::Arc::clone(&index.enums);
+        let contract_carries_custody = |contract: &ResourceFunctionContract, name: &str| {
+            parameters.iter().enumerate().any(|(i, param)| {
+                param.as_deref() == Some(name)
+                    && (contract.parameter_kinds.contains_key(&i)
+                        || !matches!(
+                            contract.parameters.get(i),
+                            None | Some(ResourceParameterMode::Borrowed)
+                        ))
+            })
+        };
+        let excluded_scalar_formal = |name: &str| {
+            self.protected_formals.contains(name)
+                || self.descriptor_names.contains(name)
+                || self.in_place_names.contains(name)
+                || own_contract.is_some_and(|contract| contract_carries_custody(contract, name))
+                || self
+                    .contracts
+                    .relational_contract(&self.typed_path_function)
+                    .is_some_and(|rel| {
+                        rel.classes
+                            .iter()
+                            .any(|class| contract_carries_custody(&class.contract, name))
+                    })
+        };
         read(
             &function,
             self.contracts,
             &|name| self.position_pointer_root(name),
             &|name| self.position_never_bound(name),
+            &|node| enums.is_enum(node),
+            &excluded_scalar_formal,
         )
     }
 }

@@ -145,6 +145,12 @@ pub struct CustodyFreeCopies {
     /// read-only.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub literal_fallback_formals: BTreeSet<String>,
+    /// Card AG2-LITERAL-OR-CONSTANT-INTO-FORMAL (rule 62): by-value scalar or
+    /// enumeration formal parameters carrying no custody kind, no non-borrowed
+    /// contract custody mode, no shadowing, and never address-taken, which may
+    /// be rebound to a literal or enumeration constant when unbound.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub scalar_formals: BTreeSet<String>,
 }
 
 /// Which reading admits one copy.
@@ -164,6 +170,7 @@ impl CustodyFreeCopies {
             && self.copies.is_empty()
             && self.const_cursors.is_empty()
             && self.literal_fallback_formals.is_empty()
+            && self.scalar_formals.is_empty()
     }
 
     /// Whether `name` is a verified read-only `const` scalar byte-pointer cursor
@@ -178,6 +185,14 @@ impl CustodyFreeCopies {
     /// literal fallback into a read-only pointer formal.
     pub(crate) fn admits_literal_fallback(&self, destination: &str, source: &str) -> bool {
         self.literals && source == LITERAL && self.literal_fallback_formals.contains(destination)
+    }
+
+    /// Card AG2-LITERAL-OR-CONSTANT-INTO-FORMAL (rule 62): whether
+    /// `destination = source` stores a literal or enumeration constant into a
+    /// non-custody, non-pointer, non-address-taken by-value scalar formal.
+    pub(crate) fn admits_scalar_formal_constant(&self, destination: &str, source: &str) -> bool {
+        self.scalar_formals.contains(destination)
+            && ((self.literals && source == LITERAL) || self.constants.contains(source))
     }
 
     /// The reading under which `destination = source` (with `source`
@@ -507,6 +522,32 @@ struct Reference<'a> {
     ty: Option<&'a str>,
 }
 
+/// Static eligibility of a formal parameter to receive a literal or
+/// enumeration constant under rule 62
+/// (`QCore.CustodyFreeCopy.admitsScalarFormal`).
+#[must_use]
+pub(crate) const fn admits_scalar_formal(
+    is_scalar_or_enum: bool,
+    unique_unshadowed: bool,
+    no_custody_kind_or_mode: bool,
+    never_address_taken: bool,
+) -> bool {
+    is_scalar_or_enum && unique_unshadowed && no_custody_kind_or_mode && never_address_taken
+}
+
+/// Dynamic transfer guard for rule 62's scalar-formal literal/constant store
+/// (`QCore.CustodyFreeCopy.admitsScalarFormalTransfer`): admit only when both
+/// `source` and `destination` are unbound on the incoming state and the static
+/// reader admitted `(destination, source)`.
+#[must_use]
+pub(crate) const fn admits_scalar_formal_transfer(
+    source_bound: bool,
+    destination_bound: bool,
+    static_admitted: bool,
+) -> bool {
+    !source_bound && !destination_bound && static_admitted
+}
+
 /// Rule 62's reading for one function. `formal_root` is the pointer-root
 /// premise of a typed position (rule 5b's closure joined with rule 10l's, and
 /// the declaration reader's `may_bind`), asked of a formal; `never_bound` is
@@ -518,6 +559,8 @@ pub(crate) fn read(
     contracts: &qcore_schemas::contract::ResourceContracts,
     formal_root: &dyn Fn(&str) -> bool,
     never_bound: &dyn Fn(&str) -> bool,
+    is_enum: &dyn Fn(&Value) -> bool,
+    excluded_scalar_formal: &dyn Fn(&str) -> bool,
 ) -> CustodyFreeCopies {
     let mut visits = Vec::new();
     visit(function, &mut Vec::new(), &mut visits);
@@ -695,6 +738,15 @@ pub(crate) fn read(
             &ref_index,
             &copies_into,
         );
+    let scalar_formals = read_scalar_formals(
+        &visits,
+        &parameters,
+        &variables,
+        &references,
+        contracts,
+        is_enum,
+        excluded_scalar_formal,
+    );
     CustodyFreeCopies {
         literals,
         constants,
@@ -703,7 +755,126 @@ pub(crate) fn read(
         locals,
         const_cursors,
         literal_fallback_formals,
+        scalar_formals,
     }
+}
+
+/// Whether a reference is address-taken (`&x`, `&(x)`, or array decay).
+fn is_address_taken(visit: &Visit<'_>) -> bool {
+    let Some((_, parent, _)) = unwrap_parens(visit.node, &visit.ancestors) else {
+        return false;
+    };
+    matches!(
+        (kind(parent), parent["opcode"].as_str()),
+        ("UnaryOperator", Some("&"))
+    ) || (kind(parent) == "ImplicitCastExpr"
+        && parent["castKind"].as_str() == Some("ArrayToPointerDecay"))
+}
+
+/// Whether a reference to a scalar formal is passed directly (through
+/// parentheses and scalar/pointer casts) at a custody-bearing parameter
+/// position (non-`Borrowed` mode or any non-heap `ResourceKind`) of a
+/// contracted direct callee.
+fn is_custody_call_argument(
+    visit: &Visit<'_>,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+) -> bool {
+    let Some((_, parent, ancestors)) = unwrap_parens(visit.node, &visit.ancestors) else {
+        return false;
+    };
+    if !(kind(parent) == "ImplicitCastExpr"
+        && parent["castKind"].as_str() == Some("LValueToRValue"))
+    {
+        return false;
+    }
+    let mut value = parent;
+    let mut call_user = None;
+    for anc in ancestors.iter().rev() {
+        let transparent = kind(anc) == "ParenExpr"
+            || (matches!(kind(anc), "ImplicitCastExpr" | "CStyleCastExpr")
+                && matches!(
+                    anc["castKind"].as_str(),
+                    Some("NoOp" | "BitCast" | "IntegralCast" | "IntegralToBoolean")
+                ));
+        if !transparent {
+            call_user = Some((*anc, value));
+            break;
+        }
+        value = anc;
+    }
+    let Some((user, value)) = call_user else {
+        return false;
+    };
+    if kind(user) != "CallExpr" {
+        return false;
+    }
+    let args = children(user);
+    let Some(callee_expr) = args.first() else {
+        return false;
+    };
+    let Some(arg_index) = args[1..]
+        .iter()
+        .position(|child| std::ptr::eq(child, value))
+    else {
+        return false;
+    };
+    let Some(callee_name) = direct_callee_name(callee_expr) else {
+        return false;
+    };
+    let Some(contract) = contracts.contract(callee_name) else {
+        return false;
+    };
+    contract.parameter_kinds.contains_key(&arg_index)
+        || !matches!(
+            contract.parameters.get(arg_index),
+            None | Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+        )
+}
+
+/// Card **AG2-LITERAL-OR-CONSTANT-INTO-FORMAL** (rule 62): collect the
+/// by-value scalar or enumeration formal parameters of a function that carry
+/// no custody kind, no non-borrowed contract custody mode, no shadowing, and
+/// are never address-taken.
+fn read_scalar_formals(
+    visits: &[Visit<'_>],
+    parameters: &BTreeMap<&str, Vec<&Value>>,
+    variables: &BTreeMap<&str, Vec<&Value>>,
+    references: &BTreeMap<&str, Vec<Reference<'_>>>,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+    is_enum: &dyn Fn(&Value) -> bool,
+    excluded_scalar_formal: &dyn Fn(&str) -> bool,
+) -> BTreeSet<String> {
+    let mut admitted = BTreeSet::new();
+    for (name, declarations) in parameters {
+        let [declaration] = declarations.as_slice() else {
+            continue;
+        };
+        let Some(id) = declaration["id"].as_str() else {
+            continue;
+        };
+        let is_scalar_or_enum = (crate::typed_access_path::is_scalar(declaration)
+            || is_enum(declaration))
+            && type_of(declaration).is_some_and(|ty| !top_level_volatile(ty) && !atomic(ty));
+        let uses = references.get(name).map(Vec::as_slice).unwrap_or(&[]);
+        let unique_unshadowed =
+            !variables.contains_key(name) && uses.iter().all(|reference| reference.id == id);
+        let no_custody_kind_or_mode = !excluded_scalar_formal(name)
+            && uses
+                .iter()
+                .all(|reference| !is_custody_call_argument(&visits[reference.at], contracts));
+        let never_address_taken = uses
+            .iter()
+            .all(|reference| !is_address_taken(&visits[reference.at]));
+        if admits_scalar_formal(
+            is_scalar_or_enum,
+            unique_unshadowed,
+            no_custody_kind_or_mode,
+            never_address_taken,
+        ) {
+            admitted.insert((*name).to_owned());
+        }
+    }
+    admitted
 }
 
 /// Whether `text` is a single-level pointer to a `const` scalar byte/char type

@@ -60,6 +60,7 @@ fn sample() -> CustodyFreeCopies {
         locals: ["r".to_owned(), "s".to_owned(), "err".to_owned()].into(),
         const_cursors: BTreeSet::new(),
         literal_fallback_formals: BTreeSet::new(),
+        scalar_formals: ["bsid".to_owned()].into(),
     }
 }
 
@@ -341,4 +342,37 @@ fn classify_peels_enclosing_paren_exprs() {
         classify_ref(&grouped_assign, "f"),
         (Use::CopyToLocal, Some("p".to_owned()))
     );
+}
+
+#[test]
+fn scalar_formal_eligibility_and_transfer_guards_fail_closed() {
+    // Only when all four static premises hold is a scalar formal admitted.
+    assert!(admits_scalar_formal(true, true, true, true));
+    assert!(!admits_scalar_formal(false, true, true, true));
+    assert!(!admits_scalar_formal(true, false, true, true));
+    assert!(!admits_scalar_formal(true, true, false, true));
+    assert!(!admits_scalar_formal(true, true, true, false));
+
+    // Dynamic guard refuses any bound source or bound destination.
+    assert!(admits_scalar_formal_transfer(false, false, true));
+    assert!(!admits_scalar_formal_transfer(true, false, true));
+    assert!(!admits_scalar_formal_transfer(false, true, true));
+    assert!(!admits_scalar_formal_transfer(true, true, true));
+    assert!(!admits_scalar_formal_transfer(false, false, false));
+
+    let copies = sample();
+    assert!(copies.admits_scalar_formal_constant("bsid", "X_OK"));
+    assert!(copies.admits_scalar_formal_constant("bsid", LITERAL));
+    // Non-constant RHS and non-scalar-formal destinations stay refused.
+    assert!(!copies.admits_scalar_formal_constant("bsid", "other"));
+    assert!(!copies.admits_scalar_formal_constant("ctx", "X_OK"));
+    assert!(!copies.admits_scalar_formal_constant("ctx", LITERAL));
+    assert!(!copies.admits_scalar_formal_constant("err", "X_OK"));
+
+    let no_literals = CustodyFreeCopies {
+        literals: false,
+        ..sample()
+    };
+    assert!(!no_literals.admits_scalar_formal_constant("bsid", LITERAL));
+    assert!(no_literals.admits_scalar_formal_constant("bsid", "X_OK"));
 }

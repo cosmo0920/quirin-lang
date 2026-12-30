@@ -6379,6 +6379,25 @@ pub(super) fn transfer_base(
         {
             state.pointers.remove(destination);
         }
+        // Card AG2-LITERAL-OR-CONSTANT-INTO-FORMAL (rule 62): a literal or
+        // enumeration constant stored into an unbound, non-custody,
+        // non-pointer, non-address-taken by-value scalar formal leaves the
+        // formal unbound with no unresolved-identity report. Any bound
+        // destination stays on the existing path.
+        LegacyInstruction::Alias {
+            destination,
+            source,
+        } if crate::custody_free_copy::admits_scalar_formal_transfer(
+            state.pointers.contains_key(source),
+            state.pointers.contains_key(destination),
+            context
+                .traversal
+                .custody_free
+                .admits_scalar_formal_constant(destination, source),
+        ) =>
+        {
+            state.pointers.remove(destination);
+        }
         // AG2-UNRESOLVED-ALIAS hook (rule 62): end
         // R135-4 hook (rule 120): begin. A string-literal fallback into an
         // unbound, read-only pointer formal leaves the formal unbound with no

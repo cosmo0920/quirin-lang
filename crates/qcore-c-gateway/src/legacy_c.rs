@@ -5487,7 +5487,8 @@ fn build_function_cfg_unscoped(
     // local's copy (an automatic array, a never-bound pointer) is unbound.
     pointers.retain(|name| !parser.formal_parameters.contains(name));
     // AG2-UNRESOLVED-ALIAS hook (rule 62): begin
-    let custody_free = parser.custody_free_copies(&cfg, &scalars, &pointers);
+    let custody_free =
+        parser.custody_free_copies(&cfg, &scalars, &pointers, own_contract, &parameters);
     // AG2-UNRESOLVED-ALIAS hook (rule 62): end
     // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): begin
     let borrowed_path = parser.borrowed_path_locals(&cfg, &scalars);
