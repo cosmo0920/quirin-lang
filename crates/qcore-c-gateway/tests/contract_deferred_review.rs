@@ -376,6 +376,17 @@ fn the_unit_reason_names_the_held_calls_under_their_own_code() {
     assert!(check_legacy_safety_certificate(&forged).is_err());
 }
 
+/// `summary` without the byte offset of each statement: the parentheses move
+/// every later statement of the line, and nothing else may differ.
+fn without_offsets(mut summary: LegacyProgramSummary) -> LegacyProgramSummary {
+    for function in summary.functions.values_mut() {
+        for node in &mut function.cfg.nodes {
+            node.source_offset = None;
+        }
+    }
+    summary
+}
+
 /// Card W45-PARENTHESISED-CALLEE: `(k_close)(h, 0)` calls `k_close`, so it is
 /// held exactly as `k_close(h, 0)` is. Before that card the parenthesised
 /// callee was invisible to the hold rewrite and to the classifier, the
@@ -388,7 +399,10 @@ fn a_parenthesised_call_of_a_pending_callee_is_held() {
     // Under the bare contracts the parenthesised release is the release.
     let bare = analyse(&parenthesised, &load(BARE));
     assert_eq!(function(&bare, "w").status, AnalysisStatus::Safe);
-    assert_eq!(bare, analyse(BALANCED, &load(BARE)));
+    assert_eq!(
+        without_offsets(bare),
+        without_offsets(analyse(BALANCED, &load(BARE)))
+    );
     // Deferred, it is held under the review reason, never a leak.
     let deferred = analyse(&parenthesised, &load(&close_deferred()));
     let w = function(&deferred, "w");
@@ -401,5 +415,8 @@ fn a_parenthesised_call_of_a_pending_callee_is_held() {
         "{:?}",
         w.diagnostics
     );
-    assert_eq!(deferred, analyse(BALANCED, &load(&close_deferred())));
+    assert_eq!(
+        without_offsets(deferred),
+        without_offsets(analyse(BALANCED, &load(&close_deferred())))
+    );
 }

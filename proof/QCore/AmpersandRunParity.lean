@@ -163,14 +163,17 @@ inductive Reader where
   | legacyInPlaceCustody
   | legacyCallInstantiation
   | legacyMemberMoveOut
+  | callResultUnionPath
   deriving DecidableEq, Repr
 
-/-- Each reader's reading at the base. -/
+/-- Each reader's reading at the base. `callResultUnionPath` was written
+with the parity and replaced no older reading. -/
 def baseReading : Reader → Reading
   | .legacyC => .parity
   | .loopOwnerInstance => .exactlyOne
   | .loopOwnerHolderOpaque => .exactlyOne
   | .threadEntryCensus => .exactlyOne
+  | .callResultUnionPath => .parity
   | _ => .anyRun
 
 /-- Each reader's reading at the tip. -/

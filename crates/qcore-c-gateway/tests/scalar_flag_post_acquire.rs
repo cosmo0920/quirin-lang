@@ -28,6 +28,9 @@
 //! here is `Safe` over synthetic trusted test assumptions and promotes
 //! nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -97,6 +100,15 @@ fn analyze(body: &str) -> Run {
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
     let result = &summary_of(&outcome).functions["subject"];
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         lines: result
@@ -198,4 +210,32 @@ fn conditional_reset_unknown_and_real_leaks_stay_unsafe() {
         AnalysisStatus::Unknown,
         "volatile_flag_not_correlated_refuses_fail_closed: {volatile_run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/scalar_flag_post_acquire.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "scalar_flag_post_acquire",
+        "subject",
+        "resource_kinds_generic",
+        &verdict_lock::canonical_contracts_sha256(&[("resource_kinds_generic.qcore", CONTRACTS)]),
+        &[
+            (
+                "post_acquire_nonzero_flag_writes_prove_safe",
+                post_acquire_nonzero_flag_writes_prove_safe as fn(),
+            ),
+            (
+                "conditional_reset_unknown_and_real_leaks_stay_unsafe",
+                conditional_reset_unknown_and_real_leaks_stay_unsafe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/scalar_flag_post_acquire.verdicts.lock"));
 }

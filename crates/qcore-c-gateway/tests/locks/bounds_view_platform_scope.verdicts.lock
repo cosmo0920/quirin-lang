@@ -1,0 +1,114 @@
+{
+  "cases": {
+    "array_bounds_pass_windows_only_contract_discharges_windows_not_linux_or_unspecialized#01": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "78187073f176c389c954b36909c30058d16a67848d1774d6e881bae55aa365d9",
+      "verdict": "Unknown"
+    },
+    "array_bounds_pass_windows_only_contract_discharges_windows_not_linux_or_unspecialized#02": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6559d3dfc173da4651baf0c3444b555eeb92a8426ee77bf4e03225115cb6abd6",
+      "verdict": "Unknown"
+    },
+    "array_bounds_pass_windows_only_contract_discharges_windows_not_linux_or_unspecialized#03": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "158aa00649e828aa613c65a90851a0d7f7ba3d77625b2b8a0cca028ab8f8bebf",
+      "verdict": "Safe"
+    },
+    "bounds_c11_linux_only_contract_discharges_linux_not_windows#01": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "08a4382206035df16ae540b5200be862e9fecb209a2ebecc3592ab8af9780c43",
+      "verdict": "Safe"
+    },
+    "bounds_c11_linux_only_contract_discharges_linux_not_windows#02": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "daa51cd0475bbde13da999ca7cab36923cc7e2feb47cd67382fc603f841fd04d",
+      "verdict": "Unknown"
+    },
+    "bounds_c11_windows_only_contract_discharges_windows_not_linux#01": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3d21fab8d73ba4fe1f3e42cdd9366f5f07a3d0ed91c7c301847b894a17a193be",
+      "verdict": "Safe"
+    },
+    "bounds_c11_windows_only_contract_discharges_windows_not_linux#02": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "344bd198e4819078f53c01c5e4457c1f00d7498891123adf883d91c25a7d58fd",
+      "verdict": "Unknown"
+    },
+    "null_c11_windows_only_bounds_nonnull_result_discharges_windows_not_linux#01": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3dd8d85d4c1077a5e39302f4a31bc0d58bd1b1168d7cba6b3165d566d44da755",
+      "verdict": "Safe"
+    },
+    "null_c11_windows_only_bounds_nonnull_result_discharges_windows_not_linux#02": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8d03f70f69fbd7c5bd094cd737f6defc73c9684531cee1564e072ad4b6ff1f57",
+      "verdict": "Unknown"
+    },
+    "parallel_pass_windows_only_spawn_contract_applies_on_windows_not_linux_or_unspecialized#01": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ede83fc4d71b5dc137ad12882463cb1743708ad016dbc0b2fbd9d3aa239f7d44",
+      "verdict": "Safe"
+    },
+    "parallel_pass_windows_only_spawn_contract_applies_on_windows_not_linux_or_unspecialized#02": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe2444d186da84fd8f41d3b6a56da245c5c832c4aee069ca3c83c4b7e3b03770",
+      "verdict": "Safe"
+    },
+    "parallel_pass_windows_only_spawn_contract_applies_on_windows_not_linux_or_unspecialized#03": {
+      "contracts": "platform-scoped",
+      "contracts_sha256": "4e75e331f81e5dad20d3afa82346161b7e852503202945cbcc1faacd7603b690",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2d66265283e2752edd36f5b89d0aba380ffe1f0b0633f650f83dedfd24099351",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "bounds_view_platform_scope"
+}

@@ -792,7 +792,7 @@ mod tests {
             )
             .1
         };
-        assert_eq!(shared(&[("struct A", 9)]), [named.clone()]);
+        assert_eq!(shared(&[("struct A", 9)]), std::slice::from_ref(&named));
         assert_eq!(
             shared(&[("struct A", 9), ("struct B", 9)]),
             vec![Waits::Unattributed; 2]

@@ -20,6 +20,9 @@
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -63,11 +66,28 @@ fn observe_unit(source: &str) -> BTreeMap<String, Vec<SourceObservation>> {
     .expect("extract prepared unit");
     let manifest = store.read_manifest(&receipt.manifest_id).expect("manifest");
     let _ = fs::remove_dir_all(&dir);
-    manifest
+    let observed = manifest
         .functions
         .into_iter()
         .map(|leaf| (leaf.function, leaf.source_observations))
-        .collect()
+        .collect::<BTreeMap<_, _>>();
+    // An absent observation is no clearance, so no case here is `Safe`.
+    for (function, observations) in &observed {
+        verdict_lock::record_running_case(
+            &format!("// function: {function}\n{source}"),
+            "Unknown",
+            observations
+                .iter()
+                .map(|one| {
+                    format!(
+                        "{:?} {:?} {}: {}",
+                        one.status, one.kind, one.site, one.message
+                    )
+                })
+                .collect(),
+        );
+    }
+    observed
 }
 
 #[test]
@@ -339,4 +359,27 @@ void inner_switch_default_does_not_satisfy_outer_switch(int n, int m, void *p) {
             obs.get(must_be_clean)
         );
     }
+}
+
+/// Every case above, replayed and pinned by `locks/nested_case_initialization.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "nested_case_initialization",
+        "nested_case_init.c",
+        "none",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[(
+            "nested_switch_labels_join_enclosing_switch_entry_state",
+            nested_switch_labels_join_enclosing_switch_entry_state as fn(),
+        )],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/nested_case_initialization.verdicts.lock"
+    ));
 }

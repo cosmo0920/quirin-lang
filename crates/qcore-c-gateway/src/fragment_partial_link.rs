@@ -1399,12 +1399,22 @@ mod tests {
 
         // Safe requires non_obligation == Safe, relinked == Safe, all discharged, closed world.
         assert_eq!(
-            linked_row_verdict(Verdict::Safe, Verdict::Safe, &[discharged.clone()], false),
+            linked_row_verdict(
+                Verdict::Safe,
+                Verdict::Safe,
+                std::slice::from_ref(&discharged),
+                false
+            ),
             Verdict::Safe
         );
         // Open runtime plugins prevents Safe even if discharged.
         assert_eq!(
-            linked_row_verdict(Verdict::Safe, Verdict::Safe, &[discharged.clone()], true),
+            linked_row_verdict(
+                Verdict::Safe,
+                Verdict::Safe,
+                std::slice::from_ref(&discharged),
+                true
+            ),
             Verdict::Unknown
         );
         // Resolved / Undefined / Refused keep Unknown floor.
@@ -1424,7 +1434,7 @@ mod tests {
             linked_row_verdict(
                 Verdict::Pending,
                 Verdict::Safe,
-                &[discharged.clone()],
+                std::slice::from_ref(&discharged),
                 false
             ),
             Verdict::Pending
@@ -1433,7 +1443,7 @@ mod tests {
             linked_row_verdict(
                 Verdict::Unknown,
                 Verdict::Safe,
-                &[discharged.clone()],
+                std::slice::from_ref(&discharged),
                 false
             ),
             Verdict::Unknown

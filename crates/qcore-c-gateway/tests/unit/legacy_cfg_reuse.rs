@@ -635,6 +635,11 @@ const STATE: &[(&str, &str, Class)] = &[
     ("legacy_effective_type.rs", "SCOPES", Class::Unkeyed),
     ("legacy_effective_type.rs", "PREMISED", Class::Unkeyed),
     ("legacy_out_slot_global_reach.rs", "OBSERVING", Class::Apart),
+    (
+        "legacy_review_standing.rs",
+        "SECOND_PASS_OBSERVER",
+        Class::Apart,
+    ),
     ("member_store_retention.rs", "DERIVING", Class::Unkeyed),
     ("neutral_init_summary.rs", "DERIVING", Class::Unkeyed),
     ("null_premise.rs", "FRAMES", Class::Unkeyed),

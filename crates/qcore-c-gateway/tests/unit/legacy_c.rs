@@ -3290,7 +3290,6 @@ mod traversal_exit_publication {
                     d,
                     Derivation::Derived {
                         extent: DerivedExtent::Interior,
-                        stepped: _,
                         ..
                     }
                 )

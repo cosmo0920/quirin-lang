@@ -21,6 +21,9 @@
 //! All synthetic C types use Windows-LLP64-safe spellings (`__SIZE_TYPE__`,
 //! `typedef unsigned int` for enumerations, `int`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -118,6 +121,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -352,4 +356,44 @@ fn formal_shadowing_and_nested_local_shadowing_stay_refused() {
             MUTATE,
         ],
     );
+}
+
+/// Every case above, replayed and pinned by `locks/formal_mutation_redeclared_name.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "formal_mutation_redeclared_name",
+        "w",
+        "formal_mutation_redeclared_name",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "formal_mutation_redeclared_name.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "sibling_block_locals_admit_parenthesised_member_write",
+                sibling_block_locals_admit_parenthesised_member_write as fn(),
+            ),
+            (
+                "sibling_block_locals_still_report_flow_defects",
+                sibling_block_locals_still_report_flow_defects as fn(),
+            ),
+            (
+                "sibling_block_local_name_mutation_and_pointer_member_stay_refused",
+                sibling_block_local_name_mutation_and_pointer_member_stay_refused as fn(),
+            ),
+            (
+                "formal_shadowing_and_nested_local_shadowing_stay_refused",
+                formal_shadowing_and_nested_local_shadowing_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/formal_mutation_redeclared_name.verdicts.lock"
+    ));
 }

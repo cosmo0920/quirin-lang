@@ -1,0 +1,130 @@
+{
+  "cases": {
+    "formal_shadowing_and_nested_local_shadowing_stay_refused#01": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:local declaration may shadow a formal resource identity",
+        "unsupported:local declaration may shadow a formal resource identity: `p` is not one declaration",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3d142819d431352867eb8b6336c17196364d6d94fdaa9ffb11e9eb89dbfc329b",
+      "verdict": "Unknown"
+    },
+    "formal_shadowing_and_nested_local_shadowing_stay_refused#02": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "DoubleRelease",
+        "Leak",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3226545a92f2bd932c6942344cbab8a9175afbe505574e311e47a52cf9f3e50b",
+      "verdict": "Unsafe"
+    },
+    "formal_shadowing_and_nested_local_shadowing_stay_refused#03": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "unsupported:for-loop clause with a call or grouping is not classified from its stripped spelling",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dd73f2bc8bc13696a2c9d8b3ef13b511d933db2e1a2cbfd983cc142025032aac",
+      "verdict": "Unknown"
+    },
+    "formal_shadowing_and_nested_local_shadowing_stay_refused#04": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "unknown_alias:r",
+        "unsupported:publication of a tracked resource into the static-storage object `r` is outside the resource projection",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d9a867d76d44f57856fae8438bca9508a51ed2265d1065948d218217aec8a742",
+      "verdict": "Unknown"
+    },
+    "sibling_block_local_name_mutation_and_pointer_member_stay_refused#01": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "unknown_alias:r",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6eac80659dc5cb0bbee663041fbbe2ccfb50970672dc6d5db971c68967030100",
+      "verdict": "Unknown"
+    },
+    "sibling_block_local_name_mutation_and_pointer_member_stay_refused#02": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c631325da8d4bea130958a991898eb6dc528ff5ec89a7320590a11e2ec5b6973",
+      "verdict": "Unknown"
+    },
+    "sibling_block_locals_admit_parenthesised_member_write#01": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b6846bf1a572238037f0269f7d00ed114b36f3c215829a6329793e95af0498e0",
+      "verdict": "Safe"
+    },
+    "sibling_block_locals_admit_parenthesised_member_write#02": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "674bfef6d8ca7a14e5f5592b3fae1ca501ef9f8714de2869e5f9455f19735170",
+      "verdict": "Safe"
+    },
+    "sibling_block_locals_admit_parenthesised_member_write#03": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "da0666e195d60f47e96ede2188eeb5089612fcffeb2ec66ca2cafd9b0395c7d2",
+      "verdict": "Safe"
+    },
+    "sibling_block_locals_still_report_flow_defects#01": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b5511b2c48cff92be52a2f9b30bf35917637ef679c489c2b9a48c4138607f60f",
+      "verdict": "Unknown"
+    },
+    "sibling_block_locals_still_report_flow_defects#02": {
+      "contracts": "formal_mutation_redeclared_name",
+      "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
+      "diagnostics": [
+        "Leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4a9b5d5afc75c7a8694bad0f061aa087b80a076f32e8226c376a5f93f6470be6",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "formal_mutation_redeclared_name"
+}

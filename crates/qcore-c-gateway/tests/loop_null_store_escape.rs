@@ -25,6 +25,9 @@
 //! nullable one, `k_take_nonnull` consumes a non-null one). `Safe` here is
 //! `Safe` over synthetic trusted test assumptions and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -129,6 +132,15 @@ fn analyze(body: &str) -> Run {
     }
     let summary = summary_of(&outcome);
     let result = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -268,4 +280,32 @@ fn double_consumption_and_non_nullable_contracts_stay_refused_or_caught() {
         let run = analyze(body);
         assert_eq!(run.status, AnalysisStatus::Unknown, "{name}: {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/loop_null_store_escape.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "loop_null_store_escape",
+        "subject",
+        "loop_null_store_escape",
+        &verdict_lock::canonical_contracts_sha256(&[("loop_null_store_escape.qcore", CONTRACTS)]),
+        &[
+            (
+                "a_null_store_after_a_nullable_consumption_reaches_the_back_edge",
+                a_null_store_after_a_nullable_consumption_reaches_the_back_edge as fn(),
+            ),
+            (
+                "double_consumption_and_non_nullable_contracts_stay_refused_or_caught",
+                double_consumption_and_non_nullable_contracts_stay_refused_or_caught as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/loop_null_store_escape.verdicts.lock"));
 }

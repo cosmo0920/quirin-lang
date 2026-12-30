@@ -1081,6 +1081,12 @@ fn transcribe(program: &MutexInvariantProgram) -> Result<MutexProgram, String> {
             MutexInvariantEvent::GuardLocalJoin { .. } => {
                 return Err("GuardLocalJoin is outside this binding".to_owned());
             }
+            MutexInvariantEvent::TryLockBusy { .. } => {
+                return Err("TryLockBusy is outside this binding".to_owned());
+            }
+            MutexInvariantEvent::CondvarWait { .. } => {
+                return Err("CondvarWait is outside this binding".to_owned());
+            }
             MutexInvariantEvent::CreateMutex {
                 task,
                 mutex,

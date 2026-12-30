@@ -1,0 +1,82 @@
+{
+  "cases": {
+    "tracked_descriptor_at_consuming_position_of_retaining_call_refuses_fail_closed#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd` passed to `rc_ret_consume_fd`, whose effect on it no declaration states\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9031e23dd87de2234c502c2730e53246bddcd06f5e247f5c89cb96e54038bc3b",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_at_released_position_of_retaining_call_refuses_fail_closed#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd` passed to `rc_ret_release_fd`, whose effect on it no declaration states\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cd9bc832068e7d432598099d4fb0465faf2caf921247d1351a7f8d09806370fa",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_borrowed_by_mk_event_add_passes_descriptor_guard#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `mk_event_add` retains `ev` in `evl`, whose lifetime this body does not decide against it (retention-undecided)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3dca48f03f286f86577ffc220f72017e52db944df273fcc8cc251c9f5edd4a4c",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_borrowed_by_retaining_declaration_is_safe#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "46b187d3dda7f6e999d776895959a6189c453648246b3cf10b87b98a81310b5a",
+      "verdict": "Safe"
+    },
+    "tracked_descriptor_leaked_after_retaining_borrow_is_unsafe#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4723c46d86161ba7b082123506fe3e73a1bf1e84f8863477ee1da5ab03f51d32",
+      "verdict": "Unsafe"
+    },
+    "tracked_descriptor_passed_to_undeclared_callee_still_refuses_fail_closed#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd` passed to `local_helper`, whose effect on it no declaration states\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "29e6ad9cd520a94bbc0af04b9fc8eb1683f74223d50bb2c3977e7603f49367dc",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_use_after_close_at_retaining_borrow_is_unsafe#01": {
+      "contracts": "retaining_call_descriptor_borrow+event_loop",
+      "contracts_sha256": "7e8339f31b6f41b18cd3df3210b7fec682cf032801e5be0422d82e25844b548c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "UseAfterClose { acquisition_line: 15, kind: Descriptor }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7511238409e413cedec8e6a46cd2644c3899de4732ab751d4236de4460d88bc8",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "retaining_call_descriptor_borrow"
+}

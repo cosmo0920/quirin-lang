@@ -39,6 +39,10 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+const FRAME_PREMISE: &str = "P-BORROW-FRAME for out slots: a bodiless callee called with no \
+    actual that may designate caller memory writes no caller object and returns no pointer \
+    through which one may be written";
+
 const PREMISE: &str = "effective-type: a non-character integer or enumeration store through \
                        another out formal does not modify a pointer out slot (C11 6.5p7)";
 
@@ -213,6 +217,17 @@ fn safe() -> Outcome {
     ("Safe".to_owned(), Vec::new(), Vec::new())
 }
 
+/// `Safe` under rule 11ra's stated premise: the slot is kept across a call of
+/// a function whose body the unit does not show (card
+/// OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING).
+fn framed() -> Outcome {
+    (
+        "Safe".to_owned(),
+        Vec::new(),
+        vec![format!("11ra:{FRAME_PREMISE}")],
+    )
+}
+
 fn premised() -> Outcome {
     (
         "Safe".to_owned(),
@@ -356,7 +371,7 @@ fn a_const_pointer_actual_is_unchanged() {
     expect(
         "`x_memcpy(tmp, size, sizeof *size)` after the slot",
         &slot_then("char tmp[16];\n x_memcpy(tmp, size, sizeof *size);"),
-        &[("r", safe()), ("w", safe())],
+        &[("r", framed()), ("w", framed())],
     );
 }
 
@@ -365,7 +380,7 @@ fn distinct_local_actuals_are_unchanged() {
     expect(
         "`x_memset(&n, …)` and `x_memcpy(&k, &n, …)` after the slot",
         &slot_then("x_size_t k;\n x_memset(&n, 0, sizeof n);\n x_memcpy(&k, &n, sizeof n);"),
-        &[("r", safe()), ("w", safe())],
+        &[("r", framed()), ("w", framed())],
     );
 }
 
@@ -409,7 +424,7 @@ fn a_callee_contract_stating_the_written_object_is_unchanged() {
             "static int r(char **a, char **b, x_size_t *n) {{\n char *d = x_alloc(8);\n char *t;\n \
              if (!d) return -1;\n *a = d;\n x_make(&t);\n *b = t;\n return 0;\n }} {TWO_SLOT_CALLER}"
         ),
-        &[("r", safe()), ("w", safe())],
+        &[("r", framed()), ("w", framed())],
     );
 }
 
@@ -526,7 +541,7 @@ mod fresh_object {
         expect(
             "`o = x_obj_new(); *buf = data; x_obj_destroy(o);`",
             &fresh("struct x_obj *o = x_obj_new();", "x_obj_destroy(o);"),
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -538,7 +553,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();\n if (o) {\n o->n = 3;\n o->p = 0;\n }",
                 "int k = o ? o->n : 0;\n (void)k;\n x_obj_destroy(o);",
             ),
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -550,7 +565,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();",
                 "if (o)\n x_obj_destroy(o);",
             ),
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -562,7 +577,7 @@ mod fresh_object {
                 "struct x_obj *o = 0;\n o = x_obj_new();",
                 "x_obj_destroy(o);",
             ),
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -574,7 +589,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();\n x_obj_use(o);",
                 "x_obj_destroy(o);",
             ),
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -1209,7 +1224,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
              x_free(b);\n\
              return 0;\n\
              }",
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
         run_case(
             "`const int *` keeps the bound out slot",
@@ -1227,7 +1242,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
              x_free(b);\n\
              return 0;\n\
              }",
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -1251,7 +1266,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
              x_free(b);\n\
              return 0;\n\
              }",
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
         run_case(
             "`const x_pod_alias_t *` (typedef to anonymous scalar-only struct) keeps the bound out slot",
@@ -1270,7 +1285,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
              x_free(b);\n\
              return 0;\n\
              }",
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 
@@ -1293,7 +1308,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
              x_free(b);\n\
              return 0;\n\
              }",
-            &[("r", safe()), ("w", safe())],
+            &[("r", framed()), ("w", framed())],
         );
     }
 }

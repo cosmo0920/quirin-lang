@@ -644,6 +644,9 @@ ssize_t c_recvfrom(int fd, void *b, size_t n, struct sockaddr *a, socklen_t *l) 
 }
 int c_getsockname(int fd, struct sockaddr *a, socklen_t *l) { return getsockname(fd, a, l); }
 int c_inet_pton(int af, const char *s, void *d) { return inet_pton(af, s, d); }
+const char *c_inet_ntop(int af, const void *s, char *d, socklen_t n) {
+    return inet_ntop(af, s, d, n);
+}
 int c_getpeername(int fd, struct sockaddr *a, socklen_t *l) { return getpeername(fd, a, l); }
 void c_accept(int fd) { int c = accept(fd, NULL, NULL); if (c < 0) return; close(c); }
 void c_accept4(int fd) {

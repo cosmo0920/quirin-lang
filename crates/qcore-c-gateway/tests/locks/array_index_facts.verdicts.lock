@@ -6253,6 +6253,7 @@
       "contracts_sha256": "4a8c92b7222ac61695f2d47a7dfee66e7c08d546882e896c1e5ef3c982b2e6f5",
       "diagnostics": [
         "index into `a[8]` unproved (unconstrained)",
+        "index into `b[64]` unproved (unconstrained)",
         "source review: unproved"
       ],
       "entry": "bad_nul_alias_store",
@@ -6473,6 +6474,7 @@
       "contracts_sha256": "4a8c92b7222ac61695f2d47a7dfee66e7c08d546882e896c1e5ef3c982b2e6f5",
       "diagnostics": [
         "index into `a[8]` unproved (unconstrained)",
+        "index into `b[64]` unproved (unconstrained)",
         "source review: unproved"
       ],
       "entry": "bad_nul_star",

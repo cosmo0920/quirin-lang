@@ -141,13 +141,24 @@ fn calls(summary: &LegacyFunctionSummary, callee: &str) -> usize {
         .count()
 }
 
+/// `summary` without the byte offset of each statement: the parentheses move
+/// every later statement of the line, and nothing else may differ.
+fn without_offsets(mut summary: LegacyProgramSummary) -> LegacyProgramSummary {
+    for function in summary.functions.values_mut() {
+        for node in &mut function.cfg.nodes {
+            node.source_offset = None;
+        }
+    }
+    summary
+}
+
 /// `(f)(a)` and `f(a)` have the same effect wherever the card normalises:
 /// the whole program summary — every function's status, diagnostics, CFG and
-/// exit residuals — is identical.
+/// exit residuals — is identical, but for the statements' byte offsets.
 fn assert_same(parenthesised: &str, plain: &str) -> LegacyProgramSummary {
     assert_ne!(parenthesised, plain, "the two spellings differ");
-    let normalised = unit(parenthesised);
-    let reference = unit(plain);
+    let normalised = without_offsets(unit(parenthesised));
+    let reference = without_offsets(unit(plain));
     assert_eq!(normalised, reference, "\n{parenthesised}\n{plain}");
     normalised
 }

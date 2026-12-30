@@ -22,6 +22,9 @@
 //! `Safe` here is `Safe` over synthetic trusted declarations and promotes
 //! nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -115,6 +118,7 @@ fn outcome(unit: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -236,4 +240,35 @@ fn disagreeing_repeated_typedefs_stay_fail_closed() {
             status == "Unknown" && keys.iter().any(|key| key.starts_with("unknown_alias:"))
         },
     );
+}
+
+/// Every case above, replayed and pinned by `locks/repeated_typedef_alias.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "repeated_typedef_alias",
+        "w",
+        "repeated_typedef_alias",
+        &verdict_lock::canonical_contracts_sha256(&[("repeated_typedef_alias.qv", CONTRACTS)]),
+        &[
+            (
+                "repeated_forward_typedef_distinguishes_unrelated_records",
+                repeated_forward_typedef_distinguishes_unrelated_records as fn(),
+            ),
+            (
+                "opaque_typedefs_distinguish_different_tags_and_relate_equal_tags",
+                opaque_typedefs_distinguish_different_tags_and_relate_equal_tags as fn(),
+            ),
+            (
+                "disagreeing_repeated_typedefs_stay_fail_closed",
+                disagreeing_repeated_typedefs_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/repeated_typedef_alias.verdicts.lock"));
 }
