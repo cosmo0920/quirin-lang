@@ -582,7 +582,6 @@ pub(super) fn declaration(
         path_retentions: Vec::new(),
         removals: Vec::new(),
         overwritten_paths: Vec::new(),
-        pure_retention_setter: false,
         descriptor_cells: Default::default(),
         lifetime: None,
         registration: None,

@@ -219,11 +219,6 @@ fn visit(node: &Value, f: &mut impl FnMut(&Value)) {
 pub(crate) struct Stated {
     pub(crate) retentions: Vec<PathRetention>,
     pub(crate) overwritten: Vec<OverwrittenPath>,
-    /// Card **CUSTODY-BREAKAGE-SETTER-HANDOFF** (rules 70, 38k): the CFG is a
-    /// single straight-line acyclic path from entry to exit consisting solely
-    /// of its unconditional retained stores (no other instructions, no
-    /// branches, no loops, no static publications, every formal covered).
-    pub(crate) pure_setter: bool,
 }
 
 thread_local! {
@@ -307,89 +302,7 @@ fn statement(cfg: &crate::legacy_c::LegacyCfg, parameters: &[Option<String>]) ->
         }
     }
     // A body whose every pointer store is rule 10v's keeps 10v's gate.
-    if stated.retentions.is_empty() {
-        return None;
-    }
-    stated.pure_setter = is_pure_retention_setter(cfg, parameters, &stated);
-    Some(stated)
-}
-
-/// Card **CUSTODY-BREAKAGE-SETTER-HANDOFF** (rules 70, 38k): whether `cfg`
-/// consists solely of the unconditional retained stores of `stated` on a
-/// single straight-line acyclic path from entry to exit, with no extra
-/// instructions, branches, loops, static publications, or unused/aliased
-/// parameters.
-fn is_pure_retention_setter(
-    cfg: &crate::legacy_c::LegacyCfg,
-    parameters: &[Option<String>],
-    stated: &Stated,
-) -> bool {
-    if stated.retentions.is_empty()
-        || stated.retentions.len() != stated.overwritten.len()
-        || !cfg.publications.destinations.is_empty()
-    {
-        return false;
-    }
-    let mut seen_slots = std::collections::BTreeSet::new();
-    let mut seen_retained = std::collections::BTreeSet::new();
-    let mut seen_roots = std::collections::BTreeSet::new();
-    for retention in &stated.retentions {
-        if !seen_slots.insert((retention.root, retention.fields.as_slice()))
-            || !seen_retained.insert(retention.retained)
-        {
-            return false;
-        }
-        seen_roots.insert(retention.root);
-    }
-    // No formal may be both a holder root and a retained value, and every
-    // formal of the setter must participate in a retained store (no unused
-    // parameters that could hide side-effecting call actuals).
-    if !seen_roots.is_disjoint(&seen_retained)
-        || seen_roots.len() + seen_retained.len() != parameters.len()
-    {
-        return false;
-    }
-    let mut total_stores = 0usize;
-    for node in &cfg.nodes {
-        if node.successors.len() > 1 {
-            return false;
-        }
-        match &node.instruction {
-            crate::legacy_c::LegacyInstruction::NoOp => {}
-            crate::legacy_c::LegacyInstruction::PointerStore { store, .. }
-                if store.value == RETAINED =>
-            {
-                total_stores += 1;
-            }
-            _ => return false,
-        }
-    }
-    if total_stores != stated.retentions.len() {
-        return false;
-    }
-    let mut visited = std::collections::BTreeSet::new();
-    let mut visited_stores = 0usize;
-    let mut current = cfg.entry;
-    loop {
-        if !visited.insert(current) {
-            return false;
-        }
-        let Some(node) = cfg.nodes.get(current) else {
-            return false;
-        };
-        if matches!(
-            node.instruction,
-            crate::legacy_c::LegacyInstruction::PointerStore { .. }
-        ) {
-            visited_stores += 1;
-        }
-        match node.successors.as_slice() {
-            [] => break,
-            [next] => current = *next,
-            _ => return false,
-        }
-    }
-    visited_stores == total_stores
+    (!stated.retentions.is_empty()).then_some(stated)
 }
 
 /// The retention summary of `name`: the validated W4 contract of the body
@@ -426,7 +339,6 @@ pub(crate) fn infer(
     let mut retaining = RetainingContract::custody_only(contract);
     retaining.path_retentions = stated.retentions;
     retaining.overwritten_paths = stated.overwritten;
-    retaining.pure_retention_setter = stated.pure_setter;
     Some(retaining)
 }
 

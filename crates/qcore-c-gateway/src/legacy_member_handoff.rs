@@ -79,7 +79,7 @@ fn simple_assignment(texts: &[&str]) -> Option<usize> {
 
 /// The lexical value: its kind's spelling, after parentheses and leading
 /// casts `( TYPE * )`. `Ok((tokens offset, is_call, name))`.
-pub(super) fn lexical_value<'a>(value: &'a [&'a str]) -> Option<(usize, bool, &'a str)> {
+fn lexical_value<'a>(value: &'a [&'a str]) -> Option<(usize, bool, &'a str)> {
     let mut offset = 0usize;
     let mut rest = value;
     loop {
@@ -113,7 +113,7 @@ pub(super) fn lexical_value<'a>(value: &'a [&'a str]) -> Option<(usize, bool, &'
 }
 
 /// Whether `callee` has a hold: its refusal is its own.
-pub(super) fn held(callee: &str) -> bool {
+fn held(callee: &str) -> bool {
     review_hold::held_callee(callee).is_some()
         || pin_hold::held_callee(callee).is_some()
         || refuted_contract::held_callee(callee).is_some()
@@ -124,7 +124,7 @@ pub(super) fn held(callee: &str) -> bool {
 /// The stored value as Clang reads it: the bare node, and whether every cast
 /// around it is pointer-to-pointer (`BitCast`, `NoOp`), with the rvalue read
 /// of a name.
-pub(super) fn peel_value(mut node: &Value) -> (&Value, bool) {
+fn peel_value(mut node: &Value) -> (&Value, bool) {
     let mut casts = true;
     loop {
         match kind(node) {
@@ -153,7 +153,7 @@ pub(super) fn peel_value(mut node: &Value) -> (&Value, bool) {
 }
 
 /// The direct callee of a `CallExpr`, when it is a function designator.
-pub(super) fn direct_callee(call: &Value) -> Option<&str> {
+fn direct_callee(call: &Value) -> Option<&str> {
     let mut callee = children(call).first()?;
     while matches!(kind(callee), "ImplicitCastExpr" | "ParenExpr") {
         if kind(callee) == "ImplicitCastExpr"

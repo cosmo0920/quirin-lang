@@ -414,10 +414,6 @@ mod owned_out_member;
 // Card MEMBER-EFFECT-STORES (rule 38k): the hand-off store into a member of
 // the caller's object, its formulas and its stated premise.
 pub mod member_handoff;
-// Card CUSTODY-BREAKAGE-SETTER-HANDOFF (rules 70, 38k): a pure same-unit
-// rule-70 setter call handed the caller's own allocation, read as rule 38k's
-// hand-off under H1-H3 and `mes_caller_slot`.
-pub mod setter_handoff;
 // Card CB-2 (rule 11qc): an acquisition under a test a later test of the same
 // unchanged operands repeats; the premises and the CFG decision.
 pub mod correlated_guard;

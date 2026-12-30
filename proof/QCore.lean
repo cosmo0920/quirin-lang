@@ -734,7 +734,6 @@ import QCore.ScalarTypedErrors
 import QCore.ScalarTypes
 import QCore.SchedulerLifetime
 import QCore.ScopedTasks
-import QCore.SetterHandoff
 import QCore.SettledLeakJoined
 import QCore.SettledLeakLeafless
 import QCore.ShortCircuit
