@@ -120,6 +120,75 @@ theorem the_table_is_stable_across_phases {U : Type} (r : U → List Nat)
     (units : List U) (t : List Nat) : phaseTable r units t = phaseTable r units [] := by
   simp [phaseTable]
 
+/-! ## Bounds publication fixpoint (card BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED)
+
+Symmetric with `QCore.RefutedContractWithdrawal.publication` (card FQ-47):
+a completed second phase publishes its bounds rows only when every bounds
+declaration those rows refute is in the bounds table the phase applied
+(`boundsPublication`); otherwise the run is refused fail-closed, since a
+bounds declaration refuted outside the applied table kept serving its callers
+in that phase. -/
+
+/-- The route's decision on a published phase that applied bounds refutation
+table `applied` and whose rows refute `published`
+(Rust: `refuted_contracts::bounds_settled`). -/
+def boundsPublication (applied published : List Nat) :
+    QCore.RefutedContractWithdrawal.Publication :=
+  QCore.RefutedContractWithdrawal.publication applied published
+
+/-- A phase is published exactly when its bounds refutations are a subset of
+the bounds table it applied. -/
+theorem bounds_publication_settled_iff (applied published : List Nat) :
+    boundsPublication applied published = .settled ↔ ∀ f ∈ published, f ∈ applied :=
+  QCore.RefutedContractWithdrawal.publication_settled_iff applied published
+
+/-- Fail-closed: a bounds refutation published outside the applied bounds
+table refuses the run. -/
+theorem a_bounds_refutation_outside_the_table_refuses (applied published : List Nat) (f : Nat)
+    (found : f ∈ published) (outside : f ∉ applied) :
+    boundsPublication applied published = .refused :=
+  QCore.RefutedContractWithdrawal.a_refutation_outside_the_table_refuses
+    applied published f found outside
+
+/-- A settled bounds publication never certifies a caller of a declaration the
+published rows refute: under the applied bounds table, every such caller
+outside the defining body is never `Safe`. -/
+theorem a_settled_bounds_publication_never_certifies_a_refuted_caller
+    (applied published : List Nat)
+    (hSettled : boundsPublication applied published = .settled)
+    (js : List (Outcome × Outcome)) (r : Nat) (c : Nat) (d : Outcome × Outcome)
+    (hFound : c ∈ published) (hj : callJudgement applied c false d ∈ js) :
+    boundsVerdict js r ≠ .safe :=
+  a_caller_of_a_refuted_declaration_is_never_safe js r applied c d
+    ((bounds_publication_settled_iff applied published).mp hSettled c hFound) hj
+
+/-- Refuting fewer bounds declarations than applied is settled: over-holding
+only leaves more calls unresolved. -/
+theorem a_bounds_phase_refuting_less_is_settled (applied published : List Nat)
+    (sub : ∀ f ∈ published, f ∈ applied) : boundsPublication applied published = .settled :=
+  (bounds_publication_settled_iff applied published).mpr sub
+
+/-- When phase two's evidence is stable across phases (`phaseTable`), the
+bounds publication check is always settled. -/
+theorem a_stable_bounds_table_is_always_settled {U : Type} (r : U → List Nat)
+    (units : List U) :
+    boundsPublication (phaseTable r units [])
+      (phaseTable r units (phaseTable r units [])) = .settled := by
+  rw [the_table_is_stable_across_phases]
+  exact (bounds_publication_settled_iff _ _).mpr (fun _ h => h)
+
+/-- Non-vacuity: a bounds declaration refuted only in phase two, outside the
+applied bounds table, would have certified its caller as `Safe`; the route
+refuses that phase, and settles once the table holds it (or when phase two
+refutes less). -/
+theorem an_unsettled_bounds_phase_would_have_certified_its_caller :
+    boundsVerdict [callJudgement [] 7 false (.inBounds, .inBounds)] 0 = .safe ∧
+      boundsPublication [] [7] = .refused ∧
+      boundsPublication [8] [8, 7] = .refused ∧
+      boundsPublication [7] [7] = .settled ∧
+      boundsPublication [7, 8] [] = .settled := by
+  decide
+
 /-! ## Tips -/
 
 /-- Why a bounds tip entry is not in force. -/

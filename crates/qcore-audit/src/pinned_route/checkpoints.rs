@@ -1590,6 +1590,15 @@ pub(super) fn run_phases<'a>(
         let second = run_stage(&shared, Stage::Refuted, &held, &[])?;
         stopped = second.stopped;
         records = second.records;
+        if !stopped {
+            // Card BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED (rule 14h): refuse
+            // a completed phase two whose bounds refutations fall outside the
+            // bounds table it applied.
+            crate::refuted_contracts::bounds_settled(
+                &bounds_found,
+                &bounds_refutation_table_of(&records)?,
+            )?;
+        }
         found
     };
     let mut premise = None;

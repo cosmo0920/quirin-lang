@@ -551,18 +551,21 @@ pub fn run_with_checkpoints(
         )
         .is_err();
         let found = table_of(&outcomes);
+        let bounds_of = |outcomes: &[StepOutcome]| {
+            crate::bounds_evidence::refutation_table(
+                &outcomes
+                    .iter()
+                    .filter_map(|outcome| match outcome {
+                        StepOutcome::Unit { result, .. } => result.as_ref().as_ref().ok(),
+                        _ => None,
+                    })
+                    .flat_map(|products| products.report.bounds_evidence().iter().cloned())
+                    .collect::<Vec<_>>(),
+            )
+        };
         // Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (rule 14h): the
         // bounds declarations phase one's bodies refute also call for phase two.
-        let bounds_found = crate::bounds_evidence::refutation_table(
-            &outcomes
-                .iter()
-                .filter_map(|outcome| match outcome {
-                    StepOutcome::Unit { result, .. } => result.as_ref().as_ref().ok(),
-                    _ => None,
-                })
-                .flat_map(|products| products.report.bounds_evidence().iter().cloned())
-                .collect::<Vec<_>>(),
-        );
+        let bounds_found = bounds_of(&outcomes);
         let applied = if stopped || (found.is_empty() && bounds_found.is_empty()) {
             qcore_schemas::contract_refutation::RefutationTable::new()
         } else {
@@ -601,7 +604,12 @@ pub fn run_with_checkpoints(
             for (index, outcome) in replaced {
                 outcomes[index] = outcome;
             }
-            if !complete {
+            if complete {
+                // Card BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED (rule 14h):
+                // refuse a completed phase two whose bounds refutations fall
+                // outside the bounds table it applied.
+                crate::refuted_contracts::bounds_settled(&bounds_found, &bounds_of(&outcomes))?;
+            } else {
                 outcomes.truncate(last.map_or(outcomes.len(), |index| index + 1));
             }
             found

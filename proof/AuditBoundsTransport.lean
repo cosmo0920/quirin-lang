@@ -23,6 +23,12 @@ import QCore.BoundsTransport
 #print axioms QCore.BoundsTransport.a_caller_of_a_refuted_declaration_is_never_safe
 #print axioms QCore.BoundsTransport.mem_bounds_table_iff
 #print axioms QCore.BoundsTransport.the_table_is_stable_across_phases
+#print axioms QCore.BoundsTransport.bounds_publication_settled_iff
+#print axioms QCore.BoundsTransport.a_bounds_refutation_outside_the_table_refuses
+#print axioms QCore.BoundsTransport.a_settled_bounds_publication_never_certifies_a_refuted_caller
+#print axioms QCore.BoundsTransport.a_bounds_phase_refuting_less_is_settled
+#print axioms QCore.BoundsTransport.a_stable_bounds_table_is_always_settled
+#print axioms QCore.BoundsTransport.an_unsettled_bounds_phase_would_have_certified_its_caller
 #print axioms QCore.BoundsTransport.a_tip_is_in_force_iff
 #print axioms QCore.BoundsTransport.an_out_of_force_tip_is_held
 #print axioms QCore.BoundsTransport.a_tip_assumption_is_listed_iff_in_force

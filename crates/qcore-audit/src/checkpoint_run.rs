@@ -354,6 +354,11 @@ pub(crate) fn two_phases(
     // two's rows may refute no declaration outside the table it applied;
     // otherwise the run is refused and its staging dropped unpublished.
     crate::refuted_contracts::settled(&refutations, &second.refutations)?;
+    // Card BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED (rule 14h): phase two's
+    // rows may refute no bounds declaration outside the bounds table it
+    // applied; otherwise the run is refused and its staging dropped
+    // unpublished.
+    crate::refuted_contracts::bounds_settled(&bounds_refutations, &second.bounds_refutations)?;
     second.staged.publish()?;
     Ok(second.failed)
 }
@@ -1623,6 +1628,36 @@ mod tests {
             "{error}"
         );
         assert_eq!(applied, vec![None, Some(vec!["f".to_owned()])]);
+        assert!(!out.join("report.json").exists());
+        assert!(!out.join("report.contracts.json").exists());
+        assert!(!out.join("binding").exists());
+        assert_eq!(entries(&out), Vec::<String>::new(), "no staging remains");
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// Card BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED (rule 14h): phase one
+    /// refutes the bounds declaration of `f`; phase two, under that bounds
+    /// table, completes but its rows refute `g`, outside the bounds table it
+    /// applied. The run is refused by `refuted_contracts::bounds_settled`
+    /// before publication, so no report, sidecar or binding file exists at
+    /// any published path and no staging remains.
+    #[test]
+    fn an_unsettled_bounds_second_phase_publishes_no_report() {
+        let out = scratch("second-bounds-unsettled");
+        let mut applied = Vec::new();
+        let result = two_phases(|tables| {
+            applied.push(tables.map(|(_, bounds)| bounds.clone()));
+            match tables {
+                None => phase(&out, "phase one", &["f"], false),
+                Some(_) => phase(&out, "phase two", &["f", "g"], false),
+            }
+        });
+        let error = result.unwrap_err();
+        assert!(
+            error.contains("outside the bounds table it applied (g)"),
+            "{error}"
+        );
+        assert_eq!(applied, vec![None, Some(BTreeSet::from(["f".to_owned()]))]);
         assert!(!out.join("report.json").exists());
         assert!(!out.join("report.contracts.json").exists());
         assert!(!out.join("binding").exists());

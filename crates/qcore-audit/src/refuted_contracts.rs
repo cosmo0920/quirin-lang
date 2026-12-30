@@ -48,6 +48,9 @@
 //! therefore checked on every run rather than assumed: a published phase that
 //! refutes a declaration outside its table is refused, and the run publishes
 //! nothing as settled (`QCore.RefutedContractWithdrawal.publication`).
+//! Card **BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED** (rule 14h): the same
+//! subset check applies to the bounds refutation table ([`bounds_settled`],
+//! `QCore.BoundsTransport.boundsPublication`).
 //!
 //! # The interface a unit-composing checkpoint needs
 //!
@@ -167,6 +170,48 @@ pub fn settled(applied: &RefutationTable, published: &RefutationTable) -> Result
     ))
 }
 
+/// The bounds declarations `published` refutes that `applied` does not hold:
+/// empty exactly when the published phase's bounds refutation table is
+/// settled.
+#[must_use]
+pub fn bounds_outside_the_table<'a>(
+    applied: &BTreeSet<String>,
+    published: &'a BTreeSet<String>,
+) -> Vec<&'a str> {
+    published
+        .iter()
+        .filter(|name| !applied.contains(*name))
+        .map(String::as_str)
+        .collect()
+}
+
+/// Card **BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED** (rule 14h): accept a
+/// published phase only when every bounds declaration its rows refute is in
+/// the bounds table it applied.
+///
+/// # Errors
+///
+/// Refuses the run, naming the bounds declarations refuted outside the applied
+/// bounds table: their callers were analysed with those declarations still
+/// serving them, so no result of the phase may be published as settled.
+pub fn bounds_settled(
+    applied: &BTreeSet<String>,
+    published: &BTreeSet<String>,
+) -> Result<(), String> {
+    let outside = bounds_outside_the_table(applied, published);
+    if outside.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "refuted bounds contracts (rule 14h): the published phase refuted {} bounds \
+         declaration(s) outside the bounds table it applied ({}); their callers were \
+         analysed with those declarations serving them, so the run is refused rather than \
+         published as settled",
+        outside.len(),
+        outside.join(", "),
+    ))
+}
+
 /// Run one route's per-unit phase once under the empty table and, when it
 /// completed and found a refutation, once more under that table.
 ///
@@ -199,9 +244,10 @@ pub fn run_two_phases<R, E>(
 /// # Errors
 ///
 /// As [`run_two_phases`]: a completed phase two (run for either table) whose
-/// rows refute a declaration outside the custody table it applied is refused.
-/// A phase stopped at an error is returned with that error unchecked, so the
-/// caller reports the unit's own failure.
+/// rows refute a custody declaration outside the custody table it applied
+/// ([`settled`]) or a bounds declaration outside the bounds table it applied
+/// ([`bounds_settled`]) is refused. A phase stopped at an error is returned
+/// with that error unchecked, so the caller reports the unit's own failure.
 pub fn run_two_phases_with_bounds<R, E>(
     mut phase: impl FnMut(&RefutationTable) -> (Vec<R>, Option<E>),
     table_of: impl Fn(&[R]) -> RefutationTable,
@@ -234,6 +280,7 @@ pub fn run_two_phases_with_bounds<R, E>(
     let (results, error) = phase(&found);
     if error.is_none() {
         settled(&found, &table_of(&results))?;
+        bounds_settled(&bounds, &bounds_of(&results))?;
     }
     Ok(TwoPhases {
         results,
@@ -566,5 +613,136 @@ mod tests {
         // A phase two run for the bounds table alone applies the empty custody
         // table, so any custody refutation it publishes is outside it.
         assert!(settled(&RefutationTable::new(), &applied).is_err());
+    }
+
+    // Card BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED: mirrors the non-vacuity
+    // rows of `QCore.BoundsTransport.boundsPublication` (7 is `f`, 8 is `g`).
+    #[test]
+    fn a_published_bounds_refutation_outside_the_applied_table_refuses_the_run() {
+        let mut runs = 0;
+        let outcome = run_two_phases_with_bounds(
+            |_applied: &RefutationTable| {
+                runs += 1;
+                (vec![runs], None::<String>)
+            },
+            |_| RefutationTable::new(),
+            |passes| {
+                if passes == [1] {
+                    BTreeSet::from(["f".to_owned()])
+                } else {
+                    BTreeSet::from(["f".to_owned(), "g".to_owned()])
+                }
+            },
+        );
+        assert_eq!(runs, 2);
+        let error = outcome.err().expect("an unsettled bounds phase two is refused");
+        assert!(
+            error.contains("outside the bounds table it applied (g)"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_custody_only_phase_two_publishing_a_bounds_refutation_refuses_the_run() {
+        let mut runs = 0;
+        let outcome = run_two_phases_with_bounds(
+            |applied: &RefutationTable| {
+                runs += 1;
+                let rows = vec![unit("a.c", "f", "c")];
+                (vec![(applied.len(), rows)], None::<String>)
+            },
+            |results| table(&results[0].1),
+            |results| {
+                if results[0].0 == 0 {
+                    BTreeSet::new()
+                } else {
+                    BTreeSet::from(["g".to_owned()])
+                }
+            },
+        );
+        assert_eq!(runs, 2);
+        let error = outcome
+            .err()
+            .expect("bounds refutation under empty applied bounds table is refused");
+        assert!(
+            error.contains("outside the bounds table it applied (g)"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_settled_bounds_phase_two_publishes_and_a_dropped_bounds_refutation_is_settled() {
+        // Phase two re-refutes `f` (subset equal): settled.
+        let mut runs = 0;
+        let outcome = run_two_phases_with_bounds(
+            |_: &RefutationTable| {
+                runs += 1;
+                (vec![runs], None::<String>)
+            },
+            |_| RefutationTable::new(),
+            |_| BTreeSet::from(["f".to_owned()]),
+        )
+        .expect("settled");
+        assert_eq!(runs, 2);
+        assert_eq!(outcome.results, vec![2]);
+
+        // Phase two refutes a strict subset (empty) of what it applied: settled.
+        let mut runs = 0;
+        let outcome = run_two_phases_with_bounds(
+            |_: &RefutationTable| {
+                runs += 1;
+                (vec![runs], None::<String>)
+            },
+            |_| RefutationTable::new(),
+            |passes| {
+                if passes == [1] {
+                    BTreeSet::from(["f".to_owned(), "g".to_owned()])
+                } else {
+                    BTreeSet::new()
+                }
+            },
+        )
+        .expect("settled");
+        assert_eq!(runs, 2);
+        assert_eq!(outcome.results, vec![2]);
+    }
+
+    #[test]
+    fn a_stopped_bounds_phase_two_keeps_its_own_error() {
+        let mut runs = 0;
+        let outcome = run_two_phases_with_bounds(
+            |_: &RefutationTable| {
+                runs += 1;
+                if runs == 1 {
+                    (vec![1], None)
+                } else {
+                    (vec![2], Some("bounds unit error".to_owned()))
+                }
+            },
+            |_| RefutationTable::new(),
+            |passes| {
+                if passes == [1] {
+                    BTreeSet::from(["f".to_owned()])
+                } else {
+                    BTreeSet::from(["g".to_owned()])
+                }
+            },
+        )
+        .expect("a stopped phase two returns its own error unchecked");
+        assert_eq!(outcome.error.as_deref(), Some("bounds unit error"));
+    }
+
+    #[test]
+    fn bounds_settled_checks_subset_by_name() {
+        let applied = BTreeSet::from(["f".to_owned()]);
+        let same = BTreeSet::from(["f".to_owned()]);
+        let empty = BTreeSet::new();
+        let extra = BTreeSet::from(["f".to_owned(), "g".to_owned()]);
+        assert!(bounds_settled(&applied, &same).is_ok());
+        assert!(bounds_settled(&applied, &empty).is_ok());
+        assert!(bounds_settled(&empty, &empty).is_ok());
+        assert_eq!(bounds_outside_the_table(&applied, &extra), vec!["g"]);
+        assert!(bounds_settled(&applied, &extra).is_err());
+        assert!(bounds_settled(&empty, &applied).is_err());
     }
 }
