@@ -466,6 +466,40 @@ pub struct ResourceFunctionContract {
     /// remain byte-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multi_parent_borrow: Option<MultiParentBorrowEffect>,
+    /// Card **CUSTODY-BREAKAGE-ERRNO-WRITE-SET** (gateway rule 5h): what the
+    /// callee is stated to store into `errno` (the scalar accessor's object).
+    /// Absent (`None`) means unmodelled / unknown (fail-closed: CB-5 refusal).
+    /// Omitted when `None` so existing serialized contracts remain
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub errno_write_set: Option<ErrnoWriteSet>,
+}
+
+/// Card **CUSTODY-BREAKAGE-ERRNO-WRITE-SET** (gateway rule 5h): what a
+/// declared callee is stated to store into `errno`.
+///
+/// Absence (`Option::None` on [`ResourceFunctionContract::errno_write_set`])
+/// is fail-closed: the callee is neither proven to preserve `errno` (so a
+/// disagreeing-observation leak cannot be dismissed to `Safe`) nor documented
+/// to store any particular value (so it cannot validate a leak to `Unsafe`;
+/// CB-5's `Unknown` refusal stands).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrnoWriteSet {
+    /// `ensures normal resource_errno_no_store();` — the callee never stores
+    /// into `errno` on any normal return.
+    NoStore,
+    /// `ensures normal resource_errno_no_store_on_success();` — on its success
+    /// arm (returning a live acquired resource), the callee stores nothing into
+    /// `errno`. Only discharges the acquiring node of the leaked site itself;
+    /// at any other call site it is treated fail-closed as unproven.
+    NoStoreOnSuccess,
+    /// `ensures normal resource_errno_may_store(K1, K2, ...);` — the callee
+    /// may store only the listed non-negative decimal integer values into
+    /// `errno` (e.g., `34` for `ERANGE`). Values in the set witness that the
+    /// callee can store `K` (deciding a genuine leak as `Unsafe`); values
+    /// outside the set are proven not to be stored by this callee.
+    MayStore(BTreeSet<String>),
 }
 
 /// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
@@ -771,6 +805,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if let Some(effect) = &self.multi_parent_borrow {
             debug.field("multi_parent_borrow", effect);
         }
+        if let Some(write_set) = &self.errno_write_set {
+            debug.field("errno_write_set", write_set);
+        }
         debug.finish()
     }
 }
@@ -803,6 +840,7 @@ impl ResourceFunctionContract {
             conditional_releases: Vec::new(),
             struct_field_arena_return: None,
             multi_parent_borrow: None,
+            errno_write_set: None,
         }
     }
 
@@ -853,6 +891,9 @@ impl ResourceFunctionContract {
         // Card U13 / AA1 (§C04.15.2 / §C04.33): no derived summary states
         // multi-parent borrowed return custody.
         projection.multi_parent_borrow = None;
+        // Card CUSTODY-BREAKAGE-ERRNO-WRITE-SET: no derived custody summary
+        // states an errno write-set.
+        projection.errno_write_set = None;
         projection
     }
 
@@ -1120,6 +1161,14 @@ impl ResourceFunctionContract {
             }
         };
 
+        let errno_write_set = match (&self.errno_write_set, &other.errno_write_set) {
+            (None, x) | (x, None) => x.clone(),
+            (Some(left), Some(right)) if left == right => Some(left.clone()),
+            (Some(_), Some(_)) => {
+                return Err(ContractUnionConflict::ErrnoWriteSetConflict);
+            }
+        };
+
         Ok(Self {
             parameters: self.parameters.clone(),
             result: self.result,
@@ -1142,6 +1191,7 @@ impl ResourceFunctionContract {
             conditional_releases,
             struct_field_arena_return,
             multi_parent_borrow,
+            errno_write_set,
         })
     }
 }
@@ -1192,6 +1242,7 @@ pub enum ContractUnionConflict {
     },
     StructFieldArenaReturnConflict,
     MultiParentBorrowConflict,
+    ErrnoWriteSetConflict,
 }
 
 impl std::fmt::Display for ContractUnionConflict {
@@ -1261,6 +1312,9 @@ impl std::fmt::Display for ContractUnionConflict {
             }
             Self::MultiParentBorrowConflict => {
                 write!(f, "conflicting multi-parent borrow return effect")
+            }
+            Self::ErrnoWriteSetConflict => {
+                write!(f, "conflicting errno write-set clause")
             }
         }
     }
@@ -4620,6 +4674,40 @@ mod contract_union_tests {
         assert!(a_json.contains("multi_parent_borrow"));
         let roundtrip: ResourceFunctionContract =
             serde_json::from_str(&a_json).expect("effectful contract deserializes");
+        assert_eq!(roundtrip, a);
+    }
+
+    #[test]
+    fn errno_write_set_union_serde_and_projection_fail_closed() {
+        let mut a = borrowed_two_param();
+        let ws = ErrnoWriteSet::MayStore(BTreeSet::from(["34".to_owned()]));
+        a.errno_write_set = Some(ws.clone());
+        let b = borrowed_two_param();
+
+        let merged = a
+            .try_union(&b)
+            .expect("compatible errno_write_set must union");
+        assert_eq!(merged.errno_write_set, Some(ws.clone()));
+        assert_eq!(
+            b.try_union(&a).expect("symmetric union").errno_write_set,
+            Some(ws)
+        );
+        assert_eq!(a.try_union(&a).expect("idempotent union"), a);
+        assert_eq!(merged.custody_projection().errno_write_set, None);
+
+        let mut conflicting = borrowed_two_param();
+        conflicting.errno_write_set = Some(ErrnoWriteSet::NoStoreOnSuccess);
+        assert_eq!(
+            a.try_union(&conflicting),
+            Err(ContractUnionConflict::ErrnoWriteSetConflict)
+        );
+
+        let plain_json = serde_json::to_string(&b).expect("plain contract serializes");
+        assert!(!plain_json.contains("errno_write_set"));
+        let a_json = serde_json::to_string(&a).expect("errno_write_set contract serializes");
+        assert!(a_json.contains("errno_write_set"));
+        let roundtrip: ResourceFunctionContract =
+            serde_json::from_str(&a_json).expect("errno_write_set contract deserializes");
         assert_eq!(roundtrip, a);
     }
 }

@@ -2996,6 +2996,7 @@ fn load_function_in(
         qcore_schemas::contract::StructFieldArenaReturnEffect,
     > = None;
     let mut multi_parent_borrow: Option<qcore_schemas::contract::MultiParentBorrowEffect> = None;
+    let mut errno_write_set: Option<qcore_schemas::contract::ErrnoWriteSet> = None;
     let mut callback_member_raw: Vec<String> = Vec::new();
     let mut return_out_raw: Vec<String> = Vec::new();
     let mut names = BTreeMap::new();
@@ -3635,6 +3636,17 @@ fn load_function_in(
                 parent_params: parsed.parent_params,
                 nullable: parsed.nullable,
             });
+            continue;
+        }
+        // Card CUSTODY-BREAKAGE-ERRNO-WRITE-SET (gateway rule 5h):
+        // `resource_errno_no_store()`, `resource_errno_no_store_on_success()`,
+        // or `resource_errno_may_store(K1, ...)`. Read before `predicate_call`
+        // because `resource_errno_may_store` carries decimal integer literals.
+        if crate::errno_write_set::is_errno_write_set_clause(expression) {
+            let parsed = crate::errno_write_set::parse_errno_write_set_clause(expression)?;
+            if errno_write_set.replace(parsed).is_some() {
+                return Err("duplicate or conflicting errno write-set clause".into());
+            }
             continue;
         }
         // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
@@ -5058,6 +5070,7 @@ fn load_function_in(
         contract.conditional_releases = conditional_releases.clone();
         contract.struct_field_arena_return = struct_field_arena_return.clone();
         contract.multi_parent_borrow = multi_parent_borrow.clone();
+        contract.errno_write_set = errno_write_set.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -8450,5 +8463,85 @@ contract {
                 "invalid MultiParentBorrow case {idx} must be rejected"
             );
         }
+    }
+
+    #[test]
+    fn loads_and_validates_errno_write_set_clauses() {
+        let valid_source = "\
+module contract;
+
+extern fn f_no_store(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    ensures normal resource_errno_no_store();
+};
+
+extern fn f_no_store_on_success(n: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_errno_no_store_on_success();
+};
+
+extern fn f_may_store(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    ensures normal resource_errno_may_store(22, 34);
+};
+
+extern fn f_plain(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+";
+        let sources = BTreeMap::from([("errno_ws.qv".to_owned(), valid_source.to_owned())]);
+        let loaded = load_resource_contract_sources(&sources)
+            .expect("valid errno write-set contracts must load");
+        assert_eq!(
+            loaded.function("f_no_store").unwrap().errno_write_set,
+            Some(qcore_schemas::contract::ErrnoWriteSet::NoStore)
+        );
+        assert_eq!(
+            loaded
+                .function("f_no_store_on_success")
+                .unwrap()
+                .errno_write_set,
+            Some(qcore_schemas::contract::ErrnoWriteSet::NoStoreOnSuccess)
+        );
+        assert_eq!(
+            loaded.function("f_may_store").unwrap().errno_write_set,
+            Some(qcore_schemas::contract::ErrnoWriteSet::MayStore(
+                BTreeSet::from(["22".to_owned(), "34".to_owned()])
+            ))
+        );
+        assert_eq!(loaded.function("f_plain").unwrap().errno_write_set, None);
+
+        let conflicting = "\
+module contract;
+
+extern fn f_conflict(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    ensures normal resource_errno_no_store();
+    ensures normal resource_errno_may_store(34);
+};
+";
+        assert!(
+            load_resource_contract_sources(&BTreeMap::from([(
+                "conflict.qv".to_owned(),
+                conflicting.to_owned()
+            )]))
+            .is_err(),
+            "conflicting errno write-set clauses must be rejected"
+        );
     }
 }

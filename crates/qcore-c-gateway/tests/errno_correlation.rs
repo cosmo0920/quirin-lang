@@ -72,6 +72,68 @@ contract {
 };
 ";
 
+const WRITE_SET_CONTRACTS: &str = "module contract;
+
+extern fn e_parse(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn e_new(n: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn e_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn e_fail() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn e_new_nostore(n: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_errno_no_store_on_success();
+};
+
+extern fn e_nostore_helper(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    ensures normal resource_errno_no_store();
+};
+
+extern fn e_may_store_other(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    ensures normal resource_errno_may_store(12);
+};
+
+extern fn e_strtol(s: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    ensures normal resource_errno_may_store(22, 34);
+};
+";
+
 const ERRNO: &str = include_str!("../../../providers/quirin-provider-libc/contracts/libc/errno.qv");
 
 const DECLARATIONS: &str = "\
@@ -81,6 +143,29 @@ void e_free(void *p);\n\
 int e_fail(void);\n\
 int *__errno_location(void);\n\
 #define errno (*__errno_location ())\n";
+
+const WRITE_SET_DECLARATIONS: &str = "\
+long long e_parse(const char *s);\n\
+void *e_new(long long n);\n\
+void e_free(void *p);\n\
+int e_fail(void);\n\
+void *e_new_nostore(long long n);\n\
+long long e_nostore_helper(const char *s);\n\
+long long e_may_store_other(const char *s);\n\
+long long e_strtol(const char *s);\n\
+int *__errno_location(void);\n\
+#define errno (*__errno_location ())\n";
+
+fn write_set_contracts() -> ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([
+        (
+            "errno_write_set.qv".to_owned(),
+            WRITE_SET_CONTRACTS.to_owned(),
+        ),
+        ("errno.qv".to_owned(), ERRNO.to_owned()),
+    ]))
+    .expect("the write-set fixtures load")
+}
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
@@ -144,16 +229,30 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
     (verdict, keys)
 }
 
+/// [`outcome`] over [`WRITE_SET_DECLARATIONS`] and [`write_set_contracts`].
+fn write_set_outcome(body: &str) -> (&'static str, Vec<String>) {
+    let (verdict, keys, _) = measured_with(body, WRITE_SET_DECLARATIONS, &write_set_contracts());
+    (verdict, keys)
+}
+
 /// [`outcome`], with the set of acquisition lines the diagnostics name.
 fn measured(body: &str) -> (&'static str, Vec<String>, std::collections::BTreeSet<usize>) {
-    let source = format!("{DECLARATIONS}{body}\n");
+    measured_with(body, DECLARATIONS, &contracts())
+}
+
+fn measured_with(
+    body: &str,
+    declarations: &str,
+    contracts: &ResourceContracts,
+) -> (&'static str, Vec<String>, std::collections::BTreeSet<usize>) {
+    let source = format!("{declarations}{body}\n");
     let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
-        &contracts(),
+        contracts,
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     let verdict = match &result {
@@ -327,6 +426,161 @@ const CASES: &[(&str, &str)] = &[
     ),
 ];
 
+const WRITE_SET_CASES: &[(&str, &str)] = &[
+    (
+        "discharged_01_ternary_no_store_on_success",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new_nostore(n);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "discharged_02_if_else_no_store_on_success",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         if (errno == 34) v = 0;\n\
+         else v = e_new_nostore(n);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "discharged_03_unequal_no_store_on_success",
+        "int w(const char *s) {\n\
+         void *v = 0;\n\
+         long long n;\n\
+         n = e_parse(s);\n\
+         if (errno != 34) v = e_new_nostore(n);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "discharged_04_intervening_may_store_other",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new_nostore(n);\n\
+         n = e_may_store_other(s);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "discharged_05_intervening_no_store",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new_nostore(n);\n\
+         n = e_nostore_helper(s);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "kept_06_strtol_may_store_erange_between",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new(n);\n\
+         n = e_strtol(s);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "kept_07_strtol_may_store_erange_after_nostore_acq",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new_nostore(n);\n\
+         n = e_strtol(s);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "refused_04_intervening_unannotated_after_nostore_acq",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new_nostore(n);\n\
+         n = e_parse(s);\n\
+         if (errno == 34) {\n\
+         return e_fail();\n\
+         }\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+    (
+        "refused_05_second_nostore_on_success_call_between",
+        "int w(const char *s) {\n\
+         void *v;\n\
+         void *u;\n\
+         long long n;\n\
+         errno = 0;\n\
+         n = e_parse(s);\n\
+         v = errno == 34 ? 0 : e_new_nostore(n);\n\
+         u = e_new_nostore(n);\n\
+         if (errno == 34) {\n\
+         e_free(u);\n\
+         return e_fail();\n\
+         }\n\
+         e_free(u);\n\
+         if (!v) return -1;\n\
+         e_free(v);\n\
+         return 1;\n\
+         }",
+    ),
+];
+
 fn case(id: &str) -> &'static str {
     CASES
         .iter()
@@ -384,6 +638,64 @@ fn a_released_result_stays_safe() {
     }
     let (verdict, keys) = outcome(case("safe_01_released_on_the_error_exit"));
     assert_eq!((verdict, keys), ("Safe", Vec::new()));
+}
+
+fn write_set_case(id: &str) -> &'static str {
+    WRITE_SET_CASES
+        .iter()
+        .find(|(name, _)| *name == id)
+        .map(|(_, body)| *body)
+        .expect("a named write-set case")
+}
+
+/// Card `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`: under an explicit declared no-store
+/// premise (on success for the acquiring call, and `no_store` or `may_store`
+/// excluding `K` for any other intervening call), the disagreeing-observation
+/// leak path is proved infeasible and discharged to `Safe`.
+#[test]
+fn declared_no_store_write_set_discharges_infeasible_leak_to_safe() {
+    if !clang_available() {
+        return;
+    }
+    for id in [
+        "discharged_01_ternary_no_store_on_success",
+        "discharged_02_if_else_no_store_on_success",
+        "discharged_03_unequal_no_store_on_success",
+        "discharged_04_intervening_may_store_other",
+        "discharged_05_intervening_no_store",
+    ] {
+        let (verdict, keys) = write_set_outcome(write_set_case(id));
+        assert_eq!(verdict, "Safe", "{id}: {keys:?}");
+        assert!(keys.is_empty(), "{id}: {keys:?}");
+    }
+}
+
+/// Card `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`: an intervening call declared
+/// `resource_errno_may_store(K)` (e.g. `strtol` storing `ERANGE = 34`) opens
+/// the observation fact so the genuine leak is decided `Unsafe`, while an
+/// unannotated intervening call or a second `no_store_on_success` call remains
+/// fail-closed `Unknown`.
+#[test]
+fn declared_may_store_decides_unsafe_and_unproven_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    for id in [
+        "kept_06_strtol_may_store_erange_between",
+        "kept_07_strtol_may_store_erange_after_nostore_acq",
+    ] {
+        let (verdict, keys) = write_set_outcome(write_set_case(id));
+        assert_eq!(verdict, "Unsafe", "{id}: {keys:?}");
+        assert_eq!(keys, vec!["leak".to_owned()], "{id}");
+    }
+    for id in [
+        "refused_04_intervening_unannotated_after_nostore_acq",
+        "refused_05_second_nostore_on_success_call_between",
+    ] {
+        let (verdict, keys) = write_set_outcome(write_set_case(id));
+        assert_eq!(verdict, "Unknown", "{id}: {keys:?}");
+        assert_eq!(keys, vec![refused()], "{id}");
+    }
 }
 
 #[test]

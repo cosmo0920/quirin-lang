@@ -12,9 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card **CB-5** (gateway rule 5h, amendment *uncorrelated observations*):
-//! a leak that rests on two scalar accessor observations disagreeing is
-//! published as a refusal, never as `Unsafe`.
+//! Card **CB-5** and **CUSTODY-BREAKAGE-ERRNO-WRITE-SET** (gateway rule 5h,
+//! amendments *uncorrelated observations* and *errno write-set*):
+//! decides or refuses a leak that rests on two scalar accessor observations
+//! disagreeing (`!= K` before acquisition, `== K` after it).
 //!
 //! # The case
 //!
@@ -34,54 +35,85 @@
 //! if (errno == ERANGE) return fail();     /* the reported leak of `v`   */
 //! ```
 //!
-//! No contract in force states which calls write `errno` or with what value
-//! (`libc/errno.qv` states the accessor's custody only; C11 7.5p3 lets any
-//! library function set it to a nonzero value unless its description says
-//! otherwise). Such a path is feasible only under an unproved premise, so it
-//! is not the validated reachable violation `Unsafe` requires (hard invariant
-//! 2); nor is it infeasible, so the function is not `Safe`. The leak is
-//! published as a named refusal: `Unknown`.
+//! # Per-callee `errno` write-set ([`ErrnoWriteSet`])
 //!
-//! # The check ([`settle_diagnostics`])
+//! Each intervening call is classified fail-closed against literal `K`
+//! (`QCore.ErrnoWriteSet.classifyWriteSet`):
 //!
-//! A `Leak` reported at line `L` for the acquisition at line `A` is refused
-//! when, for one observed pair `(F, K)`:
+//! - **Absent write-set (default)**: [`NodeEffect::Unproven`]. Neither proves
+//!   infeasibility (never `Safe`) nor witnesses a store of `K` (never `Unsafe`),
+//!   preserving CB-5's `Unknown` refusal.
+//! - **`resource_errno_no_store()`**: [`NodeEffect::Preserves`]. Never stores
+//!   into `errno` on any normal return.
+//! - **`resource_errno_no_store_on_success()`**: [`NodeEffect::Preserves`]
+//!   *only* at the acquiring node of the leaked site itself (where the leaked
+//!   resource being live implies success); [`NodeEffect::Unproven`] at every
+//!   other call site.
+//! - **`resource_errno_may_store(K1, ...)`**: [`NodeEffect::MayStoreK`] when
+//!   `K` is listed (opening the observation fact so a genuine leak is kept as
+//!   `Unsafe`); [`NodeEffect::Preserves`] when `K` is not listed.
 //!
-//! 1. **guarded acquisition**: on every CFG path from the entry to every node
-//!    producing a site acquired at `A`, the last thing that touched `*F()` is
-//!    an observation's `!= K` edge (a must fact; any other reference to `F`, an
-//!    explicit `errno = …` among them, or an `== K` edge resets it);
-//! 2. **re-observed exit**: every CFG path from such a node to every reporting
-//!    node at `L` (its exits, or every node at `L` when none is an exit) takes
-//!    an observation's `== K` edge while that fact still holds, with no other
-//!    reference to `F` in between, and at least one such path exists.
+//! # The three-way decision ([`settle_diagnostics`])
 //!
-//! The check is purely structural over the CFG and the observations the
-//! builder recorded (`LegacyCfg::scalar_observations`); it reads no abstract
-//! state. It only ever replaces a `Leak` by an `Unsupported` refusal (Unsafe
-//! to Unknown, never towards `Safe`), and a leak meeting no pair is kept byte
-//! for byte. An observation the builder did not record (another route's plan,
-//! a switch dispatch) is not an observation here, so its leak stands.
+//! For a `Leak` reported at line `L` for the acquisition at line `A`:
 //!
-//! # What it does not decide
-//!
-//! It does not model an `errno` write-set. A genuine leak whose intervening
-//! call is documented to store `K` (`strtol`'s `ERANGE`) between the two
-//! observations is refused the same way: `Unknown`, never `Safe`. Recorded
-//! as `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`. `QCore.ObservationLeakRefusal`.
+//! - **[`Decision::Discharge`]**: under some observed pair `(F, K)`, at least
+//!   one path reaches `L`, every reaching acquisition enters with `UnequalClean`
+//!   or `UnequalUnproven`, and every path to `L` arrives with `Fact::Infeasible`
+//!   (all steps between `!= K` and `== K` are `Preserves`). The `Leak` is
+//!   removed (`Safe` if no other diagnostic stands).
+//! - **[`Decision::Refuse`]**: no pair discharges, and under some pair `(F, K)`,
+//!   every reaching acquisition is guarded and every path to `L` arrives with
+//!   `Infeasible` or `Refused` (at least one `Unproven` step, no `MayStoreK`
+//!   or explicit touch). The `Leak` is replaced by CB-5's `Unsupported` refusal
+//!   (`Unknown`).
+//! - **[`Decision::Keep`]**: otherwise (unguarded, unreached, an explicit touch
+//!   of `F`, or a `MayStoreK` call between the reads). The `Leak` stands
+//!   (`Unsafe`).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use qcore_schemas::contract::ErrnoWriteSet;
 
 use super::{LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction, LegacyNodeId};
 use crate::scalar_accessor_condition::Observation;
 
-/// The rule's decision over its three facts, mirrored by
-/// `QCore.ObservationLeakRefusal.refuses`: a leak is refused exactly when a
-/// path to it exists, every acquisition is guarded, and every path to the
-/// report re-observes.
+/// Card CB-5's three-fact refusal predicate, mirrored by
+/// `QCore.ObservationLeakRefusal.refuses`.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn refuses(reaches: bool, guarded: bool, reobserved: bool) -> bool {
     reaches && guarded && reobserved
+}
+
+/// Three-way decision for one leak diagnostic, mirrored by
+/// `QCore.ErrnoWriteSet.Decision`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Decision {
+    /// Keep the `Leak` diagnostic (`Unsafe`).
+    Keep,
+    /// Replace the `Leak` diagnostic with CB-5's `Unsupported` refusal (`Unknown`).
+    Refuse,
+    /// Discharge the `Leak` diagnostic as infeasible (`Safe` if no other diagnostic).
+    Discharge,
+}
+
+/// The rule's decision over its four path facts, mirrored by
+/// `QCore.ErrnoWriteSet.decide`.
+#[must_use]
+pub(crate) fn decide(
+    reaches: bool,
+    guarded: bool,
+    all_infeasible: bool,
+    all_contradicted: bool,
+) -> Decision {
+    if !reaches || !guarded || !all_contradicted {
+        Decision::Keep
+    } else if all_infeasible {
+        Decision::Discharge
+    } else {
+        Decision::Refuse
+    }
 }
 
 const REFUSAL_PREFIX: &str = "leak of the line ";
@@ -122,30 +154,106 @@ pub(crate) fn present_refusal(
     ))
 }
 
-/// The must fact about `*F()` that one path carries.
+/// What one CFG node may do to `*F()` with respect to literal `K`, mirrored by
+/// `QCore.ErrnoWriteSet.NodeEffect`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NodeEffect {
+    /// Proven not to store `K` into `*F()`.
+    Preserves,
+    /// Fail-closed unproven: may or may not store `K`.
+    Unproven,
+    /// Witnessed to touch `*F()` or declared `may_store` containing `K`.
+    MayStoreK,
+}
+
+impl NodeEffect {
+    /// Join two effects on the same node (`Preserves < Unproven < MayStoreK`).
+    const fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::MayStoreK, _) | (_, Self::MayStoreK) => Self::MayStoreK,
+            (Self::Unproven, _) | (_, Self::Unproven) => Self::Unproven,
+            (Self::Preserves, Self::Preserves) => Self::Preserves,
+        }
+    }
+}
+
+/// Fail-closed classification of a declared `errno` write-set, mirrored by
+/// `QCore.ErrnoWriteSet.classifyWriteSet`.
+fn classify_write_set(
+    write_set: Option<&ErrnoWriteSet>,
+    is_acquisition_node: bool,
+    literal: &str,
+) -> NodeEffect {
+    match write_set {
+        None => NodeEffect::Unproven,
+        Some(ErrnoWriteSet::NoStore) => NodeEffect::Preserves,
+        Some(ErrnoWriteSet::NoStoreOnSuccess) => {
+            if is_acquisition_node {
+                NodeEffect::Preserves
+            } else {
+                NodeEffect::Unproven
+            }
+        }
+        Some(ErrnoWriteSet::MayStore(values)) => {
+            if values.contains(literal) {
+                NodeEffect::MayStoreK
+            } else {
+                NodeEffect::Preserves
+            }
+        }
+    }
+}
+
+/// The five-state path fact about `*F()` against `K`, mirrored by
+/// `QCore.ErrnoWriteSet.Fact`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Fact {
     /// Nothing is known about `*F()` against `K`.
     Open,
-    /// The last reference to `*F()` was an observation's `!= K` edge.
-    Unequal,
-    /// After [`Fact::Unequal`], an observation's `== K` edge was taken: the
-    /// path needs an unseen store of `K` to be feasible.
-    Contradicted,
+    /// The last observation was `!= K`, and every step since was `Preserves`.
+    UnequalClean,
+    /// The last observation was `!= K`, at least one `Unproven` step occurred
+    /// since, and no `MayStoreK` step occurred.
+    UnequalUnproven,
+    /// After [`Fact::UnequalClean`], an `== K` edge was taken: proven infeasible.
+    Infeasible,
+    /// After [`Fact::UnequalUnproven`], an `== K` edge was taken: CB-5 refusal.
+    Refused,
 }
 
-/// One edge's transition, mirrored by `QCore.ObservationLeakRefusal.step`:
+/// One edge's transition, mirrored by `QCore.ErrnoWriteSet.step`:
 /// `observed` is `Some(true)` on an observation's `== K` edge, `Some(false)`
-/// on its `!= K` edge, `None` off any observation of the pair. A
-/// contradiction is kept; any other reference to `F` opens the fact.
-fn transition(touches: bool, observed: Option<bool>, fact: Fact) -> Fact {
-    match (fact, touches, observed) {
-        (Fact::Contradicted, _, _) => Fact::Contradicted,
-        (_, true, _) => Fact::Open,
-        (Fact::Unequal, false, Some(true)) => Fact::Contradicted,
-        (_, false, Some(true)) => Fact::Open,
-        (_, false, Some(false)) => Fact::Unequal,
-        (fact, false, None) => fact,
+/// on its `!= K` edge, `None` off any observation of the pair.
+fn transition(effect: NodeEffect, observed: Option<bool>, fact: Fact) -> Fact {
+    match (fact, effect, observed) {
+        (Fact::Infeasible, _, _) => Fact::Infeasible,
+        (Fact::Refused, _, _) => Fact::Refused,
+        (_, NodeEffect::MayStoreK, _) => Fact::Open,
+        (Fact::UnequalClean | Fact::UnequalUnproven, NodeEffect::Unproven, None) => {
+            Fact::UnequalUnproven
+        }
+        (Fact::Open, NodeEffect::Unproven, None) => Fact::Open,
+        (Fact::UnequalClean | Fact::UnequalUnproven, NodeEffect::Unproven, Some(true)) => {
+            Fact::Refused
+        }
+        (Fact::Open, NodeEffect::Unproven, Some(true)) => Fact::Open,
+        (_, NodeEffect::Unproven, Some(false)) => Fact::UnequalUnproven,
+        (Fact::UnequalClean, NodeEffect::Preserves, Some(true)) => Fact::Infeasible,
+        (Fact::UnequalUnproven, NodeEffect::Preserves, Some(true)) => Fact::Refused,
+        (Fact::Open, NodeEffect::Preserves, Some(true)) => Fact::Open,
+        (_, NodeEffect::Preserves, Some(false)) => Fact::UnequalClean,
+        (fact, NodeEffect::Preserves, None) => fact,
+    }
+}
+
+/// Join two pre-acquisition facts in [`Pair::entering`]
+/// (`UnequalClean < UnequalUnproven < Open`).
+fn join_entering(a: Fact, b: Fact) -> Fact {
+    match (a, b) {
+        (x, y) if x == y => x,
+        (Fact::UnequalClean, Fact::UnequalUnproven)
+        | (Fact::UnequalUnproven, Fact::UnequalClean) => Fact::UnequalUnproven,
+        _ => Fact::Open,
     }
 }
 
@@ -169,34 +277,100 @@ impl Pair<'_> {
             .then_some(observation.equal_edge)
     }
 
-    /// Whether `node` refers to `F` other than as the read of one of `F`'s
-    /// recorded observations: an explicit store (`errno = 0`), an address
-    /// taken, a read elsewhere. Every such node resets the fact.
-    fn touches(&self, node: LegacyNodeId) -> bool {
-        let LegacyInstruction::ContractCall { function, .. } = &self.cfg.nodes[node].instruction
-        else {
-            return false;
-        };
-        if function != self.callee {
-            return false;
-        }
+    /// Whether `node` is the scalar accessor call immediately feeding one of
+    /// `self.callee`'s recorded observations.
+    fn is_observation_accessor_read(&self, node: LegacyNodeId) -> bool {
         let successors = &self.cfg.nodes[node].successors;
-        !(successors.len() == 1
+        successors.len() == 1
             && self
                 .cfg
                 .scalar_observations
                 .get(&successors[0])
-                .is_some_and(|observation| observation.callee == self.callee))
+                .is_some_and(|observation| observation.callee == self.callee)
+    }
+
+    /// What `node` may do to `*F()` with respect to `K`.
+    fn node_effect(&self, node: LegacyNodeId, is_acquisition_node: bool) -> NodeEffect {
+        match &self.cfg.nodes[node].instruction {
+            LegacyInstruction::ContractCall {
+                function,
+                contract,
+                nested,
+                ..
+            } => {
+                let outer = if function == self.callee {
+                    if self.is_observation_accessor_read(node) {
+                        NodeEffect::Preserves
+                    } else {
+                        NodeEffect::MayStoreK
+                    }
+                } else {
+                    classify_write_set(
+                        contract.errno_write_set.as_ref(),
+                        is_acquisition_node,
+                        self.literal,
+                    )
+                };
+                nested.iter().fold(outer, |acc, call| {
+                    let eff = if call.function == self.callee {
+                        NodeEffect::MayStoreK
+                    } else {
+                        classify_write_set(
+                            call.contract.errno_write_set.as_ref(),
+                            false,
+                            self.literal,
+                        )
+                    };
+                    acc.join(eff)
+                })
+            }
+            LegacyInstruction::NoOp
+            | LegacyInstruction::Alias { .. }
+            | LegacyInstruction::Clear { .. }
+            | LegacyInstruction::Escape { .. }
+            | LegacyInstruction::EscapeIfOwned { .. }
+            | LegacyInstruction::ExactFormalReturn { .. }
+            | LegacyInstruction::DerivedMemberReturn { .. }
+            | LegacyInstruction::BranchOnNull { .. }
+            | LegacyInstruction::BranchOnValidity { .. }
+            | LegacyInstruction::BranchOnResult { .. }
+            | LegacyInstruction::BranchOnDistinct { .. }
+            | LegacyInstruction::BranchOnElementNull { .. }
+            | LegacyInstruction::CountedLoopHeader { .. }
+            | LegacyInstruction::CountedLoopStep { .. }
+            | LegacyInstruction::ForgetScalar { .. }
+            | LegacyInstruction::OpaqueValue { .. }
+            | LegacyInstruction::VaArgPointer { .. }
+            | LegacyInstruction::PointerStep { .. }
+            | LegacyInstruction::ArgumentReads { .. }
+            | LegacyInstruction::CellProtocolStep { .. }
+            | LegacyInstruction::MoveOut { .. }
+            | LegacyInstruction::InteriorMoveOut { .. }
+            | LegacyInstruction::AggregateStore { .. }
+            | LegacyInstruction::ScalarMemberStore { .. }
+            | LegacyInstruction::SubObjectStore { .. }
+            | LegacyInstruction::PointerStore { .. } => NodeEffect::Preserves,
+            LegacyInstruction::IndirectScalarAccess { frame: None, .. } => NodeEffect::Preserves,
+            LegacyInstruction::IndirectScalarAccess { frame: Some(_), .. }
+            | LegacyInstruction::Acquire { .. }
+            | LegacyInstruction::Release { .. }
+            | LegacyInstruction::ElementStore { .. }
+            | LegacyInstruction::ElementRelease { .. }
+            | LegacyInstruction::SelfInitCall { .. }
+            | LegacyInstruction::TrackedSelfInit { .. }
+            | LegacyInstruction::Unknown { .. }
+            | LegacyInstruction::OffsetReturn { .. } => NodeEffect::Unproven,
+        }
     }
 
     /// The fact on edge `edge` out of `node`, entering with `fact`.
-    fn step(&self, node: LegacyNodeId, edge: usize, fact: Fact) -> Fact {
+    fn step(&self, node: LegacyNodeId, edge: usize, fact: Fact, is_acquisition_node: bool) -> Fact {
         let observed = self.equal_edge(node).map(|equal| edge == equal);
-        transition(self.touches(node), observed, fact)
+        transition(self.node_effect(node, is_acquisition_node), observed, fact)
     }
 
     /// The must fact entering every node from the entry (`Open` there): the
-    /// greatest fixed point, `Unequal` only where every path agrees.
+    /// greatest fixed point (`UnequalClean < UnequalUnproven < Open`).
     fn entering(&self) -> Vec<Option<Fact>> {
         let count = self.cfg.nodes.len();
         let mut facts: Vec<Option<Fact>> = vec![None; count];
@@ -213,14 +387,19 @@ impl Pair<'_> {
                 }
                 // Before the acquisition a contradiction is just another
                 // open fact: only the facts after it are the rule's.
-                let out = match self.step(node, edge, fact) {
-                    Fact::Contradicted => Fact::Open,
+                let out = match self.step(node, edge, fact, false) {
+                    Fact::Infeasible | Fact::Refused => Fact::Open,
                     other => other,
                 };
                 let joined = match facts[next] {
                     None => out,
-                    Some(previous) if previous == out => continue,
-                    Some(_) => Fact::Open,
+                    Some(previous) => {
+                        let j = join_entering(previous, out);
+                        if j == previous {
+                            continue;
+                        }
+                        j
+                    }
                 };
                 if facts[next] != Some(joined) {
                     facts[next] = Some(joined);
@@ -231,14 +410,21 @@ impl Pair<'_> {
         facts
     }
 
-    /// The facts with which each reporting node is reached from `start`,
-    /// entering `start` with [`Fact::Unequal`]. `None` when no reporting
-    /// node is reachable.
-    fn reaching(&self, start: LegacyNodeId, reports: &BTreeSet<LegacyNodeId>) -> Option<bool> {
+    /// Whether every path from `start` (entering with `entry_fact`) to each
+    /// reachable reporting node arrives `Infeasible`, and whether every path
+    /// arrives `Infeasible` or `Refused`. `None` when no reporting node is
+    /// reachable.
+    fn reaching(
+        &self,
+        start: LegacyNodeId,
+        entry_fact: Fact,
+        reports: &BTreeSet<LegacyNodeId>,
+    ) -> Option<(bool, bool)> {
         let count = self.cfg.nodes.len();
         let mut seen = BTreeSet::new();
-        let mut work = VecDeque::from([(start, Fact::Unequal)]);
+        let mut work = VecDeque::from([(start, entry_fact)]);
         let mut reached = false;
+        let mut all_infeasible = true;
         let mut all_contradicted = true;
         while let Some((node, fact)) = work.pop_front() {
             if !seen.insert((node, fact)) {
@@ -246,16 +432,18 @@ impl Pair<'_> {
             }
             if reports.contains(&node) && node != start {
                 reached = true;
-                all_contradicted &= fact == Fact::Contradicted;
+                all_infeasible &= fact == Fact::Infeasible;
+                all_contradicted &= matches!(fact, Fact::Infeasible | Fact::Refused);
                 continue;
             }
+            let is_acq = node == start;
             for (edge, &next) in self.cfg.nodes[node].successors.iter().enumerate() {
                 if next < count {
-                    work.push_back((next, self.step(node, edge, fact)));
+                    work.push_back((next, self.step(node, edge, fact, is_acq)));
                 }
             }
         }
-        reached.then_some(all_contradicted)
+        reached.then_some((all_infeasible, all_contradicted))
     }
 }
 
@@ -292,25 +480,29 @@ fn reports(cfg: &LegacyCfg, line: usize) -> BTreeSet<LegacyNodeId> {
     if exits.is_empty() { at(false) } else { exits }
 }
 
-/// The observed pair under which the leak `(line, acquisition_line)` is
-/// refused, if any.
-fn refusing_pair<'a>(
+/// Decide a leak `(line, acquisition_line)` across all observed pairs `(F, K)`.
+///
+/// If any pair proves `Decision::Discharge`, the leak is infeasible and
+/// discharged; else if any pair yields `Decision::Refuse`, returns that pair's
+/// observation; else `Decision::Keep`.
+fn classify_leak<'a>(
     cfg: &'a LegacyCfg,
     acquisition_lines: &BTreeMap<usize, usize>,
     line: usize,
     acquisition_line: usize,
-) -> Option<&'a Observation> {
+) -> (Decision, Option<&'a Observation>) {
     let starts = acquisitions(cfg, acquisition_lines, acquisition_line);
     let reports = reports(cfg, line);
     if starts.is_empty() || reports.is_empty() {
-        return None;
+        return (Decision::Keep, None);
     }
     let pairs = cfg
         .scalar_observations
         .values()
         .map(|observation| ((&observation.callee, &observation.literal), observation))
         .collect::<BTreeMap<_, _>>();
-    pairs.into_values().find(|observation| {
+    let mut refused_by: Option<&'a Observation> = None;
+    for observation in pairs.into_values() {
         let pair = Pair {
             cfg,
             callee: &observation.callee,
@@ -319,21 +511,40 @@ fn refusing_pair<'a>(
         let entering = pair.entering();
         let mut reaches = false;
         let mut guarded = true;
-        let mut reobserved = true;
+        let mut all_infeasible = true;
+        let mut all_contradicted = true;
         for &start in &starts {
-            let Some(outcome) = pair.reaching(start, &reports) else {
+            let entry_fact = entering[start].unwrap_or(Fact::Open);
+            let is_guarded = matches!(entry_fact, Fact::UnequalClean | Fact::UnequalUnproven);
+            let Some((infeasible, contradicted)) = pair.reaching(start, entry_fact, &reports)
+            else {
                 continue;
             };
             reaches = true;
-            guarded &= entering[start] == Some(Fact::Unequal);
-            reobserved &= outcome;
+            guarded &= is_guarded;
+            all_infeasible &= infeasible;
+            all_contradicted &= contradicted;
         }
-        refuses(reaches, guarded, reobserved)
-    })
+        match decide(reaches, guarded, all_infeasible, all_contradicted) {
+            Decision::Discharge => return (Decision::Discharge, Some(observation)),
+            Decision::Refuse => {
+                refused_by.get_or_insert(observation);
+            }
+            Decision::Keep => {}
+        }
+    }
+    match refused_by {
+        Some(observation) => (Decision::Refuse, Some(observation)),
+        None => (Decision::Keep, None),
+    }
 }
 
-/// Rule 5h (CB-5): publish every leak that rests on two uncorrelated scalar
-/// observations as a refusal naming them. Every other diagnostic is kept.
+/// Rule 5h (CB-5 & `CUSTODY-BREAKAGE-ERRNO-WRITE-SET`):
+/// - Discharges leaks proved infeasible by declared `errno` write-sets (`Safe`).
+/// - Refuses leaks resting on uncorrelated observations with unproven
+///   intervening calls (`Unknown`).
+/// - Keeps leaks witnessed by an explicit touch or a declared `may_store(K)`
+///   call (`Unsafe`), as well as every non-leak diagnostic.
 pub(super) fn settle_diagnostics(
     cfg: &LegacyCfg,
     acquisition_lines: &BTreeMap<usize, usize>,
@@ -344,12 +555,13 @@ pub(super) fn settle_diagnostics(
     }
     let rewritten = std::mem::take(diagnostics)
         .into_iter()
-        .map(|diagnostic| {
+        .filter_map(|diagnostic| {
             let LegacyDiagnosticKind::Leak { acquisition_line } = diagnostic.kind else {
-                return diagnostic;
+                return Some(diagnostic);
             };
-            match refusing_pair(cfg, acquisition_lines, diagnostic.line, acquisition_line) {
-                Some(observation) => LegacyDiagnostic {
+            match classify_leak(cfg, acquisition_lines, diagnostic.line, acquisition_line) {
+                (Decision::Discharge, _) => None,
+                (Decision::Refuse, Some(observation)) => Some(LegacyDiagnostic {
                     function: diagnostic.function,
                     line: diagnostic.line,
                     kind: LegacyDiagnosticKind::Unsupported {
@@ -359,8 +571,8 @@ pub(super) fn settle_diagnostics(
                             &observation.literal,
                         ),
                     },
-                },
-                None => diagnostic,
+                }),
+                (Decision::Refuse, None) | (Decision::Keep, _) => Some(diagnostic),
             }
         })
         .collect();
@@ -373,33 +585,48 @@ mod tests {
 
     #[test]
     fn the_transition_matches_every_lean_vector() {
-        let proof = include_str!("../../../proof/QCore/ObservationLeakRefusal.lean");
+        let proof = include_str!("../../../proof/QCore/ErrnoWriteSet.lean");
         assert!(proof.contains(
-            "def stepVectors : List Nat := [0, 1, 2, 1, 1, 2, 0, 2, 2, 0, 0, 2, 0, 0, 2, 0, 0, 2]"
+            "  [0, 1, 2, 3, 4, 1, 1, 1, 3, 4, 0, 3, 4, 3, 4,\n   0, 2, 2, 3, 4, 2, 2, 2, 3, 4, 0, 4, 4, 3, 4,\n   0, 0, 0, 3, 4, 0, 0, 0, 3, 4, 0, 0, 0, 3, 4]"
         ));
         let code = |fact| match fact {
             Fact::Open => 0,
-            Fact::Unequal => 1,
-            Fact::Contradicted => 2,
+            Fact::UnequalClean => 1,
+            Fact::UnequalUnproven => 2,
+            Fact::Infeasible => 3,
+            Fact::Refused => 4,
         };
         let mut measured = Vec::new();
-        for touches in [false, true] {
+        for effect in [
+            NodeEffect::Preserves,
+            NodeEffect::Unproven,
+            NodeEffect::MayStoreK,
+        ] {
             for observed in [None, Some(false), Some(true)] {
-                for fact in [Fact::Open, Fact::Unequal, Fact::Contradicted] {
-                    measured.push(code(transition(touches, observed, fact)));
+                for fact in [
+                    Fact::Open,
+                    Fact::UnequalClean,
+                    Fact::UnequalUnproven,
+                    Fact::Infeasible,
+                    Fact::Refused,
+                ] {
+                    measured.push(code(transition(effect, observed, fact)));
                 }
             }
         }
         assert_eq!(
             measured,
-            [0, 1, 2, 1, 1, 2, 0, 2, 2, 0, 0, 2, 0, 0, 2, 0, 0, 2]
+            [
+                0, 1, 2, 3, 4, 1, 1, 1, 3, 4, 0, 3, 4, 3, 4, 0, 2, 2, 3, 4, 2, 2, 2, 3, 4, 0, 4, 4,
+                3, 4, 0, 0, 0, 3, 4, 0, 0, 0, 3, 4, 0, 0, 0, 3, 4
+            ]
         );
     }
 
     #[test]
     fn the_decision_matches_every_lean_vector() {
-        let proof = include_str!("../../../proof/QCore/ObservationLeakRefusal.lean");
-        assert!(proof.contains(
+        let cb5_proof = include_str!("../../../proof/QCore/ObservationLeakRefusal.lean");
+        assert!(cb5_proof.contains(
             "def vectors : List Bool := [false, false, false, false, false, false, false, true]"
         ));
         for bits in 0..8 {
@@ -408,6 +635,57 @@ mod tests {
                 bits == 7
             );
         }
+
+        let ws_proof = include_str!("../../../proof/QCore/ErrnoWriteSet.lean");
+        assert!(ws_proof.contains("[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]"));
+        let code = |d| match d {
+            Decision::Keep => 0,
+            Decision::Refuse => 1,
+            Decision::Discharge => 2,
+        };
+        let mut measured = Vec::new();
+        for reaches in [false, true] {
+            for guarded in [false, true] {
+                for all_infeasible in [false, true] {
+                    for all_contradicted in [false, true] {
+                        measured.push(code(decide(
+                            reaches,
+                            guarded,
+                            all_infeasible,
+                            all_contradicted,
+                        )));
+                    }
+                }
+            }
+        }
+        assert_eq!(measured, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]);
+    }
+
+    #[test]
+    fn classify_write_set_is_fail_closed() {
+        assert_eq!(classify_write_set(None, true, "34"), NodeEffect::Unproven);
+        assert_eq!(classify_write_set(None, false, "34"), NodeEffect::Unproven);
+        assert_eq!(
+            classify_write_set(Some(&ErrnoWriteSet::NoStore), false, "34"),
+            NodeEffect::Preserves
+        );
+        assert_eq!(
+            classify_write_set(Some(&ErrnoWriteSet::NoStoreOnSuccess), true, "34"),
+            NodeEffect::Preserves
+        );
+        assert_eq!(
+            classify_write_set(Some(&ErrnoWriteSet::NoStoreOnSuccess), false, "34"),
+            NodeEffect::Unproven
+        );
+        let may_erange = ErrnoWriteSet::MayStore(BTreeSet::from(["34".to_owned()]));
+        assert_eq!(
+            classify_write_set(Some(&may_erange), false, "34"),
+            NodeEffect::MayStoreK
+        );
+        assert_eq!(
+            classify_write_set(Some(&may_erange), false, "12"),
+            NodeEffect::Preserves
+        );
     }
 
     #[test]

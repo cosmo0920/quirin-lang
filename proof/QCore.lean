@@ -275,6 +275,7 @@ import QCore.EmbeddedListContainer
 import QCore.EnumerationAttribution
 import QCore.EpochAccounting
 import QCore.EpochSourceLowering
+import QCore.ErrnoWriteSet
 import QCore.ErrorPayload
 import QCore.ErrorRegion
 import QCore.EventCompositionContext
