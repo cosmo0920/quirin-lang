@@ -54,12 +54,33 @@ the object it states are the rule's stated readings, carried here as the
 
 namespace QCore.OutSlotCallWrite
 
+/-- Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH** (rule 11r(8) tightening):
+the gateway's classification of the pointee type of a pointer-to-`const`
+actual (`AggregateFacts::is_pointer_free_type_spelling`). Only a `const`
+pointee whose type is provably pointer-free (`scalar` or `pointerFreeRecord`)
+is excluded; a `const` pointee that may hold a mutable pointer (`pointer`,
+`pointerBearingRecord`, `voidPointee`, `incompleteOrUnread`) reaches because
+the callee may load a pointer from it and write through that pointer. -/
+inductive ConstPointeeKind where
+  | scalar
+  | pointerFreeRecord
+  | pointer
+  | pointerBearingRecord
+  | voidPointee
+  | incompleteOrUnread
+  deriving DecidableEq, Repr
+
+/-- Whether a `const` pointee of kind `k` is provably pointer-free. -/
+def constPointeeExcluded : ConstPointeeKind → Bool
+  | .scalar | .pointerFreeRecord => true
+  | .pointer | .pointerBearingRecord | .voidPointee | .incompleteOrUnread => false
+
 /-- The gateway's reading of one call actual (`may_reach`). -/
 inductive Reach where
   | scalar
   | null
   | string
-  | constPointee
+  | constPointee (k : ConstPointeeKind)
   | frameObject
   | statedOut
   | confinedWrites
@@ -70,10 +91,12 @@ inductive Reach where
   | other
   deriving DecidableEq, Repr
 
-/-- The classes that designate no caller object. -/
+/-- The classes that designate no caller object (directly or through a pointer
+loaded from a `const` pointee). -/
 def excluded : Reach → Bool
-  | .scalar | .null | .string | .constPointee | .frameObject | .statedOut
+  | .scalar | .null | .string | .frameObject | .statedOut
   | .confinedWrites | .freshSlotBuffer => true
+  | .constPointee k => constPointeeExcluded k
   | _ => false
 
 /-- `Frame::writes`: some actual of the call is not excluded. -/
@@ -194,12 +217,70 @@ theorem distinct_locals_keep :
   decide
 
 theorem a_const_source_keeps :
-    transfer [.frameObject, .constPointee, .scalar] (.bound 3) = .bound 3 := by
+    transfer [.frameObject, .constPointee .scalar, .scalar] (.bound 3) = .bound 3 := by
   decide
 
 theorem confined_handle_and_fresh_slot_buf_keep :
     transfer [.confinedWrites, .scalar] (.bound 3) = .bound 3 ∧
-      transfer [.freshSlotBuffer, .constPointee, .scalar] (.bound 3) = .bound 3 := by
+      transfer [.freshSlotBuffer, .constPointee .scalar, .scalar] (.bound 3) = .bound 3 := by
   decide
+
+/-- Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH**: a `const` pointee is excluded
+if and only if its type is provably pointer-free (`scalar` or
+`pointerFreeRecord`). -/
+theorem const_pointee_excluded_only_when_pointer_free (k : ConstPointeeKind) :
+    excluded (.constPointee k) = true ↔ (k = .scalar ∨ k = .pointerFreeRecord) := by
+  cases k <;> decide
+
+theorem const_pointer_free_record_keeps :
+    transfer [.frameObject, .constPointee .pointerFreeRecord, .scalar] (.bound 3) = .bound 3 := by
+  decide
+
+theorem const_pointer_bearing_record_poisons :
+    transfer [.constPointee .pointerBearingRecord] (.bound 3) = .ambiguous := by
+  decide
+
+theorem const_void_pointee_poisons :
+    transfer [.constPointee .voidPointee] (.bound 3) = .ambiguous := by
+  decide
+
+theorem const_opaque_record_poisons :
+    transfer [.constPointee .incompleteOrUnread] (.bound 3) = .ambiguous := by
+  decide
+
+theorem const_pointer_pointee_poisons :
+    transfer [.constPointee .pointer] (.bound 3) = .ambiguous := by
+  decide
+
+/-- Before card **OUT-SLOT-CONST-POINTEE-DEEP-REACH**, rule 11r(8) excluded
+every `const`-qualified pointee regardless of whether it held a pointer
+member. -/
+def oldConstExcluded : Reach → Bool
+  | .scalar | .null | .string | .constPointee _ | .frameObject | .statedOut
+  | .confinedWrites | .freshSlotBuffer => true
+  | _ => false
+
+def oldConstWrites (actuals : List Reach) : Bool :=
+  actuals.any fun a => !oldConstExcluded a
+
+def oldConstTransfer (actuals : List Reach) : Abs → Abs
+  | .bound s => if oldConstWrites actuals then .ambiguous else .bound s
+  | a => a
+
+/-- The pre-card `const`-pointee exclusion is unsound: a callee handed
+`const struct s *p` with a mutable pointer member `p->buf` designating the
+caller's out slot overwrites the slot with data while the old transfer keeps
+`.bound s`. -/
+theorem old_const_pointee_reading_is_unsound :
+    ∃ (c : Call) (orig v : Val) (s : Nat), Premises c ∧ admits orig (.bound s) v ∧
+      ¬ admits orig (oldConstTransfer (classes c) (.bound s)) (effect c v) := by
+  refine ⟨⟨[(.constPointee .pointerBearingRecord, true)], 0⟩, .data 1, .site 7, 7, ?_, rfl, ?_⟩
+  · constructor
+    intro p hp hx
+    simp at hp
+    subst hp
+    simp [excluded, constPointeeExcluded] at hx
+  · simp [oldConstTransfer, oldConstWrites, oldConstExcluded, classes, admits, effect,
+      designatesSlot]
 
 end QCore.OutSlotCallWrite

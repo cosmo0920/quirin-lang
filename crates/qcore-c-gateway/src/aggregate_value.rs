@@ -496,6 +496,18 @@ impl AggregateFacts {
         self.class_of_text(spelling, None, 0) == TypeClass::CustodyFree
     }
 
+    /// Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH** (rule 11r(8)): whether
+    /// `spelling` resolves in this unit to a provably pointer-free type
+    /// (`TypeClass::Scalar` or `TypeClass::CustodyFree`). Any pointer,
+    /// pointer-bearing record, `void`, incomplete/opaque record, `volatile`,
+    /// `_Atomic`, or unread type returns `false` (fail-closed).
+    pub(crate) fn is_pointer_free_type_spelling(&self, spelling: &str) -> bool {
+        matches!(
+            self.class_of_text(spelling, None, 0),
+            TypeClass::Scalar | TypeClass::CustodyFree
+        )
+    }
+
     fn typedef_class(&self, id: &str, depth: usize) -> TypeClass {
         if depth > DEPTH {
             return TypeClass::Unread;

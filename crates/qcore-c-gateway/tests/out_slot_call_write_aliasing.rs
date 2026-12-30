@@ -945,3 +945,355 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(h);\n
         );
     }
 }
+
+// -- Card OUT-SLOT-CONST-POINTEE-DEEP-REACH ----------------------------------
+//
+// Rule 11r(8) tightening: a `const`-pointee actual is excluded only when its
+// pointee type is provably pointer-free (scalar, enumeration, or a complete
+// record/union whose fields are transitively pointer-free). `const void *`
+// (unless implicitly bitcast from a provably pointer-free pointer), opaque or
+// incomplete records, records/unions holding pointer members, and `const`
+// pointers to pointers (`char *const *`) all poison a bound out slot.
+
+mod const_pointee_deep_reach {
+    use super::*;
+
+    const DEEP_CONTRACTS: &str = "\
+module contract;\n\
+extern fn x_alloc(n: usize) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(n);\n\
+           ensures normal resource_return_owned(nullable); };\n\
+extern fn x_free(p: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(p, nullable);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_read_ptr(p: ptr<const, u8>) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n\
+           ensures normal resource_return_none(); };";
+
+    fn run_case(label: &str, decls: &str, body: &str, expected: &[(&str, Outcome)]) {
+        if !clang_available() {
+            return;
+        }
+        let contracts = load_resource_contract_sources(&BTreeMap::from([(
+            "const_pointee_deep_reach.qv".to_owned(),
+            DEEP_CONTRACTS.to_owned(),
+        )]))
+        .expect("the synthetic deep-reach contracts load");
+        let source =
+            format!("char *x_alloc(__SIZE_TYPE__ n); void x_free(void *p);\n{decls}\n{body}");
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "w",
+            &contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+        if let UnrestrictedLegacyResult::Safe(certificate) = &result {
+            check_legacy_safety_certificate(certificate)
+                .expect("a Safe result carries a certificate that rechecks");
+        }
+        let measured = program(&result)
+            .functions
+            .iter()
+            .map(|(name, function)| {
+                let mut keys = function
+                    .diagnostics
+                    .iter()
+                    .map(|diagnostic| key(&diagnostic.kind))
+                    .collect::<Vec<_>>();
+                keys.sort();
+                keys.dedup();
+                let premises = function
+                    .rule_obligations
+                    .premises
+                    .iter()
+                    .map(|carriage| format!("{}:{}", carriage.rule, carriage.name))
+                    .collect::<Vec<_>>();
+                (
+                    name.clone(),
+                    (format!("{:?}", function.status), keys, premises),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let expected = expected
+            .iter()
+            .map(|(name, outcome)| ((*name).to_owned(), outcome.clone()))
+            .collect::<BTreeMap<_, _>>();
+        assert_eq!(measured, expected, "{label}\n{source}");
+    }
+
+    // -- Negative controls: MUST poison the bound out slot -------------------
+
+    #[test]
+    fn const_struct_with_pointer_member_poisons() {
+        // FQ-30 counterexample: `const struct x_holder *p` lets the callee
+        // load `p->slot` (non-const `char **`) and overwrite `*buf`.
+        run_case(
+            "`const struct x_holder *` holding a mutable pointer member",
+            "struct x_holder { char **slot; };\nint x_read_ptr(const struct x_holder *p);",
+            "static int r(char **buf, const struct x_holder *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const struct x_holder *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", refused("buf")), ("w", caller_refused("b"))],
+        );
+    }
+
+    #[test]
+    fn const_nested_struct_with_pointer_member_poisons() {
+        run_case(
+            "`const struct x_outer *` transitively holding a pointer member",
+            "struct x_inner { char **slot; };\n\
+             struct x_outer { int tag; struct x_inner inner; };\n\
+             int x_read_ptr(const struct x_outer *p);",
+            "static int r(char **buf, const struct x_outer *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const struct x_outer *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", refused("buf")), ("w", caller_refused("b"))],
+        );
+    }
+
+    #[test]
+    fn const_union_with_pointer_member_poisons() {
+        run_case(
+            "`const union x_u_ptr *` holding a pointer member",
+            "union x_u_ptr { int k; char **slot; };\n\
+             int x_read_ptr(const union x_u_ptr *p);",
+            "static int r(char **buf, const union x_u_ptr *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const union x_u_ptr *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", refused("buf")), ("w", caller_refused("b"))],
+        );
+    }
+
+    #[test]
+    fn const_opaque_incomplete_record_poisons() {
+        run_case(
+            "`const struct x_opaque *` (incomplete record) fails closed",
+            "struct x_opaque;\nint x_read_ptr(const struct x_opaque *p);",
+            "static int r(char **buf, const struct x_opaque *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const struct x_opaque *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", refused("buf")), ("w", caller_refused("b"))],
+        );
+    }
+
+    #[test]
+    fn const_void_pointer_actual_poisons() {
+        run_case(
+            "`const void *` passed directly fails closed",
+            "int x_read_ptr(const void *p);",
+            "static int r(char **buf, const void *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const void *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", refused("buf")), ("w", caller_refused("b"))],
+        );
+    }
+
+    #[test]
+    fn const_void_parameter_with_pointer_bearing_actual_poisons() {
+        run_case(
+            "`const struct x_holder *` implicitly converted to `const void *` fails closed",
+            "struct x_holder { char **slot; };\nint x_read_ptr(const void *p);",
+            "static int r(char **buf, const struct x_holder *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const struct x_holder *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", refused("buf")), ("w", caller_refused("b"))],
+        );
+    }
+
+    #[test]
+    fn const_pointer_to_mutable_pointer_poisons() {
+        run_case(
+            "`char *const *` (pointer to const pointer to mutable char) fails closed",
+            "static int read_pp(char *const *p) { return p != 0; }",
+            "static int r(char **buf, char *const *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             read_pp(p);\n\
+             return 0;\n\
+             }\n\
+             int w(char *const *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[
+                ("r", refused("buf")),
+                ("read_pp", safe()),
+                ("w", caller_refused("b")),
+            ],
+        );
+    }
+
+    // -- Positive controls: provably pointer-free `const` pointees keep ------
+
+    #[test]
+    fn const_scalar_pointees_keep() {
+        run_case(
+            "`const char *` keeps the bound out slot",
+            "int x_read_ptr(const char *p);",
+            "static int r(char **buf, const char *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const char *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", safe()), ("w", safe())],
+        );
+        run_case(
+            "`const int *` keeps the bound out slot",
+            "int x_read_ptr(const int *p);",
+            "static int r(char **buf, const int *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const int *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn const_pointer_free_struct_and_typedef_keep() {
+        run_case(
+            "`const struct x_pod *` (transitively scalar-only fields) keeps the bound out slot",
+            "struct x_inner_pod { int a; char tag[4]; };\n\
+             struct x_pod { int n; struct x_inner_pod inner; };\n\
+             int x_read_ptr(const struct x_pod *p);",
+            "static int r(char **buf, const struct x_pod *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const struct x_pod *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", safe()), ("w", safe())],
+        );
+        run_case(
+            "`const x_pod_alias_t *` (typedef to anonymous scalar-only struct) keeps the bound out slot",
+            "typedef struct { int a; char b[4]; } x_pod_alias_t;\n\
+             int x_read_ptr(const x_pod_alias_t *p);",
+            "static int r(char **buf, const x_pod_alias_t *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const x_pod_alias_t *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn const_pointer_free_union_keeps() {
+        run_case(
+            "`const union x_u_pod *` (scalar-only fields) keeps the bound out slot",
+            "union x_u_pod { int a; char b[4]; };\n\
+             int x_read_ptr(const union x_u_pod *p);",
+            "static int r(char **buf, const union x_u_pod *p) {\n\
+             char *data = x_alloc(8);\n\
+             if (!data) return -1;\n\
+             *buf = data;\n\
+             x_read_ptr(p);\n\
+             return 0;\n\
+             }\n\
+             int w(const union x_u_pod *p) {\n\
+             char *b;\n\
+             if (r(&b, p) != 0) return -1;\n\
+             x_free(b);\n\
+             return 0;\n\
+             }",
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+}

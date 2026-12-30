@@ -1099,6 +1099,12 @@ impl IndirectCallUnit<'_> {
         &self.ast.records
     }
 
+    /// Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH** (rule 11r(8)): the unit's
+    /// aggregate and typedef facts.
+    pub(crate) fn aggregates(&self) -> &crate::aggregate_value::AggregateFacts {
+        &self.ast.aggregates
+    }
+
     /// Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES (rule 12n): the unit's
     /// function-pointer member facts.
     pub(crate) fn member_facts(&self) -> &crate::callback_member_closure::MemberFacts {

@@ -53,8 +53,13 @@
 //! * a function pointer, a null pointer constant or a string literal;
 //! * a pointer whose pointee Clang types `const` at the position (the
 //!   parameter type the actual is converted to; in a variadic tail, the
-//!   actual's own): the callee's prototype states it does not write through
-//!   it, and C requires a cast to drop the qualifier;
+//!   actual's own) **and** whose pointee type is provably pointer-free
+//!   (Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH**): a scalar, an enumeration,
+//!   or a complete record/union whose fields contain no pointer (transitively).
+//!   `const void *`, pointers to pointers (`char *const *`), incomplete/opaque
+//!   records, and records holding pointer members all reach because the callee
+//!   may load a mutable pointer through the `const` pointee and write the
+//!   caller's out slot;
 //! * `&NAME`, `&NAME.f`, `&NAME[i]` or the decay of the array `NAME`, where
 //!   `NAME` is an automatic local of this function or a formal's own
 //!   variable whose declared type holds no pointer (no `*`, no record or
@@ -541,7 +546,7 @@ pub(crate) fn frame<'a>(
                 let reaching = arguments
                     .iter()
                     .enumerate()
-                    .filter(|(_, argument)| may_reach(argument, &automatic))
+                    .filter(|(_, argument)| may_reach(argument, &automatic, unit.aggregates()))
                     .map(|(index, _)| index)
                     .collect::<BTreeSet<_>>();
                 let fresh = reaching
@@ -637,14 +642,18 @@ fn slot_deref_name(argument: &Value) -> Option<String> {
 
 /// Whether `argument` may designate caller memory (the module's list,
 /// read positively; everything unread reaches).
-fn may_reach(argument: &Value, automatic: &BTreeMap<String, bool>) -> bool {
+fn may_reach(
+    argument: &Value,
+    automatic: &BTreeMap<String, bool>,
+    aggregates: &crate::aggregate_value::AggregateFacts,
+) -> bool {
     let Some(text) = crate::typed_access_path::qual(argument) else {
         return true;
     };
     if !is_pointer(text) {
         return is_record(text);
     }
-    if text.contains("(*)(") || pointee_const(text) {
+    if text.contains("(*)(") || argument_const_pointee_pointer_free(argument, text, aggregates) {
         return false;
     }
     let mut node = argument;
@@ -763,18 +772,94 @@ fn is_pointer(text: &str) -> bool {
     unqualified(text).ends_with('*') || text.contains("(*)")
 }
 
-/// Whether the object a pointer of type `text` designates is `const` (a
-/// pointer to an array, `T (*)[N]`, is read as not: it reaches).
-fn pointee_const(text: &str) -> bool {
+/// Whether `argument` is a pointer whose pointee Clang types `const` at the
+/// parameter position **and** whose pointee type is provably pointer-free
+/// (Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH**, rule 11r(8)):
+///
+/// * If the parameter position's pointee type is a `const`-qualified scalar,
+///   enumeration, or complete pointer-free record/union, excluded (`true`).
+/// * If the parameter position's pointee type is `const void` (e.g., `memcpy`'s
+///   `const void *s`), excluded **only** when `argument` is an implicit
+///   `BitCast` from a pointer whose own pointee type is provably pointer-free
+///   (e.g., `const char *` or `size_t *`). Passing `const void *`, `void *`,
+///   a pointer to a pointer-bearing or incomplete record, a pointer-to-pointer,
+///   or an explicit cast `(const void *)...` all fail closed (`false`).
+/// * Any other `const` pointee (`char *const *`, `const struct holder *`,
+///   `const struct opaque *`, `const volatile int *`, `const _Atomic int *`,
+///   `const T (*)[N]`) fails closed (`false`).
+fn argument_const_pointee_pointer_free(
+    argument: &Value,
+    text: &str,
+    aggregates: &crate::aggregate_value::AggregateFacts,
+) -> bool {
+    if pointee_const_pointer_free(text, aggregates) {
+        return true;
+    }
+    if !is_const_void_pointer(text) {
+        return false;
+    }
+    let node = unparenthesised(argument);
+    if node["kind"].as_str() != Some("ImplicitCastExpr")
+        || node["castKind"].as_str() != Some("BitCast")
+    {
+        return false;
+    }
+    let Some(source) = node["inner"].get(0) else {
+        return false;
+    };
+    let Some(source_text) = crate::typed_access_path::qual(source) else {
+        return false;
+    };
+    pointee_pointer_free(source_text, aggregates)
+}
+
+/// Whether `text` is a pointer to `const void` (with optional top-level
+/// qualifiers, never `volatile` or `_Atomic`, never `const void **`).
+fn is_const_void_pointer(text: &str) -> bool {
+    let Some(inner) = unqualified(text).strip_suffix('*') else {
+        return false;
+    };
+    let words: Vec<&str> = inner.split_whitespace().collect();
+    words.contains(&"void")
+        && words.contains(&"const")
+        && words
+            .iter()
+            .all(|w| matches!(*w, "const" | "void" | "restrict" | "__restrict"))
+}
+
+/// Whether the object a pointer of type `text` designates is provably
+/// pointer-free (without requiring `const` on the pointee).
+fn pointee_pointer_free(text: &str, aggregates: &crate::aggregate_value::AggregateFacts) -> bool {
     let Some(inner) = unqualified(text).strip_suffix('*') else {
         return false;
     };
     let inner = inner.trim_end();
-    if inner.contains('*') {
-        // `T *const *`: the pointee is a const pointer; `T **`: a mutable one.
-        return unqualified(inner) != inner && inner.ends_with("const");
+    if inner.contains('*') || inner.contains('(') || inner.contains('[') {
+        return false;
+    }
+    aggregates.is_pointer_free_type_spelling(inner)
+}
+
+/// Whether the object a pointer of type `text` designates is `const` AND
+/// provably pointer-free (Card **OUT-SLOT-CONST-POINTEE-DEEP-REACH**, rule
+/// 11r(8)): a scalar, an enumeration, or a complete record/union whose fields
+/// are transitively pointer-free. Fails closed on `const void *`, pointers to
+/// pointers (`char *const *`, `const char **`), pointers to arrays (`T (*)[N]`),
+/// incomplete/opaque records, records holding pointer members, `volatile`/
+/// `_Atomic`, and any unread type.
+fn pointee_const_pointer_free(
+    text: &str,
+    aggregates: &crate::aggregate_value::AggregateFacts,
+) -> bool {
+    let Some(inner) = unqualified(text).strip_suffix('*') else {
+        return false;
+    };
+    let inner = inner.trim_end();
+    if inner.contains('*') || inner.contains('(') || inner.contains('[') {
+        return false;
     }
     inner.split_whitespace().any(|word| word == "const")
+        && aggregates.is_pointer_free_type_spelling(inner)
 }
 
 fn walk<'a>(node: &'a Value, visit: &mut impl FnMut(&'a Value)) {
@@ -810,14 +895,28 @@ mod tests {
 
     #[test]
     fn qualifier_readings() {
+        let empty = crate::aggregate_value::AggregateFacts::default();
         assert!(is_pointer("const void **"));
-        assert!(!pointee_const("const void **"));
-        assert!(pointee_const("const void *"));
-        assert!(!pointee_const("void *"));
+        assert!(!pointee_const_pointer_free("const void **", &empty));
+        // Card OUT-SLOT-CONST-POINTEE-DEEP-REACH: `const void *` erases the
+        // pointee type and must fail closed.
+        assert!(!pointee_const_pointer_free("const void *", &empty));
+        assert!(!pointee_const_pointer_free("void *", &empty));
         assert!(is_pointer("char *const"));
-        assert!(!pointee_const("char *const"));
-        assert!(pointee_const("const char *const"));
-        assert!(pointee_const("char *const *"));
+        assert!(!pointee_const_pointer_free("char *const", &empty));
+        assert!(pointee_const_pointer_free("const char *const", &empty));
+        assert!(pointee_const_pointer_free("const char *", &empty));
+        assert!(pointee_const_pointer_free("const int *", &empty));
+        assert!(pointee_const_pointer_free("int const *", &empty));
+        assert!(pointee_const_pointer_free("const unsigned int *", &empty));
+        // A `const` pointer-to-pointer still lets the callee load a mutable
+        // pointer and write through it: must fail closed.
+        assert!(!pointee_const_pointer_free("char *const *", &empty));
+        assert!(!pointee_const_pointer_free("const char *const *", &empty));
+        // Incomplete/unread record and `volatile`/`_Atomic` fail closed.
+        assert!(!pointee_const_pointer_free("const struct opaque *", &empty));
+        assert!(!pointee_const_pointer_free("const volatile int *", &empty));
+        assert!(!pointee_const_pointer_free("const _Atomic int *", &empty));
         assert!(!is_pointer("unsigned long"));
         assert!(is_pointer("void (*)(int)"));
         assert!(is_record("struct x_chunk"));

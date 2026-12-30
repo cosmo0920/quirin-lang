@@ -26,3 +26,11 @@ import QCore.OutSlotCallWrite
 #print axioms QCore.OutSlotCallWrite.the_memcpy_shape_poisons
 #print axioms QCore.OutSlotCallWrite.distinct_locals_keep
 #print axioms QCore.OutSlotCallWrite.a_const_source_keeps
+#print axioms QCore.OutSlotCallWrite.confined_handle_and_fresh_slot_buf_keep
+#print axioms QCore.OutSlotCallWrite.const_pointee_excluded_only_when_pointer_free
+#print axioms QCore.OutSlotCallWrite.const_pointer_free_record_keeps
+#print axioms QCore.OutSlotCallWrite.const_pointer_bearing_record_poisons
+#print axioms QCore.OutSlotCallWrite.const_void_pointee_poisons
+#print axioms QCore.OutSlotCallWrite.const_opaque_record_poisons
+#print axioms QCore.OutSlotCallWrite.const_pointer_pointee_poisons
+#print axioms QCore.OutSlotCallWrite.old_const_pointee_reading_is_unsound
