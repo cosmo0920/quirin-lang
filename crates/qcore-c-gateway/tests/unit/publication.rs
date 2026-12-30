@@ -152,6 +152,33 @@ fn a_static_local_is_a_destination_even_though_the_body_declares_it() {
 }
 
 #[test]
+fn a_block_scope_extern_is_a_destination_without_a_file_scope_declaration() {
+    // Card PUBLICATION-BLOCK-SCOPE-EXTERN: a block-scope `extern` object has
+    // linkage and static storage duration even when the unit declares it
+    // nowhere at file scope.
+    let unit = tokens("void w ( int n ) { }");
+    let body = tokens("extern struct h * g ; struct h * p ; g = p ;");
+    let names = destinations(&unit, &body, &BTreeSet::new());
+    assert_eq!(names.into_iter().collect::<Vec<_>>(), ["g"]);
+}
+
+#[test]
+fn a_block_scope_extern_with_a_file_scope_declaration_remains_a_destination() {
+    let unit = tokens("struct h * g ; void w ( int n ) { }");
+    let body = tokens("extern struct h * g ; struct h * p ; g = p ;");
+    let names = destinations(&unit, &body, &BTreeSet::new());
+    assert_eq!(names.into_iter().collect::<Vec<_>>(), ["g"]);
+}
+
+#[test]
+fn an_automatic_shadowing_local_is_still_not_a_destination() {
+    let unit = tokens("struct h * g ; void w ( int n ) { }");
+    let body = tokens("struct h * g ; struct h * p ; g = p ;");
+    let names = destinations(&unit, &body, &BTreeSet::new());
+    assert!(names.is_empty());
+}
+
+#[test]
 fn a_qualifier_does_not_change_the_recognised_name() {
     // `CT-CTWIN-SYNC`: the scan reads declarators, not qualifiers, so a
     // `volatile` or `_Atomic` spelling names the same object.

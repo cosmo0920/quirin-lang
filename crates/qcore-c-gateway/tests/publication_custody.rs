@@ -1162,6 +1162,7 @@ fn outliving_store_refusal_decision_vectors_hold() {
         "destination_classification",
         |row| {
             let is_static_local = row.bool("is_static_local");
+            let is_block_scope_extern = row.bool("is_block_scope_extern");
             let is_file_scope = row.bool("is_file_scope");
             let is_formal = row.bool("is_formal");
             let is_body_declared = row.bool("is_body_declared");
@@ -1179,6 +1180,8 @@ fn outliving_store_refusal_decision_vectors_hold() {
             };
             let local_decl = if is_static_local {
                 "static struct b_handle *x; "
+            } else if is_block_scope_extern {
+                "extern struct b_handle *x; "
             } else if is_body_declared {
                 "struct b_handle *x; "
             } else if !is_file_scope && !is_formal {
@@ -1188,7 +1191,12 @@ fn outliving_store_refusal_decision_vectors_hold() {
             } else {
                 ""
             };
-            let store = if !is_static_local && !is_file_scope && !is_formal && !is_body_declared {
+            let store = if !is_static_local
+                && !is_block_scope_extern
+                && !is_file_scope
+                && !is_formal
+                && !is_body_declared
+            {
                 "other_local = h;"
             } else {
                 "x = h;"
@@ -1301,4 +1309,83 @@ fn outliving_store_refusal_decision_vectors_hold() {
     );
 
     harness.finish();
+}
+
+// ---------------------------------------------------------------------------
+// Card `PUBLICATION-BLOCK-SCOPE-EXTERN`: block-scope `extern` objects are
+// static-storage publication destinations, not shadowing locals.
+// ---------------------------------------------------------------------------
+
+/// Positive control (publish-only): storing a tracked resource into a
+/// block-scope `extern` object (with no file-scope declaration in the unit) is
+/// `Unknown` with a publication refusal, NOT provisional `Unsafe` (`Leak`).
+#[test]
+fn a_block_scope_extern_publish_only_is_refused_as_publication_not_leak() {
+    if !clang_available() {
+        return;
+    }
+    refused(
+        "block-scope-extern-publish-only",
+        "void w(int n) { extern struct b_handle *g; struct b_handle *h; \
+         h = b_open(0, 0, n); if (!h) { return; } g = h; }",
+        &["publication:g"],
+    );
+}
+
+/// Positive control (publish-then-release): storing into a block-scope `extern`
+/// object and then releasing does not certify `Safe`.
+#[test]
+fn a_block_scope_extern_publish_then_release_does_not_certify() {
+    if !clang_available() {
+        return;
+    }
+    refused(
+        "block-scope-extern-publish-then-release",
+        "void w(int n) { extern struct b_handle *g; struct b_handle *h; \
+         h = b_open(0, 0, n); if (!h) { return; } g = h; b_close(h); }",
+        &["publication:g", "unknown_alias:h"],
+    );
+}
+
+/// Positive control (file-scope + block-scope `extern` redeclaration): a
+/// block-scope `extern` redeclaring a file-scope object still refuses as
+/// publication rather than being misread as a shadowing local.
+#[test]
+fn a_block_scope_extern_redeclaring_file_scope_object_is_still_refused() {
+    if !clang_available() {
+        return;
+    }
+    refused(
+        "block-scope-extern-with-file-scope",
+        "struct b_handle *g; void w(int n) { extern struct b_handle *g; \
+         struct b_handle *h; h = b_open(0, 0, n); if (!h) { return; } g = h; }",
+        &["publication:g"],
+    );
+}
+
+/// Negative control: a true automatic local shadowing a file-scope object keeps
+/// its ordinary local behavior (`Safe` when released, provisional `Unsafe`
+/// `Leak` when unreleased — never a publication refusal).
+#[test]
+fn an_automatic_shadowing_local_keeps_ordinary_local_behavior() {
+    if !clang_available() {
+        return;
+    }
+    admitted(
+        "automatic-shadowing-local-released",
+        "struct b_handle *g; void w(int n) { struct b_handle *g; \
+         struct b_handle *h; h = b_open(0, 0, n); if (!h) { return; } \
+         g = h; b_close(g); }",
+    );
+    let result = analyze(
+        "struct b_handle *g; void w(int n) { struct b_handle *g; \
+         struct b_handle *h; h = b_open(0, 0, n); if (!h) { return; } g = h; }",
+    );
+    assert!(
+        matches!(result, UnrestrictedLegacyResult::Unsafe(_)),
+        "unreleased automatic shadowing local must stay provisional Unsafe (Leak), got {result:?}"
+    );
+    let w = entry(program(&result));
+    assert_eq!(w.status, AnalysisStatus::Unsafe);
+    assert_eq!(vector(w), vec!["leak".to_owned()]);
 }

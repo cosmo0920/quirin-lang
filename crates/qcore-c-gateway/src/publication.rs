@@ -57,10 +57,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::typed_field_access::{is_declaration_candidate, is_name, statement_end};
 
 /// Storage-class keywords that give a *block-scope* declaration static storage
-/// duration. `extern` is deliberately absent from this list: a block-scope
-/// `extern` declaration refers to a file-scope object, which
-/// [`file_scope_objects`] already answers for, and recording it here would let
-/// a body's own re-declaration of a global count twice.
+/// duration without linkage. `extern` is read separately by
+/// [`body_linkage_declarations`] and unioned into [`destinations_of`] (card
+/// `PUBLICATION-BLOCK-SCOPE-EXTERN`), keeping the two sets distinct for callers
+/// such as `frame_protected_locals` (card `FQ-42`).
 const STATIC_DURATION_SPECIFIERS: &[&str] = &["static", "_Thread_local"];
 
 /// Keywords that introduce a *tag*, never an object, when they immediately
@@ -648,15 +648,25 @@ pub(crate) fn destinations(
     body: &[&str],
     formals: &BTreeSet<String>,
 ) -> BTreeSet<String> {
-    destinations_of(body_declarations(body), file_scope_objects(unit), formals)
+    destinations_of(
+        body_declarations(body),
+        body_linkage_declarations(body),
+        file_scope_objects(unit),
+        formals,
+    )
 }
 
 fn destinations_of(
     (declared, static_duration): (BTreeSet<String>, BTreeSet<String>),
+    linkage: BTreeSet<String>,
     file_objects: BTreeSet<String>,
     formals: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     let mut destinations = static_duration;
+    // Card PUBLICATION-BLOCK-SCOPE-EXTERN: a block-scope `extern` object has
+    // linkage and static storage duration (C11 6.2.2p4, 6.2.4p3), whether or
+    // not this translation unit also declares it at file scope.
+    destinations.extend(linkage);
     for name in file_objects {
         if formals.contains(&name) || declared.contains(&name) {
             continue;
@@ -675,11 +685,12 @@ pub(crate) fn facts(
     types: &crate::typed_field_access::FunctionTypes,
 ) -> PublicationFacts {
     let declarations = body_declarations(body);
+    let linkage = body_linkage_declarations(body);
     let file_objects = file_scope_objects(unit);
     // Card CAST-BEFORE-AMPERSAND-READ-AS-BINARY (rule 74f): the names the
     // refused hand-on may read as values in `( name ) &`.
     let objects = value_names(unit, &declarations.0, &file_objects, formals);
-    let destinations = destinations_of(declarations, file_objects, formals);
+    let destinations = destinations_of(declarations, linkage, file_objects, formals);
     let indirect = indirect_publications(body, lines, &destinations);
     // Every identifier this body mentions, plus its formals — whose only
     // occurrence may be in the parameter list `body` excludes.

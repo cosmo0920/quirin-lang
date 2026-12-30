@@ -86,17 +86,20 @@ structure Names where
   bodyDeclared : Name → Bool
   formal : Name → Bool
   staticLocal : Name → Bool
+  blockScopeExtern : Name → Bool := fun _ => false
 
 namespace Names
 
 /-- Whether the object `n` names outlives the call.
 
-    A body's own `static` local does, whatever file scope says. A file-scope
-    object does **unless** this body shadows the name — as a formal or as a
-    declaration of its own. Everything else is not recognised and keeps its
-    pre-existing modelling. -/
+    A body's own `static` local or block-scope `extern` object (card
+    `PUBLICATION-BLOCK-SCOPE-EXTERN`) does, whatever file scope says. A
+    file-scope object does **unless** this body shadows the name — as a formal
+    or as a declaration of its own. Everything else is not recognised and keeps
+    its pre-existing modelling. -/
 def outlivesTheCall (ns : Names) (n : Name) : Bool :=
-  ns.staticLocal n || (ns.fileScope n && !ns.formal n && !ns.bodyDeclared n)
+  ns.staticLocal n || ns.blockScopeExtern n ||
+    (ns.fileScope n && !ns.formal n && !ns.bodyDeclared n)
 
 end Names
 
@@ -259,6 +262,16 @@ def staticLocalName (n : Name) : Names :=
     formal := fun _ => false
     staticLocal := fun m => m == n }
 
+/-- A name set in which `n` is declared only at block scope with `extern`
+    (card `PUBLICATION-BLOCK-SCOPE-EXTERN`), so `bodyDeclared` includes it and
+    `fileScope` does not. -/
+def blockScopeExternName (n : Name) : Names :=
+  { fileScope := fun _ => false
+    bodyDeclared := fun _ => true
+    formal := fun _ => false
+    staticLocal := fun _ => false
+    blockScopeExtern := fun m => m == n }
+
 /-- A file-scope name this body also takes as a **formal**. -/
 def formalShadowedName : Names :=
   { fileScope := fun _ => true
@@ -309,6 +322,10 @@ theorem a_custody_yielding_call_bound_to_such_an_object_is_refused :
 
 theorem a_static_local_is_a_destination :
     classify (staticLocalName 3) noCallerSites 3 (.alias (bound 0)) = .publication := by
+  decide
+
+theorem a_block_scope_extern_is_a_destination :
+    classify (blockScopeExternName 5) noCallerSites 5 (.alias (bound 0)) = .publication := by
   decide
 
 theorem a_refusal_withdraws_a_certificate :
@@ -405,9 +422,10 @@ theorem an_unrecognised_name_is_not_a_destination (s : Site) :
 theorem the_destination_decision_reads_only_the_four_name_sets
     (a b : Names) (n : Name)
     (hf : a.fileScope n = b.fileScope n) (hd : a.bodyDeclared n = b.bodyDeclared n)
-    (hp : a.formal n = b.formal n) (hs : a.staticLocal n = b.staticLocal n) :
+    (hp : a.formal n = b.formal n) (hs : a.staticLocal n = b.staticLocal n)
+    (he : a.blockScopeExtern n = b.blockScopeExtern n) :
     a.outlivesTheCall n = b.outlivesTheCall n := by
-  simp [Names.outlivesTheCall, hf, hd, hp, hs]
+  simp [Names.outlivesTheCall, hf, hd, hp, hs, he]
 
 /-- The value half reads no per-site status at all: whatever the projection
     recorded about the identity, publishing it refuses. A dangling pointer
@@ -444,18 +462,21 @@ theorem a_wider_scan_only_adds_destinations
     (a b : Names) (n : Name)
     (hf : a.fileScope n = true → b.fileScope n = true)
     (hs : a.staticLocal n = true → b.staticLocal n = true)
+    (he : a.blockScopeExtern n = true → b.blockScopeExtern n = true)
     (hd : b.bodyDeclared n = a.bodyDeclared n) (hp : b.formal n = a.formal n)
     (h : a.outlivesTheCall n = true) : b.outlivesTheCall n = true := by
   unfold Names.outlivesTheCall at h ⊢
   rw [hd, hp]
-  revert h hf hs
+  revert h hf hs he
   generalize a.fileScope n = fa
   generalize a.staticLocal n = sa
+  generalize a.blockScopeExtern n = ea
   generalize a.formal n = pa
   generalize a.bodyDeclared n = da
   generalize b.fileScope n = fb
   generalize b.staticLocal n = sb
-  revert fa sa pa da fb sb
+  generalize b.blockScopeExtern n = eb
+  revert fa sa ea pa da fb sb eb
   decide
 
 /-- Without the static-duration premise the rule would refuse an ordinary local
@@ -614,6 +635,10 @@ theorem an_out_slot_naming_a_static_local_is_refused :
     classify (staticLocalName 3) noCallerSites 3 .outWrite = .publication := by
   decide
 
+theorem an_out_slot_naming_a_block_scope_extern_is_refused :
+    classify (blockScopeExternName 5) noCallerSites 5 .outWrite = .publication := by
+  decide
+
 /-- The control: an `Out` slot naming an ordinary local is untouched, so the
     destination half of the out rule is load-bearing too. -/
 theorem an_out_slot_naming_an_ordinary_local_is_not_refused :
@@ -653,6 +678,10 @@ def withdrawIndirect (base : Names) (n : Name) (bound : Bool) (residual : Residu
 
 theorem an_indirect_publication_withdraws_its_leak_claim :
     unmodeledVerdict (withdrawIndirect (publishedName 7) 7 true .leaked) = .unresolved := by
+  decide
+
+theorem an_indirect_publication_into_a_block_scope_extern_withdraws_its_leak_claim :
+    unmodeledVerdict (withdrawIndirect (blockScopeExternName 5) 5 true .leaked) = .unresolved := by
   decide
 
 /-- The control: the same statement with a **local** base keeps its claim, so

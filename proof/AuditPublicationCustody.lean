@@ -58,6 +58,7 @@ correctly from C source — is a premise here, exactly as in
 #print axioms QCore.PublicationCustody.an_acquisition_bound_to_such_an_object_is_refused
 #print axioms QCore.PublicationCustody.a_custody_yielding_call_bound_to_such_an_object_is_refused
 #print axioms QCore.PublicationCustody.a_static_local_is_a_destination
+#print axioms QCore.PublicationCustody.a_block_scope_extern_is_a_destination
 #print axioms QCore.PublicationCustody.a_refusal_withdraws_a_certificate
 #print axioms QCore.PublicationCustody.a_publication_followed_by_a_release_never_certifies
 
@@ -150,11 +151,14 @@ reader's extraction is. -/
 -- CTWIN-PUBLISH-OUT, withdrawn.
 #print axioms QCore.PublicationCustody.an_out_slot_naming_such_an_object_is_refused
 #print axioms QCore.PublicationCustody.an_out_slot_naming_a_static_local_is_refused
+#print axioms QCore.PublicationCustody.an_out_slot_naming_a_block_scope_extern_is_refused
 #print axioms QCore.PublicationCustody.an_out_slot_naming_an_ordinary_local_is_not_refused
 #print axioms QCore.PublicationCustody.an_out_publication_is_never_a_validated_violation
 
 -- CTWIN-PUBLISH-INDIRECT, the residual claim withdrawn.
 #print axioms QCore.PublicationCustody.an_indirect_publication_withdraws_its_leak_claim
+#print axioms
+  QCore.PublicationCustody.an_indirect_publication_into_a_block_scope_extern_withdraws_its_leak_claim
 #print axioms QCore.PublicationCustody.an_indirect_store_into_a_local_keeps_its_claim
 #print axioms
   QCore.PublicationCustody.an_indirect_store_of_an_untracked_value_withdraws_nothing

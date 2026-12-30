@@ -75,11 +75,12 @@ inductive StoreDecision where
   deriving DecidableEq, Repr
 
 /-- `publication::destinations_of`: a name outlives the call when it is a
-    `static` local, or a file-scope object not shadowed by a formal or body
-    declaration. -/
+    `static` local, a block-scope `extern` object (card
+    `PUBLICATION-BLOCK-SCOPE-EXTERN`), or a file-scope object not shadowed by a
+    formal or body declaration. -/
 def isDestination
-    (isStaticLocal isFileScope isFormal isBodyDeclared : Bool) : Bool :=
-  isStaticLocal || (isFileScope && !isFormal && !isBodyDeclared)
+    (isStaticLocal isBlockScopeExtern isFileScope isFormal isBodyDeclared : Bool) : Bool :=
+  isStaticLocal || isBlockScopeExtern || (isFileScope && !isFormal && !isBodyDeclared)
 
 /-- Direct store decision (`legacy_transfer.rs`). Reads no provenance and no
     per-site status. -/
@@ -111,21 +112,25 @@ def verdictAfterRefusal (priorNonLeakViolation : Bool) : V :=
 
 /-! ## Destination classification theorems -/
 
-theorem static_local_is_destination (f fm bd : Bool) :
-    isDestination true f fm bd = true := by
+theorem static_local_is_destination (ex f fm bd : Bool) :
+    isDestination true ex f fm bd = true := by
   simp [isDestination]
 
-theorem unshadowed_file_scope_is_destination (sl : Bool) :
-    isDestination sl true false false = true := by
+theorem block_scope_extern_is_destination (sl f fm bd : Bool) :
+    isDestination sl true f fm bd = true := by
   cases sl <;> rfl
+
+theorem unshadowed_file_scope_is_destination (sl ex : Bool) :
+    isDestination sl ex true false false = true := by
+  cases sl <;> cases ex <;> rfl
 
 theorem shadowed_nonstatic_is_not_destination (f fm bd : Bool)
     (h : fm = true ∨ bd = true) :
-    isDestination false f fm bd = false := by
+    isDestination false false f fm bd = false := by
   cases f <;> cases fm <;> cases bd <;> simp_all [isDestination]
 
 theorem non_static_non_file_is_not_destination (fm bd : Bool) :
-    isDestination false false fm bd = false := by
+    isDestination false false false fm bd = false := by
   simp [isDestination]
 
 /-! ## Direct store refusal theorems -/

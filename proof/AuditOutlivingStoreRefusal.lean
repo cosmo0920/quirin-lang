@@ -18,6 +18,7 @@ import QCore.Vectors.OutlivingStoreRefusalVectors
 /-! Audited companion to gateway rule 10 (`QCore.OutlivingStoreRefusal`). -/
 
 #print axioms QCore.OutlivingStoreRefusal.static_local_is_destination
+#print axioms QCore.OutlivingStoreRefusal.block_scope_extern_is_destination
 #print axioms QCore.OutlivingStoreRefusal.unshadowed_file_scope_is_destination
 #print axioms QCore.OutlivingStoreRefusal.shadowed_nonstatic_is_not_destination
 #print axioms QCore.OutlivingStoreRefusal.non_static_non_file_is_not_destination

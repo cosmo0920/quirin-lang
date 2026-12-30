@@ -21,22 +21,24 @@ namespace QCore.Vectors.OutlivingStoreRefusalVectors
 
 open QCore.OutlivingStoreRefusal
 
-def destinationClassificationVectors : List (Bool × Bool × Bool × Bool × Bool) :=
-  [ (false, false, false, true, false)
-  , (false, false, true, false, false)
-  , (false, true, false, false, true)
-  , (false, true, false, true, false)
-  , (false, true, true, false, false)
-  , (true, false, false, true, true)
-  , (true, true, false, true, true)
-  , (false, false, false, false, false)
+def destinationClassificationVectors : List (Bool × Bool × Bool × Bool × Bool × Bool) :=
+  [ (false, false, false, false, true, false)
+  , (false, false, false, true, false, false)
+  , (false, false, true, false, false, true)
+  , (false, false, true, false, true, false)
+  , (false, false, true, true, false, false)
+  , (true, false, false, false, true, true)
+  , (true, false, true, false, true, true)
+  , (false, true, false, false, true, true)
+  , (false, true, true, false, true, true)
+  , (false, false, false, false, false, false)
   ]
 
 theorem destination_classification_vectors_hold :
-    destinationClassificationVectors.all (fun (a0, a1, a2, a3, expected) => isDestination a0 a1 a2 a3 == expected) = true := by
+    destinationClassificationVectors.all (fun (a0, a1, a2, a3, a4, expected) => isDestination a0 a1 a2 a3 a4 == expected) = true := by
   decide
 
-theorem destination_classification_vectors_count : destinationClassificationVectors.length = 8 := by decide
+theorem destination_classification_vectors_count : destinationClassificationVectors.length = 10 := by decide
 
 def directStoreDecisionVectors : List (Bool × StoreKind × StoreDecision) :=
   [ (false, .aliasOrStep true false false, .admit)

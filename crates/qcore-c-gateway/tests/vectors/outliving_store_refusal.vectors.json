@@ -6,12 +6,17 @@
   "tables": [
     {
       "call_style": "args",
-      "expected_count": 8,
+      "expected_count": 10,
       "fields": [
         {
           "lean_kind": "bool",
           "lean_type": "Bool",
           "name": "is_static_local"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_block_scope_extern"
         },
         {
           "lean_kind": "bool",
@@ -38,6 +43,7 @@
           "expected": false,
           "id": "dest_plain_local",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": true,
             "is_file_scope": false,
             "is_formal": false,
@@ -48,6 +54,7 @@
           "expected": false,
           "id": "dest_plain_formal",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": false,
             "is_file_scope": false,
             "is_formal": true,
@@ -58,6 +65,7 @@
           "expected": true,
           "id": "dest_file_scope_unshadowed",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": false,
             "is_file_scope": true,
             "is_formal": false,
@@ -68,6 +76,7 @@
           "expected": false,
           "id": "dest_file_scope_shadowed_by_local",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": true,
             "is_file_scope": true,
             "is_formal": false,
@@ -78,6 +87,7 @@
           "expected": false,
           "id": "dest_file_scope_shadowed_by_formal",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": false,
             "is_file_scope": true,
             "is_formal": true,
@@ -88,6 +98,7 @@
           "expected": true,
           "id": "dest_static_local",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": true,
             "is_file_scope": false,
             "is_formal": false,
@@ -98,6 +109,7 @@
           "expected": true,
           "id": "dest_static_local_shadowing_file_scope",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": true,
             "is_file_scope": true,
             "is_formal": false,
@@ -105,9 +117,32 @@
           }
         },
         {
+          "expected": true,
+          "id": "dest_block_scope_extern_only",
+          "input": {
+            "is_block_scope_extern": true,
+            "is_body_declared": true,
+            "is_file_scope": false,
+            "is_formal": false,
+            "is_static_local": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "dest_block_scope_extern_with_file_scope",
+          "input": {
+            "is_block_scope_extern": true,
+            "is_body_declared": true,
+            "is_file_scope": true,
+            "is_formal": false,
+            "is_static_local": false
+          }
+        },
+        {
           "expected": false,
           "id": "dest_undeclared_non_global",
           "input": {
+            "is_block_scope_extern": false,
             "is_body_declared": false,
             "is_file_scope": false,
             "is_formal": false,
