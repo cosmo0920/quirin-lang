@@ -160,4 +160,17 @@ theorem read_later_vectors_hold :
 
 theorem read_later_vectors_count : readLaterVectors.length = 24 := by decide
 
+def returnFallbackKeepsVectors : List (Bool × Bool × Bool) :=
+  [ (false, false, true)
+  , (false, true, true)
+  , (true, false, true)
+  , (true, true, false)
+  ]
+
+theorem return_fallback_keeps_vectors_hold :
+    returnFallbackKeepsVectors.all (fun (a0, a1, expected) => returnFallbackKeeps a0 a1 == expected) = true := by
+  decide
+
+theorem return_fallback_keeps_vectors_count : returnFallbackKeepsVectors.length = 4 := by decide
+
 end QCore.Vectors.UncastLaterLoweringsVectors

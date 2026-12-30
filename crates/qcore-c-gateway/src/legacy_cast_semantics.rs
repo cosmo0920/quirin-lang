@@ -289,6 +289,18 @@ pub(crate) fn later_route_keeps(uncast_route: bool, admitted: bool, hides: bool)
     uncast_route || !admitted || !hides
 }
 
+/// Card FQ70-RETURN-FALLBACK-HIDDEN-PLACES: the decision a return fallback's
+/// answer meets (`QCore.UncastLaterLowerings.returnFallbackKeeps`, bound by
+/// `tests/vectors/uncast_later_lowerings.vectors.json`): kept when the answer
+/// is no admission or when the returned expression hides no unread place.
+/// Unlike the statement fallback table, the return fallback table has no hook
+/// H-U uncast row, so every row (10s, 10u, 10y, 10z, 11g, 11i, 11u, 12f) is
+/// guarded with `uncast_route = false`.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn return_fallback_keeps(admitted: bool, hides: bool) -> bool {
+    later_route_keeps(false, admitted, hides)
+}
+
 /// Round 3's amendment of H-U (rule 12h), narrowed by card R12H-NARROW to
 /// rule 10k's FL-05 table: a view of a member-chain place over a plain name,
 /// at a call actual only, is removed exactly when the typed call-actual
@@ -1066,6 +1078,12 @@ mod uncast_later_lowerings_tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(read.len(), 24);
+        let return_keeps = harness.assert_table(
+            "return_fallback_keeps",
+            |row| super::return_fallback_keeps(row.bool("admitted"), row.bool("hides")),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(return_keeps.len(), 4);
         harness.finish();
     }
 }

@@ -1291,6 +1291,60 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "hides"
+        }
+      ],
+      "lean_fn": "returnFallbackKeeps",
+      "lean_output_type": "Bool",
+      "name": "return_fallback_keeps",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "admit0_hides0",
+          "input": {
+            "admitted": false,
+            "hides": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "admit0_hides1",
+          "input": {
+            "admitted": false,
+            "hides": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "admit1_hides0",
+          "input": {
+            "admitted": true,
+            "hides": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "admit1_hides1",
+          "input": {
+            "admitted": true,
+            "hides": true
+          }
+        }
+      ]
     }
   ]
 }

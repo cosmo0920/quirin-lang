@@ -213,4 +213,77 @@ theorem hu_never_lowers_a_kept_hidden_place (lowered : Answer) :
     hookHU true lowered ≠ .admit := by
   simp [hookHU]
 
+/-! ## Return fallback table guard (card FQ70-RETURN-FALLBACK-HIDDEN-PLACES) -/
+
+/-- The eight rules of the return fallback table `RETURN_FALLBACKS` in
+`crates/qcore-c-gateway/src/legacy_route_table.rs` (10s, 10u, 10y, 10z, 11g,
+11i, 11u, 12f). Unlike `STATEMENT_FALLBACKS`, none of these rows is hook
+H-U's uncast row, so every row is guarded with `uncastRoute = false`. -/
+inductive ReturnFallbackRule where
+  | r10s
+  | r10u
+  | r10y
+  | r10z
+  | r11g
+  | r11i
+  | r11u
+  | r12f
+  deriving DecidableEq, Repr
+
+/-- Rust `return_fallback_keeps`: kept when the fallback did not admit the
+return or when the returned expression hides no unread place. -/
+def returnFallbackKeeps (admitted hides : Bool) : Bool :=
+  laterKeeps false admitted hides
+
+/-- A single return fallback row's answer after the guard in
+`ReturnFallback::ask` (Rust `unless_a_hidden_place` keyed on the returned
+expression's Clang node). -/
+def guardedReturnFallback (_rule : ReturnFallbackRule) (hides : Bool) (a : Answer) : Answer :=
+  if returnFallbackKeeps (a == .admit) hides then a else .decline
+
+/-- Consulting the guarded return fallback table in order (`ask_return_fallbacks`
+with `arm_obligations::consult`): the first non-declining guarded answer wins;
+if every row declines, the table declines and the original refused return
+remains. -/
+def consultReturnFallbacks (hides : Bool) : List (ReturnFallbackRule × Answer) → Answer
+  | [] => .decline
+  | (r, a) :: rest =>
+    match guardedReturnFallback r hides a with
+    | .decline => consultReturnFallbacks hides rest
+    | other => other
+
+theorem return_fallback_keeps_eq_later_keeps_false (admitted hides : Bool) :
+    returnFallbackKeeps admitted hides = laterKeeps false admitted hides :=
+  rfl
+
+theorem return_fallback_never_admits_hidden_place (r : ReturnFallbackRule) (a : Answer) :
+    guardedReturnFallback r true a ≠ .admit := by
+  cases a <;> simp [guardedReturnFallback, returnFallbackKeeps, laterKeeps]
+
+theorem return_fallback_keeps_refusal (r : ReturnFallbackRule) (h : Bool) :
+    guardedReturnFallback r h .refuse = .refuse := by
+  simp [guardedReturnFallback, returnFallbackKeeps, laterKeeps]
+
+theorem return_fallback_nothing_hidden_is_identity (r : ReturnFallbackRule) (a : Answer) :
+    guardedReturnFallback r false a = a := by
+  simp [guardedReturnFallback, returnFallbackKeeps, laterKeeps]
+
+theorem return_fallback_guard_only_removes_admissions (r : ReturnFallbackRule) (h : Bool)
+    (a : Answer) :
+    guardedReturnFallback r h a = a ∨ (a = .admit ∧ guardedReturnFallback r h a = .decline) := by
+  cases a <;> cases h <;> simp [guardedReturnFallback, returnFallbackKeeps, laterKeeps]
+
+theorem return_fallback_table_never_admits_hidden_place :
+    ∀ (answers : List (ReturnFallbackRule × Answer)),
+      consultReturnFallbacks true answers ≠ .admit
+  | [] => by simp [consultReturnFallbacks]
+  | (r, a) :: rest => by
+    simp only [consultReturnFallbacks]
+    have hhead : guardedReturnFallback r true a ≠ .admit :=
+      return_fallback_never_admits_hidden_place r a
+    cases h : guardedReturnFallback r true a with
+    | decline => exact return_fallback_table_never_admits_hidden_place rest
+    | admit => exact absurd h hhead
+    | refuse => simp
+
 end QCore.UncastLaterLowerings

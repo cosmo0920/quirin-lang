@@ -306,7 +306,6 @@ pub(super) struct ReturnFallback {
     /// test and the `route-census` stream use.
     pub(super) rule: &'static str,
     /// The parser route the row asks (the registry's `route`).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) route: &'static str,
     ask: for<'p, 'q> fn(&mut Parser<'p>, &ReturnAsk<'q, 'p>) -> Option<Statement>,
 }
@@ -319,7 +318,20 @@ impl RulePackage for ReturnFallback {
 
 impl<'p> package::ReturnFallback<Parser<'p>> for ReturnFallback {
     fn ask(&self, host: &mut Parser<'p>, query: &ReturnAsk<'_, 'p>) -> Answer<Statement> {
-        Answer::from_option((self.ask)(host, query))
+        // Card FQ70-RETURN-FALLBACK-HIDDEN-PLACES (rule 12h, amended): every
+        // row of the return fallback table (10s, 10u, 10y, 10z, 11g, 11i, 11u,
+        // 12f) re-classifies the returned expression after its first
+        // classification; decline an admission when the returned expression's
+        // Clang node hides an unread place behind a pointer cast.
+        let before = host.probe_state();
+        let lowered = (self.ask)(host, query);
+        Answer::from_option(host.unless_a_hidden_place(
+            self.route,
+            query.expression,
+            query.line,
+            &before,
+            lowered,
+        ))
     }
 }
 

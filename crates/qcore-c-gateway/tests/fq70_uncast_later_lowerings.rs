@@ -179,3 +179,141 @@ fn verdict_lock_matches() {
         "locks/fq70_uncast_later_lowerings.verdicts.lock"
     ));
 }
+
+/// Card FQ70-RETURN-FALLBACK-HIDDEN-PLACES: return-position fallbacks
+/// (10s, 10u, 10y, 10z, 11g, 11i, 11u, 12f) must decline admissions when the
+/// returned expression's Clang node hides an unread place behind a pointer
+/// cast (e.g. a chain of views or a trailing-qualifier pointer view), or when
+/// no unique Clang node is found for a cast-spelling return expression.
+#[test]
+fn return_fallbacks_never_admit_hidden_places() {
+    if !clang_available() {
+        return;
+    }
+    let released_cases = [
+        (
+            "return_10s_elaborated_chain_released",
+            format!(
+                "{RECORDS}int subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return (0, r_borrow_code((char *)(void *) t)); }}\n"
+            ),
+        ),
+        (
+            "return_10s_elaborated_qualified_released",
+            format!(
+                "{RECORDS}int subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return (0, r_borrow_code((char * const) t)); }}\n"
+            ),
+        ),
+        (
+            "return_10u_instantiated_chain_released",
+            format!(
+                "{RECORDS}static int local_borrow(void *p) {{ return r_borrow_code(p); }}\n\
+                 int subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return local_borrow((char *)(void *) t); }}\n"
+            ),
+        ),
+        (
+            "return_10u_instantiated_qualified_released",
+            format!(
+                "{RECORDS}static int local_borrow(void *p) {{ return r_borrow_code(p); }}\n\
+                 int subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return local_borrow((char * const) t); }}\n"
+            ),
+        ),
+        (
+            "return_10y_nested_call_chain_released",
+            format!(
+                "{RECORDS}int subject(struct R *r) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return r_borrow_code((char *)(void *) t) + r_borrow_code(r); }}\n"
+            ),
+        ),
+        (
+            "return_10z_connective_chain_released",
+            format!(
+                "{RECORDS}int subject(int cond) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return cond && r_borrow_code((char *)(void *) t); }}\n"
+            ),
+        ),
+        (
+            "return_10z_connective_qualified_released",
+            format!(
+                "{RECORDS}int subject(int cond) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return cond && r_borrow_code((char * const) t); }}\n"
+            ),
+        ),
+        (
+            "return_11g_stmt_expr_chain_released",
+            format!(
+                "{RECORDS}int subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return ({{ int v = r_borrow_code((char *)(void *) t); v; }}); }}\n"
+            ),
+        ),
+        (
+            "return_12f_scalar_return_chain_released",
+            format!(
+                "{RECORDS}static int helper_ignore(void *p) {{ (void)p; return 1; }}\n\
+                 int subject(void) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 return helper_ignore((char *)(void *) t); }}\n"
+            ),
+        ),
+        (
+            "return_10z_no_node_chain_released",
+            format!(
+                "{RECORDS}int subject(int cond) {{ struct T *t = q_alloc(); q_free((void *) t); \
+                 if (cond) return cond && r_borrow_code((char *)(void *) t); return cond && r_borrow_code((char *)(void *) t); }}\n"
+            ),
+        ),
+    ];
+    for (id, src) in released_cases {
+        let run = g_function(&src, "subject");
+        assert!(!run.safe(), "{id}: {run:?}");
+    }
+}
+
+/// Card FQ70-RETURN-FALLBACK-HIDDEN-PLACES positive controls: return
+/// fallbacks whose returned expression either holds no pointer cast or holds
+/// only a single `cast_place`-readable view of a live place stay `Safe`.
+#[test]
+fn return_fallbacks_readable_or_uncast_live_stay_safe() {
+    if !clang_available() {
+        return;
+    }
+    let live_cases = [
+        (
+            "return_10s_elaborated_one_cast_live",
+            format!(
+                "{RECORDS}int subject(struct T *t) {{ return (0, r_borrow_code((void *) t)); }}\n"
+            ),
+        ),
+        (
+            "return_10z_connective_one_cast_live",
+            format!(
+                "{RECORDS}int subject(struct T *t, int cond) {{ return cond && r_borrow_code((void *) t); }}\n"
+            ),
+        ),
+        (
+            "return_10y_nested_call_one_cast_live",
+            format!(
+                "{RECORDS}int subject(struct T *t, struct R *r) {{ return r_borrow_code((void *) t) + r_borrow_code(r); }}\n"
+            ),
+        ),
+        (
+            "return_10u_instantiated_one_cast_live",
+            format!(
+                "{RECORDS}static int local_borrow(void *p) {{ return r_borrow_code(p); }}\n\
+                 int subject(struct T *t) {{ return local_borrow((void *) t); }}\n"
+            ),
+        ),
+        (
+            "return_11g_stmt_expr_no_cast_live",
+            format!(
+                "{RECORDS}int subject(struct T *t) {{ return ({{ int v = r_borrow_code(t); v; }}); }}\n"
+            ),
+        ),
+    ];
+    for (id, src) in live_cases {
+        let run = g_function(&src, "subject");
+        assert!(run.safe(), "{id}: {run:?}");
+    }
+}
