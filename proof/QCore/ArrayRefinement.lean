@@ -917,4 +917,147 @@ theorem dest_only_call_overlap_or_unknown_dst_invalidates :
   · simp [mayChangeDestOnlyCall]
   · simp [inBounds]
 
+-- ---------------------------------------------------------------------------
+-- Index-range precision transfer rules (card ARRAY-INDEX-RANGE-PRECISION).
+-- ---------------------------------------------------------------------------
+
+/-- `k + v` satisfies `addConst r k` whenever `v` satisfies `r`
+(commutativity of integer addition, for `ok_for_sum` `8 + i`). -/
+theorem const_plus_index_sound (r : IndexRefinement) (k v : Int)
+    (hsat : satisfies r v) :
+    satisfies (addConst r k) (k + v) := by
+  have h := addConst_sound r k v hsat
+  rwa [Int.add_comm] at h
+
+/-- An incrementing `for` counter (`i += step`, `step ≥ 1`) starting at
+`initLo ≤ i₀` keeps `initLo ≤ i_t` on every iteration `t` when the loop
+condition bounds `i_t ≤ condHi` and `condHi + step` stays within the type's
+range `[lo, lo + width)` (no wrap). Mirrors `ok_unsigned_for`. -/
+theorem unsigned_for_lower_bound_invariant (lo width initLo condHi step : Int)
+    (hstep : 1 ≤ step) (hlo : lo ≤ initLo) (hhi : condHi + step < lo + width)
+    (iter : Nat → Int)
+    (hinit : initLo ≤ iter 0)
+    (hcond : ∀ t, iter t ≤ condHi)
+    (hnext : ∀ t, iter (t + 1) = wrapTo lo width (iter t + step)) :
+    ∀ t, initLo ≤ iter t := by
+  intro t
+  induction t with
+  | zero => exact hinit
+  | succ t ih =>
+    rw [hnext t]
+    have hge : lo ≤ iter t + step := by omega
+    have hlt : iter t + step < lo + width := by have := hcond t; omega
+    rw [wrapTo_of_in_range lo width (iter t + step) hge hlt]
+    omega
+
+/-- Negative control: when `condHi` reaches the unsigned maximum (`255` for
+`uint8_t`), `i++` wraps to `0 < 1`, breaking the lower-bound invariant. -/
+theorem unsigned_for_at_max_wraps_to_zero :
+    wrapTo 0 256 (255 + 1) = 0 ∧ wrapTo 0 256 (255 + 1) < 1 := by
+  decide
+
+/-- A count-down `for` counter (`i -= step`, `step ≥ 1`) starting at
+`i₀ ≤ initHi` keeps `i_t ≤ initHi` on every iteration `t` when the loop
+condition bounds `condLo ≤ i_t` and `condLo - step` stays within the type's
+range `[lo, lo + width)` (no underflow/wrap). Mirrors `ok_loop_down`. -/
+theorem countdown_for_upper_bound_invariant (lo width initHi condLo step : Int)
+    (hstep : 1 ≤ step) (hlo : lo ≤ condLo - step) (hhi : initHi < lo + width)
+    (iter : Nat → Int)
+    (hinit : iter 0 ≤ initHi)
+    (hcond : ∀ t, condLo ≤ iter t)
+    (hnext : ∀ t, iter (t + 1) = wrapTo lo width (iter t - step)) :
+    ∀ t, iter t ≤ initHi := by
+  intro t
+  induction t with
+  | zero => exact hinit
+  | succ t ih =>
+    rw [hnext t]
+    have hge : lo ≤ iter t - step := by have := hcond t; omega
+    have hlt : iter t - step < lo + width := by omega
+    rw [wrapTo_of_in_range lo width (iter t - step) hge hlt]
+    omega
+
+/-- Negative control: an unsigned count-down loop whose condition admits `0`
+wraps `0 - 1` to `255 > 9`, breaking the upper-bound invariant. -/
+theorem unsigned_countdown_at_zero_wraps :
+    wrapTo 0 256 (0 - 1) = 255 ∧ 9 < wrapTo 0 256 (0 - 1) := by
+  decide
+
+/-- A `while` loop whose counter starts in `[preLo, preHi]`, stays `≤ condHi`
+on every iteration entry, and increases by `0 ≤ Δ ≤ maxStep` per iteration
+without wrapping exits in `[preLo, max preHi (condHi + maxStep)]`; on normal
+exit (condition false, implying `condExitLo ≤ i`), `i` also satisfies
+`condExitLo ≤ i`. Mirrors `ok_while_step`. -/
+theorem while_step_post_bound_sound (preLo preHi condHi maxStep condExitLo : Int)
+    (iter : Nat → Int)
+    (hinit_lo : preLo ≤ iter 0) (hinit_hi : iter 0 ≤ preHi)
+    (hstep : ∀ t, iter t ≤ condHi → iter t ≤ iter (t + 1) ∧ iter (t + 1) ≤ iter t + maxStep) :
+    ∀ t, (∀ s, s < t → iter s ≤ condHi) →
+      preLo ≤ iter t ∧ iter t ≤ max preHi (condHi + maxStep) ∧
+      (condExitLo ≤ iter t → condExitLo ≤ iter t ∧ iter t ≤ max preHi (condHi + maxStep)) := by
+  intro t hrun
+  induction t with
+  | zero =>
+    refine ⟨hinit_lo, by omega, fun he => ⟨he, by omega⟩⟩
+  | succ t ih =>
+    have hprev := ih (fun s hs => hrun s (Nat.lt_succ_of_lt hs))
+    have ht : iter t ≤ condHi := hrun t (Nat.lt_succ_self t)
+    have ⟨hge, hle⟩ := hstep t ht
+    have hlo' : preLo ≤ iter (t + 1) := by omega
+    have hhi' : iter (t + 1) ≤ max preHi (condHi + maxStep) := by omega
+    exact ⟨hlo', hhi', fun he => ⟨he, hhi'⟩⟩
+
+/-- Negative control: an early `break` from `while (i < 10) { if (c) break; i++; }`
+leaves `i = 0`, where `i - 1 = -1` is out of bounds. -/
+theorem while_break_misses_exit_lower_bound :
+    ¬ inBounds ((0 : Int) - 1) (.constLen 10) := by
+  simp [inBounds]
+
+/-- A separate counter `k` starting in `[kInitLo, kInitHi]` incremented by at
+most `m ≥ 0` per iteration of a counted `for` loop (`t` iterations with
+`0 ≤ t ≤ maxPrior`) stays in `[kInitLo, kInitHi + m * t]`.
+Mirrors `ok_counter` and the first loop of `ok_goto_cleanup`. -/
+theorem separate_counter_for_bound_sound (kInitLo kInitHi m : Int)
+    (k : Nat → Int)
+    (hinit_lo : kInitLo ≤ k 0) (hinit_hi : k 0 ≤ kInitHi)
+    (hstep : ∀ t, k t ≤ k (t + 1) ∧ k (t + 1) ≤ k t + m) :
+    ∀ t : Nat, kInitLo ≤ k t ∧ k t ≤ kInitHi + m * (t : Int) := by
+  intro t
+  induction t with
+  | zero =>
+    simpa using And.intro hinit_lo hinit_hi
+  | succ t ih =>
+    have ⟨hge, hle⟩ := hstep t
+    refine ⟨by omega, ?_⟩
+    have hcast : ((t + 1 : Nat) : Int) = (t : Int) + 1 := by omega
+    rw [hcast, Int.mul_add, Int.mul_one]
+    omega
+
+/-- Negative control: incrementing the separate counter twice per iteration
+(`m = 2`) over 10 iterations reaches `18 ≥ 10`, leaving `char a[10]`. -/
+theorem separate_counter_double_increment_exceeds_bound :
+    ¬ inBounds ((0 : Int) + 2 * 9) (.constLen 10) := by
+  simp [inBounds]
+
+/-- A forward-only label reached solely by fall-through (`rFall`) and forward
+`goto`s (`rGoto`) is soundly summarized by `joinRef rFall rGoto`.
+Mirrors `ok_goto_cleanup`. -/
+theorem forward_label_join_sound (rFall rGoto : IndexRefinement) (v : Int)
+    (hreach : satisfies rFall v ∨ satisfies rGoto v) :
+    satisfies (joinRef rFall rGoto) v := by
+  rcases hreach with hf | hg
+  · exact join_sound_left rFall rGoto v hf
+  · exact join_sound_right rFall rGoto v hg
+
+/-- Negative control: a backward `goto` can reach a label with a value (`50`)
+outside the forward-only join `[3, 3]`, leaving `char a[10]`. -/
+theorem backward_goto_breaks_forward_join :
+    ∃ (rForward : IndexRefinement) (vBack : Int),
+      checkBounds rForward (.constLen 10) = .safe ∧
+      ¬ satisfies rForward vBack ∧
+      ¬ inBounds vBack (.constLen 10) := by
+  refine ⟨⟨some 3, some 3⟩, 50, by decide, ?_, ?_⟩
+  · simp [satisfies]
+  · simp [inBounds]
+
 end QCore.ArrayRefinement

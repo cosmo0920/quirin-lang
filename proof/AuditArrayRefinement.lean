@@ -77,3 +77,14 @@ import QCore.Vectors.ArrayRefinementVectors
 #print axioms QCore.ArrayRefinement.range_survives_dest_only_call_iff_unchangeable
 #print axioms QCore.ArrayRefinement.dest_only_call_disjoint_local_array_preserves_address_taken
 #print axioms QCore.ArrayRefinement.dest_only_call_overlap_or_unknown_dst_invalidates
+#print axioms QCore.ArrayRefinement.const_plus_index_sound
+#print axioms QCore.ArrayRefinement.unsigned_for_lower_bound_invariant
+#print axioms QCore.ArrayRefinement.unsigned_for_at_max_wraps_to_zero
+#print axioms QCore.ArrayRefinement.countdown_for_upper_bound_invariant
+#print axioms QCore.ArrayRefinement.unsigned_countdown_at_zero_wraps
+#print axioms QCore.ArrayRefinement.while_step_post_bound_sound
+#print axioms QCore.ArrayRefinement.while_break_misses_exit_lower_bound
+#print axioms QCore.ArrayRefinement.separate_counter_for_bound_sound
+#print axioms QCore.ArrayRefinement.separate_counter_double_increment_exceeds_bound
+#print axioms QCore.ArrayRefinement.forward_label_join_sound
+#print axioms QCore.ArrayRefinement.backward_goto_breaks_forward_join

@@ -2907,9 +2907,7 @@
     "ok_counter": {
       "contracts": "none",
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "diagnostics": [
-        "source review: unproved"
-      ],
+      "diagnostics": [],
       "entry": "ok_counter",
       "rule_citation": null,
       "source_sha256": "d5ecd498365f54d4a9922376d91f6db1cad106bf286ed7992016811fa15adbf3",
@@ -2981,13 +2979,11 @@
     "ok_for_sum": {
       "contracts": "none",
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "diagnostics": [
-        "index into `a[16]` unproved (unconstrained)"
-      ],
+      "diagnostics": [],
       "entry": "ok_for_sum",
       "rule_citation": null,
       "source_sha256": "cdaa0b2eb3c584947398080df13e66ba56abc3ed7ec18b1ba807421c61dce3f7",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_global_no_event": {
       "contracts": "none",
@@ -3001,9 +2997,7 @@
     "ok_goto_cleanup": {
       "contracts": "none",
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "diagnostics": [
-        "source review: unproved"
-      ],
+      "diagnostics": [],
       "entry": "ok_goto_cleanup",
       "rule_citation": null,
       "source_sha256": "dfaa379ab44ff433929d67c1368e00793ccd2d1a9db46fb490cf50a6a36affda",
@@ -3057,9 +3051,7 @@
     "ok_loop_down": {
       "contracts": "none",
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "diagnostics": [
-        "source review: unproved"
-      ],
+      "diagnostics": [],
       "entry": "ok_loop_down",
       "rule_citation": null,
       "source_sha256": "0bbf042f60d7ab05f726c0296072ffa7c810ec03d93d9095ba7e95f521b5bbd1",
@@ -3158,9 +3150,7 @@
     "ok_unsigned_for": {
       "contracts": "none",
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "diagnostics": [
-        "source review: unproved"
-      ],
+      "diagnostics": [],
       "entry": "ok_unsigned_for",
       "rule_citation": null,
       "source_sha256": "c315c4264324e8c894f9cc487bcc5f129e0cfe19d5b99943049b2ec52a8bb5f1",
@@ -3178,9 +3168,7 @@
     "ok_while_step": {
       "contracts": "none",
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "diagnostics": [
-        "source review: unproved"
-      ],
+      "diagnostics": [],
       "entry": "ok_while_step",
       "rule_citation": null,
       "source_sha256": "d3b54b84cbb8cee14439c72666750e3afd237f4179df3e3f9155f12d2dca701f",

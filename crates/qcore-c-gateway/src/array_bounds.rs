@@ -1707,6 +1707,14 @@ fn eval_index_expr(
                         let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
                         return state.computed(lhs.add_const(k), slice);
                     }
+                    // Card ARRAY-INDEX-RANGE-PRECISION: `k + expr` (e.g. `8 + i`)
+                    // at the outermost additive operator (Lean `const_plus_index_sound`).
+                    if sums.first() == Some(&idx)
+                        && let Some(k) = eval_const_expr(&slice[..idx], defines)
+                    {
+                        let rhs = eval_index_expr(&slice[idx + 1..], state, defines, contracts);
+                        return state.computed(rhs.add_const(k), slice);
+                    }
                 }
                 "-" if slice
                     .get(idx + 1)

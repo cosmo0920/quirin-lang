@@ -44,18 +44,15 @@ use qcore_schemas::contract::ResourceContracts;
 const CASES: &str = include_str!("fixtures/array_index_invalidation/cases.c");
 const MACROS: &str = include_str!("fixtures/array_index_invalidation/macros.c");
 
-/// In-bounds writes the source review does not prove. It has no counter
-/// invariant and no unsigned lower bound in a `for`; none is new.
-const REVIEW_UNPROVED: &[&str] = &[
-    "ok_counter",
-    "ok_goto_cleanup",
-    "ok_loop_down",
-    "ok_unsigned_for",
-    "ok_while_step",
-];
+/// In-bounds writes the source review does not prove. Card
+/// ARRAY-INDEX-RANGE-PRECISION discharged all five remaining cases
+/// (`ok_counter`, `ok_goto_cleanup`, `ok_loop_down`, `ok_unsigned_for`,
+/// `ok_while_step`).
+const REVIEW_UNPROVED: &[&str] = &[];
 
-/// In-bounds accesses the token reader does not prove: `8 + i` has no reading.
-const TOKENS_UNPROVED: &[&str] = &["ok_for_sum"];
+/// In-bounds accesses the token reader does not prove. Card
+/// ARRAY-INDEX-RANGE-PRECISION discharged `ok_for_sum` (`8 + i`).
+const TOKENS_UNPROVED: &[&str] = &[];
 
 /// Reads past the end: the source review reports writes only.
 const REVIEW_NOT_A_WRITE: &[&str] = &["bad_condition_access", "bad_declared_step"];
@@ -257,4 +254,92 @@ fn verdict_lock_matches() {
     }
     assert_eq!(session.len(), 273);
     session.verify_or_emit(include_str!("locks/array_index_invalidation.verdicts.lock"));
+}
+
+#[test]
+fn array_index_range_precision_controls() {
+    let source = r#"
+int cond(void);
+void seti(int *p);
+void setu(unsigned int *p);
+
+void ok_const_plus_index(void) { char a[16]; int i; for (i = 0; i < 8; i++) { a[8 + i] = 0; } }
+void ok_const_expr_plus_index(void) { char a[16]; int i; for (i = 0; i < 8; i++) { a[(4 + 4) + i] = 0; } }
+void bad_const_plus_index_oob(void) { char a[16]; int i; for (i = 0; i < 8; i++) { a[9 + i] = 0; } }
+void bad_const_plus_index_unsigned_wrap(void) { char a[16]; unsigned int u; for (u = 0; u < 8; u++) { a[(-1) + u] = 0; } }
+void bad_const_plus_index_mutated(void) { char a[16]; int i; for (i = 0; i < 8; i++) { seti(&i); a[8 + i] = 0; } }
+
+void ok_unsigned_for_step2(void) { char a[10]; unsigned int i; for (i = 2; i < 10; i += 2) { a[i - 2] = 0; } }
+void bad_unsigned_for_zero_start(void) { char a[10]; unsigned int i; for (i = 0; i < 10; i++) { a[i - 1] = 0; } }
+void bad_unsigned_for_wrap_uchar(void) { char a[256]; unsigned char i; for (i = 1; i <= 255; i++) { a[i - 1] = 0; } }
+void bad_unsigned_for_body_write(void) { char a[10]; unsigned int i; for (i = 1; i < 10; i++) { i = 0; a[i - 1] = 0; } }
+void bad_unsigned_for_addr_taken(void) { char a[10]; unsigned int i; for (i = 1; i < 10; i++) { setu(&i); a[i - 1] = 0; } }
+
+void ok_loop_down_unsigned_gt_zero(void) { char a[10]; unsigned int i; for (i = 9; i > 0; i--) { a[i] = 0; } }
+void ok_loop_down_step2(void) { char a[10]; int i; for (i = 8; i >= 0; i -= 2) { a[i] = 0; } }
+void bad_loop_down_unsigned_ge_zero(void) { char a[10]; unsigned int i; for (i = 9; i >= 0; i--) { a[i] = 0; } }
+void bad_loop_down_off_by_one(void) { char a[10]; int i; for (i = 10; i >= 0; i--) { a[i] = 0; } }
+void bad_loop_down_neg_bound(void) { char a[10]; int i; for (i = 9; i > -2; i--) { a[i] = 0; } }
+void bad_loop_down_body_write(void) { char a[10]; int i; for (i = 9; i >= 0; i--) { i = 20; a[i] = 0; } }
+void bad_loop_down_volatile(void) { char a[10]; volatile int i; for (i = 9; i >= 0; i--) { a[i] = 0; } }
+
+void ok_while_step_pre_inc(void) { char a[10]; int i = 0; while (i < 10) { ++i; } a[i - 1] = 0; }
+void bad_while_step_break(void) { char a[10]; int i = 0; while (i < 10) { if (cond()) { break; } i++; } a[i - 1] = 0; }
+void bad_while_step_double_inc(void) { char a[10]; int i = 0; while (i < 10) { i++; i++; } a[i - 1] = 0; }
+void bad_while_step_off_by_one(void) { char a[10]; int i = 0; while (i <= 10) { i++; } a[i - 1] = 0; }
+void bad_while_step_addr_taken(void) { char a[10]; int i = 0; while (i < 10) { seti(&i); i++; } a[i - 1] = 0; }
+
+void ok_counter_post_loop(void) { char a[10]; int i; int k = 0; for (i = 0; i < 9; i++) { if (cond()) { k++; } } a[k] = 0; }
+void bad_counter_pre_inc(void) { char a[10]; int i; int k = 0; for (i = 0; i < 10; i++) { k++; a[k] = 0; } }
+void bad_counter_double_inc(void) { char a[10]; int i; int k = 0; for (i = 0; i < 10; i++) { a[k] = 0; k++; k++; } }
+void bad_counter_mutated(void) { char a[10]; int i; int k = 0; for (i = 0; i < 10; i++) { if (cond()) { k = 50; } a[k] = 0; k++; } }
+void bad_counter_addr_taken(void) { char a[10]; int i; int k = 0; for (i = 0; i < 10; i++) { seti(&k); a[k] = 0; k++; } }
+void bad_counter_signed_char_wrap(void) { char a[256]; int i; signed char k = 0; for (i = 0; i < 200; i++) { a[k] = 0; k++; } }
+
+void ok_goto_cleanup_two_gotos(void) { char a[4]; int i; int n = 0; if (cond()) { goto done; } for (i = 0; i < 4; i++) { if (cond()) { goto done; } n++; } done: for (i = 0; i < n; i++) { a[i] = 0; } }
+void bad_goto_cleanup_backward(void) { char a[2]; int i; int n = 0; for (i = 0; i < 2; i++) { if (cond()) { goto done; } n++; } done: for (i = 0; i < n; i++) { a[i] = 0; } n = 50; if (cond()) { goto done; } }
+void bad_goto_cleanup_unbounded_branch(void) { char a[2]; int i; int n = 0; if (cond()) { n = 50; goto done; } for (i = 0; i < 2; i++) { n++; } done: for (i = 0; i < n; i++) { a[i] = 0; } }
+void bad_goto_cleanup_into_loop(void) { char a[10]; int i = 50; if (cond()) { goto inside; } for (i = 0; i < 10; i++) { inside: a[i] = 0; } }
+"#;
+
+    // Token reader: must refuse every `bad_*` and prove every `ok_*`.
+    let token_unproved = token_reader_unproved(source);
+    let bad_proved_by_tokens: Vec<_> = cases(source, "bad_")
+        .into_iter()
+        .filter(|name| !token_unproved.contains(name))
+        .collect();
+    assert!(
+        bad_proved_by_tokens.is_empty(),
+        "token reader proved bad cases Safe: {bad_proved_by_tokens:?}"
+    );
+    let ok_missed_by_tokens: Vec<_> = cases(source, "ok_")
+        .into_iter()
+        .filter(|name| token_unproved.contains(name))
+        .collect();
+    assert!(
+        ok_missed_by_tokens.is_empty(),
+        "token reader missed ok cases: {ok_missed_by_tokens:?}"
+    );
+
+    if !clang_available() {
+        return;
+    }
+    // Source review: must refuse every `bad_*` and prove every `ok_*`.
+    let rows = review(source);
+    let bad_proved_by_review: Vec<_> = cases(source, "bad_")
+        .into_iter()
+        .filter(|name| rows.get(name) != Some(&true))
+        .collect();
+    assert!(
+        bad_proved_by_review.is_empty(),
+        "source review proved bad cases Safe or unread: {bad_proved_by_review:?}"
+    );
+    let ok_missed_by_review: Vec<_> = cases(source, "ok_")
+        .into_iter()
+        .filter(|name| rows.get(name) != Some(&false))
+        .collect();
+    assert!(
+        ok_missed_by_review.is_empty(),
+        "source review missed ok cases: {ok_missed_by_review:?}"
+    );
 }

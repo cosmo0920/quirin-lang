@@ -146,6 +146,7 @@ pub(crate) fn collect(
                         observations: BTreeSet::new(),
                         unsafe_observations: BTreeSet::new(),
                         goto_targets: BTreeMap::new(),
+                        forward_only_labels: BTreeSet::new(),
                         break_exit: None,
                         continue_exit: None,
                         switch_context: None,
@@ -166,6 +167,7 @@ pub(crate) fn collect(
                         continue;
                     };
                     review.witnesses = protected_witnesses(body);
+                    review.forward_only_labels = collect_forward_only_labels(body);
                     let param_ids: Vec<String> = decl
                         .into_iter()
                         .flat_map(|decl| kids(decl))
@@ -2351,6 +2353,10 @@ struct Review<'a> {
     observations: BTreeSet<(usize, ObservationKind, String)>,
     unsafe_observations: BTreeSet<(usize, ObservationKind, String)>,
     goto_targets: BTreeMap<String, State>,
+    /// Card ARRAY-INDEX-RANGE-PRECISION: top-level labels in `body` reached
+    /// only by `GotoStmt`s written strictly before them, with no backward
+    /// `goto`, indirect `goto`, `&&label`, or `asm` anywhere in `body`.
+    forward_only_labels: BTreeSet<String>,
     break_exit: Option<State>,
     /// Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): the joined states
     /// of the `continue` statements of the innermost enclosing loop; they
@@ -2831,7 +2837,9 @@ impl Review<'_> {
         let node_kind = kind(node);
         let children = crate::typed_c_ast::children(node);
         if node_kind == "LabelStmt" {
-            if let Some(id) = node["declId"].as_str()
+            let label_id = node["declId"].as_str();
+            let is_forward_only = label_id.is_some_and(|id| self.forward_only_labels.contains(id));
+            if let Some(id) = label_id
                 && let Some(incoming) = self.goto_targets.remove(id)
             {
                 state.join(incoming);
@@ -2844,15 +2852,17 @@ impl Review<'_> {
                 }
                 return;
             }
-            // A label may be reached from another path or backward jump, and
-            // past the initializer of a `const` local.
+            // A label may be reached past the initializer of a `const` local.
             self.const_locals.clear();
-            self.range_event(Event::Entry, state);
-            self.buffer_event(Event::Entry, state);
-            for id in &self.unsigned_locals {
-                state
-                    .refinements
-                    .insert(id.clone(), IndexRefinement::non_negative());
+            if !is_forward_only {
+                // A label may be reached from another path or backward jump.
+                self.range_event(Event::Entry, state);
+                self.buffer_event(Event::Entry, state);
+                for id in &self.unsigned_locals {
+                    state
+                        .refinements
+                        .insert(id.clone(), IndexRefinement::non_negative());
+                }
             }
             for child in children {
                 self.walk(child, state);
@@ -3465,6 +3475,43 @@ impl Review<'_> {
                 }
                 self.walk(condition, state);
                 let incoming = state.clone();
+                // Card ARRAY-INDEX-RANGE-PRECISION: `while` with a unit-step
+                // counter (`while (i < N) { ... i++; ... }`). When `i` has
+                // `[pre_lo, pre_hi]` before the loop, is unchanged by
+                // `condition`, survives all loop events, is only unit-incremented
+                // `inc_per_iter` times per iteration in `body`, and `cond == true`
+                // bounds `i <= cond_hi` with `ty.holds(pre_lo)` and
+                // `ty.holds(max(pre_hi, cond_hi + inc_per_iter))` (no wrap),
+                // then `i` stays `>= pre_lo` in `body` and in `[pre_lo, post_hi]`
+                // on every exit (Lean `while_step_post_bound_sound`).
+                let mut while_step_post_bounds: Vec<(String, i128, i128)> = Vec::new();
+                if !always_true {
+                    let mut cond_true_probe = incoming.clone();
+                    self.on_edge(condition, true, &mut cond_true_probe);
+                    for (id, pre) in &pre_refs {
+                        if let (Some(pre_lo), Some(pre_hi)) = (pre.lo, pre.hi)
+                            && self.unchanged_by(id, &[condition])
+                            && self.survives_events(id, children)
+                            && let Some(inc_per_iter) = unit_increments_per_iteration(body, id)
+                            && let Some(cond_hi) =
+                                cond_true_probe.refinements.get(id).and_then(|r| r.hi)
+                            && let Some(step_hi) = cond_hi.checked_add(i128::from(inc_per_iter))
+                            && let post_hi = pre_hi.max(step_hi)
+                            && self
+                                .int_types
+                                .get(id)
+                                .is_some_and(|ty| ty.holds(pre_lo) && ty.holds(post_hi))
+                        {
+                            let entry_ref = state
+                                .refinements
+                                .entry(id.clone())
+                                .or_insert_with(IndexRefinement::top);
+                            entry_ref.lo =
+                                entry_ref.lo.map_or(Some(pre_lo), |lo| Some(lo.max(pre_lo)));
+                            while_step_post_bounds.push((id.clone(), pre_lo, post_hi));
+                        }
+                    }
+                }
                 let saved = self.enter_loop();
                 self.on_edge(condition, true, state);
                 if let Some((discharge_idx, target_id)) = byte_accum
@@ -3488,6 +3535,19 @@ impl Review<'_> {
                     }
                 } else {
                     state.join(incoming);
+                    if !state.returned {
+                        for (id, lo, hi) in &while_step_post_bounds {
+                            let r = state
+                                .refinements
+                                .entry(id.clone())
+                                .or_insert_with(IndexRefinement::top);
+                            r.lo = r.lo.map_or(Some(*lo), |cur| Some(cur.max(*lo)));
+                            r.hi = r.hi.map_or(Some(*hi), |cur| Some(cur.min(*hi)));
+                        }
+                        if !has_effect(condition) {
+                            self.on_edge(condition, false, state);
+                        }
+                    }
                     if let Some(exit) = break_exit {
                         state.join(exit);
                     }
@@ -3685,6 +3745,101 @@ impl Review<'_> {
                 for id in &first_iter_discharged {
                     state.missing.remove(id);
                 }
+                // Card ARRAY-INDEX-RANGE-PRECISION: counted-step `for` loop
+                // invariants (unsigned/bounded lower bound, count-down upper
+                // bound, and separate unit-incremented counters).
+                let mut separate_counter_post_bounds: Vec<(String, i128, i128)> = Vec::new();
+                if let Some((counter_node, step)) = parse_for_step(increment)
+                    && let Some((key, Some(int_type))) = self.refinement_key(counter_node)
+                    && self.unchanged_by(&key, &[condition_variable, condition, body])
+                    && self.survives_events(&key, std::slice::from_ref(increment))
+                    && let Some(init_r) = after_init_pre_drop.refinements.get(&key)
+                {
+                    match step {
+                        ForStep::Inc(step_k) => {
+                            if let Some(init_lo) = init_r.lo
+                                && let Some(cond_hi) =
+                                    state.refinements.get(&key).and_then(|r| r.hi)
+                                && let Some(next_hi) = cond_hi.checked_add(step_k)
+                                && int_type.holds(init_lo)
+                                && int_type.holds(next_hi)
+                            {
+                                // Lean `unsigned_for_lower_bound_invariant`: `i + step_k`
+                                // cannot wrap/overflow when `cond_hi + step_k` fits in
+                                // `int_type`, so `i >= init_lo` holds on every pass.
+                                let r = state
+                                    .refinements
+                                    .entry(key.clone())
+                                    .or_insert_with(IndexRefinement::top);
+                                r.lo = r.lo.map_or(Some(init_lo), |lo| Some(lo.max(init_lo)));
+
+                                // Lean `separate_counter_for_bound_sound`: every other
+                                // automatic counter `k` only unit-incremented in `body`
+                                // is bounded by the iteration count of `i`.
+                                if cond_hi >= init_lo
+                                    && let Some(span) = cond_hi.checked_sub(init_lo)
+                                {
+                                    let max_prior_iters = span / step_k;
+                                    if let Some(max_total_iters) = max_prior_iters.checked_add(1) {
+                                        for (k_id, k_pre) in &after_init_pre_drop.refinements {
+                                            if k_id == &key || !self.witnesses.contains(k_id) {
+                                                continue;
+                                            }
+                                            if let (Some(k_lo), Some(k_hi)) = (k_pre.lo, k_pre.hi)
+                                                && k_lo >= 0
+                                                && self.unchanged_by(
+                                                    k_id,
+                                                    &[condition_variable, condition, increment],
+                                                )
+                                                && self.survives_events(k_id, &children[1..])
+                                                && let Some(inc_per_iter) =
+                                                    unit_increments_per_iteration(body, k_id)
+                                                && let Some(entry_delta) = i128::from(inc_per_iter)
+                                                    .checked_mul(max_prior_iters)
+                                                && let Some(exit_delta) = i128::from(inc_per_iter)
+                                                    .checked_mul(max_total_iters)
+                                                && let Some(entry_hi) =
+                                                    k_hi.checked_add(entry_delta)
+                                                && let Some(exit_hi) = k_hi.checked_add(exit_delta)
+                                                && self.int_types.get(k_id).is_some_and(|ty| {
+                                                    ty.holds(k_lo) && ty.holds(exit_hi)
+                                                })
+                                            {
+                                                state.refinements.insert(
+                                                    k_id.clone(),
+                                                    IndexRefinement::range(k_lo, entry_hi),
+                                                );
+                                                separate_counter_post_bounds.push((
+                                                    k_id.clone(),
+                                                    k_lo,
+                                                    exit_hi,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        ForStep::Dec(step_k) => {
+                            if let Some(init_hi) = init_r.hi
+                                && let Some(cond_lo) =
+                                    state.refinements.get(&key).and_then(|r| r.lo)
+                                && let Some(next_lo) = cond_lo.checked_sub(step_k)
+                                && int_type.holds(init_hi)
+                                && int_type.holds(next_lo)
+                            {
+                                // Lean `countdown_for_upper_bound_invariant`: `i - step_k`
+                                // cannot underflow/wrap when `cond_lo - step_k` fits in
+                                // `int_type`, so `i <= init_hi` holds on every pass.
+                                let r = state
+                                    .refinements
+                                    .entry(key.clone())
+                                    .or_insert_with(IndexRefinement::top);
+                                r.hi = r.hi.map_or(Some(init_hi), |hi| Some(hi.min(init_hi)));
+                            }
+                        }
+                    }
+                }
                 let after_cond_true_refs = state.refinements.clone();
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
@@ -3705,6 +3860,16 @@ impl Review<'_> {
                     state.join(entry);
                     if let Some(exit) = break_exit {
                         state.join(exit);
+                    }
+                }
+                if !state.returned {
+                    for (k_id, k_lo, k_hi) in separate_counter_post_bounds {
+                        let r = state
+                            .refinements
+                            .entry(k_id)
+                            .or_insert_with(IndexRefinement::top);
+                        r.lo = r.lo.map_or(Some(k_lo), |lo| Some(lo.max(k_lo)));
+                        r.hi = r.hi.map_or(Some(k_hi), |hi| Some(hi.min(k_hi)));
                     }
                 }
                 // Post-loop strict-inequality fact for a padding loop
@@ -9590,6 +9755,120 @@ fn count_writes_to_var(node: &Value, target_id: &str) -> usize {
         count += count_writes_to_var(child, target_id);
     }
     count
+}
+
+/// Card ARRAY-INDEX-RANGE-PRECISION: positive step direction of a `for` loop's
+/// increment expression (`i++`/`++i`/`i += k` or `i--`/`--i`/`i -= k`, `k > 0`).
+enum ForStep {
+    Inc(i128),
+    Dec(i128),
+}
+
+fn parse_for_step(increment: &Value) -> Option<(&Value, ForStep)> {
+    let node = strip(increment);
+    match kind(node) {
+        "UnaryOperator" => {
+            let [counter] = crate::typed_c_ast::children(node) else {
+                return None;
+            };
+            match node["opcode"].as_str()? {
+                "++" => Some((counter, ForStep::Inc(1))),
+                "--" => Some((counter, ForStep::Dec(1))),
+                _ => None,
+            }
+        }
+        "CompoundAssignOperator" => {
+            let [counter, rhs] = crate::typed_c_ast::children(node) else {
+                return None;
+            };
+            let k = eval_const_int_expr(rhs)?;
+            if k <= 0 {
+                return None;
+            }
+            match node["opcode"].as_str()? {
+                "+=" => Some((counter, ForStep::Inc(k))),
+                "-=" => Some((counter, ForStep::Dec(k))),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Card ARRAY-INDEX-RANGE-PRECISION: top-level labels in `body` reached only
+/// by `GotoStmt`s written strictly before them, with no backward `goto`,
+/// indirect `goto`, `&&label`, or `asm` anywhere in `body`.
+fn collect_forward_only_labels(body: &Value) -> BTreeSet<String> {
+    fn walk_labels(
+        node: &Value,
+        top_level_stmt: bool,
+        order: &mut usize,
+        labels: &mut BTreeMap<String, (usize, bool)>,
+        gotos: &mut Vec<(String, usize)>,
+        bail: &mut bool,
+    ) {
+        if *bail {
+            return;
+        }
+        let my_order = *order;
+        *order += 1;
+        match kind(node) {
+            "IndirectGotoStmt" | "AddrLabelExpr" | "GCCAsmStmt" => {
+                *bail = true;
+                return;
+            }
+            "LabelStmt" => {
+                let Some(id) = node["declId"].as_str().filter(|s| !s.is_empty()) else {
+                    *bail = true;
+                    return;
+                };
+                labels.insert(id.to_owned(), (my_order, top_level_stmt));
+                for child in crate::typed_c_ast::children(node) {
+                    walk_labels(child, top_level_stmt, order, labels, gotos, bail);
+                }
+                return;
+            }
+            "GotoStmt" => {
+                let Some(target) = node["targetLabelDeclId"].as_str().filter(|s| !s.is_empty())
+                else {
+                    *bail = true;
+                    return;
+                };
+                gotos.push((target.to_owned(), my_order));
+                return;
+            }
+            _ => {}
+        }
+        for child in crate::typed_c_ast::children(node) {
+            walk_labels(child, false, order, labels, gotos, bail);
+        }
+    }
+
+    let mut order = 0usize;
+    let mut labels = BTreeMap::new();
+    let mut gotos = Vec::new();
+    let mut bail = false;
+    for stmt in crate::typed_c_ast::children(body) {
+        walk_labels(stmt, true, &mut order, &mut labels, &mut gotos, &mut bail);
+        if bail {
+            return BTreeSet::new();
+        }
+    }
+    let mut targeted = BTreeSet::new();
+    for (target, goto_order) in &gotos {
+        let Some(&(label_order, _)) = labels.get(target) else {
+            return BTreeSet::new();
+        };
+        if *goto_order >= label_order {
+            return BTreeSet::new();
+        }
+        targeted.insert(target.clone());
+    }
+    labels
+        .into_iter()
+        .filter(|(id, &(_, is_top_level))| is_top_level && targeted.contains(id))
+        .map(|(id, _)| id)
+        .collect()
 }
 
 /// Counts unit increments (`i++`, `++i`, `i += 1`) to `target_id` inside `body`
