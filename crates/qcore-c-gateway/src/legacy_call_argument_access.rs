@@ -585,6 +585,262 @@ fn member_address(
     }
 }
 
+/// Card **W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS**: whether `tag`'s
+/// single complete non-union definition in `unit` declares `field` as a single
+/// 1D non-`volatile`, non-`_Atomic`, non-union array-valued member
+/// `SPECIFIERS field [ LENGTH ] ;`.
+fn array_member(unit: &[&str], model: &TypedAccessModel, tag: &str, field: &str) -> bool {
+    if !model.record_definition_is_complete(tag) {
+        return false;
+    }
+    let Some(open) = unit
+        .windows(3)
+        .position(|window| window == ["struct", tag, "{"])
+        .map(|at| at + 2)
+    else {
+        return false;
+    };
+    let mut depth = 0usize;
+    let mut close = None;
+    for (index, text) in unit.iter().enumerate().skip(open) {
+        match *text {
+            "{" => depth += 1,
+            "}" => {
+                let Some(next) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = next;
+                if depth == 0 {
+                    close = Some(index);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(close) = close else {
+        return false;
+    };
+    if unit[open + 1..close].contains(&"{") {
+        return false;
+    }
+    let mut found = false;
+    for member in unit[open + 1..close].split(|text| *text == ";") {
+        let Some(open_bracket) = member.iter().position(|text| *text == "[") else {
+            continue;
+        };
+        if open_bracket < 2 || member.last() != Some(&"]") {
+            continue;
+        }
+        let name = member[open_bracket - 1];
+        if name != field {
+            continue;
+        }
+        let specifiers = &member[..open_bracket - 1];
+        let length = &member[open_bracket + 1..member.len() - 1];
+        if found
+            || specifiers.is_empty()
+            || length.is_empty()
+            || length.iter().any(|text| matches!(*text, "[" | "]"))
+            || specifiers
+                .iter()
+                .any(|text| matches!(*text, "," | "[" | "]" | "(" | ")" | ":" | "{" | "}"))
+            || specifiers
+                .iter()
+                .any(|text| ELEMENT_REJECTING_QUALIFIERS.contains(text))
+            || specifiers.contains(&"union")
+        {
+            return false;
+        }
+        let mut base_end = specifiers.len();
+        let mut stars = 0usize;
+        while base_end > 0 && specifiers[base_end - 1] == "*" {
+            stars += 1;
+            base_end -= 1;
+        }
+        let base_specifiers = &specifiers[..base_end];
+        if base_specifiers.is_empty() || base_specifiers.contains(&"*") {
+            return false;
+        }
+        let element_ok = model.is_scalar_value_type(base_specifiers)
+            || model.record_tag(base_specifiers).is_some()
+            || (stars > 0
+                && matches!(
+                    base_specifiers,
+                    ["void"] | ["const", "void"] | ["void", "const"]
+                ));
+        if !element_ok {
+            return false;
+        }
+        found = true;
+    }
+    found
+}
+
+/// Card **W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS**: `&p->f[n]` or
+/// `&s.f[n]` spanning the whole actual (after unparenthesising declared names
+/// and stripping enclosing parentheses), where `p->f` / `s.f` is a
+/// pointer-valued or array-valued member of a single complete non-union
+/// `struct` and `n` is a pure scalar index expression.
+///
+/// Admitted only where
+/// [`crate::pointer_member_element_address::admit_pointer_member_element_address`]
+/// returns `true`. Carries the root's dereference obligation on `p` (for arrow
+/// form) and the member-read obligation on `p->f` / `s.f` (`pointer_valued =
+/// true`, `uncast_operand_tokens` naming the member place), with no
+/// bounds/extent claim.
+#[allow(clippy::too_many_arguments)]
+fn pointer_member_element_address_read(
+    argument: &[&str],
+    tokens: Option<&[Token]>,
+    unit: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    aliases: &AliasBases,
+    position: Position,
+    withheld_callee: bool,
+) -> Option<ArgumentRead> {
+    use crate::pointer_member_element_address::{
+        ActualPosition, IndexKind, MemberKind, PointerMemberElementAddressInput, RecordBaseKind,
+        admit_pointer_member_element_address,
+    };
+
+    if !types.is_readable() {
+        return None;
+    }
+    let unparenthesised_tokens = tokens.map(|tokens| unparenthesise_name_tokens(tokens, types));
+    let unparenthesised = unparenthesise_names(argument, types);
+    let (texts, tokens) = strip_parentheses_with(
+        unparenthesised.as_slice(),
+        unparenthesised_tokens.as_deref(),
+    );
+
+    let (is_arrow, base_or_object, field, open_bracket) = match texts {
+        ["&", base, "-", ">", field, "[", .., "]"] if is_name(base) && is_name(field) => {
+            (true, *base, *field, 5usize)
+        }
+        ["&", object, ".", field, "[", .., "]"] if is_name(object) && is_name(field) => {
+            (false, *object, *field, 4usize)
+        }
+        _ => return None,
+    };
+    let close = closing_bracket(texts, open_bracket)?;
+    if close + 1 != texts.len() {
+        return None;
+    }
+
+    let index = &texts[open_bracket + 1..close];
+    let index_tokens = tokens.map(|tokens| &tokens[open_bracket + 1..close]);
+    let index_kind = if index.is_empty() {
+        IndexKind::Other
+    } else if contains_step(index, index_tokens)
+        || index.contains(&"=")
+        || index
+            .iter()
+            .enumerate()
+            .any(|(i, text)| is_name(text) && index.get(i + 1) == Some(&"("))
+    {
+        IndexKind::SideEffecting
+    } else {
+        let scalar = index_tokens.map_or_else(
+            || crate::typed_field_access::is_scalar_value_expression(index, model, types),
+            |toks| crate::typed_field_access::is_scalar_value_expression_tokens(toks, model, types),
+        );
+        if scalar {
+            IndexKind::PureScalar
+        } else {
+            IndexKind::Other
+        }
+    };
+
+    let (base_kind, member_kind) = if is_arrow {
+        match types.declared_type(base_or_object) {
+            Some(DeclaredType::RecordPointer(tag)) => {
+                if pointer_member(model, tag, field)
+                    || aliases.keyword_pointer_member(model, tag, field)
+                {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Pointer)
+                } else if array_member(unit, model, tag, field) {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Array)
+                } else if model.record_definition_is_complete(tag) {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Other)
+                } else {
+                    (RecordBaseKind::Other, MemberKind::Other)
+                }
+            }
+            _ => {
+                if aliases
+                    .tag_for_member(base_or_object, field, |tag, field| {
+                        pointer_member(model, tag, field)
+                    })
+                    .is_some()
+                {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Pointer)
+                } else if aliases
+                    .tag_for_member(base_or_object, field, |tag, field| {
+                        array_member(unit, model, tag, field)
+                    })
+                    .is_some()
+                {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Array)
+                } else {
+                    (RecordBaseKind::Other, MemberKind::Other)
+                }
+            }
+        }
+    } else {
+        match types.declared_type(base_or_object) {
+            Some(DeclaredType::Record(tag)) => {
+                if pointer_member(model, tag, field) {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Pointer)
+                } else if array_member(unit, model, tag, field) {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Array)
+                } else if model.record_definition_is_complete(tag) {
+                    (RecordBaseKind::CompleteStruct, MemberKind::Other)
+                } else {
+                    (RecordBaseKind::Other, MemberKind::Other)
+                }
+            }
+            _ => (RecordBaseKind::Other, MemberKind::Other),
+        }
+    };
+
+    let actual_position = match position {
+        Position::Borrowed => ActualPosition::Borrowed,
+        Position::Tail => ActualPosition::VariadicDataTail,
+        Position::Custody(_) | Position::Beyond | Position::Uncontracted => ActualPosition::Custody,
+    };
+
+    if !admit_pointer_member_element_address(PointerMemberElementAddressInput {
+        position: actual_position,
+        base: base_kind,
+        member: member_kind,
+        index: index_kind,
+        withheld_callee,
+    }) {
+        return None;
+    }
+
+    let mut read = ArgumentRead {
+        pointer_valued: true,
+        uncast_operand_tokens: Some(if is_arrow {
+            vec![
+                base_or_object.to_owned(),
+                "-".to_owned(),
+                ">".to_owned(),
+                field.to_owned(),
+            ]
+        } else {
+            vec![base_or_object.to_owned(), ".".to_owned(), field.to_owned()]
+        }),
+        ..ArgumentRead::default()
+    };
+    if is_arrow {
+        read.add_base(base_or_object, true);
+    }
+    Some(read)
+}
+
 /// Card **FQ-21** (gateway rule 61b): `& B -> F` spanning the whole actual
 /// (after rule 75's unparenthesised names and enclosing parentheses), where
 /// `B` is declared exactly `A * B` through a struct alias the shared reader
@@ -1620,6 +1876,31 @@ impl Parser<'_> {
                     .ok_or(refusal),
                     other => other,
                 };
+                // Card W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS: `&p->f[n]`
+                // or `&s.f[n]` over a pointer-valued or array-valued member of a
+                // complete non-union struct with a pure scalar index, only where
+                // the position admits a read.
+                let lexical = match lexical {
+                    Err(refusal) if position.admits() => {
+                        let unit = self
+                            .tokens
+                            .iter()
+                            .map(|token| token.text.as_str())
+                            .collect::<Vec<_>>();
+                        pointer_member_element_address_read(
+                            argument,
+                            Some(&tokens[start..end]),
+                            &unit,
+                            &self.typed_model,
+                            &self.typed_types,
+                            aliases,
+                            position,
+                            withheld.is_some(),
+                        )
+                        .ok_or(refusal)
+                    }
+                    other => other,
+                };
                 if let Ok(read) = &lexical
                     && position.admits()
                 {
@@ -1867,6 +2148,24 @@ impl Parser<'_> {
                     &self.typed_model,
                     &self.typed_types,
                     &self.alias_record_bases,
+                )
+                .ok_or(refusal)
+            })
+            .or_else(|refusal| {
+                let unit = self
+                    .tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                pointer_member_element_address_read(
+                    argument,
+                    Some(&tokens[start..end]),
+                    &unit,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.alias_bases,
+                    Position::Borrowed,
+                    false,
                 )
                 .ok_or(refusal)
             }) {
@@ -2751,5 +3050,120 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(admits, vec![true, false, false, false, false, true]);
         assert!(!Position::of(&contract, false, 5).admits());
+    }
+
+    /// Card W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS: `&p->f[n]` and
+    /// `&s.f[n]` over pointer-valued and array-valued members with pure scalar
+    /// indices, plus fail-closed negative controls.
+    #[test]
+    fn pointer_member_element_address_recognises_valid_shapes_and_refuses_controls() {
+        let unit = "typedef union { char b [ 8 ] ; long long a ; } mtx_t ; \
+                    typedef struct item { int v ; } item_t ; \
+                    typedef struct t { mtx_t lock ; mtx_t ulocks [ 4 ] ; int cnt ; \
+                      char * name ; struct t * next ; char buf [ 16 ] ; \
+                      item_t items [ 4 ] ; volatile char * vname ; volatile char vbuf [ 8 ] ; } t_t ; \
+                    typedef union u { struct t * next ; char buf [ 8 ] ; } u_t ;";
+        let unit_texts = texts(unit);
+        let model = TypedAccessModel::read(&unit_texts);
+        let parameters = texts("struct t * p , t_t * t , u_t * u , union u * ku , int n");
+        let body = texts("struct t s ;");
+        let types = FunctionTypes::read(&model, &parameters, &body, &BTreeSet::new());
+        let aliases = AliasBases::read(&model, &types, &unit_texts, &parameters, &body);
+
+        let check = |arg: &'static str, pos: Position, withheld: bool| {
+            let active_aliases = if pos.admits() {
+                &aliases
+            } else {
+                &AliasBases::EMPTY
+            };
+            pointer_member_element_address_read(
+                &texts(arg),
+                None,
+                &unit_texts,
+                &model,
+                &types,
+                active_aliases,
+                pos,
+                withheld,
+            )
+        };
+
+        // Positive: keyword struct pointer, pointer member.
+        let read = check("& p - > next [ 1 ]", Position::Borrowed, false).expect("&p->next[1]");
+        assert_eq!(read.bases, vec!["p"]);
+        assert_eq!(read.record_bases, vec!["p"]);
+        assert!(read.pointer_valued);
+        assert_eq!(
+            read.uncast_operand_tokens,
+            Some(vec!["p".into(), "-".into(), ">".into(), "next".into()])
+        );
+
+        // Positive: typedef struct pointer (`t_t *t`), pointer member, pure scalar index.
+        let read =
+            check("& t - > next [ n + 1 ]", Position::Borrowed, false).expect("&t->next[n+1]");
+        assert_eq!(read.bases, vec!["t"]);
+        assert_eq!(read.record_bases, vec!["t"]);
+        assert!(read.pointer_valued);
+
+        // Positive: variadic data tail, parenthesised base and outer parens.
+        assert!(check("( & ( t ) - > name [ 1 ] )", Position::Tail, false).is_some());
+
+        // Positive: array-valued members (scalar array and struct array) at direct callee.
+        assert!(check("& p - > buf [ n ]", Position::Borrowed, false).is_some());
+        assert!(check("& t - > buf [ 1 ]", Position::Borrowed, false).is_some());
+        assert!(check("& t - > items [ 1 ]", Position::Borrowed, false).is_some());
+
+        // Positive: value struct object `&s.next[1]` and `&s.buf[1]`.
+        let read = check("& s . next [ 1 ]", Position::Borrowed, false).expect("&s.next[1]");
+        assert!(read.bases.is_empty());
+        assert!(read.pointer_valued);
+        assert_eq!(
+            read.uncast_operand_tokens,
+            Some(vec!["s".into(), ".".into(), "next".into()])
+        );
+        assert!(check("& s . buf [ 1 ]", Position::Borrowed, false).is_some());
+
+        // Negative: array-valued member at withheld callee stays refused (rule 38a boundary).
+        assert!(check("& p - > buf [ 0 ]", Position::Borrowed, true).is_none());
+        // Pointer-valued member at withheld callee is still admitted.
+        assert!(check("& p - > next [ 1 ]", Position::Borrowed, true).is_some());
+
+        // Negative: custody positions and uncontracted callee.
+        for pos in [
+            Position::Custody("released"),
+            Position::Custody("owned"),
+            Position::Custody("consumed"),
+            Position::Custody("out"),
+            Position::Beyond,
+            Position::Uncontracted,
+        ] {
+            assert!(check("& p - > next [ 1 ]", pos, false).is_none(), "{pos:?}");
+            assert!(check("& t - > next [ 1 ]", pos, false).is_none(), "{pos:?}");
+        }
+
+        // Negative: union base, union member, scalar member, volatile member,
+        // side-effecting index, trailing tokens.
+        for refused in [
+            "& u - > next [ 1 ]",
+            "& ku - > next [ 1 ]",
+            "& ku - > buf [ 1 ]",
+            "& t - > lock [ 0 ]",
+            "& t - > ulocks [ 1 ]",
+            "& t - > cnt [ 1 ]",
+            "& t - > vname [ 1 ]",
+            "& t - > vbuf [ 1 ]",
+            "& t - > next [ n + + ]",
+            "& t - > next [ + + n ]",
+            "& t - > next [ n = 1 ]",
+            "& t - > next [ ]",
+            "& t - > next [ 1 ] + 1",
+            "& t - > next [ 1 ] . cnt",
+            "& t - > next [ t - > cnt ]",
+        ] {
+            assert!(
+                check(refused, Position::Borrowed, false).is_none(),
+                "{refused}"
+            );
+        }
     }
 }

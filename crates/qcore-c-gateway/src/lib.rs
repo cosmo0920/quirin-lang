@@ -379,6 +379,10 @@ mod typed_access_positions;
 // decisions for explicit identity-preserving pointer casts and unevaluated
 // `sizeof` operands in typed call actuals.
 pub mod typed_actual_cast_sizeof;
+// Card W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS: pure fail-closed
+// decision for `&p->f[n]` / `&s.f[n]` of a pointer-valued or array-valued
+// member at a Borrowed / variadic data-tail call actual.
+pub mod pointer_member_element_address;
 // Card W47-ACCESS-PATH-POSITION-RESIDUALS (rule 10n).
 mod typed_position_shapes;
 // Card MEMBER-ACCESS-PROJECTION (rule 38h): an uninitialized declaration the

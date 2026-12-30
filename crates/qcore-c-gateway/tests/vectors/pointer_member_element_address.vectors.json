@@ -1,0 +1,188 @@
+{
+  "lean_audit": "AuditPointerMemberElementAddress.lean",
+  "lean_module": "QCore.PointerMemberElementAddress",
+  "module": "pointer_member_element_address",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "RecordBaseKind",
+          "name": "base"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberKind",
+          "name": "member"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "IndexKind",
+          "name": "index"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "withheld_callee"
+        }
+      ],
+      "lean_fn": "admitPointerMemberElementAddress",
+      "lean_input_type": "PointerMemberElementAddressInput",
+      "lean_output_type": "Bool",
+      "name": "pointer_member_element_address",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "borrowed_struct_pointer_pure_scalar",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "pointer",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "tail_struct_pointer_pure_scalar",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "pointer",
+            "position": "variadicDataTail",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "borrowed_struct_pointer_withheld",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "pointer",
+            "position": "borrowed",
+            "withheld_callee": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "borrowed_struct_array_direct",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "array",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "tail_struct_array_direct",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "array",
+            "position": "variadicDataTail",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_struct_array_withheld_refused",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "array",
+            "position": "borrowed",
+            "withheld_callee": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_struct_pointer_refused",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "pointer",
+            "position": "custody",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_struct_array_refused",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "array",
+            "position": "custody",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "union_base_refused",
+          "input": {
+            "base": "union",
+            "index": "pureScalar",
+            "member": "pointer",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_base_refused",
+          "input": {
+            "base": "other",
+            "index": "pureScalar",
+            "member": "pointer",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_member_refused",
+          "input": {
+            "base": "completeStruct",
+            "index": "pureScalar",
+            "member": "other",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "side_effecting_index_refused",
+          "input": {
+            "base": "completeStruct",
+            "index": "sideEffecting",
+            "member": "pointer",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_index_refused",
+          "input": {
+            "base": "completeStruct",
+            "index": "other",
+            "member": "pointer",
+            "position": "borrowed",
+            "withheld_callee": false
+          }
+        }
+      ]
+    }
+  ]
+}

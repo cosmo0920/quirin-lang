@@ -568,6 +568,7 @@ import QCore.PluginNeutralOverlap
 import QCore.PluginPremiseDecomposition
 import QCore.PluginReadingEnvironment
 import QCore.PluginSourceWitnesses
+import QCore.PointerMemberElementAddress
 import QCore.PointerOffsetPlace
 import QCore.PointerPairScalar
 import QCore.PointerPlaceIdentity
@@ -965,6 +966,7 @@ import QCore.Vectors.ParallelRaceVectors
 import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PinnedConfigurationSelectionVectors
+import QCore.Vectors.PointerMemberElementAddressVectors
 import QCore.Vectors.PointerPairScalarVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
