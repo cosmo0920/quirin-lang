@@ -14570,9 +14570,7 @@ void bad_unknown_callee(const char *src) {
     buf[i] = '\0';
 }
 "#;
-        let Some(obs) = observations_for(src) else {
-            return;
-        };
+        let obs = observe(src, &ResourceContracts::default());
         for ok_fn in [
             "ok_memcpy_disjoint_local_array",
             "ok_memmove_disjoint_local_array",
@@ -14624,9 +14622,7 @@ void bad_redefined_memcpy(const char *src) {
     buf[i] = '\0';
 }
 "#;
-        let Some(redefined_obs) = observations_for(redefined_src) else {
-            return;
-        };
+        let redefined_obs = observe(redefined_src, &ResourceContracts::default());
         let rows = redefined_obs
             .get("bad_redefined_memcpy")
             .expect("unit-defined memcpy must report FixedArrayWrite");

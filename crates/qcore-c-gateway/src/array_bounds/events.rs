@@ -729,6 +729,15 @@ impl FlowState {
         for name in names {
             if name.contains('.') || is_memory_path(&name) {
                 self.vars.remove(&name);
+            } else if dst_is_local_array && name == dst {
+                // Writing the bytes of a local automatic array invalidates its
+                // contents and string-length/within relations, but cannot change
+                // the array's address (so `p -> dst` in `ptr_alias` still holds).
+                self.reset_var(&name);
+                self.forget_members(&name);
+                self.ptr_within.retain(|k, v| k != &name && v != &name);
+                self.str_len_of.retain(|k, v| k != &name && v != &name);
+                self.invalidate_paths_using(&name);
             } else {
                 self.forget_name(&name);
             }
@@ -751,7 +760,6 @@ impl FlowState {
         for dst in &effects.mem_write_targets {
             self.drop_reached_dest_only(dst);
             self.invalidate_paths_using(dst);
-            self.nul_terminated.remove(dst);
         }
         // `x[i] = v` stores through `x` unless `x` is itself an array.
         let element_through_pointer = effects.elements.iter().any(|name| !self.is_array(name));
