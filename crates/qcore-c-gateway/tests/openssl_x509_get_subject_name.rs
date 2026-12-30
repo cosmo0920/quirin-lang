@@ -34,6 +34,9 @@
 //! All synthetic C declarations use only LLP64-invariant types (`int`, `char`,
 //! plain struct pointers, `sizeof`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -139,6 +142,15 @@ fn analyze(body: &str, include_x509_store: bool) -> Run {
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
     let result = &summary_of(&outcome).functions["t"];
+    verdict_lock::record_running_case(
+        &format!("// x509_store: {include_x509_store}\n{source}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result.diagnostics.iter().map(|d| d.kind.clone()).collect(),
@@ -269,6 +281,7 @@ fn unchecked_nullable_subject_name_or_buf_is_not_safe() {
     .expect("checked fixture analyzes")
     .functions
     .remove(0);
+    verdict_lock::record_running_case(&safe_deref, checked_row.verdict, vec![]);
     assert_eq!(checked_row.verdict, "Safe", "{checked_row:#?}");
 
     let unchecked_deref = format!(
@@ -289,6 +302,7 @@ fn unchecked_nullable_subject_name_or_buf_is_not_safe() {
     .expect("unchecked fixture analyzes")
     .functions
     .remove(0);
+    verdict_lock::record_running_case(&unchecked_deref, unchecked_row.verdict, vec![]);
     assert_ne!(unchecked_row.verdict, "Safe", "{unchecked_row:#?}");
 
     // Unchecked nullable `buf` pointer formal passed to `X509_NAME_oneline`.
@@ -299,4 +313,42 @@ X509_NAME_oneline(subj, pointer, 16);
 return 0;";
     let bad_buf_run = analyze(bad_buf, true);
     assert_ne!(bad_buf_run.status, AnalysisStatus::Safe, "{bad_buf_run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/openssl_x509_get_subject_name.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "openssl_x509_get_subject_name",
+        "t",
+        "openssl_x509_get_subject_name",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("helpers.qv", HELPERS),
+            ("openssl/x509.qv", X509),
+            ("openssl/x509_store.qv", X509_STORE),
+        ]),
+        &[
+            (
+                "subject_name_null_checked_and_oneline_is_safe",
+                subject_name_null_checked_and_oneline_is_safe as fn(),
+            ),
+            (
+                "freeing_borrowed_subject_name_or_parent_before_use_is_not_safe",
+                freeing_borrowed_subject_name_or_parent_before_use_is_not_safe as fn(),
+            ),
+            (
+                "unchecked_nullable_subject_name_or_buf_is_not_safe",
+                unchecked_nullable_subject_name_or_buf_is_not_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/openssl_x509_get_subject_name.verdicts.lock"
+    ));
 }

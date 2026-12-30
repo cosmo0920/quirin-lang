@@ -1,0 +1,77 @@
+{
+  "cases": {
+    "pthread_mutex_trylock_custody_positive_and_negative#01": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "e8bc30efc0f94d88c717f205a62db510e0cb3549f383e60d22f5e933d6b4b7f3",
+      "verdict": "Safe"
+    },
+    "pthread_mutex_trylock_custody_positive_and_negative#02": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "d3da8b69452632960f961673972172eb766dbb19b12ef8713de7de75c37a570a",
+      "verdict": "Safe"
+    },
+    "pthread_mutex_trylock_custody_positive_and_negative#03": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "e4f3ede664a3c30f9056a7d10966a110cd6a3a02cd149463d00a416655fb95f5",
+      "verdict": "Safe"
+    },
+    "pthread_mutex_trylock_custody_positive_and_negative#04": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "95b1949cc55d04bfebbdde9adbfffdcfccfc0e65e597373da8ea1312c3e4ced9",
+      "verdict": "Unsafe"
+    },
+    "pthread_mutex_trylock_custody_positive_and_negative#05": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"m\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "a436c8cb817aebd5ea8e394892f8f284a7d96ff3d17c2ed4c3d6995e0c6a2308",
+      "verdict": "Unknown"
+    },
+    "pthread_mutex_trylock_withdrawn_without_module_and_timedlock_stays_undeclared#01": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_mutex_trylock`\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "5718f656ca9c3d837dc5edacf5eaefcb4338d316d4acbb6b86267652f6a7440e",
+      "verdict": "Unknown"
+    },
+    "pthread_mutex_trylock_withdrawn_without_module_and_timedlock_stays_undeclared#02": {
+      "contracts": "libc_pthread_trylock_custody",
+      "contracts_sha256": "4b86739c926687f56462943f3a86ed7ed5d5b0dc46536dcc99a64b3ec54eec8f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_mutex_timedlock`\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "1ac86d9aad50225a52974de1b6ee638f5a13ff80e79c4f1b003e595a6fb519ad",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "libc_pthread_trylock_custody"
+}

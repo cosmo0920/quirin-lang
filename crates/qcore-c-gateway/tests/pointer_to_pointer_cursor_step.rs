@@ -25,6 +25,9 @@
 //! `T ***`, stepping `pp` itself, local `T **` variables, non-discarded steps,
 //! and side-effecting offsets.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -132,6 +135,7 @@ fn status_and_diagnostics(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -324,4 +328,49 @@ fn unrelated_resource_defects_still_detected_alongside_cursor_step() {
         diags.iter().any(|d| d == "Leak"),
         "expected Leak diagnostic, got {diags:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/pointer_to_pointer_cursor_step.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "pointer_to_pointer_cursor_step",
+        "w",
+        "pointer_to_pointer_cursor_step",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "pointer_to_pointer_cursor_step.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "cursor_steps_in_statements_are_safe",
+                cursor_steps_in_statements_are_safe as fn(),
+            ),
+            (
+                "cursor_steps_in_for_clauses_are_safe",
+                cursor_steps_in_for_clauses_are_safe as fn(),
+            ),
+            (
+                "owned_or_released_pointer_slot_stays_refused",
+                owned_or_released_pointer_slot_stays_refused as fn(),
+            ),
+            (
+                "volatile_atomic_aliased_and_other_unsafe_shapes_stay_refused",
+                volatile_atomic_aliased_and_other_unsafe_shapes_stay_refused as fn(),
+            ),
+            (
+                "unrelated_resource_defects_still_detected_alongside_cursor_step",
+                unrelated_resource_defects_still_detected_alongside_cursor_step as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/pointer_to_pointer_cursor_step.verdicts.lock"
+    ));
 }

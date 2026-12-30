@@ -19,6 +19,9 @@
 //!
 //! All fixture types use `__SIZE_TYPE__` (never plain `long`) for LLP64 safety.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -151,6 +154,7 @@ fn outcome(function_def: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -359,4 +363,40 @@ fn opaque_undefined_record_pointees_stay_fail_closed() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/declared_member_pointee.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "declared_member_pointee",
+        "w",
+        "declared_member_pointee",
+        &verdict_lock::canonical_contracts_sha256(&[("declared_member_pointee.qv", CONTRACTS)]),
+        &[
+            (
+                "clean_unnamed_record_pointees_stay_safe",
+                clean_unnamed_record_pointees_stay_safe as fn(),
+            ),
+            (
+                "unnamed_record_pointees_holding_declared_member_stay_unknown",
+                unnamed_record_pointees_holding_declared_member_stay_unknown as fn(),
+            ),
+            (
+                "ambiguous_macro_unnamed_pointee_stays_fail_closed",
+                ambiguous_macro_unnamed_pointee_stays_fail_closed as fn(),
+            ),
+            (
+                "opaque_undefined_record_pointees_stay_fail_closed",
+                opaque_undefined_record_pointees_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/declared_member_pointee.verdicts.lock"));
 }

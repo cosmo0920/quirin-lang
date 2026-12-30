@@ -18,6 +18,9 @@
 //! boundary (`__builtin_trap`, `__builtin_unreachable`, `_exit`, etc.)
 //! cleanly separated.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -71,12 +74,24 @@ fn clang_available() -> bool {
     }
 }
 
+/// Reports one analysed function to the lock replay.
+fn record_row(source: &str, row: &NullFunctionRow) {
+    verdict_lock::record_running_case(
+        &format!("// function: {}\n{source}", row.function),
+        row.verdict,
+        row.checks
+            .iter()
+            .map(|check| check.outcome.to_string())
+            .collect(),
+    );
+}
+
 fn run_subject(source: &str, resource: &ResourceContracts) -> NullFunctionRow {
     let unit = C11TranslationUnit {
         source,
         ..Default::default()
     };
-    analyze_null_c11(
+    let row = analyze_null_c11(
         &unit,
         &["subject".to_owned()],
         resource,
@@ -84,7 +99,9 @@ fn run_subject(source: &str, resource: &ResourceContracts) -> NullFunctionRow {
     )
     .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{source}"))
     .functions
-    .remove(0)
+    .remove(0);
+    record_row(source, &row);
+    row
 }
 
 #[test]
@@ -231,4 +248,39 @@ int subject(void) {
         row_trap.verdict, "Safe",
         "`__builtin_trap` non-contracted exit boundary must terminate: {row_trap:#?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_deref_no_return.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_deref_no_return",
+        "subject",
+        "null_deref_no_return",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("base.qv", BASE_RESOURCE),
+            ("libc/stdlib.qv", LIBC_STDLIB),
+        ]),
+        &[
+            (
+                "declared_resource_no_return_terminates_null_path",
+                declared_resource_no_return_terminates_null_path as fn(),
+            ),
+            (
+                "non_noreturn_and_non_local_exit_do_not_terminate_null_path",
+                non_noreturn_and_non_local_exit_do_not_terminate_null_path as fn(),
+            ),
+            (
+                "custom_no_return_requires_contract_and_boundary_builtins_remain",
+                custom_no_return_requires_contract_and_boundary_builtins_remain as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/null_deref_no_return.verdicts.lock"));
 }

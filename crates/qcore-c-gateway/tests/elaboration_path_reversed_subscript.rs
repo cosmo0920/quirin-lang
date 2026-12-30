@@ -20,6 +20,9 @@
 //! contract positions so they read identically on LLP64 (Windows) and LP64
 //! (Linux), per `docs/development/windows-types.md`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -66,7 +69,7 @@ fn analyze(body: &str) -> &'static str {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    match &result {
+    let verdict = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(certificate)
                 .expect("a Safe result carries a certificate that rechecks");
@@ -74,7 +77,9 @@ fn analyze(body: &str) -> &'static str {
         }
         UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
         UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
-    }
+    };
+    verdict_lock::record_running_case(&source, verdict, vec![]);
+    verdict
 }
 
 /// Positive controls: normal `p[n]` on a live formal or live allocated pointer
@@ -151,4 +156,38 @@ fn freed_or_null_pointer_in_reversed_subscript_elaborated_forms_is_never_safe() 
         let verdict = analyze(body);
         assert_ne!(verdict, "Safe", "{name} MUST NOT be Safe: {body}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/elaboration_path_reversed_subscript.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "elaboration_path_reversed_subscript",
+        "w",
+        "elaboration_path_reversed_subscript",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "descriptor_generic.qcore",
+            include_str!("fixtures/contracts/descriptor_generic.qv"),
+        )]),
+        &[
+            (
+                "normal_subscript_in_elaborated_forms_is_safe_when_live",
+                normal_subscript_in_elaborated_forms_is_safe_when_live as fn(),
+            ),
+            (
+                "freed_or_null_pointer_in_reversed_subscript_elaborated_forms_is_never_safe",
+                freed_or_null_pointer_in_reversed_subscript_elaborated_forms_is_never_safe
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/elaboration_path_reversed_subscript.verdicts.lock"
+    ));
 }

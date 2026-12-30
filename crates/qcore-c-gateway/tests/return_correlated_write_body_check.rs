@@ -21,6 +21,9 @@
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -143,14 +146,13 @@ fn review(source: &str) -> (&'static str, Vec<String>) {
         .iter()
         .map(|row| format!("{:?}: {}", row.kind, row.message))
         .collect::<Vec<_>>();
-    (
-        if messages.is_empty() {
-            "Safe"
-        } else {
-            "Unknown"
-        },
-        messages,
-    )
+    let verdict = if messages.is_empty() {
+        "Safe"
+    } else {
+        "Unknown"
+    };
+    verdict_lock::record_running_case(&full, verdict, messages.clone());
+    (verdict, messages)
 }
 
 #[test]
@@ -506,4 +508,66 @@ fn external_non_defining_unit_keeps_declared_fact() {
         "#,
     );
     assert_eq!(row, "Safe", "{messages:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_correlated_write_body_check.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_correlated_write_body_check",
+        "subject",
+        "return_correlated_write_body_check",
+        &verdict_lock::canonical_contracts_sha256(&[("body_check.qv", CONTRACTS)]),
+        &[
+            (
+                "defining_unit_valid_body_confirms_eq_zero",
+                defining_unit_valid_body_confirms_eq_zero as fn(),
+            ),
+            (
+                "defining_unit_valid_body_confirms_ne_minus_one",
+                defining_unit_valid_body_confirms_ne_minus_one as fn(),
+            ),
+            (
+                "defining_unit_return_zero_without_write_withdraws",
+                defining_unit_return_zero_without_write_withdraws as fn(),
+            ),
+            (
+                "defining_unit_dynamic_return_without_write_withdraws",
+                defining_unit_dynamic_return_without_write_withdraws as fn(),
+            ),
+            (
+                "defining_unit_other_ptr_null_branch_skipping_write_withdraws",
+                defining_unit_other_ptr_null_branch_skipping_write_withdraws as fn(),
+            ),
+            (
+                "defining_unit_unmodeled_control_flow_withdraws",
+                defining_unit_unmodeled_control_flow_withdraws as fn(),
+            ),
+            (
+                "defining_unit_reassigned_out_param_withdraws",
+                defining_unit_reassigned_out_param_withdraws as fn(),
+            ),
+            (
+                "defining_unit_withdraws_only_unwritten_slot_in_multi_slot_decl",
+                defining_unit_withdraws_only_unwritten_slot_in_multi_slot_decl as fn(),
+            ),
+            (
+                "defining_unit_chained_withdrawn_helper_does_not_confirm_outer",
+                defining_unit_chained_withdrawn_helper_does_not_confirm_outer as fn(),
+            ),
+            (
+                "external_non_defining_unit_keeps_declared_fact",
+                external_non_defining_unit_keeps_declared_fact as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_correlated_write_body_check.verdicts.lock"
+    ));
 }

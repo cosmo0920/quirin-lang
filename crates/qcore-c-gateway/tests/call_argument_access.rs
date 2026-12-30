@@ -252,7 +252,14 @@ fn a_pointer_read_through_a_linked_owner_refuses() {
         "void w(void) { struct x_rec *r = x_record(); struct x_rec *c = x_record(); \
          r->next = c; x_log(\"%p\", r->next); x_record_free(c); x_record_free(r); }",
         "Unknown",
-        &["unknown_alias:r", "unknown_alias:r->next"],
+        // Card CUSTODY-BREAKAGE-HELPER-ADOPTION (rule 124):
+        // the plain destructor refuses the released child still linked too.
+        &[
+            "unknown_alias:r",
+            "unknown_alias:r->next",
+            "unsupported:release of `r` through `x_record_free` with linked fields; sub-field \
+             custody is unmodeled",
+        ],
     );
 }
 

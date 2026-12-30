@@ -1,0 +1,141 @@
+{
+  "cases": {
+    "freeing_borrowed_subject_name_or_parent_before_use_is_not_safe#01": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"subj\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "0d916a9b80bfb6ab7abf1a92bf44ee16ca4e2817313357215b1e845177e740aa",
+      "verdict": "Unknown"
+    },
+    "freeing_borrowed_subject_name_or_parent_before_use_is_not_safe#02": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"subj\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "15ff0182f16cb97b008d2753c2022c5f675c9835bf01f61e2288e1d05ebcfa9e",
+      "verdict": "Unknown"
+    },
+    "freeing_borrowed_subject_name_or_parent_before_use_is_not_safe#03": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "Unsupported { description: \"use of `subj` after its object moved or its parent changed (interior-borrow-ended)\" }",
+        "Unsupported { description: \"use of `subj` after its object moved or its parent changed (interior-borrow-ended)\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "550b0192151638ec02f90d3b6f6a8a51f8156a56e4176c291ba3a1caf7db4656",
+      "verdict": "Unknown"
+    },
+    "freeing_borrowed_subject_name_or_parent_before_use_is_not_safe#04": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"line\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "620f732dfa48e8e631a65943bed35c842ef4d49974318d90ce7324456819ae5d",
+      "verdict": "Unknown"
+    },
+    "subject_name_null_checked_and_oneline_is_safe#01": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "656d080f0ca74cba39030d5c2ca84f8341552146ba597e3857d2c83c30af6c33",
+      "verdict": "Safe"
+    },
+    "subject_name_null_checked_and_oneline_is_safe#02": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `X509_get_subject_name`\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "3c009fb844a1072d05c985eca8e84fcec2bad86862c75b0cce1afe932267cfb8",
+      "verdict": "Unknown"
+    },
+    "subject_name_null_checked_and_oneline_is_safe#03": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "7c605bb2c1bab56be7ad55764c23dc0b8e724f4131889a8f5f5457dc1537e753",
+      "verdict": "Safe"
+    },
+    "subject_name_null_checked_and_oneline_is_safe#04": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `X509_get_subject_name` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "357c19234ec8e7efcd51df377f5d2aa894f7bb73bd6386b15186b12c23655256",
+      "verdict": "Unknown"
+    },
+    "subject_name_null_checked_and_oneline_is_safe#05": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "a3f7ac964672955c5b50d016b0e5f2ff6ce575d318163278a8759a978b1801df",
+      "verdict": "Safe"
+    },
+    "subject_name_null_checked_and_oneline_is_safe#06": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `X509_get_issuer_name` inside a modeled call is outside the resource projection\" }",
+        "Unsupported { description: \"nested call `X509_get_subject_name` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "936195c6688d169a5bc98764f680fb230ef84a91515c3b15159c29b222e64921",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_subject_name_or_buf_is_not_safe#01": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "e58f97010aa4a9a3cc4c913407b107227d5ebeea1c759c0e6fd169afe83ed663",
+      "verdict": "Safe"
+    },
+    "unchecked_nullable_subject_name_or_buf_is_not_safe#02": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "015ca31b01c76a550fbaa1355ef397a23bc6c15d98816581c8efd6047371b655",
+      "verdict": "Unsafe"
+    },
+    "unchecked_nullable_subject_name_or_buf_is_not_safe#03": {
+      "contracts": "openssl_x509_get_subject_name",
+      "contracts_sha256": "190408a2e3e1eab5eacf28f32d79c44eb5db9959379bbf227299df46eea926b4",
+      "diagnostics": [
+        "Unsupported { description: \"call to `X509_NAME_oneline` outside its declared literal-argument premise\" }"
+      ],
+      "entry": "t",
+      "rule_citation": null,
+      "source_sha256": "f692f1358091574e03998e79bbd6167892aa44fde2d27b8b94b9e610f22876c7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "openssl_x509_get_subject_name"
+}

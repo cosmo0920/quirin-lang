@@ -2981,7 +2981,7 @@
       "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "diagnostics": [],
       "entry": "ok_for_sum",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "cdaa0b2eb3c584947398080df13e66ba56abc3ed7ec18b1ba807421c61dce3f7",
       "verdict": "Safe"
     },

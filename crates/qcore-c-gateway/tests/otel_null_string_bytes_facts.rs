@@ -24,6 +24,9 @@
 //! typedef beside an untagged enum for LLP64 parity
 //! (`docs/development/windows-types.md`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -151,9 +154,25 @@ fn rows(source: &str, functions: &[&str], clauses: Option<&str>) -> Vec<NullFunc
         Some(text) => bounds(text),
         None => BoundsContracts::default(),
     };
-    analyze_null_c11(&unit, &functions, &resource(), &environment)
+    let rows = analyze_null_c11(&unit, &functions, &resource(), &environment)
         .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{text}"))
-        .functions
+        .functions;
+    for row in &rows {
+        record_row(&text, row);
+    }
+    rows
+}
+
+/// Reports one analysed function to the lock replay.
+fn record_row(source: &str, row: &NullFunctionRow) {
+    verdict_lock::record_running_case(
+        &format!("// function: {}\n{source}", row.function),
+        row.verdict,
+        row.checks
+            .iter()
+            .map(|check| check.outcome.to_string())
+            .collect(),
+    );
 }
 
 fn row<'a>(rows: &'a [NullFunctionRow], function: &str) -> &'a NullFunctionRow {
@@ -614,4 +633,49 @@ int no_clause(const unsigned char *bytes, __SIZE_TYPE__ size) {
 ";
     let read = rows(without_clause, &["no_clause"], None);
     assert_eq!(row(&read, "no_clause").verdict, "Unknown", "{read:#?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/otel_null_string_bytes_facts.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "otel_null_string_bytes_facts",
+        "each function analysed",
+        "otel_null_string_bytes_facts",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("otel.qv", RESOURCE),
+            ("otel_bounds.qv", WELLFORMED),
+        ]),
+        &[
+            (
+                "unpacked_singular_and_oneof_string_derefs_are_safe",
+                unpacked_singular_and_oneof_string_derefs_are_safe as fn(),
+            ),
+            (
+                "length_guarded_bytes_data_derefs_are_safe",
+                length_guarded_bytes_data_derefs_are_safe as fn(),
+            ),
+            (
+                "unguarded_bytes_data_deref_stays_unknown",
+                unguarded_bytes_data_deref_stays_unknown as fn(),
+            ),
+            (
+                "non_positive_length_guards_stay_unknown",
+                non_positive_length_guards_stay_unknown as fn(),
+            ),
+            (
+                "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown",
+                mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/otel_null_string_bytes_facts.verdicts.lock"
+    ));
 }

@@ -19,6 +19,9 @@
 //! Uses synthetic LLP64-safe declarations (`__SIZE_TYPE__`, no hosted headers)
 //! so the tests run identically on Linux (LP64) and Windows (LLP64).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -98,7 +101,12 @@ fn function_status_and_diags(
         .diagnostics
         .iter()
         .map(|d| format!("{:?}", d.kind))
-        .collect();
+        .collect::<Vec<_>>();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        &format!("{:?}", func.status),
+        diags.clone(),
+    );
     (func.status, diags)
 }
 
@@ -252,4 +260,44 @@ fn pthread_mutex_trylock_withdrawn_without_module_and_timedlock_stays_undeclared
             .any(|d| d.contains("call to uncontracted function `pthread_mutex_timedlock`")),
         "expected timedlock uncontracted refusal, got: {diags:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/libc_pthread_trylock_custody.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "libc_pthread_trylock_custody",
+        "each fixture entry",
+        "libc_pthread_trylock_custody",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("libc/memory.qv", MEMORY_QV),
+            ("libc/pthread_sync.qv", PTHREAD_SYNC_QV),
+            ("libc/pthread_mutex.qv", PTHREAD_MUTEX_QV),
+        ]),
+        &[
+            (
+                "pthread_mutex_trylock_is_custody_only_and_carries_no_thread_sync_obligation",
+                pthread_mutex_trylock_is_custody_only_and_carries_no_thread_sync_obligation
+                    as fn(),
+            ),
+            (
+                "pthread_mutex_trylock_custody_positive_and_negative",
+                pthread_mutex_trylock_custody_positive_and_negative as fn(),
+            ),
+            (
+                "pthread_mutex_trylock_withdrawn_without_module_and_timedlock_stays_undeclared",
+                pthread_mutex_trylock_withdrawn_without_module_and_timedlock_stays_undeclared
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/libc_pthread_trylock_custody.verdicts.lock"
+    ));
 }

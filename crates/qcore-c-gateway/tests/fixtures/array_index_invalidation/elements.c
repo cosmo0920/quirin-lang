@@ -383,12 +383,14 @@ void bad_via_length_changed(unsigned char *d) { char a[8]; int i; int n = 7; n =
 void bad_via_setjmp(unsigned char *d) { char a[8]; int i; decode(d, 7, &i); setjmp(env); a[i] = 0; i = 90; other(); }
 void bad_via_static(unsigned char *d) { char a[8]; static int i; decode(d, 7, &i); bad_via_static(d); a[i] = 0; i = 90; }
 
-/* What a body says of the least value it returns. */
-static int least(int *out, int k) { int n = 0; if (k) { *out = 1; n++; } return n; }
+/* What a body says of the least value it returns. The exit that writes nothing
+   returns a literal, so the declared `gt 0` write stands in this defining unit
+   (rule 123, card RETURN-CORRELATED-WRITE-BODY-CHECK). */
+static int least(int *out, int k) { int n = 0; if (k) { *out = 1; n++; return n; } return 0; }
 void ok_init_least(int k) { int x; int r; r = least(&x, k); if (r) { sink(x); } }
-static int least_literal(int *out, int k) { int n = 0; if (k) { *out = 1; n += 2; } return n; }
+static int least_literal(int *out, int k) { int n = 0; if (k) { *out = 1; n += 2; return n; } return 0; }
 void ok_init_least_literal(int k) { int x; int r; r = least_literal(&x, k); if (r) { sink(x); } }
-static int least_unset(int *out, int k) { int n; n = 0; if (k) { *out = 1; ++n; } return n; }
+static int least_unset(int *out, int k) { int n; n = 0; if (k) { *out = 1; ++n; return n; } return 0; }
 void ok_init_least_unset(int k) { int x; int r; r = least_unset(&x, k); if (r) { sink(x); } }
 static int least_parameter(int *out, int k) { if (k > 0) { *out = 1; return 1; } if (cond()) { k = 0; } return k; }
 void bad_init_least_parameter(int k) { int x; int r; r = least_parameter(&x, k); if (r) { sink(x); } }

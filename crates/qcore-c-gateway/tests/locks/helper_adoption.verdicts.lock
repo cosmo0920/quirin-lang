@@ -1,0 +1,115 @@
+{
+  "cases": {
+    "adopted_formal_freed_via_member_releasing_destructor_is_safe#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7ad7a921673a9898e604834bca18f92b20abbdde80da6921875f1138ab24ce46",
+      "verdict": "Safe"
+    },
+    "adopted_formal_returned_with_null_cleanup_is_safe#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8dceb869bef0965c5238a86f7e972e4c0aa85b1a996f6edf3a448bea932cb1f9",
+      "verdict": "Safe"
+    },
+    "caller_passing_untracked_formal_to_adopt_is_refused#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "unknown_alias:v"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2dbcfa5743bbc22f5b456cfac7796b5f21127fbf2dc2621bc9985d2ec4de8705",
+      "verdict": "Unknown"
+    },
+    "double_release_via_member_releasing_destructor_is_not_safe#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "unsupported:call to `um_object_destroy_deep`: `o->value` does not link one live object the call takes (member-path-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "04bc5000ee9d9271e1106a59aabec1250e70863b16b1335eb29ac3572d3cde8d",
+      "verdict": "Unknown"
+    },
+    "helper_conditional_store_not_on_all_paths_is_refused#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unsupported:call to uncontracted function `adopt_maybe`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a49c9604c9941a2db57829d119ecc908c99bcddd173cba5324ddba3e5c6bdf2a",
+      "verdict": "Unknown"
+    },
+    "helper_rebinding_formal_is_refused#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unsupported:call to uncontracted function `adopt_rebind`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2a913212bdbd975bb395f0dc72866f726d46dd212e0ea3c4681dacb5efee11be",
+      "verdict": "Unknown"
+    },
+    "helper_storing_q_before_null_return_is_refused#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "unknown_alias:o",
+        "unsupported:call to uncontracted function `adopt_then_null`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c823d1758d4a9bd1495dca859c9a709fd8c70e39dbc425185a640a3a31940d8f",
+      "verdict": "Unknown"
+    },
+    "null_return_where_caller_forgets_to_free_v_is_unsafe_leak#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82eb581470cdb64ab4a25efe590da96dbb156b286ccd9e90ca9522af04fc56cb",
+      "verdict": "Unsafe"
+    },
+    "shallow_raw_free_reports_residual_leak#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dd34c97e41daa734bece147656471c4fdf844c3ae9201b72a6e4573e7526a13e",
+      "verdict": "Unsafe"
+    },
+    "shallow_struct_destructor_fails_closed_unknown#01": {
+      "contracts": "helper_adoption",
+      "contracts_sha256": "87bc41912df03917eb4be6194fffb91ceb69b21f1fcf10f92299f1cc2a832d02",
+      "diagnostics": [
+        "unsupported:release of `o` through `um_object_destroy` with linked fields; sub-field custody is unmodeled"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b1d38836e4ec06ccb924e6f4b24680d9578b76ac4033a31ea213ca530ada4ac5",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "helper_adoption"
+}

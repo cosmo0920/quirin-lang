@@ -18,6 +18,9 @@
 //! writers (`memcpy`, `rd_slice_get_iov`'s `iovs` buffer) remain fail-closed
 //! (`Unknown`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -328,6 +331,24 @@ fn shipped_unconditional_writers_discharge_and_partial_writers_stay_unknown() {
     )
     .unwrap();
 
+    for name in POSITIVE.into_iter().chain(NEGATIVE) {
+        let leaf = &report.units[0].functions[name];
+        // The published verdict: an open source observation is never Safe.
+        let verdict = if leaf.verdict == Verdict::Safe && !leaf.source_observations.is_empty() {
+            Verdict::Unknown
+        } else {
+            leaf.verdict
+        };
+        verdict_lock::record_running_case(
+            &format!("// function: {name}\n{SOURCE}"),
+            &format!("{verdict:?}"),
+            leaf.source_observations
+                .iter()
+                .map(|obs| format!("{:?}: {}", obs.kind, obs.message))
+                .collect(),
+        );
+    }
+
     for name in POSITIVE {
         let leaf = &report.units[0].functions[name];
         assert_eq!(
@@ -352,4 +373,41 @@ fn shipped_unconditional_writers_discharge_and_partial_writers_stay_unknown() {
             leaf.source_observations
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/out_param_written_remainder.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "out_param_written_remainder",
+        "each function",
+        "out_param_written_remainder",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("chunkio/cio_file.qv", CIO_FILE_QV),
+            ("librdkafka/client.qv", LIBRDKAFKA_CLIENT_QV),
+            ("librdkafka/header_inlines.qv", LIBRDKAFKA_INLINES_QV),
+            ("libc/string.qv", LIBC_STRING_QV),
+            ("harness.qv", HARNESS_QV),
+        ]),
+        &[
+            (
+                "shipped_provider_written_clauses_match_verified_writers_and_exclude_partial_writers",
+                shipped_provider_written_clauses_match_verified_writers_and_exclude_partial_writers
+                    as fn(),
+            ),
+            (
+                "shipped_unconditional_writers_discharge_and_partial_writers_stay_unknown",
+                shipped_unconditional_writers_discharge_and_partial_writers_stay_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/out_param_written_remainder.verdicts.lock"
+    ));
 }

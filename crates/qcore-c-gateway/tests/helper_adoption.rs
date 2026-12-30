@@ -20,6 +20,9 @@
 //!
 //! All C fixtures are LLP64-safe (no plain `long` or `unsigned long`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -181,6 +184,7 @@ fn run(source: &str) -> (&'static str, Vec<String>) {
         UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
     };
     let keys = diag_keys(&result, "w");
+    verdict_lock::record_running_case(source, status, keys.clone());
     (status, keys)
 }
 
@@ -436,4 +440,64 @@ fn caller_passing_untracked_formal_to_adopt_is_refused() {
     );
     let (status, keys) = run(&src);
     assert_eq!(status, "Unknown", "keys={keys:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/helper_adoption.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "helper_adoption",
+        "w",
+        "helper_adoption",
+        &verdict_lock::canonical_contracts_sha256(&[("helper_adoption.qv", CONTRACTS)]),
+        &[
+            (
+                "adopted_formal_freed_via_member_releasing_destructor_is_safe",
+                adopted_formal_freed_via_member_releasing_destructor_is_safe as fn(),
+            ),
+            (
+                "adopted_formal_returned_with_null_cleanup_is_safe",
+                adopted_formal_returned_with_null_cleanup_is_safe as fn(),
+            ),
+            (
+                "null_return_where_caller_forgets_to_free_v_is_unsafe_leak",
+                null_return_where_caller_forgets_to_free_v_is_unsafe_leak as fn(),
+            ),
+            (
+                "shallow_raw_free_reports_residual_leak",
+                shallow_raw_free_reports_residual_leak as fn(),
+            ),
+            (
+                "shallow_struct_destructor_fails_closed_unknown",
+                shallow_struct_destructor_fails_closed_unknown as fn(),
+            ),
+            (
+                "double_release_via_member_releasing_destructor_is_not_safe",
+                double_release_via_member_releasing_destructor_is_not_safe as fn(),
+            ),
+            (
+                "helper_storing_q_before_null_return_is_refused",
+                helper_storing_q_before_null_return_is_refused as fn(),
+            ),
+            (
+                "helper_conditional_store_not_on_all_paths_is_refused",
+                helper_conditional_store_not_on_all_paths_is_refused as fn(),
+            ),
+            (
+                "helper_rebinding_formal_is_refused",
+                helper_rebinding_formal_is_refused as fn(),
+            ),
+            (
+                "caller_passing_untracked_formal_to_adopt_is_refused",
+                caller_passing_untracked_formal_to_adopt_is_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/helper_adoption.verdicts.lock"));
 }

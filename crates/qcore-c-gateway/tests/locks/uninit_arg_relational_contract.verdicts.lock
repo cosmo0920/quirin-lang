@@ -1,0 +1,145 @@
+{
+  "cases": {
+    "ctr_decode_msgpack_and_cmt_mpack_shapes_discharged_under_shipped_contracts#01": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "3317788fdb41245b8c566786610c21fbf3fb386ca2e05c26946953682e395165",
+      "verdict": "Safe"
+    },
+    "ctr_decode_msgpack_and_cmt_mpack_shapes_discharged_under_shipped_contracts#02": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "69aae24b6d8ca268916b27190c6e7b8f8089ef5bcd9044a1bc7929e6ccf0f549",
+      "verdict": "Safe"
+    },
+    "ctr_mpack_unpack_map_discharged_under_shipped_ctraces_contracts#01": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "fbb296ec8ff87ffec0f1921ddd553f7188f3c0cf4e3a28a17b12ead550b676e2",
+      "verdict": "Safe"
+    },
+    "ctr_mpack_unpack_map_discharged_under_shipped_ctraces_contracts#02": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "4f03a2cd60a62c3052f08e8f851bd12b121f5befa67f676ccdee63df446fcafc",
+      "verdict": "Safe"
+    },
+    "cycle19_manifest_and_withdrawn_or_withheld_contracts_fail_closed#01": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved",
+        "argument 2 of strcmp: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "fbb296ec8ff87ffec0f1921ddd553f7188f3c0cf4e3a28a17b12ead550b676e2",
+      "verdict": "Unknown"
+    },
+    "cycle19_manifest_and_withdrawn_or_withheld_contracts_fail_closed#02": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved",
+        "argument 2 of strcmp: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "fbb296ec8ff87ffec0f1921ddd553f7188f3c0cf4e3a28a17b12ead550b676e2",
+      "verdict": "Unknown"
+    },
+    "cycle19_manifest_and_withdrawn_or_withheld_contracts_fail_closed#03": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved",
+        "argument 2 of strcmp: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "fbb296ec8ff87ffec0f1921ddd553f7188f3c0cf4e3a28a17b12ead550b676e2",
+      "verdict": "Unknown"
+    },
+    "cycle19_manifest_and_withdrawn_or_withheld_contracts_fail_closed#04": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved",
+        "argument 2 of strcmp: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "fbb296ec8ff87ffec0f1921ddd553f7188f3c0cf4e3a28a17b12ead550b676e2",
+      "verdict": "Unknown"
+    },
+    "strict_negative_controls_keep_uninitialized_call_argument#01": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "c3ab9b1fc276a24d88789486fd237e0c8b13ad207ebdff88371f59ce254e506b",
+      "verdict": "Unknown"
+    },
+    "strict_negative_controls_keep_uninitialized_call_argument#02": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "f222dca642678c3b3f13be179db3cdcd8123bc7f0ef20f093168a8b120d592a7",
+      "verdict": "Unknown"
+    },
+    "strict_negative_controls_keep_uninitialized_call_argument#03": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "9f2e2ff09aa2de29dc5e7e60f185b6475f4f39311761d5aa3bf25775c171f138",
+      "verdict": "Unknown"
+    },
+    "strict_negative_controls_keep_uninitialized_call_argument#04": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 2 of strcmp: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "b50553b9e39152cfeae6495094aeb90223fb921c7ee6e34ca8daa5f65013400f",
+      "verdict": "Unknown"
+    },
+    "strict_negative_controls_keep_uninitialized_call_argument#05": {
+      "contracts": "uninit_arg_relational_contract",
+      "contracts_sha256": "7f68a7a368a774f86c4b38c929389152465918853f0c85c91b47351cb0c0a678",
+      "diagnostics": [
+        "argument 1 of cfl_sds_destroy: initialization of automatic key_name is unproved"
+      ],
+      "entry": "each fixture function",
+      "rule_citation": null,
+      "source_sha256": "ac7e326ffadb42137e2cce676a4c8f8ed4435e71cea8d427ab64a85802947e2e",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "uninit_arg_relational_contract"
+}

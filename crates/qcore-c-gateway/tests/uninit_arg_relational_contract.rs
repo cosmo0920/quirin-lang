@@ -23,6 +23,9 @@
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -121,11 +124,23 @@ fn uninit_observations(source: &str, function: &str, contracts: &ResourceContrac
         .iter()
         .find(|leaf| leaf.function == function)
         .unwrap_or_else(|| panic!("function `{function}` must be reviewed"));
-    leaf.source_observations
+    let messages = leaf
+        .source_observations
         .iter()
         .filter(|obs| obs.kind == ObservationKind::UninitializedCallArgument)
         .map(|obs| obs.message.clone())
-        .collect()
+        .collect::<Vec<_>>();
+    // The initialization property alone: an open observation is Unknown.
+    verdict_lock::record_running_case(
+        &format!("// function: {function}\n{source}"),
+        if messages.is_empty() {
+            "Safe"
+        } else {
+            "Unknown"
+        },
+        messages.clone(),
+    );
+    messages
 }
 
 /// Exact LLP64-safe replica of `ctr_mpack_unpack_map` (`lib/ctraces/src/ctr_mpack_utils.c:390-450`):
@@ -537,4 +552,62 @@ int subject(mpack_reader_t *reader)
             "negative control `{name}` must report UninitializedCallArgument, got none"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/uninit_arg_relational_contract.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "uninit_arg_relational_contract",
+        "each fixture function",
+        "uninit_arg_relational_contract",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "ctraces/resource_mpack_core.qv",
+                include_str!(
+                    "../../../providers/quirin-provider-ctraces/contracts/ctraces/resource_mpack_core.qv"
+                ),
+            ),
+            (
+                "ctraces/mpack_string_out.qv",
+                include_str!(
+                    "../../../providers/quirin-provider-ctraces/contracts/ctraces/mpack_string_out.qv"
+                ),
+            ),
+            (
+                "cmetrics/mpack_string_out.qv",
+                include_str!(
+                    "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/mpack_string_out.qv"
+                ),
+            ),
+        ]),
+        &[
+            (
+                "ctr_mpack_unpack_map_discharged_under_shipped_ctraces_contracts",
+                ctr_mpack_unpack_map_discharged_under_shipped_ctraces_contracts as fn(),
+            ),
+            (
+                "ctr_decode_msgpack_and_cmt_mpack_shapes_discharged_under_shipped_contracts",
+                ctr_decode_msgpack_and_cmt_mpack_shapes_discharged_under_shipped_contracts
+                    as fn(),
+            ),
+            (
+                "cycle19_manifest_and_withdrawn_or_withheld_contracts_fail_closed",
+                cycle19_manifest_and_withdrawn_or_withheld_contracts_fail_closed as fn(),
+            ),
+            (
+                "strict_negative_controls_keep_uninitialized_call_argument",
+                strict_negative_controls_keep_uninitialized_call_argument as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/uninit_arg_relational_contract.verdicts.lock"
+    ));
 }

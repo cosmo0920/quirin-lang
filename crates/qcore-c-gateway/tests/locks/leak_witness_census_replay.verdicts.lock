@@ -1,0 +1,51 @@
+{
+  "cases": {
+    "census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols#01": {
+      "contracts": "leak_witness_census_replay",
+      "contracts_sha256": "1b8ec7544b9d161d043bcb3f86d875ad3a3d2ba59d19953ff459da866d964836",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "807ac1cd596a6ef6d27589459f2f93edb3ae1332041ffa6c9bbee05a4f5d0c66",
+      "verdict": "Unsafe"
+    },
+    "census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols#02": {
+      "contracts": "leak_witness_census_replay",
+      "contracts_sha256": "1b8ec7544b9d161d043bcb3f86d875ad3a3d2ba59d19953ff459da866d964836",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "63277a1fb0edeed7d57bdd3d47cdb12fe2102861b8c81aec543e3e5870b08b89",
+      "verdict": "Safe"
+    },
+    "census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols#03": {
+      "contracts": "leak_witness_census_replay",
+      "contracts_sha256": "1b8ec7544b9d161d043bcb3f86d875ad3a3d2ba59d19953ff459da866d964836",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "3fe4997e9ad17a9910eb565a28c358325c411c9959320876c6e26d5bed81b5b6",
+      "verdict": "Unsafe"
+    },
+    "census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols#04": {
+      "contracts": "leak_witness_census_replay",
+      "contracts_sha256": "1b8ec7544b9d161d043bcb3f86d875ad3a3d2ba59d19953ff459da866d964836",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "Unsupported { description: \"`s` (a `struct chan`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "a95a09e8dbe2d29191549e3c01bf64f049631e1d85e7cc8942d28c34e0a02c33",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "leak_witness_census_replay"
+}

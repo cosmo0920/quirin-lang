@@ -1,0 +1,382 @@
+{
+  "cases": {
+    "ambiguous_macro_unnamed_pointee_stays_fail_closed#01": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "49ea116283d67a08912ebd0295d55a640373d609576bcaa7ef0b570ebb5ba9d4",
+      "verdict": "Unknown"
+    },
+    "ambiguous_macro_unnamed_pointee_stays_fail_closed#02": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unknown_alias:glob_a",
+        "unsupported:counted users undecided: a counter may be written through `struct (unnamed struct at <stdin>:4:8) * seen as void *`",
+        "unsupported:descriptor cell `struct (unnamed struct at <stdin>:4:8) * seen as void *` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "612703dc41ef0a85d1709a2cebc9aa268248a53d7486889794f3013f7260c0d0",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#01": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5da8e490bff8ca3f524eedf1e38d829783b740e80669af1403c05e1080befc58",
+      "verdict": "Safe"
+    },
+    "clean_unnamed_record_pointees_stay_safe#02": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bba4e8a2d2d8d115db9e022ecbf136def3b3b4eaa8da097f1cac684ca7e9e3cb",
+      "verdict": "Safe"
+    },
+    "clean_unnamed_record_pointees_stay_safe#03": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c2a396503e556b9bf23bdc73cb1f6c3204a94c8d6b8183d27732e69dca394d4a",
+      "verdict": "Safe"
+    },
+    "clean_unnamed_record_pointees_stay_safe#04": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a0c1b8a0568a01e3aaff5f01cb8e7ec46d66d1b4716d2b397215f7b286a52cf4",
+      "verdict": "Safe"
+    },
+    "clean_unnamed_record_pointees_stay_safe#05": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3a690ff8c6828a4b21095f11e3982e2fc47120a0e9bf978c099385c9c02eb87e",
+      "verdict": "Safe"
+    },
+    "clean_unnamed_record_pointees_stay_safe#06": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "150bfc4014377b8cfc631d1d6ee995efd074356772befdb7ba8a447f316e06ba",
+      "verdict": "Safe"
+    },
+    "clean_unnamed_record_pointees_stay_safe#07": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0760d71f95bfc99df1b1800883065cc08670048ab8c3eec51b7aece548d3833f",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#08": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a969c0399cd41a9efcbc95e8729fa1b664456c58695d8f2114e05e69b2ca3c7d",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#09": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fa9f453be24e92842bcd9e068585de2b4a05988e269da441ad0ba2525235026c",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#10": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "95ed793079d9035eb13fcfb8348b3fbde5520a398c765bc84f869c389b8f9ef9",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#11": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ee5a30d1c79b816098aac90f89374160d2de6e842d89ddfa8b77ce453988d0f7",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#12": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a435a116e3abd1bdc1d99db3ef4d553f6f0871e00b87f1a3d9e96f8ec8813d07",
+      "verdict": "Unknown"
+    },
+    "clean_unnamed_record_pointees_stay_safe#13": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c6758e65f9b221ac799999a84ce57c19326709231e56a8c9ff16a6d402825c9e",
+      "verdict": "Unknown"
+    },
+    "opaque_undefined_record_pointees_stay_fail_closed#01": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ca841bbbc7f61f7d4c21d8bad6bcaf01599a8c31f22a247ebbcff12554ea9f1e",
+      "verdict": "Unknown"
+    },
+    "opaque_undefined_record_pointees_stay_fail_closed#02": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unknown_alias:arena",
+        "unsupported:counted users undecided: a counter may be written through `struct cfl_arena * seen as void *`",
+        "unsupported:descriptor cell `struct cfl_arena * seen as void *` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f9d55c7a77fa2e49c198fade38b8b625edc5b2d8032e7706d2e60648ff4c15cb",
+      "verdict": "Unknown"
+    },
+    "opaque_undefined_record_pointees_stay_fail_closed#03": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a0281ea192067505a13579834a8ec0b912056bc66c486d0a1acd910039957317",
+      "verdict": "Unknown"
+    },
+    "opaque_undefined_record_pointees_stay_fail_closed#04": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unknown_alias:st",
+        "unsupported:counted users undecided: a counter may be written through `OPENSSL_STACK * seen as void *`",
+        "unsupported:descriptor cell `OPENSSL_STACK * seen as void *` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "10f20a7e9907bf81c9fa1c96108b1f3108e16dd25215a16ff285fbbabea93ca6",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#01": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e254e54338c267d848c560b1d338ded5e59387bf22e3431fc7984cd450614ec",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#02": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_fill",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "058e30be9982b3f69e8d9daa63f3c4ae9310ed6dea51c6604351f3f20d4f5e25",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#03": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "830fdce508f5d653e31642b2e2facb8d5d5bd5e16b397a8998e6f9ced1b0e8e3",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#04": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fee3b9c2b79e5957a4ebe0e1176a80f060d96e73cfdc53647d7e8d498cfdd4a2",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#05": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cc555e37f232ec2517b39872025722f427647028df5c4714377f07fef601e18a",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#06": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4fdf0b87ff3e4b232d8d98539de494702dc982c847ebdaafbff8559d6ea1650d",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#07": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3d3abc3e7ae0ffb449b6fc446f3bc3aa798295a17ce5bc307b5d19bc6b1fa7b2",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#08": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c23df2800ed3b9d4ee2861c90c1a46d5b12826d1c2169e75d84da0266b4631e4",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#09": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through `struct (unnamed struct at <stdin>:5:62) * seen as void *`",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1e24db000ed70258bc8a91193b3830474224ddd5b525eccc44b244c4edd57998",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#10": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through `struct (unnamed struct at <stdin>:5:99) * seen as void *`",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0dddae7e9a9a95e824cfb37b7ca3c1385c7c2e8d63b016c4796da0a5773d7a3c",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#11": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through `union (unnamed union at <stdin>:5:269) * seen as void *`",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7b545791daf32c8ac49983d40c9c97c86a8b0f38a26111b191ad92b46054ff4e",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#12": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:braced initializer, expression, or declaration is not modeled",
+        "unsupported:counted users undecided: a counter may be written through `struct (unnamed struct at <stdin>:6:15) * seen as void *`",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "537346141d1a687dd7f4a6026a71450101c0cc1e49553c1d083e7ae06cededf8",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#13": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:counted users undecided: a counter may be written through `struct (unnamed struct at <stdin>:6:7) * seen as void *`",
+        "unsupported:descriptor cell `struct (unnamed struct at <stdin>:6:7) * seen as void *` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "08b2a37550a9771c5f90c4a6b348c9669c1ffc98a33c3b41cdafa87653ea7730",
+      "verdict": "Unknown"
+    },
+    "unnamed_record_pointees_holding_declared_member_stay_unknown#14": {
+      "contracts": "declared_member_pointee",
+      "contracts_sha256": "f62b81cc6f2f954b223dff5d6bea7a2157e8ef18daa065ab723a65b02cba6531",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct (unnamed struct at <stdin>:5:191) * seen as void *` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2f8aa6a1d390a26169341172f5894ffd9a1775ce15a6ff3b0a77e6347b10bac5",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "declared_member_pointee"
+}

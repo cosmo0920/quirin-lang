@@ -1,0 +1,130 @@
+{
+  "cases": {
+    "defining_unit_chained_withdrawn_helper_does_not_confirm_outer#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4a228b2a2982baa788a86a03c998aba0902d4a56cd042a1267a1364456f3cb2c",
+      "verdict": "Unknown"
+    },
+    "defining_unit_dynamic_return_without_write_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "960443f54c04b22c93e68c0baa0691d59c8b6eb0c84d2809baa45896a6b0a40d",
+      "verdict": "Unknown"
+    },
+    "defining_unit_other_ptr_null_branch_skipping_write_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "01150d1748bca8a33233fe1fafea8168e6d018e1e176076b8d002c73ca6283d5",
+      "verdict": "Unknown"
+    },
+    "defining_unit_reassigned_out_param_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e4c75e81840ca0c4349215d102339be33244f07e5aeca51bf657a762c0e680f1",
+      "verdict": "Unknown"
+    },
+    "defining_unit_return_zero_without_write_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "63aedd52fd34cbe649cdf2b59f510d249fe19f09da31a7bbb4c4625a09886ae0",
+      "verdict": "Unknown"
+    },
+    "defining_unit_unmodeled_control_flow_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dad91c1b1b21230f0388bba756dd29d7a0a73c0b49312a6821b7994f341419a5",
+      "verdict": "Unknown"
+    },
+    "defining_unit_unmodeled_control_flow_withdraws#02": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "898f96751906eeb63d6154bf7a7eb18ea49ef1176b9d83d8e043c1882e5ddd4e",
+      "verdict": "Unknown"
+    },
+    "defining_unit_valid_body_confirms_eq_zero#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "adf58bb93fce46892bce2d987fb4c12598595cb12109d2dd6e58cd4eeed7b7ef",
+      "verdict": "Safe"
+    },
+    "defining_unit_valid_body_confirms_ne_minus_one#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "40678b011cfffa16c31aaf5001b7eae1710517a05083e24d02f299baf1c39403",
+      "verdict": "Safe"
+    },
+    "defining_unit_withdraws_only_unwritten_slot_in_multi_slot_decl#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3698861aebf57b1480423ab83ef3423d028c3d455253e775de188b51ed608e19",
+      "verdict": "Safe"
+    },
+    "defining_unit_withdraws_only_unwritten_slot_in_multi_slot_decl#02": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic y is unproved"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "97bf0ca0a07ced0641c07800ddccdd7108d2c1b1fd34dbae3f1d4d8f4cd709e6",
+      "verdict": "Unknown"
+    },
+    "external_non_defining_unit_keeps_declared_fact#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "209cce065247f33f8fee15be0af36e5eb7e6890b26dcac43b1475cdef4fc29f6",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_correlated_write_body_check"
+}

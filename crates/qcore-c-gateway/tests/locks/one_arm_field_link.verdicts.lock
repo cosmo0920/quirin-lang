@@ -1,0 +1,165 @@
+{
+  "cases": {
+    "child_allocated_before_branch_stays_refused#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 16 }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "c4f09f1ce5423ba865d61aa611fa6899e68e2638564864d150b80281cb0f844e",
+      "verdict": "Unsafe"
+    },
+    "conditional_overwrite_after_join_stays_refused#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "ee12cbca83973a5a3e8054ba901ed061eea3674776f684754966c7d302595f3c",
+      "verdict": "Unknown"
+    },
+    "distinct_children_on_opposite_arms_is_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "956ef7b55205b69eb1ee988e12f5c7406f8bccee1bcdb128db190881519f50af",
+      "verdict": "Safe"
+    },
+    "elect_leaders_one_arm_link_is_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "4c4830b68cddcd8869cf86357ee657121db646130f3be8241e1330c04b91281d",
+      "verdict": "Safe"
+    },
+    "loop_overwrite_of_one_arm_link_is_never_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 19 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "9b32b9ef68785f72b1a30c8f63c14116dfa537b0353599c8f7e64b09e9c192d7",
+      "verdict": "Unsafe"
+    },
+    "member_read_after_one_arm_link_stays_refused#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"release of `r` through `rec_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "cbf23c12e185c23e336b8b7feb33e4ac5b51f8ee7d58e9a087802f9a8511bdd7",
+      "verdict": "Unknown"
+    },
+    "nested_one_arm_links_discharge_on_escape#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "a2d288c753fec12c7b6d8d25daa3611b02dd4738b9d267a516e73d01259b75c5",
+      "verdict": "Safe"
+    },
+    "non_escaping_owner_plain_destructor_is_not_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Unsupported { description: \"release of `r` through `rec_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "bfa872a738948e38f689d38ebc7fbbf8d6a93036f391bc5d8194bd74c47bd272",
+      "verdict": "Unknown"
+    },
+    "non_escaping_owner_raw_free_reports_leak#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "8c5c6226e01356232f75ae756a077885773e2795c046a4d0a0f6394b8238c45e",
+      "verdict": "Unsafe"
+    },
+    "nullable_one_arm_link_with_error_exit_is_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "1a89366b8944ff5f2a98046f6991727357e972424212aea4f1ce9012bf437467",
+      "verdict": "Safe"
+    },
+    "overwritten_member_with_new_call_after_join_is_unsafe_leak#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "31ab9946e3d81caaa355b0663b0d029524aa2a64fb33acac130da1cbdba9d2ba",
+      "verdict": "Unsafe"
+    },
+    "overwritten_member_with_null_after_join_is_unsafe_leak#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "5c806ce0817d6643580f64aa034d06dc006b97cde74dbfab87fb9dd841c21d29",
+      "verdict": "Unsafe"
+    },
+    "reassigned_condition_is_never_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "d21b24f0ea94c8ed906a12553a928618e9b97c020110a5928ae8472bd93702d1",
+      "verdict": "Unsafe"
+    },
+    "reversed_condition_is_never_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "e27928b781c18e02d8d5340d48d3acea0ce38b8c522b1ceeb65a0291c2cf5e0f",
+      "verdict": "Unsafe"
+    },
+    "unrelated_branch_after_one_arm_link_stays_safe#01": {
+      "contracts": "one_arm_field_link",
+      "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "530708deddcf55c78e50a78d1a2941ed84e479b222c00cf8e274f9516842a1b3",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "one_arm_field_link"
+}

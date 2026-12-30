@@ -29,6 +29,9 @@
 //! and LLP64. `Safe` here is `Safe` over synthetic trusted test assumptions
 //! and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -216,6 +219,15 @@ fn analyze(
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
     let result = &summary_of(&outcome).functions[entry];
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
     (
         result.status,
         result
@@ -334,4 +346,35 @@ fn census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols
             );
         }
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/leak_witness_census_replay.verdicts.lock`. The inline assertions stay as
+/// written.
+/// The census build writes one witness file per process, so the replay runs
+/// only without it.
+#[cfg(not(feature = "indirect-census"))]
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "leak_witness_census_replay",
+        "each fixture entry",
+        "leak_witness_census_replay",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("resource_kinds_generic.qv", GENERIC_CONTRACTS),
+            ("interior.qv", INTERIOR_CONTRACTS),
+            ("protocol.qv", PROTOCOL_CONTRACTS),
+        ]),
+        &[(
+            "census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols",
+            census_replay_agrees_across_scalar_flags_interior_refusals_and_cell_protocols as fn(),
+        )],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/leak_witness_census_replay.verdicts.lock"
+    ));
 }

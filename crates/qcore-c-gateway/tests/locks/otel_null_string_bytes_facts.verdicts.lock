@@ -1,0 +1,351 @@
+{
+  "cases": {
+    "length_guarded_bytes_data_derefs_are_safe#01": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "3f695efbdc520699614cb02017366d1a2b484cc1eaaafd4506b985acc6ac5887",
+      "verdict": "Safe"
+    },
+    "length_guarded_bytes_data_derefs_are_safe#02": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "da18299fd81650dace88e0237d2f7dd646e264813125d869937f184d17c251cf",
+      "verdict": "Safe"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#01": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "candidate",
+        "candidate",
+        "moved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "29cc97f2eb3d6c99c14e18cd6514e265caaef8869ca1ab064ed435a34839a515",
+      "verdict": "Unknown"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#02": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "bb4c77dedfdc0baba8ed77943790ad583ecea00024b1f079c8f3c8744573660b",
+      "verdict": "Unknown"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#03": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "candidate",
+        "candidate",
+        "moved",
+        "moved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "3cf3112d6a55fb9dfbbfc9d9eb92216452033e64b72cfdbec483a52e5d1fb15d",
+      "verdict": "Unknown"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#04": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "candidate",
+        "candidate",
+        "moved",
+        "moved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "5a9d99ddd0eb1830eadc0ad6d1765aba92081f808dd42997c0c5708475d4dc06",
+      "verdict": "Unknown"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#05": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "candidate",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "f3a06051d5e2df730b710a4d1e25007ac2e7e99376f9c35c7a32fee9da9dd0bc",
+      "verdict": "Unknown"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#06": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "candidate",
+        "candidate",
+        "candidate",
+        "moved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "ea181d161f76af7f1556fff49ca255b173053bd22e8885c1770f31bcf76ea0c4",
+      "verdict": "Unknown"
+    },
+    "mutated_or_reassigned_fields_and_unmarked_messages_stay_unknown#07": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "candidate",
+        "candidate",
+        "candidate",
+        "moved",
+        "moved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "f5769e00bb962aaa8fe174e55aa4bdb705f5c9b439d8d800f230c11daeedf444",
+      "verdict": "Unknown"
+    },
+    "non_positive_length_guards_stay_unknown#01": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "1307cc62d4418f4243e584337535fc64cc604a26c1ae56acca9d36706fbdb691",
+      "verdict": "Unknown"
+    },
+    "non_positive_length_guards_stay_unknown#02": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "c15cd198ff3a42222783d323ad51a000d7ec7318be9804d3085e27d5c83ca68a",
+      "verdict": "Unknown"
+    },
+    "non_positive_length_guards_stay_unknown#03": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "3f6d5f9bede97f0b34db32d0fb7ae8e00f0d9447a447c0689d9758e0b80c3981",
+      "verdict": "Unknown"
+    },
+    "non_positive_length_guards_stay_unknown#04": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "916a83eb504f89809f0a83297447741e7fb00f80806cdf117bfab73475020ea5",
+      "verdict": "Unknown"
+    },
+    "unguarded_bytes_data_deref_stays_unknown#01": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "3ab539c0a322d1dc010694abcb651331e424fc2e6c164b394b69ddad482eeb8d",
+      "verdict": "Unknown"
+    },
+    "unguarded_bytes_data_deref_stays_unknown#02": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "a7cf17e63c26db2256e907bacc1fc76449bfd94fb2a332a597cd79f861411fed",
+      "verdict": "Unknown"
+    },
+    "unguarded_bytes_data_deref_stays_unknown#03": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "candidate",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "60dd12502e958fe4955c1d1916d385d96255a28bf0071b979988412f7d4fb09f",
+      "verdict": "Unknown"
+    },
+    "unpacked_singular_and_oneof_string_derefs_are_safe#01": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "aa20b45291ae73139cc75ae1281ba95599534e2d06ecad588d30eef18a274f36",
+      "verdict": "Safe"
+    },
+    "unpacked_singular_and_oneof_string_derefs_are_safe#02": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "1708f1d72731d47e0e4648ad459b0ee427466dd132e2b1929641d93aea2bc585",
+      "verdict": "Safe"
+    },
+    "unpacked_singular_and_oneof_string_derefs_are_safe#03": {
+      "contracts": "otel_null_string_bytes_facts",
+      "contracts_sha256": "25ec63935b30a0fc16257e8ecf974122e13000a1025f15c3d86e7a6613508246",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "26fa9c55a00048357b0026a37cc3bf3b26c98ab09ea039e98ae8d43d2b0451ff",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "otel_null_string_bytes_facts"
+}

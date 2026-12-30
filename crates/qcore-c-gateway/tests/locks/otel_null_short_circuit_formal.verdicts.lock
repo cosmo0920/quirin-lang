@@ -1,0 +1,193 @@
+{
+  "cases": {
+    "clone_array_and_clone_kvlist_infer_null_deref_and_callers_discharge#01": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "65b31a029ecc103a1c445ecb25f6c594849532b79a94992dff8d27184d3d07fa",
+      "verdict": "Safe"
+    },
+    "clone_array_and_clone_kvlist_infer_null_deref_and_callers_discharge#02": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "5798f7fdf01af078a2b51a3207dcf36d941ce29e0532314a92096e357c064cc5",
+      "verdict": "Safe"
+    },
+    "clone_array_and_clone_kvlist_infer_null_deref_and_callers_discharge#03": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "be078d3ee38fea34caa0ff3d6c2c74504e952bfe8007f8e6dd02628ce5bfaaeb",
+      "verdict": "Safe"
+    },
+    "clone_array_and_clone_kvlist_infer_null_deref_and_callers_discharge#04": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved",
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "7e79f25b30bb426d3ec49a31854c42ef20b37f074b68d9906a3269a8866e263f",
+      "verdict": "Safe"
+    },
+    "conditional_caller_passing_unchecked_pointer_gets_call_precondition_candidate#01": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "984fc278d53de28cbdba8c93a6f8a8329f9045151a8d1c1293a6761dbdbfe9fd",
+      "verdict": "Safe"
+    },
+    "conditional_caller_passing_unchecked_pointer_gets_call_precondition_candidate#02": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "19b3a45e8bdc68de8d9237d267a3464cd7b8ea7684dd9c864d44e607cb5027ca",
+      "verdict": "Unknown"
+    },
+    "init_decl_while_and_false_or_prefix_infer_null_deref#01": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "7f2142002951ed000243ddb9f8d9a84c77df29902adb08f0f5d8d7eef3fd8d56",
+      "verdict": "Safe"
+    },
+    "init_decl_while_and_false_or_prefix_infer_null_deref#02": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "450d59814beb8c7e19226a1ed1caee49f4bb43118b7beeda25a6f83c45ecddd2",
+      "verdict": "Safe"
+    },
+    "negative_controls_do_not_infer_null_deref#01": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "5e03635f23b7aeee34900916ea953033dfbd1105bdb9560f0b026d6b0e87d35e",
+      "verdict": "Unknown"
+    },
+    "negative_controls_do_not_infer_null_deref#02": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "7b62ad3bc99448ce8f81decaca7dc04735f1775c534c9858dbca961ac18d462b",
+      "verdict": "Unknown"
+    },
+    "negative_controls_do_not_infer_null_deref#03": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "9439ed3a81a5d880928987e762d78996a17414c37d262875a96c62c23fa50400",
+      "verdict": "Unknown"
+    },
+    "negative_controls_do_not_infer_null_deref#04": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "5935cedbff35f7ced763721d4824c0d92b09fcdb3bd63904a9be1810ae069508",
+      "verdict": "Unknown"
+    },
+    "negative_controls_do_not_infer_null_deref#05": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "185b4b2b0a97369646423f122acc487fd91d8b6a73151f751b0655e95066ed9e",
+      "verdict": "Unknown"
+    },
+    "negative_controls_do_not_infer_null_deref#06": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "c938a5b89479308bf3c276a53cbfee0a10c9078bb4ef31598d104ace0eb9e778",
+      "verdict": "Unknown"
+    },
+    "negative_controls_do_not_infer_null_deref#07": {
+      "contracts": "otel_null_short_circuit_formal",
+      "contracts_sha256": "fba945b42a88d7e1739e3f9c2938474dc5a8ae2545194064bb4c0e852fe64891",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "each function analysed",
+      "rule_citation": null,
+      "source_sha256": "143b29bb5887b4824f054e5787c48317354a6f84eaf707a9328c462b1a5cf8bc",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "otel_null_short_circuit_formal"
+}

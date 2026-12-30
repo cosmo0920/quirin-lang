@@ -21,6 +21,9 @@
 //! headers). `Safe` here is `Safe` over synthetic trusted test assumptions and
 //! promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -162,6 +165,15 @@ fn analyze_fn(body: &str, function: &str) -> Run {
         }
     };
     let result = &summary.functions[function];
+    verdict_lock::record_running_case(
+        &format!("// entry: {function}\n{source}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result.diagnostics.iter().map(|d| d.kind.clone()).collect(),
@@ -522,4 +534,84 @@ rec_t *w(const list_t *partitions, int n, int flag) {
 }",
     );
     assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/one_arm_field_link.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "one_arm_field_link",
+        "each fixture entry",
+        "one_arm_field_link",
+        &verdict_lock::canonical_contracts_sha256(&[("one_arm_field_link.qv", CONTRACTS)]),
+        &[
+            (
+                "elect_leaders_one_arm_link_is_safe",
+                elect_leaders_one_arm_link_is_safe as fn(),
+            ),
+            (
+                "nullable_one_arm_link_with_error_exit_is_safe",
+                nullable_one_arm_link_with_error_exit_is_safe as fn(),
+            ),
+            (
+                "distinct_children_on_opposite_arms_is_safe",
+                distinct_children_on_opposite_arms_is_safe as fn(),
+            ),
+            (
+                "unrelated_branch_after_one_arm_link_stays_safe",
+                unrelated_branch_after_one_arm_link_stays_safe as fn(),
+            ),
+            (
+                "nested_one_arm_links_discharge_on_escape",
+                nested_one_arm_links_discharge_on_escape as fn(),
+            ),
+            (
+                "child_allocated_before_branch_stays_refused",
+                child_allocated_before_branch_stays_refused as fn(),
+            ),
+            (
+                "reversed_condition_is_never_safe",
+                reversed_condition_is_never_safe as fn(),
+            ),
+            (
+                "reassigned_condition_is_never_safe",
+                reassigned_condition_is_never_safe as fn(),
+            ),
+            (
+                "overwritten_member_with_null_after_join_is_unsafe_leak",
+                overwritten_member_with_null_after_join_is_unsafe_leak as fn(),
+            ),
+            (
+                "overwritten_member_with_new_call_after_join_is_unsafe_leak",
+                overwritten_member_with_new_call_after_join_is_unsafe_leak as fn(),
+            ),
+            (
+                "conditional_overwrite_after_join_stays_refused",
+                conditional_overwrite_after_join_stays_refused as fn(),
+            ),
+            (
+                "non_escaping_owner_raw_free_reports_leak",
+                non_escaping_owner_raw_free_reports_leak as fn(),
+            ),
+            (
+                "non_escaping_owner_plain_destructor_is_not_safe",
+                non_escaping_owner_plain_destructor_is_not_safe as fn(),
+            ),
+            (
+                "member_read_after_one_arm_link_stays_refused",
+                member_read_after_one_arm_link_stays_refused as fn(),
+            ),
+            (
+                "loop_overwrite_of_one_arm_link_is_never_safe",
+                loop_overwrite_of_one_arm_link_is_never_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/one_arm_field_link.verdicts.lock"));
 }

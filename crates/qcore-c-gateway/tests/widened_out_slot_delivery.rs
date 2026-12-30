@@ -20,6 +20,9 @@
 //! long` at contract positions and no hosted headers) so they read identically
 //! on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -126,6 +129,11 @@ fn analyze_entry(entry: &str, body: &str) -> (AnalysisStatus, Vec<LegacyDiagnost
         .iter()
         .map(|d| d.kind.clone())
         .collect::<Vec<_>>();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        &format!("{:?}", function.status),
+        diagnostics.iter().map(|kind| format!("{kind:?}")).collect(),
+    );
     (function.status, diagnostics)
 }
 
@@ -381,4 +389,70 @@ fn negative_undeclared_converter_stays_unknown() {
         AnalysisStatus::Unknown,
         "undeclared converter has no sanctioned out slot and must stay Unknown"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/widened_out_slot_delivery.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "widened_out_slot_delivery",
+        "each fixture entry",
+        "widened_out_slot_delivery",
+        &verdict_lock::canonical_contracts_sha256(&[("widened_out_slot_delivery.qv", CONTRACTS)]),
+        &[
+            (
+                "positive_widened_if_else_chain_delivers_cleanly",
+                positive_widened_if_else_chain_delivers_cleanly as fn(),
+            ),
+            (
+                "positive_widened_zero_ok_return_and_switch_deliver_cleanly",
+                positive_widened_zero_ok_return_and_switch_deliver_cleanly as fn(),
+            ),
+            (
+                "positive_widened_nonnull_out_slot_with_nonnull_allocator",
+                positive_widened_nonnull_out_slot_with_nonnull_allocator as fn(),
+            ),
+            (
+                "negative_nullable_allocator_rejected_for_nonnull_out_slot",
+                negative_nullable_allocator_rejected_for_nonnull_out_slot as fn(),
+            ),
+            (
+                "negative_branch_leaks_without_storing_to_out",
+                negative_branch_leaks_without_storing_to_out as fn(),
+            ),
+            (
+                "negative_branch_overwrites_out_slot_twice",
+                negative_branch_overwrites_out_slot_twice as fn(),
+            ),
+            (
+                "negative_branch_stores_freed_pointer",
+                negative_branch_stores_freed_pointer as fn(),
+            ),
+            (
+                "negative_branch_stores_unowned_parameter_pointer",
+                negative_branch_stores_unowned_parameter_pointer as fn(),
+            ),
+            (
+                "negative_error_path_returns_with_live_allocation",
+                negative_error_path_returns_with_live_allocation as fn(),
+            ),
+            (
+                "negative_co_live_allocations_joined_into_out_slot_rejected",
+                negative_co_live_allocations_joined_into_out_slot_rejected as fn(),
+            ),
+            (
+                "negative_undeclared_converter_stays_unknown",
+                negative_undeclared_converter_stays_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/widened_out_slot_delivery.verdicts.lock"
+    ));
 }

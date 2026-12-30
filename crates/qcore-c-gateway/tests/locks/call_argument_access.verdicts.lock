@@ -91,7 +91,8 @@
       "contracts_sha256": "2dcb91101e22df4207829af95fe5ed888eab870072d04ccc72bf1738aa9cbd72",
       "diagnostics": [
         "unknown_alias:r",
-        "unknown_alias:r->next"
+        "unknown_alias:r->next",
+        "unsupported:release of `r` through `x_record_free` with linked fields; sub-field custody is unmodeled"
       ],
       "entry": "w",
       "rule_citation": null,

@@ -19,6 +19,9 @@
 //! another confirmed/standing written position). In a non-defining unit, the
 //! external declaration stands.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -470,6 +473,14 @@ fn defining_unit_checks_resource_written_against_body_and_withdraws_fail_closed(
         })
         .collect();
 
+    for (name, (verdict, kinds)) in &rows {
+        verdict_lock::record_running_case(
+            &format!("// function: {name}\n{SOURCE}"),
+            &format!("{verdict:?}"),
+            kinds.iter().map(|kind| format!("{kind:?}")).collect(),
+        );
+    }
+
     for name in POSITIVE_CALLERS {
         let (verdict, kinds) = rows
             .get(name)
@@ -499,4 +510,31 @@ fn defining_unit_checks_resource_written_against_body_and_withdraws_fail_closed(
             "expected negative caller `{name}` to retain UninitializedCallArgument, got {kinds:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/out_param_written_body_check.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "out_param_written_body_check",
+        "each function",
+        "out_param_written_body_check",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "out_param_written_body_check.qv",
+            CONTRACTS,
+        )]),
+        &[(
+            "defining_unit_checks_resource_written_against_body_and_withdraws_fail_closed",
+            defining_unit_checks_resource_written_against_body_and_withdraws_fail_closed as fn(),
+        )],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/out_param_written_body_check.verdicts.lock"
+    ));
 }

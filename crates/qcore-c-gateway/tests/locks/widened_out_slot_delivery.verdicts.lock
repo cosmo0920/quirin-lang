@@ -1,0 +1,179 @@
+{
+  "cases": {
+    "negative_branch_leaks_without_storing_to_out#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "d1a303c61a0a7056e681e83bbb3e7244b3fcfda9e9d142706e4bd24e77bf3583",
+      "verdict": "Unknown"
+    },
+    "negative_branch_leaks_without_storing_to_out#02": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Leak { acquisition_line: 4 }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "7f18d597f754c5a8549250f152034540a79397d5fafafa479d56e4d1bf4b1515",
+      "verdict": "Unsafe"
+    },
+    "negative_branch_overwrites_out_slot_twice#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "5c0839a102bca206b8242736bac6b94b15b728a7a9882082c41dc1e3587d700b",
+      "verdict": "Unknown"
+    },
+    "negative_branch_stores_freed_pointer#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "6ceb778872b7d704433db6edae478ee60de3441d7f04fc8d155b044cdf280dfc",
+      "verdict": "Unknown"
+    },
+    "negative_branch_stores_unowned_parameter_pointer#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "888891ac46ae338b2d2b718db1c9692fd4ba89f48585689d16521ca4f5bdda9f",
+      "verdict": "Unknown"
+    },
+    "negative_co_live_allocations_joined_into_out_slot_rejected#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "f3aeb0ba150e66ae7871d702657ede54dbfe27732dc5f83c5ad4ef416ef4a17d",
+      "verdict": "Unknown"
+    },
+    "negative_error_path_returns_with_live_allocation#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Leak { acquisition_line: 4 }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "e27388d9202a443686c98d7230626eae9079caa5e16e2ca3089ffa704360c2e8",
+      "verdict": "Unsafe"
+    },
+    "negative_nullable_allocator_rejected_for_nonnull_out_slot#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "46c46fb22fdd95da6348a989fdd72e0dae0813fd21807c911bfc262cf4ad13eb",
+      "verdict": "Unknown"
+    },
+    "negative_undeclared_converter_stays_unknown#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"store through `*o` without an out-parameter contract\" }"
+      ],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "522bdaad9e7b5ebfbdd5b2618506bad293f5ec81d3fb473716c05ca06e40f3ce",
+      "verdict": "Unknown"
+    },
+    "positive_widened_if_else_chain_delivers_cleanly#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "81e1c725291fa8502b4f6d92c27af849b267583ff35467230a2502f2d9e64421",
+      "verdict": "Safe"
+    },
+    "positive_widened_if_else_chain_delivers_cleanly#02": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "7b666c9d323724ad63090551b76fa4b031ac6986bfcb9002e9db47f121547cd8",
+      "verdict": "Safe"
+    },
+    "positive_widened_if_else_chain_delivers_cleanly#03": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "e8e3ee4814beb91c0feca9d2c735957fa5a8574fbc34ea4beee81c0d5d84c8b4",
+      "verdict": "Safe"
+    },
+    "positive_widened_if_else_chain_delivers_cleanly#04": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "758acf5741865a4a030d0494f5e6ecad88f4424e454aa955a8ad5377b5cb3163",
+      "verdict": "Safe"
+    },
+    "positive_widened_nonnull_out_slot_with_nonnull_allocator#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "a9710427f825ae0f26db293a0362c5e7218b25fe10a65772a3f988b91790632a",
+      "verdict": "Safe"
+    },
+    "positive_widened_zero_ok_return_and_switch_deliver_cleanly#01": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "e93ab5c8ed1735e750dd7d6e1197678468061aaf9392797a00d70c89ec9d423b",
+      "verdict": "Safe"
+    },
+    "positive_widened_zero_ok_return_and_switch_deliver_cleanly#02": {
+      "contracts": "widened_out_slot_delivery",
+      "contracts_sha256": "d190fe736d7ca38a842b3686c7f4e2aad021b5b77e6c4ec3d4936e854e077626",
+      "diagnostics": [],
+      "entry": "each fixture entry",
+      "rule_citation": null,
+      "source_sha256": "9be1ff8a36626ec0a07a419b7b4778beca160c6a52df8059bebf0ca57f18f242",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "widened_out_slot_delivery"
+}

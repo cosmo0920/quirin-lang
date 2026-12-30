@@ -21,6 +21,9 @@
 //! `unsigned int` typedef beside an untagged enum, so the fixtures read the
 //! same under LP64 and LLP64 (`docs/development/windows-types.md`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -154,9 +157,25 @@ fn rows(source: &str, functions: &[&str], clauses: Option<&str>) -> Vec<NullFunc
         Some(text) => bounds(text),
         None => BoundsContracts::default(),
     };
-    analyze_null_c11(&unit, &functions, &resource(), &environment)
+    let rows = analyze_null_c11(&unit, &functions, &resource(), &environment)
         .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{text}"))
-        .functions
+        .functions;
+    for row in &rows {
+        record_row(&text, row);
+    }
+    rows
+}
+
+/// Reports one analysed function to the lock replay.
+fn record_row(source: &str, row: &NullFunctionRow) {
+    verdict_lock::record_running_case(
+        &format!("// function: {}\n{source}", row.function),
+        row.verdict,
+        row.checks
+            .iter()
+            .map(|check| check.outcome.to_string())
+            .collect(),
+    );
 }
 
 fn row<'a>(rows: &'a [NullFunctionRow], function: &str) -> &'a NullFunctionRow {
@@ -475,4 +494,46 @@ int short_circuit_or_true_lhs(ArrayValue *source) {
             "negative control `{name}` must not infer quant null-deref #source: {r:#?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/otel_null_short_circuit_formal.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "otel_null_short_circuit_formal",
+        "each function analysed",
+        "otel_null_short_circuit_formal",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("otel.qv", RESOURCE),
+            ("otel_bounds.qv", WELLFORMED),
+        ]),
+        &[
+            (
+                "clone_array_and_clone_kvlist_infer_null_deref_and_callers_discharge",
+                clone_array_and_clone_kvlist_infer_null_deref_and_callers_discharge as fn(),
+            ),
+            (
+                "conditional_caller_passing_unchecked_pointer_gets_call_precondition_candidate",
+                conditional_caller_passing_unchecked_pointer_gets_call_precondition_candidate
+                    as fn(),
+            ),
+            (
+                "init_decl_while_and_false_or_prefix_infer_null_deref",
+                init_decl_while_and_false_or_prefix_infer_null_deref as fn(),
+            ),
+            (
+                "negative_controls_do_not_infer_null_deref",
+                negative_controls_do_not_infer_null_deref as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/otel_null_short_circuit_formal.verdicts.lock"
+    ));
 }

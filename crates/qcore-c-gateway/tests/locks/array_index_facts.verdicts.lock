@@ -40,7 +40,7 @@
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
       "diagnostics": [
-        "index into `a[5]` unproved ([0, +inf))",
+        "index into `a[5]` unproved ([0, 90])",
         "source review: unproved"
       ],
       "entry": "bad_addend_case",
@@ -76,7 +76,7 @@
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
       "diagnostics": [
-        "index into `a[5]` unproved ([0, +inf))",
+        "index into `a[5]` unproved ([0, 90])",
         "source review: unproved"
       ],
       "entry": "bad_addend_goto_in",
@@ -136,7 +136,7 @@
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
       "diagnostics": [
-        "out-of-bounds index into `a[5]` ([90, +inf))",
+        "out-of-bounds index into `a[5]` ([90, 94])",
         "source review: unproved"
       ],
       "entry": "bad_addend_step",
@@ -10373,7 +10373,7 @@
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
       "diagnostics": [
-        "out-of-bounds index into `a[8]` ([90, 98])",
+        "out-of-bounds index into `a[8]` ([90, 97])",
         "source review: unproved"
       ],
       "entry": "bad_unequal_step",
@@ -10588,35 +10588,29 @@
     "ok_addend": {
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
-      "diagnostics": [
-        "index into `a[5]` unproved ([0, +inf))"
-      ],
+      "diagnostics": [],
       "entry": "ok_addend",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "c7157ad04f2d1e2a7ffca12fd768ae72250bfe60b933d52af5d26c67b7d91da8",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_addend_call": {
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
-      "diagnostics": [
-        "index into `a[5]` unproved ([0, +inf))"
-      ],
+      "diagnostics": [],
       "entry": "ok_addend_call",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "168b47dc3bc6889f4ea40e2df7296d724c11962280572345db169809651bf3c5",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_addend_exposed": {
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
-      "diagnostics": [
-        "index into `a[5]` unproved ([0, +inf))"
-      ],
+      "diagnostics": [],
       "entry": "ok_addend_exposed",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "fca01188b60454fae59cf9ea4166417b0e0c8b1fb6b1dbd482d9eccbd4621c87",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_const": {
       "contracts": "derived.qv",
@@ -11678,13 +11672,11 @@
     "ok_sum_flipped": {
       "contracts": "facts.qv",
       "contracts_sha256": "4a8c92b7222ac61695f2d47a7dfee66e7c08d546882e896c1e5ef3c982b2e6f5",
-      "diagnostics": [
-        "index into `a[10]` unproved ([0, +inf))"
-      ],
+      "diagnostics": [],
       "entry": "ok_sum_flipped",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "ae70534405d1bcbef775b0c39b8e1d198c712b87ca85f2b3ef6ce0b81a4a94ec",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_sum_promoted": {
       "contracts": "facts.qv",
@@ -11698,13 +11690,11 @@
     "ok_sum_swapped": {
       "contracts": "facts.qv",
       "contracts_sha256": "4a8c92b7222ac61695f2d47a7dfee66e7c08d546882e896c1e5ef3c982b2e6f5",
-      "diagnostics": [
-        "index into `a[10]` unproved ([0, +inf))"
-      ],
+      "diagnostics": [],
       "entry": "ok_sum_swapped",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "43a36bf70f1ff455ae78352a286014da7ce8870dee1eb39b0ce7805c73966beb",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_truth_and": {
       "contracts": "prefixes.qv",
@@ -11929,35 +11919,29 @@
     "ok_unequal": {
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
-      "diagnostics": [
-        "index into `a[8]` unproved ([0, 8])"
-      ],
+      "diagnostics": [],
       "entry": "ok_unequal",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "46622d80a26443d2ab3ce043eeb680b746df67ed43200572d251e87c321b228e",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_unequal_call": {
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
-      "diagnostics": [
-        "index into `a[8]` unproved ([0, 8])"
-      ],
+      "diagnostics": [],
       "entry": "ok_unequal_call",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "6284f8bc40c332af4525a63c675d54e9951dd9b62f775d1444c223c2d7b57b56",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_unequal_exposed": {
       "contracts": "derived.qv",
       "contracts_sha256": "a6b2887900d786d1d84abfb5ebe475bfa66aebcd030f9e67429fc8324481b8ab",
-      "diagnostics": [
-        "index into `a[8]` unproved ([0, 8])"
-      ],
+      "diagnostics": [],
       "entry": "ok_unequal_exposed",
-      "rule_citation": null,
+      "rule_citation": "QCore.ArrayRefinement",
       "source_sha256": "e002c5a9f6e8a8f9783bafd6a50ea73fb5bfee32f736f76e88ecdeed5a88a990",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "ok_via": {
       "contracts": "elements.qv",
