@@ -799,3 +799,196 @@ fn a_provider_needs_a_load_path_and_an_output_is_required() {
     assert!(stderr(&output).contains("--output"), "{}", stderr(&output));
     assert!(!directory.join("out/request.json").exists());
 }
+
+/// Card `SUBCOMMAND-HOST-REPORT-SCOPE`: a subcommand join over a bound host
+/// report carries its verdict tuple and unit coverage, names its partial scope
+/// for a named subset report, and fails closed to `Unknown` for an unnamed
+/// partial report or a mismatched/incompatible scope.
+#[test]
+fn bound_host_report_preserves_scope_and_fails_closed_on_unnamed_subset_or_mismatch() {
+    let _serial = serial();
+    let directory = scratch("host-report-scope");
+    plugin(&directory, "noop", &emit(&response(&json!([]), &json!([]))));
+
+    // 1. Whole bound host report: preserves verdict tuple, unit coverage, and Safe aggregate.
+    let whole_path = directory.join("whole.json");
+    let whole_body = json!({
+        "schema_version": 1,
+        "source_revision": "rev-whole",
+        "property": "resource-custody.v1",
+        "semantic_profile": "c11-custody.v1",
+        "scope": "whole configured target",
+        "bounds": "single-path gateway budget",
+        "assumptions": ["declared-libc-contracts"],
+        "evidence_version": "qcore-audit-report.v1",
+        "units": [
+            {"library": "core", "file": "a.c", "status": "Safe", "reason": "", "reason_code": null},
+            {"library": "core", "file": "b.c", "status": "Safe", "reason": "", "reason_code": null}
+        ]
+    })
+    .to_string();
+    std::fs::write(&whole_path, &whole_body).unwrap();
+    std::fs::write(
+        whole_path.with_extension("invocation.json"),
+        json!({
+            "report_sha256": qcore_schemas::sha256_hex(whole_body.as_bytes()),
+            "source_revision": "rev-whole",
+            "semantic_profile": "c11-custody.v1"
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let output = run(
+        &directory,
+        &["--audit-report", whole_path.to_str().unwrap()],
+        "noop",
+        &[],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let whole_rep = report(&directory, "noop");
+    let whole_inv = invocation(&directory, "noop");
+    assert_eq!(whole_rep["verdict"], "Safe");
+    assert_eq!(whole_inv["verdict"], "Safe");
+    assert_eq!(whole_rep["host_report_scope"]["status"], "whole");
+    assert_eq!(
+        whole_rep["host_report_scope"]["verdict_tuple"]["semantic_profile"],
+        "c11-custody.v1"
+    );
+    assert_eq!(
+        whole_rep["host_report_scope"]["verdict_tuple"]["scope"],
+        "whole configured target"
+    );
+    assert_eq!(
+        whole_rep["host_report_scope"]["verdict_tuple"]["bounds"],
+        "single-path gateway budget"
+    );
+    assert_eq!(
+        whole_rep["host_report_scope"]["verdict_tuple"]["evidence_version"],
+        "qcore-audit-report.v1"
+    );
+    assert_eq!(
+        whole_rep["host_report_scope"]["unit_coverage"]["reported_units"],
+        2
+    );
+    assert_eq!(whole_rep["aggregate_scope"]["kind"], "whole");
+    assert_eq!(whole_inv["aggregate_scope"]["kind"], "whole");
+    assert_eq!(
+        whole_rep["rows"][0]["host"]["verdict_tuple"]["semantic_profile"],
+        "c11-custody.v1"
+    );
+
+    // 2. Named subset host report: aggregate preserves Safe AND names its partial scope.
+    let named_path = directory.join("named-subset.json");
+    let named_body = json!({
+        "schema_version": 1,
+        "source_revision": "rev-whole",
+        "semantic_profile": "c11-custody.v1",
+        "scope": "generic resource projection",
+        "total_units": 3,
+        "units": [
+            {"library": "core", "file": "a.c", "status": "Safe", "reason": "", "reason_code": null}
+        ]
+    })
+    .to_string();
+    std::fs::write(&named_path, &named_body).unwrap();
+    std::fs::write(
+        named_path.with_extension("invocation.json"),
+        json!({
+            "report_sha256": qcore_schemas::sha256_hex(named_body.as_bytes()),
+            "source_revision": "rev-whole",
+            "selection": {
+                "name": "subset-a",
+                "groups": [{"library": "core", "files": ["a.c"]}]
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let output = run(
+        &directory,
+        &["--audit-report", named_path.to_str().unwrap()],
+        "noop",
+        &[],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let named_rep = report(&directory, "noop");
+    let named_inv = invocation(&directory, "noop");
+    assert_eq!(named_rep["verdict"], "Safe");
+    assert_eq!(named_rep["host_report_scope"]["status"], "partial_scoped");
+    assert_eq!(named_rep["aggregate_scope"]["kind"], "partial");
+    assert_eq!(named_rep["aggregate_scope"]["scope_name"], "subset-a");
+    assert_eq!(named_rep["aggregate_scope"]["reported_units"], 1);
+    assert_eq!(named_rep["aggregate_scope"]["total_units"], 3);
+    assert_eq!(named_inv["aggregate_scope"]["scope_name"], "subset-a");
+
+    // 3. Unnamed partial host report: fails closed to Unknown aggregate.
+    let unnamed_path = directory.join("unnamed-subset.json");
+    let unnamed_body = json!({
+        "schema_version": 1,
+        "semantic_profile": "c11-custody.v1",
+        "scope": "generic resource projection",
+        "total_units": 3,
+        "units": [
+            {"library": "core", "file": "a.c", "status": "Safe", "reason": "", "reason_code": null}
+        ]
+    })
+    .to_string();
+    std::fs::write(&unnamed_path, &unnamed_body).unwrap();
+    std::fs::write(
+        unnamed_path.with_extension("invocation.json"),
+        json!({"report_sha256": qcore_schemas::sha256_hex(unnamed_body.as_bytes())}).to_string(),
+    )
+    .unwrap();
+    let output = run(
+        &directory,
+        &["--audit-report", unnamed_path.to_str().unwrap()],
+        "noop",
+        &[],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let unnamed_rep = report(&directory, "noop");
+    let unnamed_inv = invocation(&directory, "noop");
+    assert_eq!(unnamed_rep["verdict"], "Unknown");
+    assert_eq!(unnamed_inv["verdict"], "Unknown");
+    assert_eq!(
+        unnamed_rep["host_report_scope"]["status"],
+        "partial_unnamed"
+    );
+    assert_eq!(unnamed_rep["aggregate_scope"]["kind"], "partial_unnamed");
+    assert!(unnamed_rep["reasons"].as_array().unwrap().iter().any(|r| {
+        r["detail"]
+            .as_str()
+            .is_some_and(|d| d.contains("host-report-scope-partial-unnamed"))
+    }));
+
+    // 4. Mismatched claim semantic_profile against bound host report -> row and aggregate Unknown.
+    let mut wrong_profile_claim = claim("Safe");
+    wrong_profile_claim["artifact"] = json!("a.c");
+    wrong_profile_claim["semantic_profile"] = json!("incompatible-profile.v9");
+    plugin(
+        &directory,
+        "wrong-prof",
+        &emit(&response(&json!([]), &json!([wrong_profile_claim]))),
+    );
+    let output = run(
+        &directory,
+        &["--audit-report", whole_path.to_str().unwrap()],
+        "wrong-prof",
+        &[],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let mismatch_rep = report(&directory, "wrong-prof");
+    assert_eq!(mismatch_rep["verdict"], "Unknown");
+    let row_a = mismatch_rep["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["artifact"] == "a.c")
+        .unwrap();
+    assert_eq!(row_a["verdict"], "Unknown");
+    assert!(row_a["reasons"].as_array().unwrap().iter().any(|r| {
+        r["detail"]
+            .as_str()
+            .is_some_and(|d| d.contains("host-report-scope-mismatch"))
+    }));
+}

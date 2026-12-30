@@ -473,6 +473,9 @@ pub struct Prepared {
     pub host: BTreeMap<String, ReasonedVerdict>,
     /// Provenance trust verification of `--audit-report` (`W45-SUBCOMMAND-HOST-REPORT-TRUST`).
     pub host_report_trust: Option<HostReportTrust>,
+    /// Verdict tuple, unit coverage, and scope compatibility of `--audit-report`
+    /// (`SUBCOMMAND-HOST-REPORT-SCOPE`).
+    pub host_report_scope: Option<HostReportScope>,
     /// Parsed `--audit-report` JSON for function/unit row composition
     /// (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
     pub host_report_document: Option<Value>,
@@ -623,29 +626,42 @@ pub fn prepare(
         });
     }
 
-    let (host, audit_report, host_report_trust, host_report_document) = match &options.audit_report
-    {
-        None => (BTreeMap::new(), None, None, None),
-        Some(path) => {
-            let path = cwd.join(path);
-            let canonical = path
-                .canonicalize()
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            let bytes = read(&canonical)?;
-            let file_identity = FileIdentity {
-                sha256: sha256_hex(&bytes),
-                path: canonical.display().to_string(),
-            };
-            let document: Value = serde_json::from_slice(&bytes)
-                .map_err(|error| format!("{}: {error}", canonical.display()))?;
-            let parsed_host = host_verdicts(&document)
-                .map_err(|error| format!("{}: {error}", canonical.display()))?;
-            let trust =
-                verify_host_report_trust(&canonical, &bytes, &document, &verified_checkpoints);
-            let host = apply_host_report_trust(parsed_host, &trust);
-            (host, Some(file_identity), Some(trust), Some(document))
-        }
-    };
+    let (host, audit_report, host_report_trust, host_report_scope, host_report_document) =
+        match &options.audit_report {
+            None => (BTreeMap::new(), None, None, None, None),
+            Some(path) => {
+                let path = cwd.join(path);
+                let canonical = path
+                    .canonicalize()
+                    .map_err(|error| format!("{}: {error}", path.display()))?;
+                let bytes = read(&canonical)?;
+                let file_identity = FileIdentity {
+                    sha256: sha256_hex(&bytes),
+                    path: canonical.display().to_string(),
+                };
+                let document: Value = serde_json::from_slice(&bytes)
+                    .map_err(|error| format!("{}: {error}", canonical.display()))?;
+                let parsed_host = host_verdicts(&document)
+                    .map_err(|error| format!("{}: {error}", canonical.display()))?;
+                let trust =
+                    verify_host_report_trust(&canonical, &bytes, &document, &verified_checkpoints);
+                let scope = extract_host_report_scope(
+                    &canonical,
+                    &document,
+                    &verified_checkpoints,
+                    &identity,
+                );
+                let host = apply_host_report_trust(parsed_host, &trust);
+                let host = apply_host_report_scope_to_host(host, &scope);
+                (
+                    host,
+                    Some(file_identity),
+                    Some(trust),
+                    Some(scope),
+                    Some(document),
+                )
+            }
+        };
 
     let executable = executable
         .canonicalize()
@@ -692,6 +708,7 @@ pub fn prepare(
         environment,
         host,
         host_report_trust,
+        host_report_scope,
         host_report_document,
         slot_wait_limit_ms,
         wall_limit_ms,
@@ -1080,6 +1097,628 @@ pub fn apply_host_report_trust(
     host.into_iter()
         .map(|(file, verdict)| (file, verdict.join(downgrade.clone())))
         .collect()
+}
+
+/// The host report's verdict-contract tuple (AGENTS.md invariant 2; card
+/// `SUBCOMMAND-HOST-REPORT-SCOPE`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HostVerdictTuple {
+    pub property: String,
+    pub semantic_profile: String,
+    pub scope: String,
+    pub bounds: String,
+    pub assumptions: BTreeSet<String>,
+    pub evidence_version: String,
+}
+
+/// Classification of how much of the audited unit universe a host report covers
+/// (`SUBCOMMAND-HOST-REPORT-SCOPE`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum HostCoverageKind {
+    /// Whole-universe report: no subset selection and no checkpoint units omitted.
+    Whole,
+    /// Partial/subset report whose partial scope is explicitly named.
+    PartialNamed { scope_name: String },
+    /// Partial/subset report without a named partial scope (fails closed on aggregate).
+    PartialUnnamed { reason: String },
+}
+
+/// Unit coverage summary extracted from `--audit-report`, its sibling records,
+/// and any verified `--qo` checkpoints (`SUBCOMMAND-HOST-REPORT-SCOPE`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct HostUnitCoverage {
+    pub reported_units: usize,
+    pub total_units: Option<usize>,
+    pub reported_files: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing_checkpoint_files: Vec<String>,
+    #[serde(flatten)]
+    pub coverage: HostCoverageKind,
+}
+
+/// Abstract coverage evidence (`QCore.SubcommandHostReportScope.CoverageEvidence`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoverageEvidence {
+    Whole,
+    PartialNamed,
+    PartialUnnamed,
+}
+
+/// Abstract scope compatibility (`QCore.SubcommandHostReportScope.ScopeCompatibility`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScopeCompatibility {
+    Compatible,
+    Mismatched,
+}
+
+/// Pure scope classification (`QCore.SubcommandHostReportScope.HostScopeClass`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostScopeClass {
+    WholeCompatible,
+    PartialScoped,
+    FailClosedUnknown,
+}
+
+/// Pure scope decision (`QCore.SubcommandHostReportScope.classifyHostScope`,
+/// bound to it by `tests/vectors/subcommand_host_report_scope.vectors.json`):
+/// any scope mismatch or unnamed partial coverage fails closed to
+/// [`HostScopeClass::FailClosedUnknown`]; named partial coverage yields
+/// [`HostScopeClass::PartialScoped`]; whole compatible coverage yields
+/// [`HostScopeClass::WholeCompatible`].
+#[must_use]
+pub fn classify_host_report_scope(
+    coverage: CoverageEvidence,
+    compatibility: ScopeCompatibility,
+) -> HostScopeClass {
+    match (compatibility, coverage) {
+        (ScopeCompatibility::Mismatched, _)
+        | (ScopeCompatibility::Compatible, CoverageEvidence::PartialUnnamed) => {
+            HostScopeClass::FailClosedUnknown
+        }
+        (ScopeCompatibility::Compatible, CoverageEvidence::Whole) => {
+            HostScopeClass::WholeCompatible
+        }
+        (ScopeCompatibility::Compatible, CoverageEvidence::PartialNamed) => {
+            HostScopeClass::PartialScoped
+        }
+    }
+}
+
+/// Preserved verdict tuple, unit coverage, and scope compatibility of a bound
+/// `--audit-report` (`SUBCOMMAND-HOST-REPORT-SCOPE`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct HostReportScope {
+    pub status: &'static str,
+    pub verdict_tuple: HostVerdictTuple,
+    pub unit_coverage: HostUnitCoverage,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mismatch_reason: Option<String>,
+    /// Explicit `semantic_profile` / `profile` declared by the host report or
+    /// its sibling invocation record, used to check subcommand claim compatibility.
+    #[serde(skip)]
+    pub explicit_semantic_profile: Option<String>,
+}
+
+impl HostReportScope {
+    #[must_use]
+    pub fn coverage_evidence(&self) -> CoverageEvidence {
+        match &self.unit_coverage.coverage {
+            HostCoverageKind::Whole => CoverageEvidence::Whole,
+            HostCoverageKind::PartialNamed { .. } => CoverageEvidence::PartialNamed,
+            HostCoverageKind::PartialUnnamed { .. } => CoverageEvidence::PartialUnnamed,
+        }
+    }
+
+    #[must_use]
+    pub fn compatibility(&self) -> ScopeCompatibility {
+        if self.mismatch_reason.is_some() {
+            ScopeCompatibility::Mismatched
+        } else {
+            ScopeCompatibility::Compatible
+        }
+    }
+
+    #[must_use]
+    pub fn scope_class(&self) -> HostScopeClass {
+        classify_host_report_scope(self.coverage_evidence(), self.compatibility())
+    }
+
+    /// Aggregate scope descriptor recorded on the subcommand report and
+    /// invocation record so a partial aggregate always names its scope (or
+    /// records why it failed closed to `Unknown`).
+    #[must_use]
+    pub fn aggregate_scope_json(&self) -> Value {
+        if let Some(reason) = &self.mismatch_reason {
+            return json!({
+                "kind": "mismatch",
+                "reported_units": self.unit_coverage.reported_units,
+                "total_units": self.unit_coverage.total_units,
+                "reason": reason,
+            });
+        }
+        match &self.unit_coverage.coverage {
+            HostCoverageKind::Whole => json!({
+                "kind": "whole",
+                "reported_units": self.unit_coverage.reported_units,
+                "total_units": self.unit_coverage.total_units,
+            }),
+            HostCoverageKind::PartialNamed { scope_name } => json!({
+                "kind": "partial",
+                "scope_name": scope_name,
+                "reported_units": self.unit_coverage.reported_units,
+                "total_units": self.unit_coverage.total_units,
+            }),
+            HostCoverageKind::PartialUnnamed { reason } => json!({
+                "kind": "partial_unnamed",
+                "reported_units": self.unit_coverage.reported_units,
+                "total_units": self.unit_coverage.total_units,
+                "reason": reason,
+            }),
+        }
+    }
+
+    /// Per-row host coverage summary attached beside `verdict_tuple` on joined rows.
+    #[must_use]
+    pub fn row_coverage_json(&self) -> Value {
+        json!({
+            "status": self.status,
+            "reported_units": self.unit_coverage.reported_units,
+            "total_units": self.unit_coverage.total_units,
+            "coverage": self.unit_coverage.coverage,
+        })
+    }
+}
+
+fn non_empty_str(value: Option<&Value>) -> Option<String> {
+    value
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+fn read_json_object(path: &Path) -> Option<Value> {
+    let bytes = fs::read(path).ok()?;
+    let value: Value = serde_json::from_slice(&bytes).ok()?;
+    value.is_object().then_some(value)
+}
+
+fn is_subset_selection_object(selection: &Value) -> bool {
+    let Some(obj) = selection.as_object() else {
+        return false;
+    };
+    obj.contains_key("groups")
+        || obj.contains_key("name")
+        || obj.contains_key("scope_name")
+        || obj.get("partial").and_then(Value::as_bool) == Some(true)
+}
+
+fn collect_selection_files(selection: &Value) -> BTreeSet<String> {
+    let mut files = BTreeSet::new();
+    for group in selection["groups"].as_array().into_iter().flatten() {
+        for file in group["files"].as_array().into_iter().flatten() {
+            if let Some(file) = file.as_str().filter(|s| !s.is_empty()) {
+                files.insert(file.to_owned());
+            }
+        }
+    }
+    files
+}
+
+/// Extract the host report's verdict tuple, unit coverage, and scope
+/// compatibility from `--audit-report`, its sibling records
+/// (`.invocation.json`, `.components.json`, `.contracts.json`,
+/// `.assumptions.json`), and verified `--qo` checkpoints
+/// (`SUBCOMMAND-HOST-REPORT-SCOPE`).
+#[must_use]
+pub fn extract_host_report_scope(
+    report_path: &Path,
+    document: &Value,
+    verified_checkpoints: &[VerifiedCheckpointRows],
+    checkpoint_identity: &AuditIdentity,
+) -> HostReportScope {
+    let invocation = read_json_object(&report_path.with_extension("invocation.json"));
+    let components_sidecar: Option<qcore_schemas::composition::ComponentSidecar> =
+        fs::read(crate::report_components::sidecar_path(report_path))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    let contracts_sidecar = read_json_object(&report_path.with_extension("contracts.json"));
+    let assumptions_sidecar = read_json_object(&report_path.with_extension("assumptions.json"));
+
+    let first_component = components_sidecar
+        .as_ref()
+        .and_then(|sidecar| sidecar.contribution.components().next());
+
+    let mut reported_files_set = BTreeSet::new();
+    let mut libraries = BTreeSet::new();
+    for unit in document["units"].as_array().into_iter().flatten() {
+        if unit["status"].as_str() == Some("data_only") {
+            continue;
+        }
+        if let Some(file) = non_empty_str(unit.get("file")) {
+            reported_files_set.insert(file);
+        }
+        if let Some(library) = non_empty_str(unit.get("library")) {
+            libraries.insert(library);
+        }
+    }
+    let reported_files: Vec<String> = reported_files_set.iter().cloned().collect();
+    let reported_units = reported_files.len();
+
+    let mut checkpoint_files_set = BTreeSet::new();
+    for checkpoint in verified_checkpoints {
+        for row in &checkpoint.rows {
+            if row["status"].as_str() == Some("data_only") {
+                continue;
+            }
+            if let Some(file) = non_empty_str(row.get("file")) {
+                checkpoint_files_set.insert(file);
+            }
+        }
+    }
+    let missing_checkpoint_files: Vec<String> = checkpoint_files_set
+        .difference(&reported_files_set)
+        .cloned()
+        .collect();
+
+    let declared_total_units = document["unit_coverage"]["total_units"]
+        .as_u64()
+        .or_else(|| document["total_units"].as_u64())
+        .and_then(|value| usize::try_from(value).ok());
+    let total_units = declared_total_units
+        .or_else(|| (!checkpoint_files_set.is_empty()).then_some(checkpoint_files_set.len()));
+
+    // Detect an explicit subset selection from the report or its sidecars.
+    let selection_record = document
+        .get("unit_selection")
+        .or_else(|| document.get("selection"))
+        .filter(|value| is_subset_selection_object(value))
+        .or_else(|| {
+            document
+                .get("unit_coverage")
+                .filter(|value| is_subset_selection_object(value))
+        })
+        .or_else(|| {
+            invocation
+                .as_ref()
+                .and_then(|inv| inv.get("selection"))
+                .filter(|value| is_subset_selection_object(value))
+        })
+        .or_else(|| {
+            contracts_sidecar
+                .as_ref()
+                .and_then(|doc| doc.get("unit_selection"))
+                .filter(|value| is_subset_selection_object(value))
+        })
+        .or_else(|| {
+            assumptions_sidecar
+                .as_ref()
+                .and_then(|doc| doc.get("unit_selection"))
+                .filter(|value| is_subset_selection_object(value))
+        });
+
+    let selection_name = selection_record.and_then(|sel| {
+        non_empty_str(sel.get("scope_name")).or_else(|| non_empty_str(sel.get("name")))
+    });
+    let selection_files = selection_record
+        .map(collect_selection_files)
+        .unwrap_or_default();
+
+    // Check scope compatibility (fail-closed on any contradiction).
+    let doc_explicit_profile = non_empty_str(document.get("semantic_profile"))
+        .or_else(|| non_empty_str(document.get("profile")));
+    let inv_explicit_profile = invocation.as_ref().and_then(|inv| {
+        non_empty_str(inv.get("semantic_profile")).or_else(|| non_empty_str(inv.get("profile")))
+    });
+
+    let mut mismatch_reason: Option<String> = None;
+    if let (Some(doc_prof), Some(inv_prof)) = (&doc_explicit_profile, &inv_explicit_profile)
+        && doc_prof != inv_prof
+    {
+        mismatch_reason = Some(format!(
+            "host report semantic_profile `{doc_prof}` disagrees with sibling invocation record `{inv_prof}`"
+        ));
+    }
+    if mismatch_reason.is_none()
+        && let Some(doc_rev) = non_empty_str(document.get("source_revision"))
+    {
+        if let Some(inv_rev) = invocation
+            .as_ref()
+            .and_then(|inv| non_empty_str(inv.get("source_revision")))
+            && doc_rev != inv_rev
+        {
+            mismatch_reason = Some(format!(
+                "host report source_revision `{doc_rev}` disagrees with sibling invocation record `{inv_rev}`"
+            ));
+        } else if let Some(cp_rev) = checkpoint_identity
+            .revision
+            .as_deref()
+            .filter(|rev| !rev.is_empty())
+            && doc_rev != cp_rev
+        {
+            mismatch_reason = Some(format!(
+                "host report source_revision `{doc_rev}` disagrees with verified checkpoint revision `{cp_rev}`"
+            ));
+        }
+    }
+    if mismatch_reason.is_none()
+        && let Some(total) = declared_total_units
+        && total < reported_units
+    {
+        mismatch_reason = Some(format!(
+            "host report declares total_units={total} which is fewer than reported_units={reported_units}"
+        ));
+    }
+    if mismatch_reason.is_none()
+        && !selection_files.is_empty()
+        && let Some(extra) = reported_files_set.difference(&selection_files).next()
+    {
+        mismatch_reason = Some(format!(
+            "host report includes unit `{extra}` outside its declared unit selection"
+        ));
+    }
+
+    // Classify unit coverage (whole vs named partial vs unnamed partial).
+    let is_partial = selection_record.is_some()
+        || !missing_checkpoint_files.is_empty()
+        || declared_total_units.is_some_and(|total| total > reported_units);
+    let coverage = if !is_partial {
+        HostCoverageKind::Whole
+    } else if let Some(scope_name) = selection_name {
+        HostCoverageKind::PartialNamed { scope_name }
+    } else if !missing_checkpoint_files.is_empty() {
+        HostCoverageKind::PartialUnnamed {
+            reason: format!(
+                "host report covers {reported_units} of {} checkpoint unit(s) without a named partial scope (missing e.g. `{}`)",
+                checkpoint_files_set.len(),
+                missing_checkpoint_files[0]
+            ),
+        }
+    } else if let Some(total) = declared_total_units.filter(|total| *total > reported_units) {
+        HostCoverageKind::PartialUnnamed {
+            reason: format!(
+                "host report covers {reported_units} of {total} unit(s) without a named partial scope"
+            ),
+        }
+    } else {
+        HostCoverageKind::PartialUnnamed {
+            reason: "host report carries a subset selection with no named partial scope".into(),
+        }
+    };
+
+    // Build the preserved verdict tuple (AGENTS.md invariant 2).
+    let property = non_empty_str(document.get("property"))
+        .or_else(|| first_component.map(|component| component.property.clone()))
+        .unwrap_or_else(|| crate::report_components::PROPERTY.to_owned());
+
+    let explicit_semantic_profile = doc_explicit_profile.or(inv_explicit_profile);
+    let semantic_profile = explicit_semantic_profile
+        .clone()
+        .or_else(|| {
+            invocation
+                .as_ref()
+                .and_then(|inv| non_empty_str(inv.get("mode")))
+        })
+        .or_else(|| {
+            invocation
+                .as_ref()
+                .and_then(|inv| non_empty_str(inv.get("profile_directory")))
+        })
+        .or_else(|| {
+            (!libraries.is_empty()).then(|| libraries.into_iter().collect::<Vec<_>>().join(","))
+        })
+        .unwrap_or_else(|| "unrecorded".to_owned());
+
+    let scope = non_empty_str(document.get("scope"))
+        .or_else(|| first_component.map(|component| component.verdict.scope.clone()))
+        .unwrap_or_else(|| "unrecorded".to_owned());
+
+    let bounds = non_empty_str(document.get("bounds"))
+        .or_else(|| first_component.map(|component| component.verdict.bounds.clone()))
+        .unwrap_or_else(|| {
+            if document.get("scope").and_then(Value::as_str).is_some() {
+                "existing gateway budgets; no new hypothesis discharge".to_owned()
+            } else {
+                "unrecorded".to_owned()
+            }
+        });
+
+    let mut assumptions = BTreeSet::new();
+    match document.get("assumptions") {
+        Some(Value::Array(items)) => {
+            for item in items {
+                if let Some(text) = non_empty_str(Some(item)) {
+                    assumptions.insert(text);
+                }
+            }
+        }
+        Some(Value::Object(map)) => {
+            for (key, value) in map {
+                if let Some(text) = value.as_str() {
+                    assumptions.insert(format!("{key}={text}"));
+                } else {
+                    assumptions.insert(format!("{key}={value}"));
+                }
+            }
+        }
+        _ => {}
+    }
+    if let Some(mode) = non_empty_str(document.pointer("/evidence/mode")) {
+        assumptions.insert(format!("evidence_mode={mode}"));
+    }
+    if let Some(inv) = &invocation {
+        for rule in inv["gateway_rules_off"].as_array().into_iter().flatten() {
+            if let Some(rule) = non_empty_str(Some(rule)) {
+                assumptions.insert(format!("gateway_rules_off={rule}"));
+            }
+        }
+        if inv
+            .get("assumed_configuration")
+            .is_some_and(|value| !value.is_null())
+        {
+            assumptions.insert("assumed-configuration".to_owned());
+        }
+    }
+    match &coverage {
+        HostCoverageKind::PartialNamed { scope_name } => {
+            assumptions.insert(format!("unit_selection={scope_name}"));
+        }
+        HostCoverageKind::PartialUnnamed { .. } => {
+            assumptions.insert("unit_selection=unnamed".to_owned());
+        }
+        HostCoverageKind::Whole => {}
+    }
+    if let Some(sidecar) = &components_sidecar {
+        for component in sidecar.contribution.components() {
+            assumptions.extend(component.verdict.assumptions.iter().cloned());
+        }
+    }
+
+    let evidence_version = non_empty_str(document.get("evidence_version"))
+        .or_else(|| {
+            document
+                .get("evidence_version")
+                .and_then(Value::as_u64)
+                .map(|v| v.to_string())
+        })
+        .or_else(|| first_component.map(|component| component.verdict.evidence_version.clone()))
+        .or_else(|| {
+            document
+                .get("schema_version")
+                .and_then(Value::as_u64)
+                .map(|v| format!("qcore-audit-report.v{v}"))
+        })
+        .unwrap_or_else(|| "unrecorded".to_owned());
+
+    let unit_coverage = HostUnitCoverage {
+        reported_units,
+        total_units,
+        reported_files,
+        missing_checkpoint_files,
+        coverage,
+    };
+    let verdict_tuple = HostVerdictTuple {
+        property,
+        semantic_profile,
+        scope,
+        bounds,
+        assumptions,
+        evidence_version,
+    };
+    let mut scope_record = HostReportScope {
+        status: "whole",
+        verdict_tuple,
+        unit_coverage,
+        mismatch_reason,
+        explicit_semantic_profile,
+    };
+    scope_record.status = match scope_record.scope_class() {
+        HostScopeClass::WholeCompatible => "whole",
+        HostScopeClass::PartialScoped => "partial_scoped",
+        HostScopeClass::FailClosedUnknown => {
+            if scope_record.mismatch_reason.is_some() {
+                "mismatch"
+            } else {
+                "partial_unnamed"
+            }
+        }
+    };
+    scope_record
+}
+
+/// Apply [`HostReportScope`] to parsed host unit verdicts: a scope mismatch
+/// joins every host row with `Unknown` (`host-report-scope-mismatch`); whole
+/// and compatible partial reports keep their per-unit host verdicts.
+#[must_use]
+pub fn apply_host_report_scope_to_host(
+    host: BTreeMap<String, ReasonedVerdict>,
+    scope: &HostReportScope,
+) -> BTreeMap<String, ReasonedVerdict> {
+    let Some(reason) = &scope.mismatch_reason else {
+        return host;
+    };
+    let downgrade = ReasonedVerdict::unknown(
+        ReasonCategory::ProviderFailure,
+        format!("host-report-scope-mismatch: {reason}"),
+    )
+    .expect("provider failure is an analyser category");
+    host.into_iter()
+        .map(|(file, verdict)| (file, verdict.join(downgrade.clone())))
+        .collect()
+}
+
+/// Fail closed when a subcommand claim targeting a host-report artifact
+/// declares an explicit `semantic_profile` that disagrees with the host
+/// report's explicitly declared `semantic_profile`.
+#[must_use]
+pub fn apply_host_report_scope_to_claim(
+    claim: &VerdictClaim,
+    mut contribution: Contribution,
+    host: &BTreeMap<String, ReasonedVerdict>,
+    scope: Option<&HostReportScope>,
+) -> Contribution {
+    let Some(scope) = scope else {
+        return contribution;
+    };
+    let Some(host_profile) = scope.explicit_semantic_profile.as_deref() else {
+        return contribution;
+    };
+    if host.contains_key(&claim.artifact)
+        && !claim.semantic_profile.is_empty()
+        && claim.semantic_profile != host_profile
+    {
+        let downgrade = ReasonedVerdict::unknown(
+            ReasonCategory::ProviderFailure,
+            format!(
+                "host-report-scope-mismatch: claim semantic_profile `{}` disagrees with host report semantic_profile `{host_profile}`",
+                claim.semantic_profile
+            ),
+        )
+        .expect("provider failure is an analyser category");
+        contribution.verdict = contribution.verdict.join(downgrade);
+    }
+    contribution
+}
+
+/// Apply [`HostReportScope`] to the subcommand aggregate verdict: an aggregate
+/// over an unnamed partial host report or a mismatched scope fails closed to
+/// `Unknown`; a whole or named-partial compatible report keeps its aggregate
+/// (with `aggregate_scope` naming the partial scope).
+#[must_use]
+pub fn apply_host_report_scope_to_aggregate(
+    aggregate: Option<ReasonedVerdict>,
+    scope: Option<&HostReportScope>,
+) -> Option<ReasonedVerdict> {
+    let (Some(aggregate), Some(scope)) = (aggregate, scope) else {
+        return aggregate;
+    };
+    match scope.scope_class() {
+        HostScopeClass::WholeCompatible | HostScopeClass::PartialScoped => Some(aggregate),
+        HostScopeClass::FailClosedUnknown => {
+            let (category, detail) = if let Some(reason) = &scope.mismatch_reason {
+                (
+                    ReasonCategory::ProviderFailure,
+                    format!("host-report-scope-mismatch: {reason}"),
+                )
+            } else if let HostCoverageKind::PartialUnnamed { reason } =
+                &scope.unit_coverage.coverage
+            {
+                (
+                    ReasonCategory::IncompleteObligationCoverage,
+                    format!("host-report-scope-partial-unnamed: {reason}"),
+                )
+            } else {
+                (
+                    ReasonCategory::IncompleteObligationCoverage,
+                    "host-report-scope-partial-unnamed: partial host report without a named scope"
+                        .to_owned(),
+                )
+            };
+            let downgrade = ReasonedVerdict::unknown(category, detail).expect("analyser category");
+            Some(aggregate.join(downgrade))
+        }
+    }
 }
 
 /// Non-certifying binding validator for subcommand check records
@@ -1667,6 +2306,21 @@ pub fn compose_audit_report_rows(
     run: &Contribution,
     claims: &[BoundSubcommandClaim],
 ) -> Value {
+    compose_audit_report_rows_with_scope(audit_report, host_trust, None, plugin_label, run, claims)
+}
+
+/// [`compose_audit_report_rows`], also carrying and enforcing [`HostReportScope`]
+/// (`SUBCOMMAND-HOST-REPORT-SCOPE`): records `host_report_scope` on the composed
+/// output and downgrades rows to `Unknown` on scope mismatch.
+#[must_use]
+pub fn compose_audit_report_rows_with_scope(
+    audit_report: &Value,
+    host_trust: Option<&HostReportTrust>,
+    host_scope: Option<&HostReportScope>,
+    plugin_label: &str,
+    run: &Contribution,
+    claims: &[BoundSubcommandClaim],
+) -> Value {
     use qcore_schemas::verdict::Verdict;
 
     let mut by_symbol: BTreeMap<&str, Vec<&BoundSubcommandClaim>> = BTreeMap::new();
@@ -1682,7 +2336,9 @@ pub fn compose_audit_report_rows(
         Some(HostReportTrust::Tampered { reason }) => {
             Some(format!("host-report-tampered: {reason}"))
         }
-        _ => None,
+        _ => host_scope
+            .and_then(|scope| scope.mismatch_reason.as_ref())
+            .map(|reason| format!("host-report-scope-mismatch: {reason}")),
     };
 
     let run_verdict = run.verdict.verdict();
@@ -1829,6 +2485,7 @@ pub fn compose_audit_report_rows(
 
     json!({
         "schema_version": 1,
+        "host_report_scope": host_scope,
         "composed_units": composed_unit_count,
         "composed_functions": composed_function_count,
         "counts": counts,
@@ -2323,6 +2980,12 @@ pub fn execute(
                 answer: Some(Answer::of_claim(proposed, &claim.reason, &classified)),
                 verdict,
             };
+            let contribution = apply_host_report_scope_to_claim(
+                claim,
+                contribution,
+                &prepared.host,
+                prepared.host_report_scope.as_ref(),
+            );
             bound_claims.push(BoundSubcommandClaim {
                 artifact: claim.artifact.clone(),
                 property: claim.property.clone(),
@@ -2332,15 +2995,22 @@ pub fn execute(
         }
     }
     let composed_audit_rows = prepared.host_report_document.as_ref().map(|document| {
-        compose_audit_report_rows(
+        compose_audit_report_rows_with_scope(
             document,
             prepared.host_report_trust.as_ref(),
+            prepared.host_report_scope.as_ref(),
             &label,
             &run,
             &bound_claims,
         )
     });
     let (rows, aggregate) = compose_rows(&prepared.host, &run, &joined_claims);
+    let aggregate =
+        apply_host_report_scope_to_aggregate(aggregate, prepared.host_report_scope.as_ref());
+    let aggregate_scope = prepared
+        .host_report_scope
+        .as_ref()
+        .map(HostReportScope::aggregate_scope_json);
     let run = run.verdict;
     let rows = rows
         .iter()
@@ -2348,9 +3018,17 @@ pub fn execute(
             let verdict = compose(records);
             json!({
                 "artifact": artifact,
-                "host": prepared.host.get(artifact).map(|host| json!({
-                    "verdict": host.verdict(), "reasons": host.reasons(),
-                })),
+                "host": prepared.host.get(artifact).map(|host| {
+                    let mut entry = json!({
+                        "verdict": host.verdict(),
+                        "reasons": host.reasons(),
+                    });
+                    if let Some(scope) = &prepared.host_report_scope {
+                        entry["verdict_tuple"] = json!(scope.verdict_tuple);
+                        entry["unit_coverage"] = scope.row_coverage_json();
+                    }
+                    entry
+                }),
                 "contributions": records.iter().map(Contribution::to_json).collect::<Vec<_>>(),
                 "verdict": verdict.verdict(),
                 "reasons": verdict.reasons(),
@@ -2385,6 +3063,8 @@ pub fn execute(
         "response_protocol_version": protocol_version,
         "request": prepared.request,
         "host_report_trust": prepared.host_report_trust,
+        "host_report_scope": prepared.host_report_scope,
+        "aggregate_scope": aggregate_scope,
         "run": run_record,
         "artifacts": artifacts,
         "diagnostics": response.as_ref().map(|response| response.diagnostics.clone()),
@@ -2427,6 +3107,8 @@ pub fn execute(
         "request_sha256": request_sha256,
         "report_sha256": report_sha256,
         "host_report_trust": prepared.host_report_trust,
+        "host_report_scope": prepared.host_report_scope,
+        "aggregate_scope": aggregate_scope,
         "outcome": if completed { "completed" } else { "failed" },
         "verdict": aggregate.as_ref().map(ReasonedVerdict::verdict),
     });
@@ -3609,5 +4291,362 @@ mod tests {
         assert_eq!(downgraded["units"][0]["host_verdict"]["status"], "Safe");
         assert_eq!(downgraded["units"][1]["status"], "Unknown");
         assert_eq!(downgraded["units"][2]["status"], "Unsafe");
+    }
+
+    /// Single-source decision-vector binding for
+    /// `QCore.SubcommandHostReportScope.classifyHostScope`
+    /// (`SUBCOMMAND-HOST-REPORT-SCOPE`,
+    /// `tests/vectors/subcommand_host_report_scope.vectors.json`).
+    #[test]
+    fn host_report_scope_decision_vectors_hold() {
+        let vf = crate::linker_parity::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/subcommand_host_report_scope.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "classify_host_scope",
+            |row| {
+                let coverage = match row.str("coverage") {
+                    "whole" => CoverageEvidence::Whole,
+                    "partialNamed" => CoverageEvidence::PartialNamed,
+                    "partialUnnamed" => CoverageEvidence::PartialUnnamed,
+                    other => panic!("unknown CoverageEvidence `{other}`"),
+                };
+                let compatibility = match row.str("compatibility") {
+                    "compatible" => ScopeCompatibility::Compatible,
+                    "mismatched" => ScopeCompatibility::Mismatched,
+                    other => panic!("unknown ScopeCompatibility `{other}`"),
+                };
+                match classify_host_report_scope(coverage, compatibility) {
+                    HostScopeClass::WholeCompatible => "wholeCompatible",
+                    HostScopeClass::PartialScoped => "partialScoped",
+                    HostScopeClass::FailClosedUnknown => "failClosedUnknown",
+                }
+            },
+            |row| row.expected_str(),
+        );
+        harness.finish();
+    }
+
+    #[test]
+    fn host_report_scope_preserves_verdict_tuple_and_whole_vs_partial_coverage() {
+        use qcore_schemas::verdict::Verdict;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!("qcore-host-report-scope-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // 1. Whole report with explicit verdict tuple and sibling invocation assumptions.
+        let whole_path = dir.join("whole.json");
+        let whole_doc = json!({
+            "schema_version": 1,
+            "source_revision": "rev-1",
+            "property": "resource-custody.v1",
+            "semantic_profile": "c11-custody.v1",
+            "scope": "whole configured target",
+            "bounds": "single-path gateway budget",
+            "assumptions": ["declared-libc-contracts"],
+            "evidence_version": "qcore-audit-report.v1",
+            "units": [
+                {"library": "core", "file": "a.c", "status": "Safe"},
+                {"library": "core", "file": "b.c", "status": "Safe"}
+            ]
+        });
+        fs::write(&whole_path, serde_json::to_vec(&whole_doc).unwrap()).unwrap();
+        fs::write(
+            whole_path.with_extension("invocation.json"),
+            serde_json::to_vec(&json!({
+                "source_revision": "rev-1",
+                "semantic_profile": "c11-custody.v1",
+                "gateway_rules_off": ["rule-99"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let whole_scope =
+            extract_host_report_scope(&whole_path, &whole_doc, &[], &AuditIdentity::default());
+        assert_eq!(whole_scope.status, "whole");
+        assert_eq!(whole_scope.scope_class(), HostScopeClass::WholeCompatible);
+        assert_eq!(whole_scope.verdict_tuple.property, "resource-custody.v1");
+        assert_eq!(whole_scope.verdict_tuple.semantic_profile, "c11-custody.v1");
+        assert_eq!(whole_scope.verdict_tuple.scope, "whole configured target");
+        assert_eq!(
+            whole_scope.verdict_tuple.bounds,
+            "single-path gateway budget"
+        );
+        assert_eq!(
+            whole_scope.verdict_tuple.evidence_version,
+            "qcore-audit-report.v1"
+        );
+        assert!(
+            whole_scope
+                .verdict_tuple
+                .assumptions
+                .contains("declared-libc-contracts")
+        );
+        assert!(
+            whole_scope
+                .verdict_tuple
+                .assumptions
+                .contains("gateway_rules_off=rule-99")
+        );
+        assert_eq!(whole_scope.unit_coverage.reported_units, 2);
+        assert_eq!(whole_scope.aggregate_scope_json()["kind"], "whole");
+        let whole_agg =
+            apply_host_report_scope_to_aggregate(Some(ReasonedVerdict::safe()), Some(&whole_scope))
+                .unwrap();
+        assert_eq!(whole_agg.verdict(), Verdict::Safe);
+
+        // 2. Named subset report via sibling invocation `selection`.
+        let named_path = dir.join("named-subset.json");
+        let named_doc = json!({
+            "schema_version": 1,
+            "source_revision": "rev-1",
+            "semantic_profile": "c11-custody.v1",
+            "scope": "generic resource projection",
+            "units": [
+                {"library": "core", "file": "a.c", "status": "Safe"}
+            ]
+        });
+        fs::write(&named_path, serde_json::to_vec(&named_doc).unwrap()).unwrap();
+        fs::write(
+            named_path.with_extension("invocation.json"),
+            serde_json::to_vec(&json!({
+                "source_revision": "rev-1",
+                "selection": {
+                    "name": "tls-subset",
+                    "groups": [{"library": "core", "files": ["a.c"]}]
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let named_scope = extract_host_report_scope(
+            &named_path,
+            &named_doc,
+            &[VerifiedCheckpointRows {
+                sha256: "a".repeat(64),
+                rows: vec![
+                    json!({"library": "core", "file": "a.c", "status": "Safe"}),
+                    json!({"library": "core", "file": "b.c", "status": "Safe"}),
+                ],
+            }],
+            &AuditIdentity {
+                revision: Some("rev-1".into()),
+                ..AuditIdentity::default()
+            },
+        );
+        assert_eq!(named_scope.status, "partial_scoped");
+        assert_eq!(named_scope.scope_class(), HostScopeClass::PartialScoped);
+        assert_eq!(named_scope.unit_coverage.reported_units, 1);
+        assert_eq!(named_scope.unit_coverage.total_units, Some(2));
+        assert_eq!(
+            named_scope.unit_coverage.missing_checkpoint_files,
+            vec!["b.c"]
+        );
+        assert_eq!(named_scope.aggregate_scope_json()["kind"], "partial");
+        assert_eq!(
+            named_scope.aggregate_scope_json()["scope_name"],
+            "tls-subset"
+        );
+        assert!(
+            named_scope
+                .verdict_tuple
+                .assumptions
+                .contains("unit_selection=tls-subset")
+        );
+        let named_agg =
+            apply_host_report_scope_to_aggregate(Some(ReasonedVerdict::safe()), Some(&named_scope))
+                .unwrap();
+        assert_eq!(named_agg.verdict(), Verdict::Safe);
+
+        // 3. Unnamed partial report (omits checkpoint unit with no named selection) -> Unknown aggregate.
+        let unnamed_path = dir.join("unnamed-subset.json");
+        let unnamed_doc = json!({
+            "schema_version": 1,
+            "source_revision": "rev-1",
+            "units": [
+                {"library": "core", "file": "a.c", "status": "Safe"}
+            ]
+        });
+        fs::write(&unnamed_path, serde_json::to_vec(&unnamed_doc).unwrap()).unwrap();
+        let unnamed_scope = extract_host_report_scope(
+            &unnamed_path,
+            &unnamed_doc,
+            &[VerifiedCheckpointRows {
+                sha256: "b".repeat(64),
+                rows: vec![
+                    json!({"library": "core", "file": "a.c", "status": "Safe"}),
+                    json!({"library": "core", "file": "b.c", "status": "Safe"}),
+                ],
+            }],
+            &AuditIdentity {
+                revision: Some("rev-1".into()),
+                ..AuditIdentity::default()
+            },
+        );
+        assert_eq!(unnamed_scope.status, "partial_unnamed");
+        assert_eq!(
+            unnamed_scope.scope_class(),
+            HostScopeClass::FailClosedUnknown
+        );
+        assert_eq!(
+            unnamed_scope.aggregate_scope_json()["kind"],
+            "partial_unnamed"
+        );
+        let unnamed_agg = apply_host_report_scope_to_aggregate(
+            Some(ReasonedVerdict::safe()),
+            Some(&unnamed_scope),
+        )
+        .unwrap();
+        assert_eq!(unnamed_agg.verdict(), Verdict::Unknown);
+        assert!(
+            unnamed_agg
+                .reasons()
+                .iter()
+                .any(|reason| reason.detail.contains("host-report-scope-partial-unnamed"))
+        );
+        // Never lowers an existing Unsafe aggregate.
+        let unsafe_agg = apply_host_report_scope_to_aggregate(
+            Some(ReasonedVerdict::violation("leak", "a leak")),
+            Some(&unnamed_scope),
+        )
+        .unwrap();
+        assert_eq!(unsafe_agg.verdict(), Verdict::Unsafe);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn host_report_scope_fails_closed_on_mismatched_or_incompatible_scopes() {
+        use qcore_schemas::verdict::Verdict;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!(
+                "qcore-host-report-scope-mismatch-{}",
+                std::process::id()
+            ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // 1. Report semantic_profile disagrees with sibling invocation semantic_profile.
+        let path = dir.join("mismatch.json");
+        let doc = json!({
+            "schema_version": 1,
+            "semantic_profile": "profile-a",
+            "units": [
+                {"library": "core", "file": "a.c", "status": "Safe"},
+                {"library": "core", "file": "bad.c", "status": "Unsafe", "reason": "leak", "reason_code": "residual-custody"}
+            ]
+        });
+        fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+        fs::write(
+            path.with_extension("invocation.json"),
+            serde_json::to_vec(&json!({"semantic_profile": "profile-b"})).unwrap(),
+        )
+        .unwrap();
+        let scope = extract_host_report_scope(&path, &doc, &[], &AuditIdentity::default());
+        assert_eq!(scope.status, "mismatch");
+        assert_eq!(scope.compatibility(), ScopeCompatibility::Mismatched);
+        assert_eq!(scope.scope_class(), HostScopeClass::FailClosedUnknown);
+        let host = apply_host_report_scope_to_host(host_verdicts(&doc).unwrap(), &scope);
+        assert_eq!(host["a.c"].verdict(), Verdict::Unknown);
+        assert_eq!(host["bad.c"].verdict(), Verdict::Unsafe);
+        let agg = apply_host_report_scope_to_aggregate(Some(ReasonedVerdict::safe()), Some(&scope))
+            .unwrap();
+        assert_eq!(agg.verdict(), Verdict::Unknown);
+
+        // Composed audit rows also fail closed on scope mismatch.
+        let run_safe = Contribution {
+            source: Source::new(SourceKind::Run, "quirin-audit-demo@1"),
+            answer: None,
+            verdict: ReasonedVerdict::safe(),
+        };
+        let bound_trust = HostReportTrust::BoundByInvocation {
+            invocation_sha256: "a".repeat(64),
+        };
+        let composed = compose_audit_report_rows_with_scope(
+            &doc,
+            Some(&bound_trust),
+            Some(&scope),
+            "quirin-audit-demo@1",
+            &run_safe,
+            &[],
+        );
+        assert_eq!(composed["units"][0]["status"], "Unknown");
+        assert_eq!(composed["units"][1]["status"], "Unsafe");
+        assert_eq!(composed["host_report_scope"]["status"], "mismatch");
+
+        // 2. Claim semantic_profile disagrees with host report's explicit semantic_profile.
+        let compat_path = dir.join("compat.json");
+        let compat_doc = json!({
+            "schema_version": 1,
+            "semantic_profile": "c11-custody.v1",
+            "units": [{"library": "core", "file": "a.c", "status": "Safe"}]
+        });
+        fs::write(&compat_path, serde_json::to_vec(&compat_doc).unwrap()).unwrap();
+        let compat_scope =
+            extract_host_report_scope(&compat_path, &compat_doc, &[], &AuditIdentity::default());
+        assert_eq!(compat_scope.scope_class(), HostScopeClass::WholeCompatible);
+        let host_map = host_verdicts(&compat_doc).unwrap();
+        let mut wrong_profile_claim = claim(ProposedVerdict::Safe, 0);
+        wrong_profile_claim.semantic_profile = "other-profile.v2".into();
+        let safe_contrib = Contribution {
+            source: Source::new(SourceKind::Plugin, "p"),
+            answer: None,
+            verdict: ReasonedVerdict::safe(),
+        };
+        let checked = apply_host_report_scope_to_claim(
+            &wrong_profile_claim,
+            safe_contrib,
+            &host_map,
+            Some(&compat_scope),
+        );
+        assert_eq!(checked.verdict.verdict(), Verdict::Unknown);
+        assert!(
+            checked
+                .verdict
+                .reasons()
+                .iter()
+                .any(|reason| reason.detail.contains("host-report-scope-mismatch"))
+        );
+
+        // 3. Report revision disagrees with verified checkpoint revision -> Mismatched.
+        let rev_scope = extract_host_report_scope(
+            &compat_path,
+            &json!({
+                "source_revision": "rev-1",
+                "units": [{"library": "core", "file": "a.c", "status": "Safe"}]
+            }),
+            &[],
+            &AuditIdentity {
+                revision: Some("rev-2".into()),
+                ..AuditIdentity::default()
+            },
+        );
+        assert_eq!(rev_scope.status, "mismatch");
+        assert_eq!(rev_scope.scope_class(), HostScopeClass::FailClosedUnknown);
+
+        // 4. Impossible total_units < reported_units -> Mismatched.
+        let bad_total_scope = extract_host_report_scope(
+            &compat_path,
+            &json!({
+                "total_units": 1,
+                "units": [
+                    {"library": "core", "file": "a.c", "status": "Safe"},
+                    {"library": "core", "file": "b.c", "status": "Safe"}
+                ]
+            }),
+            &[],
+            &AuditIdentity::default(),
+        );
+        assert_eq!(bad_total_scope.status, "mismatch");
+        assert_eq!(
+            bad_total_scope.scope_class(),
+            HostScopeClass::FailClosedUnknown
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

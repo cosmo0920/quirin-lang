@@ -1,0 +1,78 @@
+{
+  "lean_audit": "AuditSubcommandHostReportScope.lean",
+  "lean_module": "QCore.SubcommandHostReportScope",
+  "module": "subcommand_host_report_scope",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "CoverageEvidence",
+          "name": "coverage"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ScopeCompatibility",
+          "name": "compatibility"
+        }
+      ],
+      "lean_fn": "classifyHostScope",
+      "lean_output_type": "HostScopeClass",
+      "name": "classify_host_scope",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "wholeCompatible",
+          "id": "hs_whole_compatible",
+          "input": {
+            "compatibility": "compatible",
+            "coverage": "whole"
+          }
+        },
+        {
+          "expected": "failClosedUnknown",
+          "id": "hs_whole_mismatched",
+          "input": {
+            "compatibility": "mismatched",
+            "coverage": "whole"
+          }
+        },
+        {
+          "expected": "partialScoped",
+          "id": "hs_partial_named_compatible",
+          "input": {
+            "compatibility": "compatible",
+            "coverage": "partialNamed"
+          }
+        },
+        {
+          "expected": "failClosedUnknown",
+          "id": "hs_partial_named_mismatched",
+          "input": {
+            "compatibility": "mismatched",
+            "coverage": "partialNamed"
+          }
+        },
+        {
+          "expected": "failClosedUnknown",
+          "id": "hs_partial_unnamed_compatible",
+          "input": {
+            "compatibility": "compatible",
+            "coverage": "partialUnnamed"
+          }
+        },
+        {
+          "expected": "failClosedUnknown",
+          "id": "hs_partial_unnamed_mismatched",
+          "input": {
+            "compatibility": "mismatched",
+            "coverage": "partialUnnamed"
+          }
+        }
+      ]
+    }
+  ]
+}

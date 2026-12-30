@@ -125,6 +125,22 @@ the decision. These are integrity records, not signatures: a report edited
 without its record is refused, but one rewritten together with its record is
 not detected.
 
+**Host report scope and unit coverage** (`SUBCOMMAND-HOST-REPORT-SCOPE`).
+A subcommand join over `--audit-report` preserves the host report's verdict
+tuple (`property`, `semantic_profile`, `scope`, `bounds`, `assumptions`,
+`evidence_version`) and its unit coverage in `host_report_scope` (on the
+report, invocation record, and `composed_audit_rows`) and in each host row's
+`host.verdict_tuple` and `host.unit_coverage`. `aggregate_scope` records
+whether the aggregate covers the whole target (`whole`) or a named subset
+(`partial` with `scope_name`). An aggregate over an unnamed partial host report
+(for example, omitting units recorded by verified `--qo` checkpoints or
+declaring `total_units > reported_units` without a named selection) fails
+closed to `Unknown` (`host-report-scope-partial-unnamed`), and any
+scope/profile/revision/selection mismatch between the host report, its sibling
+invocation record, verified checkpoints, or a joined claim fails closed to
+`Unknown` (`host-report-scope-mismatch`). `QCore.SubcommandHostReportScope.classifyHostScope`
+models the decision.
+
 **Who said what** (card W48-PLUGIN-VERDICT-PRESERVATION, contract spec C11.3).
 Each row also keeps its `contributions`: the host's record (source
 `{"kind": "host", "label": "audit-report"}`), the run's (`run`, the plugin's

@@ -787,6 +787,7 @@ import QCore.StringSliceIo
 import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
 import QCore.SubcommandCertificateRoute
+import QCore.SubcommandHostReportScope
 import QCore.SubcommandPlugins
 import QCore.SubcommandRowComposition
 import QCore.SummaryValidationPremises
@@ -999,6 +1000,7 @@ import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.StructFieldArenaReturnVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
+import QCore.Vectors.SubcommandHostReportScopeVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TaskLedgerPathsVectors
 import QCore.Vectors.TaskLedgerVectors
