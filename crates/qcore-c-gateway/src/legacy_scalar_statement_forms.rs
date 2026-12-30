@@ -112,9 +112,13 @@ impl Parser<'_> {
             return None;
         };
         // Card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT: a clause (never a
-        // statement, which rule 10s reads) the formal-mutation gate refused.
-        let gated = !statement && description == super::FORMAL_MUTATION_REFUSAL;
-        if !(gated || FAMILIES.contains(&description.as_str()))
+        // scalar statement, which rule 10s reads) the formal-mutation gate
+        // refused.
+        // Card FORMAL-MUTATION-POINTER-TO-POINTER-STEP: a statement or clause
+        // that steps a non-owned `T **` cursor slot `*pp` (`(*pp)++`,
+        // `++(*pp)`, `*pp += n`).
+        let formal_refusal = description == super::FORMAL_MUTATION_REFUSAL;
+        if !(formal_refusal || FAMILIES.contains(&description.as_str()))
             || !crate::gateway_rules::enabled(RULE)
         {
             return None;
@@ -140,30 +144,53 @@ impl Parser<'_> {
         let operands = (!statement)
             .then(|| node.and_then(forms::comma_operands))
             .flatten();
-        if gated
-            && !crate::protected_pointee_step::clause_reconsidered(
-                operands.as_deref().unwrap_or(&[node?]),
-                &wanted,
-                index.function.as_ref(),
-                &self.protected_formals,
-            )
-        {
-            return None;
+        if formal_refusal {
+            let admitted = if statement {
+                crate::protected_pointee_step::cursor_statement_reconsidered(
+                    node?,
+                    &wanted,
+                    index.function.as_ref(),
+                    &self.protected_formals,
+                    &self.fixed_formals,
+                    &self.own_out_formals,
+                )
+            } else {
+                let single = [node?];
+                let ops = operands.as_deref().unwrap_or(&single);
+                crate::protected_pointee_step::clause_reconsidered(
+                    ops,
+                    &wanted,
+                    index.function.as_ref(),
+                    &self.protected_formals,
+                ) || crate::protected_pointee_step::cursor_clause_reconsidered(
+                    ops,
+                    &wanted,
+                    index.function.as_ref(),
+                    &self.protected_formals,
+                    &self.fixed_formals,
+                    &self.own_out_formals,
+                )
+            };
+            if !admitted {
+                return None;
+            }
         }
         let outcome = match operands {
             Some(_) if contains_braces(tokens) => Err(Refusal::UnreadValue),
-            Some(operands) => self.scalar_form_comma(index, &operands),
-            None => match node.and_then(forms::shape) {
+            Some(operands) => self.scalar_form_comma(index, &operands, instruction),
+            None => match node.and_then(|node| forms::shape(node).map(|shape| (node, shape))) {
                 None => Err(Refusal::UnreadDestination),
                 // Braces stand only in a type declaration, an object of an
                 // inline type (refused by name below) or a scalar's braced
                 // initializer (C11 6.7.9p11), which the declarator reads;
                 // every other braced statement keeps its refusal.
-                Some(shape @ (Shape::TypeDeclaration(_) | Shape::Declarators(_))) => {
-                    self.scalar_form_shape(index, &shape, statement)
+                Some((node, shape @ (Shape::TypeDeclaration(_) | Shape::Declarators(_)))) => {
+                    self.scalar_form_shape(index, node, &shape, statement, instruction)
                 }
                 Some(_) if contains_braces(tokens) => Err(Refusal::UnreadValue),
-                Some(shape) => self.scalar_form_shape(index, &shape, statement),
+                Some((node, shape)) => {
+                    self.scalar_form_shape(index, node, &shape, statement, instruction)
+                }
             },
         };
         record_row(json!({
@@ -190,10 +217,28 @@ impl Parser<'_> {
         &self,
         index: &StatementIndex,
         operands: &[&Value],
+        fallback: &LegacyInstruction,
     ) -> Result<Vec<LegacyInstruction>, Refusal> {
         let mut classes = Vec::with_capacity(operands.len());
         let mut lowered = Vec::with_capacity(operands.len());
         for operand in operands {
+            if let Some((base, value)) = crate::protected_pointee_step::cursor_slot_step(
+                operand,
+                index.function.as_ref(),
+                &self.protected_formals,
+                &self.fixed_formals,
+                &self.own_out_formals,
+            ) {
+                let form = if value.is_some() {
+                    Form::Compound
+                } else {
+                    Form::Step
+                };
+                let read = self.cursor_step_read(index, base, value);
+                classes.push((form, read.destination, read.value));
+                lowered.push((Some(base), read));
+                continue;
+            }
             let (form, place, value) = match forms::shape(operand) {
                 Some(Shape::Update { form, place, value }) => (form, place, value),
                 Some(Shape::Assignment { place, value }) => (Form::Assignment, place, Some(value)),
@@ -206,20 +251,25 @@ impl Parser<'_> {
             };
             let read = self.scalar_form_store_read(index, place, value)?;
             classes.push((form, read.destination, read.value));
-            lowered.push(read);
+            lowered.push((None, read));
         }
         forms::decide_comma(&classes)?;
         Ok(lowered
             .into_iter()
-            .map(|read| self.scalar_form_instruction(read.plan, read.name))
+            .map(|(cursor_base, read)| match cursor_base {
+                Some(base) => self.cursor_step_instruction(base, read.plan, fallback),
+                None => self.scalar_form_instruction(read.plan, read.name),
+            })
             .collect())
     }
 
     fn scalar_form_shape(
         &self,
         index: &StatementIndex,
+        node: &Value,
         shape: &Shape<'_>,
         statement: bool,
+        fallback: &LegacyInstruction,
     ) -> Result<Vec<LegacyInstruction>, Refusal> {
         match shape {
             Shape::TypeDeclaration(node) => {
@@ -231,6 +281,19 @@ impl Parser<'_> {
                 Ok(vec![LegacyInstruction::NoOp])
             }
             Shape::Update { form, place, value } => {
+                if let Some((base, cursor_value)) = crate::protected_pointee_step::cursor_slot_step(
+                    node,
+                    index.function.as_ref(),
+                    &self.protected_formals,
+                    &self.fixed_formals,
+                    &self.own_out_formals,
+                ) {
+                    let read = self.cursor_step_read(index, base, cursor_value);
+                    decide(*form, read.destination, read.value)?;
+                    return Ok(vec![
+                        self.cursor_step_instruction(base, read.plan, fallback),
+                    ]);
+                }
                 Ok(vec![self.scalar_form_store(index, *form, place, *value)?])
             }
             Shape::Assignment { place, value } => Ok(vec![self.scalar_form_store(
@@ -307,6 +370,76 @@ impl Parser<'_> {
         decide(form, destination, value)?;
         reader.plan.scalar.destination = Some(name.to_owned());
         Ok(self.scalar_form_instruction(reader.plan, Some(name)))
+    }
+
+    /// Card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP**: the reading of a
+    /// sound derived-pointer cursor step (`(*pp)++`, `++(*pp)`, `*pp += E`)
+    /// through a non-owned `T **` cursor slot formal `base`. Checks `base`'s
+    /// liveness as a write-through-pointer base and validates any offset
+    /// expression `value` as a pure scalar expression.
+    fn cursor_step_read<'v>(
+        &self,
+        index: &StatementIndex,
+        base: &str,
+        value: Option<&'v Value>,
+    ) -> StoreRead<'v> {
+        let never_bound = |name: &str| self.joined_never_bound(name);
+        let mut reader = index.reader(&never_bound);
+        reader.unevaluated_queries = true;
+        if !reader.plan.scalar.bases.iter().any(|known| known == base) {
+            reader.plan.scalar.bases.push(base.to_owned());
+        }
+        reader.plan.scalar.writes_through_pointer = true;
+        reader.plan.accesses += 1;
+        let value_class = match value {
+            None => ValueClass::None,
+            Some(value) => {
+                if reader.expression(value).is_some() {
+                    ValueClass::Scalar
+                } else {
+                    forms::refused_value_class(value)
+                }
+            }
+        };
+        StoreRead {
+            destination: Destination::ScalarPath,
+            value: value_class,
+            plan: reader.plan,
+            name: None,
+        }
+    }
+
+    /// Card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP**: lower an admitted
+    /// cursor step to a rule-10v `PointerStore` (`same-object-derived`), so
+    /// transfer enforces an untracked owner and no tracked binding rooted at
+    /// `base`, forgets stale bindings of `*base`, falls back byte-for-byte to
+    /// `fallback` if any premise fails, and withholds `Borrowed` summary
+    /// publication.
+    fn cursor_step_instruction(
+        &self,
+        base: &str,
+        plan: StatementPlan,
+        fallback: &LegacyInstruction,
+    ) -> LegacyInstruction {
+        LegacyInstruction::PointerStore {
+            store: crate::pointer_store::PointerStore {
+                root: base.to_owned(),
+                place: format!("*{base}"),
+                owner: Some(crate::indirect_chain_access::AccessChain {
+                    root: base.to_owned(),
+                    dereferenced_root: true,
+                    root_never_bound: self.joined_never_bound(base),
+                    root_bound_untracked: false,
+                    root_untracked_only: true,
+                    links: Vec::new(),
+                    member: "*".to_owned(),
+                }),
+                value: "same-object-derived",
+                name: None,
+            },
+            access: Box::new(self.scalar_form_instruction(plan, None)),
+            fallback: Box::new(fallback.clone()),
+        }
     }
 
     /// A step, compound assignment or plain assignment of `place`.

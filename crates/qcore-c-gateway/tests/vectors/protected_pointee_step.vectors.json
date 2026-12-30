@@ -335,6 +335,155 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Form",
+          "name": "form"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Reach",
+          "name": "reach"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "cursor_type"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unowned_formal"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "pure_offset"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "untracked_owner"
+        }
+      ],
+      "lean_fn": "cursorStepReconsidered",
+      "lean_output_type": "Bool",
+      "name": "cursor_step",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "pointee_unary_cursor_step",
+          "input": {
+            "cursor_type": true,
+            "form": "step",
+            "pure_offset": true,
+            "reach": "pointee",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "pointee_compound_cursor_step",
+          "input": {
+            "cursor_type": true,
+            "form": "compound",
+            "pure_offset": true,
+            "reach": "pointee",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "pointee_assignment_refused",
+          "input": {
+            "cursor_type": true,
+            "form": "assignment",
+            "pure_offset": true,
+            "reach": "pointee",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_step_refused",
+          "input": {
+            "cursor_type": true,
+            "form": "step",
+            "pure_offset": true,
+            "reach": "name",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "arrow_step_refused",
+          "input": {
+            "cursor_type": true,
+            "form": "step",
+            "pure_offset": true,
+            "reach": "arrow",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "non_cursor_type_refused",
+          "input": {
+            "cursor_type": false,
+            "form": "step",
+            "pure_offset": true,
+            "reach": "pointee",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "owned_or_aliased_formal_refused",
+          "input": {
+            "cursor_type": true,
+            "form": "step",
+            "pure_offset": true,
+            "reach": "pointee",
+            "unowned_formal": false,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "impure_offset_refused",
+          "input": {
+            "cursor_type": true,
+            "form": "compound",
+            "pure_offset": false,
+            "reach": "pointee",
+            "unowned_formal": true,
+            "untracked_owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tracked_owner_refused",
+          "input": {
+            "cursor_type": true,
+            "form": "step",
+            "pure_offset": true,
+            "reach": "pointee",
+            "unowned_formal": true,
+            "untracked_owner": false
+          }
+        }
+      ]
     }
   ]
 }

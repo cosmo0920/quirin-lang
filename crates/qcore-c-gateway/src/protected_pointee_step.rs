@@ -45,6 +45,17 @@
 //! nothing. The hook (`legacy_parenthesised_member_write.rs`) then lowers the
 //! statement without those pairs, through every route of that statement.
 //!
+//! Card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP** adds a sound derived-pointer
+//! cursor step of `*pp` (`(*pp)++`, `++(*pp)`, `(*pp)--`, `--(*pp)`,
+//! `*pp += E`, `*pp -= E`) in both statement and `for`-clause positions when
+//! `pp` is a single unambiguous non-owned `T **` cursor formal whose body uses
+//! `pp` only in discarded cursor steps of `*pp` and non-pointer scalar reads
+//! through `*pp`. The hook lowers the step to a rule-10v
+//! `LegacyInstruction::PointerStore` (`same-object-derived`), so the flow
+//! enforces an untracked owner, refuses any tracked binding rooted at `pp`,
+//! forgets stale bindings of `*pp`, and suppresses `Borrowed` summary
+//! publication.
+//!
 //! Lean: `QCore.ProtectedPointeeStep`; vectors
 //! `tests/vectors/protected_pointee_step.vectors.json`.
 
@@ -55,7 +66,7 @@ use serde_json::Value;
 use crate::lexical_nested_assignment::written_in_parentheses;
 use crate::scalar_statement_forms::{Form, Shape, scalar_class, shape};
 use crate::storage_duration::{Storage, storage_of};
-use crate::typed_access_path::strip;
+use crate::typed_access_path::{is_pointer, is_pointer_type, qual, strip};
 use crate::typed_c_ast::{children, kind};
 
 /// The parentheses around a plain assignment, and the assignment.
@@ -310,6 +321,365 @@ fn mentions(node: &Value, protected: &BTreeSet<String>) -> bool {
             .any(|child| mentions(child, protected))
 }
 
+/// Whether any reference under `node` is spelled as `name`.
+fn mentions_name(node: &Value, name: &str) -> bool {
+    (kind(node) == "DeclRefExpr" && node["referencedDecl"]["name"].as_str() == Some(name))
+        || children(node)
+            .iter()
+            .any(|child| mentions_name(child, name))
+}
+
+/// Whether a node's type spelling carries `volatile` or `_Atomic`.
+fn type_qualified(node: &Value) -> bool {
+    ["qualType", "desugaredQualType"].iter().any(|key| {
+        node["type"][key]
+            .as_str()
+            .is_some_and(|text| text.contains("volatile") || text.contains("_Atomic"))
+    })
+}
+
+/// Pure decision predicate for card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP**
+/// (`QCore.ProtectedPointeeStep.cursorStepReconsidered`).
+pub(crate) fn cursor_step_reconsidered(
+    form: Form,
+    reach: Reach,
+    cursor_type: bool,
+    unowned_formal: bool,
+    pure_offset: bool,
+    untracked_owner: bool,
+) -> bool {
+    matches!(form, Form::Step | Form::Compound)
+        && reach == Reach::Pointee
+        && cursor_type
+        && unowned_formal
+        && pure_offset
+        && untracked_owner
+}
+
+/// Card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP**: whether `*pp` (`place`)
+/// and `pp` (`base`) have a non-`volatile`, non-`_Atomic`, non-`void`,
+/// single-indirection cursor pointer type `T *` behind `T **` (so stepping
+/// `*pp` moves a cursor over elements of `T`, never `void *`, `T **`,
+/// function pointers, or pointers to arrays).
+pub(crate) fn is_cursor_pointer_type(place: &Value, base: &Value) -> bool {
+    if type_qualified(place) || type_qualified(base) {
+        return false;
+    }
+    let Some(place_ty) = qual(place) else {
+        return false;
+    };
+    let Some(base_ty) = qual(base) else {
+        return false;
+    };
+    if place_ty.contains('(')
+        || base_ty.contains('(')
+        || place_ty.contains('[')
+        || base_ty.contains('[')
+    {
+        return false;
+    }
+    // `base` must be a pointer to a pointer (`T **`, allowing top-level
+    // `const`/`restrict` on `pp` itself).
+    let base_trimmed = base_ty.trim_end();
+    let base_trimmed = base_trimmed
+        .strip_suffix("const")
+        .or_else(|| base_trimmed.strip_suffix("restrict"))
+        .map(str::trim_end)
+        .unwrap_or(base_trimmed);
+    if !is_pointer_type(base_trimmed) {
+        return false;
+    }
+    let Some(base_pointee) = base_trimmed.strip_suffix('*').map(str::trim_end) else {
+        return false;
+    };
+    let base_pointee = base_pointee
+        .strip_suffix("restrict")
+        .map(str::trim_end)
+        .unwrap_or(base_pointee);
+    if !base_pointee.ends_with('*') {
+        return false;
+    }
+    // `place` (`*pp`) is a modifiable `T *`; `T` must be a complete non-`void`,
+    // non-pointer element type (not `void *`, not `T **`, not `T *const`).
+    let place_trimmed = place_ty.trim_end();
+    let place_trimmed = place_trimmed
+        .strip_suffix("restrict")
+        .map(str::trim_end)
+        .unwrap_or(place_trimmed);
+    if !is_pointer_type(place_trimmed) {
+        return false;
+    }
+    let Some(elem_ty) = place_trimmed.strip_suffix('*').map(str::trim) else {
+        return false;
+    };
+    if elem_ty.is_empty() || elem_ty.ends_with('*') || elem_ty.contains(']') {
+        return false;
+    }
+    let elem_core = elem_ty
+        .split_whitespace()
+        .filter(|w| !matches!(*w, "const" | "restrict"))
+        .collect::<Vec<_>>();
+    !elem_core.is_empty() && elem_core.as_slice() != ["void"]
+}
+
+/// Card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP**: whether `name` (with
+/// `decl_id`) is a single unambiguous `ParmVarDecl` in `function` whose body
+/// uses `name` ONLY in:
+/// - discarded cursor steps of `*name`: `(*name)++`, `++(*name)`, `(*name)--`,
+///   `--(*name)`, `*name += E`, `*name -= E` (with `E` not mentioning `name`
+///   and not writing any object), and
+/// - non-pointer, non-qualified scalar reads through `*name`: `**name`,
+///   `(*name)[i]`, `(*name)->f`.
+///
+/// Any release of `name` or `*name`, any reassignment `*name = ...`, any
+/// aliasing copy `q = *name` or `q = name`, any call taking `name` or `*name`,
+/// any address-of `&(*name)` or `&name`, any step of `name` itself, or any
+/// non-discarded use of `(*name)++` returns `false` (fail-closed).
+pub(crate) fn cursor_slot_formal(function: &Value, name: &str, decl_id: &str) -> bool {
+    if decl_id.is_empty() {
+        return false;
+    }
+    let mut declarations = Vec::new();
+    let mut path = Vec::new();
+    for (index, child) in children(function).iter().enumerate() {
+        path.push(index);
+        if matches!(kind(child), "CompoundStmt" | "ForStmt") {
+            let next_scope = path.clone();
+            scoped_declarations_named(child, name, &mut path, &next_scope, &mut declarations);
+        } else {
+            scoped_declarations_named(child, name, &mut path, &[], &mut declarations);
+        }
+        path.pop();
+    }
+    let [single] = declarations.as_slice() else {
+        return false;
+    };
+    if kind(single.node) != "ParmVarDecl" || single.id != decl_id {
+        return false;
+    }
+    let Some(body) = children(function)
+        .iter()
+        .find(|node| kind(node) == "CompoundStmt")
+    else {
+        return false;
+    };
+
+    fn peel(mut node: &Value) -> &Value {
+        while matches!(kind(node), "ImplicitCastExpr" | "ParenExpr") && children(node).len() == 1 {
+            node = &children(node)[0];
+        }
+        node
+    }
+
+    fn is_ref(node: &Value, id: &str) -> bool {
+        let bare = peel(node);
+        kind(bare) == "DeclRefExpr" && bare["referencedDecl"]["id"].as_str() == Some(id)
+    }
+
+    fn is_deref_of(node: &Value, id: &str) -> bool {
+        let bare = peel(node);
+        kind(bare) == "UnaryOperator"
+            && bare["opcode"].as_str() == Some("*")
+            && children(bare).len() == 1
+            && is_ref(&children(bare)[0], id)
+    }
+
+    fn walk(node: &Value, name: &str, id: &str, discarded: bool) -> bool {
+        if kind(node) == "DeclRefExpr" && node["referencedDecl"]["name"].as_str() == Some(name) {
+            return false;
+        }
+        // Allowed use 1: discarded unary cursor step `(*pp)++`, `++(*pp)`,
+        // `(*pp)--`, `--(*pp)`.
+        if kind(node) == "UnaryOperator"
+            && matches!(node["opcode"].as_str(), Some("++" | "--"))
+            && children(node).len() == 1
+            && is_deref_of(&children(node)[0], id)
+        {
+            return discarded;
+        }
+        // Allowed use 2: discarded compound cursor step `*pp += E`, `*pp -= E`.
+        if kind(node) == "CompoundAssignOperator"
+            && matches!(node["opcode"].as_str(), Some("+=" | "-="))
+            && let [lhs, rhs] = children(node)
+            && is_deref_of(lhs, id)
+        {
+            return discarded && !mentions_name(rhs, name) && !writes(rhs);
+        }
+        // Allowed use 3: non-pointer, non-qualified scalar read through `*pp`:
+        // `**pp`, `(*pp)[i]`, `(*pp)->f`.
+        if kind(node) == "ImplicitCastExpr"
+            && node["castKind"].as_str() == Some("LValueToRValue")
+            && !is_pointer(node)
+            && !type_qualified(node)
+            && let [inner] = children(node)
+        {
+            let operand = peel(inner);
+            if kind(operand) == "UnaryOperator"
+                && operand["opcode"].as_str() == Some("*")
+                && let [ptr] = children(operand)
+                && is_deref_of(ptr, id)
+            {
+                return true;
+            }
+            if kind(operand) == "ArraySubscriptExpr"
+                && let [a, b] = children(operand)
+            {
+                if is_deref_of(a, id) {
+                    return walk(b, name, id, false);
+                }
+                if is_deref_of(b, id) {
+                    return walk(a, name, id, false);
+                }
+            }
+            if kind(operand) == "MemberExpr"
+                && operand["isArrow"].as_bool() == Some(true)
+                && let [base] = children(operand)
+                && is_deref_of(base, id)
+            {
+                return true;
+            }
+        }
+        let inner = children(node);
+        inner.iter().enumerate().all(|(index, child)| {
+            let statement = discarded
+                && match kind(node) {
+                    "CompoundStmt" => true,
+                    "IfStmt" => {
+                        let arms = if node["hasElse"].as_bool() == Some(true) {
+                            2
+                        } else {
+                            1
+                        };
+                        index >= inner.len().saturating_sub(arms)
+                    }
+                    "ForStmt" => inner.len() == 5 && matches!(index, 0 | 3 | 4),
+                    "WhileStmt" | "SwitchStmt" | "LabelStmt" | "CaseStmt" | "DefaultStmt"
+                    | "AttributedStmt" => index + 1 == inner.len(),
+                    "DoStmt" => index == 0,
+                    "ParenExpr" => inner.len() == 1,
+                    "BinaryOperator" if node["opcode"].as_str() == Some(",") => true,
+                    _ => false,
+                };
+            walk(child, name, id, statement)
+        })
+    }
+
+    walk(body, name, decl_id, true)
+}
+
+/// Card **FORMAL-MUTATION-POINTER-TO-POINTER-STEP**: if `node` is a sound
+/// derived-pointer cursor step (`(*pp)++`, `++(*pp)`, `(*pp)--`, `--(*pp)`,
+/// `*pp += E`, `*pp -= E`) of a non-owned `T **` cursor slot formal `pp`,
+/// returns `Some((pp_name, offset_value))`.
+pub(crate) fn cursor_slot_step<'n>(
+    node: &'n Value,
+    function: &Value,
+    protected: &BTreeSet<String>,
+    fixed: &BTreeSet<String>,
+    own_out: &BTreeSet<String>,
+) -> Option<(&'n str, Option<&'n Value>)> {
+    let (form, place, value) = match kind(node) {
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
+            let [place] = children(node) else {
+                return None;
+            };
+            (Form::Step, place, None)
+        }
+        "CompoundAssignOperator" if matches!(node["opcode"].as_str(), Some("+=" | "-=")) => {
+            let [place, value] = children(node) else {
+                return None;
+            };
+            (Form::Compound, place, Some(value))
+        }
+        _ => return None,
+    };
+    let bare_place = strip(place)?;
+    if kind(bare_place) != "UnaryOperator" || bare_place["opcode"].as_str() != Some("*") {
+        return None;
+    }
+    let [base] = children(bare_place) else {
+        return None;
+    };
+    let bare_base = strip(base)?;
+    if kind(bare_base) != "DeclRefExpr" {
+        return None;
+    }
+    let decl = &bare_base["referencedDecl"];
+    if decl["kind"].as_str() != Some("ParmVarDecl") {
+        return None;
+    }
+    let name = decl["name"].as_str()?;
+    let decl_id = decl["id"].as_str()?;
+    let cursor_type = is_cursor_pointer_type(bare_place, bare_base);
+    let unowned_formal = protected.contains(name)
+        && !fixed.contains(name)
+        && !own_out.contains(name)
+        && cursor_slot_formal(function, name, decl_id);
+    let pure_offset = value.is_none_or(|val| !mentions_name(val, name) && !writes(val));
+    // Owner untrackedness is enforced at transfer time by `PointerStore`.
+    cursor_step_reconsidered(
+        form,
+        Reach::Pointee,
+        cursor_type,
+        unowned_formal,
+        pure_offset,
+        true,
+    )
+    .then_some((name, value))
+}
+
+/// Whether a single statement refused by the formal-mutation gate may be
+/// reconsidered as a pointer-to-pointer cursor step.
+pub(crate) fn cursor_statement_reconsidered(
+    node: &Value,
+    texts: &[&str],
+    function: &Value,
+    protected: &BTreeSet<String>,
+    fixed: &BTreeSet<String>,
+    own_out: &BTreeSet<String>,
+) -> bool {
+    written_in_parentheses(texts).is_disjoint(protected)
+        && cursor_slot_step(node, function, protected, fixed, own_out).is_some()
+}
+
+/// Whether a `for` clause (single or comma-separated) refused by the
+/// formal-mutation gate may be reconsidered when at least one operand is a
+/// sound pointer-to-pointer cursor step and every other operand either names
+/// no protected name or is a sound cursor step or scalar pointee/arrow step.
+pub(crate) fn cursor_clause_reconsidered(
+    operands: &[&Value],
+    texts: &[&str],
+    function: &Value,
+    protected: &BTreeSet<String>,
+    fixed: &BTreeSet<String>,
+    own_out: &BTreeSet<String>,
+) -> bool {
+    if !written_in_parentheses(texts).is_disjoint(protected) {
+        return false;
+    }
+    let mut saw_cursor = false;
+    for operand in operands {
+        if cursor_slot_step(operand, function, protected, fixed, own_out).is_some() {
+            saw_cursor = true;
+            continue;
+        }
+        let Some((form, place)) = (match shape(operand) {
+            Some(Shape::Update { form, place, .. }) => Some((form, place)),
+            Some(Shape::Assignment { place, .. }) => Some((Form::Assignment, place)),
+            _ => None,
+        }) else {
+            return false;
+        };
+        let operand_reach = reach(operand, place, function, protected);
+        let ok = operand_reach == Reach::Absent
+            || (form == Form::Step && matches!(operand_reach, Reach::Pointee | Reach::Arrow));
+        if !ok {
+            return false;
+        }
+    }
+    saw_cursor
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -343,6 +713,20 @@ mod tests {
                     reach_named(row.str("reach")),
                     row.bool("scalar_place"),
                     row.bool("value_writes"),
+                )
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        harness.assert_table(
+            "cursor_step",
+            |row| {
+                cursor_step_reconsidered(
+                    form_named(row.str("form")),
+                    reach_named(row.str("reach")),
+                    row.bool("cursor_type"),
+                    row.bool("unowned_formal"),
+                    row.bool("pure_offset"),
+                    row.bool("untracked_owner"),
                 )
             },
             crate::decision_vectors::VectorRow::expected_bool,
@@ -472,5 +856,193 @@ mod tests {
         });
         assert!(!unambiguous_declaration(&for_init_shadowed, "r", "0x1"));
         assert!(!unambiguous_declaration(&for_init_shadowed, "r", "0x2"));
+    }
+
+    #[test]
+    fn cursor_pointer_type_accepts_t_ptr_ptr_and_refuses_void_triple_volatile() {
+        use serde_json::json;
+
+        let ty = |qual: &str| json!({ "type": { "qualType": qual } });
+
+        assert!(is_cursor_pointer_type(&ty("int *"), &ty("int **")));
+        assert!(is_cursor_pointer_type(
+            &ty("const char *"),
+            &ty("const char **")
+        ));
+        assert!(is_cursor_pointer_type(
+            &ty("unsigned char *"),
+            &ty("unsigned char **")
+        ));
+        assert!(is_cursor_pointer_type(
+            &ty("struct x_rec *"),
+            &ty("struct x_rec **")
+        ));
+        assert!(is_cursor_pointer_type(&ty("int *"), &ty("int **const")));
+        assert!(is_cursor_pointer_type(
+            &ty("int *restrict"),
+            &ty("int *restrict *")
+        ));
+
+        // Refused: scalar pointee, const cursor, void**, triple pointer, volatile, atomic, function pointer.
+        assert!(!is_cursor_pointer_type(&ty("int"), &ty("int *")));
+        assert!(!is_cursor_pointer_type(
+            &ty("int *const"),
+            &ty("int *const *")
+        ));
+        assert!(!is_cursor_pointer_type(&ty("void *"), &ty("void **")));
+        assert!(!is_cursor_pointer_type(
+            &ty("const void *"),
+            &ty("const void **")
+        ));
+        assert!(!is_cursor_pointer_type(&ty("int **"), &ty("int ***")));
+        assert!(!is_cursor_pointer_type(
+            &ty("volatile int *"),
+            &ty("volatile int **")
+        ));
+        assert!(!is_cursor_pointer_type(
+            &ty("int *volatile"),
+            &ty("int *volatile *")
+        ));
+        assert!(!is_cursor_pointer_type(&ty("int *"), &ty("int **volatile")));
+        assert!(!is_cursor_pointer_type(
+            &ty("_Atomic(int *)"),
+            &ty("_Atomic(int *) *")
+        ));
+        assert!(!is_cursor_pointer_type(
+            &ty("void (*)(void)"),
+            &ty("void (**)(void)")
+        ));
+    }
+
+    #[test]
+    fn cursor_slot_formal_accepts_step_and_read_and_refuses_release_reassign_alias() {
+        use serde_json::json;
+
+        let decl_ref = || {
+            json!({
+                "kind": "DeclRefExpr",
+                "type": { "qualType": "int **" },
+                "referencedDecl": { "kind": "ParmVarDecl", "id": "0x1", "name": "pp" }
+            })
+        };
+        let deref_pp = || {
+            json!({
+                "kind": "UnaryOperator",
+                "opcode": "*",
+                "type": { "qualType": "int *" },
+                "inner": [decl_ref()]
+            })
+        };
+        let step_pp = || {
+            json!({
+                "kind": "UnaryOperator",
+                "opcode": "++",
+                "type": { "qualType": "int *" },
+                "inner": [{ "kind": "ParenExpr", "inner": [deref_pp()] }]
+            })
+        };
+        let fn_with = |body_stmts: Value| {
+            json!({
+                "kind": "FunctionDecl",
+                "name": "w",
+                "inner": [
+                    { "kind": "ParmVarDecl", "id": "0x1", "name": "pp", "type": { "qualType": "int **" } },
+                    { "kind": "CompoundStmt", "inner": body_stmts }
+                ]
+            })
+        };
+
+        assert!(cursor_slot_formal(
+            &fn_with(json!([step_pp()])),
+            "pp",
+            "0x1"
+        ));
+
+        let compound_step = json!({
+            "kind": "CompoundAssignOperator",
+            "opcode": "+=",
+            "type": { "qualType": "int *" },
+            "inner": [
+                deref_pp(),
+                { "kind": "DeclRefExpr", "type": { "qualType": "int" }, "referencedDecl": { "kind": "ParmVarDecl", "id": "0x2", "name": "n" } }
+            ]
+        });
+        assert!(cursor_slot_formal(
+            &fn_with(json!([compound_step])),
+            "pp",
+            "0x1"
+        ));
+
+        let scalar_read = json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "LValueToRValue",
+            "type": { "qualType": "int" },
+            "inner": [{
+                "kind": "UnaryOperator",
+                "opcode": "*",
+                "type": { "qualType": "int" },
+                "inner": [{
+                    "kind": "ImplicitCastExpr",
+                    "castKind": "LValueToRValue",
+                    "type": { "qualType": "int *" },
+                    "inner": [deref_pp()]
+                }]
+            }]
+        });
+        assert!(cursor_slot_formal(
+            &fn_with(json!([scalar_read, step_pp()])),
+            "pp",
+            "0x1"
+        ));
+
+        let free_call = json!({
+            "kind": "CallExpr",
+            "inner": [
+                { "kind": "DeclRefExpr", "referencedDecl": { "kind": "FunctionDecl", "name": "x_free" } },
+                deref_pp()
+            ]
+        });
+        assert!(!cursor_slot_formal(
+            &fn_with(json!([step_pp(), free_call])),
+            "pp",
+            "0x1"
+        ));
+
+        let reassign = json!({
+            "kind": "BinaryOperator",
+            "opcode": "=",
+            "inner": [
+                deref_pp(),
+                { "kind": "DeclRefExpr", "referencedDecl": { "kind": "ParmVarDecl", "id": "0x3", "name": "other" } }
+            ]
+        });
+        assert!(!cursor_slot_formal(
+            &fn_with(json!([reassign, step_pp()])),
+            "pp",
+            "0x1"
+        ));
+
+        let ret_step = json!({
+            "kind": "ReturnStmt",
+            "inner": [step_pp()]
+        });
+        assert!(!cursor_slot_formal(
+            &fn_with(json!([ret_step])),
+            "pp",
+            "0x1"
+        ));
+
+        let local_fn = json!({
+            "kind": "FunctionDecl",
+            "name": "w",
+            "inner": [{
+                "kind": "CompoundStmt",
+                "inner": [
+                    { "kind": "DeclStmt", "inner": [{ "kind": "VarDecl", "id": "0x1", "name": "pp" }] },
+                    step_pp()
+                ]
+            }]
+        });
+        assert!(!cursor_slot_formal(&local_fn, "pp", "0x1"));
     }
 }

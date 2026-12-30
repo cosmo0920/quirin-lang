@@ -356,4 +356,148 @@ theorem a_name_assignment_rebinds_the_name {σ τ : State} {p : Nat} {target : O
   subst h
   simpa [upd] using other
 
+/-! ## A cursor step behind a pointer-to-pointer formal (card FORMAL-MUTATION-POINTER-TO-POINTER-STEP) -/
+
+/-- Rust `protected_pointee_step::cursor_step_reconsidered`, paired with the
+flow's `PointerStore` untracked-owner gate. -/
+def cursorStepReconsidered (form : Form) (reach : Reach)
+    (cursorType unownedFormal pureOffset untrackedOwner : Bool) : Bool :=
+  (form == .step || form == .compound) &&
+    reach == .pointee &&
+    cursorType &&
+    unownedFormal &&
+    pureOffset &&
+    untrackedOwner
+
+theorem a_reconsidered_cursor_step_requirements {form : Form} {reach : Reach}
+    {cursorType unownedFormal pureOffset untrackedOwner : Bool}
+    (h : cursorStepReconsidered form reach cursorType unownedFormal pureOffset untrackedOwner = true) :
+    (form = .step ∨ form = .compound) ∧
+      reach = .pointee ∧
+      cursorType = true ∧
+      unownedFormal = true ∧
+      pureOffset = true ∧
+      untrackedOwner = true := by
+  simpa [cursorStepReconsidered, and_assoc] using h
+
+theorem an_assignment_cursor_step_keeps_the_refusal (reach : Reach)
+    (cursorType unownedFormal pureOffset untrackedOwner : Bool) :
+    cursorStepReconsidered .assignment reach cursorType unownedFormal pureOffset untrackedOwner = false := by
+  simp [cursorStepReconsidered]
+
+theorem a_name_cursor_step_keeps_the_refusal (form : Form)
+    (cursorType unownedFormal pureOffset untrackedOwner : Bool) :
+    cursorStepReconsidered form .name cursorType unownedFormal pureOffset untrackedOwner = false := by
+  simp [cursorStepReconsidered]
+
+/-- `volatile`, `_Atomic`, `void **`, `T ***`, and non-cursor types refuse. -/
+theorem a_non_cursor_type_keeps_the_refusal (form : Form) (reach : Reach)
+    (unownedFormal pureOffset untrackedOwner : Bool) :
+    cursorStepReconsidered form reach false unownedFormal pureOffset untrackedOwner = false := by
+  simp [cursorStepReconsidered]
+
+/-- Owned, released, reassigned, aliased, address-taken, or non-formal `T **`
+slots refuse. -/
+theorem an_owned_or_aliased_formal_keeps_the_refusal (form : Form) (reach : Reach)
+    (cursorType pureOffset untrackedOwner : Bool) :
+    cursorStepReconsidered form reach cursorType false pureOffset untrackedOwner = false := by
+  simp [cursorStepReconsidered]
+
+theorem an_impure_offset_keeps_the_refusal (form : Form) (reach : Reach)
+    (cursorType unownedFormal untrackedOwner : Bool) :
+    cursorStepReconsidered form reach cursorType unownedFormal false untrackedOwner = false := by
+  simp [cursorStepReconsidered]
+
+/-- Flow-level `PointerStore` gate: a tracked owner or tracked binding rooted
+at `pp` refuses and falls back to the gate's refusal. -/
+theorem a_tracked_owner_keeps_the_refusal (form : Form) (reach : Reach)
+    (cursorType unownedFormal pureOffset : Bool) :
+    cursorStepReconsidered form reach cursorType unownedFormal pureOffset false = false := by
+  simp [cursorStepReconsidered]
+
+/-- A pointer value held in a caller's cursor slot `*pp`: an underlying object
+identity `obj` and an element offset `off` inside that object (C11 6.5.6p8). -/
+structure CursorSlot where
+  obj : Nat
+  off : Int
+  deriving DecidableEq, Repr
+
+/-- Abstract state extended with caller cursor slots, keyed by the object `b`
+that `pp` points to. -/
+structure CursorState where
+  core : State
+  slots : Nat → Option CursorSlot
+
+/-- Derived-pointer transfer for `*pp += delta` (including `delta = ±1` for
+`(*pp)++` / `(*pp)--`): requires `pp` bound to a live object `b` holding a
+cursor slot `slot`, advances only `slot.off` by `delta`, preserves `slot.obj`,
+and leaves `core` (all bindings, heap, and owed set) untouched. -/
+def stepCursorSlot (σ : CursorState) (pp : Nat) (delta : Int) : Option CursorState :=
+  (σ.core.bindings pp).bind fun b =>
+    (σ.core.heap b).bind fun _ =>
+      (σ.slots b).map fun slot =>
+        { core := σ.core
+        , slots := fun k => if k = b then some { slot with off := slot.off + delta } else σ.slots k }
+
+/-- Stepping `*pp` keeps the caller's slot an interior pointer of the same
+underlying object. -/
+theorem cursor_slot_step_preserves_object_identity {σ τ : CursorState} {pp b : Nat} {delta : Int}
+    {s : CursorSlot}
+    (bound : σ.core.bindings pp = some b) (held : σ.slots b = some s)
+    (h : stepCursorSlot σ pp delta = some τ) :
+    ∃ s', τ.slots b = some s' ∧ s'.obj = s.obj ∧ s'.off = s.off + delta := by
+  unfold stepCursorSlot at h
+  cases hb : σ.core.heap b with
+  | none => simp [bound, hb] at h
+  | some obj =>
+      simp only [bound, hb, held, Option.bind_some, Option.map_some, Option.some.injEq] at h
+      subst h
+      exact ⟨{ s with off := s.off + delta }, by simp, rfl, rfl⟩
+
+/-- Stepping `*pp` leaves every binding and the owed set unchanged. -/
+theorem cursor_slot_step_keeps_identities {σ τ : CursorState} {pp : Nat} {delta : Int}
+    (h : stepCursorSlot σ pp delta = some τ) :
+    τ.core.bindings = σ.core.bindings ∧ τ.core.owed = σ.core.owed := by
+  unfold stepCursorSlot at h
+  cases hp : σ.core.bindings pp with
+  | none => simp [hp] at h
+  | some b =>
+      cases hb : σ.core.heap b with
+      | none => simp [hp, hb] at h
+      | some obj =>
+          cases hs : σ.slots b with
+          | none => simp [hp, hb, hs] at h
+          | some slot =>
+              simp only [hp, hb, hs, Option.bind_some, Option.map_some, Option.some.injEq] at h
+              subst h
+              exact ⟨rfl, rfl⟩
+
+/-- A cursor step through a released `pp` fails: the flow reports the base. -/
+theorem cursor_slot_step_on_released_base_fails {σ : CursorState} {pp b : Nat} {delta : Int}
+    (bound : σ.core.bindings pp = some b) (released : σ.core.heap b = none) :
+    stepCursorSlot σ pp delta = none := by
+  simp [stepCursorSlot, bound, released]
+
+/-- Any non-zero step changes the pointer value stored in `*pp`, which is why
+stepping an owned allocation before freeing it is UB and why `unownedFormal`
+and summary suppression are required. -/
+theorem cursor_slot_step_moves_nonzero_offset {σ τ : CursorState} {pp b : Nat} {delta : Int}
+    {s : CursorSlot}
+    (nonzero : delta ≠ 0) (bound : σ.core.bindings pp = some b) (held : σ.slots b = some s)
+    (h : stepCursorSlot σ pp delta = some τ) :
+    τ.slots b ≠ σ.slots b := by
+  obtain ⟨s', hs', _, hoff⟩ := cursor_slot_step_preserves_object_identity bound held h
+  intro eq
+  rw [hs', held, Option.some.injEq] at eq
+  have h1 : s.off + delta = s.off := by rw [← hoff, eq]
+  exact nonzero (by omega)
+
+/-- Lowering an admitted cursor step to a rule-10v `PointerStore` withholds
+`Borrowed` summary publication (`has_pointer_store = true`). -/
+def cursorStepPublishesBorrowedSummary (hasCursorStepStore : Bool) : Bool :=
+  !hasCursorStepStore
+
+theorem cursor_step_withholds_borrowed_summary :
+    cursorStepPublishesBorrowedSummary true = false := rfl
+
 end QCore.ProtectedPointeeStep

@@ -59,4 +59,20 @@ theorem statement_vectors_hold :
     statementVectors.all (fun (a0, a1, a2, a3, expected) => statementReconsidered a0 a1 a2 a3 == expected) = true := by
   decide
 
+def cursorStepVectors : List (Form × Reach × Bool × Bool × Bool × Bool × Bool) :=
+  [ (.step, .pointee, true, true, true, true, true)
+  , (.compound, .pointee, true, true, true, true, true)
+  , (.assignment, .pointee, true, true, true, true, false)
+  , (.step, .name, true, true, true, true, false)
+  , (.step, .arrow, true, true, true, true, false)
+  , (.step, .pointee, false, true, true, true, false)
+  , (.step, .pointee, true, false, true, true, false)
+  , (.compound, .pointee, true, true, false, true, false)
+  , (.step, .pointee, true, true, true, false, false)
+  ]
+
+theorem cursor_step_vectors_hold :
+    cursorStepVectors.all (fun (a0, a1, a2, a3, a4, a5, expected) => cursorStepReconsidered a0 a1 a2 a3 a4 a5 == expected) = true := by
+  decide
+
 end QCore.Vectors.ProtectedPointeeStepVectors

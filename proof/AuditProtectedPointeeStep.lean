@@ -55,3 +55,18 @@ are trust boundary 28's. -/
 #print axioms QCore.ProtectedPointeeStep.a_reconsidered_member_write_keeps_identities
 #print axioms QCore.ProtectedPointeeStep.a_released_base_has_no_member_write
 #print axioms QCore.ProtectedPointeeStep.a_name_assignment_rebinds_the_name
+
+-- A cursor step behind a pointer-to-pointer formal (card FORMAL-MUTATION-POINTER-TO-POINTER-STEP).
+#print axioms QCore.Vectors.ProtectedPointeeStepVectors.cursor_step_vectors_hold
+#print axioms QCore.ProtectedPointeeStep.a_reconsidered_cursor_step_requirements
+#print axioms QCore.ProtectedPointeeStep.an_assignment_cursor_step_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.a_name_cursor_step_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.a_non_cursor_type_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.an_owned_or_aliased_formal_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.an_impure_offset_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.a_tracked_owner_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.cursor_slot_step_preserves_object_identity
+#print axioms QCore.ProtectedPointeeStep.cursor_slot_step_keeps_identities
+#print axioms QCore.ProtectedPointeeStep.cursor_slot_step_on_released_base_fails
+#print axioms QCore.ProtectedPointeeStep.cursor_slot_step_moves_nonzero_offset
+#print axioms QCore.ProtectedPointeeStep.cursor_step_withholds_borrowed_summary
