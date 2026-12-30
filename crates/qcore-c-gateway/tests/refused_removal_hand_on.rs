@@ -658,6 +658,42 @@ fn unresolved_site_direct_release_vs_owner_cascade() {
     );
 }
 
+fn run_with_declarations(declarations: &str, body: &str) -> Run {
+    let source = format!("{declarations}\n{body}\n");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "subject",
+        &contracts(),
+    )
+    .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
+    let summary = match outcome {
+        UnrestrictedLegacyResult::Safe(certificate) => {
+            check_legacy_safety_certificate(&certificate)
+                .expect("a Safe certificate must recheck independently");
+            certificate.summary.clone()
+        }
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            partial.expect("these fixtures always project partially")
+        }
+    };
+    let function = summary
+        .functions
+        .get("subject")
+        .expect("the entry is projected");
+    Run {
+        status: function.status,
+        diagnostics: function
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.kind.clone())
+            .collect(),
+    }
+}
+
 /// Card UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION: an uncontracted call handed
 /// a container may have detached its members, so later correct releases are
 /// `Unknown` rather than `Unsafe`, while conflicts before the call and on
