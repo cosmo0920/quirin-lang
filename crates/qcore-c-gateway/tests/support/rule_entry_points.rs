@@ -123,6 +123,8 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "void-cast-scalar-custody-pos",
             "place-view-punned-member-actual",
             "place-view-union-pointee-member-actual",
+            "typedef-hidden-volatile-operand-actual",
+            "typedef-punned-name-actual",
             "view-chain-actual-after-release",
             "view-chain-actual-later-lowering",
             "qualified-pointer-view-actual-after-release",

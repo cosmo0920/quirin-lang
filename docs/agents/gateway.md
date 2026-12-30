@@ -7369,6 +7369,23 @@ non-raw destructor withdraws the still-held child instead (`Unknown`).
     `a_chain_of_name_views_is_never_read_later` and six more), bound by
     `tests/vectors/uncast_later_lowerings.vectors.json`;
     [report](../reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md).
+    **AMENDED (R12H-PLAIN-NAME-VIEW-AT-ACTUAL, R12H-TYPEDEF-POINTEE):** a
+    view, or chain of views, of a **plain name at a call actual** is kept or
+    removed only where [rule 10k](#constraint-10k)'s FL-05 table admits it; hooks
+    H-U0 and H-U, the later-route guard and [rule 71a](#constraint-71a) all ask
+    this. A pointee spelled by a typedef is read as the type it names (C11
+    6.7.8p3), on both sides of every link, before the table is asked:
+    `(BYTE *)p` is `(unsigned char *)p`. Only a builtin scalar or a `struct`
+    whose tag the unit declares is read, and only when every declaration of the
+    name in the unit agrees. A union, an untagged record or enumeration, a
+    pointer, an array or a name with two meanings stays refused, and a
+    `volatile` or `_Atomic` the typedef hides counts as written on either side.
+    **Do not** read one declaration of a name and ignore another.
+    `typedef_view_pointee.rs`; `QCore.UncastLaterLowerings`
+    (`two_types_under_one_name_are_never_read`,
+    `a_hidden_qualifier_is_refused`, `an_undeclared_tag_is_refused`,
+    `a_named_type_is_read_as_written`);
+    [report](../reports/r12h-typedef-pointee/README.md).
 
 <a id="constraint-12i"></a>
 

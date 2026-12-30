@@ -272,11 +272,18 @@ fn is_pointer_view_class(class: ConversionClass) -> bool {
 /// (`typed_actual_cast_sizeof::peel_pointer_actual`, read at `Borrowed`:
 /// `byte-view`, `typed-view`, or `qualifier` at every link and in
 /// composition; never `punned-view`; no `volatile`/`_Atomic` on either side;
-/// and a positively classified pointee).
-fn plain_name_view_at_actual_admitted(site: &CastSite<'_>) -> bool {
-    crate::typed_actual_cast_sizeof::peel_pointer_actual(
+/// and a positively classified pointee). Card R12H-TYPEDEF-POINTEE: a typedef
+/// name is read as the type it names (C11 6.7.8p3) before the table is asked,
+/// on both sides of every link
+/// ([`crate::typedef_view_pointee::ViewPointees::read`]).
+fn plain_name_view_at_actual_admitted(
+    index: &crate::typed_access_path::StatementIndex,
+    site: &CastSite<'_>,
+) -> bool {
+    crate::typed_actual_cast_sizeof::peel_pointer_actual_reading(
         site.node,
         crate::typed_actual_cast_sizeof::ActualPosition::Borrowed,
+        &|text| index.enums.view_pointees.read(text),
     )
     .is_some_and(|(peeled, peeled_cast)| peeled_cast && is_plain_name(peeled))
 }
@@ -298,14 +305,17 @@ pub(crate) fn plain_name_actual_view_keeps(
 /// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: whether `site` is an explicit
 /// pointer-view cast (or cast chain) of a plain object name at a call actual
 /// that rule 10k's FL-05 table refuses.
-fn refused_plain_name_view_at_actual(site: &CastSite<'_>) -> bool {
+fn refused_plain_name_view_at_actual(
+    index: &crate::typed_access_path::StatementIndex,
+    site: &CastSite<'_>,
+) -> bool {
     let call_actual = site.position == Position::CallActual;
     let plain_name_view = is_pointer_view_class(site.class)
         && chain_operand(site.node).is_some_and(|(operand, _, _)| is_plain_name(operand));
     !plain_name_actual_view_keeps(
         call_actual,
         plain_name_view,
-        call_actual && plain_name_view && plain_name_view_at_actual_admitted(site),
+        call_actual && plain_name_view && plain_name_view_at_actual_admitted(index, site),
     )
 }
 
@@ -317,7 +327,7 @@ fn unread_hidden_place(
     index: &crate::typed_access_path::StatementIndex,
     site: &CastSite<'_>,
 ) -> bool {
-    if refused_plain_name_view_at_actual(site) {
+    if refused_plain_name_view_at_actual(index, site) {
         return true;
     }
     if !hides_a_place(site) {
@@ -513,7 +523,11 @@ pub(crate) fn removable_name_view_at_pos(
 /// place view at a call actual admitted by rule 10k's FL-05 table
 /// (`descriptor` names the function's integer-carried identities, whose
 /// scalar conversion would hide one).
-pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) -> bool {
+pub(crate) fn removable(
+    index: &crate::typed_access_path::StatementIndex,
+    site: &CastSite<'_>,
+    descriptor: &dyn Fn(&str) -> bool,
+) -> bool {
     let Some((operand, chain_views, chained)) =
         chain_operand(site.node).filter(|(operand, _, _)| is_plain_name(operand))
     else {
@@ -535,7 +549,7 @@ pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) 
     let call_actual = site.position == Position::CallActual;
     if removable_name_view_at_pos(
         call_actual,
-        call_actual && plain_name_view_at_actual_admitted(site),
+        call_actual && plain_name_view_at_actual_admitted(index, site),
         value_position,
         site.class,
         qualified_result(site.node),
@@ -778,7 +792,7 @@ impl Parser<'_> {
         // fail-closed, agreeing with rule 10k's FL-05 table.
         if explicit_casts(statement)
             .iter()
-            .any(refused_plain_name_view_at_actual)
+            .any(|site| refused_plain_name_view_at_actual(index, site))
         {
             self.restore_probe_state(before);
             let line = tokens.first().map_or(0, |token| token.line);
@@ -860,7 +874,7 @@ impl Parser<'_> {
         // at a returned call actual fail-closed, agreeing with rule 10k.
         if explicit_casts(node)
             .iter()
-            .any(refused_plain_name_view_at_actual)
+            .any(|site| refused_plain_name_view_at_actual(index, site))
         {
             self.restore_probe_state(before);
             let line = call.first().map_or(0, |token| token.line);
@@ -915,7 +929,7 @@ impl Parser<'_> {
         // call actual also declines rule 12i's lowering.
         explicit_casts(node)
             .iter()
-            .any(|site| hides_a_place(site) || refused_plain_name_view_at_actual(site))
+            .any(|site| hides_a_place(site) || refused_plain_name_view_at_actual(index, site))
     }
 
     /// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: whether `tokens` holds an explicit
@@ -938,7 +952,7 @@ impl Parser<'_> {
         };
         explicit_casts(node)
             .iter()
-            .any(refused_plain_name_view_at_actual)
+            .any(|site| refused_plain_name_view_at_actual(index, site))
     }
 
     /// Card CG10-READER-GAPS (rule 71a): the returned whole call `call` with
@@ -957,7 +971,7 @@ impl Parser<'_> {
         // call-actual view that rule 12h/10k refuses.
         if explicit_casts(node)
             .iter()
-            .any(refused_plain_name_view_at_actual)
+            .any(|site| refused_plain_name_view_at_actual(&index, site))
         {
             return None;
         }
@@ -1082,7 +1096,7 @@ impl Parser<'_> {
         })?;
         let descriptors = &self.descriptor_names;
         let (synthetic, removed) = uncast_tokens(&index, statement, tokens, &|site| {
-            removable(site, &|name| descriptors.contains(name))
+            removable(&index, site, &|name| descriptors.contains(name))
         })?;
         // Card FQ-70 / FQ70-VIEW-CHAIN-PRECISION: a cast that hides a place
         // and is not removed (e.g. a refused punned/unclassified/volatile
@@ -1091,7 +1105,7 @@ impl Parser<'_> {
         // place; the refusal is kept.
         if explicit_casts(statement).iter().any(|site| {
             unread_hidden_place(&index, site)
-                && !removable(site, &|name| descriptors.contains(name))
+                && !removable(&index, site, &|name| descriptors.contains(name))
         }) {
             self.record_uncast(line, tokens, "uncast-hidden-kept", &removed);
             return None;
@@ -1405,6 +1419,18 @@ mod uncast_later_lowerings_tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(first_no_node_keeps.len(), 16);
+        let typedef_views = harness.assert_table(
+            "typedef_view_admitted",
+            |row| {
+                crate::typedef_view_pointee::vector_admitted(
+                    (row.str("first"), row.bool("first_hidden")),
+                    (row.str("second"), row.bool("second_hidden")),
+                    row.bool("tag_declared"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(typedef_views.len(), 80);
         harness.finish();
     }
 

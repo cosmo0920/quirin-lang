@@ -306,13 +306,24 @@ pub(crate) fn actual_cast_input(
 ///   ([`admit_cast_chain`]), nothing is peeled: the outermost explicit cast
 ///   is returned with `false`, which the caller refuses as before.
 pub(crate) fn peel_pointer_actual(
-    mut node: &Value,
+    node: &Value,
     position: ActualPosition,
 ) -> Option<(&Value, bool)> {
+    peel_pointer_actual_reading(node, position, &str::to_owned)
+}
+
+/// [`peel_pointer_actual`] with every link's operand and result spelling read
+/// through `spelling` first. Card R12H-TYPEDEF-POINTEE reads a typedef pointee
+/// as the type it names; the table and the composition rule are the same.
+pub(crate) fn peel_pointer_actual_reading<'a>(
+    mut node: &'a Value,
+    position: ActualPosition,
+    spelling: &dyn Fn(&str) -> String,
+) -> Option<(&'a Value, bool)> {
     // The outermost explicit cast met and its result type, and the operand
     // type of the innermost explicit cast peeled so far.
-    let mut outermost: Option<(&Value, &str)> = None;
-    let mut innermost_from: Option<&str> = None;
+    let mut outermost: Option<(&Value, String)> = None;
+    let mut innermost_from: Option<String> = None;
     loop {
         match kind(node) {
             "ParenExpr" => {
@@ -328,10 +339,10 @@ pub(crate) fn peel_pointer_actual(
             }
             "CStyleCastExpr" => {
                 // A refused link refuses the whole chain: nothing is peeled.
-                let refused = Some((outermost.map_or(node, |(outer, _)| outer), false));
-                let Some(class) = classify_node(node) else {
+                let refused = Some((outermost.as_ref().map_or(node, |(outer, _)| *outer), false));
+                if classify_node(node).is_none() {
                     return refused;
-                };
+                }
                 let Some(to_text) = qual(node) else {
                     return refused;
                 };
@@ -339,7 +350,13 @@ pub(crate) fn peel_pointer_actual(
                 let Some(from_text) = qual(operand) else {
                     return refused;
                 };
-                if !admit_pointer_cast_actual(cast_input(class, from_text, to_text, position)) {
+                let (from_text, to_text) = (spelling(from_text), spelling(to_text));
+                let class = crate::cast_semantics::classify(
+                    node["castKind"].as_str()?,
+                    &from_text,
+                    &to_text,
+                );
+                if !admit_pointer_cast_actual(cast_input(class, &from_text, &to_text, position)) {
                     return refused;
                 }
                 if outermost.is_none() {
@@ -356,8 +373,8 @@ pub(crate) fn peel_pointer_actual(
     };
     // Every link was admitted on the way in; decide the composition.
     let composed = innermost_from.map(|from_text| {
-        let class = crate::cast_semantics::classify("BitCast", from_text, to_text);
-        cast_input(class, from_text, to_text, position)
+        let class = crate::cast_semantics::classify("BitCast", &from_text, &to_text);
+        cast_input(class, &from_text, &to_text, position)
     });
     match composed {
         Some(composed)

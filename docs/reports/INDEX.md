@@ -1768,6 +1768,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r12h-narrow-place-view](r12h-narrow-place-view/README.md) | R12H-NARROW: rule 12h (3)'s place-view table narrowed to rule 10k's FL-05 table |
 
+| [r12h-typedef-pointee](r12h-typedef-pointee/README.md) | R12H-TYPEDEF-POINTEE: rule 12h reads a typedef pointee as the type it names |
+
 | [r130-cfl-arena-custody](r130-cfl-arena-custody/README.md) | R130-CFL-ARENA-EXT |
 
 | [r130-cio-models](r130-cio-models/README.md) | R130-CIO-MODELS |

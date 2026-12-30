@@ -41,6 +41,16 @@ void uncontracted_fn(const void *p); \
 typedef union { char b[40]; long long a; } mtx_t; \
 typedef struct other { int x; } other_t; \
 typedef struct { int x; } anon_t; \
+typedef unsigned char byte_t; \
+typedef byte_t octet_t; \
+typedef other_t other2_t; \
+typedef struct undefined undefined_t; \
+typedef union named_u { int a; char b; } named_u_t; \
+typedef enum { ENUM_A } enum_t; \
+typedef char *str_t; \
+typedef volatile int vint_t; \
+typedef _Atomic int aint_t; \
+typedef volatile struct other vother_t; \
 typedef struct t { mtx_t lock; int cnt; char *name; void *data; struct t *next; char buf[16]; volatile char *vname; } t_t;";
 
 const DESCRIPTOR: &str = include_str!("fixtures/contracts/descriptor_generic.qv");
@@ -247,6 +257,143 @@ fn valid_plain_name_views_at_call_actual_stay_safe() {
     }
 }
 
+/// Card R12H-TYPEDEF-POINTEE: a typedef names no more than its type, so a view
+/// the table refuses when it is written out stays refused through the name.
+const TYPEDEF_REFUSED: &[(&str, &str)] = &[
+    (
+        "typedef_punned_struct",
+        "int w(struct t *t) {\n d_len((other_t *)t);\n return 0;\n}",
+    ),
+    (
+        "typedef_punned_operand",
+        "int w(other_t *o) {\n d_len((struct t *)o);\n return 0;\n}",
+    ),
+    (
+        "typedef_chain_composed_punned",
+        "int w(struct t *t) {\n d_len((other_t *)(void *)t);\n return 0;\n}",
+    ),
+    (
+        "typedef_named_union",
+        "int w(void *data) {\n d_len((named_u_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_untagged_enum",
+        "int w(void *data) {\n d_len((enum_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_pointer",
+        "int w(void *data) {\n d_len((str_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_hides_volatile_result",
+        "int w(void *data) {\n d_len((const void *)(vint_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_hides_volatile_operand",
+        "int w(vint_t *v) {\n d_len((const char *)v);\n return 0;\n}",
+    ),
+    (
+        "typedef_hides_volatile_struct_operand",
+        "int w(vother_t *v) {\n d_len((const char *)v);\n return 0;\n}",
+    ),
+    (
+        "typedef_hides_atomic_operand",
+        "int w(aint_t *v) {\n d_len((const char *)v);\n return 0;\n}",
+    ),
+    (
+        "typedef_redeclared_in_the_body_as_a_union",
+        "int w(void *data) {\n typedef union { int a; char b; } other_t;\n \
+         d_len((other_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_use_after_release",
+        "int w(struct t *t) {\n k_free((void *)t);\n d_len((const byte_t *)t);\n return 0;\n}",
+    ),
+    (
+        "typedef_released_and_used_as_the_name",
+        "int w(void *t) {\n k_free((other_t *)t);\n d_len((other_t *)t);\n return 0;\n}",
+    ),
+    (
+        "typedef_released_twice",
+        "int w(void *t) {\n k_free((other_t *)t);\n k_free(t);\n return 0;\n}",
+    ),
+    (
+        "typedef_returned_use_after_release",
+        "__SIZE_TYPE__ w(void *t) {\n k_free(t);\n return d_len((const other_t *)t);\n}",
+    ),
+    (
+        "typedef_returned_call_punned",
+        "__SIZE_TYPE__ w(struct t *t) {\n return d_len((other_t *)t);\n}",
+    ),
+];
+
+/// Card R12H-TYPEDEF-POINTEE: the views the table admits when they are written
+/// out, spelled through a typedef.
+const TYPEDEF_ADMITTED: &[(&str, &str)] = &[
+    (
+        "typedef_byte",
+        "int w(char *s) {\n d_len((byte_t *)s);\n return 0;\n}",
+    ),
+    (
+        "typedef_of_a_typedef",
+        "int w(char *s) {\n d_len((const octet_t *)s);\n return 0;\n}",
+    ),
+    (
+        "typedef_struct",
+        "int w(void *data) {\n d_len((other_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_struct_two_deep",
+        "int w(void *data) {\n d_len((const other2_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_struct_not_defined_here",
+        "int w(void *data) {\n d_len((undefined_t *)data);\n return 0;\n}",
+    ),
+    (
+        "typedef_drops_const",
+        "int w(const other_t *o) {\n d_len((other_t *)o);\n return 0;\n}",
+    ),
+    (
+        "two_typedefs_of_one_struct",
+        "int w(const other2_t *o) {\n d_len((const other_t *)o);\n return 0;\n}",
+    ),
+    (
+        "typedef_name_to_tag",
+        "int w(other_t *o) {\n d_len((struct other *)o);\n return 0;\n}",
+    ),
+    (
+        "typedef_chain",
+        "int w(struct other *o) {\n d_len((other_t *)(void *)o);\n return 0;\n}",
+    ),
+    (
+        "typedef_returned_call",
+        "__SIZE_TYPE__ w(void *data) {\n return d_len((const other_t *)data);\n}",
+    ),
+];
+
+#[test]
+fn typedef_views_refused_when_written_out_are_not_safe() {
+    if !clang_available() {
+        return;
+    }
+    for (label, body) in TYPEDEF_REFUSED {
+        let (verdict, descriptions) = run(body);
+        assert_ne!(verdict, "Safe", "{label}: {descriptions:?}");
+    }
+}
+
+#[test]
+fn typedef_views_admitted_when_written_out_are_safe() {
+    if !clang_available() {
+        return;
+    }
+    for (label, body) in TYPEDEF_ADMITTED {
+        let (verdict, descriptions) = run(body);
+        assert_eq!(verdict, "Safe", "{label}: {descriptions:?}");
+    }
+}
+
 /// Every case above, replayed and pinned by
 /// `locks/r12h_plain_name_view_at_actual.verdicts.lock`. The inline assertions stay as
 /// written.
@@ -271,6 +418,14 @@ fn verdict_lock_matches() {
             (
                 "valid_plain_name_views_at_call_actual_stay_safe",
                 valid_plain_name_views_at_call_actual_stay_safe as fn(),
+            ),
+            (
+                "typedef_views_refused_when_written_out_are_not_safe",
+                typedef_views_refused_when_written_out_are_not_safe as fn(),
+            ),
+            (
+                "typedef_views_admitted_when_written_out_are_safe",
+                typedef_views_admitted_when_written_out_are_safe as fn(),
             ),
         ],
     );

@@ -10,8 +10,7 @@ mod verdict_lock;
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11,
+    AnalysisStatus, C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -161,21 +160,17 @@ void print_loop(size_t n) {
     }
 }
 "#;
-    // Deliberate pin update, card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h):
-    // the view `(const uint8_t *)p` at a call actual names its pointee through
-    // a typedef, which rule 10k's table does not classify, so the two bodies
-    // that spell it are refused for that alone. Spelled `const unsigned char
-    // *`, the same bodies are Safe.
+    // Rule 12h reads the typedef'd pointee of `(const uint8_t *)p` as the type
+    // it names, so both spellings of the view are Safe.
     let spelled = c_source.replace("(const uint8_t *)p", "(const unsigned char *)p");
     assert_ne!(spelled, c_source);
-    let refusal = "pointer view of plain name at call actual refused by rule 12h/10k";
     let contracts = contracts();
-    for (source, name, expected) in [
-        (c_source, "json_find_escapable_simd", Some(refusal)),
-        (c_source, "is_float", Some(refusal)),
-        (c_source, "print_loop", None),
-        (&spelled, "json_find_escapable_simd", None),
-        (&spelled, "is_float", None),
+    for (source, name) in [
+        (c_source, "json_find_escapable_simd"),
+        (c_source, "is_float"),
+        (c_source, "print_loop"),
+        (&spelled, "json_find_escapable_simd"),
+        (&spelled, "is_float"),
     ] {
         let unit = C11TranslationUnit {
             source,
@@ -200,18 +195,14 @@ void print_loop(size_t n) {
                 .map(|diagnostic| format!("{:?}", diagnostic.kind))
                 .collect(),
         );
-        let status = if expected.is_some() {
-            AnalysisStatus::Unknown
-        } else {
-            AnalysisStatus::Safe
-        };
-        assert_eq!(summary.status, status, "{name}: {:?}", summary.diagnostics);
+        assert_eq!(
+            summary.status,
+            AnalysisStatus::Safe,
+            "{name}: {:?}",
+            summary.diagnostics
+        );
         assert!(
-            summary.diagnostics.iter().all(|diagnostic| matches!(
-                &diagnostic.kind,
-                LegacyDiagnosticKind::Unsupported { description }
-                    if Some(description.as_str()) == expected
-            )),
+            summary.diagnostics.is_empty(),
             "{name}: {:?}",
             summary.diagnostics
         );

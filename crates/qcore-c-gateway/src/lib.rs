@@ -615,6 +615,7 @@ mod defined_alias_member;
 mod call_result_union_path;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66).
 mod typedef_scalar_element;
+mod typedef_view_pointee;
 // Card CG01-T-OPERATOR-CLOSURE (rule 10r): route T's operator and literal
 // closure and the per-consumer admission that gates it.
 pub mod typed_source_nodes;

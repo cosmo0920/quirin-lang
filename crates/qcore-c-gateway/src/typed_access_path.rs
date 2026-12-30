@@ -352,15 +352,21 @@ pub(crate) struct EnumFacts {
     /// spelling every one of its declarations in the unit resolves to
     /// (`None` when one does not, or two disagree). Read only by rule 66.
     pub(crate) scalar_typedefs: BTreeMap<String, Option<String>>,
+    /// Card R12H-TYPEDEF-POINTEE (rule 12h): what each typedef name stands
+    /// for as the pointee of a view at a call actual.
+    pub(crate) view_pointees: crate::typedef_view_pointee::ViewPointees,
 }
 
 impl EnumFacts {
     fn collect(node: &Value, facts: &mut Self) {
         match kind(node) {
-            "RecordDecl" => crate::typed_position_shapes::collect_anonymous_enum_members(
-                node,
-                &mut facts.anonymous_members,
-            ),
+            "RecordDecl" => {
+                facts.view_pointees.note_record(node);
+                crate::typed_position_shapes::collect_anonymous_enum_members(
+                    node,
+                    &mut facts.anonymous_members,
+                );
+            }
             "EnumDecl" => {
                 if let Some(name) = node["name"].as_str() {
                     facts.tags.insert(name.to_owned());
@@ -393,6 +399,7 @@ impl EnumFacts {
                         name,
                         qual(node),
                     );
+                    facts.view_pointees.note_typedef(name, qual(node));
                 }
             }
             _ => {}

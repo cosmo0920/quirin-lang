@@ -2047,6 +2047,923 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 80,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.UncastLaterLowerings.PointeeShape",
+          "name": "first"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "first_hidden"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.UncastLaterLowerings.PointeeShape",
+          "name": "second"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "second_hidden"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tag_declared"
+        }
+      ],
+      "lean_fn": "typedefViewAdmitted",
+      "lean_output_type": "Bool",
+      "name": "typedef_view_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "scalar_v0_scalar_v0_t0",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "scalar",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalar_v0_scalar_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "scalar",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_scalar_v1_t0",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "scalar",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_scalar_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "scalar",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_otherScalar_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "otherScalar",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_otherScalar_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "otherScalar",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_taggedStruct_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_taggedStruct_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_otherStruct_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_otherStruct_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_opaque_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v0_opaque_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_scalar_v0_t0",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "scalar",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_scalar_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "scalar",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_scalar_v1_t0",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "scalar",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_scalar_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "scalar",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_otherScalar_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "otherScalar",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_otherScalar_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "otherScalar",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_taggedStruct_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_taggedStruct_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_otherStruct_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_otherStruct_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_opaque_v0_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_v1_opaque_v1_t1",
+          "input": {
+            "first": "scalar",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "otherScalar_v0_otherScalar_v0_t0",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "otherScalar",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "otherScalar_v0_otherScalar_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "otherScalar",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_otherScalar_v1_t0",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "otherScalar",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_otherScalar_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "otherScalar",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_taggedStruct_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_taggedStruct_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_otherStruct_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_otherStruct_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_opaque_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v0_opaque_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_otherScalar_v0_t0",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "otherScalar",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_otherScalar_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "otherScalar",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_otherScalar_v1_t0",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "otherScalar",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_otherScalar_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "otherScalar",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_taggedStruct_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_taggedStruct_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_otherStruct_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_otherStruct_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_opaque_v0_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherScalar_v1_opaque_v1_t1",
+          "input": {
+            "first": "otherScalar",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_taggedStruct_v0_t0",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "taggedStruct_v0_taggedStruct_v0_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_taggedStruct_v1_t0",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_taggedStruct_v1_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_otherStruct_v0_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_otherStruct_v1_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_opaque_v0_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v0_opaque_v1_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_taggedStruct_v0_t0",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_taggedStruct_v0_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_taggedStruct_v1_t0",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_taggedStruct_v1_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "taggedStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_otherStruct_v0_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_otherStruct_v1_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_opaque_v0_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "taggedStruct_v1_opaque_v1_t1",
+          "input": {
+            "first": "taggedStruct",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v0_otherStruct_v0_t0",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "otherStruct_v0_otherStruct_v0_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v0_otherStruct_v1_t0",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v0_otherStruct_v1_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": false,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v0_opaque_v0_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v0_opaque_v1_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v1_otherStruct_v0_t0",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v1_otherStruct_v0_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v1_otherStruct_v1_t0",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v1_otherStruct_v1_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": true,
+            "second": "otherStruct",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v1_opaque_v0_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "otherStruct_v1_opaque_v1_t1",
+          "input": {
+            "first": "otherStruct",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v0_opaque_v0_t0",
+          "input": {
+            "first": "opaque",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v0_opaque_v0_t1",
+          "input": {
+            "first": "opaque",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v0_opaque_v1_t0",
+          "input": {
+            "first": "opaque",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v0_opaque_v1_t1",
+          "input": {
+            "first": "opaque",
+            "first_hidden": false,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v1_opaque_v0_t0",
+          "input": {
+            "first": "opaque",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v1_opaque_v0_t1",
+          "input": {
+            "first": "opaque",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": false,
+            "tag_declared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v1_opaque_v1_t0",
+          "input": {
+            "first": "opaque",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_v1_opaque_v1_t1",
+          "input": {
+            "first": "opaque",
+            "first_hidden": true,
+            "second": "opaque",
+            "second_hidden": true,
+            "tag_declared": true
+          }
+        }
+      ]
     }
   ]
 }

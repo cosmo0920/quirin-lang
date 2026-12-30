@@ -439,6 +439,99 @@ theorem first_classification_no_node_no_cast_kept (u r : Bool) (a : Answer) :
     guardedFirstClassificationNoNode u false r a = a := by
   cases a <;> cases u <;> cases r <;>
     simp [guardedFirstClassificationNoNode, firstClassificationNoNodeKeeps]
+/-! ### Card R12H-TYPEDEF-POINTEE: a pointee spelled through a typedef
+
+A typedef name is a synonym for its type (C11 6.7.8p3). Rust
+`typedef_view_pointee::ViewPointees` replaces the name by what every typedef
+declaration of it in the unit resolves to; rule 10k's table then decides. -/
+
+/-- What one declaration of a typedef name resolves to. Two scalars and two
+structs stand for any two different types of that kind. -/
+inductive PointeeShape where
+  | scalar
+  | otherScalar
+  | taggedStruct
+  | otherStruct
+  | opaque
+  deriving DecidableEq, Repr
+
+/-- Rust `typedef_view_pointee::Named`: the type every declaration names, or a
+name that is not read. `hidden` is a `volatile` or `_Atomic` it hides. -/
+inductive TypedefPointee where
+  | type (shape : PointeeShape) (hidden : Bool)
+  | opaque (hidden : Bool)
+  deriving DecidableEq, Repr
+
+def TypedefPointee.ofDecl : PointeeShape → Bool → TypedefPointee
+  | .opaque, hidden => .opaque hidden
+  | shape, hidden => .type shape hidden
+
+def TypedefPointee.hidden : TypedefPointee → Bool
+  | .type _ hidden => hidden
+  | .opaque hidden => hidden
+
+/-- Two declarations of one name agree or the name is not read. -/
+def TypedefPointee.join (one other : TypedefPointee) : TypedefPointee :=
+  if one = other then one else .opaque (one.hidden || other.hidden)
+
+/-- The pointee class rule 10k's table reads. A struct counts only when its
+tag is declared, since Clang may print an untagged record under its name. -/
+def TypedefPointee.pointee (tagDeclared : Bool) : TypedefPointee → CastPointee
+  | .type .scalar _ => .scalar
+  | .type .otherScalar _ => .scalar
+  | .type .taggedStruct _ => if tagDeclared then .taggedStruct else .other
+  | .type .otherStruct _ => if tagDeclared then .taggedStruct else .other
+  | .type .opaque _ => .other
+  | .opaque _ => .other
+
+/-- The table's answer for a view of an untyped pointer as the named type. -/
+def TypedefPointee.admitted (tagDeclared : Bool) (named : TypedefPointee) : Bool :=
+  admitPointerCastActual ⟨.borrowed, .typedView, named.hidden, named.pointee tagDeclared⟩
+
+def typedefViewAdmitted (first : PointeeShape) (firstHidden : Bool) (second : PointeeShape)
+    (secondHidden tagDeclared : Bool) : Bool :=
+  ((TypedefPointee.ofDecl first firstHidden).join
+    (TypedefPointee.ofDecl second secondHidden)).admitted tagDeclared
+
+theorem one_declaration_repeated_is_itself (named : TypedefPointee) :
+    named.join named = named := by
+  simp [TypedefPointee.join]
+
+theorem two_types_under_one_name_are_never_read (one other : TypedefPointee) (h : one ≠ other)
+    (tag : Bool) : (one.join other).admitted tag = false := by
+  simp [TypedefPointee.join, h, TypedefPointee.admitted, TypedefPointee.pointee,
+    pointer_cast_refuses_other_pointee]
+
+theorem a_name_that_is_not_read_is_refused (hidden tag : Bool) :
+    (TypedefPointee.opaque hidden).admitted tag = false := by
+  simp [TypedefPointee.admitted, TypedefPointee.pointee, pointer_cast_refuses_other_pointee]
+
+theorem a_hidden_qualifier_survives_join (one other : TypedefPointee) :
+    (one.join other).hidden = (one.hidden || other.hidden) := by
+  unfold TypedefPointee.join
+  split
+  · next h => subst h; simp
+  · rfl
+
+/-- On the result's side or the operand's, at every class and pointee. -/
+theorem a_hidden_qualifier_is_refused (named : TypedefPointee) (h : named.hidden = true)
+    (pos : ActualPosition) (cls : CastClass) (written : Bool) (pt : CastPointee) :
+    admitPointerCastActual ⟨pos, cls, written || named.hidden, pt⟩ = false := by
+  simp [h, pointer_cast_refuses_volatile_or_atomic]
+
+theorem an_undeclared_tag_is_refused (hidden : Bool) :
+    (TypedefPointee.type .taggedStruct hidden).admitted false = false := by
+  simp [TypedefPointee.admitted, TypedefPointee.pointee, pointer_cast_refuses_other_pointee]
+
+/-- The name is read exactly as the type written out. -/
+theorem a_named_type_is_read_as_written (pos : ActualPosition) (cls : CastClass) (hidden : Bool) :
+    admitPointerCastActual ⟨pos, cls, (TypedefPointee.type .taggedStruct hidden).hidden,
+        (TypedefPointee.type .taggedStruct hidden).pointee true⟩ =
+      admitPointerCastActual ⟨pos, cls, hidden, .taggedStruct⟩ ∧
+    admitPointerCastActual ⟨pos, cls, (TypedefPointee.type .scalar hidden).hidden,
+        (TypedefPointee.type .scalar hidden).pointee true⟩ =
+      admitPointerCastActual ⟨pos, cls, hidden, .scalar⟩ :=
+  ⟨rfl, rfl⟩
 
 /-! ## View-chain removal at value positions
 (card FQ70-VIEW-CHAIN-PRECISION, gateway rule 12h amended) -/

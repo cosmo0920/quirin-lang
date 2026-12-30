@@ -931,6 +931,38 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "typedef volatile int a12h_v; void subject(a12h_v *v) { q_observe((const char *)v); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-hidden-volatile-operand-actual",
+      "origin": "rule 12h, card R12H-TYPEDEF-POINTEE",
+      "reason": "The view drops a volatile that the typedef of the operand hides. FL-05 refuses a volatile pointee on either side, so the name is read as the type it stands for (Safe before the card).",
+      "rule_refs": [
+        "12h",
+        "QCore.UncastLaterLowerings"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct a12h_p { int x; }; typedef struct a12h_q { int y; } a12h_q_t; void subject(struct a12h_p *p) { q_observe((a12h_q_t *)p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-punned-name-actual",
+      "origin": "rule 12h, card R12H-TYPEDEF-POINTEE",
+      "reason": "A punned view of a plain name whose pointee is spelled by a typedef: reading the typedef as its struct keeps the punned class, which FL-05 never admits.",
+      "rule_refs": [
+        "12h",
+        "QCore.UncastLaterLowerings"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "void subject(void) { char *safe = 0; int pass; for (pass = 0; pass < 2; pass++) { if (pass == 0) safe = q_alloc(); } }",
       "contracts": "clang_gap",
       "entry": "subject",
