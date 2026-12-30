@@ -1122,6 +1122,302 @@ EXCLUSION_VOCABULARIES = {
     "language-corpus": "language-feature modules read only by the contract corpus tests",
 }
 _RESOURCE_CLAIM = re.compile(r"\brequires\s+resource_contract_v1\s*;|\bcontract\s+inherit\b")
+_ALLOCATOR_PROFILE_REQ = re.compile(r"\brequires\s+[A-Za-z_]\w*allocator_profile\b")
+_CALLEE_IDENTITY = re.compile(r'\bensures\s+normal\s+callee\s*==\s*"[^"]+"\s*;')
+_CALLEE_EFFECT_CLAUSE = re.compile(
+    r"\bensures\s+normal\s+(?:task_spawn|defer|closes_descriptor_argument|"
+    r"object_writes|result_zero_filled)\s*=="
+)
+_QUANT_MODEL_CLAUSE = re.compile(r"\bquant\s+(?:condition|effect)\b")
+_QUANT_AXIS_DECL = re.compile(r"\bquant\s+axis\s+[A-Za-z_]\w*\s*:")
+_RESOURCE_TYPE_DECL = re.compile(r"\bresource\s+type\s+([A-Za-z_]\w*)\s*\{")
+_ERROR_TYPE_DECL = re.compile(r"\berror\s+([A-Za-z_]\w*)\s*\{")
+_ANY_CLAUSE = re.compile(r"\b(?:requires|ensures|quant\s+(?:condition|effect|normal|any|checks|cell))\b")
+_SOURCE_POLICY_CLAUSE = re.compile(r"\b(?:requires|ensures|quant\s+condition)\b")
+
+
+def _tracked_files(repo_root):
+    """Return the set of git-tracked relative POSIX paths under `repo_root`,
+    or None if `repo_root` is not a git repository/worktree. Fail-closed if
+    `repo_root` has a `.git` entry but `git ls-files` fails."""
+    repo_root = Path(repo_root).resolve()
+    if not (repo_root / ".git").exists():
+        return None
+    completed = subprocess.run(
+        ["git", "-C", str(repo_root), "ls-files", "-z"],
+        capture_output=True,
+    )
+    if completed.returncode != 0:
+        stderr = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise ValueError(f"git ls-files failed for {repo_root}: {stderr}")
+    return {
+        entry for entry in completed.stdout.decode("utf-8").split("\0") if entry
+    }
+
+
+def check_exclusion_reader(repo_root, reader, tracked=None):
+    """Verify that a recorded exclusion `reader` path is a clean relative POSIX
+    path to a non-empty, regular (non-symlink) file inside `repo_root`, and
+    tracked by git when `tracked` is provided. Returns an error string or
+    None."""
+    if not isinstance(reader, str) or not reader.strip():
+        return "reader path is empty"
+    if reader != reader.strip() or "\\" in reader or reader.startswith("/"):
+        return f"reader path `{reader}` must be a clean relative POSIX path"
+    parts = Path(reader).parts
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        return f"reader path `{reader}` must not contain traversal or empty segments"
+    repo_root = Path(repo_root).resolve()
+    candidate = repo_root / reader
+    if candidate.is_symlink():
+        return f"reader path `{reader}` must not be a symbolic link"
+    if not candidate.is_file():
+        return f"reader path `{reader}` does not exist"
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(repo_root):
+        return f"reader path `{reader}` escapes repository root"
+    if not candidate.read_text(encoding="utf-8", errors="replace").strip():
+        return f"reader path `{reader}` is empty"
+    if tracked is not None and reader not in tracked:
+        return f"reader path `{reader}` is not tracked by git"
+    return None
+
+
+def _scan_balanced(text, start, open_ch, close_ch):
+    """Return index of matching `close_ch` for `open_ch` at `start`, skipping
+    string literals, or -1 if unbalanced."""
+    depth = 0
+    in_string = False
+    escape = False
+    for index in range(start, len(text)):
+        ch = text[index]
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _check_balanced_delimiters(text):
+    """Verify string literals, parentheses and braces are balanced across
+    `text`. Returns an error string or None."""
+    stack = []
+    in_string = False
+    escape = False
+    pairs = {")": "(", "}": "{"}
+    for ch in text:
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "({":
+            stack.append(ch)
+        elif ch in ")}":
+            if not stack or stack[-1] != pairs[ch]:
+                return f"unmatched `{ch}`"
+            stack.pop()
+    if in_string:
+        return "unterminated string literal"
+    if stack:
+        return f"unclosed `{stack[-1]}`"
+    return None
+
+
+def _parse_excluded_module(text):
+    """Structurally parse a non-resource `.qv` module after stripping comments.
+    Returns `(stripped, declarations)` where each declaration is
+    `{"name", "params", "return_type", "body"}`, or raises `ValueError` on
+    empty/malformed module syntax."""
+    stripped = _strip_comments(text)
+    if not stripped.strip():
+        raise ValueError("module is empty")
+    if not re.match(r"^\s*module\s+contract\s*;", stripped):
+        raise ValueError("module does not begin with `module contract;`")
+    balance_error = _check_balanced_delimiters(stripped)
+    if balance_error is not None:
+        raise ValueError(f"malformed syntax ({balance_error})")
+    declarations = []
+    for match in re.finditer(r"\bextern\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", stripped):
+        name = match.group(1)
+        paren_start = match.end() - 1
+        paren_end = _scan_balanced(stripped, paren_start, "(", ")")
+        if paren_end < 0:
+            raise ValueError(f"extern fn `{name}` has unclosed parameter list")
+        params = stripped[paren_start + 1:paren_end].strip()
+        tail = stripped[paren_end + 1:]
+        contract_match = re.search(r"\bcontract\s*\{", tail)
+        if contract_match is None:
+            raise ValueError(f"extern fn `{name}` has no `contract {{ ... }};` block")
+        sig_between = tail[:contract_match.start()]
+        ret_match = re.search(r"->\s*(.*?)(?:\beffects\s*\{|$)", sig_between, re.S)
+        return_type = ret_match.group(1).strip() if ret_match else ""
+        brace_start = paren_end + 1 + contract_match.end() - 1
+        brace_end = _scan_balanced(stripped, brace_start, "{", "}")
+        if brace_end < 0:
+            raise ValueError(f"extern fn `{name}` has unclosed contract block")
+        after_brace = stripped[brace_end + 1:].lstrip()
+        if not after_brace.startswith(";"):
+            raise ValueError(f"extern fn `{name}` contract block is not terminated by `;`")
+        body = stripped[brace_start + 1:brace_end].strip()
+        if not body:
+            raise ValueError(f"extern fn `{name}` has an empty contract block")
+        declarations.append({
+            "name": name,
+            "params": params,
+            "return_type": return_type,
+            "body": body,
+        })
+    if not declarations:
+        raise ValueError("module declares no `extern fn ... contract { ... };` blocks")
+    return stripped, declarations
+
+
+def _is_callee_effect_block(body):
+    return (
+        _CALLEE_IDENTITY.search(body) is not None
+        and _CALLEE_EFFECT_CLAUSE.search(body) is not None
+    )
+
+
+def _probe_allocator_profile(stripped, declarations):
+    if _RESOURCE_TYPE_DECL.search(stripped) or _QUANT_AXIS_DECL.search(stripped):
+        return "allocator-profile module must not declare `resource type` or `quant axis`"
+    if not any(_ALLOCATOR_PROFILE_REQ.search(d["body"]) for d in declarations):
+        return "allocator-profile module has no `requires ...allocator_profile` premise"
+    if not any(re.search(r"\bensures\s+normal\b", d["body"]) for d in declarations):
+        return "allocator-profile module has no `ensures normal` clause"
+    return None
+
+
+def _probe_callee_effect(stripped, declarations):
+    if (_RESOURCE_TYPE_DECL.search(stripped)
+            or _ERROR_TYPE_DECL.search(stripped)
+            or _QUANT_AXIS_DECL.search(stripped)):
+        return "callee-effect module must not declare `resource type`, `error`, or `quant axis`"
+    for decl in declarations:
+        if not _is_callee_effect_block(decl["body"]):
+            return (f"callee-effect declaration `{decl['name']}` must state "
+                    '`ensures normal callee == "...";` and a callee-effect fact')
+    return None
+
+
+def _probe_declared_model(stripped, declarations):
+    if not any(_QUANT_MODEL_CLAUSE.search(d["body"]) for d in declarations):
+        return "declared-model module has no `quant condition` or `quant effect` clause"
+    for decl in declarations:
+        if not _ANY_CLAUSE.search(decl["body"]):
+            return f"declared-model declaration `{decl['name']}` has no recognized clause"
+    return None
+
+
+def _probe_language_corpus(stripped, declarations):
+    if not _QUANT_AXIS_DECL.search(stripped):
+        return "language-corpus module has no `quant axis` declaration"
+    for decl in declarations:
+        if not _ANY_CLAUSE.search(decl["body"]):
+            return f"language-corpus declaration `{decl['name']}` has no recognized clause"
+    return None
+
+
+def _probe_lifecycle(stripped, declarations):
+    has_resource_type = False
+    for match in _RESOURCE_TYPE_DECL.finditer(stripped):
+        brace_end = _scan_balanced(stripped, match.end() - 1, "{", "}")
+        if brace_end < 0:
+            return f"lifecycle `resource type {match.group(1)}` has unclosed body"
+        body = stripped[match.end():brace_end]
+        if not (re.search(r"\brepr\s*:", body) and re.search(r"\bdestructor\s*:", body)):
+            return (f"lifecycle `resource type {match.group(1)}` must declare `repr:` "
+                    "and `destructor:`")
+        has_resource_type = True
+    has_error_type = False
+    for match in _ERROR_TYPE_DECL.finditer(stripped):
+        brace_end = _scan_balanced(stripped, match.end() - 1, "{", "}")
+        if brace_end < 0:
+            return f"lifecycle `error {match.group(1)}` has unclosed body"
+        if not stripped[match.end():brace_end].strip():
+            return f"lifecycle `error {match.group(1)}` has an empty body"
+        has_error_type = True
+    if not (has_resource_type or has_error_type):
+        return "lifecycle module must declare at least one `resource type` or `error` type"
+    for decl in declarations:
+        if not _ANY_CLAUSE.search(decl["body"]):
+            return f"lifecycle declaration `{decl['name']}` has no recognized clause"
+    return None
+
+
+def _probe_observation(stripped, declarations):
+    if (_RESOURCE_TYPE_DECL.search(stripped)
+            or _ERROR_TYPE_DECL.search(stripped)
+            or _QUANT_AXIS_DECL.search(stripped)):
+        return "observation module must not declare `resource type`, `error`, or `quant axis`"
+    if all(_is_callee_effect_block(d["body"]) for d in declarations):
+        return "observation module matches callee-effect vocabulary instead of observation"
+    for decl in declarations:
+        if decl["params"] != "" or decl["return_type"] != "unit":
+            return (f"observation declaration `{decl['name']}` must have signature `() -> unit`, "
+                    f"not `({decl['params']}) -> {decl['return_type']}`")
+        if not re.search(r"\bensures\s+normal\b", decl["body"]):
+            return f"observation declaration `{decl['name']}` has no `ensures normal` clause"
+    return None
+
+
+def _probe_source_policy(stripped, declarations):
+    if _RESOURCE_TYPE_DECL.search(stripped) or _QUANT_AXIS_DECL.search(stripped):
+        return "source-policy module must not declare `resource type` or `quant axis`"
+    if any(_ALLOCATOR_PROFILE_REQ.search(d["body"]) for d in declarations):
+        return "source-policy module claims allocator-profile vocabulary"
+    if all(_is_callee_effect_block(d["body"]) for d in declarations):
+        return "source-policy module matches callee-effect vocabulary instead of source-policy"
+    for decl in declarations:
+        if not _SOURCE_POLICY_CLAUSE.search(decl["body"]):
+            return (f"source-policy declaration `{decl['name']}` has no `requires`, `ensures`, "
+                    "or `quant condition` clause")
+    return None
+
+
+EXCLUSION_VOCABULARY_PROBES = {
+    "allocator-profile": _probe_allocator_profile,
+    "callee-effect": _probe_callee_effect,
+    "declared-model": _probe_declared_model,
+    "language-corpus": _probe_language_corpus,
+    "lifecycle": _probe_lifecycle,
+    "observation": _probe_observation,
+    "source-policy": _probe_source_policy,
+}
+
+
+def probe_exclusion_vocabulary(vocabulary, text):
+    """Run the structural probe for `vocabulary` over a non-resource `.qv`
+    module's text (card RESOURCE-VIEW-EXCLUSION-VOCABULARY-UNCHECKED). Returns
+    an error string when the module is empty, malformed, or does not match the
+    claimed vocabulary, or None when it passes."""
+    probe = EXCLUSION_VOCABULARY_PROBES.get(vocabulary)
+    if probe is None:
+        return f"no structural probe registered for vocabulary `{vocabulary}`"
+    try:
+        stripped, declarations = _parse_excluded_module(text)
+    except ValueError as error:
+        return str(error)
+    return probe(stripped, declarations)
 
 
 def claims_resource_vocabulary(text):
@@ -1180,10 +1476,14 @@ def classify_view_refusals(root, load_path, raw_views, exclusions=None):
     """Classify every owned module of `load_path` (its views already set)
     that no loader admits. Returns `{"excluded": n, "vocabularies": {v: n}}`;
     refuses (one ValueError naming every case) a malformed resource module,
-    an unclassified module or a stale exclusion. `raw_views` is the probe's
-    output, whose `refused` text names each loader refusal."""
+    an unclassified module, a stale exclusion, a missing/untracked reader path,
+    or a module that fails its recorded vocabulary's structural probe.
+    `raw_views` is the probe's output, whose `refused` text names each loader
+    refusal."""
     root = Path(root)
     exclusions = read_exclusions(root) if exclusions is None else exclusions
+    repo_root = root.resolve().parent
+    tracked = _tracked_files(repo_root) if exclusions else None
     records = {record["name"]: record for record in load_path["crates"]}
     reasons = []
     counts = {}
@@ -1213,8 +1513,16 @@ def classify_view_refusals(root, load_path, raw_views, exclusions=None):
                                f"{EXCLUSIONS}{why}: fix it, or record the vocabulary it is "
                                "written for")
             elif kind == "excluded":
-                vocabulary = recorded[module]["vocabulary"]
-                counts[vocabulary] = counts.get(vocabulary, 0) + 1
+                entry = recorded[module]
+                vocabulary = entry["vocabulary"]
+                reader_error = check_exclusion_reader(repo_root, entry["reader"], tracked=tracked)
+                if reader_error is not None:
+                    reasons.append(f"{EXCLUSIONS} {name}:{module}: {reader_error}")
+                probe_error = probe_exclusion_vocabulary(vocabulary, text)
+                if probe_error is not None:
+                    reasons.append(f"{EXCLUSIONS} {name}:{module} ({vocabulary}): {probe_error}")
+                if reader_error is None and probe_error is None:
+                    counts[vocabulary] = counts.get(vocabulary, 0) + 1
     if reasons:
         raise ValueError("unclassified resource view refusals: " + "; ".join(reasons))
     return {"excluded": sum(counts.values()), "vocabularies": dict(sorted(counts.items()))}

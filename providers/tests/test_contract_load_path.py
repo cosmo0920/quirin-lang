@@ -72,13 +72,26 @@ def loader_like(root, load_path_file):
         for record in manifest["crates"]}
 
 
-def exclude(tree, crates):
+def exclude(tree, crates, reader="readers/test_reader.rs", create_reader=True):
     """Write the reviewed exclusion record (card FQ-57) for a synthetic tree:
-    `crates` maps a crate to `{module: vocabulary}`."""
+    `crates` maps a crate to `{module: vocabulary}` (or `{module: (vocabulary, reader)}`)."""
+    repo_root = tree.root.parent
+    rendered_crates = {}
+    for crate, modules in crates.items():
+        rendered_crates[crate] = {}
+        for module, spec in modules.items():
+            if isinstance(spec, tuple):
+                vocabulary, mod_reader = spec
+            else:
+                vocabulary, mod_reader = spec, reader
+            if create_reader and mod_reader and not mod_reader.startswith("/") and ".." not in Path(mod_reader).parts:
+                reader_file = repo_root / mod_reader
+                reader_file.parent.mkdir(parents=True, exist_ok=True)
+                if not reader_file.exists():
+                    reader_file.write_text("// synthetic reader\n", encoding="utf-8")
+            rendered_crates[crate][module] = {"vocabulary": vocabulary, "reader": mod_reader}
     document = {"schema_version": contracts.EXCLUSIONS_SCHEMA, "rule": "test",
-                "crates": {crate: {module: {"vocabulary": vocabulary, "reader": "test"}
-                                   for module, vocabulary in modules.items()}
-                           for crate, modules in crates.items()}}
+                "crates": rendered_crates}
     (tree.root / contracts.EXCLUSIONS).write_text(contracts.render_exclusions(document))
 
 
@@ -530,6 +543,148 @@ class LoadPathManifest(unittest.TestCase):
             "// No resource_contract_v1 marker; no contract inherit.\n" + POLICY))
         self.assertFalse(contracts.claims_resource_vocabulary(
             "/* requires resource_contract_v1; */\n" + POLICY))
+
+    def test_exclusion_vocabulary_probes_and_reader_checks(self):
+        """Card RESOURCE-VIEW-EXCLUSION-VOCABULARY-UNCHECKED: every recorded
+        exclusion's `reader` path must exist (and be git-tracked in a repo) and
+        its module must satisfy the structural probe for its recorded
+        vocabulary; unknown vocabularies, missing/untracked readers, empty or
+        malformed modules, and vocabulary mismatches all fail closed."""
+        import subprocess
+        # Every registered vocabulary has a matching structural probe.
+        self.assertEqual(set(contracts.EXCLUSION_VOCABULARY_PROBES),
+                         set(contracts.EXCLUSION_VOCABULARIES))
+        samples = {
+            "allocator-profile": (
+                "module contract;\n"
+                "extern fn alloc_x(n: usize) -> ptr<mut, u8>\ncontract {\n"
+                "    requires ordinary_allocator_profile == 1;\n"
+                "    ensures normal result_null == 0;\n};\n"
+            ),
+            "callee-effect": (
+                "module contract;\n"
+                "extern fn eff_x() -> unit\ncontract {\n"
+                '    ensures normal callee == "calloc";\n'
+                "    ensures normal result_zero_filled == 1;\n};\n"
+            ),
+            "declared-model": (
+                "module contract;\n"
+                "extern fn model_x() -> i32\ncontract {\n"
+                "    quant condition entry #ok(#x: integer) = (#x == 0);\n};\n"
+            ),
+            "language-corpus": (
+                "module contract;\n"
+                "quant axis credits : credit<Count<Item>>;\n"
+                "extern fn keep_credit(c: quant<n where n := 1> use one) -> unit\ncontract {\n"
+                "    requires caller_owns_credit;\n};\n"
+            ),
+            "lifecycle": (
+                "module contract;\n"
+                "resource type Handle {\n"
+                "    repr: ptr<mut, u8>;\n"
+                "    destructor: handle_close noexcept;\n}\n"
+                "extern fn handle_close(h: own<Handle> use one) -> unit\ncontract {\n"
+                "    ensures normal handle_closed;\n};\n"
+            ),
+            "observation": (
+                "module contract;\n"
+                "extern fn obs_x() -> unit\ncontract {\n"
+                "    ensures normal observed_count == 1;\n};\n"
+            ),
+            "source-policy": POLICY,
+        }
+        # Positive: every vocabulary sample passes its own structural probe.
+        for vocab, text in samples.items():
+            with self.subTest(positive_vocab=vocab):
+                self.assertIsNone(contracts.probe_exclusion_vocabulary(vocab, text))
+
+        # Negative: unknown vocabulary, empty, missing header, unbalanced braces,
+        # empty contract block, and cross-vocabulary mismatches all fail closed.
+        self.assertIsNotNone(contracts.probe_exclusion_vocabulary("unknown-vocab", POLICY))
+        for bad_name, bad_text in (
+            ("empty", ""),
+            ("comments-only", "// just a comment\n"),
+            ("no-module-header", "extern fn f() -> unit contract { ensures normal ok; };\n"),
+            ("unbalanced-brace", "module contract;\nextern fn f() -> unit contract { ensures normal ok;\n"),
+            ("empty-contract", "module contract;\nextern fn f() -> unit contract { };\n"),
+            ("no-extern-fn", "module contract;\nerror E { Bad; }\n"),
+        ):
+            for vocab in samples:
+                with self.subTest(bad=bad_name, vocab=vocab):
+                    self.assertIsNotNone(contracts.probe_exclusion_vocabulary(vocab, bad_text))
+
+        # Cross-vocabulary mismatches: POLICY (source-policy) fails every other probe,
+        # and callee-effect fails observation and source-policy.
+        for other in set(samples) - {"source-policy"}:
+            with self.subTest(policy_as=other):
+                self.assertIsNotNone(contracts.probe_exclusion_vocabulary(other, POLICY))
+        self.assertIsNotNone(
+            contracts.probe_exclusion_vocabulary("observation", samples["callee-effect"]))
+        self.assertIsNotNone(
+            contracts.probe_exclusion_vocabulary("source-policy", samples["callee-effect"]))
+        self.assertIsNotNone(
+            contracts.probe_exclusion_vocabulary("source-policy", samples["allocator-profile"]))
+        self.assertIsNotNone(
+            contracts.probe_exclusion_vocabulary("source-policy", samples["lifecycle"]))
+
+        # End-to-end check on a git-initialized synthetic tree:
+        # missing reader, untracked reader, traversal reader, unknown vocab,
+        # and vocabulary mismatch all fail `maintain_load_path` (both sync and check).
+        with tempfile.TemporaryDirectory() as temporary:
+            tree = Tree(temporary)
+            tree.crate("quirin-provider-app", "app", [], {"app/policy.qcore": POLICY})
+            metadata = tree.metadata()
+            repo_root = tree.root.parent
+            reader_rel = "readers/policy_reader.rs"
+            reader_path = repo_root / reader_rel
+            reader_path.parent.mkdir(parents=True, exist_ok=True)
+            reader_path.write_text("// tracked reader\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo_root), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo_root), "add", reader_rel], check=True)
+
+            # Positive: tracked reader + matching vocabulary passes sync and check.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("source-policy", reader_rel)}},
+                    create_reader=False)
+            contracts.maintain_load_path(tree.root, sync=True, metadata=metadata,
+                                         views=loader_refusing_typos)
+            contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+            # Negative 1: missing reader path fails check.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("source-policy", "readers/missing.rs")}},
+                    create_reader=False)
+            with self.assertRaisesRegex(ValueError, r"reader path `readers/missing.rs` does not exist"):
+                contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+            # Negative 2: existing but untracked reader file fails check in git repo.
+            untracked_rel = "readers/untracked.rs"
+            (repo_root / untracked_rel).write_text("// untracked\n", encoding="utf-8")
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("source-policy", untracked_rel)}},
+                    create_reader=False)
+            with self.assertRaisesRegex(ValueError, r"reader path `readers/untracked.rs` is not tracked by git"):
+                contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+            # Negative 3: path traversal reader fails check.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("source-policy", "../escape.rs")}},
+                    create_reader=False)
+            with self.assertRaisesRegex(ValueError, r"must not contain traversal"):
+                contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+            # Negative 4: unknown vocabulary fails check.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("bogus-vocab", reader_rel)}},
+                    create_reader=False)
+            with self.assertRaisesRegex(ValueError, r"needs a vocabulary of"):
+                contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+            # Negative 5: mismatched vocabulary syntax (POLICY recorded as lifecycle) fails check.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("lifecycle", reader_rel)}},
+                    create_reader=False)
+            with self.assertRaisesRegex(ValueError, r"app/policy\.qcore \(lifecycle\): lifecycle module must declare"):
+                contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
+
+            # Restore valid exclusion and confirm check passes again.
+            exclude(tree, {"quirin-provider-app": {"app/policy.qcore": ("source-policy", reader_rel)}},
+                    create_reader=False)
+            contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_refusing_typos)
 
     def test_bounds_views_are_generated_by_sync_and_checked(self):
         """Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds view is the
