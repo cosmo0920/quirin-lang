@@ -1995,6 +1995,135 @@ fn address_reads<'a>(
     Ok(())
 }
 
+/// Classification of one operand of an `ArraySubscriptExpr` for [`path_place`].
+///
+/// Card `ELABORATION-PATH-REVERSED-SUBSCRIPT`: in Clang's JSON AST,
+/// `ArraySubscriptExpr`'s `inner` is `[LHS, RHS]` in source order, not
+/// `[base, index]` (C11 6.5.2.1p2 permits `index[base]`). Exactly one operand
+/// must be a pointer (arrays reach `ArraySubscriptExpr` through
+/// `ArrayToPointerDecay`, whose type is a pointer) and the other an integer;
+/// any missing, ambiguous or non-conforming pair is refused fail-closed.
+/// The Lean model is `QCore.ElaborationPathReversedSubscript`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SubscriptOperand {
+    Pointer,
+    Integer,
+    Other,
+}
+
+/// Which child of `ArraySubscriptExpr`'s source-order `[LHS, RHS]` is the
+/// pointer base.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SubscriptSide {
+    Lhs,
+    Rhs,
+}
+
+/// Pure decision function mirrored by
+/// `QCore.ElaborationPathReversedSubscript.selectBase`.
+pub(crate) fn select_subscript_side(
+    lhs: SubscriptOperand,
+    rhs: SubscriptOperand,
+) -> Option<SubscriptSide> {
+    match (lhs, rhs) {
+        (SubscriptOperand::Pointer, SubscriptOperand::Integer) => Some(SubscriptSide::Lhs),
+        (SubscriptOperand::Integer, SubscriptOperand::Pointer) => Some(SubscriptSide::Rhs),
+        _ => None,
+    }
+}
+
+/// Exhaustive operand-pair table mirrored by
+/// `QCore.ElaborationPathReversedSubscript.subscriptVectors`.
+#[cfg(test)]
+pub(crate) const SUBSCRIPT_VECTORS: &[(
+    SubscriptOperand,
+    SubscriptOperand,
+    Option<SubscriptSide>,
+)] = &[
+    (
+        SubscriptOperand::Pointer,
+        SubscriptOperand::Integer,
+        Some(SubscriptSide::Lhs),
+    ),
+    (
+        SubscriptOperand::Integer,
+        SubscriptOperand::Pointer,
+        Some(SubscriptSide::Rhs),
+    ),
+    (SubscriptOperand::Pointer, SubscriptOperand::Pointer, None),
+    (SubscriptOperand::Integer, SubscriptOperand::Integer, None),
+    (SubscriptOperand::Pointer, SubscriptOperand::Other, None),
+    (SubscriptOperand::Other, SubscriptOperand::Pointer, None),
+    (SubscriptOperand::Integer, SubscriptOperand::Other, None),
+    (SubscriptOperand::Other, SubscriptOperand::Integer, None),
+    (SubscriptOperand::Other, SubscriptOperand::Other, None),
+];
+
+fn is_subscript_pointer_type(text: &str) -> bool {
+    let trimmed = text.trim_end();
+    // Plain object pointer (`int *`, `union U *`, `const char *`, `int **`)
+    // or pointer to array (`int (*)[4]`, `int (**)[4]`, `int (*)[2][3]`).
+    // Function pointers (`int (*)(int)`) end with `)`, not `]` or `*`.
+    trimmed.ends_with('*')
+        || (trimmed.ends_with(']') && trimmed.contains("(*") && trimmed.contains(")["))
+}
+
+fn is_subscript_integer_type(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed.contains('*') {
+        return false;
+    }
+    let non_qual: Vec<&str> = trimmed
+        .split_whitespace()
+        .filter(|word| !matches!(*word, "const" | "restrict" | "volatile"))
+        .collect();
+    if non_qual.first() == Some(&"enum") {
+        return true;
+    }
+    let mut base = false;
+    for word in non_qual {
+        match word {
+            "signed" | "unsigned" | "short" | "long" | "char" | "int" | "_Bool" | "bool"
+            | "__int128" => {
+                base = true;
+            }
+            _ => return false,
+        }
+    }
+    base
+}
+
+fn classify_subscript_operand(node: &Value) -> SubscriptOperand {
+    let Some(text) = crate::typed_access_path::qual(node) else {
+        return SubscriptOperand::Other;
+    };
+    if is_subscript_pointer_type(text) {
+        SubscriptOperand::Pointer
+    } else if is_subscript_integer_type(text) {
+        SubscriptOperand::Integer
+    } else {
+        SubscriptOperand::Other
+    }
+}
+
+/// Select the pointer base operand of an `ArraySubscriptExpr` from its
+/// source-order `[LHS, RHS]` children, refusing fail-closed if the arity is
+/// wrong or the operands do not form a unique `(Pointer, Integer)` or
+/// `(Integer, Pointer)` pair.
+fn subscript_base(node: &Value) -> Result<&Value, Refusal> {
+    let [lhs, rhs] = children(node) else {
+        return Err(Refusal::Place("incomplete path".into()));
+    };
+    match select_subscript_side(
+        classify_subscript_operand(lhs),
+        classify_subscript_operand(rhs),
+    ) {
+        Some(SubscriptSide::Lhs) => Ok(lhs),
+        Some(SubscriptSide::Rhs) => Ok(rhs),
+        None => Err(Refusal::Place("ambiguous or untyped subscript".into())),
+    }
+}
+
 /// The storage a member, subscript or dereference lvalue designates: its
 /// root object, and whether the path leaves that object through a pointer.
 pub(crate) fn path_place(node: &Value) -> Result<Place, Refusal> {
@@ -2033,7 +2162,7 @@ pub(crate) fn path_place(node: &Value) -> Result<Place, Refusal> {
             }
             "ArraySubscriptExpr" => {
                 spelling.push("[]".to_owned());
-                cursor = children(cursor).first().ok_or_else(empty)?;
+                cursor = subscript_base(cursor)?;
             }
             "UnaryOperator" if cursor["opcode"].as_str() == Some("*") => {
                 indirect = true;

@@ -266,6 +266,7 @@ import QCore.DisjointFootprint
 import QCore.DistinctTypeDisjointness
 import QCore.DuplicateTypedefReading
 import QCore.ElaborationCore
+import QCore.ElaborationPathReversedSubscript
 import QCore.ElaboratorCallFootprints
 import QCore.ElementDestroyer
 import QCore.ElementDestroyerSwitch

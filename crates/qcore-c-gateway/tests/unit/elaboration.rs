@@ -825,3 +825,244 @@ fn cg07_lifetime_vectors_match_commutes() {
     }
     assert!(rows >= 6);
 }
+
+/// Card `ELABORATION-PATH-REVERSED-SUBSCRIPT`: `proof/QCore/ElaborationPathReversedSubscript.lean`'s
+/// `subscriptVectors` match `select_subscript_side` and `SUBSCRIPT_VECTORS`.
+#[test]
+fn reversed_subscript_vectors_match_lean_and_rust() {
+    for &(lhs, rhs, expected) in SUBSCRIPT_VECTORS {
+        assert_eq!(select_subscript_side(lhs, rhs), expected, "{lhs:?} {rhs:?}");
+    }
+    let lean = include_str!("../../../../proof/QCore/ElaborationPathReversedSubscript.lean");
+    let body = lean
+        .split("def subscriptVectors : List (SubscriptOperand × SubscriptOperand × Option SubscriptSide) := [")
+        .nth(1)
+        .expect("subscriptVectors table");
+    let body = &body[..body.find("\n]").expect("closing bracket")];
+    let parse_op = |text: &str| match text.trim() {
+        ".pointer" => SubscriptOperand::Pointer,
+        ".integer" => SubscriptOperand::Integer,
+        ".other" => SubscriptOperand::Other,
+        other => panic!("unknown operand {other}"),
+    };
+    let parse_side = |text: &str| match text.trim() {
+        "some .lhs" => Some(SubscriptSide::Lhs),
+        "some .rhs" => Some(SubscriptSide::Rhs),
+        "none" => None,
+        other => panic!("unknown side {other}"),
+    };
+    let mut rows = 0;
+    for line in body.lines().map(str::trim).filter(|l| l.starts_with('(')) {
+        let fields = line
+            .trim_start_matches('(')
+            .trim_end_matches(',')
+            .trim_end_matches(')')
+            .split(", ")
+            .collect::<Vec<_>>();
+        let (lhs, rhs, expected) = (
+            parse_op(fields[0]),
+            parse_op(fields[1]),
+            parse_side(fields[2]),
+        );
+        assert_eq!(select_subscript_side(lhs, rhs), expected, "{line}");
+        rows += 1;
+    }
+    assert_eq!(rows, 9);
+}
+
+/// Card `ELABORATION-PATH-REVERSED-SUBSCRIPT`: `path_place` resolves reversed
+/// subscripts `n[p]`, `0[p]`, `n[a]`, `n[q[0]]`, typedef pointers, `enum`
+/// indices, and pointer-to-array bases to the exact same `Place` as their
+/// normal `base[index]` spellings, and refuses malformed/untyped/ambiguous
+/// subscripts fail-closed.
+#[test]
+fn reversed_subscript_path_place_and_elaboration_track_pointer_base() {
+    if !clang_available() {
+        return;
+    }
+    fn first_subscript(node: &Value) -> Option<&Value> {
+        if kind(node) == "ArraySubscriptExpr" {
+            return Some(node);
+        }
+        for child in children(node) {
+            if let Some(found) = first_subscript(child) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    // Normal `p[n]` vs reversed `n[p]` and `0[p]`: identical `p[]` with indirect = true.
+    let f_norm = function("int subject(int *p, int n) { return (0, p[n]); }");
+    let f_rev = function("int subject(int *p, int n) { return (0, n[p]); }");
+    let f_lit = function("int subject(int *p) { return (0, 0[p]); }");
+    let p_norm = path_place(first_subscript(&f_norm).unwrap()).expect("normal p[n]");
+    let p_rev = path_place(first_subscript(&f_rev).unwrap()).expect("reversed n[p]");
+    let p_lit = path_place(first_subscript(&f_lit).unwrap()).expect("reversed 0[p]");
+    assert_eq!(p_norm.spelling(), "p[]");
+    assert_eq!(p_rev.spelling(), "p[]");
+    assert_eq!(p_lit.spelling(), "p[]");
+    assert!(matches!(p_rev, Place::Path { indirect: true, .. }));
+    assert!(matches!(p_lit, Place::Path { indirect: true, .. }));
+
+    // Normal `a[n]` vs reversed `n[a]`: identical `a[]` with indirect = false.
+    let f_arr_norm = function("int subject(int n) { int a[4] = {0}; return (0, a[n]); }");
+    let f_arr_rev = function("int subject(int n) { int a[4] = {0}; return (0, n[a]); }");
+    let a_norm = path_place(first_subscript(&f_arr_norm).unwrap()).expect("normal a[n]");
+    let a_rev = path_place(first_subscript(&f_arr_rev).unwrap()).expect("reversed n[a]");
+    assert_eq!(a_norm.spelling(), "a[]");
+    assert_eq!(a_rev.spelling(), "a[]");
+    assert!(matches!(
+        a_rev,
+        Place::Path {
+            indirect: false,
+            ..
+        }
+    ));
+
+    // Nested `n[q[0]]` vs `q[0][n]`: identical `q[][]` with indirect = true.
+    let f_nest_norm = function("int subject(int **q, int n) { return (0, q[0][n]); }");
+    let f_nest_rev = function("int subject(int **q, int n) { return (0, n[q[0]]); }");
+    let q_norm = path_place(first_subscript(&f_nest_norm).unwrap()).expect("normal q[0][n]");
+    let q_rev = path_place(first_subscript(&f_nest_rev).unwrap()).expect("reversed n[q[0]]");
+    assert_eq!(q_norm.spelling(), "q[][]");
+    assert_eq!(q_rev.spelling(), "q[][]");
+    assert!(matches!(q_rev, Place::Path { indirect: true, .. }));
+
+    // Typedef pointer, enum index, and pointer-to-array (`int (*ap)[4]`).
+    let f_td = function(
+        "typedef int *intptr; enum E { E0 = 0 }; int subject(intptr r, enum E e) { return (0, e[r]); }",
+    );
+    let p_td = path_place(first_subscript(&f_td).unwrap()).expect("typedef + enum");
+    assert_eq!(p_td.spelling(), "r[]");
+    assert!(matches!(p_td, Place::Path { indirect: true, .. }));
+
+    let f_ap = function("int subject(int (*ap)[4], int n) { return (0, n[ap][0]); }");
+    let p_ap = path_place(first_subscript(&f_ap).unwrap()).expect("pointer to array");
+    assert_eq!(p_ap.spelling(), "ap[][]");
+    assert!(matches!(p_ap, Place::Path { indirect: true, .. }));
+
+    // Elaboration of `(0, n[p])` and `x += n[p]` under `Plain` context: the
+    // read event and access obligation must name `p[]`, never `n[]`.
+    for source in [
+        "int subject(int *p, int n) { return (0, n[p]); }",
+        "int subject(int *p, int n) { int x = 0; x += n[p]; return x; }",
+    ] {
+        let elab = run(source).unwrap_or_else(|e| panic!("{source}: {e:?}"));
+        let has_p_read = elab.graph.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::Read(Place::Path {
+                    spelling,
+                    indirect: true,
+                    ..
+                }) if spelling == "p[]"
+            )
+        });
+        let has_n_path = elab.graph.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::Read(Place::Path { spelling, .. }) if spelling == "n[]"
+            )
+        });
+        assert!(
+            has_p_read,
+            "{source}: missing p[] read in {:?}",
+            elab.graph.events
+        );
+        assert!(
+            !has_n_path,
+            "{source}: erroneously rooted at n[] in {:?}",
+            elab.graph.events
+        );
+    }
+
+    // `address_reads` on `a[n[p]]` inside an elaborated comma expression:
+    // the address read of `n[p]` must resolve to `p[]`, never `n[]`.
+    let addr_elab =
+        run("int subject(int *p, int n) { int a[4] = {0}; return (0, a[n[p]]); }").unwrap();
+    let addr_has_p = addr_elab.address_reads.iter().any(|&id| {
+        matches!(
+            &addr_elab.graph.events[id],
+            Event::Read(Place::Path {
+                spelling,
+                indirect: true,
+                ..
+            }) if spelling == "p[]"
+        )
+    });
+    let addr_has_n_path = addr_elab.address_reads.iter().any(|&id| {
+        matches!(
+            &addr_elab.graph.events[id],
+            Event::Read(Place::Path { spelling, .. }) if spelling == "n[]"
+        )
+    });
+    assert!(
+        addr_has_p,
+        "address_reads must track p[] in {:?}",
+        addr_elab.graph.events
+    );
+    assert!(
+        !addr_has_n_path,
+        "address_reads must not root n[p] at n[] in {:?}",
+        addr_elab.graph.events
+    );
+
+    // Malformed / untyped / ambiguous synthetic `ArraySubscriptExpr` nodes
+    // must be refused fail-closed.
+    let decl = |name: &str, id: &str, ty: Option<&str>| {
+        let mut inner = serde_json::json!({
+            "kind": "DeclRefExpr",
+            "referencedDecl": {"kind": "ParmVarDecl", "name": name, "id": id}
+        });
+        if let Some(ty) = ty {
+            inner["type"] = serde_json::json!({"qualType": ty});
+        }
+        let mut cast = serde_json::json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "LValueToRValue",
+            "inner": [inner]
+        });
+        if let Some(ty) = ty {
+            cast["type"] = serde_json::json!({"qualType": ty});
+        }
+        cast
+    };
+    for bad in [
+        // Missing type on both children.
+        serde_json::json!({
+            "kind": "ArraySubscriptExpr",
+            "inner": [decl("p", "0x1", None), decl("n", "0x2", None)]
+        }),
+        // Missing type on LHS only.
+        serde_json::json!({
+            "kind": "ArraySubscriptExpr",
+            "inner": [decl("n", "0x2", None), decl("p", "0x1", Some("int *"))]
+        }),
+        // Both pointers.
+        serde_json::json!({
+            "kind": "ArraySubscriptExpr",
+            "inner": [decl("p", "0x1", Some("int *")), decl("q", "0x2", Some("int *"))]
+        }),
+        // Both integers.
+        serde_json::json!({
+            "kind": "ArraySubscriptExpr",
+            "inner": [decl("m", "0x1", Some("int")), decl("n", "0x2", Some("int"))]
+        }),
+        // Floating-point index.
+        serde_json::json!({
+            "kind": "ArraySubscriptExpr",
+            "inner": [decl("f", "0x1", Some("double")), decl("p", "0x2", Some("int *"))]
+        }),
+        // Wrong arity (single child).
+        serde_json::json!({
+            "kind": "ArraySubscriptExpr",
+            "inner": [decl("p", "0x1", Some("int *"))]
+        }),
+    ] {
+        assert!(
+            matches!(path_place(&bad), Err(Refusal::Place(_))),
+            "expected fail-closed refusal for {bad}"
+        );
+    }
+}
