@@ -26,6 +26,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import call_boundary_acceptance as tool  # noqa: E402
@@ -206,6 +207,51 @@ class CallBoundaryAcceptance(unittest.TestCase):
             self.assertEqual(tool.fixtures_revision(root), first)
             (root / "case" / "b.c").write_text("", encoding="utf-8")
             self.assertNotEqual(tool.fixtures_revision(root), first)
+
+    def test_fixtures_revision_follows_shared_checkout_digest_rule(self):
+        """Card CHECKOUT-CRLF-DIGEST-PYTHON-ALL-HOST: raw bytes everywhere;
+        only on Windows (`sys.platform == 'win32'`) is each CR immediately
+        preceding LF removed. A CR-altered file is refused off Windows, and
+        a lone CR, trailing CR, or doubled CR is refused on every host."""
+        lf_bytes = b"int a;\nint b;\n"
+        crlf_bytes = b"int a;\r\nint b;\r\n"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "case").mkdir()
+            target = root / "case" / "a.c"
+            target.write_bytes(lf_bytes)
+
+            with patch.object(sys, "platform", "linux"):
+                lf_rev_unix = tool.fixtures_revision(root)
+            with patch.object(sys, "platform", "win32"):
+                lf_rev_win = tool.fixtures_revision(root)
+            self.assertEqual(lf_rev_unix, lf_rev_win)
+            self.assertEqual(tool.fixtures_revision(root, windows=False), lf_rev_unix)
+            self.assertEqual(tool.fixtures_revision(root, windows=True), lf_rev_unix)
+
+            # CRLF translation matches only on Windows.
+            target.write_bytes(crlf_bytes)
+            with patch.object(sys, "platform", "linux"):
+                self.assertNotEqual(tool.fixtures_revision(root), lf_rev_unix)
+            with patch.object(sys, "platform", "win32"):
+                self.assertEqual(tool.fixtures_revision(root), lf_rev_unix)
+            self.assertNotEqual(tool.fixtures_revision(root, windows=False), lf_rev_unix)
+            self.assertEqual(tool.fixtures_revision(root, windows=True), lf_rev_unix)
+
+            # Lone CR, trailing CR, CRLF + trailing CR, and CR + CRLF never match.
+            for altered in (
+                b"int a;\rint b;\n",
+                b"int a;\nint b;\n\r",
+                b"int a;\r\nint b;\r",
+                b"int a;\r\r\nint b;\r\n",
+            ):
+                target.write_bytes(altered)
+                for plat in ("linux", "win32"):
+                    with patch.object(sys, "platform", plat):
+                        self.assertNotEqual(tool.fixtures_revision(root), lf_rev_unix,
+                                            f"{plat}: {altered!r} must not match LF pin")
+                self.assertNotEqual(tool.fixtures_revision(root, windows=False), lf_rev_unix)
+                self.assertNotEqual(tool.fixtures_revision(root, windows=True), lf_rev_unix)
 
 
 REPO = Path(__file__).resolve().parents[2]

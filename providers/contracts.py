@@ -71,6 +71,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
@@ -90,8 +91,19 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def canonical_lf_sha256(path):
-    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+def checkout_bytes(data, *, windows=None):
+    """Apply the shared checkout-digest rule (`qcore_schemas::digest`):
+    raw bytes on every host; only on Windows (`sys.platform == 'win32'`)
+    remove each CR that immediately precedes an LF."""
+    is_windows = (sys.platform == "win32") if windows is None else bool(windows)
+    return data.replace(b"\r\n", b"\n") if is_windows else data
+
+
+def canonical_lf_sha256(path, *, windows=None):
+    """SHA-256 of checked-out text `path` under the shared checkout-digest
+    rule: raw bytes on every host; only on Windows (`sys.platform == 'win32'`)
+    is each CR immediately preceding LF removed."""
+    return hashlib.sha256(checkout_bytes(path.read_bytes(), windows=windows)).hexdigest()
 
 
 def owned(name, selectors):
@@ -1649,7 +1661,7 @@ def maintain(root=ROOT, sync=False, load_path=None):
 
 def maintain_source_contract_pins(root=ROOT, sync=False):
     """Keep schema_version >= 2 `contract/profiles/*/source-contracts.json`
-    inventory digest pins synchronized with the canonical LF SHA-256 of each
+    inventory digest pins synchronized with the checkout digest of each
     referenced provider `contracts.json`."""
     root = Path(root).resolve()
     profiles_dir = root.parent / "contract" / "profiles"

@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """Provider-owned source edits must reach package inventories deliberately."""
+import hashlib
 import importlib.util
 import json
 import sys
@@ -119,6 +120,50 @@ class Ownership(unittest.TestCase):
             return
         with self.assertRaisesRegex(ValueError, "symbolic link"):
             contracts.maintain(self.root, sync=True)
+
+    def test_checkout_digest_relaxes_only_windows_crlf_translation(self):
+        """Card CHECKOUT-CRLF-DIGEST-PYTHON-ALL-HOST: `canonical_lf_sha256`
+        applies the shared checkout-digest rule (raw bytes on every host;
+        CR-before-LF removal on Windows only). A CR-altered contract file is
+        refused off Windows, and lone/trailing/doubled CRs are refused on
+        every host."""
+        lf_bytes = b"first policy\nsecond policy\n"
+        crlf_bytes = b"first policy\r\nsecond policy\r\n"
+        lf_pin = hashlib.sha256(lf_bytes).hexdigest()
+        crlf_raw = hashlib.sha256(crlf_bytes).hexdigest()
+
+        self.source.write_bytes(lf_bytes)
+        contracts.maintain(self.root, sync=True)
+        for plat in ("linux", "win32"):
+            with patch.object(contracts.sys, "platform", plat):
+                self.assertEqual(contracts.canonical_lf_sha256(self.source), lf_pin)
+                contracts.maintain(self.root)
+
+        # Exact CRLF translation: refused off Windows, accepted on Windows.
+        self.source.write_bytes(crlf_bytes)
+        with patch.object(contracts.sys, "platform", "linux"):
+            self.assertEqual(contracts.canonical_lf_sha256(self.source), crlf_raw)
+            with self.assertRaisesRegex(ValueError, "stale"):
+                contracts.maintain(self.root)
+        with patch.object(contracts.sys, "platform", "win32"):
+            self.assertEqual(contracts.canonical_lf_sha256(self.source), lf_pin)
+            contracts.maintain(self.root)
+        self.assertEqual(contracts.canonical_lf_sha256(self.source, windows=False), crlf_raw)
+        self.assertEqual(contracts.canonical_lf_sha256(self.source, windows=True), lf_pin)
+
+        # Lone CR, trailing CR, CRLF + trailing CR, and CR + CRLF are refused on every host.
+        for altered in (
+            b"first policy\rsecond policy\n",
+            b"first policy\nsecond policy\n\r",
+            b"first policy\r\nsecond policy\r",
+            b"first policy\r\r\nsecond policy\r\n",
+        ):
+            self.source.write_bytes(altered)
+            for plat in ("linux", "win32"):
+                with patch.object(contracts.sys, "platform", plat):
+                    self.assertNotEqual(contracts.canonical_lf_sha256(self.source), lf_pin)
+                    with self.assertRaisesRegex(ValueError, "stale"):
+                        contracts.maintain(self.root)
 
 
 if __name__ == "__main__":

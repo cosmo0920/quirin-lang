@@ -305,17 +305,27 @@ def compare(manifest, base, tip):
     return result, (1 if failures else 0)
 
 
-def fixtures_revision(root):
+def _checkout_bytes(data, *, windows=None):
+    """Apply the shared checkout-digest rule (`qcore_schemas::digest`):
+    raw bytes on every host; only on Windows (`sys.platform == 'win32'`)
+    remove each CR that immediately precedes an LF."""
+    is_windows = (sys.platform == "win32") if windows is None else bool(windows)
+    return data.replace(b"\r\n", b"\n") if is_windows else data
+
+
+def fixtures_revision(root, *, windows=None):
     """`fixtures-sha256:` and the SHA-256 of every file under `root`, each
     as its POSIX path relative to `root`, a NUL and the SHA-256 of its bytes
-    with CRLF read as LF, sorted. A changed, added or removed fixture byte
-    changes it; a checkout's line-ending conversion does not."""
+    under the shared checkout-digest rule (raw bytes on every host; only on
+    Windows is each CR immediately preceding LF removed), sorted. A changed,
+    added or removed fixture byte changes it; on Windows only, Git's CRLF
+    checkout translation of pinned LF text does not."""
     root = Path(root)
     digest = hashlib.sha256()
     files = {p.relative_to(root).as_posix(): p for p in root.rglob("*")
              if p.is_file() and "__pycache__" not in p.parts}
     for relative, path in sorted(files.items()):
-        content = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        content = hashlib.sha256(_checkout_bytes(path.read_bytes(), windows=windows)).hexdigest()
         digest.update(f"{relative}\0{content}\n".encode())
     return "fixtures-sha256:" + digest.hexdigest()
 

@@ -137,12 +137,13 @@ The checks that apply it, and their host scope after FQ-37:
 | Vendored pinned Fluent Bit units and headers | `compiler/src/verifier_plugins/chunkio/pinned_lifecycle.rs` (`load_vendored_units`) | digest Windows only; the analysed unit source CRLF-normalised on every host | the shared rule; a unit analyses exactly the content whose digest is pinned |
 | Historical validation record of the native platform matrix | `crates/qcore-audit/src/native_platform_matrix.rs` (`historical_validation_digest`) | every host | the shared rule against the policy's pinned digest |
 | Outer candidate inventory identity | `crates/qcore-audit/src/outer_candidates.rs` (`repository_text_digest`) | every host | the shared rule against the registered `CANDIDATES_` constants |
+| Provider contract inventories, load-path pins, and source-contract pins | `providers/contracts.py` (`canonical_lf_sha256`) | every host | the shared rule (`sys.platform == "win32"`, CR only before LF) |
+| Call-boundary acceptance fixture tree identity | `scripts/call_boundary_acceptance.py` (`fixtures_revision`) | every host | the shared rule (`sys.platform == "win32"`, CR only before LF) |
 
 Each check's control is in its own module's tests, and
-`checkout_digest_relaxes_only_the_windows_crlf_translation` runs both host
-arms of the rule on every host. Python tooling that hashes with CRLF read as
-LF on every host (`providers/contracts.py` `canonical_lf_sha256`,
-`scripts/call_boundary_acceptance.py` `fixtures_revision`) is outside this
-rule and is tracked separately (see the card report). A new integrity check
-over checked-out text uses the shared helper; it never normalises line endings
-of its own.
+`checkout_digest_relaxes_only_the_windows_crlf_translation` (plus the Python
+controls in `scripts/tests/test_provider_contract_ownership.py`,
+`providers/tests/test_package_contracts.py`, and
+`scripts/tests/test_call_boundary_acceptance.py`) runs both host arms of the
+rule on every host. A new integrity check over checked-out text uses the
+shared helper; it never normalises line endings of its own.

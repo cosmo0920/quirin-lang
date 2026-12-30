@@ -20,6 +20,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 PACKAGE_PATH = Path(__file__).parents[1] / "package.py"
@@ -230,9 +231,9 @@ class ContractBundleVerification(unittest.TestCase):
             manifest = providers_dir / "qcore-provider-example" / "contracts.json"
             manifest.parent.mkdir(parents=True)
             lf_payload = b'{\n  "schema_version": 1\n}\n'
-            # Write CRLF bytes to verify canonical LF digesting on Windows/Linux.
-            manifest.write_bytes(lf_payload.replace(b"\n", b"\r\n"))
-            expected = hashlib.sha256(lf_payload).hexdigest()
+            crlf_payload = lf_payload.replace(b"\n", b"\r\n")
+            expected_lf = hashlib.sha256(lf_payload).hexdigest()
+            expected_crlf_raw = hashlib.sha256(crlf_payload).hexdigest()
 
             config_path = repo / "contract" / "profiles" / "example" / "source-contracts.json"
             config_path.parent.mkdir(parents=True)
@@ -251,17 +252,46 @@ class ContractBundleVerification(unittest.TestCase):
                 }],
             }, indent=2) + "\n", encoding="utf-8")
 
-            with self.assertRaisesRegex(ValueError, "stale contract inventory digest"):
-                provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+            # LF manifest matches on both Unix and Windows.
+            manifest.write_bytes(lf_payload)
+            with patch.object(provider_contracts.sys, "platform", "linux"):
+                with self.assertRaisesRegex(ValueError, "stale contract inventory digest"):
+                    provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+                synced = provider_contracts.maintain_source_contract_pins(providers_dir, sync=True)
+                self.assertEqual(synced[0]["sha256"], expected_lf)
+                self.assertEqual(
+                    json.loads(config_path.read_text(encoding="utf-8"))["bindings"][0]["contract"]["sha256"],
+                    expected_lf,
+                )
+                checked = provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+                self.assertEqual(checked, synced)
+            with patch.object(provider_contracts.sys, "platform", "win32"):
+                checked = provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+                self.assertEqual(checked[0]["sha256"], expected_lf)
 
-            synced = provider_contracts.maintain_source_contract_pins(providers_dir, sync=True)
-            self.assertEqual(synced[0]["sha256"], expected)
-            self.assertEqual(
-                json.loads(config_path.read_text(encoding="utf-8"))["bindings"][0]["contract"]["sha256"],
-                expected,
-            )
-            checked = provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
-            self.assertEqual(checked, synced)
+            # CRLF manifest is refused off Windows against the LF pin, and accepted on Windows.
+            manifest.write_bytes(crlf_payload)
+            with patch.object(provider_contracts.sys, "platform", "linux"):
+                self.assertEqual(provider_contracts.canonical_lf_sha256(manifest), expected_crlf_raw)
+                with self.assertRaisesRegex(ValueError, "stale contract inventory digest"):
+                    provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+            with patch.object(provider_contracts.sys, "platform", "win32"):
+                self.assertEqual(provider_contracts.canonical_lf_sha256(manifest), expected_lf)
+                checked = provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+                self.assertEqual(checked[0]["sha256"], expected_lf)
+
+            # Lone CR, trailing CR, and doubled CR are refused on every host.
+            for altered in (
+                b'{\r  "schema_version": 1\n}\n',
+                lf_payload + b"\r",
+                b'{\r\n  "schema_version": 1\r}\r\n',
+                b'{\r\r\n  "schema_version": 1\r\n}\r\n',
+            ):
+                manifest.write_bytes(altered)
+                for plat in ("linux", "win32"):
+                    with patch.object(provider_contracts.sys, "platform", plat):
+                        with self.assertRaisesRegex(ValueError, "stale contract inventory digest"):
+                            provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
 
 
 if __name__ == "__main__":
