@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1157
+  "named_followups": 1153
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15768,23 +15768,10 @@
    "recorded_by": "UNIT-CFG-BUILD-REUSE"
   },
   {
-   "id": "CONDVAR-USE-AFTER-UNSEEN-DESTROY",
-   "title": "A wait or signal after a destroy that only unread code can run is admitted",
-   "why": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. A wait, signal or broadcast is refused only for a destroy the reader follows to it by calls by name, thread starts, loops and recursion. Measured on a fixture: `start_something(&b); waiter(&b);`, where start_something is not read and may destroy the condvar, keeps the wait Discharged; so does a use in a function whose callers are not all read. Counting such destroys for uses as for destroys was measured: nine decisions instead of two move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and on 046accf6, leaving 2 of 11 admitted pairs. DISCHARGE: derive which unread calls and unread callers can reach a destroy of the object (a declared effect, or the object's own allocation and publication), then count the rest for uses too, with controls and the moved rows listed.",
-   "source": "docs/reports/condvar-repeated-destroy/README.md"
-  },
-  {
    "id": "CONDVAR-NEW-OBJECT-THROUGH-OUT-PARAMETER",
    "title": "A new object returned through an out-parameter is read as one destroyed earlier",
    "why": "Precision, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374). flb_downstream_worker_runtime_start allocates and initialises a runtime and returns it through *out_runtime; the existence reader keys a condvar by struct and field and cannot tell it from the runtime an earlier flb_downstream_worker_runtime_stop destroyed. The wait at src/flb_downstream_worker.c:500 and the signal at :612 move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and 046accf6. DISCHARGE: derive that what a call stores through an out-parameter, or returns, is an object it allocated and initialised, so that no earlier destroy is of it; recover the two rows with controls for a function that may store an old object.",
    "source": "docs/reports/condvar-repeated-destroy/README.md"
-  },
-  {
-   "id": "UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION",
-   "title": "An uncontracted call handed a container and its member leaves the containment standing, and a later correct release is accused (Unsafe)",
-   "why": "Measured by REFUSED-REMOVED-RESULT-STORE-ACCUSATION at 8d1b6b17a and unchanged by it: `q_store(owner, item); foreign(owner, item); q_free(item); q_free(owner);` with `foreign` uncontracted reports CustodyConflict, and `other->head = foreign(owner, item); q_free(owner); q_free(item);` reports DoubleRelease. The call may have detached the item, so neither is a validated reachable violation (constraint 2). Rule 5l (7) does not cover it: no contract names a removal. DISCHARGE: end the containments an uncontracted call may have ended, those whose holder is handed to it, through refused_removal::apply, with controls that a conflict before the call and one on a container never handed on stay Unsafe; or measure why the accusation is validated.",
-   "source": "docs/reports/refused-removed-result-store/README.md",
-   "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
   },
   {
    "id": "FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS",
@@ -15794,24 +15781,10 @@
    "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
   },
   {
-   "id": "ADDRINFO-STALE-MODULE-COMMENTS",
-   "title": "libc module comments still say getaddrinfo and freeaddrinfo are undeclared",
-   "why": "Two passages of libc/socket.qv before its address lookup section, and the omission list of libc/stream_path_helpers.qv, say getaddrinfo/freeaddrinfo are not declared and that the closed kind set has no addrinfo kind. Both are false since d4dfa8f5e. No verdict depends on them. DISCHARGE: correct the comments, run providers/contracts.py sync and resync the verdict locks whose contracts_sha256 covers the two modules, in one commit.",
-   "source": "docs/reports/addrinfo-resource-kind/README.md",
-   "recorded_by": "ADDRINFO-RESOURCE-KIND"
-  },
-  {
    "id": "FRAGMENT-PARTIAL-LINK",
    "title": "The function linker cannot discharge an obligation by resolving a symbol, and has no partial link",
    "why": "Queued after FRAGMENT-SYMBOL-TABLE and FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET. A relinked verdict is joined with the fragment's typed verdict (QCore.FunctionLinkerParity.relink_never_promotes), so resolution cannot improve a row. DISCHARGE: for function symbols, named waiting obligations with the states undefined, resolved and discharged; a mergeable partial link whose result does not depend on order; Lean: a linked Safe needs every waiting obligation discharged and every other part of the row already Safe; all other rows keep the join; duplicate, weak or type-different definitions refuse. USER DECISION 2026-12-26: \"yes, extend the function linker and use the linked executable\": built in extract / link-audit, with link facts from prepare --link's quirin-link-resolution/1 artifact under rule 40's conditions, not a hand-written map. CROSS-MODULE-POINTER-CENSUS measured the reach on 187 audited library units of Fluent Bit 1a9b0d532: 216 Unknown rows have no diagnostic other than calls to functions another linked unit defines; in 80 every such callee is Safe, 87 counting rows resolvable in turn. An upper bound, since a Safe row is not an effect summary. The pointer kinds block 12 confirmed rows, so this card comes before them.",
    "source": "docs/plans/fragment-linking/README.md, docs/reports/cross-module-pointer-census-linked/README.md",
-   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
-  },
-  {
-   "id": "CROSS-MODULE-POINTER-PLACE-IDENTITY",
-   "title": "A record field or global has no identity shared by the units of one linked program",
-   "why": "Queued after CROSS-MODULE-POINTER-CENSUS and FRAGMENT-SYMBOL-TABLE. DISCHARGE: a place identity (record tag, field path, Clang layout; the linked definition for a global) checked per unit on rule 40's link facts, refusing a layout difference, a tag compared by name only, unions, bit-fields, record casts, static or duplicate definitions and dynamic relocation, with Lean parity. It names a field of a type and never proves two objects equal. Uses LINK-STANDING-INDIRECT-RECORD-IDENTITY's transitive layout comparison.",
-   "source": "docs/plans/fragment-linking/README.md",
    "recorded_by": "CROSS-MODULE-POINTER-LINKS"
   },
   {
