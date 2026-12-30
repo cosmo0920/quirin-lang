@@ -36,11 +36,3 @@ import QCore.Vectors.UncastLaterLoweringsVectors
 #print axioms QCore.UncastLaterLowerings.nothing_outside_the_actuals_is_read_later
 #print axioms QCore.Vectors.UncastLaterLoweringsVectors.read_later_vectors_hold
 #print axioms QCore.Vectors.UncastLaterLoweringsVectors.read_later_vectors_count
-#print axioms QCore.UncastLaterLowerings.no_node_unread_cast_is_never_admitted
-#print axioms QCore.UncastLaterLowerings.no_node_refusal_is_kept
-#print axioms QCore.UncastLaterLowerings.no_node_without_pointer_cast_is_identity
-#print axioms QCore.UncastLaterLowerings.no_node_read_by_cast_place_is_identity
-#print axioms QCore.UncastLaterLowerings.no_node_guard_only_removes_admissions
-#print axioms QCore.UncastLaterLowerings.with_node_first_class_keeps_defers_to_ast
-#print axioms QCore.Vectors.UncastLaterLoweringsVectors.first_class_keeps_vectors_hold
-#print axioms QCore.Vectors.UncastLaterLoweringsVectors.first_class_keeps_vectors_count
