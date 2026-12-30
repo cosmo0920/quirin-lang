@@ -254,5 +254,71 @@ theorem no_node_guard_only_removes_admissions (s r : Bool) (a : Answer) :
 theorem with_node_first_class_keeps_defers_to_ast (a s r : Bool) :
     firstClassKeeps a true s r = true := by
   simp [firstClassKeeps]
+/-! ## Hook H-U: chains of object views over a plain name (card FQ70-VIEW-CHAIN-PRECISION) -/
+
+/-- Rust `removable_name_view_decision`: hook H-U removes an object view (or
+chain of object views) over a plain object name at a value position
+(`CallActual`, `VariadicTail`, `PointerStep`, `Initializer`,
+`AssignmentValue`). Any non-view, carrier-crossing, integer or
+`volatile`/`_Atomic`-qualified link in the chain fails closed (`false`). -/
+def removableNameView (valuePos : Bool) (c : ConvClass)
+    (qualified chainViews plainName : Bool) : Bool :=
+  valuePos && objectView c qualified && chainViews && plainName
+
+/-- Hook H-U's one-cast name-view set before card `FQ70-VIEW-CHAIN-PRECISION`:
+no inner chain. -/
+def removableOneNameView (valuePos : Bool) (c : ConvClass)
+    (qualified plainName : Bool) : Bool :=
+  valuePos && objectView c qualified && plainName
+
+theorem one_name_view_is_removable (v : Bool) (c : ConvClass) (q n : Bool)
+    (h : removableOneNameView v c q n = true) :
+    removableNameView v c q true n = true := by
+  simpa [removableOneNameView, removableNameView] using h
+
+theorem chain_of_name_views_is_removable (c : ConvClass) (q : Bool)
+    (hv : objectView c q = true) :
+    removableNameView true c q true true = true := by
+  simp [removableNameView, hv]
+
+theorem only_view_chain_over_name_at_value_pos_removable
+    (v : Bool) (c : ConvClass) (q cv n : Bool)
+    (h : removableNameView v c q cv n = true) :
+    v = true ∧ objectView c q = true ∧ cv = true ∧ n = true := by
+  simp_all [removableNameView]
+
+theorem non_view_chain_link_refused (v : Bool) (c : ConvClass) (q n : Bool) :
+    removableNameView v c q false n = false := by
+  simp [removableNameView]
+
+theorem non_value_pos_refused (c : ConvClass) (q cv n : Bool) :
+    removableNameView false c q cv n = false := by
+  simp [removableNameView]
+
+theorem hidden_plain_name_chain_is_removed (pos : CastPos) (c : ConvClass) (q cv : Bool)
+    (h : hidesAPlace pos c q cv true = true) :
+    removableNameView true c q cv true = true := by
+  have ⟨_, hv, hcv, _⟩ := only_a_view_of_a_place_hides pos c q cv true h
+  simp [removableNameView, hv, hcv]
+
+theorem removable_name_view_preserves_identity (transfer : Int → Int)
+    (v : Bool) (c : ConvClass) (q n : Bool)
+    (inner : List (ConvClass × Pointee)) (target : Pointee) (val val' : Val)
+    (hrem : removableNameView v c q true n = true)
+    (hinner : AllViews inner)
+    (hconv : convertChain transfer (inner ++ [(c, target)]) val = .value val') :
+    identityOf val' = identityOf val := by
+  have ⟨_, hobj, _, _⟩ := only_view_chain_over_name_at_value_pos_removable v c q true n hrem
+  have hc : c = .byteView ∨ c = .typedView ∨ c = .punnedView ∨ c = .qualifier := by
+    simp only [objectView, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hobj
+    rcases hobj with ⟨⟨⟨h | h⟩ | h⟩ | h, _⟩ <;> simp [h]
+  have hall : AllViews (inner ++ [(c, target)]) := by
+    intro l hl
+    rcases List.mem_append.mp hl with h1 | h2
+    · exact hinner l h1
+    · simp only [List.mem_singleton] at h2
+      subst h2
+      exact hc
+  exact chain_preserves_identity transfer (inner ++ [(c, target)]) val val' hall hconv
 
 end QCore.UncastLaterLowerings

@@ -72,6 +72,41 @@ const RELEASED: &[(&str, &str)] = &[
         "chain_alias_released_w44",
         "struct T *u = t; q_free(u); cg_pair((char *)(void *) t, r->code + 1);",
     ),
+    (
+        "chain_released_three_deep",
+        "q_free((void *) t); cg_pair((const char *)(char *)(void *) t, 1);",
+    ),
+    (
+        "chain_released_initializer",
+        "char *p = (char *)(void *) t; q_free(t); cg_pair(p, 1);",
+    ),
+];
+
+/// Card FQ70-VIEW-CHAIN-PRECISION: chains with a non-identity /
+/// carrier-crossing / integer / `volatile` / `_Atomic` link fail closed even
+/// over a still-bound name. Uses `__UINTPTR_TYPE__` and `__SIZE_TYPE__` so
+/// the fixture reads the same on LLP64 (Windows) and LP64 (Linux).
+const NON_IDENTITY_CHAINS: &[(&str, &str)] = &[
+    (
+        "chain_carrier_crossing_uintptr",
+        "cg_pair((char *)(void *)(__UINTPTR_TYPE__) t, 1); q_free(t);",
+    ),
+    (
+        "chain_carrier_crossing_size_t",
+        "cg_pair((char *)(__SIZE_TYPE__) t, 1); q_free(t);",
+    ),
+    (
+        "chain_volatile_inner",
+        "cg_pair((char *)(volatile void *) t, 1); q_free(t);",
+    ),
+    (
+        "chain_volatile_outer",
+        "cg_pair((volatile char *)(void *) t, 1); q_free(t);",
+    ),
+    (
+        "chain_atomic_inner",
+        "cg_pair((char *)(_Atomic int *)(void *) t, 1); q_free(t);",
+    ),
 ];
 
 /// Controls: the same calls over a live place stay `Safe` (BEFORE `Safe`),
@@ -102,6 +137,36 @@ const LIVE: &[(&str, &str)] = &[
         "cg_pair((void *) r->t, r->code + 1); q_free(t);",
     ),
     ("chain_release", "q_free((char *)(void *) t);"),
+    // Card FQ70-VIEW-CHAIN-PRECISION: chains of identity-preserving object
+    // views over a still-bound plain name at value positions.
+    (
+        "chain_live_call_actual",
+        "cg_pair((char *)(void *) t, 1); q_free(t);",
+    ),
+    (
+        "chain_live_parenthesised",
+        "cg_pair((char *)((void *) t), 1); q_free(t);",
+    ),
+    (
+        "chain_live_three_deep",
+        "cg_pair((const char *)(char *)(void *) t, 1); q_free(t);",
+    ),
+    (
+        "chain_live_trailing_qual",
+        "cg_pair((char * const)(void *) t, 1); q_free(t);",
+    ),
+    (
+        "chain_live_w44",
+        "cg_pair((char *)(void *) t, r->code + 1); q_free(t);",
+    ),
+    (
+        "chain_live_initializer",
+        "char *p = (char *)(void *) t; cg_pair(p, 1); q_free(t);",
+    ),
+    (
+        "chain_live_assignment",
+        "char *p = 0; p = (char *)(void *) t; cg_pair(p, 1); q_free(t);",
+    ),
 ];
 
 /// The leak a view hides is still found: a borrowed view never releases.
@@ -143,6 +208,17 @@ fn a_borrowed_view_releases_nothing() {
     }
 }
 
+#[test]
+fn a_non_identity_chain_fails_closed() {
+    if !clang_available() {
+        return;
+    }
+    for (_, statements) in NON_IDENTITY_CHAINS {
+        let run = run(statements);
+        assert!(!run.safe(), "{statements}: {run:?}");
+    }
+}
+
 /// Every case above, pinned by `locks/fq70_uncast_later_lowerings.verdicts.lock`.
 #[test]
 fn verdict_lock_matches() {
@@ -156,7 +232,12 @@ fn verdict_lock_matches() {
         .collect();
     let contracts_sha = verdict_lock::canonical_contracts_sha256(&source_pairs);
     let mut session = verdict_lock::VerdictLockSession::new("fq70_uncast_later_lowerings");
-    for (id, statements) in RELEASED.iter().chain(LIVE).chain(LEAKS) {
+    for (id, statements) in RELEASED
+        .iter()
+        .chain(NON_IDENTITY_CHAINS)
+        .chain(LIVE)
+        .chain(LEAKS)
+    {
         let run = run(statements);
         let verdict = match run.status {
             qcore_c_gateway::legacy_c::AnalysisStatus::Safe => "Safe",
@@ -174,7 +255,7 @@ fn verdict_lock_matches() {
             run.diagnostics,
         );
     }
-    assert_eq!(session.len(), 15);
+    assert_eq!(session.len(), 29);
     session.verify_or_emit(include_str!(
         "locks/fq70_uncast_later_lowerings.verdicts.lock"
     ));
