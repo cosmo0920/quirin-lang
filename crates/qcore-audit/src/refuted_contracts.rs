@@ -635,7 +635,9 @@ mod tests {
             },
         );
         assert_eq!(runs, 2);
-        let error = outcome.err().expect("an unsettled bounds phase two is refused");
+        let error = outcome
+            .err()
+            .expect("an unsettled bounds phase two is refused");
         assert!(
             error.contains("outside the bounds table it applied (g)"),
             "{error}"

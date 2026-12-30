@@ -118,9 +118,13 @@ pub use witness::{
 
 pub mod call_use_summary;
 pub mod chunk_summary;
+
 pub mod cleanup_replay_summary;
 pub mod composition_summary;
 pub mod counter_summary;
+#[cfg(test)]
+#[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
+pub(crate) mod decision_vectors;
 pub mod reactor_program;
 pub mod teardown_summary;
 

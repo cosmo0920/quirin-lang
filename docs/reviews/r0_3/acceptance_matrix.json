@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1134
+  "named_followups": 1127
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15305,13 +15305,6 @@
    "recorded_by": "FQ-35"
   },
   {
-   "id": "AUDITALL-FORBIDDEN-AXIOM-CONTROL",
-   "title": "AuditAll's forbidden-axiom rejection has no committed negative control",
-   "why": "FQ-36 committed controls for AuditAll.lean's empty-count tripwires and warning escalation, but its third failure path, 'depends on forbidden axiom' (the allowed list propext, Classical.choice, Quot.sound), still has no control: nothing in the tree shows a declaration with another axiom in its closure is rejected. A refactor that widened the allowed list or skipped collectAxioms would pass while the project carries no such declaration. DISCHARGE: add an elaborated control that, inside withoutModifyingEnv, adds a probe axiom and a declaration using it under a control-only scope and requires auditDeclarations to fail naming it; confirm no audit or axiom grep counts the probe as a project axiom.",
-   "source": "docs/reports/fq-36-auditall-tripwire-controls-uncommitted/README.md",
-   "recorded_by": "FQ-36"
-  },
-  {
    "id": "CHECKOUT-CRLF-DIGEST-PYTHON-ALL-HOST",
    "title": "Two Python tooling digests read CRLF as LF on every host, outside the shared checkout-digest rule",
    "why": "FQ-37 put every Rust production integrity check over checked-out text on one rule (qcore_schemas::checkout_pinned_content: raw bytes everywhere, the CRLF translation of the pinned LF content on Windows only). Two Python digests still replace CRLF with LF on every host: providers/contracts.py canonical_lf_sha256 (the load-path manifest pin check, line 1181) and scripts/call_boundary_acceptance.py fixtures_revision (the fixture tree identity). No tracked text file carries a CR, so neither has a current impact. DISCHARGE: apply the same rule (sys.platform == 'win32' for the translation, a CR only before LF) with a control that a CR-altered file is refused off Windows, or state the all-host scope as intended in docs/development/platform-evidence.md's checkout section.",
@@ -15340,24 +15333,10 @@
    "recorded_by": "FQ-41"
   },
   {
-   "id": "PUBLICATION-BLOCK-SCOPE-EXTERN",
-   "title": "The publication reader counts a block-scope extern object as a shadowing local, so storing a tracked resource into it is reported as a leak instead of refused",
-   "why": "Found by FQ-42 (CALL-FRAMES-FRAME-READER-PREMISE). publication::STATIC_DURATION_SPECIFIERS leaves out extern on the assumption that file_scope_objects answers for a block-scope extern object. When the unit declares the object only at block scope, that assumption fails. body_declarations then counts the name as a shadowing local, and CTWIN-PUBLISH does not refuse a store into it. Measured at the FQ-42 tip with the q_base fixture contracts: `void subject(void) { extern void *g; void *p = q_alloc(); g = p; }` is a provisional Unsafe (Leak), while the file-scope spelling `void *g;` and the `static void *g;` spelling are Unknown ('publication of a tracked resource into the static-storage object g is outside the resource projection'). FQ-42 fixed only the frame reader (frame_protected_locals), which withdraws names and admits nothing. The publication rule's shadowing exemption deliberately differs from rule 10a's (AOM-POISON-DECLARATION-READER). DISCHARGE: treat a block-scope extern object as a static-storage publication destination (publication::body_linkage_declarations already reads it), with a Lean row for the publication decision and positive and negative controls. Then measure the verdict movement: the provisional Unsafe should become Unknown.",
-   "source": "docs/reports/fq-42-call-frames-frame-reader-premise/README.md",
-   "recorded_by": "FQ-42"
-  },
-  {
    "id": "ABI-DUPLICATE-TYPEDEF-CALLER-VERDICTS",
    "title": "The verdict movement of rd_kafka_error_new_v's callers after its va_list declaration agrees is unmeasured",
    "why": "FQ-44 made rd_kafka_error_new_v's declaration agree in all 58 librdkafka units (declared-ABI census, Fluent Bit 046accf6), so its contract (borrowed code/fmt/ap, owned nullable result) is now in force at every call site where it was withdrawn before. The card measured the census only: the four callers ABI-DUPLICATE-TYPEDEF-READING named (rd_kafka_error_new, rd_kafka_error_new_fatal, rd_kafka_error_new_retriable, rd_kafka_error_new_txn_requires_abort) and every other caller were not re-run on a route because the shared audit queue was busy. DISCHARGE: an opt-in current route run on the merged tip against its base, reporting every row that moves with its attribution (Unknown -> Safe where the contract discharges the obligation, a leak candidate where a caller drops the owned result), and no Safe -> non-Safe move left unexplained.",
    "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
-  },
-  {
-   "id": "BOUNDS-REFUTED-TABLE-FIXPOINT-UNCHECKED",
-   "title": "Rule 14h's second phase is not checked to publish no bounds refutation outside the bounds table it applied",
-   "why": "MEASURED by card FQ-47 (base 24d4db098): refuted_contracts::run_two_phases_with_bounds now refuses a phase two whose custody refutations fall outside the applied custody table (refuted_contracts::settled), but the bounds table (bounds_of, installed by bounds_selection::apply_refutation_table) gets no analogous check: a bounds declaration refuted only in phase two would keep serving its callers. Not checked by FQ-47 because whether phase two may legitimately report bounds refutations outside the applied set is unmeasured. DISCHARGE: measure bounds_of on phase-two results over the corpus, then refuse (or iterate boundedly) when it is not a subset of the applied bounds table, with Lean parity in QCore.BoundsTransport and controls.",
-   "source": "docs/reports/fq-47-refuted-table-fixpoint-unchecked/README.md",
-   "recorded_by": "FQ-47"
   },
   {
    "id": "BORROW-NESTED-CHILD-CALL",
@@ -15373,13 +15352,6 @@
    "source": "docs/reports/fq-49-fb-thread-pool-flush-signature-drift/README.md"
   },
   {
-   "id": "TRAVERSAL-ACCUSABLE-GUARD-VECTOR-BINDING",
-   "title": "The release guard `derived_release_is_accusable` repeats the `Stepped::No | Stepped::Forward` pattern with no vector binding",
-   "why": "FQ-51 measured at 24d4db098 that crates/qcore-c-gateway/src/legacy_transfer.rs `derived_release_is_accusable` accuses a release only of an Interior derived pointer with `stepped: Stepped::No | Stepped::Forward`, known and over one site. Its Lean counterpart `QCore.IndexTraversal.accusable` (two extents, no borrowed, no knownness or target count) is proved (`a_pointer_that_may_be_at_the_start_is_never_accused`) but bound to the Rust by review only: no decision-vector row runs the Rust guard, so widening it would turn no test red. The direction of a widening is accusing (a provisional Unsafe), not admitting. DISCHARGE: model the guard on FQ-51's `ExitDerivation` (mode released, known, one target) and add an `accusable` table to `traversal_exit_publication.vectors.json`, exhaustive over the derivation, with a mutation check.",
-   "source": "docs/reports/fq-51-traversal-derived-exit-stepped-any-no-le/README.md",
-   "recorded_by": "FQ-51"
-  },
-  {
    "id": "VENDORED-UNITS-BEYOND-ADMITTED-DEPTH",
    "title": "Three vendored Fluent Bit units nest their Clang JSON beyond the admitted depth and would be refused by every transport",
    "why": "FQ-52's depth census of the 046accf6 production build found lib/nghttp2-1.65.0/lib/sfparse.c (345 levels), lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c (277) and lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c (275) beyond rule 13o's ADMITTED_DEPTH (256). No route selection or census path reads them today; if one is selected, every Clang JSON transport refuses it (no unit index, census failure, bounds Unknown): fail-closed but no reading. DISCHARGE: when a selection adds one of them, either raise the admitted bound for the transports with their readers re-measured at the new bound (rule 13q's stack high-water method, Lean admittedDepth and vectors updated together), or record the unit as a measured boundary in the selection's report.",
@@ -15390,20 +15362,6 @@
    "title": "The token route still recurses once per nested statement level and overflows a 2 MiB thread on deep nesting",
    "why": "Registered by FQ-55 (rule 13za), which made the `else if` chain iterative. Nested statements that are not a chain (blocks, `if` inside `if`, loops) still recurse once per level in the legacy parser (`parse_statement` -> `parse_block` / `parse_statement_body`), the CFG builder (`compile` -> `compile_sequence`) and the `Statement` drop. Measured on a 2 MiB thread with nested `if (...) {` levels: token route overflows at 45 (debug) and 1,183 (release), unit route at 44 and 1,176 (base: 43 / 382 and 42 / 379); Clang read 300 nested braces, so no Clang bound applies. A stack overflow is a crash, not a refusal. DISCHARGE: a nesting-depth bound in the parser that refuses by name before the measured debug overflow (with the corpus's deepest nesting measured below it), or an explicit-stack reading of nested statements and an iterative drop.",
    "source": "docs/reports/fq-55-token-route-else-if-recursion-stack/README.md"
-  },
-  {
-   "id": "RESOURCE-VIEW-EXCLUSION-VOCABULARY-UNCHECKED",
-   "title": "A recorded exclusion's vocabulary is a reviewed claim, not checked by that vocabulary's own reader",
-   "why": "Measured by card FQ-57: providers/resource-view-exclusions.json records, for each of the 70 modules no loader admits, the vocabulary it is written for and a file that reads it. contracts.py checks that the vocabulary is one of seven names, that the module is owned and in no view, and that its text claims no resource vocabulary. It does not run the named reader, and it does not check that the reader file exists or reads the module. So a non-resource module with a defect in its own vocabulary (for example a misspelt observation predicate) is still excluded, and is caught only by its own consumer's tests, if any. That is fail-closed for resource verdicts, because the module contributes no resource declaration. DISCHARGE: give each vocabulary a loader or structural probe that contracts.py runs over its recorded modules (as the bounds and outer views do), or check that each reader is a tracked file that names its module; or record a decision that the consumers' own tests are the intended guard.",
-   "source": "docs/reports/fq-57-w44-resource-view-refusal-unclassified/README.md",
-   "recorded_by": "FQ-57"
-  },
-  {
-   "id": "PROOF-LEG-LIVENESS-HELPER-CFG",
-   "title": "The proof-leg liveness check does not read cfg inside the helpers a leg reaches",
-   "why": "MEASURED by card FQ-59. proof_leg_liveness_refusal (compiler/tests/ct_corpus.rs) refuses a cfg in a proof leg's attribute block, in the test's own body, and on its file. It does not read the bodies of the helpers or module run functions that the body reaches. In the CTP-4 shape (ctp4_proof_legs.rs: the test calls ctNN::run()) all the leg's work is in run, so a #[cfg] statement or an early return under cfg!(...) there would leave the proof numerator counting a stage that does nothing on some host. Reachability is also lexical: a call after an early return, or in dead code, still counts as reaching the fixture. No current leg has this shape. DISCHARGE: decide which cfg uses in reached helpers are host-neutral (for example cfg!(windows) CRLF normalisation of the fixture text) and refuse the rest, with each arm shown red by mutation; or require such a leg to state its host scope in the case's proof host_gate.",
-   "source": "docs/reports/fq-59-proof-gated-liveness-check-file-scoped/README.md",
-   "recorded_by": "FQ-59"
   },
   {
    "id": "AUDIT-WITHHELD-SAFE-UNITS-SHADOWED",
@@ -15605,12 +15563,6 @@
    "why": "update_nonzero_scalar_flags (crates/qcore-c-gateway/src/legacy_transfer.rs, fa88eb594) records a site's guaranteed non-zero flags from the state before its acquiring node, so `void *h = 0; for (; n > 0; n--) { if (n == 2) { h = k_alloc(8); found = 1; break; } } if (found) k_free(h);` (k_* surface of resource_kinds_generic.qv) reads Unsafe with Leak@0 although every path that acquires h sets found and releases it: a provisional Unsafe, observed by card FIX-SCALAR-FLAG-LOOP-REPLAY with and without its fix; its status at bf3bc6e91 was not measured. DISCHARGE: extend the correlation soundly to a non-zero write that follows the acquisition on every path where the site is live (with a Lean model of the site-flag invariant), or record the shape as an accepted precision boundary with a pinned control.",
    "source": "docs/reports/fix-scalar-flag-loop-replay/README.md",
    "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
-  },
-  {
-   "id": "HANDOFF-BRANCH-OWNER-VECTORS-HAND-COPIED",
-   "title": "Rule 12m's BRANCH_VECTORS and OWNER_VECTORS are hand copies of the Lean vectors, compared by no test",
-   "why": "MEASURED by card FQ-76 (grep at 892c0d37b): `BRANCH_VECTORS` (crates/qcore-c-gateway/src/handoff_branch.rs, checked against `forward`) and `OWNER_VECTORS` (crates/qcore-schemas/src/handoff.rs, checked against `owner_after`) are separate lists from `QCore.ReturnCodeHandOff.branchVectors` and `ownerVectors` (checked by `decide`). No test compares the Rust and Lean lists, so a row edited on one side only goes undetected. FQ-76's `site_admission` table is single-source, but these two tables are not. DISCHARGE: move both tables into crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json (or a qcore-schemas vectors file for the owner table) and delete the hand copies. `branchVectors`' compared-classes field needs a generator kind for `List (Int × Bool)` in scripts/gen_decision_vectors.py.",
-   "source": "docs/reports/fq-76-handoff-invoker-converted-result/README.md"
   },
   {
    "id": "FQ77-PRUNING-NARROWS-INFERRED-RELEASE",

@@ -131,8 +131,7 @@ pub fn owner_after(guard: &HandOffGuard, result: i64, value: i64) -> Owner {
 
 #[cfg(test)]
 mod tests {
-    #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
-    mod decision_vectors;
+    use crate::decision_vectors;
 
     use super::*;
 
