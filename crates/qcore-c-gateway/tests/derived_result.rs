@@ -609,9 +609,19 @@ fn a_derived_pointer_stored_into_a_member_is_refused() {
     expect(
         "an identity stored into a member",
         "void w(void) { struct d_box *x; struct d_item *it; x = d_box_new(); \
-         it = d_item_new(); x->item = it; d_item_free(it); d_box_free(x); }",
+         it = d_item_new(); x->item = it; d_item_free(it); x->item = 0; d_box_free(x); }",
         "Safe",
         &[],
+    );
+    // Rule 124: the plain destructor may release the member still linked.
+    expect(
+        "an identity still linked at a plain destructor",
+        "void w(void) { struct d_box *x; struct d_item *it; x = d_box_new(); \
+         it = d_item_new(); x->item = it; d_item_free(it); d_box_free(x); }",
+        "Unknown",
+        &[
+            "unsupported:release of `x` through `d_box_free` with linked fields; sub-field custody is unmodeled",
+        ],
     );
     // A pointer derived from `it` in the same member would link the base under
     // `x`, and an escape of `x` would then reach an object the member does not
