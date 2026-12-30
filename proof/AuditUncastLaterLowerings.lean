@@ -44,12 +44,3 @@ import QCore.Vectors.UncastLaterLoweringsVectors
 #print axioms QCore.UncastLaterLowerings.with_node_first_class_keeps_defers_to_ast
 #print axioms QCore.Vectors.UncastLaterLoweringsVectors.first_class_keeps_vectors_hold
 #print axioms QCore.Vectors.UncastLaterLoweringsVectors.first_class_keeps_vectors_count
-#print axioms QCore.UncastLaterLowerings.one_name_view_is_removable
-#print axioms QCore.UncastLaterLowerings.chain_of_name_views_is_removable
-#print axioms QCore.UncastLaterLowerings.only_view_chain_over_name_at_value_pos_removable
-#print axioms QCore.UncastLaterLowerings.non_view_chain_link_refused
-#print axioms QCore.UncastLaterLowerings.non_value_pos_refused
-#print axioms QCore.UncastLaterLowerings.hidden_plain_name_chain_is_removed
-#print axioms QCore.UncastLaterLowerings.removable_name_view_preserves_identity
-#print axioms QCore.Vectors.UncastLaterLoweringsVectors.removable_name_view_vectors_hold
-#print axioms QCore.Vectors.UncastLaterLoweringsVectors.removable_name_view_vectors_count

@@ -69,26 +69,16 @@ pub(super) fn refuses(statement: &Statement) -> bool {
     }
 }
 
-/// Whether `operand` is a plain object name: a `DeclRefExpr` of a variable
-/// or formal.
-fn is_plain_name(operand: &Value) -> bool {
-    kind(operand) == "DeclRefExpr"
+/// The plain object name a cast converts: its operand through parentheses
+/// and the implicit read, a `DeclRefExpr` of a variable or formal.
+fn named_operand(cast: &Value) -> Option<&Value> {
+    let operand = crate::typed_access_path::strip(children(cast).first()?)?;
+    (kind(operand) == "DeclRefExpr"
         && matches!(
             operand["referencedDecl"]["kind"].as_str(),
             Some("VarDecl" | "ParmVarDecl")
-        )
-}
-
-/// Whether `position` is one of hook H-U's value positions.
-fn is_value_position(position: Position) -> bool {
-    matches!(
-        position,
-        Position::CallActual
-            | Position::VariadicTail
-            | Position::PointerStep
-            | Position::Initializer
-            | Position::AssignmentValue
-    )
+        ))
+    .then_some(operand)
 }
 
 /// The place a cast converts, for the soundness repair: a plain object name
@@ -376,61 +366,50 @@ pub(crate) const PLACE_VIEW_VECTORS: &[(&str, &str, bool, bool, bool, bool)] = &
     ("byteView", "byte", false, true, false, false),
 ];
 
-/// Card FQ70-VIEW-CHAIN-PRECISION: whether hook H-U removes an object view
-/// (or a chain of object views) over a plain object name at a value position
-/// (`QCore.UncastLaterLowerings.removableNameView`, bound by
-/// `tests/vectors/uncast_later_lowerings.vectors.json`): the cast stands at
-/// a value position (`CallActual`, `VariadicTail`, `PointerStep`,
-/// `Initializer`, `AssignmentValue`), is an object view ([`object_view`]),
-/// every inner link of its chain is one too (`chain_views`, true for a
-/// single cast), and the chain ends at a plain object name. Any non-view,
-/// carrier-crossing, integer or `volatile`/`_Atomic`-qualified link in the
-/// chain fails closed (`false`).
-pub(crate) fn removable_name_view_decision(
-    value_position: bool,
-    class: ConversionClass,
-    qualified: bool,
-    chain_views: bool,
-    plain_name: bool,
-) -> bool {
-    value_position && object_view(class, qualified) && chain_views && plain_name
-}
-
 /// Whether H-U removes `site`: the table's class at a value position, over a
-/// plain object name (directly or through a chain of object views;
-/// `descriptor` names the function's integer-carried identities, whose
-/// scalar conversion would hide one).
+/// plain object name (`descriptor` names the function's integer-carried
+/// identities, whose scalar conversion would hide one).
 pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) -> bool {
-    let Some((operand, chain_views, chained)) = chain_operand(site.node) else {
-        return place_view_at_actual(site);
-    };
-    if !is_plain_name(operand) {
+    let Some(operand) = named_operand(site.node) else {
         // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 12h,
         // amended): an identity-preserving view of a member-chain place
         // (`(const char *)a->name`) at a call actual is that place, exactly
         // as hook H-U0 already reads it; the uncast statement is lowered by
         // the older routes (W44 reads the place at its position).
         return place_view_at_actual(site);
+    };
+    let value_position = matches!(
+        site.position,
+        Position::CallActual
+            | Position::VariadicTail
+            | Position::PointerStep
+            | Position::Initializer
+            | Position::AssignmentValue
+    );
+    match site.class {
+        ConversionClass::ByteView
+        | ConversionClass::TypedView
+        | ConversionClass::PunnedView
+        | ConversionClass::Qualifier => {
+            debug_assert!(site.class.preserves_identity());
+            value_position
+                && !crate::typed_access_path::qual(site.node).is_some_and(|text| {
+                    let (_, qualifiers) = crate::cast_semantics::type_class(text);
+                    qualifiers.volatile || qualifiers.atomic
+                })
+        }
+        ConversionClass::Scalar => {
+            site.position == Position::VariadicTail
+                && qual(operand).is_some_and(|text| {
+                    crate::cast_semantics::type_class(text).0
+                        == crate::cast_semantics::TypeClass::Scalar
+                })
+                && operand["referencedDecl"]["name"]
+                    .as_str()
+                    .is_some_and(|name| !descriptor(name))
+        }
+        _ => false,
     }
-    if removable_name_view_decision(
-        is_value_position(site.position),
-        site.class,
-        qualified_result(site.node),
-        chain_views,
-        true,
-    ) {
-        debug_assert!(site.class.preserves_identity());
-        return true;
-    }
-    !chained
-        && site.class == ConversionClass::Scalar
-        && site.position == Position::VariadicTail
-        && qual(operand).is_some_and(|text| {
-            crate::cast_semantics::type_class(text).0 == crate::cast_semantics::TypeClass::Scalar
-        })
-        && operand["referencedDecl"]["name"]
-            .as_str()
-            .is_some_and(|name| !descriptor(name))
 }
 
 /// The statement's tokens with every removable cast replaced by its operand's
@@ -1121,7 +1100,6 @@ mod uncast_later_lowerings_tests {
             "qualifier" => ConversionClass::Qualifier,
             "functionPointer" => ConversionClass::FunctionPointer,
             "scalar" => ConversionClass::Scalar,
-            "pointerToInteger" => ConversionClass::PointerToInteger,
             "integerToPointer" => ConversionClass::IntegerToPointer,
             "unlisted" => ConversionClass::Unlisted,
             other => panic!("unknown ConvClass `{other}`"),
@@ -1203,20 +1181,6 @@ mod uncast_later_lowerings_tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(first_keeps.len(), 16);
-        let removable_views = harness.assert_table(
-            "removable_name_view",
-            |row| {
-                super::removable_name_view_decision(
-                    row.bool("value_position"),
-                    parse_class(row.str("class")),
-                    row.bool("qualified"),
-                    row.bool("chain_views"),
-                    row.bool("plain_name"),
-                )
-            },
-            decision_vectors::VectorRow::expected_bool,
-        );
-        assert_eq!(removable_views.len(), 48);
         harness.finish();
     }
 
