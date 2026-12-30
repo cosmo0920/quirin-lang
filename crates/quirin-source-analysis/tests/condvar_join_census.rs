@@ -911,3 +911,104 @@ fn a_module_without_every_role_gives_no_tables() {
     );
     assert!(fluent_bit_sync("broken.qv", "module contract; extern fn").is_err());
 }
+
+/// Card STD-MODULES-C11-THRD-JOIN: when both `libc/pthread_sync.qv` and
+/// `libc/threads.qv` are loaded, the census binds both `pthread_join` and C11
+/// `thrd_join` as join spellings, recognizes a checked `thrd_join` before a
+/// release, and keeps an unjoined release non-Safe.
+#[test]
+fn c11_thrd_join_binds_in_the_thread_join_census() {
+    let declared = thread_sync_obligations(&BTreeMap::from([
+        ("libc/pthread_sync.qv".to_owned(), CONTRACTS.to_owned()),
+        (
+            "libc/threads.qv".to_owned(),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../providers/quirin-provider-libc/contracts/libc/threads.qv"
+            ))
+            .to_owned(),
+        ),
+    ]))
+    .expect("pthread_sync.qv and threads.qv load together");
+    let roles = qcore_c_gateway::condvar_census::ThreadSyncRoles::from_declared(&declared)
+        .expect("both POSIX and C11 joins bind");
+    assert_eq!(
+        roles.joins,
+        vec!["pthread_join".to_owned(), "thrd_join".to_owned()]
+    );
+    let tables = qcore_c_gateway::condvar_census::SyncTables::new(
+        roles,
+        &qcore_c_gateway::condvar_census::FLUENT_BIT_PROGRAM_SYNC,
+    );
+
+    let joined_source = r#"
+struct ctx { thrd_t tid; };
+void *worker(void *arg) { return arg; }
+void test_c11_joined(void) {
+    struct ctx *c = flb_calloc(1, sizeof(*c));
+    int rc;
+    int res = 0;
+    pthread_create(&c->tid, NULL, worker, c);
+    rc = thrd_join(c->tid, &res);
+    if (rc == 0) {
+        flb_destroy(c);
+    }
+}
+TEST_LIST = {
+    { "c11_joined", test_c11_joined },
+    { 0 }
+};
+"#;
+    let joined_files = [CensusFile {
+        path: "tests/c11_joined.c".to_owned(),
+        text: joined_source.to_owned(),
+    }];
+    let joined = census(&joined_files, &FLUENT_BIT_HOPS, &tables);
+    assert!(
+        joined
+            .reading
+            .thread_sites
+            .iter()
+            .any(|site| site.call == "join" && site.function == "test_c11_joined"),
+        "thrd_join must be recorded as a join site: {:#?}",
+        joined.reading.thread_sites
+    );
+    assert_eq!(joined.releases.len(), 1, "{:#?}", joined.releases);
+    assert_eq!(
+        joined.releases[0].verdict,
+        SyncVerdict::Discharged,
+        "release after checked thrd_join must be Discharged: {:#?}",
+        joined.releases[0]
+    );
+
+    let unjoined_source = r#"
+struct ctx { thrd_t tid; };
+void *worker(void *arg) { return arg; }
+void test_c11_unjoined(void) {
+    struct ctx *c = flb_calloc(1, sizeof(*c));
+    int rc;
+    int res = 0;
+    pthread_create(&c->tid, NULL, worker, c);
+    rc = thrd_join(c->tid, &res);
+    if (rc != 0) {
+        flb_destroy(c);
+    }
+}
+TEST_LIST = {
+    { "c11_unjoined", test_c11_unjoined },
+    { 0 }
+};
+"#;
+    let unjoined_files = [CensusFile {
+        path: "tests/c11_unjoined.c".to_owned(),
+        text: unjoined_source.to_owned(),
+    }];
+    let unjoined = census(&unjoined_files, &FLUENT_BIT_HOPS, &tables);
+    assert_eq!(unjoined.releases.len(), 1, "{:#?}", unjoined.releases);
+    assert_ne!(
+        unjoined.releases[0].verdict,
+        SyncVerdict::Discharged,
+        "release on failed thrd_join branch must not be Discharged: {:#?}",
+        unjoined.releases[0]
+    );
+}

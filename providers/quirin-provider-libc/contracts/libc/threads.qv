@@ -557,11 +557,10 @@ contract {
 //   caller object; the in-place kinds are `regex` and `thread_key` only
 //   (C04.6.1) and C04.10's quiescent-phase operations name condition
 //   variables only, so a neutral declaration would erase the obligation.
-//   `thrd_join` writes the thread's result through a non-null `int *` and
-//   reclaims the thread; `pthread_join`'s declaration (libc/pthread_sync.qv)
-//   carries the join obligation, which the census binds to the POSIX
-//   spelling, so a `thrd_join` declaration is left to a card that extends
-//   that binding.
+//   `thrd_join` is declared below by card STD-MODULES-C11-THRD-JOIN under
+//   `requires resource_thread_sync(thr, join)` once the rule 10q census
+//   binding was extended to accept both POSIX `pthread_join` and C11
+//   `thrd_join`.
 
 extern fn pthread_equal(thread1: u64, thread2: u64) -> i32
 contract {
@@ -592,5 +591,45 @@ extern fn thrd_yield() -> unit
 contract {
     requires resource_contract_v1;
     requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};
+
+// ## Card STD-MODULES-C11-THRD-JOIN: C11 thread join
+//
+// TRUSTED ASSUMPTION (trust boundary 28), read from the audited host's
+// `/usr/include/threads.h:114`:
+//
+//   extern int thrd_join (thrd_t __thr, int *__res);
+//
+// `thrd_t` is `__thrd_t`, `unsigned long int` (`u64` on LP64, matching
+// `thrd_current` and `thrd_equal` above). The standard modules' emitted C
+// (`mutex_c_emit.rs`, `task_c_emit.rs`, `task_mutex_c_emit.rs`) calls glibc's
+// `thrd_join(t, &result)` or `thrd_join(t, NULL)` on GNU/Linux.
+//
+// Carries the C04.10 thread-synchronization join obligation
+// (`requires resource_thread_sync(thr, join)`): the per-unit resource route
+// derives no thread or join and refuses every call fail-closed; only the rule
+// 10q census route (whose `ThreadSyncRoles::joins` binding accepts both POSIX
+// `pthread_join` and C11 `thrd_join`) can discharge the obligation.
+//
+// Unlike `pthread_join(pthread_t, void **)` (`libc/pthread_sync.qv`), whose
+// non-null second parameter would receive a `void *` whose heap custody v1
+// cannot state, `thrd_join` writes an `int` scalar exit code through `res`
+// when non-null (C11 7.26.5.6). Writing a scalar into caller storage moves no
+// heap custody, so `res` is `resource_borrowed(res)` (matching
+// `pthread_setcancelstate`/`pthread_setcanceltype` above), `thr` is a scalar
+// (`resource_borrowed(thr)`), and the `int` status (`thrd_success` = 0 or
+// `thrd_error` = 2) is `resource_return_none()`.
+//
+// NOT CLAIMED: scheduling, ordering, deadlock freedom, or that the joined
+// thread's own frames released their resources.
+
+extern fn thrd_join(thr: u64, res: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_thread_sync(thr, join);
+    ensures normal resource_borrowed(thr);
+    ensures normal resource_borrowed(res);
     ensures normal resource_return_none();
 };

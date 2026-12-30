@@ -32,11 +32,14 @@
 //!
 //! The binding is total or refused, never partial:
 //!
-//! - every role needs **exactly one** declaring function: none
+//! - every condvar role needs **exactly one** declaring function: none
 //!   ([`RoleRefusal::Undeclared`]) or two ([`RoleRefusal::Ambiguous`])
 //!   refuses the whole binding;
+//! - the `Join` role (card **STD-MODULES-C11-THRD-JOIN**) needs **one or
+//!   more** declaring functions (so POSIX `pthread_join` and C11 `thrd_join`
+//!   bind together): none refuses with [`RoleRefusal::Undeclared`];
 //! - the census reads fixed argument positions (the condvar or the thread is
-//!   the first argument, a wait's mutex the second), so a declaration whose
+//!   the first argument, a wait's mutex the second), so any declaration whose
 //!   clause binds other positions refuses it ([`RoleRefusal::Positions`]).
 //!
 //! A refused binding gives the census no tables: the caller reports the
@@ -49,15 +52,17 @@ use std::collections::BTreeMap;
 
 use qcore_contract::contract_loader::{DeclaredThreadSync, ThreadSyncOperation};
 
-/// The six roles, in a fixed order, with the operation each is bound from and
-/// whether a wait's mutex is read at the second argument.
-pub const ROLE_OPERATIONS: [(ThreadSyncOperation, bool); 6] = [
-    (ThreadSyncOperation::Join, false),
-    (ThreadSyncOperation::CondWait, true),
-    (ThreadSyncOperation::CondTimedWait, true),
-    (ThreadSyncOperation::CondSignal, false),
-    (ThreadSyncOperation::CondInit, false),
-    (ThreadSyncOperation::CondDestroy, false),
+/// The six roles, in a fixed order, with the operation each is bound from,
+/// whether a wait's mutex is read at the second argument, and whether more
+/// than one spelling may declare the role (`Join` binds both POSIX
+/// `pthread_join` and C11 `thrd_join`, card STD-MODULES-C11-THRD-JOIN).
+pub const ROLE_OPERATIONS: [(ThreadSyncOperation, bool, bool); 6] = [
+    (ThreadSyncOperation::Join, false, true),
+    (ThreadSyncOperation::CondWait, true, false),
+    (ThreadSyncOperation::CondTimedWait, true, false),
+    (ThreadSyncOperation::CondSignal, false, false),
+    (ThreadSyncOperation::CondInit, false, false),
+    (ThreadSyncOperation::CondDestroy, false, false),
 ];
 
 /// Why the roles cannot be bound.
@@ -106,10 +111,11 @@ impl std::fmt::Display for RoleRefusal {
 }
 
 /// The census's C library thread-synchronization roles, each bound from its
-/// declaration.
+/// declaration. `joins` holds one or more bound join spellings (e.g.
+/// `pthread_join` and C11 `thrd_join`), sorted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ThreadSyncRoles {
-    pub join: String,
+    pub joins: Vec<String>,
     pub wait: String,
     pub timed_wait: String,
     pub signal: String,
@@ -122,34 +128,48 @@ pub struct ThreadSyncRoles {
 pub type DeclaredRole = (String, ThreadSyncOperation, usize, Option<usize>);
 
 /// Bind every role from `declared`, total or refused (the module docs).
-pub fn bind(declared: &[DeclaredRole]) -> Result<[String; 6], RoleRefusal> {
-    let mut bound: Vec<String> = Vec::with_capacity(ROLE_OPERATIONS.len());
-    for (operation, waits) in ROLE_OPERATIONS {
+pub fn bind(declared: &[DeclaredRole]) -> Result<[Vec<String>; 6], RoleRefusal> {
+    let mut bound: Vec<Vec<String>> = Vec::with_capacity(ROLE_OPERATIONS.len());
+    for (operation, waits, multi) in ROLE_OPERATIONS {
         let matching = declared
             .iter()
             .filter(|(_, op, _, _)| *op == operation)
             .collect::<Vec<_>>();
-        let [(function, _, parameter, mutex)] = matching.as_slice() else {
-            if matching.is_empty() {
-                return Err(RoleRefusal::Undeclared(operation));
-            }
+        if matching.is_empty() {
+            return Err(RoleRefusal::Undeclared(operation));
+        }
+        if !multi && matching.len() > 1 {
             let mut functions = matching
                 .iter()
                 .map(|(function, ..)| function.clone())
                 .collect::<Vec<_>>();
             functions.sort();
             return Err(RoleRefusal::Ambiguous(operation, functions));
-        };
-        let expected_mutex = waits.then_some(1);
-        if *parameter != 0 || *mutex != expected_mutex {
-            return Err(RoleRefusal::Positions(operation, function.clone()));
         }
-        bound.push(function.clone());
+        let expected_mutex = waits.then_some(1);
+        for (function, _, parameter, mutex) in &matching {
+            if *parameter != 0 || *mutex != expected_mutex {
+                return Err(RoleRefusal::Positions(operation, function.clone()));
+            }
+        }
+        let mut functions = matching
+            .into_iter()
+            .map(|(function, ..)| function.clone())
+            .collect::<Vec<_>>();
+        functions.sort();
+        bound.push(functions);
     }
-    Ok(bound.try_into().expect("one function per role"))
+    Ok(bound.try_into().expect("one entry per role"))
 }
 
 impl ThreadSyncRoles {
+    /// Whether `name` is one of the bound join spellings (`pthread_join`,
+    /// `thrd_join`, ...).
+    #[must_use]
+    pub fn is_join(&self, name: &str) -> bool {
+        self.joins.iter().any(|join| join == name)
+    }
+
     /// The roles the thread-synchronization declarations `declared` (as
     /// `contract_loader::thread_sync_obligations` returns them) state.
     pub fn from_declared(
@@ -159,14 +179,20 @@ impl ThreadSyncRoles {
             .iter()
             .map(|(function, d)| (function.clone(), d.operation, d.parameter, d.mutex))
             .collect::<Vec<_>>();
-        let [join, wait, timed_wait, signal, cond_init, cond_destroy] = bind(&rows)?;
+        let [joins, wait, timed_wait, signal, cond_init, cond_destroy] = bind(&rows)?;
         Ok(Self {
-            join,
-            wait,
-            timed_wait,
-            signal,
-            cond_init,
-            cond_destroy,
+            joins,
+            wait: wait.into_iter().next().expect("single wait role"),
+            timed_wait: timed_wait
+                .into_iter()
+                .next()
+                .expect("single timed_wait role"),
+            signal: signal.into_iter().next().expect("single signal role"),
+            cond_init: cond_init.into_iter().next().expect("single cond_init role"),
+            cond_destroy: cond_destroy
+                .into_iter()
+                .next()
+                .expect("single cond_destroy role"),
         })
     }
 }
@@ -234,6 +260,32 @@ pub const BINDING_VECTORS: &[BindingVector] = &[
         "a join of the second argument",
         &[
             ("j", ThreadSyncOperation::Join, 1, None),
+            ("w", ThreadSyncOperation::CondWait, 0, Some(1)),
+            ("t", ThreadSyncOperation::CondTimedWait, 0, Some(1)),
+            ("s", ThreadSyncOperation::CondSignal, 0, None),
+            ("i", ThreadSyncOperation::CondInit, 0, None),
+            ("d", ThreadSyncOperation::CondDestroy, 0, None),
+        ],
+        "thread-sync-role-positions",
+    ),
+    (
+        "posix and c11 joins",
+        &[
+            ("j1", ThreadSyncOperation::Join, 0, None),
+            ("j2", ThreadSyncOperation::Join, 0, None),
+            ("w", ThreadSyncOperation::CondWait, 0, Some(1)),
+            ("t", ThreadSyncOperation::CondTimedWait, 0, Some(1)),
+            ("s", ThreadSyncOperation::CondSignal, 0, None),
+            ("i", ThreadSyncOperation::CondInit, 0, None),
+            ("d", ThreadSyncOperation::CondDestroy, 0, None),
+        ],
+        "j1,j2 w",
+    ),
+    (
+        "second join at wrong position",
+        &[
+            ("j1", ThreadSyncOperation::Join, 0, None),
+            ("j2", ThreadSyncOperation::Join, 1, None),
             ("w", ThreadSyncOperation::CondWait, 0, Some(1)),
             ("t", ThreadSyncOperation::CondTimedWait, 0, Some(1)),
             ("s", ThreadSyncOperation::CondSignal, 0, None),

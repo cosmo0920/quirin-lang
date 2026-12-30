@@ -1924,6 +1924,12 @@
       "pinned_at": "2026-12-03T04:06:04Z"
     },
     {
+      "function": "thrd_join",
+      "module": "libc/threads.qv",
+      "contract_sha256": "01c1ac2d8d3b86437e8c5b8f13d3457b629c2d36e4ab5880bf0f12bd81bf7b23",
+      "pinned_at": "2026-12-30T08:11:04Z"
+    },
+    {
       "function": "thrd_yield",
       "module": "libc/threads.qv",
       "contract_sha256": "a84f9ea16a0d6242e3a6ceeb39835ebbaadb9bad53fcd7583f419b9ccff5a569",

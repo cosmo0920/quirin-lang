@@ -580,8 +580,8 @@ impl<'a> Unseen<'a> {
                 tables.mutex_destroy,
             ]
             .contains(&name)
+            || roles.is_join(name)
             || [
-                &roles.join,
                 &roles.wait,
                 &roles.timed_wait,
                 &roles.signal,

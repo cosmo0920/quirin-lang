@@ -27,6 +27,11 @@ const PTHREAD_SYNC: &str = include_str!(concat!(
     "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
 ));
 
+const THREADS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../providers/quirin-provider-libc/contracts/libc/threads.qv"
+));
+
 fn provider_roles() -> ThreadSyncRoles {
     let declared = thread_sync_obligations(&BTreeMap::from([(
         "libc/pthread_sync.qv".to_owned(),
@@ -44,7 +49,7 @@ fn binding_vectors() {
             .map(|(f, op, p, m)| ((*f).to_owned(), *op, *p, *m))
             .collect::<Vec<_>>();
         let got = match bind(&rows) {
-            Ok(bound) => format!("{} {}", bound[0], bound[1]),
+            Ok(bound) => format!("{} {}", bound[0].join(","), bound[1][0]),
             Err(refusal) => refusal.key().to_owned(),
         };
         assert_eq!(&got, expected, "{case}");
@@ -87,25 +92,27 @@ fn binding_vectors_are_lean_s() {
     // The role order is Lean's `roleOps`.
     let ops = super::ROLE_OPERATIONS
         .iter()
-        .map(|(op, waits)| format!("(\"{}\", {waits})", lean_operation(*op)))
+        .map(|(op, waits, multi)| format!("(\"{}\", {waits}, {multi})", lean_operation(*op)))
         .collect::<Vec<_>>()
         .join(", ");
     let flat = LEAN.replace("\n   ", " ");
     assert!(
-        flat.contains(&format!("def roleOps : List (String × Bool) :=\n  [{ops}]")),
+        flat.contains(&format!(
+            "def roleOps : List (String × Bool × Bool) :=\n  [{ops}]"
+        )),
         "{ops}"
     );
 }
 
-/// Parity: the provider's declarations bind exactly the names the Rust
-/// table held before the move (the card's probe, `probe_sync_roles.py`).
+/// Parity: the provider's `pthread_sync.qv` declarations bind exactly the
+/// names the Rust table held before the move (the card's probe, `probe_sync_roles.py`).
 #[test]
 fn provider_declarations_bind_the_names_the_table_held() {
     let roles = provider_roles();
     assert_eq!(
         roles,
         ThreadSyncRoles {
-            join: "pthread_join".into(),
+            joins: vec!["pthread_join".into()],
             wait: "pthread_cond_wait".into(),
             timed_wait: "pthread_cond_timedwait".into(),
             signal: "pthread_cond_signal".into(),
@@ -113,8 +120,34 @@ fn provider_declarations_bind_the_names_the_table_held() {
             cond_destroy: "pthread_cond_destroy".into(),
         }
     );
+    assert!(roles.is_join("pthread_join"));
+    assert!(!roles.is_join("thrd_join"));
     let tables = SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC);
     assert_eq!(tables.lock, "pthread_mutex_lock");
+}
+
+/// Card STD-MODULES-C11-THRD-JOIN: loading both `libc/pthread_sync.qv` and
+/// `libc/threads.qv` binds both POSIX `pthread_join` and C11 `thrd_join` to
+/// the join role while keeping the five condvar roles single-valued.
+#[test]
+fn provider_declarations_bind_both_posix_and_c11_joins() {
+    let declared = thread_sync_obligations(&BTreeMap::from([
+        ("libc/pthread_sync.qv".to_owned(), PTHREAD_SYNC.to_owned()),
+        ("libc/threads.qv".to_owned(), THREADS.to_owned()),
+    ]))
+    .expect("pthread_sync.qv and threads.qv load together");
+    assert_eq!(declared["thrd_join"].operation, ThreadSyncOperation::Join);
+    assert_eq!(declared["thrd_join"].parameter, 0);
+    assert_eq!(declared["thrd_join"].mutex, None);
+    let roles = ThreadSyncRoles::from_declared(&declared)
+        .expect("both POSIX and C11 join spellings bind together");
+    assert_eq!(
+        roles.joins,
+        vec!["pthread_join".to_owned(), "thrd_join".to_owned()]
+    );
+    assert!(roles.is_join("pthread_join"));
+    assert!(roles.is_join("thrd_join"));
+    assert!(!roles.is_join("pthread_detach"));
 }
 
 /// A module that is not the thread-sync module declares no role: refused.

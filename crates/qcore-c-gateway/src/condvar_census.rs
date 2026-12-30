@@ -2801,7 +2801,7 @@ impl C5<'_> {
             }
             for (name, _, _) in calls_in(tokens, start, end) {
                 let text = tokens[name].text.as_str();
-                if text == self.tables.roles.join
+                if self.tables.roles.is_join(text)
                     || self
                         .tables
                         .spawns
@@ -3023,7 +3023,7 @@ impl C5<'_> {
         let mut current: Vec<(PState, Option<Val>)> = vec![((global, env), None)];
         let is_spawn = |name: &str| self.tables.spawns.iter().any(|(n, _, _)| *n == name);
         let intercepted = |name: &str| {
-            name == self.tables.roles.join
+            self.tables.roles.is_join(name)
                 || name == self.tables.roles.timed_wait
                 || name == self.tables.roles.cond_destroy
                 || name == self.tables.mutex_destroy
@@ -3136,7 +3136,7 @@ impl C5<'_> {
                     next.push(((global, env), None));
                     continue;
                 }
-                if name == self.tables.roles.join {
+                if self.tables.roles.is_join(&name) {
                     let thread = args.first().and_then(|r| {
                         let words = texts(tokens, *r);
                         match words.as_slice() {
@@ -3434,7 +3434,6 @@ pub fn read_program_budgeted(
         by_census.entry(definition.census.clone()).or_insert(id);
     }
     let names: BTreeSet<&str> = [
-        tables.roles.join.as_str(),
         tables.lock,
         tables.roles.wait.as_str(),
         tables.roles.timed_wait.as_str(),
@@ -3444,13 +3443,17 @@ pub fn read_program_budgeted(
         tables.roles.cond_destroy.as_str(),
     ]
     .into_iter()
+    .chain(tables.roles.joins.iter().map(String::as_str))
     .chain(tables.refused.iter().map(|(n, _)| *n))
     .chain(tables.refused_tokens.iter().map(|(n, _)| *n))
     .chain(tables.spawns.iter().map(|(n, _, _)| *n))
     .chain(tables.releases.iter().copied())
     .collect();
-    let path_names: BTreeSet<&str> = [tables.roles.join.as_str()]
-        .into_iter()
+    let path_names: BTreeSet<&str> = tables
+        .roles
+        .joins
+        .iter()
+        .map(String::as_str)
         .chain(tables.spawns.iter().map(|(n, _, _)| *n))
         .chain(tables.releases.iter().copied())
         .collect();
@@ -3486,7 +3489,7 @@ pub fn read_program_budgeted(
         .filter(|id| {
             let tokens = &scans[definitions[*id].file].tokens;
             (definitions[*id].body.0..definitions[*id].body.1)
-                .any(|i| tokens[i].text == tables.roles.join)
+                .any(|i| tables.roles.is_join(&tokens[i].text))
         })
         .collect();
     // Functions whose direct calls reach a spawn, a join or a release.
@@ -3509,7 +3512,7 @@ pub fn read_program_budgeted(
             scans[definition.file].tokens[definition.body.0..definition.body.1]
                 .iter()
                 .any(|token| {
-                    token.text == tables.roles.join
+                    tables.roles.is_join(&token.text)
                         || tables.spawns.iter().any(|(name, _, _)| *name == token.text)
                 })
         })

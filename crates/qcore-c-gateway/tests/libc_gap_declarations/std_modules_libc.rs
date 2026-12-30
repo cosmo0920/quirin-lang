@@ -25,9 +25,12 @@
 //!   and the same call with the release missing is a leak candidate.
 //!
 //! In each group the same calls without the card's declarations keep the
-//! `call to uncontracted function` refusal, and the functions the card leaves
+//! `call to uncontracted function` refusal, and the functions still left
 //! undeclared (`socketpair`, `atexit`, `pthread_create`, `thrd_create`,
-//! `thrd_join`, `pthread_mutex_init`, `pthread_mutex_destroy`) still refuse.
+//! `pthread_mutex_init`, `pthread_mutex_destroy`) still refuse. `thrd_join`
+//! (card STD-MODULES-C11-THRD-JOIN) is declared with
+//! `requires resource_thread_sync(thr, join)` and therefore loads cleanly and
+//! refuses fail-closed on the per-unit resource route (not as uncontracted).
 //! The production modules are loaded byte for byte and the units include
 //! the audited host's glibc headers, so each declaration is compared with the
 //! prototype the units see; this binary is GNU/Linux only.
@@ -318,7 +321,6 @@ int pair(int *fds) { return socketpair(AF_UNIX, SOCK_STREAM, 0, fds); }
 int registered(void) { return atexit(at_end); }
 int spawned_posix(pthread_t *t) { return pthread_create(t, NULL, start_posix, NULL); }
 int spawned_c11(thrd_t *t) { return thrd_create(t, start_c11, NULL); }
-int joined_c11(thrd_t t) { int r = 0; return thrd_join(t, &r); }
 int mutex_lifecycle(pthread_mutex_t *m) {
     if (pthread_mutex_init(m, NULL) != 0) return -1;
     return pthread_mutex_destroy(m);
@@ -330,7 +332,6 @@ int mutex_lifecycle(pthread_mutex_t *m) {
         ("registered", "atexit"),
         ("spawned_posix", "pthread_create"),
         ("spawned_c11", "thrd_create"),
-        ("joined_c11", "thrd_join"),
         ("mutex_lifecycle", "pthread_mutex_init"),
     ] {
         let row = &rows[name];
@@ -338,6 +339,51 @@ int mutex_lifecycle(pthread_mutex_t *m) {
         assert!(
             row.has(&format!("call to uncontracted function `{callee}`")),
             "{name}: {row:?}"
+        );
+    }
+}
+
+#[test]
+fn thrd_join_loads_and_refuses_fail_closed_on_per_unit_resource_route() {
+    let env = contracts(true);
+    assert!(
+        env.contract("thrd_join").is_some(),
+        "thrd_join must load from libc/threads.qv"
+    );
+    let obligations = qcore_contract::contract_loader::declared_thread_sync_obligations(&env)
+        .expect("thread sync obligations rederive cleanly");
+    let thrd_join = obligations
+        .get("thrd_join")
+        .expect("thrd_join carries resource_thread_sync(thr, join)");
+    assert_eq!(
+        thrd_join.operation,
+        qcore_contract::contract_loader::ThreadSyncOperation::Join
+    );
+    assert_eq!(thrd_join.parameter, 0);
+    assert_eq!(thrd_join.mutex, None);
+
+    if !clang_available() {
+        return;
+    }
+    let source = "\
+int joined_with_res(thrd_t t) { int r = 0; return thrd_join(t, &r); }
+int joined_null_res(thrd_t t) { return thrd_join(t, NULL); }
+";
+    let got = rows(source, "joined_with_res", &env);
+    for name in ["joined_with_res", "joined_null_res"] {
+        let row = &got[name];
+        assert_eq!(
+            row.status,
+            AnalysisStatus::Unknown,
+            "{name} must stay Unknown without 10q census discharge: {row:?}"
+        );
+        assert!(
+            !row.has("call to uncontracted function `thrd_join`"),
+            "{name} must be refused by its thread-sync obligation, not as uncontracted: {row:?}"
+        );
+        assert!(
+            row.has("resource_thread_sync") || row.has("thread-synchronization"),
+            "{name} must name the thread-sync obligation refusal: {row:?}"
         );
     }
 }
