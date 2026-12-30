@@ -269,8 +269,12 @@ pub fn typed_ast(
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("unsupported Clang AST JSON: {error}"))
+    let mut value: Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("unsupported Clang AST JSON: {error}"))?;
+    if let Some(map) = frontend.marked_map() {
+        map.remap_ast_value(&mut value);
+    }
+    Ok(value)
 }
 
 /// Unit-wide facts: Clang-evaluated enumerator values and bit-field members.

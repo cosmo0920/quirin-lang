@@ -169,7 +169,8 @@ impl PreparedTranslationUnit {
 
     /// The input for a unit a caller rebuilds to read this preparation's
     /// analysed text with Clang: the declared input when that text names a
-    /// deferred FILE builtin, which only it answers as admitted (rule 11ab),
+    /// deferred source-location builtin (`__builtin_FILE`, `__builtin_FILE_NAME`,
+    /// or `__builtin_LINE`), which only it answers as admitted (rule 11ab),
     /// and otherwise the anonymous input such readers have always used, so
     /// their arguments and launch-cache keys are unchanged.
     #[must_use]
@@ -177,7 +178,7 @@ impl PreparedTranslationUnit {
         if self
             .preprocessed_source
             .as_deref()
-            .is_some_and(|text| text.contains("__builtin_FILE"))
+            .is_some_and(|text| text.contains("__builtin_FILE") || text.contains("__builtin_LINE"))
         {
             self.input.clone()
         } else {

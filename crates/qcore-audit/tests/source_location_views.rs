@@ -201,3 +201,58 @@ fn the_data_only_view_reads_the_admitted_answer() {
         assert!(unit.facts.is_some(), "{tag}: the unit was not read");
     }
 }
+
+/// Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: rebuilt views (bounds and
+/// data-only) answer `__builtin_LINE()` with the presumed source line (4, not
+/// `-E -P` line 1) and preserve JSON offset/line indexing of the `-E -P` text.
+#[test]
+fn the_bounds_and_data_views_answer_builtin_line_from_marked_copy() {
+    let Some(compiler) = compiler() else {
+        return;
+    };
+    if std::env::var_os(CHILD).is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "the_bounds_and_data_views_answer_builtin_line_from_marked_copy",
+            ])
+            .env(CHILD, "1")
+            .env(BOUNDS_SELECTION, "unwritten.jsonl")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    // Line 4 in source (3 leading blank lines dropped by `-E -P` -> line 1).
+    let verdict = |index: usize| {
+        let report = project(
+            &compiler,
+            "line-bounds",
+            &format!(
+                "\n\n\nint f(void) {{ char probe[__builtin_LINE()]; probe[{index}] = 0; return 0; }}\n"
+            ),
+        );
+        let [row] = report.bounds_rows() else {
+            panic!("{:?}", report.bounds_rows());
+        };
+        assert_eq!(row["function"], "f", "{row}");
+        row["bounds"]["verdict"].as_str().unwrap().to_owned()
+    };
+    // `probe` has extent 4 (presumed line 4), so index 3 is Safe and 4 is Unsafe.
+    assert_eq!(verdict(3), "Safe");
+    assert_eq!(verdict(4), "Unsafe");
+
+    // Data-only view: `_Static_assert(__builtin_LINE() == 4, ...)` succeeds.
+    let report = project(
+        &compiler,
+        "line-data",
+        "\n\n\n_Static_assert(__builtin_LINE() == 4, \"line 4\");\n\
+         struct other_s { void (*cb)(void *); };\n\
+         void rogue(void *);\n\
+         struct other_s armed = { rogue };\n",
+    );
+    let [unit] = report.callback_member_facts() else {
+        panic!("line-data: no member facts");
+    };
+    assert!(unit.facts.is_some(), "line-data: the unit was not read");
+}

@@ -45,6 +45,7 @@ import QCore.Vectors.SourceLocationBuiltinsVectors
 #print axioms QCore.SourceLocationBuiltins.unmarked_line_is_refused
 #print axioms QCore.SourceLocationBuiltins.answered_has_no_coordinate
 #print axioms QCore.SourceLocationBuiltins.answered_by_copy_has_no_coordinate
+#print axioms QCore.SourceLocationBuiltins.remap_shift_coord_inverse
 #print axioms QCore.SourceLocationBuiltins.direct_keeps_the_presumed_name
 #print axioms QCore.SourceLocationBuiltins.the_map_alone_turns_the_rewrite_on
 #print axioms QCore.SourceLocationBuiltins.the_gateway_keeps_the_rewrite_off

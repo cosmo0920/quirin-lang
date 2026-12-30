@@ -41,11 +41,17 @@ pub fn ast_declarations(
     let (command, frontend) = declarations_command(source, unit, function)?;
     FILTERED_DECLARATIONS.with(|cache| {
         cache.get_or_launch(command, source, |command| {
-            launch_declarations(
+            let mut values = launch_declarations(
                 command,
                 frontend.stdin(),
                 crate::deep_unit_ast::default_values,
-            )
+            )?;
+            if let Some(map) = frontend.marked_map() {
+                for value in &mut values {
+                    map.remap_ast_value(value);
+                }
+            }
+            Ok(values)
         })
     })
 }
@@ -67,11 +73,17 @@ pub(crate) fn unit_declarations(
     let (command, frontend) = declarations_command(source, unit, filter)?;
     UNIT_DECLARATIONS.with(|cache| {
         cache.get_or_launch(command, source, |command| {
-            launch_declarations(
+            let mut values = launch_declarations(
                 command,
                 frontend.stdin(),
                 crate::deep_unit_ast::values_from_slice,
-            )
+            )?;
+            if let Some(map) = frontend.marked_map() {
+                for value in &mut values {
+                    map.remap_ast_value(value);
+                }
+            }
+            Ok(values)
         })
     })
 }
@@ -184,7 +196,17 @@ pub(crate) fn translation_unit_ast_read<T>(
         "-ast-dump=json",
     ]);
     frontend.append_operand(&mut command);
-    launch_ast_read(command, frontend.stdin(), parse)
+    if let Some(map) = frontend.marked_map() {
+        let mut value: Value =
+            launch_ast_read(command, frontend.stdin(), crate::deep_unit_ast::from_reader)?;
+        map.remap_ast_value(&mut value);
+        let bytes = serde_json::to_vec(&value)
+            .map_err(|error| format!("remapped Clang AST JSON failed: {error}"))?;
+        let mut remapped = crate::clang_ast_input::AstInput::Memory(std::io::Cursor::new(bytes));
+        parse(&mut remapped).map_err(|error| format!("unsupported Clang AST JSON: {error}"))
+    } else {
+        launch_ast_read(command, frontend.stdin(), parse)
+    }
 }
 
 fn launch_ast_read<T>(
@@ -316,7 +338,16 @@ pub(crate) fn translation_unit_ast_with<T>(
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    parse(&output.stdout).map_err(|error| format!("unsupported Clang AST JSON: {error}"))
+    if let Some(map) = frontend.marked_map() {
+        let mut value: Value = crate::deep_unit_ast::from_slice(&output.stdout)
+            .map_err(|error| format!("unsupported Clang AST JSON: {error}"))?;
+        map.remap_ast_value(&mut value);
+        let bytes = serde_json::to_vec(&value)
+            .map_err(|error| format!("remapped Clang AST JSON failed: {error}"))?;
+        parse(&bytes).map_err(|error| format!("unsupported Clang AST JSON: {error}"))
+    } else {
+        parse(&output.stdout).map_err(|error| format!("unsupported Clang AST JSON: {error}"))
+    }
 }
 
 /// Card CG13-UNION-AND-BITFIELD-PLACES (rule 10w): Clang's own record
@@ -385,11 +416,17 @@ pub(crate) fn filtered_declarations_uncached(
     filter: &str,
 ) -> Result<Vec<Value>, String> {
     let (command, frontend) = declarations_command(source, unit, filter)?;
-    launch_declarations(
+    let mut values = launch_declarations(
         command,
         frontend.stdin(),
         crate::deep_unit_ast::values_from_slice,
-    )
+    )?;
+    if let Some(map) = frontend.marked_map() {
+        for value in &mut values {
+            map.remap_ast_value(value);
+        }
+    }
+    Ok(values)
 }
 
 /// Card **LINK-STANDING** (rule 40): every complete record's layout with

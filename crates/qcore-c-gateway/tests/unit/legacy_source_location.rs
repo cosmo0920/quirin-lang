@@ -1504,3 +1504,83 @@ fn the_line_macro_is_expanded_before_the_frontend_and_stays_admitted() {
         1
     );
 }
+
+/// Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: a `#line`-marked copy
+/// must not break JSON AST offset/line indexing of the analysed `-E -P` text,
+/// and `PreparedTranslationUnit::frontend_input` must retain the declared
+/// input for `__builtin_LINE`-only units.
+#[test]
+fn marked_copy_preserves_json_ast_offset_and_line_indexing_of_plain_text() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new("line-marked-json-offsets");
+    fixture.write("src/h.h", "int in_header;\n");
+    let source = "\
+#include \"h.h\"
+
+
+int compute(int x) {
+    unsigned line = __builtin_LINE();
+    return x + (int)line;
+}
+";
+    let unit = fixture.declared("src/unit.c", source);
+    let prepared = prepare_translation_unit(&unit);
+    assert!(prepared.validation_error().is_none(), "{prepared:?}");
+    assert_eq!(prepared.frontend_input(), unit.input);
+    let preprocessed = prepared.preprocessed_source().unwrap();
+
+    // Check `translation_unit_ast`: `compute`'s `loc.offset`, `loc.line`, and
+    // `range` must index `preprocessed` (the `-E -P` text), not the shifted
+    // `#line`-marked copy.
+    let ast = crate::typed_c_ast::translation_unit_ast(preprocessed, &unit).unwrap();
+    let func = ast["inner"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["kind"] == "FunctionDecl" && node["name"] == "compute")
+        .unwrap();
+    let name_offset = func["loc"]["offset"].as_u64().unwrap() as usize;
+    assert_eq!(
+        preprocessed.get(name_offset..name_offset + "compute".len()),
+        Some("compute"),
+        "AST offset must index analysed -E -P text: {func}"
+    );
+    let begin = func["range"]["begin"]["offset"].as_u64().unwrap() as usize;
+    let end = func["range"]["end"]["offset"].as_u64().unwrap() as usize
+        + func["range"]["end"]["tokLen"].as_u64().unwrap() as usize;
+    let slice = preprocessed.get(begin..end).unwrap();
+    assert!(
+        slice.starts_with("int compute") && slice.ends_with('}'),
+        "{slice}"
+    );
+
+    let expected_line = preprocessed[..name_offset]
+        .bytes()
+        .filter(|&b| b == b'\n')
+        .count() as u64
+        + 1;
+    assert_eq!(func["loc"]["line"].as_u64(), Some(expected_line));
+
+    // Check `typed_access_path` (`translation_unit_ast_read` + `node_tokens`
+    // + `node_line`) on the same `__builtin_LINE` unit.
+    let request = crate::legacy_c::LegacyCertificateRequest {
+        include_paths: Vec::new(),
+        definitions: Vec::new(),
+        preprocessor_options: Vec::new(),
+        input: unit.input.clone(),
+    };
+    let _scope = crate::typed_access_path::enter_source(
+        preprocessed,
+        crate::legacy_c::CCompilerDialect::C11,
+        Some(&request),
+    );
+    let def = crate::typed_access_path::definition_ast("compute").unwrap();
+    let def_offset = def["loc"]["offset"].as_u64().unwrap() as usize;
+    assert_eq!(
+        preprocessed.get(def_offset..def_offset + "compute".len()),
+        Some("compute"),
+        "definition_ast offset must index analysed -E -P text"
+    );
+}

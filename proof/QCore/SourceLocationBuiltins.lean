@@ -756,6 +756,109 @@ theorem answered_by_copy_has_no_coordinate (f : Facts) (h : admission f = .answe
   obtain ⟨_, _, hl, hc, _⟩ := answered_by_copy_requires_every_check f h
   exact ⟨hl, hc⟩
 
+/-! ### Coordinate remapping for `#line`-marked copies
+
+Inserting `#line <presumed> "<file>"\n` directives shifts physical byte offsets
+and physical line numbers in the temporary copy Clang parses. `MarkedSourceMap`
+records the cumulative byte/line shift after each insertion and subtracts the
+matching entry's shift when remapping Clang JSON AST `"offset"` and `"line"`
+fields, recovering the exact analysed `-E -P` coordinates. -/
+
+/-- One `#line` directive insertion at original `-E -P` coordinate `atOrig`
+(byte offset or 1-based line), adding `added` bytes or newlines. -/
+structure MarkedInsertion where
+  atOrig : Nat
+  added : Nat
+  deriving DecidableEq, Repr
+
+/-- The coordinate in the `#line`-marked copy of an original `-E -P` coordinate
+`orig`, shifted by every insertion at or before `orig`. -/
+def shiftCoord : List MarkedInsertion → Nat → Nat
+  | [], orig => orig
+  | i :: rest, orig =>
+      if i.atOrig ≤ orig then shiftCoord rest orig + i.added
+      else shiftCoord rest orig
+
+/-- Non-decreasing insertion positions (`atOrig`) starting at or above `lo`. -/
+def SortedInsertions (lo : Nat) : List MarkedInsertion → Prop
+  | [] => True
+  | i :: rest => lo ≤ i.atOrig ∧ SortedInsertions i.atOrig rest
+
+/-- One cumulative entry of `frontend_copy::MarkedSourceMap`. -/
+structure RemapEntry where
+  markedEnd : Nat
+  cumAdded : Nat
+  deriving DecidableEq, Repr
+
+/-- Build the cumulative remap table from insertions in original order. -/
+def buildRemapTable (cum : Nat) : List MarkedInsertion → List RemapEntry
+  | [] => []
+  | i :: rest =>
+      let cum' := cum + i.added
+      ⟨i.atOrig + cum', cum'⟩ :: buildRemapTable cum' rest
+
+/-- Remap a physical coordinate from the `#line`-marked copy back to the
+analysed `-E -P` text. -/
+def remapCoordGo (marked lastShift : Nat) : List RemapEntry → Nat
+  | [] => marked - lastShift
+  | e :: rest =>
+      if e.markedEnd ≤ marked then remapCoordGo marked e.cumAdded rest
+      else marked - lastShift
+
+def remapCoord (table : List RemapEntry) (marked : Nat) : Nat :=
+  remapCoordGo marked 0 table
+
+private theorem shiftCoord_ge (ins : List MarkedInsertion) (orig : Nat) :
+    orig ≤ shiftCoord ins orig := by
+  induction ins with
+  | nil => exact Nat.le_refl _
+  | cons i rest ih =>
+      simp only [shiftCoord]
+      split <;> omega
+
+private theorem shiftCoord_of_lt (ins : List MarkedInsertion) (lo orig : Nat)
+    (hsort : SortedInsertions lo ins) (hlt : orig < lo) :
+    shiftCoord ins orig = orig := by
+  induction ins generalizing lo with
+  | nil => rfl
+  | cons i rest ih =>
+      rcases hsort with ⟨hle, hrest⟩
+      have hnot : ¬ (i.atOrig ≤ orig) := by omega
+      simp only [shiftCoord, hnot, ite_false]
+      exact ih i.atOrig hrest (by omega)
+
+private theorem remapCoordGo_shift (ins : List MarkedInsertion) (lo cum orig : Nat)
+    (hsort : SortedInsertions lo ins) :
+    remapCoordGo (shiftCoord ins orig + cum) cum (buildRemapTable cum ins) = orig := by
+  induction ins generalizing lo cum with
+  | nil =>
+      simp [shiftCoord, buildRemapTable, remapCoordGo]
+  | cons i rest ih =>
+      rcases hsort with ⟨_, hrest⟩
+      simp only [shiftCoord, buildRemapTable, remapCoordGo]
+      by_cases hle : i.atOrig ≤ orig
+      · have hge := shiftCoord_ge rest orig
+        have hcond : i.atOrig + (cum + i.added) ≤ shiftCoord rest orig + i.added + cum := by
+          omega
+        simp only [hle, ite_true, hcond]
+        have heq : shiftCoord rest orig + i.added + cum =
+            shiftCoord rest orig + (cum + i.added) := by omega
+        rw [heq]
+        exact ih i.atOrig (cum + i.added) hrest
+      · have hrest_eq := shiftCoord_of_lt rest i.atOrig orig hrest (by omega)
+        have hcond : ¬ (i.atOrig + (cum + i.added) ≤ shiftCoord rest orig + cum) := by
+          omega
+        simp only [hle, ite_false, hcond]
+        omega
+
+/-- **Card `CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND`: JSON AST coordinate
+remapping is the exact inverse of `#line`-directive shifting**, so byte offsets
+and physical lines in Clang's JSON AST always index the analysed `-E -P` text. -/
+theorem remap_shift_coord_inverse (ins : List MarkedInsertion) (orig : Nat)
+    (hsort : SortedInsertions 0 ins) :
+    remapCoord (buildRemapTable 0 ins) (shiftCoord ins orig) = orig := by
+  simpa [remapCoord] using remapCoordGo_shift ins 0 0 orig hsort
+
 /-! ### Card `FIX-WIN-BUILTIN-FILE`: Clang's path processing after the remap
 
 Clang answers both FILE builtins through `Preprocessor::processPathForFileMacro`

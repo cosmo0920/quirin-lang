@@ -455,6 +455,125 @@ pub(crate) struct FrontendCopy {
     working: PathBuf,
     presumed: String,
     absolute: bool,
+    marked_map: Option<MarkedSourceMap>,
+}
+
+/// One `#line` directive insertion in a [`Transport::MarkedCopy`] buffer,
+/// recording cumulative byte and physical-line shifts so Clang's JSON AST
+/// offsets and lines map back to the analysed `-E -P` text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct MarkedInsertion {
+    marked_byte_end: usize,
+    cum_inserted_bytes: usize,
+    marked_line_after: usize,
+    cum_inserted_lines: usize,
+}
+
+/// Piecewise-linear inverse map from a `#line`-marked copy's physical byte
+/// offsets and lines back to the analysed `-E -P` text
+/// (`QCore.SourceLocationBuiltins.remapCoord`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct MarkedSourceMap {
+    insertions: Vec<MarkedInsertion>,
+}
+
+impl MarkedSourceMap {
+    /// Map a byte offset in the `#line`-marked copy back to the analysed
+    /// `-E -P` text.
+    pub(crate) fn remap_offset(&self, marked_offset: u64) -> u64 {
+        let Ok(offset) = usize::try_from(marked_offset) else {
+            return marked_offset;
+        };
+        let count = self
+            .insertions
+            .partition_point(|entry| entry.marked_byte_end <= offset);
+        if count == 0 {
+            marked_offset
+        } else {
+            marked_offset.saturating_sub(self.insertions[count - 1].cum_inserted_bytes as u64)
+        }
+    }
+
+    /// Map a 1-based physical line in the `#line`-marked copy back to the
+    /// analysed `-E -P` text.
+    pub(crate) fn remap_line(&self, marked_line: u64) -> u64 {
+        let Ok(line) = usize::try_from(marked_line) else {
+            return marked_line;
+        };
+        let count = self
+            .insertions
+            .partition_point(|entry| entry.marked_line_after <= line);
+        if count == 0 {
+            marked_line
+        } else {
+            marked_line.saturating_sub(self.insertions[count - 1].cum_inserted_lines as u64)
+        }
+    }
+
+    /// Rewrite Clang JSON AST `"offset"` and `"line"` coordinates inside
+    /// `"loc"`, `"range"` (`"begin"`, `"end"`), `"spellingLoc"`, and
+    /// `"expansionLoc"` back to the analysed `-E -P` text. Uses an explicit
+    /// worklist so deeply nested ASTs do not overflow the stack.
+    pub(crate) fn remap_ast_value(&self, root: &mut serde_json::Value) {
+        if self.insertions.is_empty() {
+            return;
+        }
+        let mut worklist = vec![root];
+        while let Some(node) = worklist.pop() {
+            match node {
+                serde_json::Value::Object(map) => {
+                    for (key, value) in map.iter_mut() {
+                        match key.as_str() {
+                            "loc" => self.remap_location(value),
+                            "range" => {
+                                if let Some(range) = value.as_object_mut() {
+                                    if let Some(begin) = range.get_mut("begin") {
+                                        self.remap_location(begin);
+                                    }
+                                    if let Some(end) = range.get_mut("end") {
+                                        self.remap_location(end);
+                                    }
+                                }
+                            }
+                            _ => worklist.push(value),
+                        }
+                    }
+                }
+                serde_json::Value::Array(items) => {
+                    for item in items {
+                        worklist.push(item);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn remap_location(&self, location: &mut serde_json::Value) {
+        let mut worklist = vec![location];
+        while let Some(loc) = worklist.pop() {
+            let Some(map) = loc.as_object_mut() else {
+                continue;
+            };
+            if let Some(offset) = map.get("offset").and_then(serde_json::Value::as_u64) {
+                map.insert(
+                    "offset".to_owned(),
+                    serde_json::Value::from(self.remap_offset(offset)),
+                );
+            }
+            if let Some(line) = map.get("line").and_then(serde_json::Value::as_u64) {
+                map.insert(
+                    "line".to_owned(),
+                    serde_json::Value::from(self.remap_line(line)),
+                );
+            }
+            for (key, value) in map.iter_mut() {
+                if matches!(key.as_str(), "spellingLoc" | "expansionLoc") {
+                    worklist.push(value);
+                }
+            }
+        }
+    }
 }
 
 /// Escape a presumed file spelling for a C `#line <num> "<file>"` directive.
@@ -476,11 +595,22 @@ fn escape_line_string(presumed: &str) -> String {
 /// # Errors
 /// Any presumed file is untransportable, an occurrence offset/line/presumed
 /// line is invalid or out of order, or an occurrence lies on a `#pragma` line.
+#[cfg(test)]
 pub(crate) fn render_marked_text(
     text: &str,
     admitted_len: usize,
     occurrences: &[PresumedOccurrence],
 ) -> Result<String, String> {
+    render_marked_text_with_map(text, admitted_len, occurrences).map(|(marked, _)| marked)
+}
+
+/// Like [`render_marked_text`], also returning the [`MarkedSourceMap`] that
+/// maps byte offsets and physical lines in the rendered copy back to `text`.
+pub(crate) fn render_marked_text_with_map(
+    text: &str,
+    admitted_len: usize,
+    occurrences: &[PresumedOccurrence],
+) -> Result<(String, MarkedSourceMap), String> {
     if occurrences.is_empty() {
         return Err("marked copy requires at least one presumed occurrence".to_owned());
     }
@@ -490,6 +620,10 @@ pub(crate) fn render_marked_text(
     let admitted = &text[..admitted_len];
     let mut out = String::with_capacity(text.len() + occurrences.len() * 32);
     let mut cursor = 0usize;
+    let mut orig_line_at_cursor = 1usize;
+    let mut cum_inserted_bytes = 0usize;
+    let mut cum_inserted_lines = 0usize;
+    let mut insertions = Vec::new();
     let mut last_occ_offset = 0usize;
     let mut last_occ_line = 0usize;
     let mut current_presumed: Option<&str> = None;
@@ -535,8 +669,18 @@ pub(crate) fn render_marked_text(
                 || projected_line != Some(occ.presumed_line)
             {
                 let escaped = escape_line_string(&occ.presumed);
+                let directive = format!("#line {} \"{escaped}\"\n", occ.presumed_line);
                 out.push_str(&admitted[cursor..line_start]);
-                out.push_str(&format!("#line {} \"{escaped}\"\n", occ.presumed_line));
+                orig_line_at_cursor += newlines;
+                out.push_str(&directive);
+                cum_inserted_bytes += directive.len();
+                cum_inserted_lines += 1;
+                insertions.push(MarkedInsertion {
+                    marked_byte_end: out.len(),
+                    cum_inserted_bytes,
+                    marked_line_after: orig_line_at_cursor + cum_inserted_lines,
+                    cum_inserted_lines,
+                });
                 cursor = line_start;
                 current_presumed = Some(&occ.presumed);
                 current_line = occ.presumed_line;
@@ -545,8 +689,19 @@ pub(crate) fn render_marked_text(
             || current_line != occ.presumed_line
         {
             let escaped = escape_line_string(&occ.presumed);
-            out.push_str(&admitted[cursor..occ.byte_offset]);
-            out.push_str(&format!("\n#line {} \"{escaped}\"\n", occ.presumed_line));
+            let directive = format!("\n#line {} \"{escaped}\"\n", occ.presumed_line);
+            let slice = &admitted[cursor..occ.byte_offset];
+            orig_line_at_cursor += slice.bytes().filter(|&byte| byte == b'\n').count();
+            out.push_str(slice);
+            out.push_str(&directive);
+            cum_inserted_bytes += directive.len();
+            cum_inserted_lines += 2;
+            insertions.push(MarkedInsertion {
+                marked_byte_end: out.len(),
+                cum_inserted_bytes,
+                marked_line_after: orig_line_at_cursor + cum_inserted_lines,
+                cum_inserted_lines,
+            });
             cursor = occ.byte_offset;
             current_presumed = Some(&occ.presumed);
             current_line = occ.presumed_line;
@@ -557,7 +712,7 @@ pub(crate) fn render_marked_text(
 
     out.push_str(&admitted[cursor..]);
     out.push_str(&text[admitted_len..]);
-    Ok(out)
+    Ok((out, MarkedSourceMap { insertions }))
 }
 
 impl FrontendCopy {
@@ -591,7 +746,8 @@ impl FrontendCopy {
         occurrences: &[PresumedOccurrence],
     ) -> Result<Self, String> {
         let failed = |error: std::io::Error| format!("the marked copy was not written: {error}");
-        let marked_text = render_marked_text(text, admitted_len, occurrences)?;
+        let (marked_text, marked_map) =
+            render_marked_text_with_map(text, admitted_len, occurrences)?;
         let parent = std::path::absolute(parent).map_err(failed)?;
         let root = PrivateRoot::create(&parent).map_err(failed)?;
         let file = root.0.join("copy.c");
@@ -601,6 +757,7 @@ impl FrontendCopy {
             _root: root,
             presumed: "copy.c".to_owned(),
             absolute: false,
+            marked_map: Some(marked_map),
         };
         let mut handle = std::fs::OpenOptions::new()
             .write(true)
@@ -636,6 +793,7 @@ impl FrontendCopy {
                     _root: root,
                     presumed: presumed.to_owned(),
                     absolute: true,
+                    marked_map: None,
                 }
             }
             Placement::Relative { levels } => {
@@ -676,6 +834,7 @@ impl FrontendCopy {
                     _root: root,
                     presumed: presumed.to_owned(),
                     absolute: false,
+                    marked_map: None,
                 }
             }
         };
@@ -759,6 +918,12 @@ impl<'t> FrontendText<'t> {
     /// Whether Clang reads a copy, so the prefix map is not passed.
     pub(crate) fn is_copied(&self) -> bool {
         self.copy.is_some()
+    }
+
+    /// Coordinate inverse map when Clang reads a `#line`-marked copy, so JSON
+    /// AST byte offsets and physical lines index the analysed `-E -P` text.
+    pub(crate) fn marked_map(&self) -> Option<&MarkedSourceMap> {
+        self.copy.as_ref()?.marked_map.as_ref()
     }
 
     /// The input operand: `-`, or the copy's presumed file.

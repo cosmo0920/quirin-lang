@@ -631,6 +631,95 @@ fn marked_copy_refuses_unpresentable_spellings_and_probes_naming_builtin() {
 }
 
 #[test]
+fn marked_source_map_remaps_offsets_lines_and_ast_locations_back_to_plain_text() {
+    let text = "int a = __builtin_LINE();\nint b = __builtin_LINE(); int c = __builtin_LINE();\nint tail = 7;\n";
+    let occ_a = text.find("__builtin_LINE").unwrap();
+    let occ_b = text[occ_a + 1..].find("__builtin_LINE").unwrap() + occ_a + 1;
+    let occ_c = text[occ_b + 1..].find("__builtin_LINE").unwrap() + occ_b + 1;
+    let occurrences = vec![
+        PresumedOccurrence {
+            byte_offset: occ_a,
+            line: 1,
+            presumed: "src/unit.c".to_owned(),
+            presumed_line: 10,
+        },
+        PresumedOccurrence {
+            byte_offset: occ_b,
+            line: 2,
+            presumed: "src/unit.c".to_owned(),
+            presumed_line: 20,
+        },
+        PresumedOccurrence {
+            byte_offset: occ_c,
+            line: 2,
+            presumed: "src/other.h".to_owned(),
+            presumed_line: 30,
+        },
+    ];
+    let (marked, map) = render_marked_text_with_map(text, text.len(), &occurrences).unwrap();
+    // Every token from the original text maps back to its exact `-E -P` byte
+    // offset and 1-based line number.
+    for (needle, expected_line) in [
+        ("int a", 1u64),
+        ("int b", 2u64),
+        ("__builtin_LINE();", 1u64),
+        ("int tail", 3u64),
+    ] {
+        let orig_off = text.find(needle).unwrap() as u64;
+        let marked_off = marked.find(needle).unwrap() as u64;
+        let marked_line = (marked[..marked_off as usize]
+            .bytes()
+            .filter(|&b| b == b'\n')
+            .count()
+            + 1) as u64;
+        assert_eq!(map.remap_offset(marked_off), orig_off, "{needle}");
+        assert_eq!(map.remap_line(marked_line), expected_line, "{needle}");
+    }
+    // Check the third occurrence after the same-line `\n#line ...\n` split.
+    let marked_c = marked.rfind("__builtin_LINE").unwrap() as u64;
+    let marked_c_line = (marked[..marked_c as usize]
+        .bytes()
+        .filter(|&b| b == b'\n')
+        .count()
+        + 1) as u64;
+    assert_eq!(map.remap_offset(marked_c), occ_c as u64);
+    assert_eq!(map.remap_line(marked_c_line), 2);
+
+    // `remap_ast_value` rewrites `loc`, `range.begin`, `range.end`,
+    // `spellingLoc`, and `expansionLoc`, leaving non-location fields alone.
+    let marked_tail = marked.find("int tail").unwrap() as u64;
+    let marked_tail_line = (marked[..marked_tail as usize]
+        .bytes()
+        .filter(|&b| b == b'\n')
+        .count()
+        + 1) as u64;
+    let mut ast = serde_json::json!({
+        "kind": "TranslationUnitDecl",
+        "inner": [{
+            "kind": "VarDecl",
+            "name": "tail",
+            "loc": { "offset": marked_tail, "line": marked_tail_line, "presumedLine": 31 },
+            "range": {
+                "begin": { "offset": marked_tail, "line": marked_tail_line },
+                "end": { "expansionLoc": { "offset": marked_c, "line": marked_c_line } }
+            }
+        }]
+    });
+    map.remap_ast_value(&mut ast);
+    let orig_tail = text.find("int tail").unwrap() as u64;
+    assert_eq!(ast["inner"][0]["loc"]["offset"], orig_tail);
+    assert_eq!(ast["inner"][0]["loc"]["line"], 3);
+    assert_eq!(ast["inner"][0]["loc"]["presumedLine"], 31);
+    assert_eq!(ast["inner"][0]["range"]["begin"]["offset"], orig_tail);
+    assert_eq!(ast["inner"][0]["range"]["begin"]["line"], 3);
+    assert_eq!(
+        ast["inner"][0]["range"]["end"]["expansionLoc"]["offset"],
+        occ_c as u64
+    );
+    assert_eq!(ast["inner"][0]["range"]["end"]["expansionLoc"]["line"], 2);
+}
+
+#[test]
 fn only_a_copied_unit_adds_identity_bytes() {
     let text = "const char *identity(void) { return __builtin_FILE(); }\n";
     let mapped = declared("/qcore-copy-test/identity-mapped");
