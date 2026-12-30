@@ -35,8 +35,10 @@ use std::path::Path;
 use qcore_c_gateway::condvar_census::PathBudgets;
 use qcore_c_gateway::sync_run_facts::RunSyncFacts;
 use qcore_c_gateway::thread_entry_census::CensusFile;
-use qcore_contract::contract_loader::lifecycle_obligations;
-use quirin_source_analysis::condvar_join_census::{census_budgeted, fluent_bit_sync};
+use qcore_contract::contract_loader::{lifecycle_obligations, load_resource_contract_sources};
+use quirin_source_analysis::condvar_join_census::{
+    census_budgeted, fluent_bit_sync_with_contracts,
+};
 use quirin_source_analysis::lifecycle_census::{FLUENT_BIT_LIFECYCLE_CREATORS, roles};
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
@@ -76,9 +78,15 @@ fn main() {
         entry_steps: number("entry-steps", production.entry_steps),
         paths: number("paths", production.paths),
     };
-    let sync = fluent_bit_sync(
+    let no_return_contracts = options.get("no-return-module").map(|path| {
+        let text = std::fs::read_to_string(path).expect("no-return module");
+        load_resource_contract_sources(&BTreeMap::from([(path.clone(), text)]))
+            .expect("no-return module loads")
+    });
+    let sync = fluent_bit_sync_with_contracts(
         module,
         &std::fs::read_to_string(module).expect("thread-sync module"),
+        no_return_contracts.as_ref(),
     )
     .expect("the thread-sync roles bind");
     let lifecycle = options.get("lifecycle-module").map(|path| {

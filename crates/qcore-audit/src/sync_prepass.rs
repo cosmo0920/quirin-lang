@@ -127,7 +127,7 @@ pub fn run_for_entries(
     let sync_tables = if has_thread_sync {
         let declared = declared_thread_sync_obligations(contracts).ok()?;
         let roles = ThreadSyncRoles::from_declared(&declared).ok()?;
-        Some(SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC))
+        Some(SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC).with_resource_contracts(contracts))
     } else {
         None
     };

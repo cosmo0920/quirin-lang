@@ -32,7 +32,7 @@ use qcore_contract::contract_loader::{
 };
 use qcore_core::condvar_join::{KeptRefusal, SyncVerdict};
 use quirin_source_analysis::condvar_join_census::{
-    Census, ReleaseVerdict, SiteVerdict, census, fluent_bit_sync,
+    Census, ReleaseVerdict, SiteVerdict, census, fluent_bit_sync, fluent_bit_sync_with_contracts,
 };
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
@@ -880,15 +880,26 @@ fn every_resource_route_refuses_a_declared_call() {
     ));
 }
 
-/// Card RUST-SIDE-CONTRACT-MIGRATION: the census tables with the thread-sync
-/// roles read from quirin-provider-libc's `libc/pthread_sync.qv`.
+/// Card RUST-SIDE-CONTRACT-MIGRATION & RSCM-NO-RETURN-OUTSIDE-CUSTODY: the
+/// census tables with the thread-sync roles read from `libc/pthread_sync.qv`
+/// and `resource_no_return()` exits read from `libc/stdlib.qv`.
 fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
-    fluent_bit_sync(
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    fluent_bit_sync_with_contracts(
         "libc/pthread_sync.qv",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
         )),
+        Some(&stdlib),
     )
     .expect("the six thread-sync roles are declared")
 }
@@ -1011,4 +1022,121 @@ TEST_LIST = {
         "release on failed thrd_join branch must not be Discharged: {:#?}",
         unjoined.releases[0]
     );
+
+/// Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: custom `resource_no_return()`
+/// declarations terminate failure paths in `condvar_census`, while
+/// non-noreturn and `resource_non_local_exit()` declarations do not
+/// (fail-closed).
+#[test]
+fn custom_resource_no_return_terminates_condvar_path_and_non_noreturn_does_not() {
+    let pthread_sync = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
+    ));
+    let custom_contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "custom.qv".to_owned(),
+        "module contract;\n\
+         extern fn custom_fatal() -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_return_none();\n\
+             ensures normal resource_no_return();\n\
+         };\n\
+         extern fn custom_log() -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_return_none();\n\
+         };\n\
+         extern fn custom_non_local() -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_return_none();\n\
+             ensures normal resource_non_local_exit();\n\
+         };\n"
+            .to_owned(),
+    )]))
+    .expect("custom contracts load");
+
+    let run_with_callee = |callee: &str, with_contracts: bool| -> SyncVerdict {
+        let tables = fluent_bit_sync_with_contracts(
+            "libc/pthread_sync.qv",
+            pthread_sync,
+            with_contracts.then_some(&custom_contracts),
+        )
+        .expect("thread-sync roles bind");
+        let text = format!(
+            r#"
+struct box {{
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    int done;
+}};
+
+static void worker(void *data)
+{{
+    struct box *b = data;
+    pthread_mutex_lock(&b->lock);
+    b->done = 1;
+    pthread_cond_signal(&b->cond);
+    pthread_mutex_unlock(&b->lock);
+}}
+
+void test_case(void)
+{{
+    int ret;
+    pthread_t tid;
+    struct box b;
+    pthread_cond_init(&b.cond, NULL);
+    mk_utils_worker_spawn(worker, &b, &tid);
+    ret = pthread_join(tid, NULL);
+    if (ret != 0) {{
+        {callee}();
+    }}
+    unlink("fixture.log");
+    pthread_cond_destroy(&b.cond);
+}}
+
+TEST_LIST = {{
+    {{ "case", test_case }},
+    {{ NULL, NULL }}
+}};
+"#
+        );
+        let result = census(
+            &[CensusFile {
+                path: "tests/runtime/in_tail.c".into(),
+                text,
+            }],
+            &FLUENT_BIT_HOPS,
+            &tables,
+        );
+        result
+            .releases
+            .iter()
+            .find(|r| r.reading.what == "`unlink`")
+            .expect("unlink release")
+            .verdict
+            .clone()
+    };
+
+    // Positive: custom `resource_no_return()` terminates the failed-join arm.
+    assert_eq!(
+        run_with_callee("custom_fatal", true),
+        SyncVerdict::Discharged
+    );
+    // Negative (fail-closed): without contracts, `custom_fatal` does not terminate.
+    assert_ne!(
+        run_with_callee("custom_fatal", false),
+        SyncVerdict::Discharged
+    );
+    // Negative (fail-closed): declared without `resource_no_return()`.
+    assert_ne!(run_with_callee("custom_log", true), SyncVerdict::Discharged);
+    // Negative (fail-closed): `resource_non_local_exit()` is not a process exit.
+    assert_ne!(
+        run_with_callee("custom_non_local", true),
+        SyncVerdict::Discharged
+    );
+    // Negative (fail-closed): `exit` is no longer hardcoded when `libc/stdlib.qv`
+    // is absent from contracts.
+    assert_ne!(run_with_callee("exit", false), SyncVerdict::Discharged);
 }

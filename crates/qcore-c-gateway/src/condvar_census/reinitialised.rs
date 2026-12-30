@@ -1113,7 +1113,7 @@ impl<'a> Reader<'a> {
                 }
             }
             state.clean.extend(cleaned);
-            live &= !(sure && self.tables.exits.contains(&text));
+            live &= !(sure && self.tables.is_exit(text));
         }
         if unseen {
             self.hide(definition, &mut state);

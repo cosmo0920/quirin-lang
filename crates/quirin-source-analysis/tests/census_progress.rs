@@ -23,8 +23,11 @@
 use std::sync::Mutex;
 
 use qcore_c_gateway::census_progress;
+use std::collections::BTreeMap;
+
 use qcore_c_gateway::thread_entry_census::CensusFile;
-use quirin_source_analysis::condvar_join_census::{census, fluent_bit_sync};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+use quirin_source_analysis::condvar_join_census::{census, fluent_bit_sync_with_contracts};
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
 static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -127,12 +130,22 @@ fn decisions() -> String {
             text: TEST.into(),
         },
     ];
-    let tables = fluent_bit_sync(
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    let tables = fluent_bit_sync_with_contracts(
         "libc/pthread_sync.qv",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
         )),
+        Some(&stdlib),
     )
     .expect("the six thread-sync roles are declared");
     let census = census(&files, &FLUENT_BIT_HOPS, &tables);

@@ -244,15 +244,21 @@ pub(super) struct Unit {
     pub(super) spans: BTreeMap<String, (usize, usize)>,
 }
 
-const NO_RETURN_BUILTINS: [&str; 12] = [
-    "abort",
-    "exit",
+/// Non-contracted no-return exit boundary (card RSCM-NO-RETURN-OUTSIDE-CUSTODY):
+/// C/POSIX/compiler exits that are not declared with `resource_no_return()` in
+/// `quirin-provider-libc` — undeclared POSIX process exits (`_exit`, `_Exit`,
+/// `quick_exit`), non-local exits (`longjmp`, `siglongjmp`, `pthread_exit`,
+/// refused by `UNDECLARABLE_C_NAMES`), compiler builtins (`__builtin_trap`,
+/// `__builtin_unreachable`), and platform assert failure (`__assert_rtn`).
+/// Contracted no-return callees (`abort`, `exit`, `__assert_fail`, and any
+/// custom/provider-declared `resource_no_return()` callee) are read from
+/// `ResourceContracts` via `call_exits::declared_no_return`.
+const NON_CONTRACTED_NO_RETURN: [&str; 9] = [
     "_exit",
     "_Exit",
     "quick_exit",
     "__builtin_unreachable",
     "__builtin_trap",
-    "__assert_fail",
     "__assert_rtn",
     "pthread_exit",
     "longjmp",
@@ -283,8 +289,13 @@ pub(super) fn read_declaration(unit: &mut Unit, decl: &Value) {
             let name = decl["name"].as_str().unwrap_or("").to_owned();
             let spelled = decl["type"]["qualType"].as_str().unwrap_or("");
             let no_return = spelled.contains("noreturn")
-                || kids(decl).any(|c| matches!(kind(c), "C11NoReturnAttr" | "NoReturnAttr"))
-                || NO_RETURN_BUILTINS.contains(&name.as_str());
+                || kids(decl).any(|c| {
+                    matches!(
+                        kind(c),
+                        "C11NoReturnAttr" | "NoReturnAttr" | "CXX11NoReturnAttr"
+                    )
+                })
+                || NON_CONTRACTED_NO_RETURN.contains(&name.as_str());
             if no_return {
                 unit.no_return.insert(name.clone());
             }
@@ -605,9 +616,10 @@ fn read_local_records(unit: &mut Unit, node: &Value) {
     }
 }
 
-/// The no-return builtins, for callers that name one without a declaration.
-pub(super) fn builtin_no_return(name: &str) -> bool {
-    NO_RETURN_BUILTINS.contains(&name)
+/// Non-contracted no-return exits, for callers that name one without a
+/// `noreturn` attribute on its C declaration.
+pub(super) fn non_contracted_no_return(name: &str) -> bool {
+    NON_CONTRACTED_NO_RETURN.contains(&name)
 }
 
 /// Names of the assertion-failure functions an `assert` expands to.

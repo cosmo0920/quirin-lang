@@ -576,6 +576,9 @@ fn enclosed_records(unit: &ast::Unit, root: String) -> EnclosedRecords {
 pub(super) struct Env<'a> {
     pub(super) unit: &'a ast::Unit,
     pub(super) resource: &'a ResourceContracts,
+    /// Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: callees declared with
+    /// `resource_no_return()` in `self.resource`.
+    pub(super) declared_no_return: &'a BTreeSet<String>,
     /// Checked custody results require this property's independent source proof.
     pub(super) checked_results: &'a BTreeSet<String>,
     pub(super) declared: &'a BTreeMap<String, Declared>,
@@ -598,6 +601,17 @@ pub(super) struct Env<'a> {
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the well-formed
     /// results in force and the `quant wellformed` clauses.
     pub(super) wellformed: super::wellformed::View<'a>,
+}
+
+impl Env<'_> {
+    /// Whether `callee_name` never returns: declared `noreturn` in the unit's
+    /// C AST, declared with `resource_no_return()` in `self.resource`, or in
+    /// the non-contracted exit boundary.
+    pub(super) fn is_no_return(&self, callee_name: &str) -> bool {
+        self.unit.no_return.contains(callee_name)
+            || self.declared_no_return.contains(callee_name)
+            || ast::non_contracted_no_return(callee_name)
+    }
 }
 
 /// The entry fact of a formal under a clause.
@@ -2707,8 +2721,7 @@ impl<'a> Walker<'a> {
         state.definite = false;
         let returns_pointer = is_pointer(ty(node));
         if let Some(callee_name) = &name
-            && (self.env.unit.no_return.contains(callee_name)
-                || ast::builtin_no_return(callee_name))
+            && self.env.is_no_return(callee_name)
         {
             state.live = false;
         }

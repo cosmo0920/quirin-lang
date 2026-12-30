@@ -156,3 +156,66 @@ fn no_declarations_refuse() {
     let refusal = ThreadSyncRoles::from_declared(&BTreeMap::new()).unwrap_err();
     assert_eq!(refusal.key(), "thread-sync-role-undeclared");
 }
+
+/// Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: `SyncTables` reads
+/// `resource_no_return()` callees from `ResourceContracts`, while
+/// `FLUENT_BIT_PROGRAM_SYNC.exits` keeps only the non-contracted exit
+/// boundary (`_exit`).
+#[test]
+fn sync_tables_reads_declared_no_return_and_keeps_boundary_separate() {
+    let roles = provider_roles();
+    let bare = SyncTables::new(roles.clone(), &FLUENT_BIT_PROGRAM_SYNC);
+    assert!(bare.is_exit("_exit"));
+    assert!(!bare.is_exit("exit"));
+    assert!(!bare.is_exit("abort"));
+    assert!(!bare.is_exit("custom_fatal"));
+
+    let stdlib =
+        qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+            "libc/stdlib.qv".to_owned(),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+            ))
+            .to_owned(),
+        )]))
+        .expect("libc/stdlib.qv loads");
+    let with_stdlib =
+        SyncTables::new(roles.clone(), &FLUENT_BIT_PROGRAM_SYNC).with_resource_contracts(&stdlib);
+    assert!(with_stdlib.is_exit("exit"));
+    assert!(with_stdlib.is_exit("abort"));
+    assert!(with_stdlib.is_exit("__assert_fail"));
+    assert!(with_stdlib.is_exit("_exit"));
+    assert!(!with_stdlib.is_exit("free"));
+
+    let custom =
+        qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+            "custom.qv".to_owned(),
+            "module contract;\n\
+             extern fn custom_fatal() -> unit\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_return_none();\n\
+                 ensures normal resource_no_return();\n\
+             };\n\
+             extern fn custom_log() -> unit\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_return_none();\n\
+             };\n\
+             extern fn custom_non_local() -> unit\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_return_none();\n\
+                 ensures normal resource_non_local_exit();\n\
+             };\n"
+                .to_owned(),
+        )]))
+        .expect("custom contracts load");
+    let with_custom =
+        SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC).with_resource_contracts(&custom);
+    assert!(with_custom.is_exit("custom_fatal"));
+    assert!(!with_custom.is_exit("custom_log"));
+    assert!(!with_custom.is_exit("custom_non_local"));
+    assert!(!with_custom.is_exit("exit"));
+}

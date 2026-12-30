@@ -17,10 +17,15 @@
 //! (`QCore.CondvarJoin`, sections `Retention` and `Loops`), whatever the file
 //! is called.
 
+use std::collections::BTreeMap;
+
 use qcore_c_gateway::sync_run_facts::RunSyncFacts;
 use qcore_c_gateway::thread_entry_census::CensusFile;
+use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_core::condvar_join::SyncVerdict;
-use quirin_source_analysis::condvar_join_census::{Census, SiteVerdict, census, fluent_bit_sync};
+use quirin_source_analysis::condvar_join_census::{
+    Census, SiteVerdict, census, fluent_bit_sync_with_contracts,
+};
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
 /// The former table's own file, and spellings and files it did not match.
@@ -115,12 +120,22 @@ fn test_case(join: bool) -> String {
 }
 
 pub(super) fn read(files: &[(&str, String)]) -> Census {
-    let sync = fluent_bit_sync(
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    let sync = fluent_bit_sync_with_contracts(
         "libc/pthread_sync.qv",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
         )),
+        Some(&stdlib),
     )
     .expect("the six thread-sync roles are declared");
     let files: Vec<CensusFile> = files

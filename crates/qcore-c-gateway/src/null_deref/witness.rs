@@ -1522,8 +1522,7 @@ impl<'a, 'e> Run<'a, 'e> {
         ));
         self.forget_memory();
         if let Some(callee_name) = &name
-            && (self.env.unit.no_return.contains(callee_name)
-                || ast::builtin_no_return(callee_name))
+            && self.env.is_no_return(callee_name)
         {
             return Err(End::Ended);
         }

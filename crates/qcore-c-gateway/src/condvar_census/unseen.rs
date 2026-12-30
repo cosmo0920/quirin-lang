@@ -593,7 +593,7 @@ impl<'a> Unseen<'a> {
             || tables.truth_macros.contains(&name)
             || tables.allocators.contains(&name)
             || tables.releases.contains(&name)
-            || tables.exits.contains(&name)
+            || tables.is_exit(name)
             || tables.refused.iter().any(|(refused, _)| *refused == name)
     }
 

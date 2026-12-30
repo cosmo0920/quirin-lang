@@ -2231,7 +2231,7 @@ impl Reader<'_> {
                     }
                 }
             }
-            live &= !(sure && tables.exits.contains(&text));
+            live &= !(sure && tables.is_exit(text));
         }
         self.record_indirect_unseen_stores(id, range, &names, &mut state);
         self.escapes(id, (range, role), &calls, &written, kept, &mut state);

@@ -26,10 +26,13 @@
 //!   before publication; a status branch whose unchecked first join has every
 //!   POSIX case excluded) discharges, under P-POSIX-JOIN.
 
+use std::collections::BTreeMap;
+
 use qcore_c_gateway::thread_entry_census::CensusFile;
+use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_core::condvar_join::{SyncVerdict, join_succeeds};
 use quirin_source_analysis::condvar_join_census::{
-    Census, ReleaseVerdict, census, fluent_bit_sync,
+    Census, ReleaseVerdict, census, fluent_bit_sync_with_contracts,
 };
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
@@ -403,15 +406,26 @@ fn a_joined_descendant_lets_the_release_discharge() {
     assert_eq!(destroy.verdict, SyncVerdict::Discharged, "{destroy:#?}");
 }
 
-/// Card RUST-SIDE-CONTRACT-MIGRATION: the census tables with the thread-sync
-/// roles read from quirin-provider-libc's `libc/pthread_sync.qv`.
+/// Card RUST-SIDE-CONTRACT-MIGRATION & RSCM-NO-RETURN-OUTSIDE-CUSTODY: the
+/// census tables with the thread-sync roles read from `libc/pthread_sync.qv`
+/// and `resource_no_return()` exits read from `libc/stdlib.qv`.
 fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
-    fluent_bit_sync(
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    fluent_bit_sync_with_contracts(
         "libc/pthread_sync.qv",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
         )),
+        Some(&stdlib),
     )
     .expect("the six thread-sync roles are declared")
 }

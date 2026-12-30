@@ -39,7 +39,7 @@ use qcore_contract::contract_loader::{
 use qcore_core::condvar_join::SyncVerdict;
 use qcore_core::paired_lifecycle::{BodyJoin, Clause, ClauseStatus};
 use quirin_source_analysis::condvar_join_census::{
-    Census, ReleaseVerdict, census, census_with_lifecycle, fluent_bit_sync,
+    Census, ReleaseVerdict, census, census_with_lifecycle, fluent_bit_sync_with_contracts,
 };
 use quirin_source_analysis::lifecycle_census::{CallCheck, LifecycleCensus};
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
@@ -671,15 +671,26 @@ fn every_resource_route_refuses_a_declared_lifecycle_call() {
     ));
 }
 
-/// Card RUST-SIDE-CONTRACT-MIGRATION: the census tables with the thread-sync
-/// roles read from quirin-provider-libc's `libc/pthread_sync.qv`.
+/// Card RUST-SIDE-CONTRACT-MIGRATION & RSCM-NO-RETURN-OUTSIDE-CUSTODY: the
+/// census tables with the thread-sync roles read from `libc/pthread_sync.qv`
+/// and `resource_no_return()` exits read from `libc/stdlib.qv`.
 fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
-    fluent_bit_sync(
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    fluent_bit_sync_with_contracts(
         "libc/pthread_sync.qv",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
         )),
+        Some(&stdlib),
     )
     .expect("the six thread-sync roles are declared")
 }

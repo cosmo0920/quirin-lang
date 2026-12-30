@@ -902,6 +902,9 @@ fn analyze_on_stack(
                 })
             })
             .collect::<BTreeSet<_>>();
+    // Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: callees declared with
+    // `resource_no_return()` in `resource`, read once per unit.
+    let declared_no_return = crate::call_exits::declared_no_return(resource);
     let declared = declared_clauses(bounds);
     let (members, results) = declared_members_and_results(bounds);
     let (stable, scopes) = scope::declared_stable_and_scopes(bounds);
@@ -973,6 +976,7 @@ fn analyze_on_stack(
             let env = Env {
                 unit: &read,
                 resource,
+                declared_no_return: &declared_no_return,
                 checked_results: &checked_results,
                 declared: &declared,
                 summaries: &pass.summaries,

@@ -83,6 +83,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use qcore_schemas::contract::ResourceContracts;
+
 use crate::legacy_c::{
     ConditionalDirective, Token, is_identifier, matching, tokenize_with_conditionals,
 };
@@ -114,20 +116,54 @@ pub use stop_paths::{
 
 /// The census's tables: the C library thread-synchronization roles, bound
 /// from their declarations (card RUST-SIDE-CONTRACT-MIGRATION,
-/// [`ThreadSyncRoles::from_declared`]), and one program family's closed
-/// binding tables, which it dereferences to.
+/// [`ThreadSyncRoles::from_declared`]), declared `resource_no_return()`
+/// callees (card RSCM-NO-RETURN-OUTSIDE-CUSTODY), and one program family's
+/// closed binding tables, which it dereferences to.
 #[derive(Clone, Debug)]
 pub struct SyncTables {
     /// The declared roles.
     pub roles: ThreadSyncRoles,
+    /// Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: callees declared with
+    /// `resource_no_return()` in the contract environment (`abort`, `exit`,
+    /// `__assert_fail`, and any custom/provider-declared no-return helpers).
+    pub declared_no_return: BTreeSet<String>,
     program: &'static ProgramSyncTables,
 }
 
 impl SyncTables {
-    /// The census tables of `program` with the declared `roles`.
+    /// The census tables of `program` with the declared `roles` and no
+    /// declared `resource_no_return()` callees.
     #[must_use]
     pub fn new(roles: ThreadSyncRoles, program: &'static ProgramSyncTables) -> Self {
-        Self { roles, program }
+        Self {
+            roles,
+            declared_no_return: BTreeSet::new(),
+            program,
+        }
+    }
+
+    /// Attach the callees declared with `resource_no_return()` in `contracts`
+    /// (card RSCM-NO-RETURN-OUTSIDE-CUSTODY).
+    #[must_use]
+    pub fn with_resource_contracts(mut self, contracts: &ResourceContracts) -> Self {
+        self.declared_no_return = crate::call_exits::declared_no_return(contracts);
+        self
+    }
+
+    /// Attach an explicit set of declared `resource_no_return()` callee names
+    /// (card RSCM-NO-RETURN-OUTSIDE-CUSTODY).
+    #[must_use]
+    pub fn with_declared_no_return(mut self, declared_no_return: BTreeSet<String>) -> Self {
+        self.declared_no_return = declared_no_return;
+        self
+    }
+
+    /// Whether `name` ends the process: declared with `resource_no_return()`
+    /// in the contract environment or in the non-contracted exit boundary
+    /// [`ProgramSyncTables::exits`].
+    #[must_use]
+    pub fn is_exit(&self, name: &str) -> bool {
+        self.declared_no_return.contains(name) || self.program.exits.contains(&name)
     }
 
     /// The calls whose first argument is a condvar.
@@ -172,7 +208,11 @@ pub struct ProgramSyncTables {
     pub overwriters: &'static [&'static str],
     /// Calls that release storage another thread may retain.
     pub releases: &'static [&'static str],
-    /// Calls that end the process (no release follows on the path).
+    /// Non-contracted exit boundary (card RSCM-NO-RETURN-OUTSIDE-CUSTODY):
+    /// process-ending calls not declared with `resource_no_return()` in
+    /// `quirin-provider-libc` (declared exits such as `exit` and `abort` are
+    /// read from the contract environment into
+    /// [`SyncTables::declared_no_return`]).
     pub exits: &'static [&'static str],
     /// Calls constraint 27 keeps refused, with their kind.
     pub refused: &'static [(&'static str, ReadRefusal)],
@@ -200,7 +240,9 @@ pub const FLUENT_BIT_PROGRAM_SYNC: ProgramSyncTables = ProgramSyncTables {
     deallocators: &["free", "flb_free"],
     overwriters: &["memset", "memcpy", "memmove", "bzero"],
     releases: &["unlink", "flb_destroy"],
-    exits: &["exit", "abort", "_exit"],
+    // Non-contracted exit boundary: `exit` and `abort` are declared with
+    // `resource_no_return()` in `libc/stdlib.qv`; `_exit` is undeclared.
+    exits: &["_exit"],
     refused: &[
         ("pthread_cond_broadcast", ReadRefusal::Broadcast),
         ("cnd_wait", ReadRefusal::C11Condvar),
@@ -3076,9 +3118,7 @@ impl C5<'_> {
                 .find_map(|callee| self.unseen.closure.get(callee).cloned());
             let mut next: Vec<(PState, Option<Val>)> = Vec::new();
             for ((mut global, mut env), _) in current {
-                if self.tables.exits.contains(&name.as_str())
-                    && !self.unseen.macros.contains_key(&name)
-                {
+                if self.tables.is_exit(&name) && !self.unseen.macros.contains_key(&name) {
                     continue; // The path ends.
                 }
                 global.open_for(unentered.as_ref());

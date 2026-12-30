@@ -22,16 +22,17 @@
 //! arm that refuses it from the second root's run, so a reading that only
 //! marked the states it kept would settle the site on the first root's join.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::condvar_census::{
     PATH_BUDGET_EXCEEDED, PathBudgets, ROOT_BUDGET_EXHAUSTED, RunKind,
 };
 use qcore_c_gateway::sync_run_facts::RunSyncFacts;
 use qcore_c_gateway::thread_entry_census::CensusFile;
+use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_core::condvar_join::SyncVerdict;
 use quirin_source_analysis::condvar_join_census::{
-    Census, SiteVerdict, census_budgeted, fluent_bit_sync,
+    Census, SiteVerdict, census_budgeted, fluent_bit_sync_with_contracts,
 };
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
@@ -175,12 +176,22 @@ fn program(joined: bool, unjoined_root: Option<String>, budgets: PathBudgets) ->
     text.push_str(&format!(
         "\nTEST_LIST = {{\n{table}    {{ NULL, NULL }}\n}};\n"
     ));
-    let sync = fluent_bit_sync(
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    let sync = fluent_bit_sync_with_contracts(
         "libc/pthread_sync.qv",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
         )),
+        Some(&stdlib),
     )
     .expect("the six thread-sync roles are declared");
     let files = [CensusFile {

@@ -42,10 +42,12 @@ use std::path::{Path, PathBuf};
 
 use qcore_c_gateway::condvar_census::ReadTraceJoin;
 use qcore_c_gateway::thread_entry_census::CensusFile;
-use qcore_contract::contract_loader::lifecycle_obligations;
+use qcore_contract::contract_loader::{lifecycle_obligations, load_resource_contract_sources};
 use qcore_core::condvar_join::{DescendantEvidence, JoinEvidence, SyncVerdict, join_succeeds};
 use qcore_core::paired_lifecycle::ClauseStatus;
-use quirin_source_analysis::condvar_join_census::{census, census_with_lifecycle, fluent_bit_sync};
+use quirin_source_analysis::condvar_join_census::{
+    census, census_with_lifecycle, fluent_bit_sync_with_contracts,
+};
 use quirin_source_analysis::lifecycle_census::{
     FLUENT_BIT_LIFECYCLE_CREATORS, LifecycleCensus, governing_at,
 };
@@ -101,6 +103,16 @@ fn main() {
             None => true,
         },
     );
+    let mut no_return_module: Option<String> = None;
+    arguments.retain(
+        |argument| match argument.strip_prefix("--no-return-module=") {
+            Some(path) => {
+                no_return_module = Some(path.to_owned());
+                false
+            }
+            None => true,
+        },
+    );
     let mut thread_sync_module: Option<String> = None;
     arguments.retain(
         |argument| match argument.strip_prefix("--thread-sync-module=") {
@@ -115,13 +127,22 @@ fn main() {
         (arguments.as_slice(), thread_sync_module)
     else {
         eprintln!(
-            "usage: condvar_join_census --thread-sync-module=MODULE [--lifecycle-module=MODULE] \
-             SOURCE_ROOT OVERRIDE_TEST|- PATH..."
+            "usage: condvar_join_census --thread-sync-module=MODULE [--no-return-module=MODULE] \
+             [--lifecycle-module=MODULE] SOURCE_ROOT OVERRIDE_TEST|- PATH..."
         );
         std::process::exit(2);
     };
+    let no_return_contracts = no_return_module.as_ref().map(|path| {
+        let text = fs::read_to_string(path).expect("no-return contract module");
+        load_resource_contract_sources(&BTreeMap::from([(path.clone(), text)]))
+            .expect("no-return contract module loads")
+    });
     let sync_text = fs::read_to_string(&thread_sync_module).expect("thread-sync contract module");
-    let sync = match fluent_bit_sync(&thread_sync_module, &sync_text) {
+    let sync = match fluent_bit_sync_with_contracts(
+        &thread_sync_module,
+        &sync_text,
+        no_return_contracts.as_ref(),
+    ) {
         Ok(sync) => sync,
         Err(refusal) => {
             eprintln!("condvar_join_census: the thread-sync roles are not bound: {refusal}");

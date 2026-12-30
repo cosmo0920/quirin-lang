@@ -51,6 +51,7 @@ use qcore_core::condvar_join::{
     reinitialisation_verdict, release_premises, release_verdict, signal_verdict, wait_verdict,
 };
 use qcore_core::loop_owner::{Derived, ThreadProgram, derive};
+use qcore_schemas::contract::ResourceContracts;
 
 pub use qcore_c_gateway::condvar_census::{FLUENT_BIT_PROGRAM_SYNC, RoleRefusal, ThreadSyncRoles};
 
@@ -60,13 +61,35 @@ pub use qcore_c_gateway::condvar_census::{FLUENT_BIT_PROGRAM_SYNC, RoleRefusal, 
 /// quirin-provider-libc's `libc/pthread_sync.qv`). A module that does not
 /// load, or does not declare every role exactly once at the positions the
 /// census reads, gives no tables: the census reads nothing.
+///
+/// Any `resource_no_return()` declarations in `module` are read into
+/// [`SyncTables::declared_no_return`]. Pass a [`ResourceContracts`]
+/// environment via [`fluent_bit_sync_with_contracts`] to include
+/// `resource_no_return()` declarations from additional modules (such as
+/// `libc/stdlib.qv`).
 pub fn fluent_bit_sync(path: &str, module: &str) -> Result<SyncTables, String> {
-    let declared = qcore_contract::contract_loader::thread_sync_obligations(&BTreeMap::from([(
-        path.to_owned(),
-        module.to_owned(),
-    )]))?;
+    fluent_bit_sync_with_contracts(path, module, None)
+}
+
+/// Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: Fluent Bit's census tables with the
+/// thread-synchronization roles bound from `path`/`module` and
+/// `resource_no_return()` callees read from `module` and `contracts` (when
+/// `Some`).
+pub fn fluent_bit_sync_with_contracts(
+    path: &str,
+    module: &str,
+    contracts: Option<&ResourceContracts>,
+) -> Result<SyncTables, String> {
+    let sources = BTreeMap::from([(path.to_owned(), module.to_owned())]);
+    let declared = qcore_contract::contract_loader::thread_sync_obligations(&sources)?;
     let roles = ThreadSyncRoles::from_declared(&declared).map_err(|refusal| refusal.to_string())?;
-    Ok(SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC))
+    let mut no_return = qcore_contract::contract_loader::no_return_callees(&sources)?;
+    if let Some(contracts) = contracts {
+        no_return.extend(qcore_contract::contract_loader::declared_no_return_callees(
+            contracts,
+        )?);
+    }
+    Ok(SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC).with_declared_no_return(no_return))
 }
 
 /// The answer at one C4 site.
