@@ -913,7 +913,10 @@ mod tests {
             "onig_free",
         );
         refused(
-            &text.replace("resource_kind(reg, onigmo_regex)", "resource_kind(reg, onigmo_region)"),
+            &text.replace(
+                "resource_kind(reg, onigmo_regex)",
+                "resource_kind(reg, onigmo_region)",
+            ),
             "onig_free",
         );
         // A non-nullable release.

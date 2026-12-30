@@ -1109,6 +1109,14 @@
     "providers/quirin-provider-cmetrics/**"
    ],
    "why": "loads the provider's resource view, which reads its settings and every contract module it lists"
+  },
+  {
+   "source": "crates/qcore-audit/tests/rscm_e2e_audit_route.rs",
+   "literal": "crates/qcore-e2e-contracts/contracts",
+   "reads": [
+    "crates/qcore-e2e-contracts/contracts/**"
+   ],
+   "why": "copies the testing-only crate's tracked contract modules beside an extending load path"
   }
  ],
  "expansions": [

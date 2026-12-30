@@ -30,6 +30,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use qcore_contract::load_path_manifest::load_contract_load_path_manifest;
 use serde_json::{Value, json};
 
+#[path = "../../../tests/support/tracked_files.rs"]
+mod tracked_files;
+
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 const E2E_CRATE_NAME: &str = "quirin-provider-e2e";
@@ -55,16 +58,12 @@ fn clang_available() -> bool {
     false
 }
 
-fn copy_tree(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy_tree(&entry.path(), &target);
-        } else {
-            fs::write(&target, fs::read(entry.path()).unwrap()).unwrap();
-        }
+/// Copies the tracked files under `from` (rule 29: no directory walk).
+fn copy_tracked(from: &Path, to: &Path) {
+    for path in tracked_files::tracked_files(from) {
+        let target = to.join(path.strip_prefix(from).unwrap());
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, fs::read(&path).unwrap()).unwrap();
     }
 }
 
@@ -124,7 +123,7 @@ impl E2eAuditTree {
         // from the testing-only crate without path traversal or symlinks.
         let e2e_contracts_src = repository().join("crates/qcore-e2e-contracts/contracts");
         let e2e_contracts_dst = root.join("e2e/qcore-e2e-contracts/contracts");
-        copy_tree(&e2e_contracts_src, &e2e_contracts_dst);
+        copy_tracked(&e2e_contracts_src, &e2e_contracts_dst);
 
         let mut modules = vec![
             qcore_e2e_contracts::FRAME_EFFECTS_MODULE.to_owned(),
@@ -377,28 +376,25 @@ fn shipped_load_path_and_production_sources_never_reference_e2e_contracts() {
     // No production source file in `crates/qcore-audit/src/` may reference the
     // testing-only crate, its probe callee, or an e2e-contract env variable.
     let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut stack = vec![src_dir];
-    while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(&dir).unwrap() {
-            let entry = entry.unwrap();
-            let path = entry.path();
-            if entry.file_type().unwrap().is_dir() {
-                stack.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "rs") {
-                let text = fs::read_to_string(&path).unwrap();
-                for forbidden in [
-                    "qcore-e2e-contracts",
-                    "qcore_e2e_contracts",
-                    qcore_e2e_contracts::PROBE_CALLEE,
-                    "QCORE_E2E_CONTRACTS",
-                ] {
-                    assert!(
-                        !text.contains(forbidden),
-                        "{} must not reference `{forbidden}`",
-                        path.display()
-                    );
-                }
-            }
+    let mut checked = 0;
+    for path in tracked_files::tracked_files(&src_dir) {
+        if path.extension().is_none_or(|extension| extension != "rs") {
+            continue;
+        }
+        checked += 1;
+        let text = fs::read_to_string(&path).unwrap();
+        for forbidden in [
+            "qcore-e2e-contracts",
+            "qcore_e2e_contracts",
+            qcore_e2e_contracts::PROBE_CALLEE,
+            "QCORE_E2E_CONTRACTS",
+        ] {
+            assert!(
+                !text.contains(forbidden),
+                "{} must not reference `{forbidden}`",
+                path.display()
+            );
         }
     }
+    assert!(checked > 0, "no production source file was read");
 }
