@@ -155,6 +155,35 @@ run_meta do
     unless actual == expected do
       throwError "audit tripwire regression: expected {expected}, got {actual}"
 
+-- Exercise the forbidden-axiom rejection path inside `withoutModifyingEnv`,
+-- adding a probe axiom and a declaration using it under a control-only scope
+-- and requiring `auditDeclarations` to fail naming that forbidden axiom.
+-- Neither declaration survives into the environment checked below.
+open Lean Meta in
+run_meta do
+  let probeAxiom : Name := `_AuditAllControl.probeForbiddenAxiom
+  let probeDecl : Name := `_AuditAllControl.usesForbiddenAxiom
+  let expected := some s!"{probeDecl} depends on forbidden axiom {probeAxiom}"
+  let actual ← withoutModifyingEnv do
+    addDecl <| .axiomDecl {
+      name := probeAxiom
+      levelParams := []
+      type := mkConst ``True
+      isUnsafe := false
+    }
+    addDecl <| .thmDecl {
+      name := probeDecl
+      levelParams := []
+      type := mkConst ``True
+      value := mkConst probeAxiom
+    }
+    auditFailure? (auditDeclarations (· == probeDecl) (· == ``Nat.add_zero))
+  unless actual == expected do
+    throwError "forbidden-axiom control regression: expected {expected}, got {actual}"
+  let env ← getEnv
+  if env.contains probeAxiom || env.contains probeDecl then
+    throwError "forbidden-axiom control leaked probe declarations into the environment"
+
 -- The audit runs under `-DwarningAsError=true` (scripts/check_lean_audits.py), as
 -- the library builds under proof/lakefile.toml's `warningAsError = true`. Refuse
 -- a run without it, and check that a warning is in fact escalated to an error.

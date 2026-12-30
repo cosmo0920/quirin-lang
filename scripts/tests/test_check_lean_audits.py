@@ -18,6 +18,7 @@ import contextlib
 import io
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -616,6 +617,26 @@ class AuditTripwireControlTests(unittest.TestCase):
         self.assertIn("unless warningAsError.get (← getOptions) do", text)
         self.assertIn('logWarning "warningAsError control probe"', text)
         self.assertIn("unless probe.hasErrors do", text)
+
+    def test_forbidden_axiom_rejection_is_probed(self):
+        text = self.audit_text()
+        self.assertIn("let allowed := #[`propext, `Classical.choice, `Quot.sound]", text)
+        self.assertIn('throwError "{name} depends on forbidden axiom {dependency}"', text)
+        self.assertIn("withoutModifyingEnv do", text)
+        self.assertIn("addDecl <| .axiomDecl {", text)
+        self.assertIn("addDecl <| .thmDecl {", text)
+        self.assertIn('some s!"{probeDecl} depends on forbidden axiom {probeAxiom}"', text)
+        self.assertIn("forbidden-axiom control regression: expected", text)
+        self.assertIn("forbidden-axiom control leaked probe declarations into the environment", text)
+        # No Lean `axiom` declaration keyword is introduced outside comments.
+        code_only = re.sub(r"/-.*?-/", "", text, flags=re.S)
+        for line in code_only.splitlines():
+            code_line = line.split("--", 1)[0]
+            self.assertNotRegex(
+                code_line,
+                r"^\s*(?:(?:private|protected|local|scoped|unsafe)\s+)*axiom\b",
+                f"unexpected axiom declaration in AuditAll.lean: {line!r}",
+            )
 
 
 if __name__ == "__main__":
