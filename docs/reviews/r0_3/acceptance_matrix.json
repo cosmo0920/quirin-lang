@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1153
+  "named_followups": 1147
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15688,25 +15688,11 @@
    "recorded_by": "CONF-13"
   },
   {
-   "id": "MUTEX-TRYLOCK-OUTCOME-BRANCH",
-   "title": "Try and timed locks are refused because the source lowering checks one linear trace",
-   "why": "Row R03. Registered by CONF-13. TryLock and TimedLock stay refused at Q622 on the ground outcomeBranch (spec §L16.2): the acquisition's outcome is a run-time result, the source lowering produces one linear trace and the model has no branch. DISCHARGE: a source form whose two outcomes lower to two checked traces (acquired = Lock; busy = no effect, no happens-before edge, task live, generation live and not held by the task), a checker rule and Lean theorem for the busy outcome, and a sanitized native run of both outcomes; or keep refused.",
-   "source": "docs/reports/conf-13-conf-mutex-sync-kinds/README.md",
-   "recorded_by": "CONF-13"
-  },
-  {
    "id": "CONF-NESTED-WORKERS-SURFACE",
    "title": "Nested workers are admitted over i32/unit/Buffer<i32> only, on the scoped-task route only",
    "why": "Card CONF-15 admitted nested workers (ScopedNestedTasksV1) with these named refusals (Q600): a module with nested workers that uses fixed-width values or value statements, records, stack cells or raw pointers (the nested runtime rewrite covers only RUNTIME, not the fixed-width, typed-payload or record runtimes); a closure that spawns, or a closure spawned from inside a worker; nested workers on the composed std-io route (OBS-REORDERING's emitter windows assume root-spawned workers) and on the composed-epoch route (the flat epoch has one creator); SpawnError propagation out of a worker (a worker cannot declare SpawnError); a join failure scripted inside a nested worker (the reference refuses it). DISCHARGE: lift each with its own native byte-identical control (the nested_runtime rewrite applied to the typed runtimes), the closure discovery measured at a nested spawn site, and per-route derivations re-proved for non-root creators; or record each as the profile's boundary in spec L16.4.1. AMENDED by CONF-NESTED-WORKERS-SURFACE (base 68ec4a45e): the value half is discharged. Fixed-width scalars, floats, value statements, typed Buffer payloads and records are admitted in a module with nested workers, each with native byte-identical, UBSan, ASan and ThreadSanitizer runs (compiler/tests/nested_task_workers.rs), Lean QCore.NestedTaskWorkers.surfaceAdmitted, queue_map and queue_within_bound. What remains is split. To lift: CONF-NESTED-WORKERS-STACK-CELLS, CONF-NESTED-WORKERS-CLOSURE-SPAWN and CONF-NESTED-WORKERS-STD-IO. This entry keeps only the items proposed as the profile's boundary in spec L16.4.1, which need a user decision: raw pointers, a closure that itself spawns, the composed-epoch route, SpawnError propagation out of a worker, and a join failure scripted inside a nested worker. DISCHARGE: the user accepts or rejects each as a boundary; an accepted one is stated as such in L16.4.1, a rejected one gets its own entry.",
    "source": "docs/reports/conf-15-conf-nested-workers/README.md, docs/reports/conf-nested-workers-surface/README.md",
    "recorded_by": "CONF-15"
-  },
-  {
-   "id": "EXTERN-FLOAT-BINDING-DIRECT-RENDER",
-   "title": "A float literal binding rendered directly on the composed extern route is refused with a wrong Q043 reason",
-   "why": "Measured by CONF-19 at ee7b6e8ae: on ComposedStdIoExternV1, `let a = q_seq_f64() succeeds 0.0; let x = 1.5; print dec x;` is refused at Q043 with \"`x` is rendered before the statement that binds it; a composed rendering reads a value the same entry already bound\", although the binding precedes the rendering; the same binding read through a value statement (`let z = a + x; print dec z;`) is admitted, and source.buffer.v1 renders such a binding directly. Fail-closed, but the reason is wrong. DISCHARGE: either admit the direct rendering of a float literal binding (rendered at f64, with a test of the rendered text) or refuse it with a reason that names what is missing; add a positive and a negative control.",
-   "source": "docs/reports/conf-19-conf-r07-literal-routes/README.md",
-   "recorded_by": "CONF-19"
   },
   {
    "id": "O00-CHUNK-BACKEND-CONSTRUCTORS",
@@ -15735,19 +15721,6 @@
    "source": "docs/reports/condvar-retainer-paths/README.md, docs/reports/condvar-thread-gaps/README.md, docs/reports/condvar-remaining-gaps/README.md"
   },
   {
-   "id": "LOOP-OWNER-PLUGIN-ROOT-PATHS",
-   "title": "HopTables::plugin_root is a relative prefix, so under the audit's absolute names no collector has a plugin directory",
-   "why": "Precision, rule 10p. Found by CONDVAR-RETAINER-PATHS. thread_entry_census and loop_owner_coro_plugin compare file names with `plugins/` by prefix. The sync pre-pass passes absolute names, so no registrant's coroutine flag is decided by its directory and the coroutine route is kept: sites stay unresolved. The one comparison whose silence is on the admitting side (copy_installation, a plugin function stored into an installed copy) is consulted only for a registrant with a directory, which an absolute name never gives. DISCHARGE: name files relative to the checkout (or match the root at a path component derived from the database, for relative, absolute and Windows spellings), and list every 10p site that moves.",
-   "source": "docs/reports/condvar-retainer-paths/README.md"
-  },
-  {
-   "id": "REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT",
-   "title": "A unit with one Pending row is analysed twice in full, although only its Pending rows are read from the second pass",
-   "why": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): legacy_review_standing::settle_with re-analyses the whole unit when any row is Pending and reads only the Pending rows. Since FQ-41 (1ab0e79cc) rdkafka_admin.c has five (rd_kafka_AdminOptions_set_*), so half of its time is the second pass. The pass is a soundness check and must stay. DISCHARGE: derive in it only what the Pending rows reach, or reuse what lifting the holds cannot reach, keeping the withdrawal and refutation sets, which read the whole scope, with a proof or decision vectors that a Pending row's standing reasons are unchanged and every report artifact byte-identical; or record a decision that the cost is accepted.",
-   "source": "docs/reports/admin-unit-slowdown/README.md",
-   "recorded_by": "ADMIN-UNIT-SLOWDOWN"
-  },
-  {
    "id": "HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS",
    "title": "Heavy units analysed side by side in one audit process take up to about twice their time alone",
    "why": "Measured by ADMIN-UNIT-SLOWDOWN (e00db1847): rdkafka_admin.c takes 1,270-1,291 s as the only heavy unit and 2,203.3 s in a full opt-in run at 3 workers on an otherwise quiet host; rdkafka_metadata.c takes 1,134.6 s beside rdkafka_mock_handlers.c and 583.6 s beside lighter units. The cause is not measured (memory bandwidth, the allocator, a shared lock). DISCHARGE: measure where the extra time goes (CPU against wall time per worker, lock waits, allocator) and remove it with every report artifact byte-identical, or record that it is the host's memory bandwidth. Remeasured by UNIT-CFG-BUILD-REUSE (d6f89a992), which makes each unit about three to five times faster: the effect stays. In a full opt-in run at 3 workers rdkafka_admin.c takes 570.2 s and rdkafka_mock_handlers.c 291.9 s, 1.4 and 2.0 times their time alone; the cause is still not measured.",
@@ -15759,13 +15732,6 @@
    "title": "No declaration says that a function starts no thread, so every call of an unread function leaves the path open",
    "why": "Precision, rule 10q. Found by CONDVAR-THREAD-GAPS (base 61766de60). resource_borrowed and the other clauses are about custody. memset, freopen and flb_stream_get_flag_status (a header inline) withhold 12 release rows of Fluent Bit 1a9b0d532, and freopen 4 of 046accf6, that have no live thread. DISCHARGE: a declared, reviewed clause (or a derivation over header inlines) that a function starts, joins and signals no thread and calls no argument back, read by condvar_census/unseen.rs, with a control that an undeclared function still blocks. Pointer calls could be read from their registrants under the same card.",
    "source": "docs/reports/condvar-thread-gaps/README.md"
-  },
-  {
-   "id": "UNIT-FINAL-ROWS-REBUILD-CFG",
-   "title": "A function's final row builds its CFG again because the environment has gained summaries since the derivation built it",
-   "why": "Measured by UNIT-CFG-BUILD-REUSE (base 61766de60, instrumented first pass over rdkafka_admin.c): 338 of the 354 final-row builds, 72 s of 1,252 s, are the first with their environment, because summaries were added after the derivation built the same function. DISCHARGE: key a kept build by the environment restricted to what the build looked up (misses and whole-map reads included), with every hit rebuilt and compared in the checking mode and every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c; or record a measured reason why the restriction cannot be sound or does not pay.",
-   "source": "docs/reports/unit-cfg-build-reuse/README.md",
-   "recorded_by": "UNIT-CFG-BUILD-REUSE"
   },
   {
    "id": "CONDVAR-NEW-OBJECT-THROUGH-OUT-PARAMETER",
@@ -15814,13 +15780,6 @@
    "why": "Card CONF-LIFETIME-SOURCE-LOWERING lowers one scoped-task shape onto check_concurrent. A module with a payload write, a Buffer moved into or out of a worker, a worker allocation, a typed payload, an error-raising or multi-block worker, records, a range write lease, a nested worker or composed std-io is admitted as before with GenerationLiveness::NotClaimed. DISCHARGE: extend the fact alphabet by custody transfer at spawn and join (check_concurrent's TransferCustody with a derived synchronization edge) and by writes under reconstructed authority, each with its own native observation, negative controls and Lean step in QCore.GenerationLiveness; or record a form as the profile's boundary in spec L16.2. AMENDED by card CONF-LIFETIME-SOURCE-SHAPES: the payload write by the creator is discharged (writes under reconstructed authority, with a native observation, negative controls and QCore.GenerationLiveness.every_read_is_ordered_with_every_write). What remains NotClaimed: a Buffer moved into or out of a worker, a write or an allocation by a worker, a typed payload, an error-raising or multi-block worker, records, a range write lease, a nested worker and composed std-io. For the moved Buffer, two facts measured by that card: check_concurrent does not tie an access to custody, so a read by the creator after the move needs a check in the lowering or a phase per custodian; and the emitted log has no line for the move into a worker, only the Buffer result that brings it back, so a native observation needs either a new log line or a derivation from the worker's own uses. AMENDED by the second slice of card CONF-LIFETIME-SOURCE-SHAPES: the moved Buffer and the worker's write are discharged for single-block workers with owned `i32` parameters (a phase per custodian, TransferCustody with derived edges, a move derived from the log, native observation, negative controls, QCore.GenerationLiveness.creator_use_after_move_waits_for_the_return and every_access_is_ordered_with_every_write). What remains NotClaimed: an allocation by a worker, a typed payload, an error-raising or multi-block worker, records, a range write lease, a nested worker and composed std-io. A worker's own generation needs an identity the creator cannot hold before the join, and a second task whose creations the windows accept. AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the worker's allocation is discharged for leaf workers whose blocks form no cycle, with `i32` payloads (a first phase that is the worker's alone, one path per allocation outcome, the join's edge followed from the worker's path, native observation, negative controls, QCore.GenerationLiveness.creator_use_of_a_workers_generation_waits_for_the_return). With it, a worker of several blocks is inside the shape when its branches are allocations, and so is a worker that raises an error carrying nothing. What remains NotClaimed: a typed payload, an error that carries a Buffer, a worker with a computation that can raise or any other value statement, records, a range write lease, a nested worker and composed std-io.",
    "source": "docs/reports/conf-lifetime-source-lowering/README.md, docs/reports/conf-lifetime-source-shapes/README.md, docs/reports/conf-lifetime-moved-buffers/README.md, docs/reports/conf-lifetime-worker-allocations/README.md",
    "recorded_by": "CONF-LIFETIME-SOURCE-LOWERING"
-  },
-  {
-   "id": "TASK-TRACE-SOURCE-GRAMMAR",
-   "title": "The source-to-trace theorem starts at an AST, not at tokens",
-   "why": "Row R02, task route step 5. The rendering from the Lean AST to source text is test code. The compiler also admits a consumed name bound again in a nested success arm, which lower refuses (compiler/tests/source_task_trace_vectors.rs shadowing_in_a_nested_arm_is_outside_the_fragment). DISCHARGE: a Lean parser from tokens to the fragment's Program with a proof that it inverts the printer, renaming shadowed binders, bound to lower_source_tasks by token vectors.",
-   "source": "docs/reports/conf-source-trace-refinement/README.md",
-   "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
   },
   {
    "id": "TASK-TRACE-EMITTED-EVENTS",
