@@ -694,10 +694,11 @@ fn cg19_qualified_forms_and_single_graph_assumption() {
     assert!(ALL_EXECUTIONS_ASSUMPTION.contains("every candidate execution"));
 }
 
-/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: `objectShapeVectors` in
-/// `QCore.AtomicSourceRoute` match `classify_object_shape`, `route_object_shape`
-/// and `classify_builtin`; `classify_qualified` refuses union arms, bit-fields
-/// and pointer casts while admitting a direct struct member.
+/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL / G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION:
+/// `objectShapeVectors` in `QCore.AtomicSourceRoute` match
+/// `classify_object_shape`, `route_object_shape` and `classify_builtin`;
+/// `classify_qualified` refuses union arms, bit-fields, pointer casts and
+/// unresolved record members while admitting a direct struct member.
 #[test]
 fn g1_lean_object_shape_vectors_match_classify_builtin() {
     let rows = block(
@@ -707,12 +708,13 @@ fn g1_lean_object_shape_vectors_match_classify_builtin() {
     .filter(|line| line.trim_start().starts_with('('))
     .map(str::to_owned)
     .collect::<Vec<_>>();
-    assert_eq!(rows.len(), 7);
+    assert_eq!(rows.len(), 8);
     let shape_of = |text: &str| match text.trim() {
         ".direct" => ObjectAccessShape::Direct,
         ".unionArm" => ObjectAccessShape::UnionArm,
         ".bitfield" => ObjectAccessShape::Bitfield,
         ".pointerCast" => ObjectAccessShape::PointerCast,
+        ".unresolvedRecord" => ObjectAccessShape::UnresolvedRecord,
         other => panic!("unmapped Lean object shape {other}"),
     };
     let object_for = |shape: ObjectAccessShape| match shape {
@@ -739,6 +741,15 @@ fn g1_lean_object_shape_vectors_match_classify_builtin() {
             "kind": "CStyleCastExpr", "castKind": "BitCast", "type": {"qualType": "char *"},
             "inner": [pointer_operand("p")]
         }),
+        ObjectAccessShape::UnresolvedRecord => json!({
+            "kind": "UnaryOperator", "opcode": "&", "type": {"qualType": "_Atomic(int) *"},
+            "inner": [{"kind": "MemberExpr", "name": "a", "isArrow": true,
+                "type": {"qualType": "_Atomic(int)"},
+                "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                    "type": {"qualType": "Opaque *"},
+                    "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "Opaque *"},
+                        "referencedDecl": {"kind": "ParmVarDecl", "name": "o"}}]}]}]
+        }),
     };
     for row in &rows {
         let name = quoted(row)[0];
@@ -763,7 +774,8 @@ fn g1_lean_object_shape_vectors_match_classify_builtin() {
             classify_builtin(&node, &|_| None).map(|routed| (routed.operation, routed.order));
         check_outcome(answer, outcome);
     }
-    // Qualified `_Atomic` forms refuse union arms, bit-fields and pointer casts.
+    // Qualified `_Atomic` forms refuse union arms, bit-fields, pointer casts
+    // and unresolved record members.
     let qualified_load = |lvalue: Value| {
         json!({"kind": "ImplicitCastExpr", "castKind": "AtomicToNonAtomic",
             "type": {"qualType": "int"},
@@ -800,6 +812,16 @@ fn g1_lean_object_shape_vectors_match_classify_builtin() {
         classify_qualified(&qualified_load(cast_lvalue)),
         Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
     ));
+    let unresolved_lvalue = json!({"kind": "MemberExpr", "name": "a", "isArrow": true,
+        "type": {"qualType": "_Atomic(int)"},
+        "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+            "type": {"qualType": "Opaque *"},
+            "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "Opaque *"},
+                "referencedDecl": {"kind": "ParmVarDecl", "name": "o"}}]}]});
+    assert!(matches!(
+        classify_qualified(&qualified_load(unresolved_lvalue)),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
     // Positive control: a direct non-bitfield member of a `struct` is admitted.
     let struct_lvalue = json!({"kind": "MemberExpr", "name": "a", "isArrow": true,
         "type": {"qualType": "_Atomic(int)"},
@@ -811,4 +833,162 @@ fn g1_lean_object_shape_vectors_match_classify_builtin() {
         classify_qualified(&qualified_load(struct_lvalue)),
         Some(Ok(routed)) if routed.operation == Operation::Load
     ));
+}
+
+/// Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: `memberResolutionVectors` in
+/// `QCore.AtomicSourceRoute` match `classify_member_shape`, and
+/// `RecordResolution::from_ast` resolves complete typedef structs while
+/// failing closed on typedef unions, forward-declared structs, and ambiguous
+/// typedefs.
+#[test]
+fn g1_lean_member_resolution_vectors_match_classify_member_shape() {
+    let rows = block(
+        "def memberResolutionVectors :\n    List (Bool × RecordKind × ObjectAccessShape × ObjectAccessShape) := [",
+    )
+    .lines()
+    .filter(|line| line.trim_start().starts_with('('))
+    .map(str::to_owned)
+    .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 8);
+    let record_kind_of = |text: &str| match text.trim() {
+        ".structRecord" => RecordKind::Struct,
+        ".unionRecord" => RecordKind::Union,
+        ".unresolved" => RecordKind::Unresolved,
+        other => panic!("unmapped Lean RecordKind {other}"),
+    };
+    let shape_of = |text: &str| match text.trim() {
+        ".direct" => ObjectAccessShape::Direct,
+        ".unionArm" => ObjectAccessShape::UnionArm,
+        ".bitfield" => ObjectAccessShape::Bitfield,
+        ".pointerCast" => ObjectAccessShape::PointerCast,
+        ".unresolvedRecord" => ObjectAccessShape::UnresolvedRecord,
+        other => panic!("unmapped Lean ObjectAccessShape {other}"),
+    };
+    for row in &rows {
+        let trimmed = row
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(',')
+            .trim_end_matches(')');
+        let fields = trimmed.split(", ").collect::<Vec<_>>();
+        assert_eq!(fields.len(), 4, "{row}");
+        let is_bitfield = match fields[0].trim() {
+            "true" => true,
+            "false" => false,
+            other => panic!("unmapped Lean Bool {other}"),
+        };
+        let kind = record_kind_of(fields[1]);
+        let base = shape_of(fields[2]);
+        let expected = shape_of(fields[3]);
+        assert_eq!(
+            classify_member_shape(is_bitfield, kind, base),
+            expected,
+            "{row}"
+        );
+    }
+
+    // Synthetic TU AST with complete typedef struct, typedef union,
+    // forward-declared typedef struct, and ambiguous typedef name.
+    let tu = json!({
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            {
+                "id": "0xrec_s", "kind": "RecordDecl", "tagUsed": "struct",
+                "completeDefinition": true,
+                "inner": [
+                    {"id": "0xfld_s", "kind": "FieldDecl", "name": "a", "type": {"qualType": "_Atomic(int)"}}
+                ]
+            },
+            {
+                "id": "0xtd_s", "kind": "TypedefDecl", "name": "S",
+                "inner": [{"kind": "ElaboratedType", "inner": [{"kind": "RecordType", "decl": {"id": "0xrec_s"}}]}]
+            },
+            {
+                "id": "0xrec_u", "kind": "RecordDecl", "tagUsed": "union",
+                "completeDefinition": true,
+                "inner": [
+                    {"id": "0xfld_u", "kind": "FieldDecl", "name": "a", "type": {"qualType": "_Atomic(int)"}}
+                ]
+            },
+            {
+                "id": "0xtd_u", "kind": "TypedefDecl", "name": "U",
+                "inner": [{"kind": "ElaboratedType", "inner": [{"kind": "RecordType", "decl": {"id": "0xrec_u"}}]}]
+            },
+            {
+                "id": "0xrec_fwd", "kind": "RecordDecl", "name": "Fwd", "tagUsed": "struct"
+            },
+            {
+                "id": "0xtd_fwd", "kind": "TypedefDecl", "name": "Fwd",
+                "inner": [{"kind": "ElaboratedType", "inner": [{"kind": "RecordType", "decl": {"id": "0xrec_fwd"}}]}]
+            },
+            {
+                "id": "0xtd_amb1", "kind": "TypedefDecl", "name": "Amb",
+                "inner": [{"kind": "ElaboratedType", "inner": [{"kind": "RecordType", "decl": {"id": "0xrec_s"}}]}]
+            },
+            {
+                "id": "0xtd_amb2", "kind": "TypedefDecl", "name": "Amb",
+                "inner": [{"kind": "ElaboratedType", "inner": [{"kind": "RecordType", "decl": {"id": "0xrec_u"}}]}]
+            }
+        ]
+    });
+    let records = RecordResolution::from_ast(&tu);
+    assert_eq!(records.typedef_record_kind("S"), RecordKind::Struct);
+    assert_eq!(records.typedef_record_kind("U"), RecordKind::Union);
+    assert_eq!(records.typedef_record_kind("Fwd"), RecordKind::Unresolved);
+    assert_eq!(records.typedef_record_kind("Amb"), RecordKind::Unresolved);
+    assert_eq!(
+        records.typedef_record_kind("Missing"),
+        RecordKind::Unresolved
+    );
+
+    let member_addr = |base_ty: &str, field_id: Option<&str>| {
+        let mut member = json!({
+            "kind": "MemberExpr", "name": "a", "isArrow": true,
+            "type": {"qualType": "_Atomic(int)"},
+            "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                "type": {"qualType": base_ty},
+                "inner": [{"kind": "DeclRefExpr", "type": {"qualType": base_ty},
+                    "referencedDecl": {"kind": "ParmVarDecl", "name": "p"}}]}]
+        });
+        if let Some(id) = field_id {
+            member["referencedMemberDecl"] = json!(id);
+        }
+        json!({
+            "kind": "UnaryOperator", "opcode": "&", "type": {"qualType": "_Atomic(int) *"},
+            "inner": [member]
+        })
+    };
+
+    // Resolved typedef struct (both via FieldDecl id and via typedef name) -> Direct.
+    assert_eq!(
+        classify_object_shape_with_records(&member_addr("S *", Some("0xfld_s")), &records),
+        ObjectAccessShape::Direct
+    );
+    assert_eq!(
+        classify_object_shape_with_records(&member_addr("const S *", None), &records),
+        ObjectAccessShape::Direct
+    );
+    // Without TU resolution, the same typedef struct fails closed as UnresolvedRecord.
+    assert_eq!(
+        classify_object_shape(&member_addr("S *", Some("0xfld_s"))),
+        ObjectAccessShape::UnresolvedRecord
+    );
+    // Typedef union -> UnionArm.
+    assert_eq!(
+        classify_object_shape_with_records(&member_addr("U *", Some("0xfld_u")), &records),
+        ObjectAccessShape::UnionArm
+    );
+    assert_eq!(
+        classify_object_shape_with_records(&member_addr("U *", None), &records),
+        ObjectAccessShape::UnionArm
+    );
+    // Forward-declared and ambiguous typedefs -> UnresolvedRecord (fail-closed).
+    assert_eq!(
+        classify_object_shape_with_records(&member_addr("Fwd *", None), &records),
+        ObjectAccessShape::UnresolvedRecord
+    );
+    assert_eq!(
+        classify_object_shape_with_records(&member_addr("Amb *", None), &records),
+        ObjectAccessShape::UnresolvedRecord
+    );
 }
