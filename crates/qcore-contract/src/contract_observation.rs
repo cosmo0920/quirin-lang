@@ -118,11 +118,14 @@ pub fn check_typed_contract_facts(
     let mut ensures = Vec::new();
     for clause in &contract.clauses {
         let expression = &clause.value.expression_source;
-        let result = evaluate_typed(expression, &values)?;
         match clause.value.kind {
-            SourceContractClauseKind::Requires => requirements.push((expression, result)),
+            SourceContractClauseKind::Requires => {
+                let result = evaluate_typed(expression, &values)?;
+                requirements.push((expression, result));
+            }
             SourceContractClauseKind::Ensures(SourceContractExitSelector::Normal) => {
-                ensures.push((expression, result))
+                let result = evaluate_typed(expression, &values)?;
+                ensures.push((expression, result));
             }
             _ => return Err("contract policy supports requires and ensures normal only".into()),
         }
@@ -300,11 +303,14 @@ pub fn check_contract_observation(
     // predicates and missing observations cannot hide behind a false requires.
     for clause in &contract.clauses {
         let expression = &clause.value.expression_source;
-        let result = evaluate(expression, values)?;
         match clause.value.kind {
-            SourceContractClauseKind::Requires => requirements.push((expression, result)),
+            SourceContractClauseKind::Requires => {
+                let result = evaluate(expression, values)?;
+                requirements.push((expression, result));
+            }
             SourceContractClauseKind::Ensures(SourceContractExitSelector::Normal) => {
-                ensures.push((expression, result))
+                let result = evaluate(expression, values)?;
+                ensures.push((expression, result));
             }
             _ => return Err("observation supports requires and ensures normal only".into()),
         }
