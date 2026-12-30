@@ -640,6 +640,8 @@ const STATE: &[(&str, &str, Class)] = &[
         "SECOND_PASS_OBSERVER",
         Class::Apart,
     ),
+    // Read by the summary inference that follows a build, never by the build.
+    ("legacy_summary.rs", "INFERRING_EXIT_CLASS", Class::Apart),
     ("member_store_retention.rs", "DERIVING", Class::Unkeyed),
     ("neutral_init_summary.rs", "DERIVING", Class::Unkeyed),
     ("null_premise.rs", "FRAMES", Class::Unkeyed),

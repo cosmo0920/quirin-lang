@@ -29,3 +29,6 @@ failing null arms fail-closed. -/
 #print axioms QCore.InferredReleaseNullability.weakening_requires_validated_null_arm
 #print axioms QCore.InferredReleaseNullability.conflict_cleared_iff_sound_nullable
 #print axioms QCore.InferredReleaseNullability.weakenRelease_idempotent
+#print axioms QCore.InferredReleaseNullability.an_exit_class_keeps_its_validated_mode
+#print axioms QCore.InferredReleaseNullability.a_whole_body_is_weakened_as_before
+#print axioms QCore.InferredReleaseNullability.weakening_one_class_broke_the_agreement

@@ -1128,9 +1128,37 @@ fn infer_exit_class(
     function: &str,
     environment: &ResourceContracts,
 ) -> Option<(ResourceFunctionContract, BTreeSet<usize>)> {
+    let _class = ExitClassInference::enter();
     infer_validated_summary(tokens, function, environment)
         .map(|contract| (contract, BTreeSet::new()))
         .or_else(|| unwritten_class::infer(tokens, function, environment))
+}
+
+thread_local! {
+    static INFERRING_EXIT_CLASS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Marks the inference of one exit class of a body (rule 11r). The classes of
+/// a body are published together only when they agree on each formal's
+/// nullability, and a class sees only its own exits: weakening the class that
+/// releases `h` under `if (h != 0)` while the class that leaves `h` alone
+/// stays non-null would withdraw a summary both classes validated.
+struct ExitClassInference {
+    outer: bool,
+}
+
+impl ExitClassInference {
+    fn enter() -> Self {
+        Self {
+            outer: INFERRING_EXIT_CLASS.replace(true),
+        }
+    }
+}
+
+impl Drop for ExitClassInference {
+    fn drop(&mut self) {
+        INFERRING_EXIT_CLASS.set(self.outer);
+    }
 }
 
 /// Card OUT-PARAMETER-SCALAR-FRAME-PREMISE (rule 11r(7)): [`infer_exit_class`],
@@ -1652,13 +1680,17 @@ fn infer_cfg_summary(
 /// defect, leak, non-null call, or unmodeled effect on the null arm causes
 /// `observations_match_contract` to return `false`, keeping the narrower
 /// `Released { nullable: false }` summary. Unguarded wrappers (no
-/// `BranchOnNull` on the formal) are not touched.
+/// `BranchOnNull` on the formal) are not touched, nor is one exit class of a
+/// body ([`ExitClassInference`]): its narrower mode is the validated one.
 fn weaken_null_guarded_releases(
     cfg: &LegacyCfg,
     parameters: &[Option<String>],
     mut candidate: ResourceFunctionContract,
     mut summary: LegacyFunctionSummary,
 ) -> (ResourceFunctionContract, LegacyFunctionSummary) {
+    if INFERRING_EXIT_CLASS.get() {
+        return (candidate, summary);
+    }
     for index in 0..candidate.parameters.len() {
         if !matches!(
             candidate.parameters[index],
