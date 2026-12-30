@@ -48,9 +48,11 @@ use crate::retained_by::{
     retained_callee, retained_name, undecided_description,
 };
 
-/// Integration fix (FQ10): the undecided refusal of one retention, the
-/// descriptor form ([`crate::retained_by::descriptor_undecided_description`],
-/// never a named hold) when `descriptor` is set.
+/// The undecided refusal of one retention: the descriptor form
+/// ([`crate::retained_by::descriptor_undecided_description`]) when `descriptor`
+/// is set, or [`undecided_description`] otherwise. Both are read as named
+/// lifetime-review holds when both the retained actual and the holder are
+/// spelled (cards FQ-41 and `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`).
 fn undecided_refusal(callee: &str, retained: &str, holder: &str, descriptor: bool) -> String {
     if descriptor {
         crate::retained_by::descriptor_undecided_description(callee, retained, holder)
@@ -138,12 +140,11 @@ pub struct Operands {
     /// printed) for every call whose declaration overwrote nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overwritten: Vec<(HolderSpelling, String)>,
-    /// Integration fix (FQ10; cards FQ-34 and FQ-41): the positions in
-    /// `retentions` that retain a descriptor (C04.14 "Retained descriptors"),
+    /// Cards FQ-34 and `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`: the positions
+    /// in `retentions` that retain a descriptor (C04.14 "Retained descriptors"),
     /// whose undecided refusal is
-    /// [`crate::retained_by::descriptor_undecided_description`], never a named
-    /// hold. Empty (and not serialized or printed) for every call that
-    /// retains no descriptor.
+    /// [`crate::retained_by::descriptor_undecided_description`]. Empty (and not
+    /// serialized or printed) for every call that retains no descriptor.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub descriptors: std::collections::BTreeSet<usize>,
 }

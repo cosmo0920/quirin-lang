@@ -127,9 +127,9 @@ fn validate_case_metadata(case: &AdversarialCase) -> Result<(), String> {
         return Err("allowed_verdicts must be non-empty".to_owned());
     }
     for verdict in &case.allowed_verdicts {
-        if verdict != "Unknown" && verdict != "Unsafe" {
+        if verdict != "Pending" && verdict != "Unknown" && verdict != "Unsafe" {
             return Err(format!(
-                "allowed_verdicts may only contain \"Unknown\" or \"Unsafe\", found \"{verdict}\""
+                "allowed_verdicts may only contain \"Pending\", \"Unknown\", or \"Unsafe\", found \"{verdict}\""
             ));
         }
     }

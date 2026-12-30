@@ -68,10 +68,24 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "call_site_descriptor",
           "input": {
             "form": "callSiteDescriptor"
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_site_descriptor_unread_retained",
+          "input": {
+            "form": "callSiteDescriptorUnreadRetained"
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_site_descriptor_unread_holder",
+          "input": {
+            "form": "callSiteDescriptorUnreadHolder"
           }
         }
       ]

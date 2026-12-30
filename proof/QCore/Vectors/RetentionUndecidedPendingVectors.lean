@@ -29,7 +29,9 @@ def formVectors : List (Form × Bool) :=
   , (.exitPoisoned, false)
   , (.releasedWhileHeld, false)
   , (.overwrite, false)
-  , (.callSiteDescriptor, false)
+  , (.callSiteDescriptor, true)
+  , (.callSiteDescriptorUnreadRetained, false)
+  , (.callSiteDescriptorUnreadHolder, false)
   ]
 
 theorem form_vectors_hold :

@@ -1056,6 +1056,7 @@
     },
     {
       "allowed_verdicts": [
+        "Pending",
         "Unknown",
         "Unsafe"
       ],
@@ -1063,11 +1064,12 @@
       "contracts": "clang_gap_retained_descriptor",
       "entry": "subject",
       "id": "retained-descriptor-constant-zero",
-      "origin": "rule 12t (card FQ-34)",
-      "reason": "A retained descriptor whose actual is the constant 0 names standard input, an open descriptor, not a null pointer constant: rule 12t's null-constant arm never applies to a descriptor, so the retention stays undecided.",
+      "origin": "rule 12t (card FQ-34; card RETENTION-DESCRIPTOR-UNDECIDED-PENDING)",
+      "reason": "A retained descriptor whose actual is the constant 0 names standard input, an open descriptor, not a null pointer constant: rule 12t's null-constant arm never applies to a descriptor, so the retention is held for a named lifetime review (Pending) or stays Unknown, never Safe.",
       "rule_refs": [
         "12t",
-        "QCore.RetentionDescriptor"
+        "QCore.RetentionDescriptor",
+        "QCore.RetentionUndecidedPending"
       ]
     },
     {

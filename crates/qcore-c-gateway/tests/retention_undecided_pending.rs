@@ -150,6 +150,12 @@ fn form_description(form: &str) -> String {
         "callSiteDescriptor" => {
             qcore_c_gateway::retained_by::descriptor_undecided_description("r_keep", "fd", "state")
         }
+        "callSiteDescriptorUnreadRetained" => {
+            qcore_c_gateway::retained_by::descriptor_undecided_description("r_keep", "?", "state")
+        }
+        "callSiteDescriptorUnreadHolder" => {
+            qcore_c_gateway::retained_by::descriptor_undecided_description("r_keep", "fd", "?")
+        }
         other => panic!("unknown Form `{other}`"),
     }
 }
@@ -196,6 +202,12 @@ fn only_the_exact_named_form_is_read() {
         named_undecided_retention(&named),
         Some(("r_keep", "& c - > event", "loop"))
     );
+    let named_descriptor =
+        qcore_c_gateway::retained_by::descriptor_undecided_description("d_keep_fd", "fd", "state");
+    assert_eq!(
+        named_undecided_retention(&named_descriptor),
+        Some(("d_keep_fd", "fd", "state"))
+    );
     for text in [
         format!("{named} (and more)"),
         format!("unsupported:{named}"),
@@ -203,6 +215,12 @@ fn only_the_exact_named_form_is_read() {
         undecided_description("r_keep", "", "loop"),
         undecided_description("r_keep", "a`b", "loop"),
         undecided_description("", "p", "loop"),
+        format!("{named_descriptor} (and more)"),
+        qcore_c_gateway::retained_by::descriptor_undecided_description("d_keep_fd", "?", "state"),
+        qcore_c_gateway::retained_by::descriptor_undecided_description("d_keep_fd", "fd", "?"),
+        qcore_c_gateway::retained_by::descriptor_undecided_description("d_keep_fd", "", "state"),
+        qcore_c_gateway::retained_by::descriptor_undecided_description("d_keep_fd", "a`b", "state"),
+        qcore_c_gateway::retained_by::descriptor_undecided_description("", "fd", "state"),
     ] {
         assert_eq!(named_undecided_retention(&text), None, "{text}");
     }
@@ -291,4 +309,110 @@ fn verdict_lock_matches() {
     session.verify_or_emit(include_str!(
         "locks/retention_undecided_pending.verdicts.lock"
     ));
+}
+
+/// Card **RETENTION-DESCRIPTOR-UNDECIDED-PENDING**: a named undecided
+/// descriptor retention (FQ-34) is held for a lifetime review (`Pending`,
+/// never `Safe`), while the review-standing pass accepts the descriptor review
+/// so a masked leak becomes `Unknown`, any other `Unknown` leaf or exit
+/// refusal stays `Unknown`, a violation stays `Unsafe`, and a decided frame
+/// holder stays `Safe`.
+#[test]
+fn a_named_descriptor_retention_is_pending_and_checked_for_standing_reasons() {
+    if !clang_available() {
+        return;
+    }
+    const DESCRIPTOR_CONTRACTS: &str = include_str!("fixtures/contracts/retained_descriptor.qv");
+    const DESCRIPTOR_SOURCE: &str = "\
+struct st { int fd; };
+void *d_alloc(__SIZE_TYPE__ n); void d_free(void *p);
+int d_open(const char *path); int d_close(int fd);
+int d_keep_fd(struct st *state, int fd); void d_global_fd(int fd);
+void d_reset(struct st *state);
+void opaque(void);
+
+int fd_formal_holder(struct st *state, int fd) { return d_keep_fd(state, fd); }
+void fd_global_holder(int fd) { d_global_fd(fd); }
+void fd_constant_zero(void) { struct st s; d_keep_fd(&s, 0); d_reset(&s); }
+int fd_two_holds(struct st *a, struct st *b, int fd) { d_keep_fd(a, fd); return d_keep_fd(b, fd); }
+int fd_hold_beside_unknown(struct st *state, int fd) { opaque(); return d_keep_fd(state, fd); }
+int fd_hold_masks_a_leak(struct st *state, int fd) { int leaked = d_open(\"x\"); if (leaked < 0) return 0; return d_keep_fd(state, fd); }
+int fd_violation_beside_hold(struct st *state, int fd) { int dup = d_open(\"x\"); if (dup < 0) return 0; d_close(dup); d_close(dup); return d_keep_fd(state, fd); }
+struct st *fd_tracked_holder_escapes(int fd) { struct st *h = d_alloc(8); if (!h) return 0; d_keep_fd(h, fd); return h; }
+void fd_frame_holder_decided(int fd) { struct st s; d_keep_fd(&s, fd); d_reset(&s); }
+";
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "retained_descriptor.qcore".to_owned(),
+        DESCRIPTOR_CONTRACTS.to_owned(),
+    )]))
+    .expect("the descriptor fixture contracts load");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: DESCRIPTOR_SOURCE,
+            ..Default::default()
+        },
+        "fd_formal_holder",
+        &contracts,
+    )
+    .unwrap_or_else(|error| panic!("descriptor fixture rejected by Clang: {error:?}"));
+    let summary = match &outcome {
+        UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            partial.as_ref().expect("a partial summary")
+        }
+    };
+    let row_status_and_keys = |name: &str| {
+        let row = &summary.functions[name];
+        let keys: Vec<String> = row
+            .diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::Unsupported { description } => {
+                    format!("unsupported:{description}")
+                }
+                other => format!("{other:?}"),
+            })
+            .collect();
+        (row.status, keys)
+    };
+
+    for name in [
+        "fd_formal_holder",
+        "fd_global_holder",
+        "fd_constant_zero",
+        "fd_two_holds",
+    ] {
+        let (status, keys) = row_status_and_keys(name);
+        assert_eq!(status, AnalysisStatus::Pending, "{name}: {keys:?}");
+        assert!(
+            keys.iter().all(|key| key
+                .strip_prefix("unsupported:")
+                .is_some_and(is_retention_hold)),
+            "{name}: {keys:?}"
+        );
+    }
+    for name in [
+        "fd_hold_beside_unknown",
+        "fd_hold_masks_a_leak",
+        "fd_tracked_holder_escapes",
+    ] {
+        let (status, keys) = row_status_and_keys(name);
+        assert_eq!(status, AnalysisStatus::Unknown, "{name}: {keys:?}");
+    }
+    let (_, leak_keys) = row_status_and_keys("fd_hold_masks_a_leak");
+    assert!(
+        leak_keys
+            .iter()
+            .any(|key| key.contains("reason standing beside a call held for a human act")),
+        "{leak_keys:?}"
+    );
+    let (violation_status, violation_keys) = row_status_and_keys("fd_violation_beside_hold");
+    assert_eq!(
+        violation_status,
+        AnalysisStatus::Unsafe,
+        "{violation_keys:?}"
+    );
+    let (decided_status, decided_keys) = row_status_and_keys("fd_frame_holder_decided");
+    assert_eq!(decided_status, AnalysisStatus::Safe, "{decided_keys:?}");
 }

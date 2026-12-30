@@ -356,16 +356,32 @@ fn every_other_descriptor_actual_is_undecided() {
     for name in [
         "constant_zero",
         "constant_minus_one",
+        "arithmetic_actual",
+        "untested_sentinel",
+        "caller_holder",
         "global_holder",
         "global_holder_constant",
-        "caller_holder",
+        "rebound_formal",
     ] {
-        let (_, leaves, _) = &rows[name];
+        let (status, leaves, keys) = &rows[name];
+        assert_eq!(
+            *status,
+            AnalysisStatus::Pending,
+            "{name}: {leaves:?} {keys:?}"
+        );
         assert!(
             leaves
                 .iter()
                 .any(|leaf| leaf.contains("retention-undecided")),
             "{name}: {leaves:?}"
+        );
+    }
+    for name in ["member_actual", "caller_fd_closed_while_held"] {
+        let (status, leaves, keys) = &rows[name];
+        assert_eq!(
+            *status,
+            AnalysisStatus::Unknown,
+            "{name}: {leaves:?} {keys:?}"
         );
     }
     let (status, leaves, _) = &rows["pointer_null_constant_control"];

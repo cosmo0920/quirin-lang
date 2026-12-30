@@ -538,14 +538,12 @@ pub fn undecided_description(callee: &str, retained: &str, holder: &str) -> Stri
     )
 }
 
-/// Integration fix (FQ10; cards FQ-34 and FQ-41): the refusal of an undecided
-/// retention of a descriptor (`resource_retained_by` of a `resource_kind(fd,
-/// descriptor)` `i32`, contract specification C04.14 "Retained descriptors").
-/// The USER DECISION 2026-10-05 FQ-41 reads as a named review is about "a
-/// pointer retained in a holder"; whether a descriptor retention is one named
-/// act is not decided, so this text is deliberately not the
-/// [`undecided_description`] form, [`named_undecided_retention`] never reads it,
-/// and it stays `Unknown` (follow-up `RETENTION-DESCRIPTOR-UNDECIDED-PENDING`).
+/// Card **FQ-34** / **RETENTION-DESCRIPTOR-UNDECIDED-PENDING**: the refusal of
+/// an undecided retention of a descriptor (`resource_retained_by` of a
+/// `resource_kind(fd, descriptor)` `i32`, contract specification §C04.14
+/// "Retained descriptors"). When both the retained descriptor and the holder
+/// are spelled, [`named_undecided_retention`] reads it as a named
+/// lifetime-review hold (`Pending`, never `Safe`).
 #[must_use]
 pub fn descriptor_undecided_description(callee: &str, retained: &str, holder: &str) -> String {
     format!(
@@ -554,31 +552,35 @@ pub fn descriptor_undecided_description(callee: &str, retained: &str, holder: &s
     )
 }
 
-/// Card **FQ-41** (follow-up `RETENTION-UNDECIDED-PENDING`; rule 12t amended
-/// in place): the callee, retained actual and holder a call-site refusal of an
-/// undecided retention names, when `description` is exactly one
-/// ([`undecided_description`]) and both the retained actual and the holder are
-/// spelled. `None` for everything else: an actual the reader could not read
-/// (`?`), an exit refusal ([`exit_description`], [`poisoned_exit_description`]),
-/// a release while held, an overwrite refusal of rules 70 or 116, and any text
-/// that merely resembles one.
+/// Card **FQ-41** (`RETENTION-UNDECIDED-PENDING`) and card
+/// **RETENTION-DESCRIPTOR-UNDECIDED-PENDING** (rule 12t amended in place): the
+/// callee, retained actual and holder a call-site refusal of an undecided
+/// retention names, when `description` is exactly [`undecided_description`] or
+/// [`descriptor_undecided_description`] and both the retained actual and the
+/// holder are spelled. `None` for everything else: an actual the reader could
+/// not read (`?`), an exit refusal ([`exit_description`],
+/// [`poisoned_exit_description`]), a release while held, an overwrite refusal
+/// of rules 70 or 116, and any text that merely resembles one.
 ///
 /// USER DECISION 2026-10-05 (contract specification §C04.14, verbatim): "the
 /// caller keeps custody but must establish that `P`'s object outlives the
 /// holder (or the holder is reset or destroyed first), otherwise Pending or
 /// Unknown, never Safe". A refusal this function reads is the one whose
 /// outlives obligation a person can resolve by one named act, a review that
-/// the named holder does not outlive the named object (or is reset or destroyed
-/// before it is released); the gateway classifies it `Pending`
-/// (`legacy_verdict::is_held_call`). Every other retention refusal stays
-/// `Unknown`. The Lean model is `QCore.RetentionUndecidedPending`.
+/// the named holder does not outlive the named object or descriptor (or is
+/// reset or destroyed before it is released); the gateway classifies it
+/// `Pending` (`legacy_verdict::is_held_call`). Every other retention refusal
+/// stays `Unknown`. The Lean model is `QCore.RetentionUndecidedPending`.
 #[must_use]
 pub fn named_undecided_retention(description: &str) -> Option<(&str, &str, &str)> {
     let rest = description.strip_prefix("call to `")?;
     let rest = rest.strip_suffix(&format!(
         "`, whose lifetime this body does not decide against it ({UNDECIDED})"
     ))?;
-    let (callee, rest) = rest.split_once("` retains `")?;
+    let (callee, rest) = rest.split_once("` retains ")?;
+    let rest = rest
+        .strip_prefix('`')
+        .or_else(|| rest.strip_prefix("descriptor `"))?;
     let (retained, holder) = rest.split_once("` in `")?;
     let named = |text: &str| !text.is_empty() && text != "?" && !text.contains('`');
     (named(callee) && named(retained) && named(holder)).then_some((callee, retained, holder))
