@@ -55,6 +55,30 @@
       ]
     },
     {
+      "function": "calculate_checksum_len",
+      "module": "chunkio/cio_file.qv",
+      "contract_sha256": "992b7d0ae68d817bf88da23de480ae9d886d34e567f0e0d9b0beb10948ae3729",
+      "pinned_at": "2026-12-30T10:32:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/src/cio_file.c",
+              "kind": "definition",
+              "declaration_sha256": "f97a8e595516df778df8cacec95ae8a824c2b26b8c7920948cf46435d4e27f19",
+              "body_sha256": "7b446855278a5f84537a6cac423fdd7ee6445b1948f05b3a10c89ce132737a3e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_chunk_close",
       "module": "chunkio/resource_open_close.qv",
       "contract_sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",

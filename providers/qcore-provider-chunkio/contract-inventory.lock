@@ -558,8 +558,8 @@
       "sha256": "7e3ef1298a9a0ac5ae61d70cd98dd09da68d0678c6e7155b8654c30f9aa66770"
     },
     "chunkio/cio_file.qv": {
-      "clause_count": 72,
-      "declaration_count": 14,
+      "clause_count": 78,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 4,
@@ -595,6 +595,22 @@
             "result": "none",
             "written": [
               1
+            ]
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "calculate_checksum_len",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none",
+            "written": [
+              2
             ]
           },
           "resource_table": "functions"
@@ -700,7 +716,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "1aaa5e14848edd6f45f61b4561ec44dc8fe4f3cb6b4e701e5759c002fff88946"
+      "sha256": "7b335c889f6584ae83945b1634f95764f2605f7c3a5e155a6538379db874892d"
     },
     "chunkio/cio_file_st.qv": {
       "clause_count": 14,

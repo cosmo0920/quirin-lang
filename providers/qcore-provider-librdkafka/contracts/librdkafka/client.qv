@@ -323,17 +323,20 @@ contract {
 // ## Configuration
 //
 // `rd_kafka_anyconf_dump(scope, conf, cntp, only_modified,
-// redact_sensitive)` (static, `rdkafka_conf.c:3442-3487`) allocates an array
+// redact_sensitive)` (static, `rdkafka_conf.c:3442-3489`) allocates an array
 // of `2 * N` string pointers (`rd_calloc`), fills it with fresh copies of each
 // property's name and value (`rd_strdup`, `rd_malloc`), stores the count in
-// `*cntp` and returns the array as `const char **` (rule 12v). The array and
-// its strings are the caller's (`rd_kafka_conf_dump_free`); `conf` is read.
+// `*cntp` (line 3486, single return at line 3488 — unconditional write, card
+// OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER at 26af7778b) and returns the array
+// as `const char **` (rule 12v). The array and its strings are the caller's
+// (`rd_kafka_conf_dump_free`); `conf` is read.
 extern fn rd_kafka_anyconf_dump(scope: i32, conf: ptr<const, u8>, cntp: ptr<mut, u8>, only_modified: u8, redact_sensitive: u8) -> ptr<mut, ptr<const, u8>>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(scope);
     ensures normal resource_borrowed(conf);
     ensures normal resource_borrowed(cntp);
+    ensures normal resource_written(cntp);
     ensures normal resource_borrowed(only_modified);
     ensures normal resource_borrowed(redact_sensitive);
     ensures normal resource_return_owned(nullable);
@@ -4798,4 +4801,78 @@ contract {
 };
 
 // END OP-CALLBACK-MEMBER-PATH-RELEASE
+
+// ## Unconditional out-parameter writers (Card OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER)
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7
+// (`lib/librdkafka-2.15.0/src/`):
+// - `rd_string_split` (`rdstring.c:449-554`): sets `*cntp = 0` on entry (462)
+//   and `*cntp = i` (551) before the sole return (553); returns a single
+//   `rd_malloc` allocation (owned, nullable).
+// - `rd_kafka_oidc_client_credentials_build_post_fields`
+//   (`rdkafka_sasl_oauthbearer_oidc.c:205-222`, static): both arms of
+//   `if (scope_size == 0)` (212-221) store a fresh owned string
+//   (`rd_strdup`/`rd_malloc`) through `*post_fields` (`resource_out`) and the
+//   byte length through `*post_fields_size` (`resource_written`).
+// - `rd_kafka_AuthorizedOperations_parse` (`rdkafka_admin.c:7775-7811`,
+//   static): writes `*cntp = -1` before `return NULL` (7783-7784), or
+//   `*cntp = count` (7792) before `return rd_malloc(1)` (7798) or
+//   `return operations` (7810); returns owned nullable allocation.
+// - `rd_kafka_ConfigResource_configs` (`rdkafka_admin.c:3071-3077`): writes
+//   `*cntp = rd_list_cnt(&config->config)` (3073) before both `return NULL`
+//   (3075) and returning interior `config->config.rl_elems` (3076).
+// - `rd_slice_get_iov` (`rdbuf.c:1145-1168`): single return (1167) after
+//   `*iovcntp = iovcnt` (1165). `iovs` is filled only up to `iovcnt <= iov_max`
+//   so only `iovcntp` is `resource_written`.
+
+extern fn rd_string_split(input: ptr<const, u8>, sep: i8, skip_empty: u8, cntp: ptr<mut, u8>) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(sep);
+    ensures normal resource_borrowed(skip_empty);
+    ensures normal resource_borrowed(cntp);
+    ensures normal resource_written(cntp);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_oidc_client_credentials_build_post_fields(scope: ptr<const, u8>, post_fields: ptr<mut, ptr<mut, u8>>, post_fields_size: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_out(post_fields, nullable);
+    ensures normal resource_borrowed(post_fields_size);
+    ensures normal resource_written(post_fields_size);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_AuthorizedOperations_parse(authorized_operations: i32, cntp: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(authorized_operations);
+    ensures normal resource_borrowed(cntp);
+    ensures normal resource_written(cntp);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_ConfigResource_configs(config: ptr<const, u8>, cntp: ptr<mut, u8>) -> ptr<mut, ptr<const, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(cntp);
+    ensures normal resource_written(cntp);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};
+
+extern fn rd_slice_get_iov(slice: ptr<const, u8>, iovs: ptr<mut, u8>, iovcntp: ptr<mut, u8>, iov_max: usize, size_max: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slice);
+    ensures normal resource_borrowed(iovs);
+    ensures normal resource_borrowed(iovcntp);
+    ensures normal resource_written(iovcntp);
+    ensures normal resource_borrowed(iov_max);
+    ensures normal resource_borrowed(size_max);
+    ensures normal resource_return_none();
+};
 

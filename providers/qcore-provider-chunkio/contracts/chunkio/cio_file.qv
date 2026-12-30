@@ -35,6 +35,20 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER, audited against Fluent Bit
+// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7 (`lib/chunkio/src/cio_file.c:90-107`,
+// static): single path computes CRC32 over `cf->map` and unconditionally writes
+// `*out = val` at line 106 before returning.
+extern fn calculate_checksum_len(cf: ptr<mut, u8>, content_length: usize, out: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(content_length);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out);
+    ensures normal resource_return_none();
+};
+
 // Card X8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
 // (`lib/chunkio/src/cio_file.c`, prototypes in
 // `lib/chunkio/include/chunkio/cio_file.h`):
