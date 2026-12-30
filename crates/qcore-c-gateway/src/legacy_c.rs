@@ -494,6 +494,9 @@ pub(crate) mod keep_or_deliver;
 pub(crate) mod observation_leak;
 #[path = "legacy_owned_unless.rs"]
 pub(crate) mod owned_unless;
+// Card CUSTODY-BREAKAGE-HELPER-ADOPTION: derived helper adoption call route.
+#[path = "legacy_helper_adoption.rs"]
+pub(crate) mod helper_adoption;
 // Card OUT-SLOT-MEMBER-THEN-FRESH (gateway rule 96).
 #[path = "legacy_member_move_out.rs"]
 pub(crate) mod member_move_out;
@@ -1793,6 +1796,13 @@ pub struct LegacyCfg {
     /// source.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub untracked_member_stores: BTreeMap<String, String>,
+    /// Card **CUSTODY-BREAKAGE-HELPER-ADOPTION**: the helper-adoption callees
+    /// whose direct calls this CFG lowered, keyed by callee name with their
+    /// adopted `(parameter, field)` entries. Empty (and omitted) in every body
+    /// without one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub helper_adoptions:
+        BTreeMap<String, Vec<qcore_schemas::helper_adoption::HelperAdoptionMember>>,
     /// Card **CB-5** (rule 5h): the decision nodes of the scalar accessor
     /// comparisons (`*F() == K`, `*F() != K`), each with the comparison it
     /// observes and the successor on which `*F() == K`. The decision refines
@@ -5018,6 +5028,11 @@ fn build_function_cfg_unscoped(
     // only by its direct-call route.
     let owned_unless_environment = owned_unless::minted_environment(body_slice, contracts);
     let contracts = owned_unless_environment.as_ref().unwrap_or(contracts);
+    // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: the owned-result reading of every
+    // derived helper adoption summary the body names, under its minted name,
+    // read only by its direct-call route.
+    let helper_adoption_environment = helper_adoption::minted_environment(body_slice, contracts);
+    let contracts = helper_adoption_environment.as_ref().unwrap_or(contracts);
     let normalized = out_alias::normalize(tokens, function, contracts);
     census_stage("out-alias", tokens, normalized.as_ref());
     let tokens = normalized.as_deref().unwrap_or(tokens);
@@ -5527,6 +5542,9 @@ fn build_function_cfg_unscoped(
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.
     owned_unless::settle(&mut cfg, contracts);
+    // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: the helper-adoption callees this
+    // body's calls were lowered under.
+    helper_adoption::settle(&mut cfg, contracts);
     // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
     // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
     bound_untracked_store_address_route::settle(&mut cfg, &parser);
@@ -8675,6 +8693,15 @@ impl Parser<'_> {
         let owned_unless = self.owned_unless_call(tokens, line, &instruction);
         if let Some(statement) =
             self.unless_a_hidden_place("owned_unless_call", tokens, line, &before, owned_unless)
+        {
+            return statement;
+        }
+        // Card CUSTODY-BREAKAGE-HELPER-ADOPTION, likewise: a direct call to a
+        // same-unit helper carrying a derived adoption summary.
+        let before = self.probe_state();
+        let adopted = self.helper_adoption_call(tokens, line, &instruction);
+        if let Some(statement) =
+            self.unless_a_hidden_place("helper_adoption_call", tokens, line, &before, adopted)
         {
             return statement;
         }

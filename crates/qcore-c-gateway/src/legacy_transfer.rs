@@ -2842,6 +2842,8 @@ pub(super) struct TransferContext<'a> {
     /// Card **R130-CFL-ARENA-EXT** (rule 111): the CFG's owned-unless callees
     /// with their selecting positions; empty elsewhere.
     pub(super) owned_unless: BTreeMap<String, usize>,
+    pub(super) helper_adoptions:
+        BTreeMap<String, Vec<qcore_schemas::helper_adoption::HelperAdoptionMember>>,
     /// Card **R135-2** (rule 118): pointer roots eligible for rule 11d's
     /// bound-untracked premise in `ScalarMemberStore` and
     /// `ContractCall::aggregate_addresses`.
@@ -3088,6 +3090,7 @@ fn analyze_cfg_with_entry_collected(
             .chain(entry_custody.site_kinds.clone())
             .collect(),
         owned_unless: cfg.owned_unless.clone(),
+        helper_adoptions: cfg.helper_adoptions.clone(),
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
         correlated_prunes: BTreeMap::new(),
     };
@@ -6665,6 +6668,18 @@ pub(super) fn transfer_base(
                             produced_sites,
                         );
                     }
+                    if let Some(adoptions) = context.helper_adoptions.get(called) {
+                        super::helper_adoption::after_call(
+                            function,
+                            node.line,
+                            called,
+                            adoptions,
+                            arguments,
+                            produced_sites,
+                            &mut state,
+                            diagnostics,
+                        );
+                    }
                     // Rule 119 (card R135-3): if a `Derived(Borrowed)` callee
                     // took a member actual of a clean name-only derived base
                     // (e.g. `flb_input_name(input_chunk->in)`), bind its
@@ -7827,6 +7842,29 @@ fn resource_action(
         // on every path.
         if escape {
             field_link_join_route::record_escape_exposure(function, line, state, site);
+            // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: an escaping aggregate whose
+            // field link still points to a released identity would publish a
+            // dangling member; refuse fail-closed rather than reporting Safe.
+            if let Some(fields) = state.field_links.get(&site) {
+                for (field, children) in fields {
+                    if children.iter().any(|child| {
+                        state
+                            .resources
+                            .get(child)
+                            .is_some_and(|&status| status & RELEASED != 0)
+                    }) {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::Unsupported {
+                                description: format!(
+                                    "escaping `{source}` holds dangling field link `{field}` to a released identity"
+                                ),
+                            },
+                        });
+                    }
+                }
+            }
         }
         let refused = cascade_resource_action(state, site, escape);
         field_link_join_route::report_escape_refusal(function, line, &refused, diagnostics);
@@ -8159,10 +8197,12 @@ pub(super) fn apply_contract_call(
                     && !member_stated.contains(source)
                     && let Some(pointer) = state.pointers.get(source)
                 {
+                    let mut has_linked_fields = false;
                     let mut linked_children = BTreeSet::new();
                     for &owner in &pointer.targets {
                         if let Some(fields) = state.field_links.get(&owner) {
                             for &child in fields.values().flatten() {
+                                has_linked_fields = true;
                                 if state
                                     .resources
                                     .get(&child)
@@ -8173,7 +8213,7 @@ pub(super) fn apply_contract_call(
                             }
                         }
                     }
-                    if !linked_children.is_empty() {
+                    if has_linked_fields {
                         diagnostics.insert(LegacyDiagnostic {
                             function: function.to_owned(),
                             line,
@@ -8183,7 +8223,9 @@ pub(super) fn apply_contract_call(
                                 ),
                             },
                         });
-                        refused_operands::withdraw(state, &linked_children);
+                        if !linked_children.is_empty() {
+                            refused_operands::withdraw(state, &linked_children);
+                        }
                     }
                 }
                 check_event_registration_on_release(
@@ -8270,10 +8312,12 @@ pub(super) fn apply_contract_call(
                     "free" | "flb_free" | "cfl_free" | "mk_mem_free" | "rd_free" | "cio_mem_free"
                 );
                 if !is_raw_flat_free && !member_stated.contains(source) {
+                    let mut has_linked_fields = false;
                     let mut linked_children = BTreeSet::new();
                     for &owner in &pointer.targets {
                         if let Some(fields) = state.field_links.get(&owner) {
                             for &child in fields.values().flatten() {
+                                has_linked_fields = true;
                                 if state
                                     .resources
                                     .get(&child)
@@ -8284,7 +8328,7 @@ pub(super) fn apply_contract_call(
                             }
                         }
                     }
-                    if !linked_children.is_empty() {
+                    if has_linked_fields {
                         diagnostics.insert(LegacyDiagnostic {
                             function: function.to_owned(),
                             line,
@@ -8294,7 +8338,9 @@ pub(super) fn apply_contract_call(
                                 ),
                             },
                         });
-                        refused_operands::withdraw(state, &linked_children);
+                        if !linked_children.is_empty() {
+                            refused_operands::withdraw(state, &linked_children);
+                        }
                     }
                 }
                 check_event_registration_on_release(
@@ -10000,6 +10046,12 @@ pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
     state.conditional_replacements.remove(&site);
     // Card W43-INDEXED-RESOURCE-COLLECTIONS: a null array has no elements.
     state.collections.remove(&site);
+    // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: a null result holds no outgoing
+    // aggregate edges either, so any adopted/contained actual stays with the
+    // caller on the `result == NULL` branch.
+    state.contained.remove(&site);
+    state.field_links.remove(&site);
+    state.partial_links.remove(&site);
     // The null alternative has no child at this site. Remove precisely
     // its incoming aggregate edges, retaining every sibling obligation.
     state.contained.retain(|_, children| {
@@ -10007,6 +10059,13 @@ pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
         !children.is_empty()
     });
     state.field_links.retain(|_, fields| {
+        fields.retain(|_, children| {
+            children.remove(&site);
+            !children.is_empty()
+        });
+        !fields.is_empty()
+    });
+    state.partial_links.retain(|_, fields| {
         fields.retain(|_, children| {
             children.remove(&site);
             !children.is_empty()

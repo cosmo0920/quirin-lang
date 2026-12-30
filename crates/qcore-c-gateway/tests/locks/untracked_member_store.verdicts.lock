@@ -4,7 +4,7 @@
       "contracts": "untracked_member_store",
       "contracts_sha256": "7412bfdefd3014b4122a63165a5a4f477b62a8febc9af4a39a6e7ddccef063ba",
       "diagnostics": [
-        "unsupported:call to uncontracted function `adopt`"
+        "unsupported:possibly-null resource `obj` returned under a non-null result mode"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -15,8 +15,7 @@
       "contracts": "untracked_member_store",
       "contracts_sha256": "7412bfdefd3014b4122a63165a5a4f477b62a8febc9af4a39a6e7ddccef063ba",
       "diagnostics": [
-        "unknown_alias:o",
-        "unsupported:call to uncontracted function `adopt`"
+        "unsupported:release of `o` through `um_object_destroy` with linked fields; sub-field custody is unmodeled"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -38,7 +37,7 @@
       "contracts": "untracked_member_store",
       "contracts_sha256": "7412bfdefd3014b4122a63165a5a4f477b62a8febc9af4a39a6e7ddccef063ba",
       "diagnostics": [
-        "unsupported:call to uncontracted function `adopt_opaque`"
+        "unsupported:possibly-null resource `obj` returned under a non-null result mode"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -49,7 +48,7 @@
       "contracts": "untracked_member_store",
       "contracts_sha256": "7412bfdefd3014b4122a63165a5a4f477b62a8febc9af4a39a6e7ddccef063ba",
       "diagnostics": [
-        "unsupported:call to uncontracted function `adopt`"
+        "unsupported:possibly-null resource `obj` returned under a non-null result mode"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -99,7 +98,7 @@
       "contracts_sha256": "7412bfdefd3014b4122a63165a5a4f477b62a8febc9af4a39a6e7ddccef063ba",
       "diagnostics": [
         "leak",
-        "unsupported:call to uncontracted function `adopt`"
+        "unsupported:possibly-null resource `obj` returned under a non-null result mode"
       ],
       "entry": "w",
       "rule_citation": null,

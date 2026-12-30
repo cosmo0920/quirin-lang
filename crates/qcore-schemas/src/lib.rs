@@ -40,6 +40,8 @@ pub mod contract_revision;
 pub mod contract_supersession;
 pub mod digest;
 pub mod handoff;
+// Card CUSTODY-BREAKAGE-HELPER-ADOPTION: derived helper adoption summaries.
+pub mod helper_adoption;
 pub mod identity;
 // Card OUT-SLOT-CONDITIONAL-DELIVERY (gateway rule 85): in-out slots.
 pub mod keep_or_deliver;

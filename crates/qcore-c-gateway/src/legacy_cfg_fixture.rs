@@ -72,6 +72,7 @@ impl LegacyCfg {
             bound_untracked_roots: Default::default(),
             correlated_guards: Default::default(),
             untracked_member_stores: Default::default(),
+            helper_adoptions: Default::default(),
             scalar_observations: Default::default(),
             pass_guarded_sites: Default::default(),
             nonzero_scalar_writes: Default::default(),

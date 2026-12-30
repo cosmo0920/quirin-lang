@@ -291,14 +291,13 @@ fn rule_74aa_pins() {
         (
             "adopt_01_caller_hands_an_owned_value",
             "Unknown",
-            &["unsupported:call to uncontracted function `adopt`"],
+            &["unsupported:possibly-null resource `obj` returned under a non-null result mode"],
         ),
         (
             "adopt_02_caller_releases_the_value_after_adoption",
             "Unknown",
             &[
-                "unknown_alias:o",
-                "unsupported:call to uncontracted function `adopt`",
+                "unsupported:release of `o` through `um_object_destroy` with linked fields; sub-field custody is unmodeled",
             ],
         ),
         (
@@ -309,12 +308,12 @@ fn rule_74aa_pins() {
         (
             "adopt_05_external_caller_hands_an_owned_value",
             "Unknown",
-            &["unsupported:call to uncontracted function `adopt`"],
+            &["unsupported:possibly-null resource `obj` returned under a non-null result mode"],
         ),
         (
             "adopt_04_opaque_member",
             "Unknown",
-            &["unsupported:call to uncontracted function `adopt_opaque`"],
+            &["unsupported:possibly-null resource `obj` returned under a non-null result mode"],
         ),
         ("control_01_inline_linked_store", "Safe", &[]),
         ("control_02_scalar_member_helper", "Safe", &[]),

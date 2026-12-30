@@ -1036,6 +1036,8 @@ fn in_force(environment: &ResourceContracts, name: &str) -> bool {
         || environment.lifetime_summary(name).is_some()
         // Card R130-CFL-ARENA-EXT (§C04.3.7).
         || environment.owned_unless_declarations().contains_key(name)
+        // Card CUSTODY-BREAKAGE-HELPER-ADOPTION.
+        || environment.helper_adoption_declarations().contains_key(name)
 }
 
 /// Whether `environment` holds `name` for a human act.
@@ -1099,6 +1101,7 @@ fn read(spelling: &str, environment: &ResourceContracts) -> Spelling {
         crate::legacy_c::keep_or_deliver::NULL_PREFIX,
         crate::legacy_c::keep_or_deliver::KEPT_PREFIX,
         crate::legacy_c::owned_unless::MINTED_PREFIX,
+        crate::legacy_c::helper_adoption::MINTED_PREFIX,
     ];
     for prefix in held {
         if let Some(rest) = spelling.strip_prefix(prefix) {

@@ -433,6 +433,9 @@ mod member_store_retention;
 // every pointer store writes a neutral constant into an unrebound formal.
 mod neutral_init_summary;
 mod untracked_member_store;
+// Card CUSTODY-BREAKAGE-HELPER-ADOPTION: derived adoption summary for a
+// same-unit helper storing an unrebound formal into its returned fresh result.
+mod helper_adoption;
 // Card CG10-READER-GAPS (rule 71): a logical AND before a parenthesised
 // name is not its address.
 mod logical_and_operand;

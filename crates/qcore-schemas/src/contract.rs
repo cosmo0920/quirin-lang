@@ -1829,6 +1829,13 @@ pub struct ResourceContracts {
     /// so every environment without one serializes as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
+    /// Card **CUSTODY-BREAKAGE-HELPER-ADOPTION**: derived helper adoption
+    /// summaries, keyed by function name and disjoint from `functions`. Never
+    /// in [`Self::functions`]: every consumer that does not read helper
+    /// adoption sees an uncontracted callee (rule 74a / 74aa). Omitted when
+    /// empty, so every environment without one serializes as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    helper_adoptions: BTreeMap<String, crate::helper_adoption::HelperAdoptionContract>,
     /// Card **OUT-PARAM-ON-RETURN-INIT** (§C04.13.3, gateway rule 123): the
     /// return-correlated writes a declaration states, keyed by function name.
     /// Never custody: the name keeps its entry in whichever custody table it
@@ -1890,6 +1897,7 @@ pub struct RestrictedEnvironment {
     member_effects: BTreeMap<String, crate::member_effect::MemberEffectSummary>,
     keep_or_deliver: BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>,
     owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
+    helper_adoptions: BTreeMap<String, crate::helper_adoption::HelperAdoptionContract>,
     written_on_return: BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>>,
     platform_functions: BTreeMap<String, Vec<PlatformScopedContract>>,
     active_target: Option<String>,
@@ -1904,6 +1912,8 @@ pub struct RestrictedEnvironment {
     whole_member_effects: Option<BTreeMap<String, crate::member_effect::MemberEffectSummary>>,
     whole_keep_or_deliver: Option<BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>>,
     whole_owned_unless: Option<BTreeMap<String, crate::owned_unless::OwnedUnlessContract>>,
+    whole_helper_adoptions:
+        Option<BTreeMap<String, crate::helper_adoption::HelperAdoptionContract>>,
 }
 
 impl RestrictedEnvironment {
@@ -1943,6 +1953,7 @@ impl RestrictedEnvironment {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            helper_adoptions,
             written_on_return,
             platform_functions,
             active_target,
@@ -1991,6 +2002,10 @@ impl RestrictedEnvironment {
                 .whole_owned_unless
                 .as_ref()
                 .is_some_and(|whole| whole != owned_unless)
+            || self
+                .whole_helper_adoptions
+                .as_ref()
+                .is_some_and(|whole| whole != helper_adoptions)
         {
             return false;
         }
@@ -2022,6 +2037,7 @@ impl RestrictedEnvironment {
                 && self.member_effects.get(name) == member_effects.get(name)
                 && self.keep_or_deliver.get(name) == keep_or_deliver.get(name)
                 && self.owned_unless.get(name) == owned_unless.get(name)
+                && self.helper_adoptions.get(name) == helper_adoptions.get(name)
                 && self.written_on_return.get(name) == written_on_return.get(name)
                 && self.platform_functions.get(name) == platform_functions.get(name)
         })
@@ -2354,6 +2370,9 @@ impl std::fmt::Debug for ResourceContracts {
         if !self.owned_unless.is_empty() {
             formatter.field("owned_unless", &self.owned_unless);
         }
+        if !self.helper_adoptions.is_empty() {
+            formatter.field("helper_adoptions", &self.helper_adoptions);
+        }
         // Card OUT-PARAM-ON-RETURN-INIT: likewise.
         if !self.written_on_return.is_empty() {
             formatter.field("written_on_return", &self.written_on_return);
@@ -2550,6 +2569,7 @@ impl ResourceContracts {
                 || self.retaining.contains_key(name)
                 || self.guarded_retaining.contains_key(name)
                 || self.owned_unless.contains_key(name)
+                || self.helper_adoptions.contains_key(name)
                 || self.pending_review.contains_key(name)
                 || self.inferred_lifetimes.contains_key(name))
     }
@@ -2616,6 +2636,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            helper_adoptions,
             written_on_return,
             platform_functions,
             active_target,
@@ -2648,6 +2669,7 @@ impl ResourceContracts {
             && *member_effects == other.member_effects
             && *keep_or_deliver == other.keep_or_deliver
             && *owned_unless == other.owned_unless
+            && *helper_adoptions == other.helper_adoptions
             && *written_on_return == other.written_on_return
             && *platform_functions == other.platform_functions
             && *active_target == other.active_target
@@ -2784,6 +2806,7 @@ impl ResourceContracts {
         let mut read_member_effects = false;
         let mut read_keep_or_deliver = false;
         let mut read_owned_unless = false;
+        let mut read_helper_adoptions = false;
         for accessor in &log.whole_map_reads {
             match accessor.as_str() {
                 "source_assumptions" => read_source_assumptions = true,
@@ -2799,6 +2822,7 @@ impl ResourceContracts {
                 "member_effects" => read_member_effects = true,
                 "keep_or_deliver" => read_keep_or_deliver = true,
                 "owned_unless" => read_owned_unless = true,
+                "helper_adoptions" => read_helper_adoptions = true,
                 _ => return None,
             }
         }
@@ -2834,6 +2858,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            helper_adoptions,
             written_on_return,
             platform_functions,
             active_target,
@@ -2882,6 +2907,7 @@ impl ResourceContracts {
             member_effects: pick(member_effects, &names),
             keep_or_deliver: pick(keep_or_deliver, &names),
             owned_unless: pick(owned_unless, &names),
+            helper_adoptions: pick(helper_adoptions, &names),
             written_on_return: pick(written_on_return, &names),
             platform_functions: pick(platform_functions, &names),
             active_target: active_target.clone(),
@@ -2894,6 +2920,7 @@ impl ResourceContracts {
             whole_member_effects: read_member_effects.then(|| member_effects.clone()),
             whole_keep_or_deliver: read_keep_or_deliver.then(|| keep_or_deliver.clone()),
             whole_owned_unless: read_owned_unless.then(|| owned_unless.clone()),
+            whole_helper_adoptions: read_helper_adoptions.then(|| helper_adoptions.clone()),
             names,
         };
         Some((snapshot, read_source_assumptions))
@@ -2945,6 +2972,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            helper_adoptions,
             written_on_return,
             platform_functions,
             active_target,
@@ -2994,6 +3022,12 @@ impl ResourceContracts {
             if let Some(declaration) = owned_unless.get(name) {
                 tables["owned_unless"] =
                     serde_json::to_value(declaration).map_err(|error| error.to_string())?;
+            }
+            // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: likewise a derived
+            // adoption summary.
+            if let Some(adoption) = helper_adoptions.get(name) {
+                tables["helper_adoptions"] =
+                    serde_json::to_value(adoption).map_err(|error| error.to_string())?;
             }
             // Card OUT-PARAM-ON-RETURN-INIT: likewise a return-correlated
             // write.
@@ -3078,6 +3112,7 @@ impl ResourceContracts {
             member_effects,
             keep_or_deliver,
             owned_unless,
+            helper_adoptions,
             written_on_return,
             platform_functions,
             active_target: _,
@@ -3106,6 +3141,7 @@ impl ResourceContracts {
             || member_effects.contains_key(name)
             || keep_or_deliver.contains_key(name)
             || owned_unless.contains_key(name)
+            || helper_adoptions.contains_key(name)
             || written_on_return.contains_key(name)
             || platform_functions.contains_key(name)
     }
@@ -3145,6 +3181,7 @@ impl ResourceContracts {
             member_effects: BTreeMap::new(),
             keep_or_deliver: BTreeMap::new(),
             owned_unless: BTreeMap::new(),
+            helper_adoptions: BTreeMap::new(),
             written_on_return: BTreeMap::new(),
             platform_functions: BTreeMap::new(),
             active_target: None,
@@ -3239,6 +3276,45 @@ impl ResourceContracts {
     ) -> &BTreeMap<String, crate::owned_unless::OwnedUnlessContract> {
         self.lookups.whole("owned_unless");
         &self.owned_unless
+    }
+
+    /// Card **CUSTODY-BREAKAGE-HELPER-ADOPTION**: `name`'s derived helper
+    /// adoption summary, if it has one. Never in [`Self::functions`].
+    #[must_use]
+    pub fn helper_adoption(
+        &self,
+        name: &str,
+    ) -> Option<&crate::helper_adoption::HelperAdoptionContract> {
+        let found = self.helper_adoptions.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card CUSTODY-BREAKAGE-HELPER-ADOPTION: every derived helper adoption
+    /// summary in force.
+    #[must_use]
+    pub fn helper_adoption_declarations(
+        &self,
+    ) -> &BTreeMap<String, crate::helper_adoption::HelperAdoptionContract> {
+        self.lookups.whole("helper_adoptions");
+        &self.helper_adoptions
+    }
+
+    /// Card CUSTODY-BREAKAGE-HELPER-ADOPTION: install `name`'s derived helper
+    /// adoption summary. A name the ordinary table or a guarded interface
+    /// already holds keeps that entry and gets none; otherwise the name is
+    /// withheld from `functions` and installed only here.
+    pub fn insert_helper_adoption(
+        &mut self,
+        name: impl Into<String>,
+        summary: crate::helper_adoption::HelperAdoptionContract,
+    ) {
+        let name = name.into();
+        self.lookups.name(&name, self.functions.contains_key(&name));
+        if self.functions.contains_key(&name) || self.has_guarded_interface(&name) {
+            return;
+        }
+        self.helper_adoptions.insert(name, summary);
     }
 
     /// Card **OUT-PARAM-ON-RETURN-INIT** (§C04.13.3, gateway rule 123): the
@@ -4302,6 +4378,13 @@ impl ResourceContracts {
                 self.owned_unless.insert(name.clone(), declaration.clone());
             }
         }
+        // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: derived helper adoptions
+        // travel with the side tables.
+        for (name, adoption) in &from.helper_adoptions {
+            if !withdrawn(name) {
+                self.helper_adoptions.insert(name.clone(), adoption.clone());
+            }
+        }
         // Card OUT-PARAM-ON-RETURN-INIT: a return-correlated write travels
         // with its declaration, and a withdrawn declaration drops it.
         for (name, written) in &from.written_on_return {
@@ -4323,6 +4406,7 @@ impl ResourceContracts {
         self.retaining.remove(name);
         self.guarded_retaining.remove(name);
         self.owned_unless.remove(name);
+        self.helper_adoptions.remove(name);
         self.written_on_return.remove(name);
         // Card PLATFORM-ONLY-DECLARATION-SCOPE: nor does a target bring a
         // scoped declaration of the name back.

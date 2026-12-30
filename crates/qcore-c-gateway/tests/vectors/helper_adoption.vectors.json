@@ -1,0 +1,154 @@
+{
+  "lean_audit": "AuditHelperAdoption.lean",
+  "lean_module": "QCore.HelperAdoption",
+  "module": "helper_adoption",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_untracked_store"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_stores_unrebound_formal_to_result"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "store_on_all_result_paths"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "null_exit_reachable_from_store"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "result_owned"
+        }
+      ],
+      "lean_fn": "decideBody",
+      "lean_output_type": "BodyDecision",
+      "name": "body_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "publishAdoption",
+          "id": "valid_adopting_helper",
+          "input": {
+            "all_stores_unrebound_formal_to_result": true,
+            "has_untracked_store": true,
+            "null_exit_reachable_from_store": false,
+            "result_owned": true,
+            "store_on_all_result_paths": true
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "no_untracked_store",
+          "input": {
+            "all_stores_unrebound_formal_to_result": true,
+            "has_untracked_store": false,
+            "null_exit_reachable_from_store": false,
+            "result_owned": true,
+            "store_on_all_result_paths": true
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "rebound_or_non_result_store",
+          "input": {
+            "all_stores_unrebound_formal_to_result": false,
+            "has_untracked_store": true,
+            "null_exit_reachable_from_store": false,
+            "result_owned": true,
+            "store_on_all_result_paths": true
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "missing_on_some_result_path",
+          "input": {
+            "all_stores_unrebound_formal_to_result": true,
+            "has_untracked_store": true,
+            "null_exit_reachable_from_store": false,
+            "result_owned": true,
+            "store_on_all_result_paths": false
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "null_exit_reachable_after_store",
+          "input": {
+            "all_stores_unrebound_formal_to_result": true,
+            "has_untracked_store": true,
+            "null_exit_reachable_from_store": true,
+            "result_owned": true,
+            "store_on_all_result_paths": true
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "result_not_owned",
+          "input": {
+            "all_stores_unrebound_formal_to_result": true,
+            "has_untracked_store": true,
+            "null_exit_reachable_from_store": false,
+            "result_owned": false,
+            "store_on_all_result_paths": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualClass",
+          "name": "class"
+        }
+      ],
+      "lean_fn": "decideActual",
+      "lean_output_type": "CallDecision",
+      "name": "call_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "linkActual",
+          "id": "tracked_identity_actual",
+          "input": {
+            "class": "trackedIdentity"
+          }
+        },
+        {
+          "expected": "noLink",
+          "id": "null_constant_actual",
+          "input": {
+            "class": "nullConstant"
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "derived_pointer_actual",
+          "input": {
+            "class": "derivedPointer"
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "unknown_or_untracked_actual",
+          "input": {
+            "class": "unknownOrUntracked"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -677,6 +677,23 @@ pub(crate) fn derive_custody_summaries(
                         derivation.environment.insert_retaining(name, retaining);
                         installed = true;
                     }
+                    // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: a body that stores
+                    // an unrebound formal into a pointer member of the fresh
+                    // result it returns publishes a derived adoption summary,
+                    // withheld from the plain function map.
+                    None if contracts.contract(&name).is_none()
+                        && let Some(adoption) = crate::helper_adoption::infer(
+                            tokens,
+                            &name,
+                            &derivation.environment,
+                            infer_validated_summary,
+                        ) =>
+                    {
+                        derivation
+                            .environment
+                            .insert_helper_adoption(name, adoption);
+                        installed = true;
+                    }
                     None if let Some(lifetime) =
                         infer_lifetime_summary(tokens, &name, &derivation.environment).or_else(
                             || {
@@ -2353,7 +2370,17 @@ pub(crate) fn observations_match_class(
     // a member of an aggregate it tracks tells no caller that pointer was
     // borrowed: the aggregate may hold its object (an adoption, or a
     // result-holder retention rule 74a refuses).
-    if crate::untracked_member_store::withholds(&summary.cfg) {
+    // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: except while `helper_adoption::infer`
+    // validates a body whose stores are unrebound formals into its fresh result,
+    // published only in `helper_adoptions` (withheld from the plain function map).
+    if crate::untracked_member_store::withholds(&summary.cfg)
+        && !crate::helper_adoption::summary_admits(
+            &summary.cfg,
+            &entry.parameter_names,
+            observations,
+            contract,
+        )
+    {
         return false;
     }
     // (2) A function with no reachable exit describes no call behavior.

@@ -337,6 +337,7 @@ import QCore.GuardedDelete
 import QCore.GuardedSourceAdoption
 import QCore.HandOffDirect
 import QCore.HandOffStoredReturnObjectType
+import QCore.HelperAdoption
 import QCore.HolderFrameIdentity
 import QCore.HttpComputedLength
 import QCore.HypothesisGraph
@@ -933,6 +934,7 @@ import QCore.Vectors.FunctionTailVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.GenerationLivenessVectors
 import QCore.Vectors.GroupedPlaceVectors
+import QCore.Vectors.HelperAdoptionVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors
