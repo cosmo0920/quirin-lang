@@ -37,6 +37,7 @@ macro_rules! size_t_declaration {
 }
 
 #[cfg(all(windows, target_pointer_width = "64"))]
+#[allow(unused_macros)] // Not every suite that includes this file needs it.
 macro_rules! ssize_t_declaration {
     () => {
         "typedef long long ssize_t;\n"
@@ -44,6 +45,7 @@ macro_rules! ssize_t_declaration {
 }
 
 #[cfg(all(not(windows), target_pointer_width = "64"))]
+#[allow(unused_macros)] // Not every suite that includes this file needs it.
 macro_rules! ssize_t_declaration {
     () => {
         "typedef long ssize_t;\n" // llp64-scan: allow
@@ -51,6 +53,7 @@ macro_rules! ssize_t_declaration {
 }
 
 #[cfg(target_pointer_width = "32")]
+#[allow(unused_macros)] // Not every suite that includes this file needs it.
 macro_rules! ssize_t_declaration {
     () => {
         "typedef int ssize_t;\n"
@@ -58,4 +61,5 @@ macro_rules! ssize_t_declaration {
 }
 
 pub(crate) use size_t_declaration;
+#[allow(unused_imports)]
 pub(crate) use ssize_t_declaration;

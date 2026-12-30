@@ -58,8 +58,10 @@ fn record_co_live_is_noop_when_untracked() {
 
 #[test]
 fn record_co_live_marks_existing_live_and_self_reacquisition() {
-    let mut state = AbstractState::default();
-    state.track_co_live = true;
+    let mut state = AbstractState {
+        track_co_live: true,
+        ..AbstractState::default()
+    };
     state.resources.insert(1, LIVE);
     state.resources.insert(2, RELEASED);
 
@@ -73,11 +75,15 @@ fn record_co_live_marks_existing_live_and_self_reacquisition() {
 
 #[test]
 fn mutually_exclusive_join_defers_widening_past_eight_targets() {
-    let mut joined = AbstractState::default();
-    joined.track_co_live = true;
+    let mut joined = AbstractState {
+        track_co_live: true,
+        ..AbstractState::default()
+    };
     for site in 1..=12 {
-        let mut branch = AbstractState::default();
-        branch.track_co_live = true;
+        let mut branch = AbstractState {
+            track_co_live: true,
+            ..AbstractState::default()
+        };
         record_co_live(&mut branch, site);
         branch.resources.insert(site, LIVE);
         branch.pointers.insert(
@@ -116,8 +122,10 @@ fn mutually_exclusive_join_defers_widening_past_eight_targets() {
 
 #[test]
 fn co_live_targets_fail_closed_in_widening_exemption_and_observation() {
-    let mut state = AbstractState::default();
-    state.track_co_live = true;
+    let mut state = AbstractState {
+        track_co_live: true,
+        ..AbstractState::default()
+    };
     state.resources.insert(1, LIVE);
     record_co_live(&mut state, 2);
     state.resources.insert(2, LIVE);

@@ -20812,7 +20812,10 @@ offset stay refused. `QCore.DerivedMemberReturn.member_offset_classifies_as_memb
      reported, never discharged) and the call reports `Unsupported` (`release
      of `p` through `R` with linked fields; sub-field custody is unmodeled`):
      the function is `Unknown`. A caller that then releases the child itself
-     is `Unknown` too (the destructor may already have). Where the
+     is `Unknown` too (the destructor may already have). Card
+     CUSTODY-BREAKAGE-HELPER-ADOPTION: a child released *before* the call and
+     still linked refuses the call the same way (the destructor may release it
+     again); clearing the member first (`p->f = 0`) removes the link. Where the
      declaration states member custody the callback route decides or refuses
      every linked path after the call, exactly as before this rule (rules
      12o, 30). (2) **Offset returns.** An admitted `return` expression with

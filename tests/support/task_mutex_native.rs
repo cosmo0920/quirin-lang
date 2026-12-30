@@ -22,7 +22,7 @@ mod windows_c;
 
 #[cfg(target_os = "linux")]
 #[path = "thread_sanitizer.rs"]
-mod thread_sanitizer;
+pub mod thread_sanitizer;
 
 /// One native run. `failing` is the ordinal of the allocation or of the
 /// creation that is made to fail.

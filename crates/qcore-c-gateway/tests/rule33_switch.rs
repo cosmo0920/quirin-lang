@@ -69,7 +69,11 @@ extern fn tolower(c: i32) -> i32 contract {
 };
 "#;
 const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJSON*); void dt_store(struct cJSON*,struct cJSON*);";
-const CALLER: &str = "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);";
+const CALLER: &str = "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); p->child=0; dt_free(p);";
+/// Card CUSTODY-BREAKAGE-HELPER-ADOPTION (rule 124): the caller that does not
+/// clear `p->child`. `dt_free` states nothing about the members of `p`, so it
+/// may release the deleted item again.
+const STALE_CALLER: &str = "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);";
 const ARRAY_WRAPPERS: [&str; 2] = ["cJSON_DetachItemFromArray", "cJSON_DeleteItemFromArray"];
 
 /// The rows rule 33 makes `Safe` in this unit: both array wrappers, all four
@@ -130,8 +134,12 @@ fn environment() -> ResourceContracts {
 }
 
 fn program() -> LegacyProgramSummary {
+    program_with(CALLER)
+}
+
+fn program_with(caller: &str) -> LegacyProgramSummary {
     let source = format!(
-        "{frame}\n{DECLARATIONS}\nvoid subject(void) {{ {CALLER} }}",
+        "{frame}\n{DECLARATIONS}\nvoid subject(void) {{ {caller} }}",
         frame = frame()
     );
     qcore_c_gateway::legacy_c::analyze_legacy_c_translation_unit(&source, "subject", &environment())
@@ -202,6 +210,22 @@ fn with_nothing_off_rule_33_admits_the_frames_and_the_caller() {
         safe_rows(&program),
         BTreeSet::from(SAFE_WITH_RULE_33),
         "the unit's Safe rows with rule 33 on"
+    );
+}
+
+#[test]
+fn a_caller_that_keeps_the_released_link_is_refused_at_the_destructor() {
+    if std::env::var_os(CHILD).is_some() {
+        return;
+    }
+    let program = program_with(STALE_CALLER);
+    let row = &program.functions["subject"];
+    assert_eq!(row.status, AnalysisStatus::Unknown, "{row:#?}");
+    assert!(
+        leaves(row)
+            .iter()
+            .any(|leaf| leaf.contains("release of `p` through `dt_free` with linked fields")),
+        "{row:#?}"
     );
 }
 

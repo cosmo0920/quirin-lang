@@ -1113,10 +1113,11 @@ class LoadPathManifest(unittest.TestCase):
                           "quirin-provider-fluent-otel-proto": ["fluent_otel_proto/wellformed.qv"],
                           "quirin-provider-libc": ["libc/null_deref.qv", "libc/result_sets.qv"]})
         # Card FQ-57: every module in no view is recorded as another
-        # vocabulary (70 at base 3c96189ec); none claims the resource one.
+        # vocabulary (71 since `language/value_identity_builtins.qv`,
+        # card RSCM-VALUE-IDENTITY-BUILTINS); none claims the resource one.
         self.assertEqual(contracts.classify_view_refusals(HERE, manifest, {}), {
-            "excluded": 70, "vocabularies": {
-                "allocator-profile": 1, "callee-effect": 5, "declared-model": 3,
+            "excluded": 71, "vocabularies": {
+                "allocator-profile": 1, "callee-effect": 6, "declared-model": 3,
                 "language-corpus": 1, "lifecycle": 10, "observation": 18,
                 "source-policy": 32}})
         self.assertNotIn("chunkio/meta_len_bounds.qv", views["qcore-provider-chunkio"])

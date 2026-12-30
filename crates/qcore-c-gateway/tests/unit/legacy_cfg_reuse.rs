@@ -642,6 +642,7 @@ const STATE: &[(&str, &str, Class)] = &[
     ),
     // Read by the summary inference that follows a build, never by the build.
     ("legacy_summary.rs", "INFERRING_EXIT_CLASS", Class::Apart),
+    ("helper_adoption.rs", "DERIVING", Class::Apart),
     ("member_store_retention.rs", "DERIVING", Class::Unkeyed),
     ("neutral_init_summary.rs", "DERIVING", Class::Unkeyed),
     ("null_premise.rs", "FRAMES", Class::Unkeyed),
@@ -707,6 +708,7 @@ const STATE: &[(&str, &str, Class)] = &[
     ("member_handoff.rs", "VALIDATED", Class::Process),
     ("reading_site_evidence.rs", "MANIFEST", Class::Process),
     ("type_query_positions.rs", "VALIDATED", Class::Process),
+    ("value_identity_builtins.rs", "DECLARED", Class::Process),
     ("view_refinement.rs", "PRELUDE", Class::Process),
     ("audit_ir_store.rs", "NEXT", Class::Apart),
     ("census_progress.rs", "SINK", Class::Apart),

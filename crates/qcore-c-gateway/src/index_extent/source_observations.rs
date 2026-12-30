@@ -13114,6 +13114,14 @@ contract {
     ensures normal resource_return_none();
 };
 
+extern fn long_ret_zero_writer(result: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret == 0 ensures initialized(#result);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
 extern fn strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
@@ -13149,6 +13157,7 @@ typedef __SIZE_TYPE__ size_t;
 typedef __PTRDIFF_TYPE__ ssize_t;
 extern _Bool snappy_uncompressed_length(const char *buf, size_t len, size_t *result);
 extern ssize_t long_ret_writer(size_t *result);
+extern ssize_t long_ret_zero_writer(size_t *result);
 extern void *flb_malloc(size_t size);
 extern char *strchr(const char *s, int c);
 extern void *memcpy(void *dst, const void *src, size_t n);
@@ -13169,12 +13178,26 @@ int c1_snappy_bool_to_int(const char *in_data, size_t in_len) {
     return 0;
 }
 
-/* 1b. Negative control: narrowing ssize_t -> int must NOT preserve != 0 */
-int c1_narrowing_int_stays_unproved(void) {
+/* 1b. Narrowing ssize_t -> int preserves != 0: (int) 0 is 0, so a nonzero
+   narrowed value had a nonzero source (card RETURN-CORRELATED-WRITE-BYTE-COUNT,
+   QCore.ReturnCorrelatedWrite). */
+int c1_narrowing_int_not_zero(void) {
     size_t tmp_len;
     int result;
     result = long_ret_writer(&tmp_len);
     if (result == 0) {
+        return -1;
+    }
+    flb_malloc(tmp_len);
+    return 0;
+}
+
+/* 1c. Negative control: narrowing does NOT preserve == 0 (1 << 32 narrows to 0) */
+int c1_narrowing_int_zero_stays_unproved(void) {
+    size_t tmp_len;
+    int result;
+    result = long_ret_zero_writer(&tmp_len);
+    if (result != 0) {
         return -1;
     }
     flb_malloc(tmp_len);
@@ -13366,8 +13389,13 @@ int c1_int_to_ptr_cast_stays_unproved(void *evc) {
             obs.get("c1_snappy_bool_to_int")
         );
         assert!(
-            obs.contains_key("c1_narrowing_int_stays_unproved"),
-            "narrowing ssize_t -> int must stay unproved"
+            !obs.contains_key("c1_narrowing_int_not_zero"),
+            "narrowing ssize_t -> int must preserve != 0: {:?}",
+            obs.get("c1_narrowing_int_not_zero")
+        );
+        assert!(
+            obs.contains_key("c1_narrowing_int_zero_stays_unproved"),
+            "narrowing ssize_t -> int must not preserve == 0"
         );
         assert!(
             !obs.contains_key("c1_http_client_strchr_diff"),

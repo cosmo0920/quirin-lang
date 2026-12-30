@@ -151,15 +151,6 @@ impl Reach {
     pub(crate) const fn join(self, other: Self) -> Self {
         self.combine(other)
     }
-
-    #[cfg(test)]
-    pub(crate) const fn code(self) -> &'static str {
-        match self {
-            Self::Must => "must",
-            Self::Conditional => "conditional",
-            Self::Partial => "partial",
-        }
-    }
 }
 
 /// Escape decision for one child reached from an escaping owner

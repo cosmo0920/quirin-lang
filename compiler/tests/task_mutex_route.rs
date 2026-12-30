@@ -28,15 +28,13 @@
 //!
 //! The runs realise one order by construction and say nothing about
 //! contention.
-#[cfg(target_os = "linux")]
-#[path = "../../tests/support/thread_sanitizer.rs"]
-mod thread_sanitizer;
-
 #[path = "../../tests/support/task_mutex_observation.rs"]
 mod task_mutex_observation;
 
 #[path = "../../tests/support/task_mutex_native.rs"]
 mod task_mutex_native;
+#[cfg(target_os = "linux")]
+use task_mutex_native::thread_sanitizer;
 
 use qcore_compiler::{
     CheckedSourceModule, CompileOptions, CompiledModule, SourceExecutionProfile, SourceFile,

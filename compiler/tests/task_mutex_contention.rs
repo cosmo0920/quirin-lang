@@ -28,15 +28,13 @@
 //! interleaving is the result of the enumeration or of the discipline's
 //! theorem, and it is about the checked events and not about the C text.
 
-#[cfg(target_os = "linux")]
-#[path = "../../tests/support/thread_sanitizer.rs"]
-mod thread_sanitizer;
-
 #[path = "../../tests/support/task_mutex_observation.rs"]
 mod task_mutex_observation;
 
 #[path = "../../tests/support/task_mutex_native.rs"]
 mod task_mutex_native;
+#[cfg(target_os = "linux")]
+use task_mutex_native::thread_sanitizer;
 
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
 use qcore_core::task_mutex_c_emit::{TaskMutexOutcome, TaskMutexProgram};

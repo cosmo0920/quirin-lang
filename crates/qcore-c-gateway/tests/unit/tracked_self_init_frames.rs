@@ -91,10 +91,12 @@ fn protected(r: &UnrestrictedLegacyResult) -> Vec<&String> {
 
 #[test]
 fn real_embedded_and_root_slots_keep_their_children_and_replay() {
+    // The released child's link is cleared first: Card CUSTODY-BREAKAGE-HELPER-ADOPTION (rule 124)
+    // refuses a plain destructor over any linked field, released ones included.
     for source in [
-        format!("{SOURCE} void subject(void) {{ {START} reset(&p->head); inspect(p->payload); drop_child(c); drop_owner(p); }}"),
-        format!("{} void subject(void) {{ {START} reset(&p->inner.head); inspect(p->payload); drop_child(c); drop_owner(p); }}", SOURCE.replace("struct Owner { struct Ring head;", "struct Inner { struct Ring head; }; struct Owner { struct Inner inner;")),
-        "struct Item { int n; }; struct Ring { struct Ring *next,*prev; struct Item *payload; }; static void reset(struct Ring *p) { p->next=p; p->prev=p; } struct Ring *make_owner(void); struct Item *make_child(void); void drop_owner(void*); void drop_child(void*); void inspect(struct Item*); void subject(void) { struct Ring*p=make_owner(); struct Item*c=make_child(); p->payload=c; reset(p); inspect(p->payload); drop_child(c); drop_owner(p); }".to_owned(),
+        format!("{SOURCE} void subject(void) {{ {START} reset(&p->head); inspect(p->payload); drop_child(c); p->payload=0; drop_owner(p); }}"),
+        format!("{} void subject(void) {{ {START} reset(&p->inner.head); inspect(p->payload); drop_child(c); p->payload=0; drop_owner(p); }}", SOURCE.replace("struct Owner { struct Ring head;", "struct Inner { struct Ring head; }; struct Owner { struct Inner inner;")),
+        "struct Item { int n; }; struct Ring { struct Ring *next,*prev; struct Item *payload; }; static void reset(struct Ring *p) { p->next=p; p->prev=p; } struct Ring *make_owner(void); struct Item *make_child(void); void drop_owner(void*); void drop_child(void*); void inspect(struct Item*); void subject(void) { struct Ring*p=make_owner(); struct Item*c=make_child(); p->payload=c; reset(p); inspect(p->payload); drop_child(c); p->payload=0; drop_owner(p); }".to_owned(),
     ] {
         let Some(r) = analyze(&source, &contracts()) else { return };
         let UnrestrictedLegacyResult::Safe(certificate) = &r else { panic!("{r:?}") };
@@ -228,8 +230,15 @@ fn shallow_release_partial_escape_and_later_lifetime_violations_are_not_erased()
     for (signature, ending, safe) in [
         (
             "void subject(int n)",
-            "drop_child(a); drop_child(b); drop_owner(p);",
+            "drop_child(a); drop_child(b); p->payload=0; drop_owner(p);",
             true,
+        ),
+        // Card CUSTODY-BREAKAGE-HELPER-ADOPTION (rule 124): the
+        // destructor may release the still linked child again.
+        (
+            "void subject(int n)",
+            "drop_child(a); drop_child(b); drop_owner(p);",
+            false,
         ),
         ("struct Owner *subject(int n)", "return p;", false),
     ] {

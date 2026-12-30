@@ -359,10 +359,21 @@ mod tests {
         assert!(reads(None, &tolerant_both).is_none());
     }
 
+    /// The binds, two scalars, the tolerant positions, the actuals' reads and
+    /// the expected decision of one `tolerantTraceVectors` row.
+    type TolerantCase<'a> = (
+        &'a [Bind],
+        usize,
+        u8,
+        &'a [usize],
+        &'a [(usize, &'a [u8])],
+        bool,
+    );
+
     #[test]
     fn tolerant_trace_vectors_match_lean_model() {
         // Matches `QCore.ReallocCoActualTolerant.tolerantTraceVectors`.
-        let cases: &[(&[Bind], usize, u8, &[usize], &[(usize, &[u8])], bool)] = &[
+        let cases: &[TolerantCase<'_>] = &[
             // No tolerance: `cfl_sds_cat(s, s, n)` refused.
             (
                 &[(0, 1)],
