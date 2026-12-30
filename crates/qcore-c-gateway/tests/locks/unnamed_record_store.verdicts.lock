@@ -1,0 +1,238 @@
+{
+  "cases": {
+    "unnamed_member_record_address_handed_to_callee_stays_sound#01": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "748a774c73fd1cd2cb966673a5292ba0567003d980a85842970cab8c06fa97cb",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_address_handed_to_callee_stays_sound#02": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ddca1d007b7d3750f17dd6f5b9eeb0f5700b6824ace2a6786f6853d45ef4816f",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_address_handed_to_callee_stays_sound#03": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look",
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7b7f7638c88839f7fee5f48ceb094c6388a7e420a7acb84318bd2de884947cfe",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_cell_stays_unknown#01": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_cfg::(unnamed at <stdin>:1:609) (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bdf6c338e0f8267b71af0509f7486f1f76def16240c120280b4c4a31658976fd",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_cell_stays_unknown#02": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_cfg::(unnamed at <stdin>:1:648) (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aed2d2d2d07e36be4927617afdf86f4949f74050e6ccefa1de3a8682b0bb50ea",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#01": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:406)` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "129608b1c83379ebeb62c1bbc1a1fc68fe0a0ea9e0c546f4d04bf547bdedb718",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#02": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:406)` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "43674b0c904de2fedc3dcffc4ada6a246039ce7c4752177dbf77b2032d482ed1",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#03": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:439)` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1846a6078f64f0ca7c155c871ce4275e7bef5805d5010d709e4c927e6df06d6e",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#04": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:491)` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aa7ccfcc974b7e4ca70c331a89b4989e1c907b8e9a784fe59827d29904d51935",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#05": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `union x_cfg::(unnamed at <stdin>:1:532)` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "59370b0f3ba4fbd76e74e0a91291bcd653ffc7f8155cc94ca67479302e644c9e",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#06": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:575)` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fd84410dd922d64fcdef37a0d734df962ede3218146408e03d2d8bce344fbaae",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_declared_counter_stays_unknown#07": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:743)` may overwrite a counter",
+        "unsupported:descriptor cell `struct x_cfg::(unnamed at <stdin>:1:743) (the whole record)` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6a31d9ba180a30ce8b9032d4c8eecae8a541218b79161f00dfe01dbfe21104c7",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_holding_pointer_stays_unknown#01": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "336f18ed9c36ead88c0b616d2a4d99c0f0247a3c6b9744b7e9ea702e4a3d672c",
+      "verdict": "Unknown"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#01": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4570e5bc2b6c35d97121bd4281a1209cdeab9fc52e5af95f0573b6758791dbae",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#02": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "44374193a845afaf9576ee640b319e65e1c83d1ad525fcaacc66775d0f24b78e",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#03": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6993a59c9b97ae9c636dd812c690a292cf31cf3444c7e0447a15e0b64f51976e",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#04": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f3599ec714cf1b95f3cec733de6f18b0dd90fa4c2bf4ba9dd9eea967265a9368",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#05": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "557b2dc3d4911a1d0a9f41e2db86d366352a95e456c329c0b3dec81f88a7704d",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#06": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9e2af9b59024c3d9685cb080dd26dff4bbbc326b5b4f0c2c429af7dd48201701",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#07": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "31be937b15697ba8ccc6325e9c5571f87feab2cef19df25a666346f73b1fb230",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#08": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b72382a92129a7f7268b53a3033e535fea6f41a0cd6ec9124f5893d9c55113f0",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#09": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "86d5ad72fa890adf9627f266a87674ca5a6fcc94cd4ed9fa907d562543199e12",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "unnamed_record_store"
+}

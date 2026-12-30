@@ -499,19 +499,28 @@ fn an_address_handed_on_as_untyped_memory_is_undecided() {
         ],
         |status, keys| status == "Unknown" && mentions(keys, "argument 1 of x_look"),
     );
+    // Another member of such a record, with no extent that bounds the write
+    // (card DECLARED-MEMBER-FILL-EXTENT).
+    expect_all(
+        &[
+            "x_look(&t->other);",
+            "x_look((void *) &t->other);",
+            "x_look(k ? &t->other : &r->off);",
+            "x_look(&h->n);",
+        ],
+        |status, keys| status == "Unknown" && mentions(keys, "a counter may be written through"),
+    );
+    expect_all(
+        &["x_look(&p->other);", "x_look(&c->other);"],
+        |status, keys| status == "Unknown" && mentions(keys, CELL),
+    );
 }
 
 #[test]
 fn an_address_that_is_accounted_for_keeps_its_answer() {
     expect_all(
         &[
-            // Another member's address, handed on as untyped memory.
-            "x_look(&t->other);",
-            "x_look((void *) &t->other);",
-            "x_look(k ? &t->other : &r->off);",
-            "x_look(&p->other);",
-            "x_look(&c->other);",
-            "x_look(&h->n);",
+            // The address of a record with no declared member.
             "x_look(&r->off);",
             // The place read where it stands.
             "k = p->n[0];",

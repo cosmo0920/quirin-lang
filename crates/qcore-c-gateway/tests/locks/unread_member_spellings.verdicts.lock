@@ -849,61 +849,73 @@
       "source_sha256": "844f9ff4e515d14ee877affe9c67240ea5b01677f982127d27e93b67bd34ecde",
       "verdict": "Unknown"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#01": {
+    "an_address_handed_on_as_untyped_memory_is_undecided#08": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "bc43d848584a3c53c2d24ef01a94b4a9862127e029747d91f635cb3c2baa8cfe",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#02": {
+    "an_address_handed_on_as_untyped_memory_is_undecided#09": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "b41ddfa5ceff4b0ba5a4d4ad7459e143520c03191769d064a0a4120e1e424b33",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#03": {
+    "an_address_handed_on_as_untyped_memory_is_undecided#10": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "8b6072dc35dd01d1d2eb72571151333393fedd1389994be61d3c18ed1ecd0a12",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#04": {
+    "an_address_handed_on_as_untyped_memory_is_undecided#11": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
-      "entry": "w",
-      "rule_citation": null,
-      "source_sha256": "ac947a24c460abafb6b0a63a3a6314e7c65a4596794115e1e89f31e22c78f2e3",
-      "verdict": "Safe"
-    },
-    "an_address_that_is_accounted_for_keeps_its_answer#05": {
-      "contracts": "unread_member_spellings",
-      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
-      "entry": "w",
-      "rule_citation": null,
-      "source_sha256": "584d60f26b8b53e3ce290d5efd99450134bf94531ddafd457e455b16aecb7b97",
-      "verdict": "Safe"
-    },
-    "an_address_that_is_accounted_for_keeps_its_answer#06": {
-      "contracts": "unread_member_spellings",
-      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:counted users undecided: a counter may be written through argument 1 of x_look"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "e69e56c8ca59d320238a8c0294cf1e5ded6f3cb125d8dc7419a86f66b1c3f9da",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#07": {
+    "an_address_handed_on_as_untyped_memory_is_undecided#12": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ac947a24c460abafb6b0a63a3a6314e7c65a4596794115e1e89f31e22c78f2e3",
+      "verdict": "Unknown"
+    },
+    "an_address_handed_on_as_untyped_memory_is_undecided#13": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `argument 1 of x_look` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "584d60f26b8b53e3ce290d5efd99450134bf94531ddafd457e455b16aecb7b97",
+      "verdict": "Unknown"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#01": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -912,7 +924,7 @@
       "source_sha256": "b64f60ad2655ceba13e301b01948cc0d4e30a3678734d308f28c801f4b396332",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#08": {
+    "an_address_that_is_accounted_for_keeps_its_answer#02": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -921,7 +933,7 @@
       "source_sha256": "6154974b01aede850d57cab3e4d5fd88dd48233fa8c9502f1c1e2ab309b7df6a",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#09": {
+    "an_address_that_is_accounted_for_keeps_its_answer#03": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -930,7 +942,7 @@
       "source_sha256": "b41c595dc679b250baf045cfb4d7c6543a866e2f4effe00a2f5f9bcf62a8bf1e",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#10": {
+    "an_address_that_is_accounted_for_keeps_its_answer#04": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -939,7 +951,7 @@
       "source_sha256": "21a9e9cc39c1b58a83de25b465c7956bd8df185cd84af13c39e527e44e6f574c",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#11": {
+    "an_address_that_is_accounted_for_keeps_its_answer#05": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -948,7 +960,7 @@
       "source_sha256": "bd1b7a9f583262009a19723cfd5214d4c41b37ec355b8499d5b89fc83f6e0553",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#12": {
+    "an_address_that_is_accounted_for_keeps_its_answer#06": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -957,7 +969,7 @@
       "source_sha256": "3ff8b69523a38903678bbde6072c3261d1a083fae9ef8300504577b235dbf15a",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#13": {
+    "an_address_that_is_accounted_for_keeps_its_answer#07": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -966,7 +978,7 @@
       "source_sha256": "f699f7c94609bc473534bdeeedbc06211905a5f35c3f73b5209788d8fa2dc52d",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#14": {
+    "an_address_that_is_accounted_for_keeps_its_answer#08": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -975,7 +987,7 @@
       "source_sha256": "4c08e239ff806e61fa93d7330a330ea7a3afa50eea1803abf73a0b8d08f08032",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#15": {
+    "an_address_that_is_accounted_for_keeps_its_answer#09": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -984,7 +996,7 @@
       "source_sha256": "63529757c6fd910bfd8c3fb96494d3166ee691f544b3e555188074d8cdb3f728",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#16": {
+    "an_address_that_is_accounted_for_keeps_its_answer#10": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -993,7 +1005,7 @@
       "source_sha256": "0bdacba282b499dff444edbd0c485c6259f1829b7205dffc2b2faab8ebaf5ee6",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#17": {
+    "an_address_that_is_accounted_for_keeps_its_answer#11": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -1002,7 +1014,7 @@
       "source_sha256": "9506bc195ed04f867f1314bfb93f9035cbcf1cb53d790f6fbfa557a038ddd223",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#18": {
+    "an_address_that_is_accounted_for_keeps_its_answer#12": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -1011,7 +1023,7 @@
       "source_sha256": "12acc9616fc272fe4329fca12dea851070b4b0c659f6c0d3f66343692ee963f0",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#19": {
+    "an_address_that_is_accounted_for_keeps_its_answer#13": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -1020,7 +1032,7 @@
       "source_sha256": "d9ebe1b696d2ad8b7f8f537413ac7e7cc0ec550ae07fef684426fdb6ad274d20",
       "verdict": "Safe"
     },
-    "an_address_that_is_accounted_for_keeps_its_answer#20": {
+    "an_address_that_is_accounted_for_keeps_its_answer#14": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
       "diagnostics": [],
@@ -1835,6 +1847,32 @@
       "rule_citation": null,
       "source_sha256": "feba9995cbb34f487af682c0962d07b9ff933aca79d273208fa2652586e970f3",
       "verdict": "Safe"
+    }
+  },
+  "retired_cases": {
+    "an_address_that_is_accounted_for_keeps_its_answer#15": {
+      "reason": "moved to an_address_handed_on_as_untyped_memory_is_undecided#08 to #13 under DECLARED-MEMBER-FILL-EXTENT (no extent bounds the write)",
+      "rule_citation": "10e"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#16": {
+      "reason": "moved to an_address_handed_on_as_untyped_memory_is_undecided#08 to #13 under DECLARED-MEMBER-FILL-EXTENT (no extent bounds the write)",
+      "rule_citation": "10e"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#17": {
+      "reason": "moved to an_address_handed_on_as_untyped_memory_is_undecided#08 to #13 under DECLARED-MEMBER-FILL-EXTENT (no extent bounds the write)",
+      "rule_citation": "10e"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#18": {
+      "reason": "moved to an_address_handed_on_as_untyped_memory_is_undecided#08 to #13 under DECLARED-MEMBER-FILL-EXTENT (no extent bounds the write)",
+      "rule_citation": "10e"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#19": {
+      "reason": "moved to an_address_handed_on_as_untyped_memory_is_undecided#08 to #13 under DECLARED-MEMBER-FILL-EXTENT (no extent bounds the write)",
+      "rule_citation": "10e"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#20": {
+      "reason": "moved to an_address_handed_on_as_untyped_memory_is_undecided#08 to #13 under DECLARED-MEMBER-FILL-EXTENT (no extent bounds the write)",
+      "rule_citation": "10e"
     }
   },
   "schema_version": 1,
