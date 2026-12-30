@@ -64,6 +64,38 @@ impl Parser<'_> {
             .cloned()
             .collect()
     }
+
+    /// Card CG10-UNTRACKED-ALIAS-RETURN: the `eligible` locals a `return` of
+    /// `cfg` names that hold only loads
+    /// ([`crate::borrowed_path_local::loads_only`]).
+    pub(super) fn loaded_returns(
+        &self,
+        cfg: &LegacyCfg,
+        eligible: &BTreeSet<String>,
+    ) -> BTreeSet<String> {
+        let returned: BTreeSet<&String> = cfg
+            .nodes
+            .iter()
+            .filter_map(|node| match &node.instruction {
+                LegacyInstruction::EscapeIfOwned { source } if eligible.contains(source) => {
+                    Some(source)
+                }
+                _ => None,
+            })
+            .collect();
+        if returned.is_empty() {
+            return BTreeSet::new();
+        }
+        let Some(index) = self.typed_positions_index() else {
+            return BTreeSet::new();
+        };
+        let loaded = crate::borrowed_path_local::loads_only(&index.function);
+        returned
+            .into_iter()
+            .filter(|name| loaded.contains(*name))
+            .cloned()
+            .collect()
+    }
 }
 
 /// Whether some path reaching `state` tracks custody anywhere: a resource
@@ -102,16 +134,17 @@ pub(super) fn decides(state: &AbstractState, name: &str, eligible: &BTreeSet<Str
 }
 
 /// Card **CG10-UNTRACKED-ALIAS-RETURN**: whether `return name;` entered in
-/// `state` escapes nothing under rule 77a's conditions when the function does
-/// not have an owned-return custody contract.
+/// `state` escapes nothing: rule 77a's conditions, a local holding only loads,
+/// and a function without an owned-return custody contract.
 pub(super) fn return_decides(
     state: &AbstractState,
     name: &str,
-    eligible: &BTreeSet<String>,
+    names: &super::TraversalNames,
     owned_return_contract: bool,
 ) -> bool {
     decide_return(ReturnFacts {
-        base: facts(state, name, eligible),
+        base: facts(state, name, &names.null_tested),
+        loaded: names.loaded_returns.contains(name),
         owned_return_contract,
     }) == ReturnDecision::Decided
 }

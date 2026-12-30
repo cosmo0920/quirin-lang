@@ -23,6 +23,11 @@
 //! 2. A contract or caller taking the result as owned must stay refused.
 //! 3. Rule 77a's other boundary conditions (refused path, address-taken,
 //!    static local, formal, shadowed local) must stay refused.
+//! 4. A value that is no load (an interior address, pointer arithmetic, a
+//!    load rooted at a static or thread-local object) must stay refused.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -111,6 +116,15 @@ fn run_entry(source: &str, entry: &str, contracts: &ResourceContracts) -> Run {
     let result = summary
         .and_then(|summary| summary.functions.get(entry))
         .unwrap_or_else(|| panic!("`{entry}` projected: {outcome:?}"));
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{text}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         premises: result
             .null_premises
@@ -143,9 +157,45 @@ const ADMITTED: &[(&str, &str)] = &[
         "return-load-from-borrowed-result",
         "struct S *subject(struct S *o) { struct S *t = bu_get(o); struct S *r; if (!t) return 0; r = t->next; if (!r) return 0; return r; }",
     ),
+];
+
+/// Control (4): a value that is no load, though nothing is tracked. The first
+/// three are what rules 5j, 77 and 54 refuse; must stay refused.
+const NOT_LOADED: &[(&str, &str, &str)] = &[
     (
         "return-interior-alias",
+        "r",
         "struct I *subject(struct S *o) { struct I *r = &o->in; if (!r) return 0; return r; }",
+    ),
+    (
+        "return-element-address",
+        "r",
+        "struct S *subject(struct S *o) { struct S *r = &o->next[0]; return r; }",
+    ),
+    (
+        "return-arithmetic-cursor",
+        "r",
+        "struct S *subject(struct S *o) { struct S *r = o->next; while (r) { if (r->a) return r; r = r->next + 0; } return 0; }",
+    ),
+    (
+        "return-thread-local-member",
+        "r",
+        "__thread struct S t_rec; struct S *subject(void) { struct S *r; r = t_rec.next; return r; }",
+    ),
+    (
+        "return-static-member",
+        "r",
+        "static struct S g_rec; struct S *subject(void) { struct S *r; r = g_rec.next; return r; }",
+    ),
+    (
+        "return-one-arm-interior",
+        "r",
+        "struct S *subject(struct S *o, int c) { struct S *r = o->next; if (c) r = &o->next[1]; return r; }",
+    ),
+    (
+        "return-copy-of-interior",
+        "r",
+        "struct S *subject(struct S *o) { struct S *t = &o->next[1]; struct S *r = t; return r; }",
     ),
 ];
 
@@ -214,7 +264,7 @@ fn tracked_owner_and_rule_77a_boundary_controls_stay_refused() {
         return;
     }
     let contracts = contracts_with(None);
-    for (id, name, body) in REFUSED {
+    for (id, name, body) in REFUSED.iter().chain(NOT_LOADED) {
         let run = run_entry(body, "subject", &contracts);
         assert_eq!(run.status, AnalysisStatus::Unknown, "{id}: {run:?}");
         assert!(
@@ -288,4 +338,39 @@ void caller(struct S *o) {
 
     let caller_run = run_entry(unit, "caller", &contracts);
     assert_eq!(caller_run.status, AnalysisStatus::Unknown, "{caller_run:?}");
+}
+
+/// Every case above, replayed and pinned by `locks/untracked_alias_return.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "untracked_alias_return",
+        "subject",
+        "q_base+q_rich_modes+q_container_store+bound_untracked",
+        &verdict_lock::canonical_contracts_sha256(&MODULES),
+        &[
+            (
+                "returning_an_untracked_alias_is_admitted_under_rule_77a_conditions",
+                returning_an_untracked_alias_is_admitted_under_rule_77a_conditions as fn(),
+            ),
+            (
+                "tracked_owner_and_rule_77a_boundary_controls_stay_refused",
+                tracked_owner_and_rule_77a_boundary_controls_stay_refused as fn(),
+            ),
+            (
+                "owned_return_custody_contract_refuses_untracked_alias_return",
+                owned_return_custody_contract_refuses_untracked_alias_return as fn(),
+            ),
+            (
+                "caller_taking_untracked_alias_result_as_owned_stays_refused",
+                caller_taking_untracked_alias_result_as_owned_stays_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/untracked_alias_return.verdicts.lock"));
 }
