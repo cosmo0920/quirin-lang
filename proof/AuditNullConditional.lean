@@ -26,6 +26,12 @@ import QCore.NullConditional
 #print axioms QCore.NullConditional.singular_reading_sound
 #print axioms QCore.NullConditional.repeated_reading_sound
 #print axioms QCore.NullConditional.selected_reading_sound
+#print axioms QCore.NullConditional.string_reading_sound
+#print axioms QCore.NullConditional.selected_string_reading_sound
+#print axioms QCore.NullConditional.bytes_reading_sound
+#print axioms QCore.NullConditional.selected_bytes_reading_sound
+#print axioms QCore.NullConditional.bytes_data_reading_sound
+#print axioms QCore.NullConditional.bytes_data_requires_positive_len
 #print axioms QCore.NullConditional.discharged_sound
 #print axioms QCore.NullConditional.converted_index_nonnegative
 #print axioms QCore.NullConditional.formula_ncr_element_nonnull
@@ -43,5 +49,6 @@ import QCore.NullConditional
 #print axioms QCore.NullConditional.formula_ncr_discharge_marks_entry
 #print axioms QCore.NullConditional.the_tables_are_counted
 #print axioms QCore.NullConditional.member_vectors_hold
+#print axioms QCore.NullConditional.bytes_data_vectors_hold
 #print axioms QCore.NullConditional.element_vectors_hold
 #print axioms QCore.NullConditional.discharge_vectors_hold

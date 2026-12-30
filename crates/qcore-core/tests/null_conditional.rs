@@ -19,8 +19,9 @@
 //! alone, plus the Rust-only controls of the facts' join and invalidation.
 
 use qcore_core::null_conditional::{
-    Fact, Facts, Field, Form, Mark, Why, array_base, converted_index_nonnegative, discharged,
-    element_reading, join_marks, key_names_variable, member_reading,
+    Fact, Facts, Field, Form, Mark, Why, array_base, bytes_data_reading,
+    converted_index_nonnegative, discharged, element_reading, join_marks, key_names_variable,
+    member_reading,
 };
 
 const LEAN: &str = include_str!("../../../proof/QCore/NullConditional.lean");
@@ -70,6 +71,8 @@ fn why_of(code: &str) -> Option<Why> {
         "some .array" => Some(Why::Array),
         "some .selected" => Some(Why::Selected),
         "some .element" => Some(Why::Element),
+        "some .string" => Some(Why::String),
+        "some .bytesData" => Some(Why::BytesData),
         "none" => None,
         other => panic!("unknown Lean reason {other}"),
     }
@@ -78,7 +81,7 @@ fn why_of(code: &str) -> Option<Why> {
 #[test]
 fn member_readings_match_the_lean_vectors() {
     let rows = lean_rows("def memberVectors : List (Nat × Nat × Nat × Option Why × Nat) := [");
-    assert_eq!(rows.len(), 9);
+    assert_eq!(rows.len(), 17);
     for row in rows {
         let field = match row[1].as_str() {
             "0" => Field::Singular,
@@ -86,6 +89,17 @@ fn member_readings_match_the_lean_vectors() {
             "2" => Field::Member {
                 case: key(2),
                 number: 7,
+            },
+            "4" => Field::String,
+            "5" => Field::StringMember {
+                case: key(2),
+                number: 7,
+            },
+            "6" => Field::Bytes { len: key(1) },
+            "7" => Field::BytesMember {
+                case: key(2),
+                number: 7,
+                len: key(1),
             },
             _ => Field::Other,
         };
@@ -113,10 +127,45 @@ fn member_readings_match_the_lean_vectors() {
         let mark = match row[4].as_str() {
             "1" => Some(Mark::Message),
             "2" => Some(Mark::Array { count: key(1) }),
+            "3" => Some(Mark::Bytes { len: key(1) }),
             _ => None,
         };
         assert_eq!(reading.non_null, why_of(&row[3]), "{row:?}");
         assert_eq!(reading.mark, mark, "{row:?}");
+    }
+}
+
+#[test]
+fn bytes_data_readings_match_the_lean_vectors() {
+    let rows = lean_rows("def bytesDataVectors : List (Nat × Nat × Bool) := [");
+    assert_eq!(rows.len(), 7);
+    for row in rows {
+        let mark = match row[0].as_str() {
+            "1" => Some(Mark::Message),
+            "2" => Some(Mark::Array { count: key(1) }),
+            "3" => Some(Mark::Bytes { len: key(1) }),
+            _ => None,
+        };
+        let mut facts = Facts::new();
+        match row[1].as_str() {
+            "1" => facts.add(Fact::Positive { count: key(1) }, true),
+            "2" => facts.add(
+                Fact::Below {
+                    index: key(3),
+                    count: key(1),
+                },
+                false,
+            ),
+            "3" => facts.add(Fact::Positive { count: key(2) }, true),
+            _ => {}
+        }
+        let reading = bytes_data_reading(mark.as_ref(), &facts);
+        assert_eq!(
+            reading.non_null == Some(Why::BytesData),
+            row[2] == "true",
+            "{row:?}"
+        );
+        assert_eq!(reading.mark, None, "{row:?}");
     }
 }
 

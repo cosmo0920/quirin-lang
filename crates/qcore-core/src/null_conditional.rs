@@ -60,6 +60,9 @@ pub enum Mark {
     /// The element array of a repeated message field of an unpacked message,
     /// whose element count is the place `count`.
     Array { count: Key },
+    /// A `ProtobufCBinaryData` (`bytes`) member of an unpacked message, whose
+    /// byte length is the place `len` (`data` is non-NULL iff `0 < len`).
+    Bytes { len: Key },
 }
 
 /// The join of two reaching paths' marks: kept only when equal.
@@ -223,7 +226,20 @@ pub enum Field {
     /// A message-typed member of a oneof whose discriminant is the place
     /// `case`, selected when it equals `number`.
     Member { case: Key, number: i128 },
-    /// Anything else (a scalar, a string, bytes, an unread layout).
+    /// A singular `string` member (`char *`, never NULL on an unpacked
+    /// message; `otp_string_nonnull`).
+    String,
+    /// A `string` member of a oneof whose discriminant is `case`, selected
+    /// when it equals `number` (`otp_string_nonnull`).
+    StringMember { case: Key, number: i128 },
+    /// A singular `bytes` member (`ProtobufCBinaryData`), whose byte length
+    /// is the place `len` (`otp_bytes_data_iff_length`).
+    Bytes { len: Key },
+    /// A `bytes` member of a oneof whose discriminant is `case`, selected
+    /// when it equals `number`, with byte length `len`
+    /// (`otp_bytes_data_iff_length`).
+    BytesMember { case: Key, number: i128, len: Key },
+    /// Anything else (a scalar, a repeated string/bytes, an unread layout).
     Other,
 }
 
@@ -238,6 +254,11 @@ pub enum Why {
     Selected,
     /// An element below the array's count.
     Element,
+    /// A singular or selected-oneof `string` member (`otp_string_nonnull`).
+    String,
+    /// A `bytes` member's `data` under a positive `len`
+    /// (`otp_bytes_data_iff_length`).
+    BytesData,
 }
 
 impl Why {
@@ -249,6 +270,8 @@ impl Why {
             Self::Array => "array",
             Self::Selected => "selected",
             Self::Element => "element",
+            Self::String => "string",
+            Self::BytesData => "bytes-data",
         }
     }
 }
@@ -318,7 +341,58 @@ pub fn member_reading(
                 Reading::NONE
             }
         }
+        Field::String => Reading {
+            non_null: Some(Why::String),
+            mark: None,
+        },
+        Field::StringMember { case, number } => {
+            if facts.holds(&Fact::Case {
+                case: case.clone(),
+                number: *number,
+            }) {
+                Reading {
+                    non_null: Some(Why::String),
+                    mark: None,
+                }
+            } else {
+                Reading::NONE
+            }
+        }
+        Field::Bytes { len } => Reading {
+            non_null: None,
+            mark: Some(Mark::Bytes { len: len.clone() }),
+        },
+        Field::BytesMember { case, number, len } => {
+            if facts.holds(&Fact::Case {
+                case: case.clone(),
+                number: *number,
+            }) {
+                Reading {
+                    non_null: None,
+                    mark: Some(Mark::Bytes { len: len.clone() }),
+                }
+            } else {
+                Reading::NONE
+            }
+        }
         Field::Other => Reading::NONE,
+    }
+}
+
+/// The `data` pointer of a `bytes` member marked `bytes`
+/// (`otp_bytes_data_iff_length`: non-NULL when its `len` place is positive).
+#[must_use]
+pub fn bytes_data_reading(bytes: Option<&Mark>, facts: &Facts) -> Reading {
+    let Some(Mark::Bytes { len }) = bytes else {
+        return Reading::NONE;
+    };
+    if positive(len, facts) {
+        Reading {
+            non_null: Some(Why::BytesData),
+            mark: None,
+        }
+    } else {
+        Reading::NONE
     }
 }
 

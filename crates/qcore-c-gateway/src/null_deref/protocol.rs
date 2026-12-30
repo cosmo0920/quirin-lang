@@ -157,6 +157,26 @@ impl Layouts {
         self.message_of_pointer(unit, inner)
     }
 
+    /// Card OTEL-NULL-STRING-BYTES-FACTS: whether `spelled` is a by-value
+    /// `ProtobufCBinaryData` struct with an unsigned integer `len` and a
+    /// pointer `data` (never a pointer `ProtobufCBinaryData *`, which is a
+    /// repeated bytes field).
+    pub(super) fn is_binary_data(&self, unit: &ast::Unit, spelled: &str) -> bool {
+        let Some(tag) = super::walk::record_tag(unit, spelled, false) else {
+            return false;
+        };
+        if !matches!(tag.as_str(), "ProtobufCBinaryData" | "_ProtobufCBinaryData") {
+            return false;
+        }
+        self.records.get(&tag).is_some_and(|members| {
+            members.iter().any(|m| {
+                m.name == "len" && m.case.is_none() && ast::integer_type(&m.ty) == Some(true)
+            }) && members
+                .iter()
+                .any(|m| m.name == "data" && m.case.is_none() && ast::is_pointer(&m.ty))
+        })
+    }
+
     /// How member `field` of message record `tag` is laid out; the count
     /// and discriminant are given as member names (`n_F`, `O_case`).
     pub(super) fn field(&self, unit: &ast::Unit, tag: &str, field: &str) -> RawField {
@@ -170,16 +190,28 @@ impl Layouts {
             return RawField::Other;
         };
         if let Some(case) = &member.case {
-            if self.message_of_pointer(unit, &member.ty).is_none() {
+            let Some(number) = self.member_number(tag, case, field) else {
                 return RawField::Other;
-            }
-            return match self.member_number(tag, case, field) {
-                Some(number) => RawField::Member {
+            };
+            if self.message_of_pointer(unit, &member.ty).is_some() {
+                return RawField::Member {
                     case: case.clone(),
                     number,
-                },
-                None => RawField::Other,
-            };
+                };
+            }
+            if is_string_pointer(&member.ty) {
+                return RawField::StringMember {
+                    case: case.clone(),
+                    number,
+                };
+            }
+            if self.is_binary_data(unit, &member.ty) {
+                return RawField::BytesMember {
+                    case: case.clone(),
+                    number,
+                };
+            }
+            return RawField::Other;
         }
         if self.message_of_array(unit, &member.ty).is_some() {
             let count = format!("n_{field}");
@@ -194,6 +226,12 @@ impl Layouts {
         }
         if self.message_of_pointer(unit, &member.ty).is_some() {
             return RawField::Singular;
+        }
+        if is_string_pointer(&member.ty) {
+            return RawField::String;
+        }
+        if self.is_binary_data(unit, &member.ty) {
+            return RawField::Bytes;
         }
         RawField::Other
     }
@@ -230,12 +268,16 @@ pub(super) enum RawField {
     Singular,
     Repeated { count: String },
     Member { case: String, number: i128 },
+    String,
+    StringMember { case: String, number: i128 },
+    Bytes,
+    BytesMember { case: String, number: i128 },
     Other,
 }
 
 impl RawField {
     /// The layout with its places keyed under the base place `base`.
-    pub(super) fn keyed(&self, base: &str) -> Field {
+    pub(super) fn keyed(&self, base: &str, field: &str) -> Field {
         match self {
             Self::Singular => Field::Singular,
             Self::Repeated { count } => Field::Repeated {
@@ -245,9 +287,34 @@ impl RawField {
                 case: format!("{base}^.{case}"),
                 number: *number,
             },
+            Self::String => Field::String,
+            Self::StringMember { case, number } => Field::StringMember {
+                case: format!("{base}^.{case}"),
+                number: *number,
+            },
+            Self::Bytes => Field::Bytes {
+                len: format!("{base}^.{field}.len"),
+            },
+            Self::BytesMember { case, number } => Field::BytesMember {
+                case: format!("{base}^.{case}"),
+                number: *number,
+                len: format!("{base}^.{field}.len"),
+            },
             Self::Other => Field::Other,
         }
     }
+}
+
+/// Card OTEL-NULL-STRING-BYTES-FACTS: whether `spelled` is a singular string
+/// pointer (`char *`, never `char **`, `unsigned char *`, or `signed char *`).
+fn is_string_pointer(spelled: &str) -> bool {
+    let words = spelled
+        .replace('*', " * ")
+        .split_whitespace()
+        .filter(|w| !matches!(*w, "const" | "volatile" | "restrict" | "__restrict"))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    words.len() == 2 && words[0] == "char" && words[1] == "*"
 }
 
 fn spelled(node: &Value) -> String {

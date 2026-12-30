@@ -57,6 +57,7 @@ abbrev Key := Nat
 inductive Mark where
   | message
   | array (count : Key)
+  | bytes (len : Key)
   deriving DecidableEq, Repr
 
 inductive Fact where
@@ -233,6 +234,16 @@ structure Heap where
   caseOf : Nat → Nat → Int
   number : Nat → Int
   member : Nat → Nat → Option Nat
+  /-- A singular string member (`none`: NULL). -/
+  str : Nat → Nat → Option Nat
+  /-- A oneof string member (`none`: NULL). -/
+  strMember : Nat → Nat → Option Nat
+  /-- A singular bytes member's `data` pointer and its `len`. -/
+  bytesData : Nat → Nat → Option Nat
+  bytesLen : Nat → Nat → Int
+  /-- A oneof bytes member's `data` pointer and its `len`. -/
+  bytesMemberData : Nat → Nat → Option Nat
+  bytesMemberLen : Nat → Nat → Int
 
 /-- protobuf-c's unpack postcondition, closed under children (the premise on
 the vendored runtime). -/
@@ -243,11 +254,22 @@ structure WellFormed (h : Heap) : Prop where
   singular : ∀ m f s, h.unpacked m → h.sub m f = some s → h.unpacked s
   selected : ∀ m f, h.unpacked m → h.caseOf m f = h.number f →
     ∃ v, h.member m f = some v ∧ h.unpacked v
+  string_ : ∀ m f, h.unpacked m → ∃ s, h.str m f = some s
+  selected_string : ∀ m f, h.unpacked m → h.caseOf m f = h.number f →
+    ∃ s, h.strMember m f = some s
+  bytes_data : ∀ m f, h.unpacked m → 0 < h.bytesLen m f →
+    ∃ d, h.bytesData m f = some d
+  selected_bytes_data : ∀ m f, h.unpacked m → h.caseOf m f = h.number f →
+    0 < h.bytesMemberLen m f → ∃ d, h.bytesMemberData m f = some d
 
 /-- What a mark says of a pointer value in a world. -/
 def Mark.sat (h : Heap) (w : World) (v : Option Nat) : Mark → Prop
   | .message => v = none ∨ ∃ n, v = some n ∧ h.unpacked n
   | .array c => ∃ m f, h.unpacked m ∧ v = h.arr m f ∧ w.val c = h.count m f
+  | .bytes l =>
+    (∃ m f, h.unpacked m ∧ v = h.bytesData m f ∧ w.val l = h.bytesLen m f) ∨
+    (∃ m f, h.unpacked m ∧ h.caseOf m f = h.number f ∧
+      v = h.bytesMemberData m f ∧ w.val l = h.bytesMemberLen m f)
 
 /-- How a marked message's member is laid out: the keys of its count and
 discriminant. -/
@@ -255,6 +277,10 @@ inductive Field where
   | singular
   | repeated (count : Key)
   | member (place : Key) (number : Int)
+  | string
+  | stringMember (place : Key) (number : Int)
+  | bytes (len : Key)
+  | bytesMember (place : Key) (number : Int) (len : Key)
   | other
   deriving DecidableEq, Repr
 
@@ -263,6 +289,8 @@ inductive Why where
   | array
   | selected
   | element
+  | string
+  | bytesData
   deriving DecidableEq, Repr
 
 structure Reading where
@@ -282,11 +310,20 @@ def memberReading (base : Option Mark) (field : Field) (key : Key) (fs : Facts) 
   | .singular => ⟨if holds fs (.present key) then some .present else none, some .message⟩
   | .repeated c => ⟨if positive c fs then some .array else none, some (.array c)⟩
   | .member k n => if holds fs (.case_ k n) then ⟨some .selected, some .message⟩ else ⟨none, none⟩
+  | .string => ⟨some .string, none⟩
+  | .stringMember k n => if holds fs (.case_ k n) then ⟨some .string, none⟩ else ⟨none, none⟩
+  | .bytes l => ⟨none, some (.bytes l)⟩
+  | .bytesMember k n l => if holds fs (.case_ k n) then ⟨none, some (.bytes l)⟩ else ⟨none, none⟩
   | .other => ⟨none, none⟩
 
 def elementReading (array : Option Mark) (index : Key) (fs : Facts) : Reading :=
   match array with
   | some (.array c) => if holds fs (.below index c) then ⟨some .element, some .message⟩ else ⟨none, none⟩
+  | _ => ⟨none, none⟩
+
+def bytesDataReading (bytes : Option Mark) (fs : Facts) : Reading :=
+  match bytes with
+  | some (.bytes l) => if positive l fs then ⟨some .bytesData, none⟩ else ⟨none, none⟩
   | _ => ⟨none, none⟩
 
 def arrayBase (array : Option Mark) (fs : Facts) : Bool :=
@@ -308,8 +345,10 @@ def discharged (form : Form) (actual : Option Mark) (actualNull : Bool) (countAc
 
 /-- An unmarked value reads nothing. -/
 theorem unmarked_reads_nothing (field : Field) (key : Key) (fs : Facts) (index : Key) :
-    memberReading none field key fs = ⟨none, none⟩ ∧ elementReading none index fs = ⟨none, none⟩ := by
-  simp [memberReading, elementReading]
+    memberReading none field key fs = ⟨none, none⟩ ∧
+    elementReading none index fs = ⟨none, none⟩ ∧
+    bytesDataReading none fs = ⟨none, none⟩ := by
+  simp [memberReading, elementReading, bytesDataReading]
 
 theorem positive_sound (w : World) (fs : Facts) (c : Key) (hs : sat w fs) (hp : positive c fs = true) :
     0 < w.val c := by
@@ -397,6 +436,78 @@ theorem selected_reading_sound (h : Heap) (hw : WellFormed h) (w : World) (fs : 
   have hsat := holds_sound w fs _ hs hc
   simp only [Fact.sat] at hsat
   exact hw.selected m f hu (by rw [← hk, hsat, hn])
+
+/-- Card OTEL-NULL-STRING-BYTES-FACTS: a marked message's singular string
+member is non-NULL (`otp_string_nonnull`). -/
+theorem string_reading_sound (h : Heap) (hw : WellFormed h) (m f : Nat) (fs : Facts)
+    (hu : h.unpacked m)
+    (_hr : (memberReading (some .message) .string 0 fs).nonNull = some .string) :
+    ∃ s, h.str m f = some s :=
+  hw.string_ m f hu
+
+/-- Card OTEL-NULL-STRING-BYTES-FACTS: a marked message's oneof string member
+under its tested case is non-NULL (`otp_string_nonnull`). -/
+theorem selected_string_reading_sound (h : Heap) (hw : WellFormed h) (w : World) (fs : Facts)
+    (m f : Nat) (k : Key) (n : Int) (hu : h.unpacked m) (hk : w.val k = h.caseOf m f)
+    (hn : n = h.number f) (hs : sat w fs)
+    (hr : (memberReading (some .message) (.stringMember k n) 0 fs).nonNull = some .string) :
+    ∃ s, h.strMember m f = some s := by
+  have hc : holds fs (.case_ k n) = true := by
+    unfold memberReading at hr
+    by_cases hh : holds fs (.case_ k n) = true
+    · exact hh
+    · simp [hh] at hr
+  have hsat := holds_sound w fs _ hs hc
+  simp only [Fact.sat] at hsat
+  exact hw.selected_string m f hu (by rw [← hk, hsat, hn])
+
+/-- Card OTEL-NULL-STRING-BYTES-FACTS: a marked message's singular bytes
+member is marked with its `len` place. -/
+theorem bytes_reading_sound (h : Heap) (w : World) (m f : Nat) (l : Key)
+    (hu : h.unpacked m) (hlen : w.val l = h.bytesLen m f) :
+    (Mark.bytes l).sat h w (h.bytesData m f) :=
+  Or.inl ⟨m, f, hu, rfl, hlen⟩
+
+/-- Card OTEL-NULL-STRING-BYTES-FACTS: a marked message's oneof bytes member
+under its tested case is marked with its `len` place. -/
+theorem selected_bytes_reading_sound (h : Heap) (w : World) (fs : Facts)
+    (m f : Nat) (k l : Key) (n : Int) (hu : h.unpacked m)
+    (hk : w.val k = h.caseOf m f) (hn : n = h.number f)
+    (hlen : w.val l = h.bytesMemberLen m f) (hs : sat w fs)
+    (hr : (memberReading (some .message) (.bytesMember k n l) 0 fs).mark = some (.bytes l)) :
+    (Mark.bytes l).sat h w (h.bytesMemberData m f) := by
+  have hc : holds fs (.case_ k n) = true := by
+    unfold memberReading at hr
+    by_cases hh : holds fs (.case_ k n) = true
+    · exact hh
+    · simp [hh] at hr
+  have hsat := holds_sound w fs _ hs hc
+  simp only [Fact.sat] at hsat
+  exact Or.inr ⟨m, f, hu, by rw [← hk, hsat, hn], rfl, hlen⟩
+
+/-- Card OTEL-NULL-STRING-BYTES-FACTS: a marked bytes member's `data` under a
+positive `len` is non-NULL (`otp_bytes_data_iff_length`). -/
+theorem bytes_data_reading_sound (h : Heap) (hw : WellFormed h) (w : World) (fs : Facts)
+    (v : Option Nat) (l : Key) (hm : (Mark.bytes l).sat h w v) (hs : sat w fs)
+    (hr : (bytesDataReading (some (.bytes l)) fs).nonNull = some .bytesData) :
+    ∃ d, v = some d := by
+  have hp : positive l fs = true := by
+    unfold bytesDataReading at hr
+    by_cases hh : positive l fs = true
+    · exact hh
+    · simp [hh] at hr
+  have hpos := positive_sound w fs l hs hp
+  rcases hm with ⟨m, f, hu, hv, hlen⟩ | ⟨m, f, hu, hcase, hv, hlen⟩
+  · obtain ⟨d, hd⟩ := hw.bytes_data m f hu (by rw [← hlen]; exact hpos)
+    exact ⟨d, by rw [hv, hd]⟩
+  · obtain ⟨d, hd⟩ := hw.selected_bytes_data m f hu hcase (by rw [← hlen]; exact hpos)
+    exact ⟨d, by rw [hv, hd]⟩
+
+/-- Card OTEL-NULL-STRING-BYTES-FACTS (fail-closed): without a positive `len`
+fact, `bytesDataReading` proves nothing. -/
+theorem bytes_data_requires_positive_len (l : Key) (fs : Facts) (hp : positive l fs = false) :
+    bytesDataReading (some (.bytes l)) fs = ⟨none, none⟩ := by
+  simp [bytesDataReading, hp]
 
 /-- A discharged precondition establishes the callee's entry mark: the
 actual's mark (or NULL), and for an array the count formal's value is the
@@ -674,7 +785,8 @@ theorem formula_ncr_discharge_marks_entry :
       rw [ha] at hd
       cases mk with
       | message => exact Or.inl rfl
-      | array c => simp at hd; exact Or.inr hd
+      | array _ => simp at hd; exact Or.inr hd
+      | bytes _ => simp at hd; exact Or.inr hd
   | array n =>
     rw [hf] at hd
     simp only [discharged] at hd
@@ -691,6 +803,7 @@ theorem formula_ncr_discharge_marks_entry :
           rw [hc] at hd
           simp at hd
           exact ⟨c, rfl, by rw [hd]⟩
+      | bytes _ => simp at hd
 
 /-! ## The term and formula tables -/
 
@@ -752,9 +865,10 @@ theorem the_tables_are_counted :
 A key `n` is the Rust key `kN`. -/
 
 /-- `(base mark: 0 none, 1 message, 2 array k9; field: 0 singular, 1 repeated
-k1, 2 member k2 = 7, 3 other; facts: 0 none, 1 present k5, 2 positive k1,
+k1, 2 member k2 = 7, 3 other, 4 string, 5 stringMember k2 = 7, 6 bytes k1,
+7 bytesMember k2 = 7 len k1; facts: 0 none, 1 present k5, 2 positive k1,
 3 case k2 = 7, 4 case k2 = 8) -> (non-null kind, mark: 0 none, 1 message,
-2 array k1)` for the member keyed k5. -/
+2 array k1, 3 bytes k1)` for the member keyed k5. -/
 def memberVectors : List (Nat × Nat × Nat × Option Why × Nat) := [
   (0, 0, 1, none, 0),
   (2, 1, 2, none, 0),
@@ -764,7 +878,15 @@ def memberVectors : List (Nat × Nat × Nat × Option Why × Nat) := [
   (1, 1, 2, some .array, 2),
   (1, 2, 3, some .selected, 1),
   (1, 2, 4, none, 0),
-  (1, 3, 1, none, 0)
+  (1, 3, 1, none, 0),
+  (0, 4, 0, none, 0),
+  (1, 4, 0, some .string, 0),
+  (1, 5, 3, some .string, 0),
+  (1, 5, 4, none, 0),
+  (0, 6, 2, none, 0),
+  (1, 6, 0, none, 3),
+  (1, 7, 3, none, 3),
+  (1, 7, 4, none, 0)
 ]
 
 def markOf : Nat → Option Mark
@@ -776,6 +898,10 @@ def fieldOf : Nat → Field
   | 0 => .singular
   | 1 => .repeated 1
   | 2 => .member 2 7
+  | 4 => .string
+  | 5 => .stringMember 2 7
+  | 6 => .bytes 1
+  | 7 => .bytesMember 2 7 1
   | _ => .other
 
 def factsOf : Nat → Facts
@@ -788,11 +914,41 @@ def factsOf : Nat → Facts
 def resultMark : Nat → Option Mark
   | 1 => some .message
   | 2 => some (.array 1)
+  | 3 => some (.bytes 1)
   | _ => none
 
 theorem member_vectors_hold :
     memberVectors.all (fun (b, f, fs, why, m) =>
       memberReading (markOf b) (fieldOf f) 5 (factsOf fs) == ⟨why, resultMark m⟩) = true := by
+  decide
+
+/-- `(bytes mark: 0 none, 1 message, 2 array k1, 3 bytes k1; facts: 0 none,
+1 positive k1, 2 below k3 k1, 3 positive k2) -> bytes data non-null`. -/
+def bytesDataVectors : List (Nat × Nat × Bool) := [
+  (0, 1, false),
+  (1, 1, false),
+  (2, 1, false),
+  (3, 0, false),
+  (3, 1, true),
+  (3, 2, true),
+  (3, 3, false)
+]
+
+def bytesMarkOf : Nat → Option Mark
+  | 1 => some .message
+  | 2 => some (.array 1)
+  | 3 => some (.bytes 1)
+  | _ => none
+
+def bytesFactsOf : Nat → Facts
+  | 1 => [(.positive 1, true)]
+  | 2 => [(.below 3 1, false)]
+  | 3 => [(.positive 2, true)]
+  | _ => []
+
+theorem bytes_data_vectors_hold :
+    bytesDataVectors.all (fun (m, fs, ok) =>
+      ((bytesDataReading (bytesMarkOf m) (bytesFactsOf fs)).nonNull == some .bytesData) == ok) = true := by
   decide
 
 /-- `(array mark: 0 none, 1 message, 2 array k1; facts: 0 none, 1 below k3 k1,

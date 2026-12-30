@@ -61,7 +61,7 @@ pub(super) enum Root {
 }
 
 /// The assumption a row lists when a check rests on a mark.
-pub(super) const PREMISE: &str = "wellformed: protobuf-c's unpack postcondition holds of every value marked from a `wellformed_result` call or a `quant wellformed` formal (an absent sub-message is NULL, no element below a repeated field's count is NULL and the array is non-NULL under a positive count, the selected oneof message member is non-NULL), and no write reaches an unpacked message before its release (a premise on the vendored runtime and the callees; an analysed store into a protocol message record forgets every mark; rule 93)";
+pub(super) const PREMISE: &str = "wellformed: protobuf-c's unpack postcondition holds of every value marked from a `wellformed_result` call or a `quant wellformed` formal (an absent sub-message is NULL, no element below a repeated field's count is NULL and the array is non-NULL under a positive count, the selected oneof message or string member is non-NULL, a singular string member is non-NULL, and a bytes member's `data` is non-NULL under a positive `len`), and no write reaches an unpacked message before its release (a premise on the vendored runtime and the callees; an analysed store into a protocol message record forgets every mark; rule 93)";
 
 /// A `quant wellformed` obligation at a call.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -224,10 +224,16 @@ impl<'a> Walker<'a> {
                 if node["isArrow"] == true {
                     self.member_designated(base, field, true, state)
                 } else {
-                    // A member of an embedded struct: keyed, never marked.
+                    // A member of an embedded struct: keyed; `data` of a
+                    // marked `ProtobufCBinaryData` reads `otp_bytes_data_iff_length`.
                     let base = self.designated(base, state);
+                    let key = base.key.map(|k| format!("{k}.{field}"));
+                    if field == "data" {
+                        let reading = model::bytes_data_reading(base.mark.as_ref(), &state.facts);
+                        return self.reading_designated(key, base.roots, reading, None);
+                    }
                     Designated {
-                        key: base.key.map(|k| format!("{k}.{field}")),
+                        key,
                         ..Designated::default()
                     }
                 }
@@ -287,7 +293,7 @@ impl<'a> Walker<'a> {
         let layout = record_tag(unit, ty(strip_value(base)), arrow)
             .map(|tag| unit.protocol.field(unit, &tag, field))
             .unwrap_or(super::protocol::RawField::Other);
-        let field = layout.keyed(&base_key);
+        let field = layout.keyed(&base_key, field);
         let reading = member_reading(outer.mark.as_ref(), &field, &key, &state.facts);
         let present = matches!(field, model::Field::Singular).then(|| key.clone());
         self.reading_designated(Some(key), outer.roots, reading, present)
@@ -416,7 +422,12 @@ impl<'a> Walker<'a> {
             }
             _ => None,
         };
-        base.is_some_and(|b| self.designated(b, state).mark == Some(Mark::Message))
+        base.is_some_and(|b| {
+            matches!(
+                self.designated(b, state).mark,
+                Some(Mark::Message | Mark::Bytes { .. })
+            )
+        })
     }
 
     /// Hook (a comparison that is not a NULL test): the facts each arm
@@ -439,9 +450,14 @@ impl<'a> Walker<'a> {
         };
         match op {
             "<" => {
-                // `index < count`; `0 < count`.
-                if constant(rhs, self).is_none() && constant(lhs, self) == Some(0) {
+                // `index < count`; `k < count` (`k >= 0`) => positive on true;
+                // `count < k` (`k >= 1`) => positive on false.
+                if constant(rhs, self).is_none() && constant(lhs, self).is_some_and(|n| n >= 0) {
                     self.add_positive(rhs, on_true);
+                    return;
+                }
+                if constant(lhs, self).is_none() && constant(rhs, self).is_some_and(|n| n >= 1) {
+                    self.add_positive(lhs, on_false);
                     return;
                 }
                 let Some(count) = self.integer_key(rhs, on_true) else {
@@ -456,9 +472,13 @@ impl<'a> Walker<'a> {
                 }
             }
             "<=" => {
-                // `1 <= count`.
-                if constant(lhs, self) == Some(1) {
+                // `k <= count` (`k >= 1`) => positive on true;
+                // `count <= k` (`k >= 0`) => positive on false (`count > k >= 0`).
+                if constant(lhs, self).is_some_and(|n| n >= 1) {
                     self.add_positive(rhs, on_true);
+                }
+                if constant(rhs, self).is_some_and(|n| n >= 0) {
+                    self.add_positive(lhs, on_false);
                 }
             }
             "==" | "!=" => {
@@ -467,9 +487,20 @@ impl<'a> Walker<'a> {
                     (Some(n), None) => (rhs, n),
                     _ => return,
                 };
-                if number == 0 && op == "!=" {
-                    // `count != 0` (the true arm).
-                    self.add_positive(case, on_true);
+                if number == 0 {
+                    // `count != 0` on true, `count == 0` on false.
+                    if op == "!=" {
+                        self.add_positive(case, on_true);
+                    } else {
+                        self.add_positive(case, on_false);
+                    }
+                } else if number > 0 {
+                    // `count == k` (`k > 0`) on true, `count != k` on false.
+                    if op == "==" {
+                        self.add_positive(case, on_true);
+                    } else {
+                        self.add_positive(case, on_false);
+                    }
                 }
                 let arm = if op == "==" { on_true } else { on_false };
                 if let Some(key) = self.integer_key(case, arm)
@@ -541,8 +572,8 @@ impl<'a> Walker<'a> {
         if let Some(root) = variable {
             state.facts.write_variable(&root);
             for value in state.vars.values_mut() {
-                if let Some(Mark::Array { count }) = &value.mark
-                    && model::key_names_variable(count, &root)
+                if let Some(Mark::Array { count: place } | Mark::Bytes { len: place }) = &value.mark
+                    && model::key_names_variable(place, &root)
                 {
                     value.mark = None;
                     value.roots.clear();
