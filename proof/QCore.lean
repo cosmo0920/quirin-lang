@@ -802,6 +802,7 @@ import QCore.TaskTraceFixedOutcomes
 import QCore.TaskTraceJoinFailure
 import QCore.TaskTraceJoinFailureMonitor
 import QCore.TaskTraceLeaseBoundary
+import QCore.TaskTraceModuleModel
 import QCore.TaskTraceMonitor
 import QCore.TaskTraceRelation
 import QCore.TaskTraceWrites
@@ -985,6 +986,7 @@ import QCore.Vectors.TaskLedgerPathsVectors
 import QCore.Vectors.TaskLedgerVectors
 import QCore.Vectors.TaskMutexAdmissionVectors
 import QCore.Vectors.TaskMutexShareVectors
+import QCore.Vectors.TaskTraceModuleModelVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeGroupNestedDeclaratorVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
