@@ -50,6 +50,9 @@ pub mod fragment_link_standing;
 pub mod fragment_link_target;
 pub mod fragment_partial_link;
 pub mod pointer_place_identity;
+// Card CROSS-MODULE-POINTER-LINK: opt-in closed-world join of per-unit
+// pointer-place summaries with Lean 4 monotonicity parity.
+pub mod pointer_place_link;
 // Card CROSS-MODULE-POINTER-USE-SUMMARY: per-unit pointer-place use summaries
 // with fail-closed open causes and SHA-256 replay verification.
 pub mod pointer_place_summary;
