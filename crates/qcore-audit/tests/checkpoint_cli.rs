@@ -24,7 +24,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use qcore_audit::checkpoint::{Checkpoint, CheckpointReader, TextFormat, decompose, parse_text};
+use qcore_audit::checkpoint::{
+    Checkpoint, CheckpointReader, PrepassCheckpoint, TextFormat, decompose, parse_text,
+};
 use qcore_contract::profile_loader::sha256_hex;
 use serde_json::json;
 
@@ -1415,4 +1417,347 @@ contract {{\n\
     let entries = protocols["evidence"]["protocols"].as_array().unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0]["host"], "register_collector");
+
+#[test]
+fn prepass_checkpoint_reuses_on_resume_and_fails_closed_on_changes_or_corruption() {
+    let Some(clang) = clang() else { return };
+    let root = std::env::temp_dir().join(format!(
+        "qcore-checkpoint-prepass-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&root);
+    let checkout = root.join("checkout");
+    let records = "\
+typedef void log_fn(void *);
+struct conf_s { log_fn *err_cb; };
+struct handle_s { int kind; struct conf_s conf; };
+void serve_err(struct handle_s *rk);
+void pause_loop(int id, unsigned char *ins);
+";
+    let use_c = format!(
+        "{records}\
+void use_err(struct handle_s *h) {{ serve_err(h); }}\n\
+void use_pause(unsigned char *ins) {{ pause_loop(1, ins); }}\n"
+    );
+    let aside_clean = format!("{records}int aside_marker(void) {{ return 0; }}\n");
+    let aside_stores = format!(
+        "{records}\
+unsigned char *alloc_leak(void);\n\
+static void leaky_cb(void *p) {{ (void)p; (void)alloc_leak(); }}\n\
+void wire_cb(struct handle_s *h) {{ h->conf.err_cb = leaky_cb; }}\n"
+    );
+    let files = [
+        ("alpha/use.c", use_c.as_str()),
+        ("extra/aside.c", aside_clean.as_str()),
+    ];
+    for (rel, text) in files {
+        let path = checkout.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    git(&checkout, &["init", "--quiet"]);
+    git(&checkout, &["add", "alpha", "extra"]);
+    git(
+        &checkout,
+        &[
+            "-c",
+            "user.name=Prepass Checkpoint Fixture",
+            "-c",
+            "user.email=prepass-checkpoint@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "Prepass checkpoint fixture",
+        ],
+    );
+    let commit = String::from_utf8(
+        Command::new("git")
+            .current_dir(&checkout)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_owned();
+
+    let contracts_v1 = "module contract;\n\
+extern fn serve_err(rk: ptr<mut, u8>) -> unit\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
+    ensures normal resource_borrowed(rk);\n\
+    ensures normal resource_callback_member_invoked(rk, handle_s.conf.err_cb, rk);\n\
+    ensures normal resource_return_none();\n\
+};\n\
+extern fn pause_loop(id: i32, ins: ptr<mut, u8>) -> unit\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    requires resource_loop_owner(ins, mutate);\n\
+    ensures normal resource_borrowed(id);\n\
+    ensures normal resource_borrowed(ins);\n\
+    ensures normal resource_return_none();\n\
+};\n\
+extern fn alloc_leak() -> ptr<mut, u8>\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_return_owned(nonnull);\n\
+};\n";
+    let contracts_v2 = format!(
+        "{contracts_v1}\
+extern fn extra_unused() -> unit\n\
+contract {{\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_return_none();\n\
+}};\n"
+    );
+
+    fs::create_dir_all(root.join("contracts")).unwrap();
+    fs::write(root.join("contracts/prepass.qcore"), contracts_v1).unwrap();
+    fs::write(
+        root.join("contracts.json"),
+        json!({"schema_version": 1, "modules": ["contracts/prepass.qcore"]}).to_string(),
+    )
+    .unwrap();
+    let profile = root.join("profiles/sample");
+    fs::create_dir_all(&profile).unwrap();
+    fs::write(
+        profile.join("profile.json"),
+        json!({
+            "schema_version": 1,
+            "source_set": "sample",
+            "pins": {"sample": {"git_commit": commit, "clean_paths": [], "description": "prepass checkpoint fixture"}},
+            "libraries": {
+                "alpha": {
+                    "pin": "sample",
+                    "source_roots": [{"root": "alpha", "selection": "top_level"}],
+                    "audited_files": [{"path": "alpha/use.c", "sha256": sha256_hex(use_c.as_bytes())}],
+                    "source_witnesses": [],
+                    "permitted_mechanisms": [],
+                    "operation_summaries": {},
+                    "api_dispositions": {},
+                    "accepted_builds": [],
+                    "required_evidence": [],
+                    "typed_import": null,
+                    "callback_summaries": {},
+                    "boolean_field_models": [],
+                    "provider": null
+                }
+            },
+            "resource_contract_manifest": "../../contracts.json",
+            "provider_manifests": []
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(
+        profile.join("audit.json"),
+        json!({"schema_version": 1, "libraries": [{"library": "alpha", "label": null}]})
+            .to_string(),
+    )
+    .unwrap();
+
+    let write_db = |extra_flag: Option<&str>| {
+        let mut entries = Vec::new();
+        for (rel, _) in files {
+            let mut args = vec![clang.to_string_lossy().into_owned(), "-std=c11".to_owned()];
+            if let Some(flag) = extra_flag {
+                args.push(flag.to_owned());
+            }
+            args.extend([
+                "-c".to_owned(),
+                rel.to_owned(),
+                "-o".to_owned(),
+                rel.replace(".c", ".o"),
+            ]);
+            entries.push(json!({
+                "directory": checkout,
+                "file": rel,
+                "arguments": args,
+            }));
+        }
+        fs::write(
+            root.join("compile_commands.json"),
+            serde_json::to_string(&entries).unwrap(),
+        )
+        .unwrap();
+    };
+    write_db(None);
+
+    let run_current = |out: &str, extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+            .current_dir(&root)
+            .env_remove("QCORE_BOUNDS_PROPERTY")
+            .args([
+                "current",
+                "--checkout",
+                "checkout",
+                "--profile-directory",
+                "profiles/sample",
+                "--compile-database",
+                "compile_commands.json",
+                "--report",
+                &format!("{out}/report.json"),
+                "--monkey-source-report",
+                &format!("{out}/monkey-source.json"),
+            ])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let outputs = |out: &str| -> Vec<Vec<u8>> {
+        [
+            "report.json",
+            "report.contracts.json",
+            "report.chunk-contracts.json",
+            "report.source-effects.json",
+            "monkey-source.json",
+        ]
+        .iter()
+        .map(|name| fs::read(root.join(out).join(name)).unwrap())
+        .collect()
+    };
+    let run_record = |dir: &str| -> serde_json::Value {
+        serde_json::from_slice(&fs::read(root.join(dir).join("checkpoint-run.json")).unwrap())
+            .unwrap()
+    };
+
+    // 1. Whole run vs fill run: byte-identical outputs and sealed prepass.qop.
+    let whole = run_current("whole", &["--jobs", "1"]);
+    succeeded(&whole);
+    let fill = run_current("fill", &["--jobs", "1", "--checkpoint-dir", "qo"]);
+    succeeded(&fill);
+    assert_eq!(outputs("fill"), outputs("whole"));
+    assert_eq!(console(&fill), console(&whole));
+    let prepass_path = root.join("qo/prepass.qop");
+    assert!(prepass_path.is_file(), "prepass.qop must be written");
+    let (sealed, _) = PrepassCheckpoint::open_and_verify(&prepass_path).unwrap();
+    assert!(
+        sealed.member_prepass.prepass.is_some(),
+        "member pre-pass product must be checkpointed"
+    );
+    assert!(
+        sealed.sync_prepass.prepass.is_some(),
+        "sync pre-pass product must be checkpointed"
+    );
+    let fill_record = run_record("qo");
+    assert_eq!(fill_record["prepass"]["decision"], "computed");
+    assert_eq!(fill_record["prepass"]["reason"], "resume not requested");
+    let saved_prepass_bytes = fs::read(&prepass_path).unwrap();
+
+    // 2. `--resume --verbose` on unchanged inputs reuses prepass.qop without
+    //    re-running either pre-pass and produces byte-identical outputs.
+    let resumed = run_current(
+        "resumed",
+        &[
+            "--jobs",
+            "2",
+            "--checkpoint-dir",
+            "qo",
+            "--resume",
+            "--verbose",
+        ],
+    );
+    succeeded(&resumed);
+    assert_eq!(outputs("resumed"), outputs("whole"));
+    assert_eq!(console(&resumed), console(&whole));
+    assert_eq!(fs::read(&prepass_path).unwrap(), saved_prepass_bytes);
+    let resumed_stderr = String::from_utf8_lossy(&resumed.stderr);
+    assert!(
+        resumed_stderr.contains("prepass checkpoint: reused (prepass identity equal)"),
+        "{resumed_stderr}"
+    );
+    assert!(
+        !resumed_stderr.contains("[current-audit] member facts pre-pass:"),
+        "member pre-pass must not rerun on resume:\n{resumed_stderr}"
+    );
+    assert!(
+        !resumed_stderr.contains("[current-audit] sync pre-pass:"),
+        "sync pre-pass must not rerun on resume:\n{resumed_stderr}"
+    );
+    let resumed_record = run_record("qo");
+    assert_eq!(resumed_record["prepass"]["decision"], "reused");
+    assert_eq!(
+        resumed_record["prepass"]["reason"],
+        "prepass identity equal"
+    );
+
+    // 3. Corrupt prepass.qop fails closed (refuses, recomputes, matches fresh).
+    let mut tampered = saved_prepass_bytes.clone();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 0x01;
+    fs::write(&prepass_path, &tampered).unwrap();
+    let corrupt = run_current(
+        "corrupt",
+        &["--jobs", "1", "--checkpoint-dir", "qo", "--resume"],
+    );
+    succeeded(&corrupt);
+    let corrupt_stderr = String::from_utf8_lossy(&corrupt.stderr);
+    assert!(
+        corrupt_stderr.contains("prepass checkpoint: computed (prepass checkpoint refused:"),
+        "{corrupt_stderr}"
+    );
+    assert_eq!(outputs("corrupt"), outputs("whole"));
+    assert_eq!(run_record("qo")["prepass"]["decision"], "computed");
+
+    // 4. Editing an unselected source in the compile database invalidates
+    //    prepass.qop (fail-closed) and recomputes member facts accurately.
+    fs::write(checkout.join("extra/aside.c"), &aside_stores).unwrap();
+    let dirty = run_current(
+        "dirty",
+        &["--jobs", "1", "--checkpoint-dir", "qo", "--resume"],
+    );
+    succeeded(&dirty);
+    let dirty_stderr = String::from_utf8_lossy(&dirty.stderr);
+    assert!(
+        dirty_stderr.contains("prepass checkpoint: computed (worktree state differs)"),
+        "{dirty_stderr}"
+    );
+    let dirty_whole = run_current("dirty-whole", &["--jobs", "1"]);
+    succeeded(&dirty_whole);
+    assert_eq!(outputs("dirty"), outputs("dirty-whole"));
+    assert_ne!(outputs("dirty"), outputs("whole"));
+
+    // Restore aside.c so subsequent checks isolate DB and contract changes.
+    fs::write(checkout.join("extra/aside.c"), &aside_clean).unwrap();
+    succeeded(&run_current(
+        "restored",
+        &["--jobs", "1", "--checkpoint-dir", "qo", "--resume"],
+    ));
+
+    // 5. Changing compile_commands.json invalidates prepass.qop.
+    write_db(Some("-DEXTRA_PREPASS_FLAG=1"));
+    let db_changed = run_current(
+        "db-changed",
+        &["--jobs", "1", "--checkpoint-dir", "qo", "--resume"],
+    );
+    succeeded(&db_changed);
+    let db_stderr = String::from_utf8_lossy(&db_changed.stderr);
+    assert!(
+        db_stderr.contains("prepass checkpoint: computed (compile database differs)"),
+        "{db_stderr}"
+    );
+    let db_whole = run_current("db-whole", &["--jobs", "1"]);
+    succeeded(&db_whole);
+    assert_eq!(outputs("db-changed"), outputs("db-whole"));
+
+    // 6. Changing contracts invalidates prepass.qop.
+    fs::write(root.join("contracts/prepass.qcore"), &contracts_v2).unwrap();
+    let contracts_changed = run_current(
+        "contracts-changed",
+        &["--jobs", "1", "--checkpoint-dir", "qo", "--resume"],
+    );
+    succeeded(&contracts_changed);
+    let contracts_stderr = String::from_utf8_lossy(&contracts_changed.stderr);
+    assert!(
+        contracts_stderr.contains("prepass checkpoint: computed (contract set differs)"),
+        "{contracts_stderr}"
+    );
+    let contracts_whole = run_current("contracts-whole", &["--jobs", "1"]);
+    succeeded(&contracts_whole);
+    assert_eq!(outputs("contracts-changed"), outputs("contracts-whole"));
+
+    let _ = fs::remove_dir_all(&root);
 }

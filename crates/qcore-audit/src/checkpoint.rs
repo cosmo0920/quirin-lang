@@ -114,6 +114,24 @@ pub const CURRENT_LAYOUT: Layout = Layout {
     sections: &SECTIONS,
 };
 
+/// Card **CHECKPOINT-RESUME-REPAYS-PREPASSES**: schema version of the
+/// `quirin-audit current` pre-pass checkpoint (`prepass.qop`).
+pub const PREPASS_SCHEMA_VERSION: u32 = 1;
+/// The sections of a pre-pass checkpoint, in file order.
+pub const PREPASS_SECTIONS: [&str; 4] = [
+    "prepass-identity",
+    "member-prepass",
+    "sync-prepass",
+    "provenance",
+];
+/// The `quirin-audit current` pre-pass checkpoint layout. Its section list
+/// differs from [`CURRENT_LAYOUT`], so unit-checkpoint readers refuse it and
+/// pre-pass readers refuse unit checkpoints.
+pub const PREPASS_LAYOUT: Layout = Layout {
+    schema_version: PREPASS_SCHEMA_VERSION,
+    sections: &PREPASS_SECTIONS,
+};
+
 /// Magic `QO`, then the format version (big-endian `u16`), then a line-ending
 /// and end-of-file guard that text-mode transfers would corrupt.
 const GUARD: [u8; 4] = *b"\r\n\x1a\n";
@@ -757,6 +775,271 @@ pub struct ProvenanceSection {
     pub plain_preprocessing_elapsed_us: u64,
     pub syntax_validation_elapsed_us: u64,
     pub line_marked_preprocessing_elapsed_us: u64,
+}
+
+// ---------------------------------------------------------------------------
+// Pre-pass checkpoint sections (card CHECKPOINT-RESUME-REPAYS-PREPASSES).
+// ---------------------------------------------------------------------------
+
+/// Every input the member-facts (12n) and sync (10p/10q) pre-passes depend on.
+/// A resumed run reuses `prepass.qop` only when this whole section is equal.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrepassIdentitySection {
+    /// The route that produced the pre-pass checkpoint (`current`).
+    pub route: String,
+    pub analyzer: AnalyzerIdentity,
+    /// `configured` or `contracts-only`.
+    pub mode: String,
+    /// The canonical checkout path.
+    pub checkout: String,
+    pub source_revision: String,
+    /// SHA-256 of the checkout's `git status` and every dirty/untracked file's
+    /// bytes (excluding the run's own checkpoint and report outputs), so any
+    /// uncommitted edit to a `.c`, `.h`, or generator source invalidates reuse.
+    pub worktree_state_sha256: String,
+    pub source_profile_sha256: String,
+    /// SHA-256 of `<profile_dir>/member-facts-scope.json`, or `None` when absent.
+    pub member_scope_sha256: Option<String>,
+    /// SHA-256 of the main `compile_commands.json` bytes.
+    pub database_sha256: String,
+    /// SHA-256 of the standalone Monkey `compile_commands.json` bytes when
+    /// analysed standalone (`!monkey_linked`), or `None`.
+    pub monkey_database_sha256: Option<String>,
+    pub monkey_linked: bool,
+    /// SHA-256 of every entry in `prepass_entries` in order: `(file, directory,
+    /// command, file_bytes_sha256_or_missing)`.
+    pub prepass_entries_sha256: String,
+    /// SHA-256 of external link-line files referenced by `NotLinked` scope
+    /// entries for `prepass_entries`, when any apply.
+    pub scope_external_sha256: Option<String>,
+    pub contracts: ContractSetIdentity,
+    pub compiler: CompilerIdentity,
+    /// Every `QCORE_*` variable except `QCORE_AUDIT_JOBS`,
+    /// `QCORE_BOUNDS_PROPERTY`, and `QCORE_MEMBER_PREPASS_SECTION`, sorted by
+    /// name.
+    pub environment: Vec<EnvironmentValue>,
+}
+
+/// Checkpointed member-facts pre-pass product (`None` when the pre-pass was
+/// not needed for the loaded contracts).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MemberPrepassSection {
+    pub prepass: Option<StoredMemberPrepass>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredMemberPrepass {
+    pub facts: qcore_c_gateway::member_run_facts::RunMemberFacts,
+    pub section: BinaryValue,
+}
+
+impl Clone for StoredMemberPrepass {
+    fn clone(&self) -> Self {
+        let bytes =
+            encode("stored-member-prepass", self).expect("StoredMemberPrepass encodes for clone");
+        decode("stored-member-prepass", &bytes).expect("StoredMemberPrepass decodes for clone")
+    }
+}
+
+#[derive(Serialize)]
+struct MemberPrepassSectionRef<'a> {
+    prepass: Option<StoredMemberPrepassRef<'a>>,
+}
+
+#[derive(Serialize)]
+struct StoredMemberPrepassRef<'a> {
+    facts: &'a qcore_c_gateway::member_run_facts::RunMemberFacts,
+    section: BinaryValue,
+}
+
+/// Checkpointed 10p/10q sync pre-pass product (`None` when the pre-pass did
+/// not run or failed closed).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SyncPrepassSection {
+    pub prepass: Option<StoredSyncPrepass>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredSyncPrepass {
+    pub facts: qcore_c_gateway::sync_run_facts::RunSyncFacts,
+    pub loop_owner_sites: u64,
+    pub thread_sync_sites: u64,
+    pub cut_roots: u64,
+    pub cut_entries: u64,
+    pub cut_lifecycle_bodies: u64,
+}
+
+/// Measurements of the run that computed the pre-pass checkpoint. Outside the
+/// content digest and never an input to any verdict.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrepassProvenanceSection {
+    pub member_wall_time_ms: u64,
+    pub sync_wall_time_ms: u64,
+    pub jobs: u64,
+}
+
+/// One complete pre-pass checkpoint (`prepass.qop`) in memory.
+#[derive(Clone, Debug)]
+pub struct PrepassCheckpoint {
+    pub identity: PrepassIdentitySection,
+    pub member_prepass: MemberPrepassSection,
+    pub sync_prepass: SyncPrepassSection,
+    pub provenance: PrepassProvenanceSection,
+}
+
+impl PrepassCheckpoint {
+    /// Encode sections directly from borrowed pre-pass results (avoids cloning
+    /// `RunMemberFacts`), returning `(bytes, content_sha256)`.
+    pub fn seal_from(
+        identity: &PrepassIdentitySection,
+        member_prepass: Option<&crate::member_prepass::Prepass>,
+        sync_prepass: Option<&crate::sync_prepass::SyncPrepass>,
+        provenance: &PrepassProvenanceSection,
+    ) -> Result<(Vec<u8>, String), String> {
+        let member_section = MemberPrepassSectionRef {
+            prepass: member_prepass
+                .map(|prepass| {
+                    let section = BinaryValue::from_json(&prepass.section)?;
+                    section.to_json()?;
+                    Ok::<_, String>(StoredMemberPrepassRef {
+                        facts: &prepass.facts,
+                        section,
+                    })
+                })
+                .transpose()?,
+        };
+        let sync_section = SyncPrepassSection {
+            prepass: sync_prepass.map(|prepass| StoredSyncPrepass {
+                facts: (*prepass.facts).clone(),
+                loop_owner_sites: prepass.loop_owner_sites as u64,
+                thread_sync_sites: prepass.thread_sync_sites as u64,
+                cut_roots: prepass.path_cuts.roots as u64,
+                cut_entries: prepass.path_cuts.entries as u64,
+                cut_lifecycle_bodies: prepass.path_cuts.lifecycle_bodies as u64,
+            }),
+        };
+        let sections = vec![
+            ("prepass-identity", encode("prepass-identity", identity)?),
+            ("member-prepass", encode("member-prepass", &member_section)?),
+            ("sync-prepass", encode("sync-prepass", &sync_section)?),
+            ("provenance", encode("provenance", provenance)?),
+        ];
+        let manifest = sections
+            .iter()
+            .map(|(name, bytes)| SectionEntry {
+                name: (*name).to_owned(),
+                length: bytes.len() as u64,
+                sha256: sha256_bytes(bytes),
+            })
+            .collect::<Vec<_>>();
+        let content = content_sha256_as(PREPASS_LAYOUT, &manifest)?;
+        let bytes = assemble_as(PREPASS_LAYOUT, sections)?;
+        Ok((bytes, content))
+    }
+
+    /// Encode this owned pre-pass checkpoint to container bytes.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, String> {
+        self.validate_payloads()?;
+        let sections = [
+            (
+                "prepass-identity",
+                encode("prepass-identity", &self.identity)?,
+            ),
+            (
+                "member-prepass",
+                encode("member-prepass", &self.member_prepass)?,
+            ),
+            ("sync-prepass", encode("sync-prepass", &self.sync_prepass)?),
+            ("provenance", encode("provenance", &self.provenance)?),
+        ];
+        assemble_as(PREPASS_LAYOUT, sections.into())
+    }
+
+    /// Decode a pre-pass checkpoint from bytes, refusing unless every header,
+    /// layout, schema, SHA-256 and payload check passes.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        let (header, body) = parse_header_as(PREPASS_LAYOUT, bytes, Some(bytes.len() as u64))?;
+        let mut offset = 0usize;
+        let mut sections = BTreeMap::new();
+        for entry in &header.sections {
+            let length = usize::try_from(entry.length).map_err(|error| error.to_string())?;
+            let slice = &body[offset..offset + length];
+            if sha256_bytes(slice) != entry.sha256 {
+                return Err(format!(
+                    "section `{}` does not match its SHA-256 (tampered or corrupted)",
+                    entry.name
+                ));
+            }
+            sections.insert(entry.name.as_str(), slice);
+            offset += length;
+        }
+        let get = |name: &str| sections[name];
+        let checkpoint = Self {
+            identity: decode("prepass-identity", get("prepass-identity"))?,
+            member_prepass: decode("member-prepass", get("member-prepass"))?,
+            sync_prepass: decode("sync-prepass", get("sync-prepass"))?,
+            provenance: decode("provenance", get("provenance"))?,
+        };
+        checkpoint.validate_payloads()?;
+        Ok(checkpoint)
+    }
+
+    /// Open a pre-pass checkpoint file, verify every section's digest and
+    /// decode it whole, returning the checkpoint and its content digest.
+    pub fn open_and_verify(path: &Path) -> Result<(Self, String), String> {
+        let mut reader = CheckpointReader::open_as(path, PREPASS_LAYOUT)?;
+        let content = reader.content_sha256()?;
+        let identity = reader.section::<PrepassIdentitySection>("prepass-identity")?;
+        let member_prepass = reader.section::<MemberPrepassSection>("member-prepass")?;
+        let sync_prepass = reader.section::<SyncPrepassSection>("sync-prepass")?;
+        let provenance = reader.section::<PrepassProvenanceSection>("provenance")?;
+        let checkpoint = Self {
+            identity,
+            member_prepass,
+            sync_prepass,
+            provenance,
+        };
+        checkpoint.validate_payloads()?;
+        Ok((checkpoint, content))
+    }
+
+    /// The content digest: every section except `provenance`.
+    pub fn content_sha256(&self) -> Result<String, String> {
+        let sections = [
+            (
+                "prepass-identity",
+                encode("prepass-identity", &self.identity)?,
+            ),
+            (
+                "member-prepass",
+                encode("member-prepass", &self.member_prepass)?,
+            ),
+            ("sync-prepass", encode("sync-prepass", &self.sync_prepass)?),
+            ("provenance", encode("provenance", &self.provenance)?),
+        ];
+        let manifest = sections
+            .iter()
+            .map(|(name, bytes)| SectionEntry {
+                name: (*name).to_owned(),
+                length: bytes.len() as u64,
+                sha256: sha256_bytes(bytes),
+            })
+            .collect::<Vec<_>>();
+        content_sha256_as(PREPASS_LAYOUT, &manifest)
+    }
+
+    fn validate_payloads(&self) -> Result<(), String> {
+        if let Some(member) = &self.member_prepass.prepass {
+            member.section.to_json()?;
+        }
+        Ok(())
+    }
 }
 
 /// One whole checkpoint in memory.
@@ -2024,5 +2307,145 @@ pub(crate) mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn sample_prepass_identity() -> PrepassIdentitySection {
+        let base = sample().identity.run;
+        PrepassIdentitySection {
+            route: base.route,
+            analyzer: base.analyzer,
+            mode: base.mode,
+            checkout: base.checkout,
+            source_revision: base.source_revision,
+            worktree_state_sha256: "e".repeat(64),
+            source_profile_sha256: base.source_profile_sha256,
+            member_scope_sha256: Some("f".repeat(64)),
+            database_sha256: "1".repeat(64),
+            monkey_database_sha256: None,
+            monkey_linked: false,
+            prepass_entries_sha256: "2".repeat(64),
+            scope_external_sha256: None,
+            contracts: base.contracts,
+            compiler: base.compiler,
+            environment: base.environment,
+        }
+    }
+
+    #[test]
+    fn prepass_checkpoint_round_trips_and_excludes_provenance_from_digest() {
+        use std::collections::BTreeMap;
+        use std::sync::Arc;
+
+        let identity = sample_prepass_identity();
+        let member = crate::member_prepass::Prepass {
+            facts: Arc::new(qcore_c_gateway::member_run_facts::RunMemberFacts::new(
+                Vec::new(),
+                BTreeMap::from([("other.cpp".into(), "not C".into())]),
+            )),
+            section: json!({"units": 2, "read": 1, "rounds": 1}),
+        };
+        let sync = crate::sync_prepass::SyncPrepass {
+            facts: Arc::new(
+                qcore_c_gateway::sync_run_facts::RunSyncFacts::from_verdicts(
+                    [(
+                        "caller_a",
+                        "callee_b",
+                        qcore_c_gateway::sync_run_facts::SiteDecision::Discharged,
+                    )],
+                    [],
+                    ["P-INSTANCE".to_owned()],
+                ),
+            ),
+            loop_owner_sites: 1,
+            thread_sync_sites: 0,
+            path_cuts: qcore_c_gateway::condvar_census::CutCounts {
+                roots: 2,
+                entries: 3,
+                lifecycle_bodies: 1,
+            },
+        };
+        let prov1 = PrepassProvenanceSection {
+            member_wall_time_ms: 10,
+            sync_wall_time_ms: 20,
+            jobs: 1,
+        };
+        let prov2 = PrepassProvenanceSection {
+            member_wall_time_ms: 99,
+            sync_wall_time_ms: 88,
+            jobs: 4,
+        };
+        let (bytes1, digest1) =
+            PrepassCheckpoint::seal_from(&identity, Some(&member), Some(&sync), &prov1).unwrap();
+        let (bytes2, digest2) =
+            PrepassCheckpoint::seal_from(&identity, Some(&member), Some(&sync), &prov2).unwrap();
+        assert_ne!(bytes1, bytes2);
+        assert_eq!(digest1, digest2);
+
+        let decoded = PrepassCheckpoint::from_bytes(&bytes1).unwrap();
+        assert_eq!(decoded.identity, identity);
+        assert_eq!(decoded.content_sha256().unwrap(), digest1);
+        let decoded_member = decoded.member_prepass.prepass.as_ref().unwrap();
+        assert_eq!(decoded_member.facts.unread, member.facts.unread);
+        assert_eq!(decoded_member.section.to_json().unwrap(), member.section);
+        let decoded_sync = decoded.sync_prepass.prepass.as_ref().unwrap();
+        assert_eq!(decoded_sync.facts, *sync.facts);
+        assert_eq!(decoded_sync.loop_owner_sites, 1);
+        assert_eq!(decoded_sync.cut_roots, 2);
+        assert_eq!(decoded_sync.cut_entries, 3);
+        assert_eq!(decoded_sync.cut_lifecycle_bodies, 1);
+
+        // None/None round-trips as well.
+        let (empty_bytes, _) = PrepassCheckpoint::seal_from(&identity, None, None, &prov1).unwrap();
+        let empty = PrepassCheckpoint::from_bytes(&empty_bytes).unwrap();
+        assert!(empty.member_prepass.prepass.is_none());
+        assert!(empty.sync_prepass.prepass.is_none());
+    }
+
+    #[test]
+    fn prepass_checkpoint_refuses_corruption_and_layout_mismatch() {
+        let identity = sample_prepass_identity();
+        let prov = PrepassProvenanceSection::default();
+        let (bytes, _) = PrepassCheckpoint::seal_from(&identity, None, None, &prov).unwrap();
+
+        // Cross-layout refusal: unit checkpoint reader refuses prepass bytes and vice versa.
+        assert!(Checkpoint::from_bytes(&bytes).is_err());
+        let unit_bytes = sample().to_bytes().unwrap();
+        assert!(PrepassCheckpoint::from_bytes(&unit_bytes).is_err());
+
+        // Truncation, trailing byte, and bit-flips are refused.
+        assert!(
+            PrepassCheckpoint::from_bytes(&bytes[..bytes.len() - 1])
+                .unwrap_err()
+                .contains("truncated")
+        );
+        let mut longer = bytes.clone();
+        longer.push(0);
+        assert!(
+            PrepassCheckpoint::from_bytes(&longer)
+                .unwrap_err()
+                .contains("trailing")
+        );
+        let mut tampered = bytes.clone();
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0x1;
+        assert!(
+            PrepassCheckpoint::from_bytes(&tampered)
+                .unwrap_err()
+                .contains("SHA-256")
+        );
+
+        // Invalid BinaryValue in member-prepass section is refused fail-closed.
+        let bad_cp = PrepassCheckpoint {
+            identity,
+            member_prepass: MemberPrepassSection {
+                prepass: Some(StoredMemberPrepass {
+                    facts: qcore_c_gateway::member_run_facts::RunMemberFacts::default(),
+                    section: BinaryValue::F64Bits(f64::NAN.to_bits()),
+                }),
+            },
+            sync_prepass: SyncPrepassSection::default(),
+            provenance: prov,
+        };
+        assert!(bad_cp.to_bytes().is_err());
     }
 }

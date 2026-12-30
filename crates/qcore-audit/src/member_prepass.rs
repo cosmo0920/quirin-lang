@@ -482,6 +482,45 @@ fn cmake_root(directory: &Path) -> Option<&Path> {
         .find(|dir| dir.join("CMakeCache.txt").is_file())
 }
 
+/// Card **CHECKPOINT-RESUME-REPAYS-PREPASSES**: digest any external CMake link
+/// line files referenced by `Evidence::NotLinked` scope entries for `entries`,
+/// so a build-directory link-line change invalidates a cached pre-pass.
+/// Returns `None` when no `NotLinked` scope entry matches any unit.
+pub(crate) fn scope_external_sha256(
+    entries: &[CompileEntry],
+    scope: &Scope,
+) -> Result<Option<String>, String> {
+    let mut records = Vec::new();
+    for entry in entries {
+        let path = entry.file.to_string_lossy().replace('\\', "/");
+        let Some(outside) = scope
+            .outside
+            .iter()
+            .find(|outside| path.contains(&outside.fragment))
+        else {
+            continue;
+        };
+        if let Evidence::NotLinked { links, .. } = &outside.evidence {
+            let root = cmake_root(&entry.directory);
+            let link_digests = links
+                .iter()
+                .map(|link| {
+                    let digest = root
+                        .map(|dir| dir.join(link))
+                        .and_then(|file| fs::read(&file).ok())
+                        .map(|bytes| qcore_schemas::sha256_hex(&bytes));
+                    json!([link, digest])
+                })
+                .collect::<Vec<_>>();
+            records.push(json!([path, link_digests]));
+        }
+    }
+    if records.is_empty() {
+        return Ok(None);
+    }
+    crate::checkpoint::json_sha256(&Value::Array(records)).map(Some)
+}
+
 /// Card MEMBER-PREPASS-OTHER-ROUTES: re-verify one excluded unit's evidence
 /// against the run's sources, up to the token test: the files whose text
 /// must name no token (none for a linkage evidence), or why the evidence

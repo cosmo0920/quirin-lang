@@ -518,8 +518,9 @@ pub fn run_current_route_with_options(
         .monkey_database
         .filter(|_| !route.monkey_linked)
         .map(|path| {
-            let entries =
-                compile_entries(&fs::read_to_string(path).map_err(|error| error.to_string())?)?;
+            let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
+            let monkey_db_sha256 = qcore_schemas::sha256_hex(text.as_bytes());
+            let entries = compile_entries(&text)?;
             let source_root = monkey_source_root(&entries)?;
             // Card AUDIT-CANONICAL-PATHS: two spellings of one Monkey unit
             // are refused, never two units.
@@ -543,26 +544,21 @@ pub fn run_current_route_with_options(
             // only where its actual source and adapter/header bytes still match.
             let unresolved =
                 verify_monkey_source_copy(&root.join("lib/monkey"), &source_root, &selected).err();
-            Ok::<_, String>((source_root, selected, unresolved))
+            Ok::<_, String>((source_root, selected, unresolved, monkey_db_sha256))
         })
         .transpose()?;
-    // Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n; user decisions R1, F1) and
-    // Card LINKER-RUN-MEMBER-FACTS: before any unit is analysed, read the
-    // member facts of every unit of the route's compile database and of the
-    // Monkey units it analyses, so each unit (including isolated
-    // `--function-linker` workers) decides a member invocation over the run's
-    // set, as the pinned route does. A selection chooses the units analysed,
-    // not the program: the pre-pass reads the whole database. In
-    // `--function-linker` mode we cap pre-pass concurrency with
-    // `safe_isolated_worker_jobs` to stay within the linker's memory bound,
-    // and still skip `sync_prepass` (`SYNC-PREPASS-WALL-TIME`) and
-    // `outer_selection::compute_reach`.
+    // Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n; user decisions R1, F1),
+    // Card LINKER-RUN-MEMBER-FACTS, and Card CHECKPOINT-RESUME-REPAYS-PREPASSES:
+    // before any unit is analysed, read (or reuse from checkpoint) the member
+    // facts and sync pre-pass of every unit of the route's compile database and
+    // of the Monkey units it analyses.
     if function_linker_dir.is_some() {
         crate::linker_parity::refuse_unsupported_opt_ins()?;
     }
+    let mut prepass_record = None;
     {
         let mut prepass_entries = entries.clone();
-        if let Some((_, monkey_entries, _)) = &monkey {
+        if let Some((_, monkey_entries, _, _)) = &monkey {
             prepass_entries.extend(monkey_entries.iter().cloned());
         }
         let scope = crate::member_prepass::load_scope(profile.directory())?;
@@ -575,33 +571,89 @@ pub fn run_current_route_with_options(
         } else {
             route.jobs
         };
-        let prepass_started = std::time::Instant::now();
-        if verbose {
-            eprintln!(
-                "[current-audit] member facts pre-pass: {} unit(s), {} worker(s)",
+        let (prepass, sync_prepass) = if function_linker_dir.is_none()
+            && let Some(options) = checkpoints
+        {
+            crate::checkpoint_run::validate_environment()?;
+            let scope_path = profile.directory().join(crate::member_prepass::SCOPE_FILE);
+            let monkey_db_sha256 = monkey.as_ref().map(|(_, _, _, sha)| sha.as_str());
+            let (member, sync, record) = crate::checkpoint_run::load_or_compute_prepasses(
+                route,
+                &audit,
+                &root,
+                &database_sha256,
+                monkey_db_sha256,
+                &prepass_entries,
+                &scope,
+                &scope_path,
+                options,
+                verbose,
+            )?;
+            prepass_record = Some(record);
+            (member, sync)
+        } else {
+            let prepass_started = std::time::Instant::now();
+            if verbose {
+                eprintln!(
+                    "[current-audit] member facts pre-pass: {} unit(s), {} worker(s)",
+                    prepass_entries.len(),
+                    prepass_jobs
+                );
+            }
+            let prepass_phase = crate::route_progress::Phase::begin(
+                "member facts pre-pass",
                 prepass_entries.len(),
-                prepass_jobs
+                prepass_jobs,
             );
-        }
-        let prepass_phase = crate::route_progress::Phase::begin(
-            "member facts pre-pass",
-            prepass_entries.len(),
-            prepass_jobs,
-        );
-        let prepass = crate::member_prepass::run(
-            &prepass_entries,
-            audit.contracts(),
-            &scope,
-            Some(&root),
-            prepass_jobs,
-        );
-        prepass_phase.end(if prepass.is_some() { "read" } else { "not run" });
-        if verbose {
-            eprintln!(
-                "[current-audit] member facts pre-pass complete in {} ms",
-                prepass_started.elapsed().as_millis()
+            let prepass = crate::member_prepass::run(
+                &prepass_entries,
+                audit.contracts(),
+                &scope,
+                Some(&root),
+                prepass_jobs,
             );
-        }
+            prepass_phase.end(if prepass.is_some() { "read" } else { "not run" });
+            if verbose {
+                eprintln!(
+                    "[current-audit] member facts pre-pass complete in {} ms",
+                    prepass_started.elapsed().as_millis()
+                );
+            }
+            let sync_prepass = if function_linker_dir.is_none() {
+                let sync_started = std::time::Instant::now();
+                if verbose {
+                    eprintln!(
+                        "[current-audit] sync pre-pass: {} unit(s)",
+                        prepass_entries.len()
+                    );
+                }
+                let sync_phase = crate::route_progress::Phase::begin(
+                    "sync pre-pass",
+                    prepass_entries.len(),
+                    route.jobs,
+                );
+                let sync_prepass =
+                    crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts());
+                sync_phase.end(if sync_prepass.is_some() {
+                    "read"
+                } else {
+                    "not run"
+                });
+                if verbose {
+                    eprintln!(
+                        "[current-audit] sync pre-pass complete in {} ms",
+                        sync_started.elapsed().as_millis()
+                    );
+                    if let Some(prepass) = &sync_prepass {
+                        eprintln!("[current-audit] sync pre-pass: {}", prepass.path_cuts);
+                    }
+                }
+                sync_prepass
+            } else {
+                None
+            };
+            (prepass, sync_prepass)
+        };
         if let Some(prepass) = prepass {
             // The line joins the preamble a checkpoint composer prints.
             preamble.push(crate::member_prepass::announce(
@@ -610,38 +662,8 @@ pub fn run_current_route_with_options(
             )?);
             audit.set_member_prepass(prepass);
         }
-        if function_linker_dir.is_none() {
-            let sync_started = std::time::Instant::now();
-            if verbose {
-                eprintln!(
-                    "[current-audit] sync pre-pass: {} unit(s)",
-                    prepass_entries.len()
-                );
-            }
-            let sync_phase = crate::route_progress::Phase::begin(
-                "sync pre-pass",
-                prepass_entries.len(),
-                route.jobs,
-            );
-            let sync_prepass =
-                crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts());
-            sync_phase.end(if sync_prepass.is_some() {
-                "read"
-            } else {
-                "not run"
-            });
-            if verbose {
-                eprintln!(
-                    "[current-audit] sync pre-pass complete in {} ms",
-                    sync_started.elapsed().as_millis()
-                );
-                if let Some(prepass) = &sync_prepass {
-                    eprintln!("[current-audit] sync pre-pass: {}", prepass.path_cuts);
-                }
-            }
-            if let Some(sync_prepass) = sync_prepass {
-                audit.set_sync_prepass(sync_prepass);
-            }
+        if let Some(sync_prepass) = sync_prepass {
+            audit.set_sync_prepass(sync_prepass);
         }
         drop(prepass_entries);
     }
@@ -676,7 +698,7 @@ pub fn run_current_route_with_options(
             });
         }
     }
-    if let Some((source_root, entries, unresolved)) = &monkey {
+    if let Some((source_root, entries, unresolved, _)) = &monkey {
         group_keys.push(("monkey-libevent".into(), "monkey-libevent".into()));
         headers.push(format!(
             "monkey-libevent: {} selected compilation configuration(s)",
@@ -830,7 +852,7 @@ pub fn run_current_route_with_options(
             .chain(
                 monkey
                     .iter()
-                    .map(|(_, _, unresolved)| unresolved.as_deref()),
+                    .map(|(_, _, unresolved, _)| unresolved.as_deref()),
             )
             .collect::<Vec<_>>();
         let plan = crate::checkpoint_run::RoutePlan {
@@ -859,7 +881,13 @@ pub fn run_current_route_with_options(
                     crate::bounds_selection::apply_refutation_table(bounds_found);
                 }
             }
-            crate::checkpoint_run::run(route, &audit, plan.clone(), options)
+            crate::checkpoint_run::run(
+                route,
+                &audit,
+                plan.clone(),
+                options,
+                prepass_record.as_ref(),
+            )
         });
     }
     if let Some(library_table) = route.library_providers {

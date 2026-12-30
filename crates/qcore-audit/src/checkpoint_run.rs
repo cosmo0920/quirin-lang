@@ -41,11 +41,11 @@ use crate::checkpoint::{
     CertificatesSection, Checkpoint, CheckpointReader, CompilerIdentity, ContractSetIdentity,
     ContractsSection, CountsRecord, EnvironmentValue, GlobalSection, GroupIdentity, HeldCallRecord,
     HeldFunction, HeldRetentionRecord, IdentitySection, LockDigest, ModuleDigest,
-    PendingMarkerRecord, PlanSection, PlannedGroup, PreparationFacts, ProvenanceSection,
-    ResultSection, RowMembers, RowStepSection, RunIdentity, UnitFingerprint, UnitKey, exact_json,
-    json_sha256, split_row,
+    PendingMarkerRecord, PlanSection, PlannedGroup, PreparationFacts, PrepassCheckpoint,
+    PrepassIdentitySection, PrepassProvenanceSection, ProvenanceSection, ResultSection, RowMembers,
+    RowStepSection, RunIdentity, UnitFingerprint, UnitKey, exact_json, json_sha256, split_row,
 };
-use crate::compile_db::{EffectiveInput, compile_task_identity, compiler_options};
+use crate::compile_db::{CompileEntry, EffectiveInput, compile_task_identity, compiler_options};
 use crate::current::CurrentAudit;
 use crate::current_route::{ConfiguredTask, CurrentRoute, TaskInput, evaluate_task, task_dispatch};
 use crate::held_retentions::HeldRetentions;
@@ -60,6 +60,20 @@ pub(crate) const REVISION_KEY: &str = "fluent_bit_revision";
 const RSS_SAMPLE_INTERVAL: Duration = Duration::from_millis(10);
 /// The run record written beside the checkpoints (provenance only).
 pub const RUN_RECORD: &str = "checkpoint-run.json";
+/// Card **CHECKPOINT-RESUME-REPAYS-PREPASSES**: the pre-pass checkpoint
+/// sealed beside the unit `.qo` files. Uses `.qop` (not `.qo`) so `*.qo`
+/// unit verification/composition and stale-unit scans never match it.
+pub const PREPASS_CHECKPOINT: &str = "prepass.qop";
+
+/// Provenance of the pre-pass checkpoint step, recorded in `checkpoint-run.json`.
+#[derive(Clone, Debug)]
+pub(crate) struct PrepassRecord {
+    pub decision: &'static str,
+    pub reason: String,
+    pub member_wall_time_ms: u64,
+    pub sync_wall_time_ms: u64,
+    pub content_sha256: String,
+}
 
 /// Where checkpoints go, and whether matching ones are reused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,14 +110,8 @@ pub(crate) struct PhaseOutcome {
     pub staged: Staged,
 }
 
-/// Run units independently, then compose into staged outputs
-/// ([`Staged::publish`] moves them into place).
-pub(crate) fn run(
-    route: &CurrentRoute<'_>,
-    audit: &CurrentAudit,
-    plan: RoutePlan<'_>,
-    options: &CheckpointOptions,
-) -> Result<PhaseOutcome, String> {
+/// Refuse process-global modes that checkpoints cannot faithfully reproduce.
+pub(crate) fn validate_environment() -> Result<(), String> {
     let census = qcore_c_gateway::active_census_sinks();
     if !census.is_empty() {
         return Err(format!(
@@ -144,6 +152,426 @@ pub(crate) fn run(
             crate::projection::LOOP_MEASURE_SELECTION
         ));
     }
+    Ok(())
+}
+
+/// Card **CHECKPOINT-RESUME-REPAYS-PREPASSES**: load checkpointed member-facts
+/// (12n) and sync (10p/10q) pre-pass products when `--resume` is active and
+/// every input digest matches `prepass.qop`, or fail closed by running both
+/// pre-passes fresh and sealing a new `prepass.qop`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn load_or_compute_prepasses(
+    route: &CurrentRoute<'_>,
+    audit: &CurrentAudit,
+    root: &Path,
+    database_sha256: &str,
+    monkey_database_sha256: Option<&str>,
+    prepass_entries: &[CompileEntry],
+    scope: &crate::member_prepass::Scope,
+    scope_file_path: &Path,
+    options: &CheckpointOptions,
+    verbose: bool,
+) -> Result<
+    (
+        Option<crate::member_prepass::Prepass>,
+        Option<crate::sync_prepass::SyncPrepass>,
+        PrepassRecord,
+    ),
+    String,
+> {
+    fs::create_dir_all(&options.directory)
+        .map_err(|error| format!("{}: {error}", options.directory.display()))?;
+    let identity = prepass_identity(
+        route,
+        audit,
+        root,
+        database_sha256,
+        monkey_database_sha256,
+        prepass_entries,
+        scope,
+        scope_file_path,
+        options,
+    )?;
+    let path = options.directory.join(PREPASS_CHECKPOINT);
+    let reason = if options.resume {
+        match try_reuse_prepass(&path, &identity) {
+            Ok((member_prepass, sync_prepass, content)) => {
+                eprintln!("prepass checkpoint: reused (prepass identity equal)");
+                return Ok((
+                    member_prepass,
+                    sync_prepass,
+                    PrepassRecord {
+                        decision: "reused",
+                        reason: "prepass identity equal".to_owned(),
+                        member_wall_time_ms: 0,
+                        sync_wall_time_ms: 0,
+                        content_sha256: content,
+                    },
+                ));
+            }
+            Err(reason) => reason,
+        }
+    } else {
+        "resume not requested".to_owned()
+    };
+
+    let member_started = Instant::now();
+    if verbose {
+        eprintln!(
+            "[current-audit] member facts pre-pass: {} unit(s), {} worker(s)",
+            prepass_entries.len(),
+            route.jobs
+        );
+    }
+    let prepass_phase = crate::route_progress::Phase::begin(
+        "member facts pre-pass",
+        prepass_entries.len(),
+        route.jobs,
+    );
+    let member_prepass = crate::member_prepass::run(
+        prepass_entries,
+        audit.contracts(),
+        scope,
+        Some(root),
+        route.jobs,
+    );
+    prepass_phase.end(if member_prepass.is_some() {
+        "read"
+    } else {
+        "not run"
+    });
+    let member_wall_time_ms = member_started.elapsed().as_millis() as u64;
+    if verbose {
+        eprintln!("[current-audit] member facts pre-pass complete in {member_wall_time_ms} ms");
+    }
+
+    let sync_started = Instant::now();
+    if verbose {
+        eprintln!(
+            "[current-audit] sync pre-pass: {} unit(s)",
+            prepass_entries.len()
+        );
+    }
+    let sync_phase =
+        crate::route_progress::Phase::begin("sync pre-pass", prepass_entries.len(), route.jobs);
+    let sync_prepass = crate::sync_prepass::run_for_entries(prepass_entries, audit.contracts());
+    sync_phase.end(if sync_prepass.is_some() {
+        "read"
+    } else {
+        "not run"
+    });
+    let sync_wall_time_ms = sync_started.elapsed().as_millis() as u64;
+    if verbose {
+        eprintln!("[current-audit] sync pre-pass complete in {sync_wall_time_ms} ms");
+        if let Some(prepass) = &sync_prepass {
+            eprintln!("[current-audit] sync pre-pass: {}", prepass.path_cuts);
+        }
+    }
+
+    let provenance = PrepassProvenanceSection {
+        member_wall_time_ms,
+        sync_wall_time_ms,
+        jobs: route.jobs as u64,
+    };
+    let (bytes, content) = PrepassCheckpoint::seal_from(
+        &identity,
+        member_prepass.as_ref(),
+        sync_prepass.as_ref(),
+        &provenance,
+    )?;
+    write_atomically(&path, &bytes)?;
+    eprintln!("prepass checkpoint: computed ({reason})");
+    Ok((
+        member_prepass,
+        sync_prepass,
+        PrepassRecord {
+            decision: "computed",
+            reason,
+            member_wall_time_ms,
+            sync_wall_time_ms,
+            content_sha256: content,
+        },
+    ))
+}
+
+fn try_reuse_prepass(
+    path: &Path,
+    expected: &PrepassIdentitySection,
+) -> Result<
+    (
+        Option<crate::member_prepass::Prepass>,
+        Option<crate::sync_prepass::SyncPrepass>,
+        String,
+    ),
+    String,
+> {
+    if !path.exists() {
+        return Err("no prepass checkpoint".into());
+    }
+    let (stored, content) = PrepassCheckpoint::open_and_verify(path)
+        .map_err(|error| format!("prepass checkpoint refused: {error}"))?;
+    if let Some(field) = prepass_identity_difference(&stored.identity, expected) {
+        return Err(format!("{field} differs"));
+    }
+    let member = stored
+        .member_prepass
+        .prepass
+        .map(|stored| {
+            let section = stored
+                .section
+                .to_json()
+                .map_err(|error| format!("prepass checkpoint refused: {error}"))?;
+            Ok::<_, String>(crate::member_prepass::Prepass {
+                facts: Arc::new(stored.facts),
+                section,
+            })
+        })
+        .transpose()?;
+    let sync = stored
+        .sync_prepass
+        .prepass
+        .map(|stored| crate::sync_prepass::SyncPrepass {
+            facts: Arc::new(stored.facts),
+            loop_owner_sites: stored.loop_owner_sites as usize,
+            thread_sync_sites: stored.thread_sync_sites as usize,
+            path_cuts: qcore_c_gateway::condvar_census::CutCounts {
+                roots: stored.cut_roots as usize,
+                entries: stored.cut_entries as usize,
+                lifecycle_bodies: stored.cut_lifecycle_bodies as usize,
+            },
+        });
+    Ok((member, sync, content))
+}
+
+fn prepass_identity_difference(
+    recorded: &PrepassIdentitySection,
+    now: &PrepassIdentitySection,
+) -> Option<&'static str> {
+    if recorded.route != now.route {
+        Some("route")
+    } else if recorded.analyzer != now.analyzer {
+        Some("analyzer build")
+    } else if recorded.mode != now.mode {
+        Some("evidence mode")
+    } else if recorded.checkout != now.checkout {
+        Some("checkout")
+    } else if recorded.source_revision != now.source_revision {
+        Some("source revision")
+    } else if recorded.worktree_state_sha256 != now.worktree_state_sha256 {
+        Some("worktree state")
+    } else if recorded.source_profile_sha256 != now.source_profile_sha256 {
+        Some("source profile")
+    } else if recorded.member_scope_sha256 != now.member_scope_sha256 {
+        Some("member scope")
+    } else if recorded.database_sha256 != now.database_sha256 {
+        Some("compile database")
+    } else if recorded.monkey_database_sha256 != now.monkey_database_sha256 {
+        Some("monkey database")
+    } else if recorded.monkey_linked != now.monkey_linked {
+        Some("monkey linked mode")
+    } else if recorded.prepass_entries_sha256 != now.prepass_entries_sha256 {
+        Some("prepass entries")
+    } else if recorded.scope_external_sha256 != now.scope_external_sha256 {
+        Some("scope external evidence")
+    } else if recorded.contracts != now.contracts {
+        Some("contract set")
+    } else if recorded.compiler != now.compiler {
+        Some("compiler")
+    } else if recorded.environment != now.environment {
+        Some("environment")
+    } else {
+        None
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepass_identity(
+    route: &CurrentRoute<'_>,
+    audit: &CurrentAudit,
+    root: &Path,
+    database_sha256: &str,
+    monkey_database_sha256: Option<&str>,
+    prepass_entries: &[CompileEntry],
+    scope: &crate::member_prepass::Scope,
+    scope_file_path: &Path,
+    options: &CheckpointOptions,
+) -> Result<PrepassIdentitySection, String> {
+    let revision_template = exact_json(
+        &serde_json::to_value(crate::contract_revision::template(
+            audit.contracts(),
+            audit.pins(),
+        ))
+        .map_err(|error| error.to_string())?,
+    )?;
+    let member_scope_sha256 = if scope_file_path.exists() {
+        Some(sha256_hex(&fs::read(scope_file_path).map_err(|error| {
+            format!("{}: {error}", scope_file_path.display())
+        })?))
+    } else {
+        None
+    };
+    let worktree_state_sha256 = worktree_state_sha256(root, route, options)?;
+    let prepass_entries_sha256 = prepass_entries_sha256(prepass_entries)?;
+    let scope_external_sha256 =
+        crate::member_prepass::scope_external_sha256(prepass_entries, scope)?;
+    Ok(PrepassIdentitySection {
+        route: "current".into(),
+        analyzer: analyzer_identity()?,
+        mode: if route.mode.is_contracts_only() {
+            "contracts-only"
+        } else {
+            "configured"
+        }
+        .into(),
+        checkout: audit.checkout().display().to_string(),
+        source_revision: audit.revision().to_owned(),
+        worktree_state_sha256,
+        source_profile_sha256: audit.source_profile_sha256().to_owned(),
+        member_scope_sha256,
+        database_sha256: database_sha256.to_owned(),
+        monkey_database_sha256: monkey_database_sha256.map(str::to_owned),
+        monkey_linked: route.monkey_linked,
+        prepass_entries_sha256,
+        scope_external_sha256,
+        contracts: contract_set_identity(route, audit, &revision_template)?,
+        compiler: CompilerIdentity {
+            program: audit.compiler().program().to_owned(),
+            version: audit.compiler().version().to_owned(),
+            target: audit.compiler().target().to_owned(),
+        },
+        environment: audit_environment(&["QCORE_MEMBER_PREPASS_SECTION"])?,
+    })
+}
+
+fn prepass_entries_sha256(entries: &[CompileEntry]) -> Result<String, String> {
+    let mut records = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let path = if entry.file.is_absolute() {
+            entry.file.clone()
+        } else {
+            entry.directory.join(&entry.file)
+        };
+        let file_digest = fs::read(&path).ok().map(|bytes| sha256_hex(&bytes));
+        records.push(json!([
+            entry.file.to_string_lossy(),
+            entry.directory.to_string_lossy(),
+            entry.command,
+            file_digest,
+        ]));
+    }
+    json_sha256(&Value::Array(records))
+}
+
+fn normalize_path_for_prefix(path: &Path) -> PathBuf {
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join(path)
+    };
+    abs.canonicalize().unwrap_or(abs)
+}
+
+fn worktree_state_sha256(
+    root: &Path,
+    route: &CurrentRoute<'_>,
+    options: &CheckpointOptions,
+) -> Result<String, String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["status", "--porcelain=v1", "-z", "--untracked-files=all"])
+        .output()
+        .map_err(|error| format!("git status in {}: {error}", root.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "git status in {} failed: {}",
+            root.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    // Untracked output directories/files written by the audit itself must not
+    // spuriously invalidate pre-pass reuse when placed inside the checkout.
+    let mut ignored_dirs = vec![normalize_path_for_prefix(&options.directory)];
+    if let Some(dir) = route.binding_directory {
+        ignored_dirs.push(normalize_path_for_prefix(dir));
+    }
+    let mut ignored_files = Vec::new();
+    if let Some(report) = route.diagnostic_report {
+        let base = normalize_path_for_prefix(report);
+        for ext in [
+            "contracts.json",
+            "chunk-contracts.json",
+            "source-effects.json",
+        ] {
+            ignored_files.push(base.with_extension(ext));
+        }
+        ignored_files.push(base);
+    }
+    if let Some(report) = route.monkey_source_report {
+        ignored_files.push(normalize_path_for_prefix(report));
+    }
+    for env_var in [
+        crate::projection::BOUNDS_SELECTION,
+        "QCORE_MEMBER_PREPASS_SECTION",
+    ] {
+        if let Some(path) = std::env::var_os(env_var) {
+            ignored_files.push(normalize_path_for_prefix(Path::new(&path)));
+        }
+    }
+
+    let raw = &output.stdout;
+    let mut parts = raw.split(|&byte| byte == 0);
+    let mut records = Vec::new();
+    while let Some(entry) = parts.next() {
+        if entry.is_empty() {
+            continue;
+        }
+        if entry.len() < 4 {
+            return Err("unexpected git status --porcelain=v1 -z entry".into());
+        }
+        let status = String::from_utf8_lossy(&entry[..2]).into_owned();
+        let rel = String::from_utf8_lossy(&entry[3..]).into_owned();
+        // Renames/copies emit a second NUL-terminated path for the original name.
+        let orig = if entry[0] == b'R' || entry[0] == b'C' || entry[1] == b'R' || entry[1] == b'C' {
+            parts
+                .next()
+                .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        } else {
+            None
+        };
+        let full = root.join(&rel);
+        if status == "??" {
+            let norm = full.canonicalize().unwrap_or_else(|_| full.clone());
+            if ignored_dirs.iter().any(|dir| norm.starts_with(dir)) || ignored_files.contains(&norm)
+            {
+                continue;
+            }
+        }
+        let content_digest = match fs::symlink_metadata(&full) {
+            Ok(meta) if meta.file_type().is_symlink() => fs::read_link(&full)
+                .ok()
+                .map(|target| format!("symlink:{}", target.to_string_lossy())),
+            Ok(meta) if meta.is_file() => fs::read(&full).ok().map(|bytes| sha256_hex(&bytes)),
+            Ok(meta) if meta.is_dir() => Some("dir".to_owned()),
+            _ => None,
+        };
+        records.push(json!([status, rel, orig, content_digest]));
+    }
+    json_sha256(&Value::Array(records))
+}
+
+/// Run units independently, then compose into staged outputs
+/// ([`Staged::publish`] moves them into place).
+pub(crate) fn run(
+    route: &CurrentRoute<'_>,
+    audit: &CurrentAudit,
+    plan: RoutePlan<'_>,
+    options: &CheckpointOptions,
+    prepass_record: Option<&PrepassRecord>,
+) -> Result<PhaseOutcome, String> {
+    validate_environment()?;
     let groups = split_units(
         audit,
         split_groups(plan.headers, plan.unresolved, plan.tasks)?,
@@ -305,6 +733,13 @@ pub(crate) fn run(
         "jobs": route.jobs,
         "verdict": summary.verdict,
         "process_peak_rss_kib": status_kib("VmHWM:"),
+        "prepass": prepass_record.map(|record| json!({
+            "decision": record.decision,
+            "reason": record.reason,
+            "member_wall_time_ms": record.member_wall_time_ms,
+            "sync_wall_time_ms": record.sync_wall_time_ms,
+            "content_sha256": record.content_sha256,
+        })),
         "groups": records,
     });
     let mut bytes = serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
@@ -683,14 +1118,7 @@ fn warn_stale(directory: &Path, groups: &[Group<'_>]) {
     }
 }
 
-/// The analyzer build, configuration, contract set and environment shared
-/// by every unit.
-fn run_identity(
-    route: &CurrentRoute<'_>,
-    audit: &CurrentAudit,
-    revision_template: &str,
-    member_facts_sha256: Option<String>,
-) -> Result<RunIdentity, String> {
+fn analyzer_identity() -> Result<AnalyzerIdentity, String> {
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
     let binary = fs::read(&executable).map_err(|error| {
         format!(
@@ -698,19 +1126,28 @@ fn run_identity(
             executable.display()
         )
     })?;
-    let dependency = |name: &str| {
-        audit
-            .dependencies()
-            .get(name)
-            .cloned()
-            .ok_or_else(|| format!("the audit has no `{name}` dependency digest"))
-    };
+    Ok(AnalyzerIdentity {
+        package: env!("CARGO_PKG_NAME").into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        build_profile: if cfg!(debug_assertions) {
+            "dev"
+        } else {
+            "release"
+        }
+        .into(),
+        build_commit: option_env!("QCORE_AUDIT_BUILD_COMMIT").map(str::to_owned),
+        binary_sha256: sha256_hex(&binary),
+    })
+}
+
+fn audit_environment(extra_exclude: &[&str]) -> Result<Vec<EnvironmentValue>, String> {
     let mut environment = Vec::new();
     for (name, value) in std::env::vars_os() {
         let Some(name) = name.to_str() else { continue };
         if !name.starts_with("QCORE_")
             || name == crate::parallel::JOBS_VARIABLE
             || name == crate::projection::BOUNDS_SELECTION
+            || extra_exclude.contains(&name)
         {
             continue;
         }
@@ -723,6 +1160,52 @@ fn run_identity(
         });
     }
     environment.sort_by(|left, right| left.name.cmp(&right.name));
+    Ok(environment)
+}
+
+fn contract_set_identity(
+    route: &CurrentRoute<'_>,
+    audit: &CurrentAudit,
+    revision_template: &str,
+) -> Result<ContractSetIdentity, String> {
+    let dependency = |name: &str| {
+        audit
+            .dependencies()
+            .get(name)
+            .cloned()
+            .ok_or_else(|| format!("the audit has no `{name}` dependency digest"))
+    };
+    Ok(ContractSetIdentity {
+        manifest_sha256: dependency("resource_contract_manifest")?,
+        sources_sha256: dependency("resource_contract_sources")?,
+        provider_selection_sha256: route
+            .contracts
+            .provider_record()
+            .map(json_sha256)
+            .transpose()?,
+        evidence_sha256: audit.report_evidence().map(json_sha256).transpose()?,
+        locks: lock_digests(audit),
+        pin_evaluation_sha256: sha256_hex(revision_template.as_bytes()),
+        plugin_checks_sha256: audit
+            .assumptions()
+            .get("plugin_checks")
+            .map(json_sha256)
+            .transpose()?,
+        refuted_table_sha256: qcore_schemas::contract_refutation::table_digest(
+            audit.refuted_table(),
+        ),
+    })
+}
+
+/// The analyzer build, configuration, contract set and environment shared
+/// by every unit.
+fn run_identity(
+    route: &CurrentRoute<'_>,
+    audit: &CurrentAudit,
+    revision_template: &str,
+    member_facts_sha256: Option<String>,
+) -> Result<RunIdentity, String> {
+    let environment = audit_environment(&[])?;
     let (bounds_environment_sha256, bounds_refuted_table_sha256) =
         if std::env::var_os(crate::projection::BOUNDS_SELECTION).is_some() {
             let env = crate::bounds_selection::environment();
@@ -737,18 +1220,7 @@ fn run_identity(
         };
     Ok(RunIdentity {
         route: "current".into(),
-        analyzer: AnalyzerIdentity {
-            package: env!("CARGO_PKG_NAME").into(),
-            version: env!("CARGO_PKG_VERSION").into(),
-            build_profile: if cfg!(debug_assertions) {
-                "dev"
-            } else {
-                "release"
-            }
-            .into(),
-            build_commit: option_env!("QCORE_AUDIT_BUILD_COMMIT").map(str::to_owned),
-            binary_sha256: sha256_hex(&binary),
-        },
+        analyzer: analyzer_identity()?,
         mode: if route.mode.is_contracts_only() {
             "contracts-only"
         } else {
@@ -758,26 +1230,7 @@ fn run_identity(
         checkout: audit.checkout().display().to_string(),
         source_revision: audit.revision().to_owned(),
         source_profile_sha256: audit.source_profile_sha256().to_owned(),
-        contracts: ContractSetIdentity {
-            manifest_sha256: dependency("resource_contract_manifest")?,
-            sources_sha256: dependency("resource_contract_sources")?,
-            provider_selection_sha256: route
-                .contracts
-                .provider_record()
-                .map(json_sha256)
-                .transpose()?,
-            evidence_sha256: audit.report_evidence().map(json_sha256).transpose()?,
-            locks: lock_digests(audit),
-            pin_evaluation_sha256: sha256_hex(revision_template.as_bytes()),
-            plugin_checks_sha256: audit
-                .assumptions()
-                .get("plugin_checks")
-                .map(json_sha256)
-                .transpose()?,
-            refuted_table_sha256: qcore_schemas::contract_refutation::table_digest(
-                audit.refuted_table(),
-            ),
-        },
+        contracts: contract_set_identity(route, audit, revision_template)?,
         compiler: CompilerIdentity {
             program: audit.compiler().program().to_owned(),
             version: audit.compiler().version().to_owned(),
