@@ -220,10 +220,6 @@ fn the_other_refusals_stand() {
         // A may-bind name in an arm.
         "( n ? 1 + p - n : q ) - > m",
         "( n ? 1 + q - n : a ) - > m",
-        // A nested conditional inside a sum (rule 74x's own walk reads the
-        // outer conditional as the inner one's additive group).
-        "( n ? 1 + ( n ? 1 + p - n : a ) - n : b ) - > m",
-        "( n ? 1 + ( n ? p : a ) - n : b ) - > m",
         // An unclassified group around the conditional.
         "( ( n ? 1 + p - n : a ) - b ) - > m",
         "( ( n ? 1 + p - n : a ) + ( long ) n ) [ 0 ]",
@@ -273,4 +269,194 @@ fn the_base_readings_are_kept() {
 #[test]
 fn a_conditional_in_undecided_brackets_refuses() {
     assert_eq!(sorted_bases("b [ n ? 1 + p - n : 0 ]"), None);
+}
+
+/// Rule 74x's `conditional_group_access` on the innermost parenthesised
+/// conditional group of `expression`.
+fn innermost_conditional_walk(expression: &str) -> ArithmeticAccess {
+    let texts = tokens(expression);
+    let (open, close) = (0..texts.len())
+        .rev()
+        .find_map(|open| {
+            if texts[open] != "(" {
+                return None;
+            }
+            let close = close_of(&texts, open)?;
+            top_level(&texts, open + 1, close, |at| texts[at] == "?")?;
+            Some((open, close))
+        })
+        .expect("conditional group");
+    conditional_group_access(&texts, open, close, &names())
+}
+
+/// The rows of `QCore.ReturnFamilyConditionalGroupWalkNested.nestedVectors`:
+/// each row's spelling and its last five fields (old refusal, arm, base,
+/// `->` root, refused).
+fn lean_nested_rows() -> Vec<(String, [bool; 5])> {
+    const LEAN: &str =
+        include_str!("../../../../proof/QCore/ReturnFamilyConditionalGroupWalkNested.lean");
+    let body = LEAN
+        .split("def nestedVectors :")
+        .nth(1)
+        .expect("nestedVectors");
+    let body = &body[..body.find("\n]").expect("end")];
+    body.split("\n  (\"")
+        .skip(1)
+        .map(|row| {
+            let spelling = row.split('"').next().expect("spelling").to_owned();
+            let fields = row
+                .trim_end()
+                .trim_end_matches(',')
+                .trim_end_matches(')')
+                .rsplit(',')
+                .map(|field| field.trim() == "true")
+                .take(5)
+                .collect::<Vec<_>>();
+            (
+                spelling,
+                [fields[4], fields[3], fields[2], fields[1], fields[0]],
+            )
+        })
+        .collect()
+}
+
+/// Card RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED:
+/// `QCore.ReturnFamilyConditionalGroupWalkNested.nestedVectors`
+/// (`nested_vectors_hold`) binds `conditional_group_access` and
+/// `scalar_read`.
+#[test]
+fn nested_conditional_group_walk_vectors_hold() {
+    let rows = lean_nested_rows();
+    assert_eq!(rows.len(), 14);
+    for (spelling, [old_refusal, arm, base, arrow, refused]) in rows {
+        let walked = innermost_conditional_walk(&spelling);
+        assert_eq!(
+            matches!(
+                walked,
+                ArithmeticAccess::Unclassified | ArithmeticAccess::Arm(_)
+            ),
+            old_refusal,
+            "old refusal of {spelling}: {walked:?}"
+        );
+        assert_eq!(
+            matches!(walked, ArithmeticAccess::Arm(_)),
+            arm,
+            "arm of {spelling}: {walked:?}"
+        );
+        let result = read(&spelling);
+        if refused {
+            assert_eq!(result, None, "{spelling}");
+            continue;
+        }
+        let result = result.unwrap_or_else(|| panic!("refused: {spelling}"));
+        assert_eq!(
+            result.bases.contains(&"p".to_owned()),
+            base,
+            "bases of {spelling}"
+        );
+        assert_eq!(
+            result.arrow_roots.contains(&"p".to_owned()),
+            arrow,
+            "-> roots of {spelling}"
+        );
+    }
+}
+
+/// Card RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED: a nested conditional
+/// group that is a later term of an outer conditional's arm sum is now
+/// classified within the outer arm, so every untracked root of all arms is a
+/// base (and a `->` root when `->` accesses).
+#[test]
+fn a_nested_conditional_in_an_arm_sum_is_a_base() {
+    for (expression, expected) in [
+        (
+            "( n ? 1 + ( n ? p : a ) - n : b ) - > m",
+            vec!["a", "b", "p"],
+        ),
+        (
+            "( n ? 1 + ( n ? 1 + p - n : a ) - n : b ) - > m",
+            vec!["a", "b", "p"],
+        ),
+        ("( n ? b : n + ( n ? p : a ) ) [ 0 ]", vec!["a", "b", "p"]),
+        ("* ( n ? b : n + ( n ? p : a ) - 1 )", vec!["a", "b", "p"]),
+        (
+            "( ( n ? 1 + ( n ? p : a ) - n : b ) + 1 ) - > m",
+            vec!["a", "b", "p"],
+        ),
+        (
+            "( n ? 1 + ( long * ) ( n ? p : a ) - n : b ) - > m",
+            vec!["a", "b", "p"],
+        ),
+        (
+            "( ( long * ) ( n ? b : n + ( n ? p : a ) ) ) [ 0 ]",
+            vec!["a", "b", "p"],
+        ),
+        (
+            "( n ? 1 + ( n ? 1 + ( n ? p : a ) - n : a ) - n : b ) - > m",
+            vec!["a", "b", "p"],
+        ),
+        ("( n ? 1 + ( n ? p : 0 ) - n : b ) - > m", vec!["b", "p"]),
+        // Rule 74z constant pruning on the outer conditional: the inner
+        // group returns `Arm` and is covered by the accepted outer group,
+        // so pruned-arm roots are not spuriously added.
+        ("( 0 ? 1 + ( n ? p : a ) - n : b ) - > m", vec!["b"]),
+    ] {
+        assert_eq!(
+            sorted_bases(expression),
+            Some(expected.iter().map(|name| (*name).to_owned()).collect()),
+            "{expression}"
+        );
+    }
+    assert_eq!(
+        read("( n ? 1 + ( n ? p : a ) - n : b ) - > m").map(|read| {
+            let mut arrows = read.arrow_roots;
+            arrows.sort();
+            arrows
+        }),
+        Some(vec!["a".to_owned(), "b".to_owned(), "p".to_owned()])
+    );
+    assert_eq!(
+        read("( n ? b : n + ( n ? p : a ) ) [ 0 ]").map(|read| read.arrow_roots),
+        Some(vec![])
+    );
+}
+
+/// Card RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED: negative fail-closed
+/// controls. A nested conditional in an outer condition, an unclassified
+/// outer or inner arm, a subtracted nested conditional, a non-additive
+/// operator, a may-bind root in a nested arm, or an unclassified outer
+/// group still refuses.
+#[test]
+fn nested_conditional_group_walk_refusals_stand() {
+    for expression in [
+        // Nested conditional in outer condition.
+        "( 1 + ( n ? p : a ) - n ? a : b ) - > m",
+        "( n ? 1 + ( 1 + ( n ? p : a ) - n ? a : b ) - n : b ) - > m",
+        // Unclassified outer arm (two pointer terms).
+        "( n ? 1 + ( n ? p : a ) - a : b ) - > m",
+        "( n ? a + ( n ? p : a ) : b ) [ 0 ]",
+        // Subtracted nested conditional in outer arm.
+        "( n ? 1 - ( n ? p : a ) - n : b ) - > m",
+        "( n ? b : n - ( n ? p : a ) ) [ 0 ]",
+        // Non-additive operator in outer arm.
+        "( n ? 1 + ( n ? p : a ) / 2 : b ) - > m",
+        "( n ? 1 + ( n ? p : a ) % n : b ) [ 0 ]",
+        "( n ? 1 + ( n ? p : a ) == a : b ) [ 0 ]",
+        // Unclassified inner arm.
+        "( n ? 1 + ( n ? p : - a ) - n : b ) - > m",
+        "( n ? 1 + ( n ? 1 + p / 2 : a ) - n : b ) - > m",
+        "( 0 ? 1 + ( n ? p : - a ) - n : b ) - > m",
+        // May-bind root in nested arm.
+        "( n ? 1 + ( n ? p : q ) - n : b ) - > m",
+        "( n ? 1 + ( n ? 1 + q - n : a ) - n : b ) - > m",
+        // Unclassified outer group around the outer conditional.
+        "( ( n ? 1 + ( n ? p : a ) - n : b ) - a ) - > m",
+        "( ( n ? 1 + ( n ? p : a ) - n : b ) + ( long ) n ) [ 0 ]",
+        // `?:` inside a call argument.
+        "f ( n ? 1 + ( n ? p : a ) - n : b ) - > m",
+        // GNU `?:` in nested conditional.
+        "( n ? 1 + ( n ? : a ) - n : b ) - > m",
+    ] {
+        assert_eq!(read(expression), None, "{expression}");
+    }
 }

@@ -263,3 +263,60 @@ fn the_other_refusals_stand() {
 /// Family S refuses, and so does every older route: the return refusal.
 const REFUSED: &[&str] =
     &["unsupported:unmodeled call, aggregate or indirect access in return expression"];
+
+/// Card **RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED**: a nested conditional
+/// group inside an outer conditional's arm sum, end to end through the real
+/// gateway. Unbound formals discharge (`Safe`), null roots in the nested arm
+/// stay `Unknown` with every arm's `unknown_alias` key, and a may-bind root
+/// or non-additive/unclassified arm stays fail-closed (`Unknown`).
+#[test]
+fn nested_conditional_in_arm_sum_end_to_end() {
+    if !clang_available() {
+        return;
+    }
+    for expression in [
+        "(k ? 1 + (k ? p : q) - k : r)->n",
+        "(k ? 1 + (k ? 1 + p - k : q) - k : r)->n",
+        "(k ? r : k + (k ? p : q))[0].n",
+    ] {
+        expect(
+            "nested conditional unbound formals",
+            &format!(
+                "int w(int k, const struct s *p, const struct s *q, const struct s *r) \
+                 {{ return {expression}; }}"
+            ),
+            "Safe",
+            &[],
+        );
+    }
+    let three = "const struct s *p = 0; const struct s *q = 0; const struct s *r = 0;";
+    for (label, expression) in [
+        (
+            "null root in nested arm",
+            "(k ? 1 + (k ? p : q) - k : r)->n",
+        ),
+        (
+            "null root in nested arm sum",
+            "(k ? 1 + (k ? 1 + p - k : q) - k : r)->n",
+        ),
+        (
+            "null root in nested last arm",
+            "(k ? r : k + (k ? p : q))[0].n",
+        ),
+    ] {
+        expect(
+            label,
+            &format!("int w(int k) {{ {three} return {expression}; }}"),
+            "Unknown",
+            &["unknown_alias:p", "unknown_alias:q", "unknown_alias:r"],
+        );
+    }
+    expect(
+        "may-bind root in nested arm refuses",
+        "int w(int k) { const struct s *p = 0; const struct s *r = 0; \
+         struct s *m = k_alloc(sizeof *m); if (!m) return 0; \
+         return (k ? 1 + (k ? p : m) - k : r)->n; }",
+        "Unknown",
+        REFUSED,
+    );
+}

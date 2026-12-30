@@ -690,6 +690,7 @@ import QCore.ReturnExpressionEvaluation
 import QCore.ReturnExpressionFamilies
 import QCore.ReturnFamilyArithWalkConditional
 import QCore.ReturnFamilyConditionalConstant
+import QCore.ReturnFamilyConditionalGroupWalkNested
 import QCore.ReturnFamilyDerefCast
 import QCore.ReturnFamilyResolvedQualifiedCast
 import QCore.ReturnFamilyStarCast

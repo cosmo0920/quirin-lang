@@ -148,6 +148,17 @@
 //! root a base. A root in the condition and every other unclassified group
 //! refuse as before (`QCore.ReturnFamilyArithWalkConditional`).
 //!
+//! Card **RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED**: rule 74x's
+//! [`conditional_group_access`] widens a parenthesised conditional group with
+//! the same loop and now classifies a crossed outer conditional group within
+//! the outer arm ([`arm_around`]) as rule 82 does, returning
+//! [`ArithmeticAccess::Arm`] when that is the only unclassified reading.
+//! [`conditional_roots`] accepts `Arm` only when it already accepted an
+//! enclosing outer conditional group (which read the outer arm through
+//! [`arm_roots`]); a nested conditional in a condition or in an unclassified
+//! outer arm keeps its refusal
+//! (`QCore.ReturnFamilyConditionalGroupWalkNested`).
+//!
 //! Card **RETURN-FAMILY-CONDITIONAL-CONSTANT-PRUNING** (gateway rule 74z)
 //! decides a conditional's condition when it is an integer constant
 //! expression of literals and the integer operators that
@@ -1190,7 +1201,11 @@ fn conditional_arm_roots(
 /// `)` right around it, and a parenthesised arithmetic group around it,
 /// which is classified as in [`accessed_through_arithmetic`]. Unlike that
 /// walk no arithmetic group needs to be crossed: the conditional group is
-/// already a value of its own.
+/// already a value of its own. Card
+/// RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED: a crossed outer conditional
+/// group whose arm holds the span is also classified within that arm via
+/// [`arm_around`], returning [`ArithmeticAccess::Arm`] when that is the only
+/// unclassified reading.
 fn conditional_group_access(
     texts: &[&str],
     mut lo: usize,
@@ -1198,6 +1213,11 @@ fn conditional_group_access(
     names: &impl NameFacts,
 ) -> ArithmeticAccess {
     let mut classified = true;
+    // Card RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED: mirror rule 82's arm
+    // classification when widening a nested conditional group through an
+    // outer conditional's arm sum.
+    let mut delimited = false;
+    let mut classified_in_arms = true;
     loop {
         if let Some(open) = lo
             .checked_sub(1)
@@ -1224,14 +1244,21 @@ fn conditional_group_access(
         let Some((open, close)) = enclosing_group(texts, lo) else {
             break;
         };
-        let clean_left = (left_binary && matches!(left, Some("+" | "-"))) || lo == open + 1;
-        let clean_right = (right_operator && matches!(right, Some("+" | "-"))) || hi + 1 == close;
-        if !(clean_left
-            && clean_right
-            && integer_operands(&texts[open + 1..lo], names)
-            && integer_operands(&texts[hi + 1..close], names))
-        {
+        let term_of = |from: usize, to: usize| {
+            let clean_left = (left_binary && matches!(left, Some("+" | "-"))) || lo == from;
+            let clean_right = (right_operator && matches!(right, Some("+" | "-"))) || hi + 1 == to;
+            clean_left
+                && clean_right
+                && integer_operands(&texts[from..lo], names)
+                && integer_operands(&texts[hi + 1..to], names)
+        };
+        if !term_of(open + 1, close) {
             classified = false;
+        }
+        let arm = arm_around(texts, open, close, lo, hi);
+        delimited |= arm.is_some();
+        if !arm.map_or_else(|| term_of(open + 1, close), |(from, to)| term_of(from, to)) {
+            classified_in_arms = false;
         }
         lo = open;
         hi = close;
@@ -1243,6 +1270,7 @@ fn conditional_group_access(
         });
     match (arrow || element, classified) {
         (false, _) => ArithmeticAccess::None,
+        (true, false) if delimited && classified_in_arms => ArithmeticAccess::Arm(arrow),
         (true, false) => ArithmeticAccess::Unclassified,
         (true, true) if arrow => ArithmeticAccess::Arrow,
         (true, true) => ArithmeticAccess::Element,
@@ -1263,6 +1291,7 @@ fn conditional_group_access(
 /// (`QCore.ReturnFamilyUntrackedConditionalAccess`).
 fn conditional_roots(texts: &[&str], names: &impl NameFacts) -> Option<ConditionalRoots> {
     let mut found = ConditionalRoots::default();
+    let mut accepted: Vec<(usize, usize)> = Vec::new();
     for open in 0..texts.len() {
         if texts[open] != "(" {
             continue;
@@ -1276,7 +1305,20 @@ fn conditional_roots(texts: &[&str], names: &impl NameFacts) -> Option<Condition
         let access = conditional_group_access(texts, open, close, names);
         let arrow = match access {
             ArithmeticAccess::None => continue,
-            ArithmeticAccess::Unclassified | ArithmeticAccess::Arm(_) => return None,
+            ArithmeticAccess::Unclassified => return None,
+            // Card RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED: a nested
+            // conditional group whose widening crossed an outer conditional's
+            // arm sum is already read when rule 74x accepted an enclosing
+            // outer conditional group; otherwise keep the refusal.
+            ArithmeticAccess::Arm(_) => {
+                if accepted
+                    .iter()
+                    .any(|&(outer_open, outer_close)| outer_open < open && close < outer_close)
+                {
+                    continue;
+                }
+                return None;
+            }
             ArithmeticAccess::Arrow => true,
             ArithmeticAccess::Element => false,
         };
@@ -1284,6 +1326,7 @@ fn conditional_roots(texts: &[&str], names: &impl NameFacts) -> Option<Condition
         if !arm_roots(texts, open + 1, close, names, &mut roots) {
             return None;
         }
+        accepted.push((open, close));
         for root in roots {
             found.bases.insert(root);
             if arrow {

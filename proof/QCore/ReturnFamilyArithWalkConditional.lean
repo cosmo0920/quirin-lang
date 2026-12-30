@@ -387,7 +387,11 @@ old refusal, arm, base, -> root, refused)` for the first untracked `p`;
 `refused` is family S's result, every other refusal included (`other`).
 The Rust unit test reads the spelling and the last five fields, checking
 `old refusal` and `arm` against `accessed_through_arithmetic` and the last
-three against `scalar_read`. -/
+three against `scalar_read`. Card
+`RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED` deliberately updated the
+nested-conditional row (`( n ? 1 + ( n ? 1 + p - n : a ) - n : b ) - > m`)
+because `conditional_group_access` now classifies the outer conditional
+within its arm. -/
 def walkVectors :
     List (String × List Crossing × Ctx × Bool × Bool × Bool × Bool × Bool ×
       Bool × Bool × Bool × Bool × Bool) := [
@@ -422,7 +426,7 @@ def walkVectors :
   ("( n ? 1 + p - n : q ) - > m", [⟨false, some true⟩], .arrow, false, false, false, false, true,
     true, true, true, true, true),
   ("( n ? 1 + ( n ? 1 + p - n : a ) - n : b ) - > m", [⟨false, some true⟩, ⟨false, some true⟩],
-    .arrow, false, false, false, false, true, true, true, true, true, true),
+    .arrow, false, false, true, true, false, true, true, true, true, false),
   ("f ( n ? 1 + p - n : a ) - > m", [⟨false, some true⟩], .arrow, false, false, true, true, true,
     true, true, true, true, true)
 ]
