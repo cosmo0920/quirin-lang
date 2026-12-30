@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1070
+  "named_followups": 1064
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15000,12 +15000,6 @@
    "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
   },
   {
-   "id": "LINKER-LINK-STANDING",
-   "title": "The function-linker route's cross-unit imports ignore link standing",
-   "why": "With a link premise, the linker imports a summary by home only, without rule 40's per-caller link standing (configuration linked, callee type agreement). Rule 110 keeps such a relink at or below the Stage 1 standard row, so it cannot promote, but it also cannot reproduce the standard route's cross-unit promotions. Not measured (the lifecycle selection has no link premise). Narrowed by FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (gateway rule 110 clause (6), base 6812d2c8d): the per-caller standing is now decided from Clang's data in both units (linkage, plain strong binding, one definition among the extracted units, equal types and record layouts, equal target and link configuration), before the link plan is built. REMAINING: (a) the premise is a stated map, so rule 40's conditions on the executable (artifact digests, linked and reproduced configurations, dynamic relocations, definitions in units not extracted) are not checked, and units of one executable that differ in a harmless macro are refused (two of 40 premised calls on eight Fluent Bit units); checking the quirin-link-resolution artifact as rule 40 does would supply both (link-audit --link-resolution, added on main by 627f299ac, takes homes by the artifact's decision only); (b) rule 110's Stage 1 floor keeps every admitted import at or below the Stage 1 row, so on a compile database the route still reproduces none of the standard route's cross-unit promotions.",
-   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md, docs/reports/function-linker-contracts-without-target/README.md"
-  },
-  {
    "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
    "title": "Plugin cb_init/cb_exit context custody is not modelled (needs a decision)",
    "why": "No contract states what a plugin's cb_init stores into ins->context (flb_input/output/filter/custom_set_context) or what cb_exit may release; plugin_ctx_slist_upstream.qv omits the set_context transfer deliberately, and flb_input_instance_init's cb_init dispatch is named only in a comment. Census rows P3 and P7 (census.md). Modelling it needs a user decision on what cb_exit may do to a context the caller still holds (the instance list, flb_*_instance_exit/destroy) before any declaration is written. CB-4 (2026-12-14): the processor_sampling backend vtable (struct sampling_plugin's cb_init storing into ctx->plugin_context through sampling_set_context, cb_exit releasing it from sampling_config_destroy) is one more instance; its cb_init rows are Unknown (retention-undecided) since CB-4, not Unsafe.",
@@ -15043,19 +15037,6 @@
    "recorded_by": "MISSING-CONTRACTS-47-LIBC-PTHREAD"
   },
   {
-   "id": "LERI-PRECONDITION-PUBLISHED-MEMBER",
-   "title": "Rule 91's check_preconditions admits a published object without comparing its publication link member",
-   "why": "In crates/qcore-c-gateway/src/legacy_carried_link.rs (check_preconditions), a caller handing a published object to a callee with requires resource_links_valid(p, MEMBER) sets published = state.published.contains(&site) && state.resources.get(&site) == Some(&ESCAPED) without comparing MEMBER against AbstractState::published_members.get(&site). An object published through another member (or an unrecorded/disagreed member) would discharge the callee's link precondition for MEMBER. Found during FBA-4 (LERI-PUBLISHED-ARM-LINK-MEMBER); outside FBA-4's scope (rule 34's published arm). DISCHARGE: compare state.published_members.get(&site) against member in legacy_carried_link::check_preconditions (using link_member::published_admits), add positive/negative fixtures and Lean parity in QCore.CarriedLinkObligation.",
-   "source": "docs/reports/fba-4-published-arm-link-member/README.md"
-  },
-  {
-   "id": "KEYED-LOOKUP-COMPARATOR-EFFECTS",
-   "title": "Check the keyed lookup's comparator calls leave the child/next chain unchanged",
-   "why": "Rule 33's keyed frame (FL-01, legacy_lookup::read_keyed) accepts any identifier as the two comparators in get_object_item's loop conditions (strcmp and case_insensitive_strcmp in cJSON). It does not check that they leave the parent's child/next chain unchanged. That trust is the body-reading trust rule 13a already places in get_object_item's borrowed-from declaration (loop-condition calls are not read). The four promoted cJSON object wrapper rows rest on it. DISCHARGE: require each comparator to have an in-force declaration or a checked body with no store or call that can reach the record (borrowed arguments, scalar result, no container or global effect), with Lean parity and a fresh measurement; otherwise refuse.",
-   "source": "docs/reports/fl-01-w48-bottom-up-residual-plan/README.md",
-   "recorded_by": "FL-01"
-  },
-  {
    "id": "OPENSSL-GLOBAL-RAND-METHOD",
    "title": "RAND_bytes and RAND_priv_bytes run a global application RAND_METHOD or random provider that no premise names",
    "why": "RAND_bytes_ex and RAND_priv_bytes_ex (crypto/rand/rand_lib.c:439-509 at 3.5.5) return meth->bytes(buf, num) when an application has installed a RAND_METHOD other than the default (RAND_set_rand_method or an engine's default RAND), and run a random provider's function when RAND_set1_random_provider set one (3.5). That is a callback set through a global, not a slot of an argument, and quirin-provider-openssl has no premise naming it, so MISSING-CONTRACTS-53 refused RAND_bytes and FL-03 withdrew RAND_priv_bytes. RAND_priv_bytes blocks librdkafka's rd_rand_bytes_by_ossl alone on opt-in current at Fluent Bit 046accf6. DISCHARGE: a named premise for global method and random-provider functions (user decision on its form), or a measured statement that the audited run installs none, then declare both functions with controls.",
@@ -15070,24 +15051,10 @@
    "recorded_by": "FL-03"
   },
   {
-   "id": "W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS",
-   "title": "The element address of a pointer member `&p->f[n]` at a Borrowed call actual stays refused",
-   "why": "FL-05 probe at 5377bc6a8: `d_copy(dst, &t->next[1], 4)` with `t` a formal and `d_copy` Borrowed at both pointers is Unknown (indirect memory access is outside the resource projection), while `&t->f` and decayed array members are read. This is the remaining blocker of rd_kafka_mock_error_stack_next (`memmove(errstack->errs, &errstack->errs[1], sizeof(*errstack->errs) * errstack->cnt)`), the one function W44-CALL-ARGUMENT-UNTYPED-ACTUAL's triage attributed to `sizeof(*v)`. DISCHARGE: the element address of a pointer-valued member read at a Borrowed/data-tail actual under the root's premise (the member read of `p->f`, no extent claim), with Lean parity and controls, or a recorded decision.",
-   "source": "docs/reports/fl-05-w44-call-argument-untyped-actual/README.md",
-   "recorded_by": "FL-05"
-  },
-  {
    "id": "G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION",
    "title": "The atomic source route refuses an atomic member reached through a typedef-named struct base as if it were a union arm",
    "why": "FQ-02's classify_object_shape reads only the MemberExpr node: a member whose base type Clang spells without `struct` (e.g. `typedef struct { _Atomic int a; } S; S *s; &s->a`, where Clang gives qualType `S *` and no desugaredQualType) cannot be told from a union arm and is refused as MixedSizeOrOverlapping (Unknown, fail-closed). Sound but imprecise. DISCHARGE: resolve the base's record kind through the translation unit's typedef declarations (or the member's FieldDecl parent), admit a resolved struct member with Lean parity and a positive control, keep unions and unresolved bases refused.",
    "source": "docs/reports/fq-02-g1-wm-mixed-size-route-control/README.md"
-  },
-  {
-   "id": "ELABORATION-PATH-REVERSED-SUBSCRIPT",
-   "title": "`elaboration::path_place` takes `children(cursor).first()` on `ArraySubscriptExpr` without checking which operand is the pointer",
-   "why": "Observed while inspecting Clang-AST `ArraySubscriptExpr` handling for FQ-04 (`RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF`). In Clang's JSON AST, `ArraySubscriptExpr`'s `inner` is `[LHS, RHS]` in source order, not `[base, index]`. `crates/qcore-c-gateway/src/elaboration.rs:2034` (`path_place`) sets `cursor = children(cursor).first()` without checking whether `inner[0]` is a pointer or an integer, so a reversed subscript's place would be rooted at the integer operand and miss the pointer. For plain `return n[q[0]];` the elaborator does not run (`holds_value_form` is false), and at a top-level `path()` call `context.place()` also consults `typed_access_path::path` (which requires a scalar `pair[1]`), but `path_place` is also called on `address_reads` (`elaboration.rs:1093`). Direction not assessed. DISCHARGE: check whether a reversed subscript inside an elaborated expression (e.g. a comma or compound-assignment value form) can reach `path_place` without being refused by `context.place()`, make `path_place` check which operand is the pointer or refuse reversed subscripts fail-closed, with Lean parity and end-to-end pins.",
-   "source": "docs/reports/fq-04-return-ast-route-reversed-subscript-dere/README.md",
-   "recorded_by": "RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF"
   },
   {
    "id": "RECORD-VALUE-NULL-MEMBER-DEREF",
@@ -15100,13 +15067,6 @@
    "id": "LIBEVENT-CORE-MEASURED-ROUTE-DECISION",
    "title": "Decide whether libevent-core becomes a measured route",
    "why": "USER DECISION. The libevent-core configured route (quirin-audit libevent prepare, then quirin-audit on the generated libevent-core-audit.json.config) loads as committed since FQ-08 (21 Unknown units; 85 Safe / 2 Pending / 591 Unknown function rows at 021b053df). The measure plugin has only pinned-corpus and configured-selection route kinds, so this plain configured route cannot be a declared measurement and no baseline pins its figures. DISCHARGE: the user decides whether to add a measure-plugin route kind (and an evaluation profile) for it; if yes, implement the route kind with a pinned baseline; if no, record the decision and retire this entry.",
-   "source": "docs/reports/fq-08-libevent-core-profile-contract-spelling/README.md",
-   "recorded_by": "FQ-08"
-  },
-  {
-   "id": "LIBEVENT-CORE-MEMORY-CONTRACTS-NO-LOCK",
-   "title": "The libevent-core memory contracts are never in force: no contracts.lock covers the profile-local module",
-   "why": "In the libevent-core configured route at 021b053df, all five contracts of contract/profiles/libevent-core/libevent_memory.qv (event_mm_malloc_, event_mm_calloc_, event_mm_strdup_, event_mm_realloc_, event_mm_free_) are pinned and not in force with reason no-lock (no contracts.lock covers the module), so 110 call sites are held and 18 of the 21 units are Unknown with reason_code contract-pin-mismatch. The hold is correct fail-closed behaviour (W45-CONTRACT-REVISION-MODE); the route simply never applies its own contracts. DISCHARGE: either give the module a reviewed lock (or move it into a provider crate whose contracts.lock covers it, with providers/contracts.py sync and the reviewed lock diff), rerun the route and record the verdict movement, or declare the contracts flexible with a stated reason.",
    "source": "docs/reports/fq-08-libevent-core-profile-contract-spelling/README.md",
    "recorded_by": "FQ-08"
   },

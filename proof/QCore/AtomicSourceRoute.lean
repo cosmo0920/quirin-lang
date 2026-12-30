@@ -147,38 +147,17 @@ inductive Refusal where
   | unsupportedShape | unlisted
 deriving DecidableEq, Repr
 
-/-- Card G1-WM-MIXED-SIZE-ROUTE-CONTROL / G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION:
-whether an atomic access's object operand is a direct same-size lvalue or an
-overlapping / mixed-size / unresolved-record view. -/
+/-- Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: whether an atomic access's object
+operand is a direct same-size lvalue or an overlapping / mixed-size view. -/
 inductive ObjectAccessShape where
-  | direct | unionArm | bitfield | pointerCast | unresolvedRecord
+  | direct | unionArm | bitfield | pointerCast
 deriving DecidableEq, Repr
-
-/-- Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: the resolved kind of a
-`MemberExpr`'s owning record, from the translation unit's `FieldDecl` parents
-and `TypedefDecl` declarations. Only a complete `struct` is admitted; a `union`
-or an unresolved / forward-declared / ambiguous base fails closed. -/
-inductive RecordKind where
-  | structRecord | unionRecord | unresolved
-deriving DecidableEq, Repr
-
-/-- `classify_member_shape`: classify a `MemberExpr` given its bit-field flag,
-its resolved owning record kind, and its base expression's shape. -/
-def classifyMemberShape (isBitfield : Bool) (recordKind : RecordKind)
-    (baseShape : ObjectAccessShape) : ObjectAccessShape :=
-  if isBitfield then .bitfield
-  else match recordKind with
-    | .structRecord => baseShape
-    | .unionRecord => .unionArm
-    | .unresolved => .unresolvedRecord
 
 /-- `route_object_shape`: only a direct same-size object is admitted; union
-arms, bit-fields, pointer casts and unresolved record members are refused as
-`mixedSizeOrOverlapping`. -/
+arms, bit-fields and pointer casts are refused as `mixedSizeOrOverlapping`. -/
 def routeObject : ObjectAccessShape → Except Refusal Unit
   | .direct => .ok ()
-  | .unionArm | .bitfield | .pointerCast | .unresolvedRecord =>
-    .error .mixedSizeOrOverlapping
+  | .unionArm | .bitfield | .pointerCast => .error .mixedSizeOrOverlapping
 
 /-- `route_order`: C11 7.17.7.1p2 and 7.17.7.2p2; an initialisation is not an
 atomic operation and takes no order; a read-modify-write, a compare-exchange's
@@ -262,53 +241,8 @@ theorem bitfield_refused :
 theorem pointer_cast_refused :
     routeObject .pointerCast = .error .mixedSizeOrOverlapping := rfl
 
-theorem unresolved_record_refused :
-    routeObject .unresolvedRecord = .error .mixedSizeOrOverlapping := rfl
-
-/-- Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: a non-bitfield member of a
-resolved complete `struct` (including a typedef-named struct) on a direct base
-is classified as direct. -/
-theorem typedef_struct_member_direct :
-    classifyMemberShape false .structRecord .direct = .direct := rfl
-
-/-- A member of a resolved `union` (including a typedef-named union) is always
-refused as `mixedSizeOrOverlapping`. -/
-theorem typedef_union_member_refused (base : ObjectAccessShape) :
-    routeObject (classifyMemberShape false .unionRecord base) =
-      .error .mixedSizeOrOverlapping := rfl
-
-/-- A member of an unresolved, forward-declared, or ambiguous record base is
-always refused as `mixedSizeOrOverlapping` (fail-closed). -/
-theorem unresolved_typedef_member_refused (base : ObjectAccessShape) :
-    routeObject (classifyMemberShape false .unresolved base) =
-      .error .mixedSizeOrOverlapping := rfl
-
-/-- A resolved `struct` member preserves any non-direct base shape (e.g., a
-typedef struct nested inside a union or reached through a pointer cast remains
-refused). -/
-theorem struct_member_preserves_non_direct_base (base : ObjectAccessShape)
-    (h : base ≠ .direct) :
-    routeObject (classifyMemberShape false .structRecord base) =
-      .error .mixedSizeOrOverlapping := by
-  cases base with
-  | direct => exact absurd rfl h
-  | unionArm => rfl
-  | bitfield => rfl
-  | pointerCast => rfl
-  | unresolvedRecord => rfl
-
-/-- Only a non-bitfield member of a resolved complete `struct` with a direct
-base yields a direct access shape. -/
-theorem direct_member_requires_resolved_struct (isBitfield : Bool)
-    (recordKind : RecordKind) (base : ObjectAccessShape)
-    (h : classifyMemberShape isBitfield recordKind base = .direct) :
-    isBitfield = false ∧ recordKind = .structRecord ∧ base = .direct := by
-  cases isBitfield
-  · cases recordKind <;> simp_all [classifyMemberShape]
-  · simp [classifyMemberShape] at h
-
-/-- No union-arm, bit-field, pointer-cast, or unresolved-record access is ever
-routed to a represented event. -/
+/-- No union-arm, bit-field or pointer-cast access is ever routed to a
+represented event. -/
 theorem non_direct_object_never_routed (name : String) (order : Option Int)
     (shape : ObjectAccessShape) (h : shape ≠ .direct)
     (r : Operation × Option ModelOrder) :
@@ -322,7 +256,6 @@ theorem non_direct_object_never_routed (name : String) (order : Option Int)
     | unionArm => simp [routeObject]
     | bitfield => simp [routeObject]
     | pointerCast => simp [routeObject]
-    | unresolvedRecord => simp [routeObject]
 
 /-- Any access routed with an object shape has a direct same-size object. -/
 theorem routed_with_object_is_direct (name : String) (order : Option Int)
@@ -803,7 +736,6 @@ def objectShapeVectors : List (String × Option Int × ObjectAccessShape × Outc
   ("__c11_atomic_load", some 5, .unionArm, .refused .mixedSizeOrOverlapping),
   ("__c11_atomic_load", some 5, .bitfield, .refused .mixedSizeOrOverlapping),
   ("__c11_atomic_load", some 5, .pointerCast, .refused .mixedSizeOrOverlapping),
-  ("__c11_atomic_load", some 5, .unresolvedRecord, .refused .mixedSizeOrOverlapping),
   ("__atomic_load_n", some 0, .pointerCast, .refused .mixedSizeOrOverlapping),
   ("__c11_atomic_store", some 3, .unionArm, .refused .mixedSizeOrOverlapping),
   ("__atomic_fetch_add", some 4, .pointerCast, .refused .mixedSizeOrOverlapping)
@@ -811,26 +743,6 @@ def objectShapeVectors : List (String × Option Int × ObjectAccessShape × Outc
 
 theorem object_shape_vectors_hold :
     objectShapeVectors.all (fun v => objectShapeOutcome v.1 v.2.1 v.2.2.1 == v.2.2.2) = true := by
-  decide
-
-/-- Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: member-resolution vectors
-(isBitfield, recordKind, baseShape, resulting ObjectAccessShape), bound to
-`classify_member_shape` by the Rust unit test. -/
-def memberResolutionVectors :
-    List (Bool × RecordKind × ObjectAccessShape × ObjectAccessShape) := [
-  (false, .structRecord, .direct, .direct),
-  (false, .unionRecord, .direct, .unionArm),
-  (false, .unresolved, .direct, .unresolvedRecord),
-  (true, .structRecord, .direct, .bitfield),
-  (false, .structRecord, .unionArm, .unionArm),
-  (false, .structRecord, .pointerCast, .pointerCast),
-  (false, .structRecord, .unresolvedRecord, .unresolvedRecord),
-  (false, .unionRecord, .pointerCast, .unionArm)
-]
-
-theorem member_resolution_vectors_hold :
-    memberResolutionVectors.all
-      (fun v => classifyMemberShape v.1 v.2.1 v.2.2.1 == v.2.2.2) = true := by
   decide
 
 end QCore.AtomicSourceRoute

@@ -71,8 +71,6 @@
 //! [`decode_order`] and [`route_order`] by the shared-vector tests in
 //! `tests/unit/atomic_source_route.rs`.
 
-use std::collections::BTreeMap;
-
 use serde_json::Value;
 
 use qcore_core::{
@@ -459,290 +457,31 @@ impl RoutedAtomic<'_> {
 }
 
 /// Whether an atomic access's object operand is a direct same-size lvalue
-/// or an overlapping / mixed-size / unresolved-record view (union arm,
-/// bit-field, pointer cast, or unresolved record member).
-/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL / G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION
-/// (`QCore.AtomicSourceRoute.ObjectAccessShape`).
+/// or an overlapping / mixed-size view (union arm, bit-field, or pointer cast).
+/// Card G1-WM-MIXED-SIZE-ROUTE-CONTROL (`QCore.AtomicSourceRoute.ObjectAccessShape`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectAccessShape {
-    /// A direct same-size object expression (no union member, bit-field,
-    /// pointer cast, or unresolved record member).
+    /// A direct same-size object expression (no union member, bit-field, or pointer cast).
     Direct,
-    /// Access through a union member (directly spelt as `union`, or resolved
-    /// to a `union` via its `FieldDecl` parent or `TypedefDecl`).
+    /// Access through a union member, or through a member whose base type
+    /// does not spell `struct` (a typedef name the route does not resolve,
+    /// such as a typedef of an anonymous union or struct): fail-closed, since
+    /// the node alone cannot tell such a base from a union.
     UnionArm,
-    /// Access through a bit-field lvalue (`MemberExpr` or `FieldDecl` with
-    /// `isBitfield`).
+    /// Access through a bit-field lvalue (`MemberExpr` with `isBitfield`).
     Bitfield,
     /// Access through an explicit cast (`CStyleCastExpr`) or `BitCast`
     /// pointer reinterpretation (e.g., `(char *)a`, `(_Atomic char *)a`,
     /// `(unsigned *)s`).
     PointerCast,
-    /// Access through a member whose owning record cannot be resolved to a
-    /// complete `struct` (e.g., forward-declared, ambiguous, or absent from
-    /// the translation unit's declarations): fail-closed.
-    UnresolvedRecord,
-}
-
-/// The resolved kind of a `MemberExpr`'s owning record
-/// (`QCore.AtomicSourceRoute.RecordKind`).
-/// Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RecordKind {
-    /// A complete `struct` definition.
-    Struct,
-    /// A `union` definition (complete or incomplete).
-    Union,
-    /// Unresolved, forward-declared (incomplete `struct`), or ambiguous record
-    /// base: fail-closed.
-    Unresolved,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct FieldOwner {
-    kind: RecordKind,
-    bitfield: bool,
-}
-
-/// Translation-unit record-kind facts for resolving `MemberExpr` bases whose
-/// type Clang spells through a typedef name without `struct`
-/// (card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
-///
-/// Built from a translation-unit AST via [`RecordResolution::from_ast`] or
-/// from `StatementIndex`'s collected `FieldFacts` via
-/// [`RecordResolution::from_field_facts`]. An empty [`RecordResolution::default`]
-/// fails closed on any non-`struct`-spelt member base.
-#[derive(Clone, Debug, Default)]
-pub struct RecordResolution {
-    /// Maps a `FieldDecl` AST `id` to its direct parent `RecordDecl`'s kind
-    /// and bit-field flag (`None` on conflicting duplicate ids).
-    field_owners: BTreeMap<String, Option<FieldOwner>>,
-    /// Maps a `TypedefDecl` name to the resolved `RecordKind` of its
-    /// underlying `RecordDecl` (`RecordKind::Unresolved` on incomplete
-    /// structs, non-record typedefs, or conflicting redeclarations).
-    typedef_records: BTreeMap<String, RecordKind>,
-}
-
-impl RecordResolution {
-    /// Collect `FieldDecl` parent `RecordDecl` kinds and `TypedefDecl` record
-    /// targets from a Clang JSON AST (typically a `TranslationUnitDecl`).
-    #[must_use]
-    pub fn from_ast(ast: &Value) -> Self {
-        let mut record_kinds: BTreeMap<String, RecordKind> = BTreeMap::new();
-        let mut field_owners: BTreeMap<String, Option<FieldOwner>> = BTreeMap::new();
-        let mut typedefs: Vec<(String, Option<String>)> = Vec::new();
-        Self::collect(ast, &mut record_kinds, &mut field_owners, &mut typedefs);
-
-        let mut typedef_records: BTreeMap<String, RecordKind> = BTreeMap::new();
-        for (name, target_id) in typedefs {
-            let resolved = target_id
-                .as_deref()
-                .and_then(|id| record_kinds.get(id).copied())
-                .unwrap_or(RecordKind::Unresolved);
-            typedef_records
-                .entry(name)
-                .and_modify(|existing| {
-                    if *existing != resolved {
-                        *existing = RecordKind::Unresolved;
-                    }
-                })
-                .or_insert(resolved);
-        }
-
-        Self {
-            field_owners,
-            typedef_records,
-        }
-    }
-
-    /// Build a [`RecordResolution`] from `StatementIndex`'s pre-collected
-    /// `FieldDecl` facts (route G).
-    pub(crate) fn from_field_facts(
-        fields: &BTreeMap<String, Option<crate::typed_access_path::FieldFacts>>,
-    ) -> Self {
-        let field_owners = fields
-            .iter()
-            .map(|(id, facts)| {
-                let owner = facts.map(|f| FieldOwner {
-                    kind: if f.union_owner {
-                        RecordKind::Union
-                    } else {
-                        RecordKind::Struct
-                    },
-                    bitfield: f.bitfield,
-                });
-                (id.clone(), owner)
-            })
-            .collect();
-        Self {
-            field_owners,
-            typedef_records: BTreeMap::new(),
-        }
-    }
-
-    /// Resolve a typedef name's underlying [`RecordKind`], returning
-    /// [`RecordKind::Unresolved`] if unknown, incomplete, or ambiguous.
-    #[must_use]
-    pub fn typedef_record_kind(&self, name: &str) -> RecordKind {
-        self.typedef_records
-            .get(name)
-            .copied()
-            .unwrap_or(RecordKind::Unresolved)
-    }
-
-    fn collect(
-        node: &Value,
-        record_kinds: &mut BTreeMap<String, RecordKind>,
-        field_owners: &mut BTreeMap<String, Option<FieldOwner>>,
-        typedefs: &mut Vec<(String, Option<String>)>,
-    ) {
-        match kind(node) {
-            "RecordDecl" => {
-                let tag = node["tagUsed"].as_str();
-                let complete = node["completeDefinition"].as_bool() == Some(true);
-                let record_kind = match tag {
-                    Some("union") => RecordKind::Union,
-                    Some("struct") if complete => RecordKind::Struct,
-                    _ => RecordKind::Unresolved,
-                };
-                if let Some(id) = node["id"].as_str() {
-                    record_kinds.insert(id.to_owned(), record_kind);
-                }
-                for child in children(node)
-                    .iter()
-                    .filter(|child| kind(child) == "FieldDecl")
-                {
-                    let Some(field_id) = child["id"].as_str() else {
-                        continue;
-                    };
-                    let owner = Some(FieldOwner {
-                        kind: record_kind,
-                        bitfield: child["isBitfield"].as_bool() == Some(true),
-                    });
-                    field_owners
-                        .entry(field_id.to_owned())
-                        .and_modify(|existing| {
-                            if *existing != owner {
-                                *existing = None;
-                            }
-                        })
-                        .or_insert(owner);
-                }
-            }
-            "TypedefDecl" => {
-                if let Some(name) = node["name"].as_str() {
-                    let target = Self::typedef_target_record_id(node);
-                    typedefs.push((name.to_owned(), target));
-                }
-            }
-            _ => {}
-        }
-        for child in children(node) {
-            Self::collect(child, record_kinds, field_owners, typedefs);
-        }
-    }
-
-    /// Follow Clang's type wrapper chain inside a `TypedefDecl` (`ElaboratedType`,
-    /// `TypedefType`, `QualType`, `ParenType`) to its terminal `RecordType`'s
-    /// `decl.id`, if the typedef directly aliases a record type.
-    fn typedef_target_record_id(typedef_decl: &Value) -> Option<String> {
-        let mut cursor = children(typedef_decl).first()?;
-        loop {
-            match kind(cursor) {
-                "RecordType" => {
-                    return cursor["decl"]["id"].as_str().map(str::to_owned);
-                }
-                "ElaboratedType" | "TypedefType" | "QualType" | "ParenType" => {
-                    cursor = children(cursor).first()?;
-                }
-                _ => return None,
-            }
-        }
-    }
-}
-
-fn strip_trailing_qual(mut s: &str) -> &str {
-    loop {
-        s = s.trim_end();
-        let next = s
-            .strip_suffix("const")
-            .or_else(|| s.strip_suffix("volatile"))
-            .or_else(|| s.strip_suffix("restrict"))
-            .filter(|rest| {
-                rest.is_empty() || rest.ends_with(|c: char| c.is_ascii_whitespace() || c == '*')
-            });
-        match next {
-            Some(rest) => s = rest,
-            None => return s,
-        }
-    }
-}
-
-/// Extract a bare typedef identifier from a `MemberExpr` base type spelling
-/// (e.g. `S *`, `const S *`, `S *const`, `S`), returning `None` for pointers
-/// to pointers, elaborated `struct`/`union` types, or complex spellings.
-fn base_typedef_name(base_type: &str) -> Option<&str> {
-    let mut text = strip_trailing_qual(base_type.trim());
-    // Strip at most one `*` (arrow member access `s->a`).
-    if let Some(pointee) = text.strip_suffix('*') {
-        text = strip_trailing_qual(pointee);
-    }
-    // Strip leading qualifiers (`const S`, `volatile S`).
-    loop {
-        text = text.trim_start();
-        let next = text
-            .strip_prefix("const ")
-            .or_else(|| text.strip_prefix("volatile "))
-            .or_else(|| text.strip_prefix("restrict "));
-        match next {
-            Some(rest) => text = rest,
-            None => break,
-        }
-    }
-    (!text.is_empty()
-        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        && !text.as_bytes()[0].is_ascii_digit())
-    .then_some(text)
-}
-
-/// Classify a `MemberExpr` given its bit-field flag, resolved owning
-/// [`RecordKind`], and its base expression's already-classified
-/// [`ObjectAccessShape`] (`QCore.AtomicSourceRoute.classifyMemberShape`).
-#[must_use]
-pub fn classify_member_shape(
-    is_bitfield: bool,
-    record_kind: RecordKind,
-    base_shape: ObjectAccessShape,
-) -> ObjectAccessShape {
-    if is_bitfield {
-        ObjectAccessShape::Bitfield
-    } else {
-        match record_kind {
-            RecordKind::Struct => base_shape,
-            RecordKind::Union => ObjectAccessShape::UnionArm,
-            RecordKind::Unresolved => ObjectAccessShape::UnresolvedRecord,
-        }
-    }
 }
 
 /// Classify an atomic access's object (or pointer) operand for mixed-size or
-/// overlapping views without translation-unit record resolution. Fails closed
-/// on union members, unresolved record member bases (such as typedefs without
-/// TU context), bit-fields, explicit casts, and implicit `BitCast` pointer
-/// conversions.
+/// overlapping views. Fails closed on union members, unresolved record member
+/// bases (such as typedefs to anonymous unions), bit-fields, explicit casts,
+/// and implicit `BitCast` pointer conversions.
 #[must_use]
 pub fn classify_object_shape(node: &Value) -> ObjectAccessShape {
-    classify_object_shape_with_records(node, &RecordResolution::default())
-}
-
-/// Classify an atomic access's object (or pointer) operand for mixed-size or
-/// overlapping views, using `records` to resolve typedef-named record bases
-/// and `FieldDecl` owners (card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
-#[must_use]
-pub fn classify_object_shape_with_records(
-    node: &Value,
-    records: &RecordResolution,
-) -> ObjectAccessShape {
     match kind(node) {
         "CStyleCastExpr" => return ObjectAccessShape::PointerCast,
         "ImplicitCastExpr" if node["castKind"].as_str() == Some("BitCast") => {
@@ -753,35 +492,19 @@ pub fn classify_object_shape_with_records(
                 return ObjectAccessShape::Bitfield;
             }
             let Some(base) = children(node).first() else {
-                return ObjectAccessShape::UnresolvedRecord;
+                return ObjectAccessShape::UnionArm;
             };
             let base_type = type_of(base).unwrap_or_default();
-            if base_type.contains("union ") {
+            if base_type.contains("union ") || !base_type.contains("struct ") {
                 return ObjectAccessShape::UnionArm;
             }
-            let record_kind = if let Some(field_id) = node["referencedMemberDecl"].as_str()
-                && let Some(entry) = records.field_owners.get(field_id)
-            {
-                match entry {
-                    Some(owner) if owner.bitfield => return ObjectAccessShape::Bitfield,
-                    Some(owner) => owner.kind,
-                    None => RecordKind::Unresolved,
-                }
-            } else if base_type.contains("struct ") {
-                RecordKind::Struct
-            } else if let Some(name) = base_typedef_name(base_type) {
-                records.typedef_record_kind(name)
-            } else {
-                RecordKind::Unresolved
-            };
-            let base_shape = classify_object_shape_with_records(base, records);
-            return classify_member_shape(false, record_kind, base_shape);
+            return classify_object_shape(base);
         }
         "ArraySubscriptExpr" | "BinaryOperator" => {
             for child in children(node) {
                 let child_type = type_of(child).unwrap_or_default();
                 if child_type.contains('*') || child_type.contains('[') {
-                    let shape = classify_object_shape_with_records(child, records);
+                    let shape = classify_object_shape(child);
                     if shape != ObjectAccessShape::Direct {
                         return shape;
                     }
@@ -792,7 +515,7 @@ pub fn classify_object_shape_with_records(
         _ => {}
     }
     for child in children(node) {
-        let shape = classify_object_shape_with_records(child, records);
+        let shape = classify_object_shape(child);
         if shape != ObjectAccessShape::Direct {
             return shape;
         }
@@ -801,16 +524,14 @@ pub fn classify_object_shape_with_records(
 }
 
 /// Route an object-access shape (`QCore.AtomicSourceRoute.routeObject`): only
-/// [`ObjectAccessShape::Direct`] is admitted; union arms, bit-fields, pointer
-/// casts, and unresolved record members are refused as
-/// [`AtomicRouteRefusal::MixedSizeOrOverlapping`].
+/// [`ObjectAccessShape::Direct`] is admitted; union arms, bit-fields, and
+/// pointer casts are refused as [`AtomicRouteRefusal::MixedSizeOrOverlapping`].
 pub fn route_object_shape(name: &str, shape: ObjectAccessShape) -> Result<(), AtomicRouteRefusal> {
     match shape {
         ObjectAccessShape::Direct => Ok(()),
         ObjectAccessShape::UnionArm
         | ObjectAccessShape::Bitfield
-        | ObjectAccessShape::PointerCast
-        | ObjectAccessShape::UnresolvedRecord => {
+        | ObjectAccessShape::PointerCast => {
             Err(AtomicRouteRefusal::MixedSizeOrOverlapping(name.to_owned()))
         }
     }
@@ -871,7 +592,7 @@ impl AtomicRouteRefusal {
                 "atomic `{name}` of a pointer or aggregate value is not routed to the weak-memory model (CG19)"
             ),
             Self::MixedSizeOrOverlapping(name) => format!(
-                "atomic `{name}` accesses a union arm (or an unresolved record member), a bit-field, or a cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)"
+                "atomic `{name}` accesses a union arm (or a member of a record not spelt as a struct), a bit-field, or a cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)"
             ),
             Self::UnsupportedShape(name) => format!(
                 "atomic `{name}` has an operand shape the atomic route does not read (CG19)"
@@ -976,17 +697,6 @@ pub fn consume_only(node: &Value) -> Option<i64> {
 pub fn classify_builtin<'a>(
     node: &'a Value,
     enum_value: &dyn Fn(&Value) -> Option<i64>,
-) -> Result<RoutedAtomic<'a>, AtomicRouteRefusal> {
-    classify_builtin_with_records(node, enum_value, &RecordResolution::default())
-}
-
-/// Route one atomic builtin node with translation-unit [`RecordResolution`]
-/// so typedef-named `struct` members are admitted while `union` and unresolved
-/// record bases stay refused (card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
-pub fn classify_builtin_with_records<'a>(
-    node: &'a Value,
-    enum_value: &dyn Fn(&Value) -> Option<i64>,
-    records: &RecordResolution,
 ) -> Result<RoutedAtomic<'a>, AtomicRouteRefusal> {
     let Some(name) = atomic_node_name(node) else {
         return Err(AtomicRouteRefusal::Unlisted(kind(node).to_owned()));
@@ -1126,16 +836,15 @@ pub fn classify_builtin_with_records<'a>(
     {
         return Err(AtomicRouteRefusal::NonScalarValue(name));
     }
-    // Card G1-WM-MIXED-SIZE-ROUTE-CONTROL / G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION:
-    // refuse mixed-size or overlapping accesses (union arm, bit-field, pointer
-    // cast, or unresolved record member) on the object operand (and on
-    // compare-exchange's `expected` or by-pointer `value` operands).
-    route_object_shape(&name, classify_object_shape_with_records(object, records))?;
+    // Card G1-WM-MIXED-SIZE-ROUTE-CONTROL: refuse mixed-size or overlapping
+    // accesses (union arm, bit-field, or pointer cast) on the object operand
+    // (and on compare-exchange's `expected` or by-pointer `value` operands).
+    route_object_shape(&name, classify_object_shape(object))?;
     if let Some(expected) = expected {
-        route_object_shape(&name, classify_object_shape_with_records(expected, records))?;
+        route_object_shape(&name, classify_object_shape(expected))?;
     }
     if value_by_pointer && let Some(value) = value {
-        route_object_shape(&name, classify_object_shape_with_records(value, records))?;
+        route_object_shape(&name, classify_object_shape(value))?;
     }
     let routed = RoutedAtomic {
         form: name,
@@ -1196,23 +905,11 @@ fn atomic_value_type(node: &Value) -> Option<&str> {
 /// read-modify-writes.
 #[must_use]
 pub fn classify_qualified(node: &Value) -> Option<Result<RoutedAtomic<'_>, AtomicRouteRefusal>> {
-    classify_qualified_with_records(node, &RecordResolution::default())
-}
-
-/// Route one `_Atomic` operator form with translation-unit [`RecordResolution`]
-/// (card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
-#[must_use]
-pub fn classify_qualified_with_records<'a>(
-    node: &'a Value,
-    records: &RecordResolution,
-) -> Option<Result<RoutedAtomic<'a>, AtomicRouteRefusal>> {
     let routed = |form: &str, operation, object, value, value_type: String| {
         if !scalar_value_type(&value_type) {
             return Some(Err(AtomicRouteRefusal::NonScalarValue(form.to_owned())));
         }
-        if let Err(refusal) =
-            route_object_shape(form, classify_object_shape_with_records(object, records))
-        {
+        if let Err(refusal) = route_object_shape(form, classify_object_shape(object)) {
             return Some(Err(refusal));
         }
         Some(Ok(RoutedAtomic {
@@ -1281,34 +978,21 @@ pub fn classify_qualified_with_records<'a>(
 }
 
 /// Every atomic node under `node`, outermost first, each with its route
-/// answer: builtins through [`classify_builtin_with_records`], qualified forms
-/// through [`classify_qualified_with_records`]. Record-kind facts
-/// ([`RecordResolution::from_ast`]) are collected once from `node` so
-/// typedef-named `struct` members in a translation unit are admitted while
-/// `union` and unresolved record bases stay refused.
+/// answer: builtins through [`classify_builtin`], qualified forms through
+/// [`classify_qualified`]. A consumer that must answer for every atomic in a
+/// subtree (the typed-source import, the publication extractor) walks this.
 pub fn atomic_nodes<'a>(
     node: &'a Value,
     enum_value: &dyn Fn(&Value) -> Option<i64>,
     out: &mut Vec<Result<RoutedAtomic<'a>, AtomicRouteRefusal>>,
 ) {
-    let records = RecordResolution::from_ast(node);
-    atomic_nodes_with_records(node, enum_value, &records, out);
-}
-
-/// Walk `node` with a caller-supplied [`RecordResolution`].
-pub fn atomic_nodes_with_records<'a>(
-    node: &'a Value,
-    enum_value: &dyn Fn(&Value) -> Option<i64>,
-    records: &RecordResolution,
-    out: &mut Vec<Result<RoutedAtomic<'a>, AtomicRouteRefusal>>,
-) {
     if atomic_node_name(node).is_some() {
-        out.push(classify_builtin_with_records(node, enum_value, records));
-    } else if let Some(answer) = classify_qualified_with_records(node, records) {
+        out.push(classify_builtin(node, enum_value));
+    } else if let Some(answer) = classify_qualified(node) {
         out.push(answer);
     }
     for child in children(node) {
-        atomic_nodes_with_records(child, enum_value, records, out);
+        atomic_nodes(child, enum_value, out);
     }
 }
 

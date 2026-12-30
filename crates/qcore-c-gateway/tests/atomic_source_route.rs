@@ -377,8 +377,17 @@ fn g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse() {
         );
     }
 
+    // Fail-closed boundary: a member reached through a typedef name whose
+    // type Clang does not desugar to `struct` (here a typedef of an anonymous
+    // struct) cannot be told from a union arm on the node alone, so it is
+    // refused, never routed (precision follow-up
+    // G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
+    parse_atomics(
+        "typedef struct { _Atomic int a; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
+    );
+
     // Positive control: a direct non-bitfield member of a named `struct` is
-    // routed to a represented event (no over-refusal of struct members).
+    // still routed to a represented event (no over-refusal of struct members).
     {
         let source = "struct S { _Atomic int a; int b; }; int subject(struct S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }";
         let unit = C11TranslationUnit {
@@ -393,140 +402,4 @@ fn g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse() {
         let routed = results[0].as_ref().expect("direct struct member routed");
         assert!(routed.event_kind(1, 0).is_some());
     }
-}
-
-/// Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: real Clang AST controls for
-/// typedef-named record members. Typedef-named `struct` members are admitted
-/// as represented events; typedef-named `union` members, nested unions inside
-/// typedef structs (and structs inside typedef unions), pointer casts to
-/// typedef structs, and forward-declared / unresolved typedef bases stay
-/// refused as `MixedSizeOrOverlapping` (`Unknown`).
-#[test]
-fn g1_typedef_record_member_precision_controls() {
-    if !clang_atomic_ast_available() {
-        return;
-    }
-    use qcore_c_gateway::atomic_source_route::{
-        AtomicRouteRefusal, ObjectAccessShape, RecordKind, RecordResolution, atomic_nodes,
-        atomic_nodes_with_records, classify_object_shape_with_records, consume_only,
-    };
-    use qcore_c_gateway::legacy_c::{C11TranslationUnit, validate_unrestricted_c11};
-    use qcore_c_gateway::typed_c_ast::translation_unit_ast;
-    use serde_json::json;
-
-    let parse_tu = |source: &str| {
-        let unit = C11TranslationUnit {
-            source,
-            ..Default::default()
-        };
-        let preprocessed = validate_unrestricted_c11(&unit).expect("valid C11 fixture");
-        translation_unit_ast(&preprocessed, &unit).expect("Clang AST")
-    };
-
-    // 1. Positive controls: typedef-named `struct` members (anonymous struct
-    // typedef, chained typedef, named struct typedef, forward-declared then
-    // completed typedef, value `.` access, nested struct inside typedef struct,
-    // and qualified `_Atomic` load/store) are admitted as represented events.
-    for source in [
-        "typedef struct { _Atomic int a; int b; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { _Atomic int a; int b; } S; typedef S S2; int subject(S2 *s) { return __c11_atomic_load(&s->a, __ATOMIC_ACQUIRE); }",
-        "typedef struct Named { _Atomic int a; int b; } NS; int subject(NS *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
-        "typedef struct Fwd Fwd; struct Fwd { _Atomic int a; int b; }; int subject(Fwd *f) { return __c11_atomic_load(&f->a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { _Atomic int a; int b; } S; int subject(S s) { return __c11_atomic_load(&s.a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { struct { _Atomic int a; } inner; } Outer; int subject(Outer *o) { return __c11_atomic_load(&o->inner.a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { _Atomic int a; int b; } S; int subject(S *s) { return s->a; }",
-        "typedef struct { _Atomic int a; int b; } S; void subject(S *s) { s->a = 1; }",
-    ] {
-        let ast = parse_tu(source);
-        let mut results = Vec::new();
-        atomic_nodes(&ast, &consume_only, &mut results);
-        assert_eq!(
-            results.len(),
-            1,
-            "expected one atomic node for typedef struct control: {source}"
-        );
-        let routed = results[0].as_ref().unwrap_or_else(|e| {
-            panic!("expected typedef struct member admitted for {source}: {e:?}")
-        });
-        assert!(
-            routed.event_kind(1, 0).is_some(),
-            "expected represented event for: {source}"
-        );
-    }
-
-    // 2. Negative controls: typedef union, nested anonymous/named/typedef union
-    // inside typedef struct, typedef struct inside typedef union, and pointer
-    // cast to typedef struct all stay refused as `MixedSizeOrOverlapping`.
-    for source in [
-        "typedef union { _Atomic int a; int b; } U; int subject(U *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
-        "typedef union { _Atomic int a; int b; } U; int subject(U *u) { return u->a; }",
-        "typedef union { _Atomic int a; int b; } U; void subject(U *u) { u->a = 1; }",
-        "typedef struct { union { _Atomic int a; int b; }; } T; int subject(T *t) { return __c11_atomic_load(&t->a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { union { _Atomic int a; int b; } u; } T2; int subject(T2 *t) { return __c11_atomic_load(&t->u.a, __ATOMIC_SEQ_CST); }",
-        "typedef union { _Atomic int a; int b; } U; typedef struct { U u; } SU; int subject(SU *s) { return __c11_atomic_load(&s->u.a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { _Atomic int a; int b; } S; typedef union { S s; int c; } US; int subject(US *u) { return __c11_atomic_load(&u->s.a, __ATOMIC_SEQ_CST); }",
-        "typedef struct { _Atomic int a; int b; } S; int subject(void *p) { return __c11_atomic_load(&((S *)p)->a, __ATOMIC_SEQ_CST); }",
-    ] {
-        let ast = parse_tu(source);
-        let mut results = Vec::new();
-        atomic_nodes(&ast, &consume_only, &mut results);
-        assert!(
-            !results.is_empty(),
-            "expected at least one atomic node for negative control: {source}"
-        );
-        for item in &results {
-            assert!(
-                matches!(item, Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_))),
-                "expected MixedSizeOrOverlapping refusal, got {item:?} for: {source}"
-            );
-        }
-        let run = g(source);
-        assert!(
-            run.unknown(),
-            "Route G must refuse union/cast typedef control: {source}: {run:?}"
-        );
-    }
-
-    // 3. Forward-declared (incomplete) typedef stays unresolved (fail-closed).
-    let fwd_ast = parse_tu("typedef struct Fwd Fwd; int subject(Fwd *f) { return f != 0; }");
-    let fwd_records = RecordResolution::from_ast(&fwd_ast);
-    assert_eq!(
-        fwd_records.typedef_record_kind("Fwd"),
-        RecordKind::Unresolved
-    );
-    let fwd_member = json!({
-        "kind": "UnaryOperator", "opcode": "&", "type": {"qualType": "_Atomic(int) *"},
-        "inner": [{"kind": "MemberExpr", "name": "a", "isArrow": true,
-            "type": {"qualType": "_Atomic(int)"},
-            "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
-                "type": {"qualType": "Fwd *"},
-                "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "Fwd *"},
-                    "referencedDecl": {"kind": "ParmVarDecl", "name": "f"}}]}]}]
-    });
-    assert_eq!(
-        classify_object_shape_with_records(&fwd_member, &fwd_records),
-        ObjectAccessShape::UnresolvedRecord
-    );
-
-    // 4. Fail-closed without TU context: walking a typedef-struct function with
-    // an empty `RecordResolution` refuses the unresolved typedef base.
-    let typedef_ast = parse_tu(
-        "typedef struct { _Atomic int a; int b; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
-    );
-    let mut empty_results = Vec::new();
-    atomic_nodes_with_records(
-        &typedef_ast,
-        &consume_only,
-        &RecordResolution::default(),
-        &mut empty_results,
-    );
-    assert_eq!(empty_results.len(), 1);
-    assert!(
-        matches!(
-            empty_results[0],
-            Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_))
-        ),
-        "expected fail-closed refusal without TU RecordResolution, got {:?}",
-        empty_results[0]
-    );
 }
