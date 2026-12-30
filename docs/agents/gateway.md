@@ -16158,12 +16158,16 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      when `SPEC` resolves to a scalar it gets the element `SPEC * NAME` gets.
      The declared type of the formal is `Opaque` under both spellings
      already, so after this reading the two declarations differ in no fact
-     the reader records. **Do not** read under this rule a qualified or
+     the reader records. Card **K4-TYPEDEF-POINTER-LOCAL-ELEMENT** reads a
+     block-scope local the same way (`read_declaration`), and gives a formal
+     or local whose `SPEC` resolves to a struct the declared type
+     `struct TAG * NAME` has
+     (`TypedAccessModel::pointer_typedef_record_pointer`), so
+     `p_t ret = calloc(..)` is decided as `struct p_s *ret`. **Do not** read under this rule a qualified or
      storage-classed formal (`const A NAME` is `SPEC * const NAME`, which the
      spelled reader refuses as well), a pointer to the alias (`A * NAME`), an
-     array of it, a disagreeing alias, a `void`, record, union or unresolved
-     pointee, or a block-scope local (follow-up
-     K4-TYPEDEF-POINTER-LOCAL-ELEMENT). Premises stated, not proved: faithful
+     array of it, a disagreeing alias, or a `void`, union or unresolved
+     pointee. Premises stated, not proved: faithful
      tokenisation of the unit's typedef declarations and the formal's
      declaration (trust boundary 28). `QCore.PointerTypedefFormal`
      (`an_agreeing_alias_formal_is_its_pointer_spelling`,
@@ -16171,7 +16175,9 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      `a_starred_or_array_formal_reads_nothing`,
      `a_non_scalar_pointee_reads_nothing`,
      `an_admitted_reading_is_the_pointer_element`,
-     `the_decision_fails_closed`, `the_decision_is_the_models`), bound to
+     `the_decision_fails_closed`, `the_decision_is_the_models`,
+     `an_admitted_declared_type_is_record_pointer`,
+     `record_decision_fails_closed`, `record_decision_is_the_models`), bound to
      `formal_scalar_element` by the `decision-vectors/1` rows of
      `tests/vectors/pointer_typedef_formal.vectors.json`
      (`QCore.Vectors.PointerTypedefFormalVectors`);
