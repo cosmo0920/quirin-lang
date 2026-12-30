@@ -363,7 +363,6 @@ pub(crate) fn view_has_alias_peers(
     key: &str,
     aggregates: &crate::aggregate_value::AggregateFacts,
 ) -> bool {
-    use crate::aggregate_value::ClangPointee;
     let Some(viewed) = aggregates.record_spelled(key) else {
         return false;
     };
@@ -377,11 +376,7 @@ pub(crate) fn view_has_alias_peers(
             && node["id"].as_str() != root_decl
             && aggregates
                 .pointed_record(&node["type"])
-                .is_some_and(|other| {
-                    other == viewed
-                        || other == ClangPointee::Unread
-                        || viewed == ClangPointee::Unread
-                })
+                .is_some_and(|other| other.may_alias(&viewed))
         {
             found = true;
         }

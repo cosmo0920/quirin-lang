@@ -40,21 +40,33 @@ theorem access_vectors_count : accessVectors.length = 8 := by decide
 
 def pointedVectors : List (Outer × VectorBase × VectorClass) :=
   [ (.object, .one, .none)
+  , (.object, .scalar, .none)
+  , (.object, .character, .none)
   , (.object, .plain, .none)
   , (.object, .unread, .unread)
   , (.pointer, .one, .record)
+  , (.pointer, .scalar, .scalar)
+  , (.pointer, .character, .character)
   , (.pointer, .plain, .none)
   , (.pointer, .unread, .unread)
   , (.pointers, .one, .none)
+  , (.pointers, .scalar, .none)
+  , (.pointers, .character, .none)
   , (.pointers, .plain, .none)
   , (.pointers, .unread, .none)
   , (.array, .one, .none)
+  , (.array, .scalar, .none)
+  , (.array, .character, .none)
   , (.array, .plain, .none)
   , (.array, .unread, .none)
   , (.function, .one, .none)
+  , (.function, .scalar, .none)
+  , (.function, .character, .none)
   , (.function, .plain, .none)
   , (.function, .unread, .none)
   , (.arrayPointer, .one, .none)
+  , (.arrayPointer, .scalar, .none)
+  , (.arrayPointer, .character, .none)
   , (.arrayPointer, .plain, .none)
   , (.arrayPointer, .unread, .none)
   ]
@@ -63,17 +75,44 @@ theorem pointed_vectors_hold :
     pointedVectors.all (fun (a0, a1, expected) => vectorClass a0 a1 == expected) = true := by
   decide
 
-theorem pointed_vectors_count : pointedVectors.length = 18 := by decide
+theorem pointed_vectors_count : pointedVectors.length = 30 := by decide
 
 def relatedVectors : List (VectorPointed × VectorPointed × Bool) :=
   [ (.recordOne, .recordOne, true)
   , (.recordOne, .recordTwo, false)
+  , (.recordOne, .scalarOne, false)
+  , (.recordOne, .scalarTwo, false)
+  , (.recordOne, .character, true)
   , (.recordOne, .unread, true)
   , (.recordTwo, .recordOne, false)
   , (.recordTwo, .recordTwo, true)
+  , (.recordTwo, .scalarOne, false)
+  , (.recordTwo, .scalarTwo, false)
+  , (.recordTwo, .character, true)
   , (.recordTwo, .unread, true)
+  , (.scalarOne, .recordOne, false)
+  , (.scalarOne, .recordTwo, false)
+  , (.scalarOne, .scalarOne, true)
+  , (.scalarOne, .scalarTwo, false)
+  , (.scalarOne, .character, true)
+  , (.scalarOne, .unread, true)
+  , (.scalarTwo, .recordOne, false)
+  , (.scalarTwo, .recordTwo, false)
+  , (.scalarTwo, .scalarOne, false)
+  , (.scalarTwo, .scalarTwo, true)
+  , (.scalarTwo, .character, true)
+  , (.scalarTwo, .unread, true)
+  , (.character, .recordOne, true)
+  , (.character, .recordTwo, true)
+  , (.character, .scalarOne, true)
+  , (.character, .scalarTwo, true)
+  , (.character, .character, true)
+  , (.character, .unread, true)
   , (.unread, .recordOne, true)
   , (.unread, .recordTwo, true)
+  , (.unread, .scalarOne, true)
+  , (.unread, .scalarTwo, true)
+  , (.unread, .character, true)
   , (.unread, .unread, true)
   ]
 
@@ -81,7 +120,7 @@ theorem related_vectors_hold :
     relatedVectors.all (fun (a0, a1, expected) => vectorRelated a0 a1 == expected) = true := by
   decide
 
-theorem related_vectors_count : relatedVectors.length = 9 := by decide
+theorem related_vectors_count : relatedVectors.length = 36 := by decide
 
 def sourceReadVectors : List (Through × Scope × Bool) :=
   [ (.own, .own, true)

@@ -128,11 +128,14 @@
 //!   kind refines the peer relation, it never widens it;
 //! * **consuming** an argument, as opposed to releasing it
 //!   (`C02-P-ALIAS-CONSUME`);
-//! * scalar pointers: two `int *` have no record class, so a read of `*p`
-//!   after a release of another `int *` is not related (follow-up
-//!   `MAY-ALIAS-SCALAR-POINTEE`);
 //! * uses that are not modeled reads of the pointer — a scalar-field no-op, a
 //!   branch condition, an `Out` slot address (`C02-P-ALIAS-USES`).
+//!
+//! Card **MAY-ALIAS-SCALAR-POINTEE** closed the scalar-pointer limit: single-level
+//! scalar pointers now carry their canonical C11 6.5p7 pointee class (with signed
+//! and unsigned corresponding integer types sharing a class, and character types
+//! `char` / `signed char` / `unsigned char` relating to every object class), while
+//! distinct non-character scalar and record classes stay disjoint.
 //!
 //! Each is a *retained* pre-existing answer, never a new admission.
 //!
@@ -607,6 +610,9 @@ mod tests {
         );
         let class = |text: &str| match text {
             "unread" => PointedRecord::Unread,
+            "character" => PointedRecord::Character,
+            "scalarOne" => PointedRecord::Scalar("scalarOne".to_owned()),
+            "scalarTwo" => PointedRecord::Scalar("scalarTwo".to_owned()),
             key => PointedRecord::Record(key.to_owned()),
         };
         harness.assert_table(
@@ -728,6 +734,29 @@ mod tests {
         assert!(of("rec_t * a , rec_p * b").is_empty());
         assert_eq!(of("struct rec * a , missing_t * b"), vec!["b".to_owned()]);
         assert!(of("struct rec * a , int * b").is_empty());
+    }
+
+    /// Card MAY-ALIAS-SCALAR-POINTEE: same-typed scalar pointers (and signed/
+    /// unsigned corresponding integer types) are peers, character pointers
+    /// relate to every object class (C11 6.5p7), and distinct non-character
+    /// scalar/record types stay disjoint.
+    #[test]
+    fn scalar_and_character_pointees_follow_c11_strict_aliasing() {
+        let of = |parameters: &str| classes(parameters, "").peers("a");
+        assert_eq!(of("int * a , int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("int * a , unsigned int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("const int * a , int * b"), vec!["b".to_owned()]);
+        assert_eq!(of("int * a , char * b"), vec!["b".to_owned()]);
+        assert_eq!(of("int * a , signed char * b"), vec!["b".to_owned()]);
+        assert_eq!(of("int * a , unsigned char * b"), vec!["b".to_owned()]);
+        assert_eq!(of("char * a , struct rec * b"), vec!["b".to_owned()]);
+        assert_eq!(of("struct rec * a , char * b"), vec!["b".to_owned()]);
+        assert_eq!(of("char * a , char * b"), vec!["b".to_owned()]);
+        assert!(of("int * a , double * b").is_empty());
+        assert!(of("int * a , short * b").is_empty());
+        assert!(of("int * a , struct rec * b").is_empty());
+        assert!(of("int * a , int * * b").is_empty());
+        assert!(of("int * a , void * b").is_empty());
     }
 
     #[test]

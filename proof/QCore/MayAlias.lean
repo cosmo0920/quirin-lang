@@ -94,19 +94,34 @@ private theorem beq_symm (a b : Nat) : (a == b) = (b == a) := by
     | false => rfl
 
 /-- What a declared type points to (`record_pointer_class::PointedRecord`). A
-    type that is read and points to no record has no value here. -/
+    type that is read and points to no object class (`void *`, a multi-star) has
+    no value here. -/
 inductive Pointed where
   /-- One pointer to the record of this key. -/
   | record (key : Tag)
-  /-- Possibly a pointer to a record, and the reader cannot say to which. -/
+  /-- Card **MAY-ALIAS-SCALAR-POINTEE**: one pointer to a non-character scalar
+      of this canonical C11 6.5p7 aliasing class. -/
+  | scalar (key : Tag)
+  /-- Card **MAY-ALIAS-SCALAR-POINTEE**: one pointer to a C11 6.5p7 character
+      type (`char`, `signed char`, `unsigned char`), which may alias any object
+      type. -/
+  | character
+  /-- Possibly a pointer to an object, and the reader cannot say to which. -/
   | unread
   deriving DecidableEq, Repr
 
-/-- Whether two declared types may point to one record. An unread type is
-    related to every record pointer: it must not relate to nothing. -/
+/-- Whether two declared types may point to one object under C11 6.5p7.
+    Character types and unread types relate to every object class; distinct
+    non-character scalar and record classes stay disjoint. -/
 def related : Pointed → Pointed → Bool
+  | .character, _ => true
+  | .unread, _ => true
+  | _, .character => true
+  | _, .unread => true
   | .record t, .record u => t == u
-  | _, _ => true
+  | .scalar t, .scalar u => t == u
+  | .record _, .scalar _ => false
+  | .scalar _, .record _ => false
 
 /-- The declared record-pointer classes of one function body, as
     `MayAliasClasses` reads them.
@@ -326,6 +341,8 @@ declaration give its derivations is a review premise (trust boundary 28). -/
 /-- What a declaration names below its derivations. -/
 inductive Base where
   | record (key : Tag)
+  | scalar (key : Tag)
+  | character
   | plain
   | unread
   deriving DecidableEq, Repr
@@ -346,6 +363,8 @@ structure Shape where
 /-- The classes of a declared type. An unread name may itself be the pointer. -/
 def Shape.pointed : Shape → List Pointed
   | ⟨[.pointer], .record t⟩ => [.record t]
+  | ⟨[.pointer], .scalar t⟩ => [.scalar t]
+  | ⟨[.pointer], .character⟩ => [.character]
   | ⟨[], .unread⟩ => [.unread]
   | ⟨[.pointer], .unread⟩ => [.unread]
   | _ => []
@@ -365,31 +384,38 @@ def Outer.levels : Outer → List Level
   | .arrayPointer => [.pointer, .array]
 
 inductive VectorBase where
-  | one | plain | unread
+  | one | scalar | character | plain | unread
   deriving DecidableEq, Repr
 
 def VectorBase.base : VectorBase → Base
   | .one => .record 1
+  | .scalar => .scalar 1
+  | .character => .character
   | .plain => .plain
   | .unread => .unread
 
 inductive VectorClass where
-  | record | unread | none
+  | record | scalar | character | unread | none
   deriving DecidableEq, Repr
 
 def vectorClass (outer : Outer) (base : VectorBase) : VectorClass :=
   match (Shape.mk outer.levels base.base).pointed with
   | [.record _] => .record
+  | [.scalar _] => .scalar
+  | [.character] => .character
   | [.unread] => .unread
   | _ => .none
 
 inductive VectorPointed where
-  | recordOne | recordTwo | unread
+  | recordOne | recordTwo | scalarOne | scalarTwo | character | unread
   deriving DecidableEq, Repr
 
 def VectorPointed.pointed : VectorPointed → Pointed
   | .recordOne => .record 1
   | .recordTwo => .record 2
+  | .scalarOne => .scalar 1
+  | .scalarTwo => .scalar 2
+  | .character => .character
   | .unread => .unread
 
 def vectorRelated (one other : VectorPointed) : Bool :=
@@ -957,9 +983,12 @@ def refusesSource (c : Classes) (scope : Name → Scope) (s : State) (r : Source
     && s.released.any (fun x => sourcePeer c scope r x
       && !(r.comparable && r.name.elim false (fun y => guardDischarges s y x)))
 
-/-- A class names the record `t`, or does not say which record it is. -/
+/-- A class names the record `t`, or may alias any object type (character or
+    unread). -/
 def Pointed.mayBe : Pointed → Tag → Prop
   | .record u, t => u = t
+  | .scalar _, _ => False
+  | .character, _ => True
   | .unread, _ => True
 
 theorem classes_of_one_object_are_related {a b : Pointed} {t : Tag}
@@ -1884,5 +1913,95 @@ theorem released_here_discharge_is_load_bearing :
       ∧ refusesPeerRH c freshRel 1 0 = false
       ∧ refusesPeerRH c aliasedRel 1 0 = true := by
   decide
+
+/-! ## Scalar pointees and the C11 6.5p7 character-type exception (MAY-ALIAS-SCALAR-POINTEE)
+
+Card **MAY-ALIAS-SCALAR-POINTEE**: single-level pointers to scalar types now
+carry their canonical C11 6.5p7 pointee class (`Pointed.scalar k`, with signed
+and unsigned corresponding integer types sharing one key `k`, and character
+types `char` / `signed char` / `unsigned char` carrying `Pointed.character`).
+Character pointers relate to every object class; distinct non-character scalar
+and record classes stay disjoint. -/
+
+/-- Two distinct names pointing to the same canonical scalar class are peers. -/
+theorem two_same_scalar_names_are_peers {c : Classes} {x y : Name} {k : Tag}
+    (hne : x ≠ y) (hx : .scalar k ∈ c.pointed x) (hy : .scalar k ∈ c.pointed y) :
+    peer c x y = true := by
+  have h : ¬ (y = x) := fun h => hne h.symm
+  have hs : sameTag c x y = true := by
+    simp only [sameTag, List.any_eq_true]
+    exact ⟨_, hx, _, hy, by simp [related]⟩
+  simp [peer, hs, h]
+
+/-- Distinct non-character scalar classes are never peers (C11 6.5p7). -/
+theorem distinct_scalar_classes_are_not_peers {c : Classes} {x y : Name} {k l : Tag}
+    (hx : c.pointed x = [.scalar k]) (hy : c.pointed y = [.scalar l]) (hne : k ≠ l) :
+    peer c x y = false := by
+  simp [peer, sameTag, related, hx, hy, hne]
+
+/-- A non-character scalar pointer and a record pointer are not peers. -/
+theorem scalar_and_record_are_not_peers {c : Classes} {x y : Name} {k t : Tag}
+    (hx : c.pointed x = [.scalar k]) (hy : c.pointed y = [.record t]) :
+    peer c x y = false := by
+  simp [peer, sameTag, related, hx, hy]
+
+/-- C11 6.5p7 character-type exception: a character pointer is a peer of every
+    distinct name that has any object class at all (record, scalar, character,
+    or unread). -/
+theorem character_pointer_relates_to_every_class {c : Classes} {x y : Name}
+    (hne : x ≠ y) (hx : .character ∈ c.pointed x) (hy : c.pointed y ≠ []) :
+    peer c x y = true := by
+  have h : ¬ (y = x) := fun h => hne h.symm
+  obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil _ hy
+  have hs : sameTag c x y = true := by
+    simp only [sameTag, List.any_eq_true]
+    exact ⟨_, hx, b, hb, by simp [related]⟩
+  simp [peer, hs, h]
+
+/-- A dereference (`*p` or `p[i]`) after releasing a same-typed scalar peer `q`
+    is refused when neither provenance nor guard discharges it. -/
+theorem a_released_same_scalar_peer_refuses_dereference {c : Classes} {s : State}
+    {x y : Name} {k : Tag} (hne : y ≠ x)
+    (hx : x ∈ s.released) (hpx : .scalar k ∈ c.pointed x) (hpy : .scalar k ∈ c.pointed y)
+    (hguard : guardDischarges s y x = false) (hprov : dischargedByProvenance s y = false) :
+    refuses c s y = true :=
+  a_released_peer_refuses_the_read hx (two_same_scalar_names_are_peers hne hpy hpx) hguard hprov
+
+/-- A read of any classed pointer `y` after releasing a character pointer `x`
+    is refused when neither provenance nor guard discharges it. -/
+theorem a_released_character_peer_refuses_any_read {c : Classes} {s : State}
+    {x y : Name} (hne : y ≠ x)
+    (hx : x ∈ s.released) (hpx : .character ∈ c.pointed x) (hpy : c.pointed y ≠ [])
+    (hguard : guardDischarges s y x = false) (hprov : dischargedByProvenance s y = false) :
+    refuses c s y = true := by
+  have hpeer : peer c y x = true := by
+    rw [peer_is_symmetric]
+    exact character_pointer_relates_to_every_class (fun h => hne h.symm) hpx hpy
+  exact a_released_peer_refuses_the_read hx hpeer hguard hprov
+
+/-- Releasing a disjoint non-character scalar pointer refuses nothing on `y`. -/
+theorem a_released_disjoint_scalar_refuses_nothing {c : Classes} {s : State}
+    {x y : Name} {k l : Tag} (hs : s.released = [])
+    (hpx : c.pointed x = [.scalar k]) (hpy : c.pointed y = [.scalar l]) (hne : l ≠ k) :
+    refuses c (recordRelease s x) y = false :=
+  releasing_a_non_peer_refuses_nothing hs (distinct_scalar_classes_are_not_peers hpy hpx hne)
+
+/-- A typedef of a scalar keeps that scalar's class under a pointer. -/
+theorem a_typedef_of_a_scalar_is_the_scalar {types : Typedefs} {s : Name} {k : Tag}
+    (h : types s = some ⟨[], .scalar k⟩) :
+    (viaTypedef types [.pointer] s).pointed = [.scalar k] := by
+  simp [viaTypedef, h, Shape.pointed]
+
+/-- A typedef of a character type keeps `.character` under a pointer. -/
+theorem a_typedef_of_a_character_is_character {types : Typedefs} {s : Name}
+    (h : types s = some ⟨[], .character⟩) :
+    (viaTypedef types [.pointer] s).pointed = [.character] := by
+  simp [viaTypedef, h, Shape.pointed]
+
+/-- A pointer to a scalar pointer (`int **`) still has no single-level class. -/
+theorem a_pointer_to_a_scalar_pointer_has_no_class {types : Typedefs} {p : Name} {k : Tag}
+    (h : types p = some ⟨[.pointer], .scalar k⟩) :
+    (viaTypedef types [.pointer] p).pointed = [] := by
+  simp [viaTypedef, h, Shape.pointed]
 
 end QCore.MayAlias

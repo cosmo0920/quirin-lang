@@ -1023,9 +1023,10 @@ fn mentioned(node: &Value, names: &mut BTreeSet<String>) {
     }
 }
 
-/// Whether two types may point to one record (`QCore.MayAlias.related`).
+/// Whether two types may point to one object under C11 6.5p7
+/// (`QCore.MayAlias.related`).
 fn may_be_one(one: &ClangPointee, other: &ClangPointee) -> bool {
-    one == other || *one == ClangPointee::Unread || *other == ClangPointee::Unread
+    one.may_alias(other)
 }
 
 fn is_released(mode: Option<&ResourceParameterMode>) -> bool {

@@ -142,3 +142,15 @@ it for one bounded relation, in both directions.
 #print axioms QCore.MayAlias.join_unions_tainted_sets
 #print axioms QCore.MayAlias.prior_tainted_release_survives_later_fresh_release
 #print axioms QCore.MayAlias.released_here_discharge_is_load_bearing
+
+-- Scalar pointees and C11 6.5p7 character-type exception (MAY-ALIAS-SCALAR-POINTEE).
+#print axioms QCore.MayAlias.two_same_scalar_names_are_peers
+#print axioms QCore.MayAlias.distinct_scalar_classes_are_not_peers
+#print axioms QCore.MayAlias.scalar_and_record_are_not_peers
+#print axioms QCore.MayAlias.character_pointer_relates_to_every_class
+#print axioms QCore.MayAlias.a_released_same_scalar_peer_refuses_dereference
+#print axioms QCore.MayAlias.a_released_character_peer_refuses_any_read
+#print axioms QCore.MayAlias.a_released_disjoint_scalar_refuses_nothing
+#print axioms QCore.MayAlias.a_typedef_of_a_scalar_is_the_scalar
+#print axioms QCore.MayAlias.a_typedef_of_a_character_is_character
+#print axioms QCore.MayAlias.a_pointer_to_a_scalar_pointer_has_no_class

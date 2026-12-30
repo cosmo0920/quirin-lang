@@ -1130,15 +1130,30 @@ impl AggregateFacts {
     }
 }
 
-/// Card **MAY-ALIAS-TYPEDEF-RECORD** (rule 5f): the record a type is one
-/// pointer to, as Clang's tree gives it.
+/// Cards **MAY-ALIAS-TYPEDEF-RECORD** and **MAY-ALIAS-SCALAR-POINTEE** (rule
+/// 5f): the object type a type is one pointer to, as Clang's tree gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ClangPointee {
     /// The definition's id, the place Clang prints for one with no tag, or
     /// the tag of a record this unit does not define.
     Record(String),
-    /// Possibly a record, and not read which.
+    /// A non-character scalar of this canonical C11 6.5p7 aliasing class.
+    Scalar(String),
+    /// A C11 6.5p7 character type (`char`, `signed char`, `unsigned char`),
+    /// which may alias any object type.
+    Character,
+    /// Possibly an object type, and not read which.
     Unread,
+}
+
+impl ClangPointee {
+    /// Whether two Clang pointee classes may alias under C11 6.5p7
+    /// (`QCore.MayAlias.related`).
+    pub(crate) fn may_alias(&self, other: &Self) -> bool {
+        self == other
+            || matches!(self, Self::Character | Self::Unread)
+            || matches!(other, Self::Character | Self::Unread)
+    }
 }
 
 impl AggregateFacts {
@@ -1233,13 +1248,20 @@ impl AggregateFacts {
             .split_whitespace()
             .filter(|word| !matches!(*word, "const" | "volatile" | "restrict" | "_Atomic"))
             .collect::<Vec<_>>();
-        // A record with no tag: `struct (unnamed at FILE:LINE:COLUMN)`.
+        // A record or enum with no tag: `struct/union/enum (unnamed at FILE:LINE:COLUMN)`.
         if matches!(words.as_slice(), ["struct" | "union", place, ..]
             if place.starts_with("(unnamed") || place.starts_with("(anonymous"))
         {
             return text
                 .ends_with(')')
                 .then(|| ClangPointee::Record(words.join(" ")));
+        }
+        if matches!(words.as_slice(), ["enum", place, ..]
+            if place.starts_with("(unnamed") || place.starts_with("(anonymous"))
+        {
+            return text
+                .ends_with(')')
+                .then(|| ClangPointee::Scalar("int".to_owned()));
         }
         if text.starts_with("_Atomic(") || text.starts_with("typeof") {
             return Some(ClangPointee::Unread);
@@ -1254,13 +1276,30 @@ impl AggregateFacts {
                 // No definition here has this tag, so it is none of those.
                 None => ClangPointee::Record(words.join(" ")),
             }),
+            ["enum", _] => Some(ClangPointee::Scalar("int".to_owned())),
             [name] => match self.typedef_names.get(*name) {
                 Some(Some(id)) => self.alias_record(id, depth),
                 Some(None) => self.repeated_alias_record(name, depth),
                 // A builtin's name.
-                None => None,
+                None => match crate::record_pointer_class::classify_plain_words(&words) {
+                    crate::record_pointer_class::PlainClass::Character => {
+                        Some(ClangPointee::Character)
+                    }
+                    crate::record_pointer_class::PlainClass::Scalar(key) => {
+                        Some(ClangPointee::Scalar(key.to_owned()))
+                    }
+                    crate::record_pointer_class::PlainClass::Void
+                    | crate::record_pointer_class::PlainClass::Unread => None,
+                },
             },
-            _ => None,
+            _ => match crate::record_pointer_class::classify_plain_words(&words) {
+                crate::record_pointer_class::PlainClass::Character => Some(ClangPointee::Character),
+                crate::record_pointer_class::PlainClass::Scalar(key) => {
+                    Some(ClangPointee::Scalar(key.to_owned()))
+                }
+                crate::record_pointer_class::PlainClass::Void
+                | crate::record_pointer_class::PlainClass::Unread => None,
+            },
         }
     }
 
@@ -1296,7 +1335,7 @@ impl AggregateFacts {
                 }
             }
             Some(Target::Alias(alias)) => self.alias_record(alias, depth + 1),
-            Some(Target::Enum) => None,
+            Some(Target::Enum) => Some(ClangPointee::Scalar("int".to_owned())),
             // `typedef const struct s S;`, a pointer, an array, `typeof`.
             Some(Target::Type(ty)) => {
                 let text = ty["desugaredQualType"]

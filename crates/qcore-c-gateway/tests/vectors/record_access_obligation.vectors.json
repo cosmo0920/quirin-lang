@@ -92,7 +92,7 @@
     },
     {
       "call_style": "args",
-      "expected_count": 18,
+      "expected_count": 30,
       "fields": [
         {
           "lean_kind": "enum",
@@ -110,155 +110,41 @@
       "name": "pointed",
       "output_kind": "enum",
       "vectors": [
-        {
-          "expected": "none",
-          "id": "object_one",
-          "input": {
-            "base": "one",
-            "outer": "object"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "object_plain",
-          "input": {
-            "base": "plain",
-            "outer": "object"
-          }
-        },
-        {
-          "expected": "unread",
-          "id": "object_unread",
-          "input": {
-            "base": "unread",
-            "outer": "object"
-          }
-        },
-        {
-          "expected": "record",
-          "id": "pointer_one",
-          "input": {
-            "base": "one",
-            "outer": "pointer"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "pointer_plain",
-          "input": {
-            "base": "plain",
-            "outer": "pointer"
-          }
-        },
-        {
-          "expected": "unread",
-          "id": "pointer_unread",
-          "input": {
-            "base": "unread",
-            "outer": "pointer"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "pointers_one",
-          "input": {
-            "base": "one",
-            "outer": "pointers"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "pointers_plain",
-          "input": {
-            "base": "plain",
-            "outer": "pointers"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "pointers_unread",
-          "input": {
-            "base": "unread",
-            "outer": "pointers"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "array_one",
-          "input": {
-            "base": "one",
-            "outer": "array"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "array_plain",
-          "input": {
-            "base": "plain",
-            "outer": "array"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "array_unread",
-          "input": {
-            "base": "unread",
-            "outer": "array"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "function_one",
-          "input": {
-            "base": "one",
-            "outer": "function"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "function_plain",
-          "input": {
-            "base": "plain",
-            "outer": "function"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "function_unread",
-          "input": {
-            "base": "unread",
-            "outer": "function"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "arrayPointer_one",
-          "input": {
-            "base": "one",
-            "outer": "arrayPointer"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "arrayPointer_plain",
-          "input": {
-            "base": "plain",
-            "outer": "arrayPointer"
-          }
-        },
-        {
-          "expected": "none",
-          "id": "arrayPointer_unread",
-          "input": {
-            "base": "unread",
-            "outer": "arrayPointer"
-          }
-        }
+        { "expected": "none", "id": "object_one", "input": { "base": "one", "outer": "object" } },
+        { "expected": "none", "id": "object_scalar", "input": { "base": "scalar", "outer": "object" } },
+        { "expected": "none", "id": "object_character", "input": { "base": "character", "outer": "object" } },
+        { "expected": "none", "id": "object_plain", "input": { "base": "plain", "outer": "object" } },
+        { "expected": "unread", "id": "object_unread", "input": { "base": "unread", "outer": "object" } },
+        { "expected": "record", "id": "pointer_one", "input": { "base": "one", "outer": "pointer" } },
+        { "expected": "scalar", "id": "pointer_scalar", "input": { "base": "scalar", "outer": "pointer" } },
+        { "expected": "character", "id": "pointer_character", "input": { "base": "character", "outer": "pointer" } },
+        { "expected": "none", "id": "pointer_plain", "input": { "base": "plain", "outer": "pointer" } },
+        { "expected": "unread", "id": "pointer_unread", "input": { "base": "unread", "outer": "pointer" } },
+        { "expected": "none", "id": "pointers_one", "input": { "base": "one", "outer": "pointers" } },
+        { "expected": "none", "id": "pointers_scalar", "input": { "base": "scalar", "outer": "pointers" } },
+        { "expected": "none", "id": "pointers_character", "input": { "base": "character", "outer": "pointers" } },
+        { "expected": "none", "id": "pointers_plain", "input": { "base": "plain", "outer": "pointers" } },
+        { "expected": "none", "id": "pointers_unread", "input": { "base": "unread", "outer": "pointers" } },
+        { "expected": "none", "id": "array_one", "input": { "base": "one", "outer": "array" } },
+        { "expected": "none", "id": "array_scalar", "input": { "base": "scalar", "outer": "array" } },
+        { "expected": "none", "id": "array_character", "input": { "base": "character", "outer": "array" } },
+        { "expected": "none", "id": "array_plain", "input": { "base": "plain", "outer": "array" } },
+        { "expected": "none", "id": "array_unread", "input": { "base": "unread", "outer": "array" } },
+        { "expected": "none", "id": "function_one", "input": { "base": "one", "outer": "function" } },
+        { "expected": "none", "id": "function_scalar", "input": { "base": "scalar", "outer": "function" } },
+        { "expected": "none", "id": "function_character", "input": { "base": "character", "outer": "function" } },
+        { "expected": "none", "id": "function_plain", "input": { "base": "plain", "outer": "function" } },
+        { "expected": "none", "id": "function_unread", "input": { "base": "unread", "outer": "function" } },
+        { "expected": "none", "id": "arrayPointer_one", "input": { "base": "one", "outer": "arrayPointer" } },
+        { "expected": "none", "id": "arrayPointer_scalar", "input": { "base": "scalar", "outer": "arrayPointer" } },
+        { "expected": "none", "id": "arrayPointer_character", "input": { "base": "character", "outer": "arrayPointer" } },
+        { "expected": "none", "id": "arrayPointer_plain", "input": { "base": "plain", "outer": "arrayPointer" } },
+        { "expected": "none", "id": "arrayPointer_unread", "input": { "base": "unread", "outer": "arrayPointer" } }
       ]
     },
     {
       "call_style": "args",
-      "expected_count": 9,
+      "expected_count": 36,
       "fields": [
         {
           "lean_kind": "enum",
@@ -276,78 +162,42 @@
       "name": "related",
       "output_kind": "bool",
       "vectors": [
-        {
-          "expected": true,
-          "id": "recordOne_recordOne",
-          "input": {
-            "one": "recordOne",
-            "other": "recordOne"
-          }
-        },
-        {
-          "expected": false,
-          "id": "recordOne_recordTwo",
-          "input": {
-            "one": "recordOne",
-            "other": "recordTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "recordOne_unread",
-          "input": {
-            "one": "recordOne",
-            "other": "unread"
-          }
-        },
-        {
-          "expected": false,
-          "id": "recordTwo_recordOne",
-          "input": {
-            "one": "recordTwo",
-            "other": "recordOne"
-          }
-        },
-        {
-          "expected": true,
-          "id": "recordTwo_recordTwo",
-          "input": {
-            "one": "recordTwo",
-            "other": "recordTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "recordTwo_unread",
-          "input": {
-            "one": "recordTwo",
-            "other": "unread"
-          }
-        },
-        {
-          "expected": true,
-          "id": "unread_recordOne",
-          "input": {
-            "one": "unread",
-            "other": "recordOne"
-          }
-        },
-        {
-          "expected": true,
-          "id": "unread_recordTwo",
-          "input": {
-            "one": "unread",
-            "other": "recordTwo"
-          }
-        },
-        {
-          "expected": true,
-          "id": "unread_unread",
-          "input": {
-            "one": "unread",
-            "other": "unread"
-          }
-        }
+        { "expected": true, "id": "recordOne_recordOne", "input": { "one": "recordOne", "other": "recordOne" } },
+        { "expected": false, "id": "recordOne_recordTwo", "input": { "one": "recordOne", "other": "recordTwo" } },
+        { "expected": false, "id": "recordOne_scalarOne", "input": { "one": "recordOne", "other": "scalarOne" } },
+        { "expected": false, "id": "recordOne_scalarTwo", "input": { "one": "recordOne", "other": "scalarTwo" } },
+        { "expected": true, "id": "recordOne_character", "input": { "one": "recordOne", "other": "character" } },
+        { "expected": true, "id": "recordOne_unread", "input": { "one": "recordOne", "other": "unread" } },
+        { "expected": false, "id": "recordTwo_recordOne", "input": { "one": "recordTwo", "other": "recordOne" } },
+        { "expected": true, "id": "recordTwo_recordTwo", "input": { "one": "recordTwo", "other": "recordTwo" } },
+        { "expected": false, "id": "recordTwo_scalarOne", "input": { "one": "recordTwo", "other": "scalarOne" } },
+        { "expected": false, "id": "recordTwo_scalarTwo", "input": { "one": "recordTwo", "other": "scalarTwo" } },
+        { "expected": true, "id": "recordTwo_character", "input": { "one": "recordTwo", "other": "character" } },
+        { "expected": true, "id": "recordTwo_unread", "input": { "one": "recordTwo", "other": "unread" } },
+        { "expected": false, "id": "scalarOne_recordOne", "input": { "one": "scalarOne", "other": "recordOne" } },
+        { "expected": false, "id": "scalarOne_recordTwo", "input": { "one": "scalarOne", "other": "recordTwo" } },
+        { "expected": true, "id": "scalarOne_scalarOne", "input": { "one": "scalarOne", "other": "scalarOne" } },
+        { "expected": false, "id": "scalarOne_scalarTwo", "input": { "one": "scalarOne", "other": "scalarTwo" } },
+        { "expected": true, "id": "scalarOne_character", "input": { "one": "scalarOne", "other": "character" } },
+        { "expected": true, "id": "scalarOne_unread", "input": { "one": "scalarOne", "other": "unread" } },
+        { "expected": false, "id": "scalarTwo_recordOne", "input": { "one": "scalarTwo", "other": "recordOne" } },
+        { "expected": false, "id": "scalarTwo_recordTwo", "input": { "one": "scalarTwo", "other": "recordTwo" } },
+        { "expected": false, "id": "scalarTwo_scalarOne", "input": { "one": "scalarTwo", "other": "scalarOne" } },
+        { "expected": true, "id": "scalarTwo_scalarTwo", "input": { "one": "scalarTwo", "other": "scalarTwo" } },
+        { "expected": true, "id": "scalarTwo_character", "input": { "one": "scalarTwo", "other": "character" } },
+        { "expected": true, "id": "scalarTwo_unread", "input": { "one": "scalarTwo", "other": "unread" } },
+        { "expected": true, "id": "character_recordOne", "input": { "one": "character", "other": "recordOne" } },
+        { "expected": true, "id": "character_recordTwo", "input": { "one": "character", "other": "recordTwo" } },
+        { "expected": true, "id": "character_scalarOne", "input": { "one": "character", "other": "scalarOne" } },
+        { "expected": true, "id": "character_scalarTwo", "input": { "one": "character", "other": "scalarTwo" } },
+        { "expected": true, "id": "character_character", "input": { "one": "character", "other": "character" } },
+        { "expected": true, "id": "character_unread", "input": { "one": "character", "other": "unread" } },
+        { "expected": true, "id": "unread_recordOne", "input": { "one": "unread", "other": "recordOne" } },
+        { "expected": true, "id": "unread_recordTwo", "input": { "one": "unread", "other": "recordTwo" } },
+        { "expected": true, "id": "unread_scalarOne", "input": { "one": "unread", "other": "scalarOne" } },
+        { "expected": true, "id": "unread_scalarTwo", "input": { "one": "unread", "other": "scalarTwo" } },
+        { "expected": true, "id": "unread_character", "input": { "one": "unread", "other": "character" } },
+        { "expected": true, "id": "unread_unread", "input": { "one": "unread", "other": "unread" } }
       ]
     },
     {
