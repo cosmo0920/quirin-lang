@@ -73,7 +73,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{AbstractPointer, AbstractState, CONTAINED, ESCAPED, LIVE, LegacyInstruction, RELEASED};
+use super::{
+    AbstractPointer, AbstractState, CONTAINED, ESCAPED, LIVE, LegacyInstruction, RELEASED,
+};
 
 /// Whether `site` transitioned to `bit` (`RELEASED` or `ESCAPED`) during this
 /// transfer (either gaining `bit` or losing `LIVE | CONTAINED` into `bit`).

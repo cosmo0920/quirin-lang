@@ -187,9 +187,9 @@ fn a_null_store_after_a_nullable_consumption_reaches_the_back_edge() {
         assert!(run.diagnostics.is_empty(), "{name}: {run:?}");
     }
 
-    // `for` without trailing consumption: no custody conflict; the only
-    // remaining diagnostic is the counted-loop zero-iteration exit leak
-    // (COUNTED-LOOP-CONSTANT-FIRST-ITERATION).
+    // `for` without trailing consumption: both back-edge null-store stripping
+    // (LOOP-NULL-STORE-ESCAPE) and constant-entry first-iteration suppression
+    // (COUNTED-LOOP-CONSTANT-FIRST-ITERATION) discharge the loop to `Safe`.
     for (name, body) in [
         (
             "for_untested_store",
@@ -202,13 +202,8 @@ fn a_null_store_after_a_nullable_consumption_reaches_the_back_edge() {
     ] {
         let run = analyze(body);
         assert_eq!(run.custody_conflicts(), 0, "{name}: {run:?}");
-        assert_eq!(run.status, AnalysisStatus::Unsafe, "{name}: {run:?}");
-        assert!(
-            run.diagnostics
-                .iter()
-                .all(|d| matches!(d, LegacyDiagnosticKind::Leak { .. })),
-            "{name}: {run:?}"
-        );
+        assert_eq!(run.status, AnalysisStatus::Safe, "{name}: {run:?}");
+        assert!(run.diagnostics.is_empty(), "{name}: {run:?}");
     }
 }
 

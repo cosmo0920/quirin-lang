@@ -64,6 +64,7 @@
 //!      (`declared_abi::declares_object_pointer_result`) — so the pointer
 //!      conversion designates the same object (C11 6.3.2.3p7) and the exit
 //!      escapes exactly the fresh site the call produced into `PLACE`.
+//!
 //!    An `Owned` result under an integer cast or without a declared
 //!    object-pointer result, and every reallocated, derived or removed result
 //!    under a cast, keep the refusal.
@@ -197,12 +198,12 @@ impl Parser<'_> {
         // CG10-READER-GAPS (rule 71a): a whole-call return is read as its
         // uncast call, every such view removed; anything else keeps the
         // refusal.
-        let mut uncast = None;
-        if self.returned_call_hides_a_place(expression) {
-            return_call::whole_expression_call(expression, &texts)?;
-            uncast = Some(self.uncast_returned_views(expression)?);
-        }
         if return_call::whole_expression_call(expression, &texts).is_some() {
+            let uncast = if self.returned_call_hides_a_place(expression) {
+                Some(self.uncast_returned_views(expression)?)
+            } else {
+                None
+            };
             let mut synthetic = Vec::with_capacity(expression.len() + 2);
             synthetic.extend(return_call::assignment_prefix(line));
             synthetic.extend_from_slice(uncast.as_deref().unwrap_or(expression));
@@ -249,7 +250,9 @@ impl Parser<'_> {
         if let Some(shape) = self.family_k_cast_call(&texts) {
             let (call_index, call_end) = shape.call;
             let callee = texts[call_index];
-            if find_function_body(self.tokens, callee).is_some() {
+            if find_function_body(self.tokens, callee).is_some()
+                || self.returned_call_hides_a_place(&expression[call_index..call_end])
+            {
                 return None;
             }
             let all_pointer_casts = shape.pointer_targets.iter().all(|pointer| *pointer);
@@ -286,6 +289,9 @@ impl Parser<'_> {
                     if matches!(contract.result, ResourceReturnMode::Owned { .. })
             );
             return Some(self.lowered_return(expression, &texts, line, reads, call, escapes));
+        }
+        if self.returned_call_hides_a_place(expression) {
+            return None;
         }
         let (call_index, call_end) = crate::legacy_condition_call::unconditional_call_span(&texts)?;
         let externally_declared = find_function_body(self.tokens, texts[call_index]).is_none();

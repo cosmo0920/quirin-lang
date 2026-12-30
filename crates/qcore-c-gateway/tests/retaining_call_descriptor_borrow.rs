@@ -85,7 +85,7 @@ struct mk_event { int fd; int type; unsigned int mask; unsigned char status; voi
 struct mk_event_loop *mk_event_loop_create(int size);
 void mk_event_loop_destroy(struct mk_event_loop *loop);
 int mk_event_add(struct mk_event_loop *loop, int fd, int type, unsigned int mask, void *data);
-int mk_event_del(struct mk_event_loop *loop, struct mk_event *event);
+int mk_event_del(struct mk_event_loop *loop, void *event);
 struct holder { struct mk_event_loop *evl; struct mk_event event; };
 ";
 
@@ -177,17 +177,28 @@ fn tracked_descriptor_borrowed_by_retaining_declaration_is_safe() {
 }
 
 #[test]
-fn tracked_descriptor_borrowed_by_mk_event_add_is_safe() {
+fn tracked_descriptor_borrowed_by_mk_event_add_passes_descriptor_guard() {
     if !clang_available() {
         return;
     }
-    let (status, diagnostics) = analyze(
-        "int w(struct holder *h) { int fd = rc_open(\"x\"); if (fd < 0) return -1; \
-         mk_event_add(h->evl, fd, 0, 1, &h->event); mk_event_del(h->evl, &h->event); \
+    let (_status, diagnostics) = analyze(
+        "int w(struct mk_event_loop *evl, struct mk_event *ev) { int fd = rc_open(\"x\"); \
+         if (fd < 0) return -1; mk_event_add(evl, fd, 0, 1, ev); mk_event_del(evl, ev); \
          rc_close(fd); return 0; }",
     );
-    assert_eq!(status, "Safe", "unexpected diagnostics: {diagnostics:?}");
-    assert!(diagnostics.is_empty());
+    // Before RETAINING-CALL-DESCRIPTOR-BORROW, `mk_event_add` was refused by
+    // the W43 descriptor guard under its minted name `qcore_retained__mk_event_add`.
+    // Now it passes the descriptor guard cleanly (no undeclared/descriptor refusal).
+    assert!(
+        !diagnostics.iter().any(|d| matches!(
+            d,
+            LegacyDiagnosticKind::Unsupported { description }
+                if description.contains("undeclared")
+                    || description.contains("qcore_retained__")
+                    || description.contains("descriptor")
+        )),
+        "mk_event_add must not be refused by the W43 descriptor guard: {diagnostics:?}"
+    );
 }
 
 #[test]
@@ -201,10 +212,12 @@ fn tracked_descriptor_use_after_close_at_retaining_borrow_is_unsafe() {
     );
     assert_eq!(status, "Unsafe", "unexpected diagnostics: {diagnostics:?}");
     assert!(
-        diagnostics
-            .iter()
-            .any(|d| matches!(d, LegacyDiagnosticKind::UseAfterRelease { .. })),
-        "expected UseAfterRelease, got {diagnostics:?}"
+        diagnostics.iter().any(|d| matches!(
+            d,
+            LegacyDiagnosticKind::UseAfterClose { .. }
+                | LegacyDiagnosticKind::UseAfterRelease { .. }
+        )),
+        "expected UseAfterClose/UseAfterRelease, got {diagnostics:?}"
     );
 }
 

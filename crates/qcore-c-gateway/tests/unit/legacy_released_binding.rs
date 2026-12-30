@@ -345,15 +345,7 @@ fn a_null_accepting_escape_after_a_back_edge_store_reads_through_null() {
         ..p.clone()
     };
     assert_eq!(
-        release_status(
-            &head,
-            "p",
-            &generation,
-            summary,
-            LIVE | ESCAPED,
-            true,
-            true
-        ),
+        release_status(&head, "p", &generation, summary, LIVE | ESCAPED, true, true),
         LIVE | ESCAPED
     );
 }
@@ -384,7 +376,7 @@ fn clear_after_escape_drops_escaped_binding_for_cleared_var_only() {
     let before_escaped = state.escaped_bindings.clone();
     state.resources.insert(1, ESCAPED);
     transfer(
-        &LegacyInstruction::Nop,
+        &LegacyInstruction::NoOp,
         &before_pointers,
         &before_resources,
         &before_released,

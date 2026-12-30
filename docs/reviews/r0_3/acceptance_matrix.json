@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1127
+  "named_followups": 1120
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15222,37 +15222,9 @@
    "recorded_by": "FQ-26"
   },
   {
-   "id": "COUNTED-LOOP-CONSTANT-FIRST-ITERATION",
-   "title": "A counted loop whose constant start satisfies its constant bound still has a zero-iteration exit",
-   "why": "Registered by FQ-27 (LOOP-NULL-STORE-AFTER-RELEASE). With a nullable owned p = k_alloc(n), for (i = 0; i < 2; i++) { if (p != 0) { k_free(p); p = 0; } } and for (i = 0; i < 2; i++) { k_free(p); p = 0; } each report one leak at the function's end (provisional Unsafe), although the loop runs twice and releases p on its first iteration: the loop's exit edge is taken as feasible before the first iteration. The same bodies as do ... while (i < 2) loops, or followed by a k_free(p), are Safe (locked rows for_guarded_store, for_untested_store, do_*_store, for_*_then_release). Not sized on the runs. DISCHARGE: decide the first evaluation of a counted loop's condition when the index's initial value and the bound are integer constants and the index is not written before the test (or refuse the exit edge's leak to Unknown), with fixtures, Lean parity and a measurement.",
-   "source": "docs/reports/fq-27-loop-null-store-after-release/README.md",
-   "recorded_by": "FQ-27"
-  },
-  {
-   "id": "LOOP-NULL-STORE-ESCAPE",
-   "title": "A null-accepting consumption after a back-edge null store keeps the custody-conflict reading",
-   "why": "Registered by FQ-27 (LOOP-NULL-STORE-AFTER-RELEASE). FQ-27's release_status reads through a back-edge null store for a release only: release_strips excludes an escape, so a consumption under a Consumed { nullable: true } contract through the same maybe-null binding (for (...) { consume(p); p = NULL; }) still reads the joined status LIVE | ESCAPED and reports a custody conflict, although on the paths where the object is already handed on the name is null. Probed by FQ-27 with an inline k_take contract (resource_consumed(p, nullable)): do { k_take(p); p = 0; i++; } while (i < 2); reports a custody conflict at the consumption and a leak at the exit, identical to the no-store control, while the straight-line k_take(p); is Safe. Not sized on the runs. DISCHARGE: probe it with a nullable consuming contract; if it reproduces, extend release_strips to the escape under the same premises (the escape's custody-conflict and published-object refusals read the stripped status) with Lean parity and controls, or record that no measured site needs it.",
-   "source": "docs/reports/fq-27-loop-null-store-after-release/README.md",
-   "recorded_by": "FQ-27"
-  },
-  {
-   "id": "CAST-TYPE-WORD-NESTED-DECLARATOR",
-   "title": "Rule 74r's `cast_type_word` reads no nested declarator group, so its words are roots of family S's expression",
-   "why": "FQ-29 (rule 74ua) made cast_semantics::type_group_open read a nested abstract declarator group (`( T * ( * ) [ 4 ] )`), so family S's readers walk through it. But legacy_return_family::cast_type_word (rule 74r) still recognises a cast's type word only inside a group of names and `*`s, so the words of a nested group (`T`, `long`, `const`) are read as roots: untracked ones become bases the route cannot discharge, and may-bind ones refuse. End to end every such `return` keeps the return refusal (locked suite crates/qcore-c-gateway/tests/return_family_nested_declarator.rs), and rule 74x's arm_roots keeps the base's refusal for a cast arm through a nested group. Precision only: the reading refuses. DISCHARGE: read a word of a group that type_group_open reads as a type as no root (sharing cast_semantics' reader, never a second detector), then let rule 74x's arm read through a nested group, each with a proof that the admission is sound, Lean parity and measured movement; or a census showing no corpus row it would move.",
-   "source": "docs/reports/fq-29-type-group-nested-declarator/README.md",
-   "recorded_by": "FQ-29"
-  },
-  {
    "id": "OUT-SLOT-CALL-GLOBAL-REACH-PREMISE-LISTING",
    "title": "P-BORROW-FRAME for out slots is stated in rules 11ra and 11r(8) but not listed among the assumptions of rows that rest on it",
    "why": "Remainder of OUT-SLOT-CALL-GLOBAL-REACH (card FQ-30, rule 11ra). A bound out slot is kept across a call to a function with no body in the unit under the stated premise P-BORROW-FRAME for out slots (called with no actual that may designate caller memory, it writes no caller object and returns no pointer through which one may be written); a global-free body's reach rests on it for the bodiless functions it calls. The premise is stated in the rule text, not carried in rule_obligations: carrying it needs a scope like 11r(7)'s effective_type::with_premise over every route that sanctions slots (rule 4's W4 Out summaries and probes, 11r(4)/(6)/(7) classes, 12s(2) rows, declared resource_out bodies), noted where a call keeps a bound slot because a named function is bodiless. FQ-30's census found no Safe row with a pointer out slot bound across any call on two Fluent Bit 046accf6 current reports, so no published row rests on it today. DISCHARGE: carry the premise (rule 11ra) on every row whose validated slot survives a call to a bodiless function, with its in-unit readers attributed as 11r(7) does, Lean parity (QCore.OutSlotCallGlobalReach), and measured premise movement; or measure that no route row rests on it and record it.",
-   "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
-   "recorded_by": "FQ-30"
-  },
-  {
-   "id": "OUT-SLOT-DIRECT-GLOBAL-STORE",
-   "title": "A by-name store to a file-scope object after the slot store keeps a bound out slot",
-   "why": "Found by FQ-30 (probe on 0271d50b8): in `static char *g; static int r(char **buf) { char *data = x_alloc(8); if (!data) return -1; *buf = data; g = 0; return 0; }` the slot's own body writes the file-scope `g`, which a caller may pass as the slot (`r(&g)`), after binding it, and `r` is Safe. Rule 11ra reads only calls; rule 11r(6)'s refused-write frame poisons bound slots at a typed scalar store, not at a store to a named non-automatic object. DISCHARGE: census the Safe rows whose body writes, increments or takes the address of a non-automatic object after a slot store, then poison every bound sanctioned slot at such a store (rule 11ra's mention reading applied to the function's own statements), with fixtures, a verdict-locked suite and Lean parity.",
    "source": "docs/reports/fq-30-out-slot-call-global-reach/README.md",
    "recorded_by": "FQ-30"
   },
@@ -15289,13 +15261,6 @@
    "title": "A client handshake runs the client certificate engine's load_ssl_client_cert function, whose slot no declaration states",
    "why": "Found by FQ-33 (OPENSSL-CLIENT-CERT-ENGINE-SETTER). With a client certificate engine set by SSL_CTX_set_client_cert_engine (now declared), a client handshake calls ENGINE_load_ssl_client_cert on it (ssl/statem/statem_clnt.c:4099 and ssl/tls_depr.c:73 at 3.5.5), which runs the engine's load_ssl_client_cert function. Its setter ENGINE_set_load_ssl_client_cert_function is undeclared (no 3.5 manual page names it; the ENGINE_add NAME list does not), so an application engine's function refuses at that setter's call, and a built-in or dynamically loaded engine's is library or loaded code. The handshake's unstated-slots statement names #slots(#ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)); whether a slot of the engine the context holds is among them is not decided. DISCHARGE: declare ENGINE_set_load_ssl_client_cert_function (source-derived, user decision 2026-11-21) with a new slot engine_st.engine_load_ssl_client_cert, and state its invocation at the client handshake calls beside the engine premises over the context's engine, or record with evidence that the handshake statement's #slots names it. Size: small. Metadata only.",
    "source": "docs/reports/fq-33-openssl-client-cert-engine-setter/README.md"
-  },
-  {
-   "id": "RETAINING-CALL-DESCRIPTOR-BORROW",
-   "title": "The W43 descriptor guard reads a retaining call's minted name",
-   "why": "Found by card FQ-34. legacy_classify.rs classify_simple_descriptors refuses a tracked descriptor passed to a callee outside declared_callees. A call to a retaining declaration carries its minted name (qcore_retained__NAME), which is never in that set, so a tracked descriptor passed to a borrowed i32 position of any retaining declaration is refused as undeclared, though the declaration states the position borrowed. FQ-34 reads the callee's own name only where the declaration retains a descriptor. DISCHARGE: read every retaining call under its callee's own name (retained_by::retained_callee), measure the rows that move (event-loop and callback declarations taking an fd), and re-pin with attribution, or keep the refusal with a measured reason.",
-   "source": "docs/reports/fq-34-openssl-descriptor-retention/README.md",
-   "recorded_by": "FQ-34"
   },
   {
    "id": "OPENSSL-X509-GET-SUBJECT-NAME",
@@ -15584,19 +15549,6 @@
    "why": "Card FQ-84, instrumented base binary (the provider script wrote started.marker as its first command): at load1 ~93 on 32 CPUs, 1 of 10 reps had no started.marker when verify returned Timeout, so the 40 ms deadline killed the shell before it closed its input or forked the descendant. The test passes such a run (the outcome is a timeout either way), so a load-dependent fraction of runs of closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request's first arm does not exercise its subject. DISCHARGE: make the arm's exercise observable and load-independent (for example, the provider signals readiness through a pipe the host does not read and the test asserts the descendant existed, or the arm retries only on a demonstrably vacuous run with the retry count recorded), without adding a load-sensitive refusal; or a recorded decision that vacuous runs are acceptable with the measured rate.",
    "source": "docs/reports/fq-84-verifier-host-early-arm-overload/README.md",
    "recorded_by": "FQ-84"
-  },
-  {
-   "id": "W48-QR-EXTERN-TARGET-WIDTH-ARGUMENT-LITERAL",
-   "title": "Range-check an integer literal at an isize/usize extern parameter with no recorded target",
-   "why": "FQ-85 observed that crates/qcore-core/src/extern_call.rs, at (ExternArgument::Data(literal), CallParameter::Data(abi)), skips the range check of a literal argument at an isize/usize parameter when no recorded target is supplied, so a literal such as `qcore_extern_alloc(16)` (or a negative one) reaches the emitted C unchecked and C's implicit conversion fixes its value. Unlike the declared outcome (FQ-85), this position is used by tracked fixtures: `size: usize` parameters with literal arguments appear in at least 20 tracked .qr files under compiler/tests/fixtures/ and examples/, none of which is compiled with a recorded target. DISCHARGE: after a census of the tracked extern fixtures, check such a literal against the range shared by every supported pointer width (32 and 64; refusing outside it for want of the width) or refuse it without a record, with Lean parity in QCore.ScalarPositions and controls; state every fixture that moves.",
-   "source": "docs/reports/fq-85-w48-qr-extern-target-width-outcome/README.md",
-   "recorded_by": "FQ-85"
-  },
-  {
-   "id": "RETURN-CAST-CALL-OWNED-RESULT-ACTUALS",
-   "title": "An owned result under a pointer cast is not read with W44's actuals",
-   "why": "Found by FQ-82. Family K admits an Owned result under pointer casts when the unit's declaration of the callee returns an object pointer, but only on its own classification; when the gate refuses an actual, rule 12i's cast form (FQ-82) accepts a None result only, so `return (T *)f(s->arr);` with an owned result keeps the refusal. DISCHARGE: carry family K's pointer-target and declared-object-pointer premises into rule 12i's cast form for an Owned result (exit escaping exactly the produced site), with an audited Lean case in QCore.ReturnCallActuals, decision vectors and fixtures including an integer cast of an owned result (refused) and a leak control; or measure that no production row needs it.",
-   "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
   },
   {
    "id": "CONF-PINNED-ROUTE-CONFIGURATION-RECORD",
