@@ -2184,74 +2184,61 @@ pub fn resolve_parameter(
     }
 }
 
-/// One row of [`BRANCH_VECTORS`].
-pub type BranchVector = (bool, i64, &'static [(i64, bool)], bool, bool);
-
-/// `BRANCH_VECTORS`: (guard is `!=`, guard value, the site's compared values
-/// with whether each touches, whether the rest touches, admitted), shared
-/// with `QCore.ReturnCodeHandOff.branchVectors`: a site is admitted exactly
-/// when no value the guard admits touches the object.
-pub const BRANCH_VECTORS: &[BranchVector] = &[
-    // `!= PASS` at the serve loop: PASS crashes (no touch recorded), every
-    // other value leaves the op alone.
-    (true, 0, &[(0, false)], false, true),
-    // `!= PASS` at the pop serve: HANDLED/KEEP/YIELD untouched, the rest
-    // (PASS and any value outside the enum) returns the op.
-    (true, 0, &[(1, false), (2, false), (3, false)], true, false),
-    // `== KEEP` at `rd_kafka_op_call`: KEEP untouched, the rest clears the
-    // member.
-    (false, 2, &[(2, false), (3, false)], true, true),
-    // `== KEEP` where KEEP touches the object.
-    (false, 2, &[(2, true)], false, false),
-    // A guard the body never compares: the rest decides.
-    (false, 2, &[], true, false),
-    (false, 2, &[], false, true),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Single-source `branch` decision vectors binding
+    /// `QCore.ReturnCodeHandOff.branchAdmitted` (`admit`) to Rust `forward`
+    /// (`crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`).
     #[test]
     fn branch_vectors_hold() {
-        for (ne, value, compared, rest_touches, admitted) in BRANCH_VECTORS {
-            let handling = Handling {
-                values: compared
-                    .iter()
-                    .map(|(value, touched)| {
-                        (
-                            *value,
-                            Outcome {
-                                touched: *touched,
-                                returns: BTreeSet::new(),
-                            },
-                        )
-                    })
-                    .collect(),
-                rest: Outcome {
-                    touched: *rest_touches,
-                    returns: BTreeSet::new(),
-                },
-            };
-            let site = Site {
-                callee: SiteCallee::Other,
-                actuals: vec![SiteActual::Param(0)],
-                handling: BTreeMap::from([(0, Some(handling))]),
-                compared: BTreeMap::new(),
-                copy: None,
-                result_converted: false,
-            };
-            let values = if *ne {
-                Values::Except(BTreeSet::from([*value]))
-            } else {
-                Values::Only(BTreeSet::from([*value]))
-            };
-            assert_eq!(
-                forward(&site, 0, &values).is_ok(),
-                *admitted,
-                "{ne} {value} {compared:?} {rest_touches}"
-            );
-        }
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_code_handoff.vectors.json"
+        ));
+        let rows = vf.assert_table(
+            "branch",
+            |row| {
+                let ne = row.bool("ne");
+                let value = i64::try_from(row.int("k")).expect("a guard value");
+                let compared = row.int_bool_pairs("compared");
+                let rest_touches = row.bool("rest");
+                let handling = Handling {
+                    values: compared
+                        .into_iter()
+                        .map(|(v, touched)| {
+                            (
+                                i64::try_from(v).expect("a compared value"),
+                                Outcome {
+                                    touched,
+                                    returns: BTreeSet::new(),
+                                },
+                            )
+                        })
+                        .collect(),
+                    rest: Outcome {
+                        touched: rest_touches,
+                        returns: BTreeSet::new(),
+                    },
+                };
+                let site = Site {
+                    callee: SiteCallee::Other,
+                    actuals: vec![SiteActual::Param(0)],
+                    handling: BTreeMap::from([(0, Some(handling))]),
+                    compared: BTreeMap::new(),
+                    copy: None,
+                    result_converted: false,
+                };
+                let values = if ne {
+                    Values::Except(BTreeSet::from([value]))
+                } else {
+                    Values::Only(BTreeSet::from([value]))
+                };
+                forward(&site, 0, &values).is_ok()
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 6);
     }
 
     #[test]
@@ -2416,8 +2403,7 @@ mod tests {
                 value,
             )
         };
-        let mut harness = vf.harness();
-        let rows = harness.assert_table(
+        let rows = vf.assert_table(
             "site_admission",
             |row| {
                 let site = site_of(row);
@@ -2469,7 +2455,6 @@ mod tests {
             crate::decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(rows.len(), 9);
-        harness.finish();
     }
 
     /// Card HANDOFF-CANDIDATE-OWN-CALLBACKS: the classifier's vectors hold,

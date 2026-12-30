@@ -305,6 +305,49 @@ impl VectorRow {
             .collect()
     }
 
+    /// Read a required `list_pair_int_bool` input field (`Vec<(i128, bool)>`).
+    #[allow(dead_code)]
+    pub fn int_bool_pairs(&self, field: &str) -> Vec<(i128, bool)> {
+        let items = self
+            .input
+            .get(field)
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| {
+                panic!("vector `{}`: missing or non-array field `{field}`", self.id)
+            });
+        items
+            .iter()
+            .enumerate()
+            .map(|(idx, item)| {
+                let pair = item.as_array().unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}]` must be a 2-element array",
+                        self.id
+                    )
+                });
+                assert_eq!(
+                    pair.len(),
+                    2,
+                    "vector `{}`: field `{field}[{idx}]` must have 2 elements",
+                    self.id
+                );
+                let n = value_as_i128(&pair[0]).unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}][0]` must be an int",
+                        self.id
+                    )
+                });
+                let flag = pair[1].as_bool().unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}][1]` must be a bool",
+                        self.id
+                    )
+                });
+                (n, flag)
+            })
+            .collect()
+    }
+
     /// Read a required `ctor` input field.
     #[allow(dead_code)]
     pub fn ctor(&self, field: &str) -> CtorValue<'_> {
@@ -595,6 +638,7 @@ impl VectorFile {
                             | "string"
                             | "list_enum"
                             | "list_pair_bool_enum"
+                            | "list_pair_int_bool"
                     ),
                     "table `{}` field `{}` has unsupported lean_kind `{}`",
                     table.name,

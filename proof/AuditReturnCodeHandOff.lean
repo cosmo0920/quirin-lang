@@ -32,6 +32,8 @@ import QCore.Vectors.ReturnCodeHandOffVectors
 #print axioms QCore.ReturnCodeHandOff.the_migration_preserves_absent
 #print axioms QCore.ReturnCodeHandOff.a_bare_absent_rejects
 #print axioms QCore.ReturnCodeHandOff.a_function_designator_is_unchanged
-#print axioms QCore.ReturnCodeHandOff.owner_vectors_hold
-#print axioms QCore.ReturnCodeHandOff.branch_vectors_hold
 #print axioms QCore.Vectors.ReturnCodeHandOffVectors.site_admission_vectors_hold
+#print axioms QCore.Vectors.ReturnCodeHandOffVectors.owner_vectors_hold
+#print axioms QCore.Vectors.ReturnCodeHandOffVectors.owner_vectors_count
+#print axioms QCore.Vectors.ReturnCodeHandOffVectors.branch_vectors_hold
+#print axioms QCore.Vectors.ReturnCodeHandOffVectors.branch_vectors_count

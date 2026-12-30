@@ -152,6 +152,229 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "ne"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "result"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "value"
+        }
+      ],
+      "lean_fn": "ownerForGuard",
+      "lean_output_type": "Owner",
+      "name": "owner",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "caller",
+          "id": "ne_equal_caller",
+          "input": {
+            "ne": true,
+            "result": 0,
+            "value": 0
+          }
+        },
+        {
+          "expected": "callback",
+          "id": "ne_one_callback",
+          "input": {
+            "ne": true,
+            "result": 1,
+            "value": 0
+          }
+        },
+        {
+          "expected": "callback",
+          "id": "ne_two_callback",
+          "input": {
+            "ne": true,
+            "result": 2,
+            "value": 0
+          }
+        },
+        {
+          "expected": "callback",
+          "id": "ne_three_callback",
+          "input": {
+            "ne": true,
+            "result": 3,
+            "value": 0
+          }
+        },
+        {
+          "expected": "callback",
+          "id": "eq_equal_callback",
+          "input": {
+            "ne": false,
+            "result": 2,
+            "value": 2
+          }
+        },
+        {
+          "expected": "caller",
+          "id": "eq_one_caller",
+          "input": {
+            "ne": false,
+            "result": 1,
+            "value": 2
+          }
+        },
+        {
+          "expected": "caller",
+          "id": "eq_zero_caller",
+          "input": {
+            "ne": false,
+            "result": 0,
+            "value": 2
+          }
+        },
+        {
+          "expected": "caller",
+          "id": "eq_three_caller",
+          "input": {
+            "ne": false,
+            "result": 3,
+            "value": 2
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "ne"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "k"
+        },
+        {
+          "lean_kind": "list_pair_int_bool",
+          "lean_type": "List (Int × Bool)",
+          "name": "compared"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "rest"
+        }
+      ],
+      "lean_fn": "branchAdmitted",
+      "lean_output_type": "Bool",
+      "name": "branch",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "ne_pass_serve_loop_admitted",
+          "input": {
+            "compared": [
+              [
+                0,
+                false
+              ]
+            ],
+            "k": 0,
+            "ne": true,
+            "rest": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ne_pass_pop_serve_rest_touches_refused",
+          "input": {
+            "compared": [
+              [
+                1,
+                false
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ]
+            ],
+            "k": 0,
+            "ne": true,
+            "rest": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_keep_rest_touches_admitted",
+          "input": {
+            "compared": [
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ]
+            ],
+            "k": 2,
+            "ne": false,
+            "rest": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_keep_class_touches_refused",
+          "input": {
+            "compared": [
+              [
+                2,
+                true
+              ]
+            ],
+            "k": 2,
+            "ne": false,
+            "rest": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "eq_uncompared_rest_touches_refused",
+          "input": {
+            "compared": [],
+            "k": 2,
+            "ne": false,
+            "rest": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "eq_uncompared_rest_untouched_admitted",
+          "input": {
+            "compared": [],
+            "k": 2,
+            "ne": false,
+            "rest": false
+          }
+        }
+      ]
     }
   ]
 }

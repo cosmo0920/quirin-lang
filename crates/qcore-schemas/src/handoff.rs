@@ -129,35 +129,43 @@ pub fn owner_after(guard: &HandOffGuard, result: i64, value: i64) -> Owner {
     }
 }
 
-/// `OWNER_VECTORS`: (op is `!=`, result, constant value, the callback owns),
-/// shared with `QCore.ReturnCodeHandOff.ownerVectors`.
-pub const OWNER_VECTORS: &[(bool, i64, i64, bool)] = &[
-    (true, 0, 0, false),
-    (true, 1, 0, true),
-    (true, 2, 0, true),
-    (true, 3, 0, true),
-    (false, 2, 2, true),
-    (false, 1, 2, false),
-    (false, 0, 2, false),
-    (false, 3, 2, false),
-];
-
 #[cfg(test)]
 mod tests {
+    #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
+    mod decision_vectors;
+
     use super::*;
 
+    /// Single-source `owner` decision vectors binding
+    /// `QCore.ReturnCodeHandOff.ownerForGuard` (`ownerAfter`) to Rust
+    /// `owner_after`
+    /// (`crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`).
     #[test]
     fn owner_vectors_hold() {
-        for &(ne, result, value, callback) in OWNER_VECTORS {
-            let guard = HandOffGuard {
-                op: if ne { GuardOp::Ne } else { GuardOp::Eq },
-                constant: "K".into(),
-            };
-            assert_eq!(
-                owner_after(&guard, result, value) == Owner::Callback,
-                callback,
-                "{ne} {result} {value}"
-            );
-        }
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../../qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json"
+        ));
+        let rows = vf.assert_table(
+            "owner",
+            |row| {
+                let guard = HandOffGuard {
+                    op: if row.bool("ne") {
+                        GuardOp::Ne
+                    } else {
+                        GuardOp::Eq
+                    },
+                    constant: "K".into(),
+                };
+                let result = i64::try_from(row.int("result")).expect("a result value");
+                let value = i64::try_from(row.int("value")).expect("a constant value");
+                owner_after(&guard, result, value)
+            },
+            |row| match row.expected_str() {
+                "caller" => Owner::Caller,
+                "callback" => Owner::Callback,
+                other => panic!("unexpected owner `{other}` in vector `{}`", row.id),
+            },
+        );
+        assert_eq!(rows.len(), 8);
     }
 }

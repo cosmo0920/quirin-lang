@@ -51,10 +51,13 @@ becomes `|-> #absent`, the bare word rejecting.
   `a_converted_site_never_admits`): a site that stores the result through a
   conversion (`Site::result_converted`) refuses in `check_path` and
   `direct_admission`.
-* **Vectors.** `owner_vectors_hold` (Rust `OWNER_VECTORS`),
-  `branch_vectors_hold` (Rust `BRANCH_VECTORS`), and the single-source
-  `QCore.Vectors.ReturnCodeHandOffVectors.site_admission_vectors_hold`
-  (`siteAdmitted` against Rust `check_path` and `direct_admission`).
+* **Vectors.** All three tables are single-source in
+  `crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`
+  and generated into `QCore.Vectors.ReturnCodeHandOffVectors`:
+  `owner_vectors_hold` (`ownerForGuard` against Rust `owner_after`),
+  `branch_vectors_hold` (`branchAdmitted` against Rust `forward`), and
+  `site_admission_vectors_hold` (`siteAdmitted` against Rust `check_path`
+  and `direct_admission`).
 -/
 
 namespace QCore.ReturnCodeHandOff
@@ -288,40 +291,18 @@ theorem a_function_designator_is_unchanged (name : String) (h : name ≠ "absent
   unfold readAfter readBefore
   split <;> simp_all
 
-/-! ### Vectors shared with the Rust tests -/
+/-! ### Single-source decision-vector entry points -/
 
-/-- Rust `OWNER_VECTORS`: (op is `!=`, result, constant value, the callback
-owns). -/
-def ownerVectors : List (Bool × Int × Int × Bool) := [
-  (true, 0, 0, false),
-  (true, 1, 0, true),
-  (true, 2, 0, true),
-  (true, 3, 0, true),
-  (false, 2, 2, true),
-  (false, 1, 2, false),
-  (false, 0, 2, false),
-  (false, 3, 2, false)
-]
+/-- Single-source decision-vector entry point for `ownerAfter` (Rust
+`owner_after` in `crates/qcore-schemas/src/handoff.rs`, table `owner` in
+`crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`). -/
+def ownerForGuard (ne : Bool) (r k : Int) : Owner :=
+  ownerAfter ⟨if ne then .ne else .eq, k⟩ r
 
-theorem owner_vectors_hold :
-    ownerVectors.all (fun (ne, r, k, cb) =>
-      (ownerAfter ⟨if ne then .ne else .eq, k⟩ r == .callback) == cb) = true := by
-  decide
-
-/-- Rust `BRANCH_VECTORS`: (guard is `!=`, guard value, compared values with
-whether each touches, whether the rest touches, admitted). -/
-def branchVectors : List (Bool × Int × List (Int × Bool) × Bool × Bool) := [
-  (true, 0, [(0, false)], false, true),
-  (true, 0, [(1, false), (2, false), (3, false)], true, false),
-  (false, 2, [(2, false), (3, false)], true, true),
-  (false, 2, [(2, true)], false, false),
-  (false, 2, [], true, false),
-  (false, 2, [], false, true)
-]
-
-theorem branch_vectors_hold :
-    branchVectors.all (fun (ne, k, compared, rest, ok) =>
-      admit ⟨if ne then .ne else .eq, k⟩ { compared, rest } == ok) = true := by
-  decide
+/-- Single-source decision-vector entry point for `admit` (Rust `forward`
+in `crates/qcore-c-gateway/src/handoff_branch.rs`, table `branch` in
+`crates/qcore-c-gateway/tests/vectors/return_code_handoff.vectors.json`). -/
+def branchAdmitted (ne : Bool) (k : Int) (compared : List (Int × Bool)) (rest : Bool) : Bool :=
+  admit ⟨if ne then .ne else .eq, k⟩ { compared, rest }
 
 end QCore.ReturnCodeHandOff

@@ -37,4 +37,36 @@ theorem site_admission_vectors_hold :
     siteAdmissionVectors.all (fun (a0, a1, a2, a3, a4, a5, expected) => siteAdmitted a0 a1 a2 a3 a4 a5 == expected) = true := by
   decide
 
+def ownerVectors : List (Bool × Int × Int × Owner) :=
+  [ (true, 0, 0, .caller)
+  , (true, 1, 0, .callback)
+  , (true, 2, 0, .callback)
+  , (true, 3, 0, .callback)
+  , (false, 2, 2, .callback)
+  , (false, 1, 2, .caller)
+  , (false, 0, 2, .caller)
+  , (false, 3, 2, .caller)
+  ]
+
+theorem owner_vectors_hold :
+    ownerVectors.all (fun (a0, a1, a2, expected) => ownerForGuard a0 a1 a2 == expected) = true := by
+  decide
+
+theorem owner_vectors_count : ownerVectors.length = 8 := by decide
+
+def branchVectors : List (Bool × Int × (List (Int × Bool)) × Bool × Bool) :=
+  [ (true, 0, [(0, false)], false, true)
+  , (true, 0, [(1, false), (2, false), (3, false)], true, false)
+  , (false, 2, [(2, false), (3, false)], true, true)
+  , (false, 2, [(2, true)], false, false)
+  , (false, 2, [], true, false)
+  , (false, 2, [], false, true)
+  ]
+
+theorem branch_vectors_hold :
+    branchVectors.all (fun (a0, a1, a2, a3, expected) => branchAdmitted a0 a1 a2 a3 == expected) = true := by
+  decide
+
+theorem branch_vectors_count : branchVectors.length = 6 := by decide
+
 end QCore.Vectors.ReturnCodeHandOffVectors

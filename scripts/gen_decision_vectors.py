@@ -70,6 +70,7 @@ ALLOWED_FIELD_KINDS = frozenset({
     "string",
     "list_enum",
     "list_pair_bool_enum",
+    "list_pair_int_bool",
 })
 
 ALLOWED_OUTPUT_KINDS = frozenset({
@@ -358,6 +359,19 @@ def format_lean_value(
             b = format_lean_value(pair[0], "bool", f"{context}[{i}][0]")
             e = format_lean_value(pair[1], "enum", f"{context}[{i}][1]")
             items.append(f"({b}, {e})")
+        return "[" + ", ".join(items) + "]"
+    if kind == "list_pair_int_bool":
+        if not isinstance(value, list):
+            raise VectorSpecError(f"{context}: expected list of [int, bool] pairs, got {value!r}")
+        items = []
+        for i, pair in enumerate(value):
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise VectorSpecError(
+                    f"{context}[{i}]: expected 2-element [int, bool] pair, got {pair!r}"
+                )
+            n = format_lean_value(pair[0], "int", f"{context}[{i}][0]")
+            b = format_lean_value(pair[1], "bool", f"{context}[{i}][1]")
+            items.append(f"({n}, {b})")
         return "[" + ", ".join(items) + "]"
     raise VectorSpecError(f"{context}: unsupported lean_kind `{kind}`")
 

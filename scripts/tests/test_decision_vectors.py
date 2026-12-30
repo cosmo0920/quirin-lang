@@ -69,6 +69,7 @@ RETIRED_LEAN_VECTOR_TABLES: dict[str, tuple[str, ...]] = {
     ),
     "proof/QCore/StatementExpressions.lean": ("admissionVectors",),
     "proof/QCore/CellProtocolCloseActual.lean": ("admissionVectors", "readingVectors"),
+    "proof/QCore/ReturnCodeHandOff.lean": ("ownerVectors", "branchVectors"),
 }
 
 # Retired hand-copied Rust `const *_VECTORS` items guarded by name so they stay gone.
@@ -77,6 +78,8 @@ RETIRED_RUST_VECTOR_CONSTANTS: dict[str, tuple[str, ...]] = {
         "ADMISSION_VECTORS",
         "READING_VECTORS",
     ),
+    "crates/qcore-c-gateway/src/handoff_branch.rs": ("BRANCH_VECTORS",),
+    "crates/qcore-schemas/src/handoff.rs": ("OWNER_VECTORS",),
 }
 
 # Retired hand-written duplicate JSON parsers/readers replaced by the shared
@@ -548,6 +551,71 @@ class DecisionVectorsTests(unittest.TestCase):
             any("#print axioms QCore.Vectors.ValueConnectivesVectors.sample_opt_vectors_count" in e for e in errors),
             f"expected missing count-theorem #print axioms error, got: {errors}",
         )
+
+    def test_self_check_list_pair_int_bool(self):
+        spec = {
+            "schema_version": 1,
+            "module": "sample_int_bool_pairs",
+            "lean_module": "QCore.ReturnCodeHandOff",
+            "lean_audit": "AuditReturnCodeHandOff.lean",
+            "tables": [
+                {
+                    "name": "sample_branch",
+                    "lean_fn": "branchAdmitted",
+                    "call_style": "args",
+                    "lean_output_type": "Bool",
+                    "fields": [
+                        {"name": "ne", "lean_kind": "bool", "lean_type": "Bool"},
+                        {"name": "k", "lean_kind": "int", "lean_type": "Int"},
+                        {
+                            "name": "compared",
+                            "lean_kind": "list_pair_int_bool",
+                            "lean_type": "List (Int × Bool)",
+                        },
+                        {"name": "rest", "lean_kind": "bool", "lean_type": "Bool"},
+                    ],
+                    "output_kind": "bool",
+                    "vectors": [
+                        {
+                            "id": "neg_and_pos",
+                            "input": {
+                                "ne": True,
+                                "k": 0,
+                                "compared": [[-1, True], [2, False]],
+                                "rest": False,
+                            },
+                            "expected": False,
+                        },
+                        {
+                            "id": "empty_list",
+                            "input": {
+                                "ne": False,
+                                "k": 2,
+                                "compared": [],
+                                "rest": False,
+                            },
+                            "expected": True,
+                        },
+                    ],
+                }
+            ],
+        }
+        rendered = gdv.render_lean_module(spec, "synthetic.vectors.json")
+        self.assertIn("List (Bool × Int × (List (Int × Bool)) × Bool × Bool)", rendered)
+        self.assertIn("(true, 0, [((-1), true), (2, false)], false, false)", rendered)
+        self.assertIn("(false, 2, [], false, true)", rendered)
+
+        for bad_compared in (
+            "not_a_list",
+            [[0]],
+            [[0, True, False]],
+            [[True, False]],
+            [[0, "false"]],
+        ):
+            bad = json.loads(json.dumps(spec))
+            bad["tables"][0]["vectors"][0]["input"]["compared"] = bad_compared
+            with self.assertRaises(gdv.VectorSpecError):
+                gdv.validate_spec(bad, "bad_list_pair_int_bool.vectors.json")
 
     def test_self_check_data_table_schema_and_audit_binding(self):
         data_spec = {
