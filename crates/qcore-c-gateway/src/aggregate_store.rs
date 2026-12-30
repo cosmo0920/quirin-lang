@@ -168,6 +168,11 @@ pub(crate) struct AggregateStoreBases {
     /// ([`crate::typedef_aggregate_base`]). Consulted only where the shared
     /// reader answered `Opaque` for the name.
     alias_tags: BTreeMap<String, String>,
+    /// Card W44-CALL-RESULT-UNION-PATH: per-base admitted union-member paths
+    /// (`"u.leaf"` or `"u.arm.leaf"`) that satisfy whole-body single-arm
+    /// exclusivity and no address-taking.
+    exclusive_union_paths:
+        BTreeMap<String, BTreeMap<String, crate::call_result_union_path::UnionPathTarget>>,
 }
 
 impl AggregateStoreBases {
@@ -192,6 +197,17 @@ impl AggregateStoreBases {
     /// that *takes* custody (card O04-B09B10).
     pub(crate) fn is_insulated(&self, name: &str) -> bool {
         self.insulated.contains(name)
+    }
+
+    pub(crate) fn union_path_target(
+        &self,
+        base: &str,
+        suffix: &str,
+    ) -> Option<crate::call_result_union_path::UnionPathTarget> {
+        self.exclusive_union_paths
+            .get(base)
+            .and_then(|paths| paths.get(suffix))
+            .copied()
     }
 
     #[cfg(test)]
@@ -249,12 +265,16 @@ pub(crate) fn place_field(place: &str) -> Option<&str> {
     place.find("->").map(|at| &place[at + 2..])
 }
 
-/// Whether `place` is a single-selection field place this module could have
-/// produced. `BASE->F->G`, `BASE.f` and `*out` are all excluded.
+/// Whether `place` is a field place this module could have produced:
+/// `BASE->FIELD` or a union-member path `BASE->U.LEAF` / `BASE->U.ARM.LEAF`.
+/// `BASE->F->G`, `BASE.f`, `BASE[0]` and `*out` are all excluded.
 pub(crate) fn is_field_place(place: &str) -> bool {
     match (place_owner(place), place_field(place)) {
         (Some(owner), Some(field)) => {
-            is_name(owner) && is_name(field) && !field.contains("->") && !place.contains(['.', '['])
+            is_name(owner)
+                && !field.contains("->")
+                && !place.contains('[')
+                && field.split('.').all(is_name)
         }
         _ => false,
     }
@@ -305,7 +325,7 @@ pub(crate) fn store_bases(
         // Premise 2: a local whose declared type is `struct TAG *`.
         if !formal_parameters.contains(text)
             && (matches!(types.declared_type(text), Some(DeclaredType::RecordPointer(tag))
-                if model.record_definition_is_complete(tag))
+                if model.record_readable_for_aggregate_store(tag))
                 || alias_tags.contains_key(text))
         {
             candidates.insert(text.to_owned());
@@ -405,6 +425,26 @@ pub(crate) fn store_bases(
     }
     refuse_rebinding_arguments(body, contracts, &mut refused);
     let admissible: BTreeSet<String> = candidates.difference(&refused).cloned().collect();
+    let mut exclusive_union_paths = BTreeMap::new();
+    for base in &admissible {
+        let tag = match types.declared_type(base) {
+            Some(DeclaredType::RecordPointer(tag)) => Some(tag.as_str()),
+            Some(DeclaredType::Opaque) => alias_tags.get(base).map(String::as_str),
+            _ => None,
+        };
+        if let Some(tag) = tag {
+            let paths = crate::call_result_union_path::exclusive_union_paths_for_base(
+                body,
+                base,
+                tag,
+                model,
+                &unevaluated,
+            );
+            if !paths.is_empty() {
+                exclusive_union_paths.insert(base.clone(), paths);
+            }
+        }
+    }
     let insulated = insulated_bases(
         body,
         &admissible,
@@ -413,11 +453,13 @@ pub(crate) fn store_bases(
         types,
         &unevaluated,
         &alias_tags,
+        &exclusive_union_paths,
     );
     AggregateStoreBases {
         admissible,
         insulated,
         alias_tags,
+        exclusive_union_paths,
     }
 }
 
@@ -474,6 +516,10 @@ fn insulated_bases(
     types: &FunctionTypes,
     unevaluated: &[(usize, usize)],
     alias_tags: &BTreeMap<String, String>,
+    exclusive_union_paths: &BTreeMap<
+        String,
+        BTreeMap<String, crate::call_result_union_path::UnionPathTarget>,
+    >,
 ) -> BTreeSet<String> {
     let mut insulated = admissible.clone();
     for index in 0..body.len().saturating_sub(1) {
@@ -502,6 +548,25 @@ fn insulated_bases(
                 }
                 match &body[start..end] {
                     [base, "-", ">", field] => base == name && is_name(field),
+                    [base, "-", ">", u, ".", leaf] => {
+                        base == name
+                            && is_name(u)
+                            && is_name(leaf)
+                            && exclusive_union_paths
+                                .get(name)
+                                .is_some_and(|paths| paths.contains_key(&format!("{u}.{leaf}")))
+                    }
+                    [base, "-", ">", u, ".", arm, ".", leaf] => {
+                        base == name
+                            && is_name(u)
+                            && is_name(arm)
+                            && is_name(leaf)
+                            && exclusive_union_paths
+                                .get(name)
+                                .is_some_and(|paths| {
+                                    paths.contains_key(&format!("{u}.{arm}.{leaf}"))
+                                })
+                    }
                     ["&", base, "-", ">", field] => {
                         base == name
                             && is_name(field)
@@ -625,10 +690,38 @@ pub(crate) fn admitted_store(
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> Option<AdmittedStore> {
-    let [base, "-", ">", field] = left else {
-        return None;
-    };
-    admitted_field(base, field, bases, model, types)
+    match left {
+        [base, "-", ">", field] => admitted_field(base, field, bases, model, types),
+        [base, "-", ">", u, ".", leaf]
+            if is_name(base) && is_name(u) && is_name(leaf) && bases.contains(base) =>
+        {
+            let suffix = format!("{u}.{leaf}");
+            let target = bases.union_path_target(base, &suffix)?;
+            Some(AdmittedStore {
+                place: format!("{base}->{suffix}"),
+                pointer_field: true,
+                pointee_record: None,
+                opaque_pointer: target.opaque_pointer,
+            })
+        }
+        [base, "-", ">", u, ".", arm, ".", leaf]
+            if is_name(base)
+                && is_name(u)
+                && is_name(arm)
+                && is_name(leaf)
+                && bases.contains(base) =>
+        {
+            let suffix = format!("{u}.{arm}.{leaf}");
+            let target = bases.union_path_target(base, &suffix)?;
+            Some(AdmittedStore {
+                place: format!("{base}->{suffix}"),
+                pointer_field: true,
+                pointee_record: None,
+                opaque_pointer: target.opaque_pointer,
+            })
+        }
+        _ => None,
+    }
 }
 
 /// The same premises over a stand-alone `BASE - > FIELD` access.
@@ -657,16 +750,29 @@ pub(crate) fn admitted_field(
     // A member is classified as exactly one of the three, by construction. The
     // sum is checked rather than assumed: a member the reader placed in two
     // classes would be a defect in the model, and refusing it is fail-closed.
-    if usize::from(scalar) + usize::from(pointer) + usize::from(opaque) != 1 {
+    let sum = usize::from(scalar) + usize::from(pointer) + usize::from(opaque);
+    if sum > 1 {
         return None;
     }
+    if sum == 1 {
+        return Some(AdmittedStore {
+            place: format!("{base}->{field}"),
+            pointer_field: pointer || opaque,
+            pointee_record: model
+                .record_pointer_field(tag, field)
+                .map(ToOwned::to_owned),
+            opaque_pointer: opaque,
+        });
+    }
+    // Card W44-CALL-RESULT-UNION-PATH: a plain single-pointer member of a
+    // `struct` holding an inline aggregate (disjoint from every inline
+    // aggregate by C11 6.7.2.1p15).
+    let kind = model.inline_aggregate_plain_pointer_field(tag, field)?;
     Some(AdmittedStore {
         place: format!("{base}->{field}"),
-        pointer_field: pointer || opaque,
-        pointee_record: model
-            .record_pointer_field(tag, field)
-            .map(ToOwned::to_owned),
-        opaque_pointer: opaque,
+        pointer_field: true,
+        pointee_record: None,
+        opaque_pointer: kind == crate::call_result_union_path::SinglePointerKind::Void,
     })
 }
 
@@ -889,15 +995,16 @@ pub(crate) fn bound_read_actuals(
             ) => true,
             _ => continue,
         };
-        let [base, "-", ">", field] = &texts[start..end] else {
+        let arg_tokens = &texts[start..end];
+        let Some(store) = admitted_store(arg_tokens, bases, model, types) else {
+            continue;
+        };
+        let Some(base) = place_owner(&store.place) else {
             continue;
         };
         if custody && !bases.is_insulated(base) {
             continue;
         }
-        let Some(store) = admitted_field(base, field, bases, model, types) else {
-            continue;
-        };
         if !store.pointer_field {
             continue;
         }

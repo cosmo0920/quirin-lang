@@ -74,6 +74,7 @@ import QCore.CallExits
 import QCore.CallFreeConditionReads
 import QCore.CallInstantiation
 import QCore.CallNotDeclarator
+import QCore.CallResultUnionPath
 import QCore.CallResultUse
 import QCore.CallUseAdmission
 import QCore.CallbackBinding
@@ -893,6 +894,7 @@ import QCore.Vectors.BranchConditionCallVectors
 import QCore.Vectors.BuiltinExpectRootClosureVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
+import QCore.Vectors.CallResultUnionPathVectors
 import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CallbackReturnOutVectors
 import QCore.Vectors.CellProtocolCloseActualVectors

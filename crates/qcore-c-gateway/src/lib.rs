@@ -548,6 +548,10 @@ mod pointer_typedef_member;
 mod pointer_typedef_formal;
 // Card W44-CALL-RESULT-INDIRECT-DESTINATION (rule 68b).
 mod defined_alias_member;
+// Card W44-CALL-RESULT-UNION-PATH: owned call results into plain members of a
+// record holding an inline union, or through a union member under single-arm
+// exclusivity.
+mod call_result_union_path;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4 (rule 66).
 mod typedef_scalar_element;
 // Card CG01-T-OPERATOR-CLOSURE (rule 10r): route T's operator and literal

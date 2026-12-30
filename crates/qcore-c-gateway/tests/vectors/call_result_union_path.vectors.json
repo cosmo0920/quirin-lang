@@ -1,0 +1,221 @@
+{
+  "lean_audit": "AuditCallResultUnionPath.lean",
+  "lean_module": "QCore.CallResultUnionPath",
+  "module": "call_result_union_path",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "single_struct_def"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "body_valid"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain_single_pointer"
+        }
+      ],
+      "lean_fn": "admitsPlain",
+      "lean_output_type": "Bool",
+      "name": "admits_plain_member",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "all_true",
+          "input": {
+            "body_valid": true,
+            "plain_single_pointer": true,
+            "single_struct_def": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_plain_single_pointer",
+          "input": {
+            "body_valid": true,
+            "plain_single_pointer": false,
+            "single_struct_def": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "body_invalid",
+          "input": {
+            "body_valid": false,
+            "plain_single_pointer": true,
+            "single_struct_def": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "body_invalid_and_not_pointer",
+          "input": {
+            "body_valid": false,
+            "plain_single_pointer": false,
+            "single_struct_def": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_single_struct_def",
+          "input": {
+            "body_valid": true,
+            "plain_single_pointer": true,
+            "single_struct_def": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_single_struct_def_not_pointer",
+          "input": {
+            "body_valid": true,
+            "plain_single_pointer": false,
+            "single_struct_def": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_single_struct_def_body_invalid",
+          "input": {
+            "body_valid": false,
+            "plain_single_pointer": true,
+            "single_struct_def": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "all_false",
+          "input": {
+            "body_valid": false,
+            "plain_single_pointer": false,
+            "single_struct_def": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 7,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "single_struct_def"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "body_valid"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "union_path_single_pointer"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "exclusive_arm_in_body"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "no_address_taken"
+        }
+      ],
+      "lean_fn": "admitsUnionPath",
+      "lean_output_type": "Bool",
+      "name": "admits_union_path_member",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "all_true",
+          "input": {
+            "body_valid": true,
+            "exclusive_arm_in_body": true,
+            "no_address_taken": true,
+            "single_struct_def": true,
+            "union_path_single_pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_single_struct_def",
+          "input": {
+            "body_valid": true,
+            "exclusive_arm_in_body": true,
+            "no_address_taken": true,
+            "single_struct_def": false,
+            "union_path_single_pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "body_invalid",
+          "input": {
+            "body_valid": false,
+            "exclusive_arm_in_body": true,
+            "no_address_taken": true,
+            "single_struct_def": true,
+            "union_path_single_pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "not_single_pointer",
+          "input": {
+            "body_valid": true,
+            "exclusive_arm_in_body": true,
+            "no_address_taken": true,
+            "single_struct_def": true,
+            "union_path_single_pointer": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "overlapping_arm_not_exclusive",
+          "input": {
+            "body_valid": true,
+            "exclusive_arm_in_body": false,
+            "no_address_taken": true,
+            "single_struct_def": true,
+            "union_path_single_pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "union_address_taken",
+          "input": {
+            "body_valid": true,
+            "exclusive_arm_in_body": true,
+            "no_address_taken": false,
+            "single_struct_def": true,
+            "union_path_single_pointer": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "all_false",
+          "input": {
+            "body_valid": false,
+            "exclusive_arm_in_body": false,
+            "no_address_taken": false,
+            "single_struct_def": false,
+            "union_path_single_pointer": false
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -422,18 +422,17 @@ impl Parser<'_> {
     /// admitted base whose member is a single-star pointer.
     pub(super) fn admitted_field_operand(&self, texts: &[&str]) -> Option<String> {
         let texts = strip_parentheses(texts);
-        let [base, "-", ">", field] = texts else {
-            return None;
-        };
-        if let Some(store) = crate::aggregate_store::admitted_field(
-            base,
-            field,
+        if let Some(store) = crate::aggregate_store::admitted_store(
+            texts,
             &self.store_bases,
             &self.typed_model,
             &self.typed_types,
         ) {
             return store.pointer_field.then_some(store.place);
         }
+        let [base, "-", ">", field] = texts else {
+            return None;
+        };
         // Card U11 / Z1 (§C04.24.2 / §C04.32): when a contract in scope
         // dispatches on `base->field` (`struct_field_arena_return`), allow
         // null tests on a declared record-pointer formal/local whose

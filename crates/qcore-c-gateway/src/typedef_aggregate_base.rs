@@ -143,10 +143,11 @@ pub(crate) fn alias_record_locals(
         if !is_name(alias) || !is_name(name) {
             continue;
         }
-        let tag = model.struct_alias_tag(alias);
+        let tag = model.struct_alias_tag_for_aggregate_store(alias);
         let facts = AliasLocalFacts {
             alias_agrees: tag.is_some(),
-            record_complete: tag.is_some_and(|tag| model.record_definition_is_complete(tag)),
+            record_complete: tag
+                .is_some_and(|tag| model.record_readable_for_aggregate_store(tag)),
             exact_spelling: true,
             unique: unique.contains(name),
             local: !formal_parameters.contains(name),

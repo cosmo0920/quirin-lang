@@ -225,6 +225,17 @@ struct RecordInfo {
     /// Rule 5g's flow-refusing scalar member store keeps its base domain of
     /// records read with every member (see [`scalar_member_store_base`]).
     function_pointer_members: bool,
+    /// Card **W44-CALL-RESULT-UNION-PATH**: aggregate-store-only reading of a
+    /// `struct` body that contains an inline aggregate (`struct`/`union`/`enum`
+    /// `{ ... }`). `complete` remains `false` so every shared consumer keeps
+    /// its exact answer.
+    inline_aggregate: Option<crate::call_result_union_path::InlineAggregateRecord>,
+    /// Card **W44-CALL-RESULT-UNION-PATH**: named `union TAG NAME;` members
+    /// declared in a complete `struct`, mapped to `TAG`.
+    named_union_members: BTreeMap<String, String>,
+    /// Card **W44-CALL-RESULT-UNION-PATH**: parsed arms of a single-definition
+    /// `union TAG { ... }`, used only when a `struct` embeds `union TAG u;`.
+    union_body: Option<crate::call_result_union_path::UnionBodyInfo>,
 }
 
 /// What one `typedef` declaration of this unit names, as far as this reader is
@@ -267,6 +278,7 @@ struct RecordMembers {
     void_pointer_fields: BTreeSet<String>,
     non_pointer_fields: BTreeSet<String>,
     function_pointer_members: bool,
+    named_union_members: BTreeMap<String, String>,
 }
 
 /// Declaration facts of one preprocessed translation unit.
@@ -681,6 +693,16 @@ impl TypedAccessModel {
     }
     // --- AG1-INDIRECT-MEMBER-ACCESS (rule 61) hook: end ---
 
+    // --- W44-CALL-RESULT-UNION-PATH hook: begin ---
+    /// Aggregate-store-only struct alias lookup: accepts a single-definition
+    /// `struct` whose body is either complete or readable past an inline
+    /// aggregate (`call_result_union_path`).
+    pub(crate) fn struct_alias_tag_for_aggregate_store(&self, alias: &str) -> Option<&str> {
+        let tag = self.struct_alias_heads.get(alias)?.as_deref()?;
+        self.record_readable_for_aggregate_store(tag).then_some(tag)
+    }
+    // --- W44-CALL-RESULT-UNION-PATH hook: end ---
+
     /// Whether this unit declares `name` at file scope, as far as the same
     /// declaration reader will read it. Card **BASE-TYPE-READER-CENSUS**;
     /// census-only.
@@ -945,12 +967,18 @@ impl TypedAccessModel {
                 entry.void_pointer_fields.clear();
                 entry.non_pointer_fields.clear();
                 entry.function_pointer_members = false;
-                continue;
-            }
-            if entry.union_tag {
+                entry.inline_aggregate = None;
+                entry.named_union_members.clear();
+                entry.union_body = None;
                 continue;
             }
             let body = texts[index + 3..close].to_vec();
+            if entry.union_tag {
+                let parsed_union = self.read_union_body(&body);
+                let entry = self.records.entry(tag.to_owned()).or_default();
+                entry.union_body = parsed_union;
+                continue;
+            }
             // Card C-GATEWAY-INDIRECT-CENSUS-2: measurement only, compiled out
             // with the feature off, and taken before the reading rather than
             // after, so a refused body is seen at all.
@@ -967,6 +995,10 @@ impl TypedAccessModel {
                 entry.void_pointer_fields = members.void_pointer_fields;
                 entry.non_pointer_fields = members.non_pointer_fields;
                 entry.function_pointer_members = members.function_pointer_members;
+                entry.named_union_members = members.named_union_members;
+            } else if let Some(inline_record) = self.read_inline_aggregate_record(&body) {
+                let entry = self.records.entry(tag.to_owned()).or_default();
+                entry.inline_aggregate = Some(inline_record);
             }
         }
     }
@@ -1000,6 +1032,7 @@ impl TypedAccessModel {
         let mut void_pointer_fields = BTreeSet::new();
         let mut non_pointer_fields = BTreeSet::new();
         let mut function_pointer_members = false;
+        let mut named_union_members = BTreeMap::new();
         for member in body.split(|text| *text == ";") {
             if member.is_empty() {
                 continue;
@@ -1043,6 +1076,16 @@ impl TypedAccessModel {
                 if declarator.stars == 0 && !qualified && self.is_non_pointer_object(&specifiers, 0)
                 {
                     non_pointer_fields.insert(name.clone());
+                    let core = specifiers
+                        .iter()
+                        .copied()
+                        .filter(|text| !IGNORED_SPECIFIERS.contains(text))
+                        .collect::<Vec<_>>();
+                    if let ["union", utag] = core.as_slice()
+                        && is_name(utag)
+                    {
+                        named_union_members.insert(name.clone(), (*utag).to_owned());
+                    }
                 }
                 if declarator.stars == 0 && scalar_specifiers {
                     scalar_fields.insert(name.clone());
@@ -1116,8 +1159,390 @@ impl TypedAccessModel {
             void_pointer_fields,
             non_pointer_fields,
             function_pointer_members,
+            named_union_members,
         })
     }
+
+    // --- W44-CALL-RESULT-UNION-PATH hooks: begin ---
+    /// Classify a single member declarator as a single-pointer member (typed
+    /// or literal `void *`), or `None` if it is not a single-star non-array
+    /// non-qualified pointer.
+    fn classify_single_pointer_member(
+        &self,
+        specifiers: &[&str],
+        declarator: &Declarator,
+    ) -> Option<crate::call_result_union_path::SinglePointerKind> {
+        use crate::call_result_union_path::SinglePointerKind;
+        if declarator.array
+            || specifiers
+                .iter()
+                .any(|text| REJECTING_QUALIFIERS.contains(text))
+        {
+            return None;
+        }
+        if declarator.stars == 0 {
+            if let Some(pointee) = self.pointer_typedef_member_pointee(specifiers)
+                && crate::pointer_typedef_member::single_pointer_member(true, true, pointee)
+            {
+                return Some(SinglePointerKind::Typed);
+            }
+            return None;
+        }
+        if declarator.stars != 1 {
+            return None;
+        }
+        if matches!(
+            self.classify_specifiers(specifiers, 0),
+            DeclaredType::Record(_) | DeclaredType::Scalar
+        ) || crate::defined_alias_member::single_pointer_member(
+            self.names_defined_object(specifiers),
+            true,
+            true,
+        ) {
+            return Some(SinglePointerKind::Typed);
+        }
+        if specifiers == ["void"] {
+            return Some(SinglePointerKind::Void);
+        }
+        None
+    }
+
+    /// Parse a `struct` body that contains at least one inline aggregate
+    /// (`struct`/`union`/`enum` `{ ... }`) for aggregate-store-only use.
+    fn read_inline_aggregate_record(
+        &self,
+        body: &[&str],
+    ) -> Option<crate::call_result_union_path::InlineAggregateRecord> {
+        use crate::call_result_union_path::{InlineAggregateRecord, split_top_level_members};
+        if !body.contains(&"{") {
+            return None;
+        }
+        let members = split_top_level_members(body)?;
+        let mut plain_pointer_fields = BTreeMap::new();
+        let mut inline_unions = BTreeMap::new();
+        let mut named_unions = BTreeMap::new();
+        let mut top_level_names = BTreeSet::new();
+        let mut anonymous_inner_tokens: BTreeSet<&str> = BTreeSet::new();
+
+        for member in members {
+            if member.is_empty() {
+                continue;
+            }
+            if let Some(open) = member.iter().position(|t| *t == "{") {
+                let close = matching_close(member, open, "{", "}")?;
+                let head: Vec<&str> = member[..open]
+                    .iter()
+                    .copied()
+                    .filter(|t| !IGNORED_SPECIFIERS.contains(t))
+                    .collect();
+                let keyword = match head.as_slice() {
+                    [kw] if matches!(*kw, "struct" | "union" | "enum") => *kw,
+                    [kw, tag] if matches!(*kw, "struct" | "union" | "enum") && is_name(tag) => *kw,
+                    _ => return None,
+                };
+                let tail = &member[close + 1..];
+                let inner = &member[open + 1..close];
+                match tail {
+                    [] => {
+                        // Anonymous inline aggregate: record every identifier
+                        // inside so no top-level member can collide with it.
+                        for &tok in inner {
+                            if is_name(tok) {
+                                anonymous_inner_tokens.insert(tok);
+                            }
+                        }
+                    }
+                    [name] if is_name(name) => {
+                        if !top_level_names.insert((*name).to_owned()) {
+                            return None;
+                        }
+                        if keyword == "union"
+                            && let Some(union_info) = self.read_union_body(inner)
+                        {
+                            inline_unions.insert((*name).to_owned(), union_info);
+                        }
+                    }
+                    _ => return None,
+                }
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "}" | ":" | "=")) {
+                return None;
+            }
+            if member.iter().any(|t| matches!(*t, "(" | ")")) {
+                if function_pointer_declarator(member).is_some() {
+                    continue;
+                }
+                return None;
+            }
+            let mut groups = member.split(|t| *t == ",");
+            let first = groups.next()?;
+            let (specifiers, first_decl) = split_declarator(first)?;
+            let mut declarators = vec![first_decl];
+            for group in groups {
+                declarators.push(read_declarator(group)?);
+            }
+            let qualified = specifiers
+                .iter()
+                .any(|t| REJECTING_QUALIFIERS.contains(t));
+            let core: Vec<&str> = specifiers
+                .iter()
+                .copied()
+                .filter(|t| !IGNORED_SPECIFIERS.contains(t))
+                .collect();
+            for declarator in declarators {
+                let name = declarator.name.clone()?;
+                if !top_level_names.insert(name.clone()) {
+                    return None;
+                }
+                if let Some(kind) = self.classify_single_pointer_member(&specifiers, &declarator) {
+                    plain_pointer_fields.insert(name, kind);
+                } else if declarator.stars == 0
+                    && !declarator.array
+                    && !qualified
+                    && let ["union", utag] = core.as_slice()
+                    && is_name(utag)
+                {
+                    named_unions.insert(name, (*utag).to_owned());
+                }
+            }
+        }
+
+        // Fail-closed: if any top-level plain pointer name appears inside an
+        // anonymous inline aggregate, refuse the whole record.
+        if plain_pointer_fields
+            .keys()
+            .any(|name| anonymous_inner_tokens.contains(name.as_str()))
+        {
+            return None;
+        }
+
+        Some(InlineAggregateRecord {
+            plain_pointer_fields,
+            inline_unions,
+            named_unions,
+        })
+    }
+
+    /// Parse the body of a `union` (`union [TAG] { ... }`), extracting its
+    /// direct single-pointer arms and `struct` arms.
+    fn read_union_body(
+        &self,
+        body: &[&str],
+    ) -> Option<crate::call_result_union_path::UnionBodyInfo> {
+        use crate::call_result_union_path::{UnionBodyInfo, split_top_level_members};
+        let members = split_top_level_members(body)?;
+        let mut info = UnionBodyInfo::default();
+        let mut seen_arms = BTreeSet::new();
+
+        for member in members {
+            if member.is_empty() {
+                continue;
+            }
+            if let Some(open) = member.iter().position(|t| *t == "{") {
+                let close = matching_close(member, open, "{", "}")?;
+                let head: Vec<&str> = member[..open]
+                    .iter()
+                    .copied()
+                    .filter(|t| !IGNORED_SPECIFIERS.contains(t))
+                    .collect();
+                let keyword = match head.as_slice() {
+                    [kw] if matches!(*kw, "struct" | "union" | "enum") => *kw,
+                    [kw, tag] if matches!(*kw, "struct" | "union" | "enum") && is_name(tag) => *kw,
+                    _ => return None,
+                };
+                let tail = &member[close + 1..];
+                let inner = &member[open + 1..close];
+                if let [arm_name] = tail
+                    && is_name(arm_name)
+                {
+                    if !seen_arms.insert((*arm_name).to_owned()) {
+                        return None;
+                    }
+                    if keyword == "struct"
+                        && let Some(struct_arm) = self.read_plain_struct_arm(inner)
+                    {
+                        info.inline_struct_arms
+                            .insert((*arm_name).to_owned(), struct_arm);
+                    }
+                }
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "}" | ":" | "=")) {
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "(" | ")")) {
+                continue;
+            }
+            let mut groups = member.split(|t| *t == ",");
+            let Some(first) = groups.next() else {
+                continue;
+            };
+            let Some((specifiers, first_decl)) = split_declarator(first) else {
+                continue;
+            };
+            let mut declarators = vec![first_decl];
+            let mut ok = true;
+            for group in groups {
+                if let Some(decl) = read_declarator(group) {
+                    declarators.push(decl);
+                } else {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                continue;
+            }
+            let qualified = specifiers
+                .iter()
+                .any(|t| REJECTING_QUALIFIERS.contains(t));
+            let core: Vec<&str> = specifiers
+                .iter()
+                .copied()
+                .filter(|t| !IGNORED_SPECIFIERS.contains(t))
+                .collect();
+            for declarator in declarators {
+                let Some(name) = declarator.name.clone() else {
+                    continue;
+                };
+                if !seen_arms.insert(name.clone()) {
+                    return None;
+                }
+                if let Some(kind) = self.classify_single_pointer_member(&specifiers, &declarator) {
+                    info.direct_pointer_arms.insert(name, kind);
+                } else if declarator.stars == 0
+                    && !declarator.array
+                    && !qualified
+                    && let ["struct", stag] = core.as_slice()
+                    && is_name(stag)
+                {
+                    info.named_struct_arms.insert(name, (*stag).to_owned());
+                }
+            }
+        }
+        Some(info)
+    }
+
+    /// Parse a plain inline `struct` arm inside a union (`struct { ... } err;`).
+    /// Refuses nested `{`/`}`, bitfields `:`, `=`, or unparsed `(`/`)`.
+    fn read_plain_struct_arm(
+        &self,
+        body: &[&str],
+    ) -> Option<crate::call_result_union_path::StructArmInfo> {
+        use crate::call_result_union_path::StructArmInfo;
+        if record_body_refusal(body).is_some() {
+            return None;
+        }
+        let mut arm = StructArmInfo::default();
+        for member in body.split(|t| *t == ";") {
+            if member.is_empty() {
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "(" | ")")) {
+                if let Some(name) = function_pointer_declarator(member) {
+                    arm.all_fields.insert(name.to_owned());
+                    continue;
+                }
+                return None;
+            }
+            let mut groups = member.split(|t| *t == ",");
+            let first = groups.next()?;
+            let (specifiers, first_decl) = split_declarator(first)?;
+            let mut declarators = vec![first_decl];
+            for group in groups {
+                declarators.push(read_declarator(group)?);
+            }
+            for declarator in declarators {
+                let name = declarator.name.clone()?;
+                if !arm.all_fields.insert(name.clone()) {
+                    return None;
+                }
+                if let Some(kind) = self.classify_single_pointer_member(&specifiers, &declarator) {
+                    arm.pointer_fields.insert(name, kind);
+                }
+            }
+        }
+        Some(arm)
+    }
+
+    pub(crate) fn is_single_struct_definition(&self, tag: &str) -> bool {
+        self.records
+            .get(tag)
+            .is_some_and(|record| !record.union_tag && record.definitions == 1)
+    }
+
+    pub(crate) fn has_inline_aggregate_record(&self, tag: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag && record.definitions == 1 && record.inline_aggregate.is_some()
+        })
+    }
+
+    pub(crate) fn record_readable_for_aggregate_store(&self, tag: &str) -> bool {
+        self.record_definition_is_complete(tag) || self.has_inline_aggregate_record(tag)
+    }
+
+    pub(crate) fn inline_aggregate_plain_pointer_field(
+        &self,
+        tag: &str,
+        field: &str,
+    ) -> Option<crate::call_result_union_path::SinglePointerKind> {
+        let record = self.records.get(tag)?;
+        let single_struct_def = !record.union_tag && record.definitions == 1;
+        let inline = record.inline_aggregate.as_ref()?;
+        let kind = inline.plain_pointer_fields.get(field).copied();
+        if crate::call_result_union_path::admits_plain_member_in_inline_union_record(
+            single_struct_def,
+            true,
+            kind.is_some(),
+        ) {
+            kind
+        } else {
+            None
+        }
+    }
+
+    /// All named union members of `struct tag` (both inline `union { ... } u;`
+    /// and named `union TAG u;` where `union TAG` has one definition).
+    pub(crate) fn struct_union_members(
+        &self,
+        tag: &str,
+    ) -> BTreeMap<String, crate::call_result_union_path::UnionBodyInfo> {
+        let mut out = BTreeMap::new();
+        let Some(record) = self.records.get(tag) else {
+            return out;
+        };
+        if record.union_tag || record.definitions != 1 {
+            return out;
+        }
+        if record.complete {
+            for (member_name, union_tag) in &record.named_union_members {
+                if let Some(u_rec) = self.records.get(union_tag)
+                    && u_rec.union_tag
+                    && u_rec.definitions == 1
+                    && let Some(u_body) = &u_rec.union_body
+                {
+                    out.insert(member_name.clone(), u_body.clone());
+                }
+            }
+        }
+        if let Some(inline) = &record.inline_aggregate {
+            for (member_name, u_body) in &inline.inline_unions {
+                out.insert(member_name.clone(), u_body.clone());
+            }
+            for (member_name, union_tag) in &inline.named_unions {
+                if let Some(u_rec) = self.records.get(union_tag)
+                    && u_rec.union_tag
+                    && u_rec.definitions == 1
+                    && let Some(u_body) = &u_rec.union_body
+                {
+                    out.insert(member_name.clone(), u_body.clone());
+                }
+            }
+        }
+        out
+    }
+    // --- W44-CALL-RESULT-UNION-PATH hooks: end ---
 
     // --- W44-CALL-RESULT-INDIRECT-DESTINATION (rule 68b) hook: begin ---
     /// Rule 68b: whether a specifier list the shared classifier left `Opaque`
