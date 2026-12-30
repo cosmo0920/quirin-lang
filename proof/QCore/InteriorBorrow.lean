@@ -265,6 +265,49 @@ theorem a_safe_path_never_uses_an_ended_borrow (pre post : List Event) (b : Nat)
       rw [this] at hsafe
       exact absurd hsafe (by simp)
 
+/-- **Card BORROW-NESTED-CHILD-CALL**: taking a nested borrow from an
+already-ended parent borrow is refused. -/
+theorem a_nested_take_from_an_ended_parent_is_refused (st : State) (c p : Nat) (created : Bool)
+    (h : st.ended.contains p = true) :
+    (step st (.take c p created)).refused = true := by
+  have hm : p ∈ st.ended := by simpa using h
+  simp [step, hm]
+
+/-- **Card BORROW-NESTED-CHILD-CALL**: a nested borrow taken from a live
+parent borrow does not end that parent borrow (whether lazily created or
+read-only), and records the child with `parent = p`. -/
+theorem a_nested_take_keeps_its_parent_borrow (st : State) (c p : Nat) (created : Bool)
+    (r : Record) (hl : lookup st.borrows p = some r)
+    (hn : p ∉ st.ended) :
+    p ∉ (step st (.take c p created)).ended ∧
+      lookup (step st (.take c p created)).borrows c = some ⟨c, p⟩ := by
+  have hnc : st.ended.contains p = false := by
+    cases hc : st.ended.contains p with
+    | false => rfl
+    | true => exact absurd (List.mem_of_elem_eq_true hc) hn
+  simp only [step, hnc, Bool.false_eq_true, ite_false]
+  constructor
+  · intro hmem
+    have hmem' : p ∈ (if created then endUnlessFamily st p else st).ended :=
+      (List.mem_filter.mp hmem).1
+    cases created with
+    | false => exact hn hmem'
+    | true => exact a_write_through_a_borrow_does_not_end_it st p r hl hn hmem'
+  · simp [lookup]
+
+/-- **Card BORROW-NESTED-CHILD-CALL**: a nested child `c` whose record has
+`parent = p` is in `p`'s family, so mutating through `c` keeps `p` valid. -/
+theorem a_nested_child_is_in_its_parent_family (bs : List (Nat × Record)) (c p : Nat)
+    (rp : Record) (hp : lookup bs p = some rp) (hc : lookup bs c = some ⟨c, p⟩) :
+    inFamily bs p c = true := by
+  have hne : bs ≠ [] := by
+    intro hnil
+    simp [hnil, lookup] at hc
+  cases bs with
+  | nil => exact absurd rfl hne
+  | cons hd tl =>
+      simp [inFamily, hp, List.length_cons, reaches, hc]
+
 /-! ## The brief's controls and the shared vectors -/
 
 /-- `BORROW_TRACE_VECTORS` of `slot_move_borrow.rs` (name 0 the parent), with
@@ -277,7 +320,13 @@ def borrowTraceVectors : List (List Event × Bool) := [
   ([.take 1 0 false, .take 2 0 false, .mutate 1, .use 2], true),
   ([.take 1 0 true, .use 1, .release 0], false),
   ([.take 1 0 false, .take 2 0 true, .use 1], true),
-  ([.take 1 0 false, .alias 2 1, .mutate 1, .use 2], false)
+  ([.take 1 0 false, .alias 2 1, .mutate 1, .use 2], false),
+  ([.take 1 0 true, .take 2 1 true, .take 3 2 true, .use 3, .use 2, .use 1, .release 0], false),
+  ([.take 1 0 false, .take 2 0 false, .take 3 1 true, .use 2], true),
+  ([.take 1 0 true, .take 2 1 true, .take 3 1 true, .use 2], true),
+  ([.take 1 0 true, .take 2 1 true, .release 0, .use 2], true),
+  ([.take 1 0 true, .take 2 1 true, .release 2], true),
+  ([.take 1 0 true, .release 0, .take 2 1 true], true)
 ]
 
 theorem borrow_trace_vectors_hold :
@@ -297,6 +346,16 @@ parent. -/
 theorem a_write_through_a_borrow_ends_its_sibling :
     (run State.empty [.take 1 0 false, .take 2 0 false, .mutate 1]).ended.contains 2 = true ∧
       (run State.empty [.take 1 0 false, .take 2 0 false, .mutate 1]).ended.contains 1 = false := by
+  decide
+
+/-- **Card BORROW-NESTED-CHILD-CALL**: a nested take on a live borrow keeps
+that borrow valid, ends its sibling, and releasing the owning root ends both
+parent and nested child borrows. -/
+theorem a_nested_take_ends_sibling_and_root_release_ends_chain :
+    (run State.empty [.take 1 0 false, .take 2 0 false, .take 3 1 true]).ended.contains 2 = true ∧
+      (run State.empty [.take 1 0 false, .take 2 0 false, .take 3 1 true]).ended.contains 1 = false ∧
+      (run State.empty [.take 1 0 true, .take 2 1 true, .release 0]).ended.contains 2 = true ∧
+      (run State.empty [.take 1 0 true, .take 2 1 true, .release 0]).ended.contains 1 = true := by
   decide
 
 end QCore.InteriorBorrow

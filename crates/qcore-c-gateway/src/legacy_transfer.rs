@@ -4308,7 +4308,7 @@ pub(super) fn transfer(
     );
     container_publication::link_member::retain(&node.instruction, &mut output);
     container_publication::carried_link::retain(&node.instruction, &mut output);
-    slot_move_route::after(node, &mut output);
+    slot_move_route::after(node, &mut output, &context.traversal.scalars);
     // Card OUT-SLOT-CALL-WRITE-ALIASING (rule 11r(8)): a call that may write
     // caller memory leaves no bound out slot as it was, except the slots its
     // own `Out` positions state it writes.

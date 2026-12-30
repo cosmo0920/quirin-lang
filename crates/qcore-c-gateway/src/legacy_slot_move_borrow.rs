@@ -1248,13 +1248,24 @@ fn is_plain(place: &str) -> bool {
 fn mutation(instruction: &LegacyInstruction) -> Mutation {
     match instruction {
         LegacyInstruction::ContractCall {
-            arguments, nested, ..
+            arguments,
+            nested,
+            scalar_actuals,
+            ..
         } => {
             let mut names = BTreeSet::new();
-            for argument in arguments
-                .iter()
-                .chain(nested.iter().flat_map(|call| call.arguments.iter()))
-            {
+            for (index, argument) in arguments.iter().enumerate() {
+                if scalar_actuals.contains(&index) {
+                    continue;
+                }
+                match argument.as_deref().and_then(root_of) {
+                    Some(root) => {
+                        names.insert(root);
+                    }
+                    None => return Mutation::Unseen,
+                }
+            }
+            for argument in nested.iter().flat_map(|call| call.arguments.iter()) {
                 match argument.as_deref().and_then(root_of) {
                     Some(root) => {
                         names.insert(root);
@@ -1341,8 +1352,103 @@ fn end(state: &mut AbstractState, name: &str) {
         .insert(name.to_owned(), Invalid::BorrowEnded);
 }
 
+fn end_mutated_borrows(
+    node: &LegacyCfgNode,
+    state: &mut AbstractState,
+    scalars: &BTreeSet<String>,
+) {
+    if state.borrows.is_empty() {
+        return;
+    }
+    let mutated = if node.lookup.is_some() {
+        Mutation::None
+    } else {
+        mutation(&node.instruction)
+    };
+    let ended = state
+        .borrows
+        .iter()
+        .filter(|(_, records)| match &mutated {
+            Mutation::None => false,
+            Mutation::Unseen => true,
+            Mutation::Names(names) => names.iter().any(|name| {
+                !scalars.contains(name)
+                    && !records
+                        .iter()
+                        .all(|record| in_family(&state.borrows, record, name))
+            }),
+        })
+        .map(|(name, _)| name.clone())
+        .collect::<Vec<_>>();
+    for name in ended {
+        end(state, &name);
+    }
+}
+
+/// Resolve the parent of a newly taken borrow: if `parent` is still a live
+/// borrow (or was never a borrow, i.e. an owning root), keep it; if `parent`
+/// was a live borrow that this call just ended, walk its pre-call borrow chain
+/// to the nearest surviving borrow or owning root.
+fn resolve_surviving_parent(
+    parent: &str,
+    live_borrows: &BTreeMap<String, BTreeSet<Borrow>>,
+    pre_borrows: &BTreeMap<String, BTreeSet<Borrow>>,
+) -> String {
+    if parent.is_empty() || live_borrows.contains_key(parent) || !pre_borrows.contains_key(parent) {
+        return parent.to_owned();
+    }
+    let mut current = parent;
+    let mut seen = BTreeSet::new();
+    while seen.insert(current) {
+        if live_borrows.contains_key(current) {
+            return current.to_owned();
+        }
+        let Some(records) = pre_borrows.get(current) else {
+            return current.to_owned();
+        };
+        let mut parents = records.iter().map(|record| record.parent.as_str());
+        let Some(first) = parents.next() else {
+            return String::new();
+        };
+        if first.is_empty() || !parents.all(|other| other == first) {
+            return String::new();
+        }
+        current = first;
+    }
+    String::new()
+}
+
+fn is_nested_borrowed_call(
+    instruction: &LegacyInstruction,
+    borrows: &BTreeMap<String, BTreeSet<Borrow>>,
+) -> bool {
+    let LegacyInstruction::ContractCall {
+        arguments,
+        contract,
+        ..
+    } = instruction
+    else {
+        return false;
+    };
+    let ResourceReturnMode::Derived {
+        parameter,
+        extent: DerivedExtent::Borrowed,
+        ..
+    } = contract.result
+    else {
+        return false;
+    };
+    arguments
+        .get(parameter)
+        .and_then(Option::as_deref)
+        .and_then(root_of)
+        .is_some_and(|parent| borrows.contains_key(&parent))
+}
+
 /// Hook 3a: before `node`'s transfer, a read of an invalidated name refuses,
-/// and every borrow the instruction may mutate ends.
+/// and every borrow the instruction may mutate ends (for a borrowed-result
+/// call whose parent actual is itself a live borrow, mutation invalidation
+/// runs in [`after`] so the transfer reads the live parent's binding first).
 pub(super) fn before(
     function: &str,
     node: &LegacyCfgNode,
@@ -1392,35 +1498,15 @@ pub(super) fn before(
     // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: a borrow of a slot read by the call
     // moving it, before the call ends it.
     super::slot_move_forms_route::co_actual_borrow(function, node, &mut state, diagnostics);
-    let mutated = if node.lookup.is_some() {
-        Mutation::None
-    } else {
-        mutation(&node.instruction)
-    };
-    let ended = state
-        .borrows
-        .iter()
-        .filter(|(_, records)| match &mutated {
-            Mutation::None => false,
-            Mutation::Unseen => true,
-            Mutation::Names(names) => names.iter().any(|name| {
-                !scalars.contains(name)
-                    && !records
-                        .iter()
-                        .all(|record| in_family(&state.borrows, record, name))
-            }),
-        })
-        .map(|(name, _)| name.clone())
-        .collect::<Vec<_>>();
-    for name in ended {
-        end(&mut state, &name);
+    if !is_nested_borrowed_call(&node.instruction, &state.borrows) {
+        end_mutated_borrows(node, &mut state, scalars);
     }
     state
 }
 
-/// Hook 3b: after `node`'s transfer, the bookkeeping of rebound names, alias
-/// copies and new borrowed results.
-pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
+/// Hook 3b: after `node`'s transfer, the bookkeeping of call mutations,
+/// rebound names, alias copies and new borrowed results.
+pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState, scalars: &BTreeSet<String>) {
     let rebound = super::rebound_names(&node.instruction);
     if !state.derived_out_witnesses.is_empty() && !rebound.is_empty() {
         let freshly_witnessed = match &node.instruction {
@@ -1475,8 +1561,17 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
         },
         _ => None,
     };
-    if rebound.is_empty() && borrowed_call.is_none() {
+    let nested_borrowed = is_nested_borrowed_call(&node.instruction, &state.borrows);
+    if !nested_borrowed && rebound.is_empty() && borrowed_call.is_none() {
         return;
+    }
+    let pre_borrows = if nested_borrowed {
+        state.borrows.clone()
+    } else {
+        BTreeMap::new()
+    };
+    if nested_borrowed {
+        end_mutated_borrows(node, state, scalars);
     }
     let copied = match &node.instruction {
         LegacyInstruction::Alias {
@@ -1494,21 +1589,30 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
         state.invalidated.remove(*name);
         state.borrows.remove(*name);
     }
-    // A rebound parent no longer names the object its borrows were taken
-    // from: they end.
-    if !state.borrows.is_empty() {
-        let orphaned = state
-            .borrows
-            .iter()
-            .filter(|(_, records)| {
-                records
-                    .iter()
-                    .any(|record| rebound.contains(&record.parent.as_str()))
-            })
-            .map(|(name, _)| name.clone())
-            .collect::<Vec<_>>();
-        for name in orphaned {
-            end(state, &name);
+    // A rebound parent no longer names the object its borrows (and their
+    // nested sub-borrows) were taken from: they end transitively.
+    if !state.borrows.is_empty() && !rebound.is_empty() {
+        let mut orphaned: BTreeSet<String> =
+            rebound.iter().map(|name| (*name).to_owned()).collect();
+        loop {
+            let next = state
+                .borrows
+                .iter()
+                .filter(|(name, records)| {
+                    !orphaned.contains(*name)
+                        && records
+                            .iter()
+                            .any(|record| orphaned.contains(&record.parent))
+                })
+                .map(|(name, _)| name.clone())
+                .collect::<Vec<_>>();
+            if next.is_empty() {
+                break;
+            }
+            for name in next {
+                end(state, &name);
+                orphaned.insert(name);
+            }
         }
     }
     if let Some(records) = copied
@@ -1517,9 +1621,14 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
         state.borrows.insert((*destination).to_owned(), records);
     }
     if let Some((destination, parent)) = borrowed_call {
-        // A borrow whose binding the call did not keep (a refused call)
-        // records nothing.
-        if state.pointers.get(&destination).is_some_and(|pointer| {
+        if scalars.contains(&destination) {
+            // A declared scalar receiving a comparison over a borrowed call
+            // (e.g. `ok = otlp != NULL && fetch(otlp, "k") != NULL;`) holds a
+            // scalar value, not a borrowed pointer.
+            state.pointers.remove(&destination);
+        } else if state.pointers.get(&destination).is_some_and(|pointer| {
+            // A borrow whose binding the call did not keep (a refused call)
+            // records nothing.
             matches!(
                 pointer.derivation,
                 Derivation::Derived {
@@ -1528,6 +1637,7 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
                 }
             )
         }) {
+            let resolved_parent = resolve_surviving_parent(&parent, &state.borrows, &pre_borrows);
             state.borrows.insert(
                 destination.clone(),
                 BTreeSet::from([Borrow {
@@ -1536,7 +1646,7 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
                         &destination,
                     ),
                     key: (node.line, destination),
-                    parent,
+                    parent: resolved_parent,
                 }]),
             );
         }

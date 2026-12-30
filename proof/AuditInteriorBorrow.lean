@@ -30,6 +30,10 @@ import QCore.InteriorBorrow
 #print axioms QCore.InteriorBorrow.a_write_through_a_borrow_keeps_it
 #print axioms QCore.InteriorBorrow.a_write_through_a_borrow_does_not_end_it
 #print axioms QCore.InteriorBorrow.a_safe_path_never_uses_an_ended_borrow
+#print axioms QCore.InteriorBorrow.a_nested_take_from_an_ended_parent_is_refused
+#print axioms QCore.InteriorBorrow.a_nested_take_keeps_its_parent_borrow
+#print axioms QCore.InteriorBorrow.a_nested_child_is_in_its_parent_family
 #print axioms QCore.InteriorBorrow.borrow_trace_vectors_hold
 #print axioms QCore.InteriorBorrow.a_lazily_created_child_is_owned_by_the_parent
 #print axioms QCore.InteriorBorrow.a_write_through_a_borrow_ends_its_sibling
+#print axioms QCore.InteriorBorrow.a_nested_take_ends_sibling_and_root_release_ends_chain

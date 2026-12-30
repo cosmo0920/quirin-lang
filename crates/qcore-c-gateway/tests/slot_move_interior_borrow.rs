@@ -529,3 +529,195 @@ fn reading_a_may_alias_peer_of_an_ended_borrow_is_not_a_use_of_the_ended_borrow(
         "real call reading `prev` must still be refused: {real_call:?}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Card BORROW-NESTED-CHILD-CALL: nested borrowed-result calls and whole-call
+// returns of borrowed results (rule 12y)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_nested_borrowed_child_call_keeps_parent_borrow_and_ends_siblings() {
+    if !clang_available() {
+        return;
+    }
+    // Positive: nested borrow chain with literal keys keeps ancestors valid
+    // until the owned root is released last.
+    let nested_ok = one(
+        "void f(void) {\n\
+             char *root = sm_alloc(8);\n\
+             char *a = sm_child(root, \"a\");\n\
+             char *b = sm_child(a, \"b\");\n\
+             char *c = sm_child(b, \"c\");\n\
+             sm_len(c);\n\
+             sm_len(b);\n\
+             sm_len(a);\n\
+             sm_free(root);\n\
+         }",
+        "f",
+    );
+    assert!(nested_ok.safe(), "{nested_ok:?}");
+
+    // Negative: a second nested child on the same parent borrow ends the
+    // earlier child sibling (C04.3.4 rule 3).
+    let sibling_ended = one(
+        "void f(void *root) {\n\
+             char *a = sm_child(root, \"a\");\n\
+             char *b1 = sm_child(a, \"b1\");\n\
+             char *b2 = sm_child(a, \"b2\");\n\
+             sm_len(b2);\n\
+             sm_len(b1);\n\
+         }",
+        "f",
+    );
+    assert!(
+        sibling_ended.refused() && sibling_ended.mentions("interior-borrow-ended"),
+        "earlier child sibling must be ended: {sibling_ended:?}"
+    );
+
+    // Negative: releasing the owning root ends nested child borrows.
+    let after_root_free = one(
+        "void f(void) {\n\
+             char *root = sm_alloc(8);\n\
+             char *a = sm_child(root, \"a\");\n\
+             char *b = sm_child(a, \"b\");\n\
+             sm_free(root);\n\
+             sm_len(b);\n\
+         }",
+        "f",
+    );
+    assert!(
+        after_root_free.refused() && after_root_free.mentions("interior-borrow-ended"),
+        "use of nested child after root release must be refused: {after_root_free:?}"
+    );
+
+    // Negative: releasing a nested borrowed child is refused (never Safe,
+    // never accused as InvalidRelease).
+    let free_nested = one(
+        "void f(void) {\n\
+             char *root = sm_alloc(8);\n\
+             char *a = sm_child(root, \"a\");\n\
+             char *b = sm_child(a, \"b\");\n\
+             sm_free(b);\n\
+             sm_free(root);\n\
+         }",
+        "f",
+    );
+    assert!(free_nested.refused(), "{free_nested:?}");
+    assert!(!free_nested.mentions("InvalidRelease"), "{free_nested:?}");
+
+    // Negative: rebinding the owning root transitively ends nested child
+    // borrows.
+    let rebound_root = one(
+        "void f(void *root, void *other) {\n\
+             char *a = sm_child(root, \"a\");\n\
+             char *b = sm_child(a, \"b\");\n\
+             root = other;\n\
+             sm_len(b);\n\
+         }",
+        "f",
+    );
+    assert!(
+        rebound_root.refused() && rebound_root.mentions("interior-borrow-ended"),
+        "rebinding root must end nested child borrow: {rebound_root:?}"
+    );
+
+    // Fail-closed: a non-scalar pointer argument beside the parent borrow
+    // still ends the parent borrow while the newly returned child stays valid
+    // until root release.
+    let non_scalar_arg_ends_parent = one(
+        "void f(void *root, const char *k) {\n\
+             char *a = sm_child(root, \"a\");\n\
+             char *b = sm_child(a, k);\n\
+             sm_len(b);\n\
+             sm_len(a);\n\
+         }",
+        "f",
+    );
+    assert!(
+        non_scalar_arg_ends_parent.refused()
+            && non_scalar_arg_ends_parent.mentions("interior-borrow-ended"),
+        "non-scalar co-argument must still end parent borrow `a`: {non_scalar_arg_ends_parent:?}"
+    );
+}
+
+#[test]
+fn a_whole_call_return_of_a_nested_borrowed_result_forwards_borrowed_extent() {
+    if !clang_available() {
+        return;
+    }
+    let suite = rows(
+        "void *deep(void *root, const char *k) {\n\
+             void *a = sm_child(root, \"a\");\n\
+             if (!a) { return 0; }\n\
+             void *b = sm_child(a, \"b\");\n\
+             if (!b) { return 0; }\n\
+             return sm_child(b, k);\n\
+         }\n\
+         void ok_caller(void) {\n\
+             char *root = sm_alloc(8);\n\
+             char *leaf = deep(root, \"c\");\n\
+             if (leaf) { sm_len(leaf); }\n\
+             sm_free(root);\n\
+         }\n\
+         void uaf_caller(void) {\n\
+             char *root = sm_alloc(8);\n\
+             char *leaf = deep(root, \"c\");\n\
+             sm_free(root);\n\
+             if (leaf) { sm_len(leaf); }\n\
+         }\n\
+         void free_child_caller(void) {\n\
+             char *root = sm_alloc(8);\n\
+             char *leaf = deep(root, \"c\");\n\
+             if (leaf) { sm_free(leaf); }\n\
+             sm_free(root);\n\
+         }",
+    );
+    assert!(suite["deep"].safe(), "{:?}", suite["deep"]);
+    assert!(suite["ok_caller"].safe(), "{:?}", suite["ok_caller"]);
+    assert!(
+        suite["uaf_caller"].refused() && suite["uaf_caller"].mentions("interior-borrow-ended"),
+        "use after root release through wrapper must be refused: {:?}",
+        suite["uaf_caller"]
+    );
+    assert!(
+        suite["free_child_caller"].refused(),
+        "releasing borrowed child from wrapper must be refused: {:?}",
+        suite["free_child_caller"]
+    );
+
+    // Negative: returning a borrowed child of a local owned root (not a
+    // formal) must never be Safe.
+    let local_root = one(
+        "void *bad_local(const char *k) {\n\
+             char *root = sm_alloc(8);\n\
+             char *a = sm_child(root, \"a\");\n\
+             return sm_child(a, k);\n\
+         }",
+        "bad_local",
+    );
+    assert!(!local_root.safe(), "{local_root:?}");
+
+    // Negative: returning a borrowed child after releasing the formal root
+    // must never be Safe.
+    let uaf_return = one(
+        "void *bad_uaf(void *root, const char *k) {\n\
+             char *a = sm_child(root, \"a\");\n\
+             sm_free(root);\n\
+             return sm_child(a, k);\n\
+         }",
+        "bad_uaf",
+    );
+    assert!(!uaf_return.safe(), "{uaf_return:?}");
+}
+
+#[test]
+fn borrow_trace_vectors_including_nested_children_hold() {
+    use qcore_c_gateway::slot_move_borrow::{BORROW_TRACE_VECTORS, borrow_replay};
+
+    assert_eq!(BORROW_TRACE_VECTORS.len(), 14);
+    for (path, refused) in BORROW_TRACE_VECTORS {
+        let state = borrow_replay(path);
+        assert_eq!(state.refused, refused, "{path:?}");
+        assert!(state.owed.is_empty(), "a borrow is never owed: {path:?}");
+    }
+}

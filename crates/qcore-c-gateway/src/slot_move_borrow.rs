@@ -409,7 +409,7 @@ pub fn borrow_replay(events: &[BorrowEvent]) -> BorrowState {
 
 /// `(path, refused)`, shared with `QCore.InteriorBorrow`
 /// (`borrow_trace_vectors_hold`). Name 0 is the parent.
-pub const BORROW_TRACE_VECTORS: [(&[BorrowEvent], bool); 8] = [
+pub const BORROW_TRACE_VECTORS: [(&[BorrowEvent], bool); 14] = [
     // Use after the parent's release: refused.
     (
         &[
@@ -523,6 +523,130 @@ pub const BORROW_TRACE_VECTORS: [(&[BorrowEvent], bool); 8] = [
             BorrowEvent::Use(2),
         ],
         false,
+    ),
+    // Card BORROW-NESTED-CHILD-CALL: a nested borrow chain keeps every ancestor
+    // valid while the root lives, and releasing the root last is no refusal.
+    (
+        &[
+            BorrowEvent::Take {
+                borrow: 1,
+                parent: 0,
+                created: true,
+            },
+            BorrowEvent::Take {
+                borrow: 2,
+                parent: 1,
+                created: true,
+            },
+            BorrowEvent::Take {
+                borrow: 3,
+                parent: 2,
+                created: true,
+            },
+            BorrowEvent::Use(3),
+            BorrowEvent::Use(2),
+            BorrowEvent::Use(1),
+            BorrowEvent::Release(0),
+        ],
+        false,
+    ),
+    // A nested lazily-created child on a live borrow ends a sibling of that
+    // parent borrow (C04.3.4 rule 3).
+    (
+        &[
+            BorrowEvent::Take {
+                borrow: 1,
+                parent: 0,
+                created: false,
+            },
+            BorrowEvent::Take {
+                borrow: 2,
+                parent: 0,
+                created: false,
+            },
+            BorrowEvent::Take {
+                borrow: 3,
+                parent: 1,
+                created: true,
+            },
+            BorrowEvent::Use(2),
+        ],
+        true,
+    ),
+    // A second lazily-created child on the same parent borrow ends the earlier
+    // child sibling.
+    (
+        &[
+            BorrowEvent::Take {
+                borrow: 1,
+                parent: 0,
+                created: true,
+            },
+            BorrowEvent::Take {
+                borrow: 2,
+                parent: 1,
+                created: true,
+            },
+            BorrowEvent::Take {
+                borrow: 3,
+                parent: 1,
+                created: true,
+            },
+            BorrowEvent::Use(2),
+        ],
+        true,
+    ),
+    // Releasing the owning root ends nested child borrows.
+    (
+        &[
+            BorrowEvent::Take {
+                borrow: 1,
+                parent: 0,
+                created: true,
+            },
+            BorrowEvent::Take {
+                borrow: 2,
+                parent: 1,
+                created: true,
+            },
+            BorrowEvent::Release(0),
+            BorrowEvent::Use(2),
+        ],
+        true,
+    ),
+    // Releasing a nested borrowed child is refused.
+    (
+        &[
+            BorrowEvent::Take {
+                borrow: 1,
+                parent: 0,
+                created: true,
+            },
+            BorrowEvent::Take {
+                borrow: 2,
+                parent: 1,
+                created: true,
+            },
+            BorrowEvent::Release(2),
+        ],
+        true,
+    ),
+    // Taking a nested borrow from an already-ended parent borrow is refused.
+    (
+        &[
+            BorrowEvent::Take {
+                borrow: 1,
+                parent: 0,
+                created: true,
+            },
+            BorrowEvent::Release(0),
+            BorrowEvent::Take {
+                borrow: 2,
+                parent: 1,
+                created: true,
+            },
+        ],
+        true,
     ),
 ];
 

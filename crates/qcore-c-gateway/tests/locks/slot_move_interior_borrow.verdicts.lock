@@ -55,6 +55,7 @@
       "contracts": "fb_chunk_lifecycle_tip",
       "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
+        "UnknownAlias { variable: \"ins/flb_input_name()\" }",
         "call to `flb_input_name` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-parameter-contradiction)"
       ],
       "entry": "caller",
@@ -128,13 +129,11 @@
     "external_metadata_chain_tip": {
       "contracts": "external_metadata_tip",
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
-      "diagnostics": [
-        "unmodeled call, aggregate or indirect access in return expression"
-      ],
+      "diagnostics": [],
       "entry": "chain",
-      "rule_citation": null,
+      "rule_citation": "12y",
       "source_sha256": "47bb34864dee415da99691beb6636f42eb53bd670e52fc8af2a28d15e9fb0d6f",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "external_metadata_failure_falls_through_withdraws": {
       "contracts": "external_metadata_tip",
@@ -172,18 +171,18 @@
     "external_metadata_owned_root_released_last": {
       "contracts": "external_metadata_tip",
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
-      "diagnostics": [
-        "use of `ok` after its object moved or its parent changed (interior-borrow-ended)"
-      ],
+      "diagnostics": [],
       "entry": "caller",
-      "rule_citation": null,
+      "rule_citation": "12y",
       "source_sha256": "5e81c9add9ebd10c02322d3aa705ad941b93a01c80130786367c4cb681f2f9f0",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "external_metadata_pinned_body_chain": {
       "contracts": "external_metadata_tip",
       "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
+        "UnknownAlias { variable: \"metrics/get_or_create_external_metadata_kvlist()\" }",
+        "UnknownAlias { variable: \"otlp/get_or_create_external_metadata_kvlist()\" }",
         "unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "chain",
