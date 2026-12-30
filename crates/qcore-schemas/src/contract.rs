@@ -3839,15 +3839,23 @@ impl ResourceContracts {
         &self.refuted_by_body
     }
 
-    /// Record an audit's refutation table. Only a name of the function map
-    /// is kept: a table entry for a declaration not in force here (withheld
-    /// for review or a pin, or never declared) has no call site to hold.
+    /// Record an audit's refutation table. Only a name in force here (in the
+    /// function map, a non-withheld platform variant, or a side-table
+    /// relational/retaining contract) is kept: a table entry for a declaration
+    /// not in force here (withheld for review or a pin, or never declared) has
+    /// no call site to hold.
     pub fn set_refuted_by_body(&mut self, table: &crate::contract_refutation::RefutationTable) {
         // Card CONTRACT-PIN-PER-PLATFORM: a variant in force keeps the
         // refutation although the default is withheld; specialising to a
         // target drops it where the declaration that applies is withheld.
+        // Card UNINIT-ARG-RELATIONAL-CONTRACT-NOT-APPLIED: relational and
+        // retaining declarations are disjoint from `functions`, so keep their
+        // refutations in force too.
         let in_force = |name: &str| {
             self.functions.contains_key(name)
+                || self.relational.contains_key(name)
+                || self.retaining.contains_key(name)
+                || self.guarded_retaining.contains_key(name)
                 || self
                     .platform_functions
                     .get(name)

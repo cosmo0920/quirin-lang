@@ -4229,8 +4229,10 @@ impl Review<'_> {
                             state.missing.remove(id);
                             continue;
                         }
+                        let refuted = self.contracts.refuted_by_body().contains_key(name);
                         let plain = self.contracts.relational_contract(name).is_none();
-                        if let Some(contract) = self.contracts.functions().get(name)
+                        if !refuted
+                            && let Some(contract) = self.contracts.functions().get(name)
                             && plain
                             && contract.parameters.len() == args.len()
                             && out_mode(contract.parameters.get(i))
@@ -4244,12 +4246,16 @@ impl Review<'_> {
                         // in the retaining table, whose custody it does not
                         // change. A retaining declaration its unit's body
                         // withdrew is not read.
-                        let declared = self.contracts.functions().get(name).or_else(|| {
-                            self.contracts
-                                .retaining_contract(name)
-                                .filter(|retaining| !retaining.references_withdrawn)
-                                .map(|retaining| &retaining.contract)
-                        });
+                        let declared = (!refuted)
+                            .then(|| {
+                                self.contracts.functions().get(name).or_else(|| {
+                                    self.contracts
+                                        .retaining_contract(name)
+                                        .filter(|retaining| !retaining.references_withdrawn)
+                                        .map(|retaining| &retaining.contract)
+                                })
+                            })
+                            .flatten();
                         // Card OUT-PARAM-WRITTEN-BODY-CHECK: in a defining
                         // unit, withdraw `resource_written(p)` fail-closed
                         // unless every normal return path of the body stores
@@ -6222,6 +6228,12 @@ impl Review<'_> {
             return None;
         }
         let name = callee_name(node)?;
+        // Card UNINIT-ARG-RELATIONAL-CONTRACT-NOT-APPLIED / C06.4: a
+        // declaration refuted by its own body in phase 1 must fail closed at
+        // every call site in phase 2.
+        if self.contracts.refuted_by_body().contains_key(&name) {
+            return None;
+        }
         let arguments = &crate::typed_c_ast::children(node)[1..];
         let relational = self.contracts.relational_contract(&name);
         if let Some(relational) = relational
@@ -8087,7 +8099,9 @@ impl Review<'_> {
                 let g_lo = gst.return_lower_bound;
                 let mut discharged = Vec::new();
                 if gst.relational
+                    && !self.contracts.refuted_by_body().contains_key(&gst.callee)
                     && let Some(relational) = self.contracts.relational_contract(&gst.callee)
+                    && relational.withdrawn.is_none()
                 {
                     let contract = relational.select(edge).or_else(|| {
                         g_lo.and_then(|lo| {
@@ -8155,7 +8169,12 @@ impl Review<'_> {
             }
         }
         if status.relational
+            && !self
+                .contracts
+                .refuted_by_body()
+                .contains_key(&status.callee)
             && let Some(relational) = self.contracts.relational_contract(&status.callee)
+            && relational.withdrawn.is_none()
         {
             let contract = relational.select(edge).or_else(|| {
                 narrowed_lo
@@ -9734,6 +9753,9 @@ fn call_relation_writes_on_edge(cond: &Value, truth: bool, ctx: &IntraTuWalkCtx<
     let Some(callee) = callee_name(call_node) else {
         return Vec::new();
     };
+    if contracts.refuted_by_body().contains_key(&callee) {
+        return Vec::new();
+    }
     let arguments = &crate::typed_c_ast::children(call_node)[1..];
     let mut out = Vec::new();
     if let Some(facts) = effective_written_on_return(
@@ -9813,6 +9835,9 @@ fn record_intra_tu_call_var_guard(
     let Some(callee) = callee_name(call) else {
         return;
     };
+    if contracts.refuted_by_body().contains_key(&callee) {
+        return;
+    }
     let arguments = &crate::typed_c_ast::children(call)[1..];
     if let Some(facts) = effective_written_on_return(
         contracts,
