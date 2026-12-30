@@ -1282,9 +1282,7 @@ impl TypedAccessModel {
             for group in groups {
                 declarators.push(read_declarator(group)?);
             }
-            let qualified = specifiers
-                .iter()
-                .any(|t| REJECTING_QUALIFIERS.contains(t));
+            let qualified = specifiers.iter().any(|t| REJECTING_QUALIFIERS.contains(t));
             let core: Vec<&str> = specifiers
                 .iter()
                 .copied()
@@ -1394,9 +1392,7 @@ impl TypedAccessModel {
             if !ok {
                 continue;
             }
-            let qualified = specifiers
-                .iter()
-                .any(|t| REJECTING_QUALIFIERS.contains(t));
+            let qualified = specifiers.iter().any(|t| REJECTING_QUALIFIERS.contains(t));
             let core: Vec<&str> = specifiers
                 .iter()
                 .copied()

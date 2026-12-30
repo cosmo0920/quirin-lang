@@ -508,6 +508,7 @@ pub(crate) fn store_bases(
 /// `BASE->FIELD` that can occur before an admitted read are the admitted stores
 /// this module already models, under the C effective types premise the whole
 /// module inherits.
+#[allow(clippy::too_many_arguments)]
 fn insulated_bases(
     body: &[&str],
     admissible: &BTreeSet<String>,

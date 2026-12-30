@@ -193,7 +193,9 @@ pub(crate) fn exclusive_union_paths_for_base(
                 continue;
             }
             for (leaf, &kind) in &struct_arm.pointer_fields {
-                let leaf_clean = !analysis.sub_fields_with_suffix_or_mut.contains(leaf.as_str());
+                let leaf_clean = !analysis
+                    .sub_fields_with_suffix_or_mut
+                    .contains(leaf.as_str());
                 if admits_union_path_member(
                     single_struct_def,
                     body_valid,
@@ -365,13 +367,7 @@ fn has_disallowed_postfix(body: &[&str], after: usize) -> bool {
         (Some("-"), Some(">")) => true,
         (Some("+"), Some("+")) | (Some("-"), Some("-")) => true,
         (
-            Some("+")
-            | Some("-")
-            | Some("*")
-            | Some("/")
-            | Some("%")
-            | Some("&")
-            | Some("|")
+            Some("+") | Some("-") | Some("*") | Some("/") | Some("%") | Some("&") | Some("|")
             | Some("^"),
             Some("="),
         ) => true,

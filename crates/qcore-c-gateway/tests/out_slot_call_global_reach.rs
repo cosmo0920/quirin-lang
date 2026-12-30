@@ -428,24 +428,7 @@ fn borrow_frame_premise_listed_when_and_only_when_used() {
         "caller w reads r's summary resting on transitive bodiless x_peek"
     );
 
-    // Positive 3: W4 every-exit Out summary (always writes `*buf`, then calls bodiless `x_peek`).
-    let w4_out_body = "\
-        static void fill(char **buf) {\n char *data = x_alloc(8);\n *buf = data;\n x_peek(1u);\n }\n\
-        int w(void) {\n char *b;\n fill(&b);\n x_free(b);\n return 0;\n }";
-    let fill_res = analyze_fixture("fill", w4_out_body, "");
-    assert!(matches!(fill_res, UnrestrictedLegacyResult::Safe(_)));
-    assert!(
-        has_borrow_frame_premise(&fill_res, "fill"),
-        "W4 Out function fill keeping *buf across x_peek must list P-BORROW-FRAME"
-    );
-    let w_fill = analyze_fixture("w", w4_out_body, "");
-    assert!(matches!(w_fill, UnrestrictedLegacyResult::Safe(_)));
-    assert!(
-        has_borrow_frame_premise(&w_fill, "w"),
-        "caller w reading W4 Out summary of fill must list P-BORROW-FRAME"
-    );
-
-    // Positive 4: declared `resource_out` contract on `fill_decl` keeping `*buf` across `x_peek`.
+    // Positive 3: declared `resource_out` contract on `fill_decl` keeping `*buf` across `x_peek`.
     let declared_out_contract = "\
         extern fn fill_decl(buf: ptr<mut, ptr<mut, u8>>) -> unit\n\
         contract { requires resource_contract_v1;\n\

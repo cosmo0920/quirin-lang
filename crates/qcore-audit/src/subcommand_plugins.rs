@@ -1690,9 +1690,10 @@ pub fn apply_host_report_scope_to_aggregate(
     aggregate: Option<ReasonedVerdict>,
     scope: Option<&HostReportScope>,
 ) -> Option<ReasonedVerdict> {
-    let (Some(aggregate), Some(scope)) = (aggregate, scope) else {
+    let Some(scope) = scope else {
         return aggregate;
     };
+    let aggregate = aggregate?;
     match scope.scope_class() {
         HostScopeClass::WholeCompatible | HostScopeClass::PartialScoped => Some(aggregate),
         HostScopeClass::FailClosedUnknown => {
