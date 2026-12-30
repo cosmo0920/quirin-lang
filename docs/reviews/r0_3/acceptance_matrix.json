@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1075
+  "named_followups": 1070
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15146,20 +15146,6 @@
    "recorded_by": "FQ-16"
   },
   {
-   "id": "CUSTODY-BREAKAGE-OUT-PARAMETER-SINK",
-   "title": "An owned value stored through a formal out slot by a body whose binding the join widened is withheld, not delivered",
-   "why": "Source: the external evaluation of 11 Fluent Bit processor leak findings (user, 2026-12-14), row 1, cm_utils_variant_convert (26af7778, plugins/processor_content_modifier/cm_utils.c:159-447). CB-1 (gateway rule 74q) withdrew the false leak: a refused `*X = V` store now withholds every live identity V may be, a widened binding included, so the row is Unknown with the store refusal as its leaf. What remains is the transfer itself: the declared disposition (ne 0 -> resource_out(output_value, nullable)) is read by rule 12s(2)'s class row only when the whole restricted body validates Safe, and on the fluent-bit-plugin route at 26af7778 this body keeps the widening (more than MAX_ALIAS_TARGETS = 8 sites on `tmp`), the errno indirect read, UnknownAlias input_value and tmp, and calls to uncontracted cfl_variant_create_from_string_s, strtoimax, strtoumax and round (route row measured by CB-1: Unsafe -> Unknown, the three leaks at cm_utils.c:446 <- :355, :359, :435 withdrawn; docs/reports/cb-1-out-parameter-sink/narrow-measurement.json). DISCHARGE: a class-row reading that delivers a slot whose value is a join of fresh sites each delivered exactly once (a per-site or per-path out-slot observation instead of the widened binding), with Lean parity, measured on this row; or a record that widened bodies stay Unknown.",
-   "source": "docs/reports/cb-1-out-parameter-sink/README.md",
-   "recorded_by": "CB-1"
-  },
-  {
-   "id": "CUSTODY-BREAKAGE-HELPER-ADOPTION",
-   "title": "A same-unit helper that adopts its formal into the object it returns, released by a foreign destructor (object_from_variant / cfl_object_destroy)",
-   "why": "Source: the user's evaluation of 11 Fluent Bit processor leak findings (2026-12-14), row 6 (`copy_object`, plugins/processor_fts/fts_logs.c:953/963 at 26af7778b95). Card CB-3 (rule 74aa) made the call fail closed: `object_from_variant` (`obj->variant = v; return obj;`) publishes no summary, so `copy_object`, `result_object` and `empty_object` are Unknown on `call to uncontracted function object_from_variant` instead of a provisional leak. What remains is the positive reading, in two parts. (1) Body and call: a derived adoption summary for a body that stores an unrebound formal `q` into a pointer member `m` of the fresh result `R` it returns (the store on every path to every exit returning `R`, no exit returning NULL reachable from the store), consumed at the call as the inline store reads: the call's result site field-links the actual's identity at `m` (O04-B08), and the result's null edge drops the result's outgoing links so the actual stays with the caller (today `remove_null_site` removes only incoming links). The summary is withheld from the plain function map (rule 74a's hazard otherwise returns). (2) Destructor: `cfl_object_destroy` (lib/cfl/src/cfl_object.c:159-170) is declared `resource_released(o, nullable)` only, so releasing an object with a field-linked variant reports the variant as a residual (P-B08-SHALLOW; fixture `control_06`); its member release needs `quant live #o: cfl_object.variant |-> #released;` (C04.19.6, a declared assumption since the body frees `o`), edited in quirin-provider-cfl with `providers/contracts.py sync`, and a census of its callers before it lands, since a member-path declaration is withheld from the plain function map. DISCHARGE: both parts with Lean parity (the adoption reading equals the inline store reading at both edges of the result) and a measured narrow run at 26af7778b95 where `copy_object` is Safe and the controls metrics_add_kvlist and process_label_modification_kvlist_setting stay provisional Unsafe.",
-   "source": "docs/reports/cb-3-variant-adoption/README.md",
-   "recorded_by": "CB-3"
-  },
-  {
    "id": "CUSTODY-BREAKAGE-SETTER-HANDOFF",
    "title": "Read a rule-70 setter call handed the caller's own allocation as rule 38k's hand-off",
    "why": "Since CB-4, a call set(ctx, p) to a same-unit setter whose derived summary is rule 70's path retention, handed a tracked identity p at a path holder below the caller's unrebound formal, is refused at the exit (retention-undecided) with the leak withheld: Unknown. The direct store ctx->m = p is rule 38k's hand-off (Safe under the stated premise mes_caller_slot) when H1-H3 hold. Fluent Bit processor_sampling's cb_init (sampling_probabilistic.c, sampling_tail.c) would still be Unknown under that reading, because settings is a call actual before the store (H2). DISCHARGE: read such a setter call as the store it performs under rule 38k's conditions and premise (the setter's body exactly the retained stores, every formal Borrowed), with Lean parity and controls; separately decide whether H2 admits a Borrowed call actual before the store.",
@@ -15179,13 +15165,6 @@
    "why": "Found by FQ-31 (OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS). After SSL_shutdown sends its close_notify it still processes TLS 1.3 handshake records (ssl/record/rec_layer_s3.c:946-957 at 3.5.5: 'We ignore any handshake messages sent to us unless they are TLSv1.3 in which case we want to process them'), so a post-handshake Certificate (post-handshake authentication) verifies the peer's chain inside SSL_shutdown. FQ-31 states the lookup method's get_by_subject on SSL_shutdown for that reason. The twelve x509_store_st.* slots (verify_cb ... cleanup_fn), which the four handshake and I/O calls state since OPENSSL-REMAINING-HANDSHAKE-SETTERS, are not stated on SSL_shutdown, and its handshake statement's #slots names the slots of the SSL object and its SSL_CTX, not of the certificate store. DISCHARGE: state the twelve store slots (every actual _) on SSL_shutdown, or show that #slots of the SSL_CTX covers its store's callbacks and say so in C04.18.9. No measured row moves: Fluent Bit registers no store callback.",
    "source": "docs/reports/fq-31-openssl-lookup-method-handshake-invocati/README.md",
    "recorded_by": "FQ-31"
-  },
-  {
-   "id": "OPENSSL-CT-ENABLE-DECLARATIONS",
-   "title": "SSL_CTX_enable_ct and SSL_enable_ct stay undeclared",
-   "why": "FQ-32 lists SSL_CTX_enable_ct and SSL_enable_ct as the CT validation slot's library writers and covers the value they write with openssl_builtin_slot_callbacks, but declares neither, so a function calling one stays Unknown on that call (no contract in force). Their effects at 3.5.5 (ssl/ssl_lib.c:6667-6690): they write ct_permissive or ct_strict with arg NULL through the CT setter, which for a non-NULL callback also requests OCSP stapling (SSL_set_tlsext_status_type), and return 0 when a custom SCT extension handler is registered. DISCHARGE: declare both (page SSL_CTX_set_ct_validation_callback, documented \"1.1.1\") with a contract stating the library-value write (a vocabulary for a slot write of a library value, or a reading that such a write adds nothing to the run's set beside the premise), Lean beside QCore.OpensslLibraryWrittenSlots, and controls. Size: small.",
-   "source": "docs/reports/fq-32-openssl-ct-validation-library-writer/README.md",
-   "recorded_by": "FQ-32-OPENSSL-CT-VALIDATION-LIBRARY-WRITER"
   },
   {
    "id": "OPENSSL-CLIENT-CERT-ENGINE-HANDSHAKE-LOAD",
@@ -15227,13 +15206,6 @@
    "recorded_by": "UNINIT-ARG-CENSUS"
   },
   {
-   "id": "UNINIT-ARG-RELATIONAL-CONTRACT-NOT-APPLIED",
-   "title": "UninitializedCallArgument rows remain where a relational out-contract is declared: 14 sites, 2 with the module selected",
-   "why": "UNINIT-ARG-CENSUS found 14 UninitializedCallArgument sites whose writer declares `resource_on_return(eq, 0, resource_out(output_buffer, ...))`: ctr_mpack_consume_string_or_nil_tag (ctraces/mpack_string_out.qv) 10, ctr_mpack_consume_string_tag (ctraces/resource_mpack_core.qv) 2 and cmt_mpack_consume_string_tag (cmetrics/mpack_string_out.qv) 2. Each use sits in the `result == ..._SUCCESS` branch. On the core-throttle route both ctraces modules are in provider_selection.selected_modules, yet ctr_mpack_utils.c:424,438 (a `while` loop inside the guarded branch of a `for` body) remain. On the current route the contracts record has no provider selection and never names mpack_string_out.qv, so the other 12 may have no relational contract in force. DISCHARGE: establish, with a fixture of the ctr_mpack_utils.c shape and the route's own contract set, whether the source review's contract set or the walk loses the class; fix or record the measured reason. OUT-PARAM-ON-RETURN-INIT should add this shape as a control.",
-   "source": "docs/reports/uninit-arg-census/README.md",
-   "recorded_by": "UNINIT-ARG-CENSUS"
-  },
-  {
    "id": "FIXED-ARRAY-WRITE-BOUND-SHAPES",
    "title": "17 FixedArrayWrite sites refused bounds-unsupported-range for index shapes the interval model does not read",
    "why": "UNINIT-ARG-CENSUS classified the 20 FixedArrayWrite sites of the core-throttle and current function-linker routes (Fluent Bit 26af7778b). Three are `vsnprintf`-return indices (LOG-VSNPRINTF-OVERRUN-WITNESS). The other 17 are:\n- 7 post-incremented counters with no fact tying them to the array (`seen[seen_count++]`, nanopb pb_encode_varint_32 x3, rdkafka_mock_handlers.c:4589,5067, mk_lib.c:645).\n- 5 loop counters bounded by a symbolic count.\n- 3 indices from a call bounded by an argument or by a guard the model does not read: rdkafka_offset.c:209 `r = fread(buf, 1, sizeof(buf) - 1, ...)`; mk_user.c:60 `limit + offset >= user_len` then return; mk_http_parser.c:601 `(unsigned long) len > sizeof(tmp) - 1 || len == 0` then return.\n- 1 callback-loop counter (ctr_mpack_utils.c:429).\n- 1 `8 + i` (rdkafka.c:7231).\nDISCHARGE: pick the shapes with a sound reading (the cast-and-`||` sizeof guard, the guard on a sum, and a call whose return is bounded by its size argument by contract), implement them with Lean parity and controls, and record the rest as boundaries. NOTE by ARRAY-BOUNDS-INDEX-INVALIDATION (base b3c776287): a write in a counted `for` whose index is the counter or a constant plus the counter is now proved, because the increment reads the condition's true edge; rdkafka.c:7231 (`8 + i`) is one of the 17 and is gone at Fluent Bit 1a9b0d532. The other shapes are open.",
@@ -15244,13 +15216,6 @@
    "id": "OUT-PARAM-ON-RETURN-WRITERS-REMAINDER",
    "title": "Census A-direct writers still without a return-correlated write, by writer",
    "why": "Of UNINIT-ARG-CENSUS's 269 A-direct sites (79 writers, Fluent Bit 26af7778b), OUT-PARAM-ON-RETURN-INIT and OUT-PARAM-ON-RETURN-WRITERS-2 move 63. Open by writer: (a) acquisitions needing a C04.13 resource_out disposition and releaser kind, not a written clause: cprof_mpack_consume_binary_tag 12, unpack_basic_type 6, flb_notification_receive 6 (also a possibly partial pipe read), build_profiles_dictionary 3, clone_variant 2 (seven same-named statics), cprof_mpack_consume_string_tag 2, unpack_cfl_kvlist 1, LZ4F_createCompressionContext 4, LZ4F_createDecompressionContext 3, PKCS12_parse 4, rd_kafka_mock_connection_read_request 2, flb_wasm_load_wasm_binary 1; (b) result not a signed integer (pointer, bool, size_t, unsigned long, enum): cmt_double_non_finite_name 3, rd_kafka_txn_curr_api_begin 7, rd_http_get 6, rd_kafka_consumer_group_metadata_write 9, pb_decode_tag 5, pb_decode_varint32 3, pb_get_encoded_size 3, rd_slice_reader 5 and the other rdbuf readers, ERR_get_error_all 3, ERR_peek_last_error_all 3, wasm_runtime_module_malloc 1, rd_kafka_share_find_ack_entry 2 and others in the report's table; (c) cast actual or byte count: flb_ring_buffer_read 1, read 1, sasl_getprop 3, flb_random_bytes 1, rd_kafka_transport_get_socket_error 1; (d) unreviewed librdkafka writers: rd_kafka_cgrp_metadata_refresh 1, rd_kafka_broker_ApiVersion_supported 1, rd_kafka_transport_framed_recv 1, rd_string_split 1, rd_buf_get_write_iov 1, sasl_client_start 2, sasl_client_step 2; (e) already C04.13 dispositions whose rows remain: ctr_mpack_consume_string_or_nil_tag 10, ctr_/cmt_mpack_consume_string_tag 2+2. Unconditional writers (flb_input_chunk_drop_task_route 4, input_metrics_encode 3, request_data_point_count 1) belong to OUT-PARAM-UNCONDITIONAL-WRITERS-REMAINDER. DISCHARGE: per group, the C04.13 dispositions with kinds, a reading for non-int results or counted writes where sound, review of (d), and the audit of (e); each measured against the census.",
-   "source": "docs/reports/out-param-on-return-writers-2/README.md",
-   "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2"
-  },
-  {
-   "id": "RETURN-CORRELATED-WRITE-BODY-CHECK",
-   "title": "A return-correlated write on a file-static helper is not checked against its own body",
-   "why": "OUT-PARAM-ON-RETURN-WRITERS-2 declares resource_on_return(..., resource_written(p)) on five file-static helpers called in their defining units (kvlist_fetch_uint64, prom_label_iter_next, set_up_time_series_for_label_set, point_fingerprint, rd_kafka_broker_name_parse). The clause is a cited, pinned premise (C04.13.3 item 4); in the defining unit no analysis confirms that every return in the class stores through p. DISCHARGE: in a unit that defines the function, withdraw the written facts (fail closed to the observation) unless every return of the body in the class follows a store through p, with Lean parity and controls.",
    "source": "docs/reports/out-param-on-return-writers-2/README.md",
    "recorded_by": "OUT-PARAM-ON-RETURN-WRITERS-2"
   },

@@ -82,25 +82,6 @@ pub(super) fn is_nested_refusal(description: &str) -> bool {
     description.starts_with(NESTED_REFUSAL_HEAD) && description.ends_with(NESTED_REFUSAL_TAIL)
 }
 
-/// Whether a return-position refusal may be consulted by rule 10y's
-/// nested-call return route
-/// (`QCore.RkMockNestedReturnMemberActual.admitsReturnRefusal`).
-///
-/// Card `RK-MOCK-NESTED-RETURN-MEMBER-ACTUAL`: when a whole-call return such
-/// as `return outer(inner(mcluster->ops, rko, -1));` carries a member-path
-/// actual inside a nested call, the lexical indirect-access gate refuses the
-/// synthetic assignment first (`GATE_REFUSAL`), before the nested-call
-/// classifier runs, and W43 re-attributes that refusal onto the `return`.
-/// Consulting `nested_call_return` after `GATE_REFUSAL` lets rule 10y
-/// decompose the call tree inside-out and instantiate each call through rule
-/// 10u (`Parser::instantiate_call`), which applies rule W44's `Borrowed`
-/// member-path read (emitting the base read/deref and second obligations
-/// before the inner call) and fails closed on every non-`Borrowed` formal,
-/// union member, uncontracted callee, or non-nested return.
-pub(super) fn admits_return_refusal(description: &str) -> bool {
-    is_nested_refusal(description) || description == super::call_argument_access::GATE_REFUSAL
-}
-
 pub(super) struct GFacts<'a> {
     contracts: &'a qcore_schemas::contract::ResourceContracts,
     tails: &'a std::collections::BTreeSet<String>,
@@ -817,7 +798,7 @@ impl Parser<'_> {
                 ..
             } => match evaluation.as_ref() {
                 LegacyInstruction::Unknown { description, .. }
-                    if admits_return_refusal(description) =>
+                    if is_nested_refusal(description) =>
                 {
                     description.clone()
                 }
@@ -1047,21 +1028,4 @@ pub(super) fn borrowed_view_argument_spans(
     .into_iter()
     .map(|n| (n.argument_start, n.argument_end))
     .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::call_argument_access::GATE_REFUSAL;
-    use super::{NESTED_REFUSAL_HEAD, NESTED_REFUSAL_TAIL, admits_return_refusal};
-
-    #[test]
-    fn admits_return_refusal_accepts_nested_and_gate_refusals_only() {
-        let nested = format!("{NESTED_REFUSAL_HEAD}mock_op_req{NESTED_REFUSAL_TAIL}");
-        assert!(admits_return_refusal(&nested));
-        assert!(admits_return_refusal(GATE_REFUSAL));
-        assert!(!admits_return_refusal(
-            "call to `mock_op_req` has no resource contract in force"
-        ));
-        assert!(!admits_return_refusal(""));
-    }
 }

@@ -488,97 +488,6 @@ fn arrow_at(texts: &[&str], index: usize) -> bool {
     texts.get(index) == Some(&"-") && texts.get(index + 1) == Some(&">")
 }
 
-/// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: whether the `.` member selection
-/// at `dot_index` (whose member identifier is at `member`) has its result
-/// dereferenced (`r.q->n`, `(r.q)->n`, `r.q[0]`, `(r.q)[0]`, `*r.q`,
-/// `*(r.q)`, `*(T *)r.q`).
-///
-/// Family S does not track record-value pointer members' nullness, so any
-/// dereference of a `.` member refuses fail-closed. Plain scalar members
-/// (`r.n`, `r.inner.n`, `(*p).n`, `2 * r.n`) are not dereferenced and stay
-/// admitted.
-fn dot_member_dereferenced(
-    texts: &[&str],
-    dot_index: usize,
-    member: usize,
-    names: &impl NameFacts,
-) -> bool {
-    let mut after = member + 1;
-    while texts.get(after) == Some(&")") {
-        after += 1;
-    }
-    if arrow_at(texts, after) || texts.get(after) == Some(&"[") {
-        return true;
-    }
-    if outside_dereference(texts, member, names) {
-        return true;
-    }
-    // Check for a unary `*` directly preceding the postfix expression ending
-    // at `dot_index` (e.g. `*r.q`, `*a[i].q`, `*(T *)r.q`).
-    let mut at = dot_index;
-    while at > 0 {
-        match texts[at - 1] {
-            ")" | "]" => {
-                let Some(open) = open_of(texts, at - 1) else {
-                    return true;
-                };
-                at = open;
-                if texts[at] == "[" {
-                    continue;
-                }
-                break;
-            }
-            word if super::is_identifier(word) => {
-                at -= 1;
-                if at >= 1 && texts[at - 1] == "." {
-                    at -= 1;
-                    continue;
-                }
-                if at >= 2 && arrow_at(texts, at - 2) {
-                    at -= 2;
-                    continue;
-                }
-                break;
-            }
-            _ => break,
-        }
-    }
-    while at > 0
-        && texts[at - 1] == ")"
-        && let Some(open) = crate::cast_semantics::type_group_open(texts, at - 1)
-    {
-        at = open;
-    }
-    at > 0 && texts[at - 1] == "*" && operator_at(texts, at - 1, names).may_be_unary()
-}
-
-/// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: intermediate dereferenced prefixes
-/// of a pointer chain starting at `root_index` (`p->q->n` yields `["p->q"]`,
-/// `p->q->r->n` yields `["p->q", "p->q->r"]`, `p->q[0]` yields `["p->q"]`).
-fn arrow_chain_prefixes(texts: &[&str], root_index: usize) -> Vec<String> {
-    let mut prefixes = Vec::new();
-    let mut prefix = texts[root_index].to_owned();
-    let mut cursor = root_index + 1;
-    while arrow_at(texts, cursor) {
-        let Some(&field) = texts.get(cursor + 2) else {
-            break;
-        };
-        if !super::is_identifier(field) {
-            break;
-        }
-        let after = cursor + 3;
-        if arrow_at(texts, after) || texts.get(after) == Some(&"[") {
-            prefix.push_str("->");
-            prefix.push_str(field);
-            prefixes.push(prefix.clone());
-            cursor = after;
-        } else {
-            break;
-        }
-    }
-    prefixes
-}
-
 /// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: is the starred name at
 /// `index` the `p` of `(*p).f`? That is `p->f` (C11 6.5.2.3p4) and carries its
 /// C02-P-ALIAS obligation. Asked only of a dereferenced name; a cast between
@@ -1401,14 +1310,6 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
                 {
                     return None;
                 }
-                // Card RECORD-VALUE-NULL-MEMBER-DEREF: a `.` member selection
-                // whose result is dereferenced (`r.q->n`, `(r.q)->n`,
-                // `r.q[0]`, `(r.q)[0]`, `*r.q`, `*(r.q)`) dereferences a
-                // record value's pointer member whose nullness family S does
-                // not track. Refuse fail-closed.
-                if text == "." && dot_member_dereferenced(texts, index, member, names) {
-                    return None;
-                }
                 index = member + 1;
                 continue;
             }
@@ -1463,12 +1364,6 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
             // the flow check stands behind the syntactic premise.
             if arrow_at(texts, index + 1) {
                 push_once(&mut read.arrow_roots, text);
-                // Card RECORD-VALUE-NULL-MEMBER-DEREF: intermediate links of a
-                // `p->q->n` or `p->q[0]` chain carry their own base obligation
-                // so a null store (`p->q = 0`) refuses with `unknown_alias:p->q`.
-                for prefix in arrow_chain_prefixes(texts, index) {
-                    push_once(&mut read.bases, &prefix);
-                }
             }
             // Rule 74h: a base when either reading dereferences it, the
             // union of both readings' bases. Rule 74r: also when a `*`
@@ -1914,9 +1809,7 @@ impl Parser<'_> {
                     .chain(
                         read.bases
                             .iter()
-                            .filter(|base| {
-                                !read.arrow_roots.contains(base) && !base.contains("->")
-                            }),
+                            .filter(|base| !read.arrow_roots.contains(base)),
                     )
                     .filter_map(|root| self.read_alias(Some(root)))
                     .collect(),
