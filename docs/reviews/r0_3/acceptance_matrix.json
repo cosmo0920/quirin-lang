@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1165
+  "named_followups": 1160
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15801,13 +15801,6 @@
    "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
   },
   {
-   "id": "LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS",
-   "title": "The loop-owner census does not read a plain step or compound assignment of a local as an assignment",
-   "why": "loop_owner_instance::assignments lists `x = v` and, since FQ75-OTHER-ADJACENCY-WRITE-READERS, the parenthesised writes, but no plain `x ++`, `-- x` or `x op= v`, so a parameter or instance stepped that way still counts as unassigned or assigned once; and loop_owner_coro_plugin::untyped_member does not read `& b->flags` as a possible write. Fail-open in principle. loop_owner_property_keys.rs reads one index that is stepped on purpose, so the function cannot simply list steps. DISCHARGE: a separate stepped check at each caller that needs an unwritten name, with a census control per premise.",
-   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
-   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
-  },
-  {
    "id": "GROUP-WRITE-READER-OVER-REFUSALS",
    "title": "The group write reader takes some reads for writes",
    "why": "Precision only, each a refusal. lexical_nested_assignment::parenthesised_writes takes `if (p) ++q;`, `(p) >= 1` (COMPOUND_HEADS[3..] holds `>`) and `(p) - -1` for writes of p, in the never-bound closure and FQ-75's readers; legacy_callback_route::rebound takes `x == y` for a write of x (an unfused `= =`). DISCHARGE: narrow each reading with the matching Lean amendment (QCore.OtherAdjacencyWriteReaders.strictGroupWrites is the first form) and a measured re-pin; no Unknown moves to Safe without it.",
@@ -15820,12 +15813,6 @@
    "why": "Two passages of libc/socket.qv before its address lookup section, and the omission list of libc/stream_path_helpers.qv, say getaddrinfo/freeaddrinfo are not declared and that the closed kind set has no addrinfo kind. Both are false since d4dfa8f5e. No verdict depends on them. DISCHARGE: correct the comments, run providers/contracts.py sync and resync the verdict locks whose contracts_sha256 covers the two modules, in one commit.",
    "source": "docs/reports/addrinfo-resource-kind/README.md",
    "recorded_by": "ADDRINFO-RESOURCE-KIND"
-  },
-  {
-   "id": "CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE",
-   "title": "An uninitialised object that unread code stores where a read pointer finds it is not seen",
-   "why": "Soundness, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by it. What a call that is not read returns, or leaves in a pointer it is given the address of, is refused until an init; what it stores in a field or a void pointer is not. Measured on a fixture: `start_something(&e); p = e.data;`, where start_something is not read, keeps a use of p's condvar admitted where the program initialises the field somewhere. DISCHARGE: derive which unread calls can store an object with this condvar field (a declared effect, or the type's visibility), refuse a use through a pointer loaded after one, with controls and the moved rows listed. The control `an_object_unread_code_stores_is_not_seen_yet` pins today's answer.",
-   "source": "docs/reports/condvar-never-initialised/README.md"
   },
   {
    "id": "FRAGMENT-PARTIAL-LINK",
@@ -15912,32 +15899,11 @@
    "recorded_by": "CONF-NESTED-WORKERS-STACK-CELLS"
   },
   {
-   "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
-   "title": "The generation-liveness source-to-trace theorem covers today's admitted shape only",
-   "why": "Row R01. QCore.SourceLivenessTrace.lower covers the scoped-task shape generation_liveness::module_paths admits: creator-owned i32 Buffers, creator writes, one read loan per creation, single-block workers. BLOCKED BY CONF-LIFETIME-SOURCE-SHAPES: when that entry admits a moved Buffer, a worker write or allocation, a typed payload, an error-raising or multi-block worker, a write lease or a nested worker, extend Code, World and lower by the form and keep path_sound_iff_admitted and accepted_program_is_certified for the larger grammar, with new rows in source_liveness_trace.vectors.json and a mutation caught. AMENDED by the second slice of card CONF-LIFETIME-SOURCE-SHAPES: the moved Buffer and the worker's write are UNBLOCKED. generation_liveness::module_paths admits a worker with owned `i32` parameters that reads, writes and drops them and returns a scalar or one of them; QCore.SourceLivenessTrace.lower does not, and path_is_plain states that its paths hold no such fact. To extend it: a Param and an Arg for an owned Buffer, WorkerStep writes and drops, a Buffer result, a World ledger of which child holds which generation, and the join that brings one back; then path_sound_iff_admitted and accepted_program_is_certified. Both need LIVENESS-PHASES-CUSTODY-PROOF first. Still blocked by CONF-LIFETIME-SOURCE-SHAPES: a worker allocation, a typed payload, an error-raising or multi-block worker, a write lease and a nested worker. AMENDED by the third slice of card CONF-LIFETIME-SOURCE-SHAPES: the worker's allocation, a worker whose branches are allocations and a worker that raises an error carrying nothing are UNBLOCKED. generation_liveness::module_paths walks every path of such a worker and takes the creator's TryOutcome edge from it; QCore.SourceLivenessTrace.lower has neither, and path_is_plain states that its paths hold no workerCreate. To extend it, beside the steps for the moved Buffer: a worker's own list of paths, an allocation step with a per-task count for the identity, a raising end, and the join whose edge the worker's path decides. Still blocked by CONF-LIFETIME-SOURCE-SHAPES: a typed payload, an error that carries a Buffer, a worker with a raising computation, a write lease and a nested worker.",
-   "source": "docs/reports/liveness-source-trace-fragment/README.md, docs/reports/conf-lifetime-moved-buffers/README.md, docs/reports/conf-lifetime-worker-allocations/README.md",
-   "recorded_by": "LIVENESS-SOURCE-TRACE-FRAGMENT"
-  },
-  {
    "id": "MAY-ALIAS-SCALAR-POINTEE",
    "title": "*p after a release of a same-typed scalar pointer is Safe",
    "why": "SOUNDNESS. `int w(int *p, int *q) { k_free(q); return *p; }` and `p[i]` are Safe: the may-alias obligation is kept per record class and two `int *` have none. Named in the limits of may_alias.rs. DISCHARGE: a class for scalar pointees, with the C11 6.5p7 character-type exception, measured on Fluent Bit first.",
    "source": "docs/reports/unread-member-spellings/README.md",
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
-  },
-  {
-   "id": "PARALLEL-RACE-UNREAD-BASE-PRECISION",
-   "title": "A chain or element base in a worker refuses the race report even where a lock is held",
-   "why": "PRECISION. On Fluent Bit 1a9b0d532 the compile-database route goes from 5 to 104 diagnostics: 99 functions gain one Unknown for `p->a->f`, `p->a[i].f` or a cast base. Both reports were already provisional Unsafe, so no report verdict moves. DISCHARGE: the extractor resolves a chain to an object path and compares held locks on it.",
-   "source": "docs/reports/unread-member-spellings/README.md",
-   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
-  },
-  {
-   "id": "DECLARED-MEMBER-UNREAD-POINTEE",
-   "title": "A pointer to an opaque or unnamed record is refused as one that may hold a declared member",
-   "why": "PRECISION. Handing on or converting a pointer to a record the unit does not define (`OPENSSL_STACK *`, `struct cfl_arena *`) or to an unnamed struct undecides the counts, because AggregateFacts::pointee_reaches does not read the type. Fluent Bit 1a9b0d532: 14 rows, all Unknown before (report section 4). The unnamed half has the cause of DECLARED-MEMBER-STORE-UNNAMED-RECORD. DISCHARGE: the unnamed record is resolved from the place Clang prints or the member's own declaration, and what a record the unit does not define may hold is decided by a stated rule.",
-   "source": "docs/reports/declared-member-indirect-writes/README.md",
-   "recorded_by": "DECLARED-MEMBER-INDIRECT-WRITES"
   },
   {
    "id": "ARRAY-ACCESS-SHAPES-NOT-INVENTORIED",
