@@ -3484,10 +3484,6 @@ fn analyze_cfg_with_entry_collected(
         &mut diagnostics,
     );
     report_retained_loop_exit_edges(&cfg, &incoming, &context.site_kinds, &mut diagnostics);
-    // Card SLOT-NULL-TEST-ORDINARY-BUILDS: every reachable null test of an
-    // `Out` slot (`*NAME`) dereferences `NAME`; record the deref premise from
-    // the settled incoming states so it is schedule-independent.
-    record_slot_null_test_premises(&cfg, &incoming);
     // Card CG04-LOOP-SITE-GENERATIONS: the re-acquisitions an earlier
     // generation reaches, from the settled states (parity only).
     loop_generations_route::record_exposure(&cfg, &incoming);
@@ -10096,34 +10092,12 @@ pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
     }
 }
 
-/// Card SLOT-NULL-TEST-ORDINARY-BUILDS: record the slot-pointer dereference
-/// premise (`null-deref:<function>:<line>:<NAME>`) for every reachable
-/// `BranchOnNull` testing an out-slot place `*NAME`.
-fn record_slot_null_test_premises(cfg: &LegacyCfg, incoming: &[Option<AbstractState>]) {
-    for (node_id, node) in cfg.nodes.iter().enumerate() {
-        if incoming[node_id].is_none() {
-            continue;
-        }
-        if let LegacyInstruction::BranchOnNull { source, .. } = &node.instruction
-            && let Some(slot_formal) = source.strip_prefix('*')
-        {
-            crate::null_premise::note(&cfg.function, node.line, slot_formal);
-        }
-    }
-}
-
 pub(super) fn refine_pointer_null(
     state: &mut AbstractState,
     source: &str,
     assume_null: bool,
 ) -> PointerRefinement {
     let Some(pointer) = state.pointers.get(source).cloned() else {
-        // Card SLOT-NULL-TEST-ORDINARY-BUILDS: an out-slot place `*NAME` that
-        // has not been written on this path holds uninitialized caller memory;
-        // testing it before writing it must fail closed.
-        if source.starts_with('*') {
-            return PointerRefinement::Unknown;
-        }
         // The reduced importer has no scalar type environment. An untracked
         // identifier may be an ordinary integer condition, so leave `pointers`
         // alone, while recording the guard fact for §C04.24 arena-conditional

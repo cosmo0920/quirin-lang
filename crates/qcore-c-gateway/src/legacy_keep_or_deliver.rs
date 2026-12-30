@@ -204,25 +204,8 @@ fn slot_test(texts: &[&str]) -> Option<(String, bool)> {
 }
 
 impl Parser<'_> {
-    /// Whether the slot pointer formal `name` is aliased or shadowed in this
-    /// function's body. Fails closed (`true`) when the body cannot be
-    /// delimited.
-    fn slot_pointer_aliased_or_shadowed(&self, name: &str) -> bool {
-        let Some(body_end) = super::matching(self.tokens, self.owned_out_body_start, "{", "}")
-        else {
-            return true;
-        };
-        let body = self.tokens[self.owned_out_body_start + 1..body_end]
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect::<Vec<_>>();
-        crate::slot_null_test::slot_pointer_aliased_or_shadowed(&body, name)
-    }
-
-    /// The null test of an eligible `Out` slot (`*NAME`) — either under rule
-    /// 85's validation or in an ordinary build where `NAME` is a declared
-    /// `Out` formal that is neither reassigned/addressed nor aliased/shadowed
-    /// (`SLOT-NULL-TEST-ORDINARY-BUILDS`). `None` for every other condition.
+    /// The null test of the slot under validation, as a branch on the slot's
+    /// binding; `None` for every other condition and every other build.
     pub(super) fn slot_null_condition(&self, condition: &[Token]) -> Option<PointerNullCondition> {
         let texts = condition
             .iter()
@@ -235,17 +218,8 @@ impl Parser<'_> {
                 *function == self.typed_path_function && *place == source
             })
         });
-        let is_out_formal = validating || self.own_out_formals.contains(name.as_str());
-        let reassigned_or_addressed = !self.caller_formals.is_stable(&name);
-        let aliased_or_shadowed = is_out_formal
-            && !reassigned_or_addressed
-            && self.slot_pointer_aliased_or_shadowed(&name);
-        crate::slot_null_test::slot_eligible(
-            is_out_formal,
-            reassigned_or_addressed,
-            aliased_or_shadowed,
-        )
-        .then_some(PointerNullCondition {
+        let declared_out = !validating && self.own_out_formals.contains(name.as_str());
+        (validating || declared_out).then_some(PointerNullCondition {
             source,
             true_is_null,
             validity: None,

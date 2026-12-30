@@ -340,12 +340,6 @@ impl CallerFormals {
         }
     }
 
-    /// Whether `name` is a stable (never reassigned, stepped, or address-taken)
-    /// formal parameter of this function.
-    pub fn is_stable(&self, name: &str) -> bool {
-        self.stable.contains(name)
-    }
-
     /// Card LIST-ENTRY-RELEASE-IDENTITY (gateway rule 43): the formal a
     /// container reached from `name` is rooted at: `name` itself when it is a
     /// stable formal, a derived local's root formal, `None` otherwise.
