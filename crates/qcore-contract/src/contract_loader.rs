@@ -2980,6 +2980,9 @@ fn load_function_in(
     // position's own kind and mode once every mode is read.
     let mut failure_uses: Vec<Option<ResourceKind>> = vec![None; decl.parameters.len()];
     let mut confined_writes: BTreeSet<usize> = BTreeSet::new();
+    // Card REALLOC-CO-ACTUAL-TOLERANT-CALLEES (rule 109):
+    // `resource_realloc_reads_before_free(p)`.
+    let mut realloc_reads_before_free: BTreeSet<usize> = BTreeSet::new();
     // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): `resource_written(p)`.
     let mut written_slots: BTreeSet<usize> = BTreeSet::new();
     let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
@@ -3806,6 +3809,19 @@ fn load_function_in(
             if !confined_writes.insert(param_index) {
                 return Err(format!(
                     "duplicate `resource_confined_writes` for parameter `{p}`"
+                ));
+            }
+            continue;
+        }
+        // Card REALLOC-CO-ACTUAL-TOLERANT-CALLEES (rule 109): the callee reads
+        // or tolerates `p` before freeing the reallocated object (or `p` is a
+        // pre-call scalar value). Checked against the result and parameter
+        // modes once every mode is read.
+        if let ["resource_realloc_reads_before_free", p] = words.as_slice() {
+            let param_index = index(p)?;
+            if !realloc_reads_before_free.insert(param_index) {
+                return Err(format!(
+                    "duplicate `resource_realloc_reads_before_free` for parameter `{p}`"
                 ));
             }
             continue;
@@ -4938,6 +4954,32 @@ fn load_function_in(
                 );
             }
         }
+        if !realloc_reads_before_free.is_empty() {
+            let ResourceReturnMode::Reallocated {
+                parameter: realloc_param,
+                ..
+            } = result
+            else {
+                return Err(
+                    "`resource_realloc_reads_before_free` requires a `resource_return_reallocated` result"
+                        .into(),
+                );
+            };
+            for &idx in &realloc_reads_before_free {
+                if idx == realloc_param {
+                    return Err(
+                        "`resource_realloc_reads_before_free` cannot name the reallocated parameter itself"
+                            .into(),
+                    );
+                }
+                if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                    return Err(
+                        "`resource_realloc_reads_before_free` requires a `resource_borrowed` parameter"
+                            .into(),
+                    );
+                }
+            }
+        }
         for effect in &interior_limited {
             let idx = effect.parameter();
             if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
@@ -5106,6 +5148,7 @@ fn load_function_in(
         contract.struct_field_arena_return = struct_field_arena_return.clone();
         contract.multi_parent_borrow = multi_parent_borrow.clone();
         contract.errno_write_set = errno_write_set.clone();
+        contract.realloc_reads_before_free = realloc_reads_before_free.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -8578,5 +8621,111 @@ contract {
             .is_err(),
             "conflicting errno write-set clauses must be rejected"
         );
+
+    #[test]
+    fn realloc_reads_before_free_parses_and_validates_fail_closed() {
+        let valid = "\
+module contract;
+
+extern fn cfl_sds_cat_tol(s: ptr<mut, u8>, str: ptr<const, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nullable);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_realloc_reads_before_free(str);
+    ensures normal resource_realloc_reads_before_free(len);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+
+extern fn flb_sds_increase_tol(s: ptr<mut, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_realloc_reads_before_free(len);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+";
+        let loaded = load_resource_contract_sources(&BTreeMap::from([(
+            "realloc_tol.qv".to_owned(),
+            valid.to_owned(),
+        )]))
+        .expect("valid realloc_reads_before_free contracts must load");
+
+        let cat = loaded.contract("cfl_sds_cat_tol").expect("cfl_sds_cat_tol");
+        assert!(!cat.realloc_tolerates_co_actual(0));
+        assert!(cat.realloc_tolerates_co_actual(1));
+        assert!(cat.realloc_tolerates_co_actual(2));
+
+        let inc = loaded
+            .contract("flb_sds_increase_tol")
+            .expect("flb_sds_increase_tol");
+        assert!(!inc.realloc_tolerates_co_actual(0));
+        assert!(inc.realloc_tolerates_co_actual(1));
+
+        let invalid_cases = [
+            // Not a `resource_return_reallocated` declaration.
+            "\
+module contract;
+
+extern fn not_realloc(s: ptr<mut, u8>, str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_realloc_reads_before_free(str);
+    ensures normal resource_return_owned(nullable);
+};
+",
+            // Names the reallocated parameter itself.
+            "\
+module contract;
+
+extern fn self_param(s: ptr<mut, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_realloc_reads_before_free(s);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+",
+            // Names a non-borrowed parameter (`resource_owned`).
+            "\
+module contract;
+
+extern fn non_borrowed(s: ptr<mut, u8>, other: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_owned(other, nullable);
+    ensures normal resource_realloc_reads_before_free(other);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+",
+            // Duplicate `resource_realloc_reads_before_free` for the same parameter.
+            "\
+module contract;
+
+extern fn dup_tol(s: ptr<mut, u8>, str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_realloc_reads_before_free(str);
+    ensures normal resource_realloc_reads_before_free(str);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+",
+        ];
+
+        for (idx, source) in invalid_cases.iter().enumerate() {
+            let sources = BTreeMap::from([("bad.qv".to_owned(), (*source).to_owned())]);
+            assert!(
+                load_resource_contract_sources(&sources).is_err(),
+                "invalid realloc_reads_before_free case {idx} must be rejected"
+            );
+        }
     }
 }

@@ -585,6 +585,12 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
             ),
         ));
     }
+    for &index in &contract.realloc_reads_before_free {
+        clauses.push(Clause::new(
+            ClauseKind::Premise,
+            format!("resource_realloc_reads_before_free(#{index})"),
+        ));
+    }
     clauses
 }
 

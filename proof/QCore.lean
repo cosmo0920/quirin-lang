@@ -623,6 +623,7 @@ import QCore.ReadLoan
 import QCore.ReadOnlyActualFrame
 import QCore.ReadShare
 import QCore.ReallocCoActual
+import QCore.ReallocCoActualTolerant
 import QCore.ReallocatedReturnWrapper
 import QCore.ReasonCarrier
 import QCore.ReasonCategory

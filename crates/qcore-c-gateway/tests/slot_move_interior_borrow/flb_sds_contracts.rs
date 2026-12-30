@@ -489,3 +489,138 @@ fn a_bound_slot_result_reads_as_a_borrow_of_the_slot() {
     );
     assert!(handed_back.refused(), "{handed_back:?}");
 }
+
+#[test]
+fn tolerant_realloc_co_actuals_are_admitted_while_unsafe_uses_stay_refused() {
+    if !clang_available() {
+        return;
+    }
+    // Card REALLOC-CO-ACTUAL-TOLERANT-CALLEES (rule 109):
+    // - `cfl_sds_cat_tol` declares `resource_realloc_reads_before_free(str)` and
+    //   `resource_realloc_reads_before_free(len)` (tolerates a source inside `s`).
+    // - `flb_sds_inc_tol` declares `resource_realloc_reads_before_free(len)`
+    //   (scalar length evaluated before the call, e.g. `n - flb_sds_alloc(s)`).
+    // - `flb_sds_cat_len_only` declares `resource_realloc_reads_before_free(len)`
+    //   ONLY: scalar `len` mentioning `s` is admitted, while pointer `str`
+    //   naming `s` stays refused fail-closed.
+    // All `usize` positions use `size_t` (spelled `__SIZE_TYPE__` in PRELUDE)
+    // for LLP64/LP64 parity.
+    let extra = "\
+module contract;
+extern fn cfl_sds_cat_tol(s: ptr<mut, u8>, str: ptr<const, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_realloc_reads_before_free(str);
+    ensures normal resource_realloc_reads_before_free(len);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+extern fn flb_sds_inc_tol(s: ptr<mut, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_realloc_reads_before_free(len);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+extern fn flb_sds_cat_len_only(s: ptr<mut, u8>, str: ptr<const, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nonnull);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_realloc_reads_before_free(len);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+";
+    let decls = "\
+flb_sds_t cfl_sds_cat_tol(flb_sds_t s, const char *str, int len);
+flb_sds_t flb_sds_inc_tol(flb_sds_t s, size_t len);
+flb_sds_t flb_sds_cat_len_only(flb_sds_t s, const char *str, int len);
+size_t flb_sds_alloc(flb_sds_t s);
+size_t flb_sds_len(flb_sds_t s);
+";
+
+    // Positive: tolerant pointer co-actual (direct, cast, and alias).
+    for call in [
+        "tmp = cfl_sds_cat_tol(s, s, 1);",
+        "tmp = cfl_sds_cat_tol(s, (const char *) s, 1);",
+        "old = s; tmp = cfl_sds_cat_tol(s, old, 1);",
+    ] {
+        let source = format!(
+            "{decls}\n\
+             int caller(void) {{ flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
+             flb_sds_t old; if (!s) return -1; {call} \
+             if (!tmp) {{ flb_sds_destroy(s); return -1; }} flb_sds_destroy(tmp); return 0; }}"
+        );
+        let row = caller_with(&source, Some(extra));
+        assert!(row.safe(), "{call}: {row:?}");
+    }
+
+    // Positive: tolerant scalar position (`flb_sds_inc_tol(s, flb_sds_alloc(s))`).
+    let scalar_tol = format!(
+        "{decls}\n\
+         int caller(void) {{ flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
+         if (!s) return -1; tmp = flb_sds_inc_tol(s, flb_sds_alloc(s)); \
+         if (!tmp) {{ flb_sds_destroy(s); return -1; }} flb_sds_destroy(tmp); return 0; }}"
+    );
+    let row = caller_with(&scalar_tol, Some(extra));
+    assert!(row.safe(), "tolerant scalar co-actual: {row:?}");
+
+    // Negative: without `resource_realloc_reads_before_free`, scalar co-actual
+    // on `flb_sds_increase` stays refused fail-closed.
+    let scalar_unannotated = format!(
+        "{decls}\n\
+         int caller(void) {{ flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
+         if (!s) return -1; tmp = flb_sds_increase(s, flb_sds_alloc(s)); \
+         if (!tmp) {{ flb_sds_destroy(s); return -1; }} flb_sds_destroy(tmp); return 0; }}"
+    );
+    let row = caller_with(&scalar_unannotated, Some(extra));
+    assert!(
+        row.refused() && row.mentions(CO_ACTUAL),
+        "unannotated scalar co-actual must stay refused: {row:?}"
+    );
+
+    // Negative: partial tolerance (`len` tolerant, `str` unannotated) still
+    // refuses `str` aliasing `s`.
+    let partial_refused = format!(
+        "{decls}\n\
+         int caller(void) {{ flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
+         if (!s) return -1; tmp = flb_sds_cat_len_only(s, s, 1); \
+         if (!tmp) {{ flb_sds_destroy(s); return -1; }} flb_sds_destroy(tmp); return 0; }}"
+    );
+    let row = caller_with(&partial_refused, Some(extra));
+    assert!(
+        row.refused() && row.mentions(CO_ACTUAL),
+        "unannotated pointer co-actual must stay refused: {row:?}"
+    );
+
+    // Negative: post-call use-after-realloc of `s` or `old` after a tolerant
+    // reallocating call stays refused.
+    let uaf_old = format!(
+        "{decls}\n\
+         int caller(void) {{ flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
+         flb_sds_t old; if (!s) return -1; old = s; tmp = cfl_sds_cat_tol(s, old, 1); \
+         if (!tmp) {{ flb_sds_destroy(s); return -1; }} use_str(old); \
+         flb_sds_destroy(tmp); return 0; }}"
+    );
+    let row = caller_with(&uaf_old, Some(extra));
+    assert!(
+        row.refused(),
+        "post-call use of old alias must stay refused: {row:?}"
+    );
+
+    // Negative: failure arm forgetting to destroy `s` after a tolerant call
+    // still flags Leak (`Unsafe`).
+    let leak_fail = format!(
+        "{decls}\n\
+         int caller(void) {{ flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
+         if (!s) return -1; tmp = cfl_sds_cat_tol(s, s, 1); \
+         if (!tmp) {{ return -1; }} flb_sds_destroy(tmp); return 0; }}"
+    );
+    let row = caller_with(&leak_fail, Some(extra));
+    assert_eq!(row.status, AnalysisStatus::Unsafe, "{row:?}");
+    assert!(row.mentions("Leak"), "{row:?}");
+}

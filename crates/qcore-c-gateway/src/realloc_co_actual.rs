@@ -39,7 +39,7 @@
 //! `QCore.ReallocCoActual`, bound by [`CO_ACTUAL_VECTORS`] and
 //! [`CO_ACTUAL_TRACE_VECTORS`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::{ResourceFunctionContract, ResourceReturnMode};
 
@@ -110,11 +110,56 @@ pub const CO_ACTUAL_TRACE_VECTORS: [(&[Bind], u8, &[u8], bool); 6] = [
     (&[(1, 1)], 0, &[1], false),
 ];
 
+/// Card **REALLOC-CO-ACTUAL-TOLERANT-CALLEES**: whether position `index` of a
+/// reallocating call must be checked for co-actual aliasing against
+/// `reallocated_param`.
+///
+/// The reallocated parameter itself is never a co-actual. A parameter position
+/// explicitly declared `resource_realloc_reads_before_free(p)`
+/// (`tolerant_params`) is read/tolerated before the old object is freed (or is
+/// a pre-call scalar value) and is skipped. Every other position—including
+/// unannotated parameters and variadic tail arguments—is checked fail-closed.
+/// Mirrors `QCore.ReallocCoActualTolerant.positionChecked`.
+#[must_use]
+pub fn position_checked(
+    reallocated_param: usize,
+    tolerant_params: &BTreeSet<usize>,
+    index: usize,
+) -> bool {
+    index != reallocated_param && !tolerant_params.contains(&index)
+}
+
+/// Card **REALLOC-CO-ACTUAL-TOLERANT-CALLEES**: replay of one reallocating
+/// call with positional actuals `actual_reads` (`(param_index, names)`) and
+/// `tolerant_params` (`resource_realloc_reads_before_free` positions).
+/// Mirrors `QCore.ReallocCoActualTolerant.refusedTolerant`.
+#[must_use]
+pub fn tolerant_co_actual_refused(
+    bindings: &[Bind],
+    reallocated_param: usize,
+    reallocated_name: u8,
+    tolerant_params: &[usize],
+    actual_reads: &[(usize, &[u8])],
+) -> bool {
+    let tolerant: BTreeSet<usize> = tolerant_params.iter().copied().collect();
+    let checked_reads: Vec<u8> = actual_reads
+        .iter()
+        .filter(|(idx, _)| position_checked(reallocated_param, &tolerant, *idx))
+        .flat_map(|(_, names)| names.iter().copied())
+        .collect();
+    co_actual_refused(bindings, reallocated_name, &checked_reads)
+}
+
 /// The names the other actuals of a reallocating call mention, every
 /// identifier at any depth outside a parenthesised `sizeof` operand (a member
 /// name after `->` or `.` excepted: its base is read instead), or
 /// `None` when `raw` (the call's actuals as token texts) is unread. Empty for
 /// a contract whose result is not a reallocation.
+///
+/// Card **REALLOC-CO-ACTUAL-TOLERANT-CALLEES**: positions explicitly declared
+/// `resource_realloc_reads_before_free(p)` on `contract` are skipped; all
+/// other non-reallocated positions (including variadic tail arguments) remain
+/// checked fail-closed.
 #[must_use]
 pub fn reads(raw: Option<&[&[&str]]>, contract: &ResourceFunctionContract) -> Option<Vec<String>> {
     let ResourceReturnMode::Reallocated { parameter, .. } = contract.result else {
@@ -124,7 +169,9 @@ pub fn reads(raw: Option<&[&[&str]]>, contract: &ResourceFunctionContract) -> Op
     let mut names = raw
         .iter()
         .enumerate()
-        .filter(|(index, _)| *index != parameter)
+        .filter(|(index, _)| {
+            position_checked(parameter, &contract.realloc_reads_before_free, *index)
+        })
         .flat_map(|(_, actual)| evaluated_names(actual))
         .collect::<Vec<_>>();
     names.sort();
@@ -280,5 +327,96 @@ mod tests {
             ResourceReturnMode::None,
         );
         assert!(reads(None, &contract).unwrap().is_empty());
+    }
+
+    #[test]
+    fn tolerant_positions_skip_co_actual_reads_while_unannotated_stay_checked() {
+        // Tolerating position 1 (`str`) skips `s`/`old` at position 1, while
+        // position 2 (`len`) stays checked if not listed.
+        let mut tolerant_str = cat();
+        tolerant_str.realloc_reads_before_free.insert(1);
+        let raw: [&[&str]; 3] = [&["s"], &["s"], &["n"]];
+        assert_eq!(reads(Some(&raw), &tolerant_str).unwrap(), ["n"]);
+        // Unannotated position 2 naming `s` is still collected.
+        let raw_unannotated: [&[&str]; 3] = [&["s"], &["s"], &["flb_sds_len", "(", "s", ")"]];
+        assert_eq!(
+            reads(Some(&raw_unannotated), &tolerant_str).unwrap(),
+            ["flb_sds_len", "s"]
+        );
+        // Tolerating both 1 and 2 skips both; variadic tail position 3 is still
+        // collected fail-closed.
+        let mut tolerant_both = tolerant_str.clone();
+        tolerant_both.realloc_reads_before_free.insert(2);
+        assert!(
+            reads(Some(&raw_unannotated), &tolerant_both)
+                .unwrap()
+                .is_empty()
+        );
+        let raw_variadic: [&[&str]; 4] = [&["s"], &["s"], &["n"], &["old"]];
+        assert_eq!(reads(Some(&raw_variadic), &tolerant_both).unwrap(), ["old"]);
+        // Unread actuals stay None (fail-closed) even when tolerant positions
+        // are declared.
+        assert!(reads(None, &tolerant_both).is_none());
+    }
+
+    #[test]
+    fn tolerant_trace_vectors_match_lean_model() {
+        // Matches `QCore.ReallocCoActualTolerant.tolerantTraceVectors`.
+        let cases: &[(&[Bind], usize, u8, &[usize], &[(usize, &[u8])], bool)] = &[
+            // No tolerance: `cfl_sds_cat(s, s, n)` refused.
+            (
+                &[(0, 1)],
+                0,
+                0,
+                &[],
+                &[(0, &[0]), (1, &[0]), (2, &[])],
+                true,
+            ),
+            // Tolerance on pos 1 (`str`): `cfl_sds_cat(s, s, n)` admitted.
+            (
+                &[(0, 1)],
+                0,
+                0,
+                &[1],
+                &[(0, &[0]), (1, &[0]), (2, &[])],
+                false,
+            ),
+            // Tolerance on pos 1 (`str`): `old = s; cfl_sds_cat(s, old, n)` admitted.
+            (
+                &[(0, 1), (1, 1)],
+                0,
+                0,
+                &[1],
+                &[(0, &[0]), (1, &[1]), (2, &[])],
+                false,
+            ),
+            // Tolerance on pos 1 only: unannotated pos 2 naming `s` still refused.
+            (
+                &[(0, 1)],
+                0,
+                0,
+                &[1],
+                &[(0, &[0]), (1, &[0]), (2, &[0])],
+                true,
+            ),
+            // Tolerance on pos 1 (`len`): `flb_sds_increase(s, n - flb_sds_alloc(s))` admitted.
+            (&[(0, 1)], 0, 0, &[1], &[(0, &[0]), (1, &[0])], false),
+            // Tolerance on pos 1 and 2: unannotated variadic tail pos 3 naming alias still refused.
+            (
+                &[(0, 1), (1, 1)],
+                0,
+                0,
+                &[1, 2],
+                &[(0, &[0]), (1, &[0]), (2, &[0]), (3, &[1])],
+                true,
+            ),
+        ];
+        for &(bindings, rp, name, tolerant, actuals, expected) in cases {
+            assert_eq!(
+                tolerant_co_actual_refused(bindings, rp, name, tolerant, actuals),
+                expected,
+                "{bindings:?} rp={rp} name={name} tolerant={tolerant:?} actuals={actuals:?}"
+            );
+        }
     }
 }

@@ -500,6 +500,17 @@ pub enum ErrnoWriteSet {
     /// callee can store `K` (deciding a genuine leak as `Unsafe`); values
     /// outside the set are proven not to be stored by this callee.
     MayStore(BTreeSet<String>),
+    /// Card **REALLOC-CO-ACTUAL-TOLERANT-CALLEES** (gateway rule 109):
+    /// `resource_realloc_reads_before_free(p)` positions on a
+    /// `resource_return_reallocated` declaration. Each listed `Borrowed`
+    /// parameter is either read/tolerated by the callee before freeing the
+    /// reallocated object (e.g., `cfl_sds_cat`'s `str`) or is a scalar value
+    /// evaluated before the call (e.g., `flb_sds_increase`'s `len`), so rule
+    /// 109 does not refuse a co-actual at that position naming the reallocated
+    /// object. Omitted when empty so existing serialized contracts remain
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub realloc_reads_before_free: BTreeSet<usize>,
 }
 
 /// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
@@ -807,6 +818,8 @@ impl std::fmt::Debug for ResourceFunctionContract {
         }
         if let Some(write_set) = &self.errno_write_set {
             debug.field("errno_write_set", write_set);
+        if !self.realloc_reads_before_free.is_empty() {
+            debug.field("realloc_reads_before_free", &self.realloc_reads_before_free);
         }
         debug.finish()
     }
@@ -841,6 +854,7 @@ impl ResourceFunctionContract {
             struct_field_arena_return: None,
             multi_parent_borrow: None,
             errno_write_set: None,
+            realloc_reads_before_free: BTreeSet::new(),
         }
     }
 
@@ -894,6 +908,9 @@ impl ResourceFunctionContract {
         // Card CUSTODY-BREAKAGE-ERRNO-WRITE-SET: no derived custody summary
         // states an errno write-set.
         projection.errno_write_set = None;
+        // Card REALLOC-CO-ACTUAL-TOLERANT-CALLEES: no derived summary states
+        // reallocation co-actual evaluation/read order.
+        projection.realloc_reads_before_free.clear();
         projection
     }
 
@@ -929,6 +946,14 @@ impl ResourceFunctionContract {
     #[must_use]
     pub fn is_failure_use(&self, index: usize) -> bool {
         self.failure_uses.contains(&index)
+    }
+
+    /// Card REALLOC-CO-ACTUAL-TOLERANT-CALLEES: whether parameter `index` is
+    /// declared read before the reallocated object is freed
+    /// (`resource_realloc_reads_before_free`).
+    #[must_use]
+    pub fn realloc_tolerates_co_actual(&self, index: usize) -> bool {
+        self.realloc_reads_before_free.contains(&index)
     }
 
     /// The kind of parameter `index`: heap unless declared otherwise.
@@ -1025,6 +1050,9 @@ impl ResourceFunctionContract {
 
         let mut written = self.written.clone();
         written.extend(other.written.iter().copied());
+
+        let mut realloc_reads_before_free = self.realloc_reads_before_free.clone();
+        realloc_reads_before_free.extend(other.realloc_reads_before_free.iter().copied());
 
         let mut interior_limited = self.interior_limited.clone();
         for effect in &other.interior_limited {
@@ -1192,6 +1220,7 @@ impl ResourceFunctionContract {
             struct_field_arena_return,
             multi_parent_borrow,
             errno_write_set,
+            realloc_reads_before_free,
         })
     }
 }
@@ -4800,6 +4829,45 @@ mod contract_union_tests {
         assert!(a_json.contains("errno_write_set"));
         let roundtrip: ResourceFunctionContract =
             serde_json::from_str(&a_json).expect("errno_write_set contract deserializes");
+
+    #[test]
+    fn realloc_reads_before_free_union_serde_and_projection() {
+        let base = ResourceFunctionContract::new(
+            [
+                ResourceParameterMode::Owned { nullable: false },
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+            ],
+            ResourceReturnMode::Reallocated {
+                parameter: 0,
+                nullable: true,
+            },
+        );
+        let mut a = base.clone();
+        a.realloc_reads_before_free.insert(1);
+        let mut b = base.clone();
+        b.realloc_reads_before_free.insert(2);
+
+        let merged = a
+            .try_union(&b)
+            .expect("compatible realloc_reads_before_free must union");
+        assert!(merged.realloc_tolerates_co_actual(1));
+        assert!(merged.realloc_tolerates_co_actual(2));
+        assert!(!merged.realloc_tolerates_co_actual(0));
+        assert!(
+            merged
+                .custody_projection()
+                .realloc_reads_before_free
+                .is_empty()
+        );
+
+        // Backward-compatible serde: empty set omits the field; non-empty round-trips.
+        let base_json = serde_json::to_string(&base).expect("base contract serializes");
+        assert!(!base_json.contains("realloc_reads_before_free"));
+        let a_json = serde_json::to_string(&a).expect("tolerant contract serializes");
+        assert!(a_json.contains("realloc_reads_before_free"));
+        let roundtrip: ResourceFunctionContract =
+            serde_json::from_str(&a_json).expect("tolerant contract deserializes");
         assert_eq!(roundtrip, a);
     }
 }
