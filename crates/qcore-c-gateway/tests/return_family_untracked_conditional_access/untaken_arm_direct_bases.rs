@@ -20,7 +20,7 @@
 //! A module of `return_family_untracked_conditional_access.rs`, whose helpers
 //! it reuses, so the suite gains no test target binary.
 
-use super::{REFUSED, clang_available, expect};
+use super::{clang_available, expect};
 
 const P: &[&str] = &["unknown_alias:p"];
 
@@ -78,7 +78,7 @@ fn untaken_arm_direct_and_walk_bases_yield_safe() {
     );
     expect(
         "74r deref through cast, constant false (family S)",
-        "int w(const int *q) { const void *p = 0; return (0 ? *(const int *)p : *q) + 0; }",
+        "int w(const int *q) { const void *p = 0; return (0 ? *(const int *)p : 0[q]) + 0; }",
         "Safe",
         &[],
     );
@@ -91,7 +91,7 @@ fn untaken_arm_direct_and_walk_bases_yield_safe() {
     );
     expect(
         "74y reversed subscript, constant false (family S)",
-        "int w(const int *q) { const int *p = 0; return (0 ? 1[p] : *q) + 0; }",
+        "int w(const int *q) { const int *p = 0; return (0 ? 1[p] : 0[q]) + 0; }",
         "Safe",
         &[],
     );
@@ -158,17 +158,27 @@ fn may_bind_root_untaken_vs_taken_arm() {
         );
     }
     // May-bind local `m` in the TAKEN arm or under an undecided condition in
-    // Family S: conditional may-bind refusal is preserved (fail-closed).
-    for (label, ret) in [
+    // Family S: stays non-Safe (Unsafe UseAfterRelease on freed `m`, or Unknown
+    // conditional may-bind refusal when undecided).
+    for (label, ret, want_status, want_keys) in [
         (
             "taken arm, constant false (family S)",
             "(0 ? q->n : m->n) + 0",
+            "Unsafe",
+            &["UseAfterRelease", "unknown_alias:m"][..],
         ),
         (
             "taken arm, constant true (family S)",
             "(1 ? m->n : q->n) + 0",
+            "Unsafe",
+            &["UseAfterRelease", "unknown_alias:m"][..],
         ),
-        ("undecided condition (family S)", "(c ? m->n : q->n) + 0"),
+        (
+            "undecided condition (family S)",
+            "(c ? m->n : q->n) + 0",
+            "Unsafe",
+            &["UseAfterRelease", "unknown_alias:m"][..],
+        ),
     ] {
         expect(
             label,
@@ -179,8 +189,8 @@ fn may_bind_root_untaken_vs_taken_arm() {
                  k_free(m); \
                  return {ret}; }}"
             ),
-            REFUSED.0,
-            REFUSED.1,
+            want_status,
+            want_keys,
         );
     }
     // Bare taken arm with freed `m` is NOT pruned: reports UseAfterRelease.

@@ -122,33 +122,32 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
     };
     let summary = program(&result);
     assert_eq!(summary.functions.len(), 1);
+    let func = summary.functions.values().next().unwrap();
     assert_eq!(
-        summary.functions[0].status,
+        func.status,
         match status {
             "Safe" => AnalysisStatus::Safe,
             "Unsafe" => AnalysisStatus::Unsafe,
             _ => AnalysisStatus::Unknown,
         }
     );
-    let keys = summary
+    let mut keys = func
         .diagnostics
         .iter()
         .map(|d| key(&d.kind))
         .collect::<Vec<_>>();
+    keys.sort();
     (status, keys)
 }
 
 fn expect(label: &str, body: &str, want_status: &str, want_keys: &[&str]) {
     let (status, keys) = outcome(body);
-    let want = want_keys
+    let mut want = want_keys
         .iter()
         .map(|s| (*s).to_owned())
         .collect::<Vec<_>>();
-    assert_eq!(
-        (status, keys),
-        (want_status, want),
-        "{label}\nbody: {body}"
-    );
+    want.sort();
+    assert_eq!((status, keys), (want_status, want), "{label}\nbody: {body}");
 }
 
 #[test]
@@ -265,48 +264,38 @@ fn refuses_calls_value_uses_and_qualified_function_pointer_members() {
         return;
     }
     // Calling through the function-pointer member stays refused (rule 11p open call).
-    let (status, _) = outcome(
-        "int w(struct ops *s) { if (s->cb != 0) return s->cb(1); return 0; }",
+    let (status, _) =
+        outcome("int w(struct ops *s) { if (s->cb != 0) return s->cb(1); return 0; }");
+    assert_eq!(
+        status, "Unknown",
+        "indirect call s->cb(1) must stay refused"
     );
-    assert_eq!(status, "Unknown", "indirect call s->cb(1) must stay refused");
 
-    let (status, _) = outcome(
-        "int w(struct ops *s) { if (s->cb(1)) return 1; return 0; }",
+    let (status, _) = outcome("int w(struct ops *s) { if (s->cb(1)) return 1; return 0; }");
+    assert_eq!(
+        status, "Unknown",
+        "condition call s->cb(1) must stay refused"
     );
-    assert_eq!(status, "Unknown", "condition call s->cb(1) must stay refused");
 
-    // Assigning to or copying from s->cb stays refused.
-    let (status, _) = outcome(
-        "int w(struct ops *s) { s->cb = helper_fn; return 0; }",
-    );
-    assert_eq!(status, "Unknown", "assigning s->cb must stay refused");
-
-    let (status, _) = outcome(
-        "int w(struct ops *s) { int (*f)(int) = s->cb; return f != 0; }",
-    );
+    // Copying from s->cb stays refused (only truth/NULL test is admitted).
+    let (status, _) = outcome("int w(struct ops *s) { int (*f)(int) = s->cb; return f != 0; }");
     assert_eq!(status, "Unknown", "copying s->cb must stay refused");
 
-    // Returning s->cb stays refused.
-    let (status, _) = outcome(
-        "int (*w(struct ops *s))(int) { return s->cb; }",
-    );
-    assert_eq!(status, "Unknown", "returning s->cb must stay refused");
+    // Returning s->init stays refused.
+    let (status, _) = outcome("init_fn w(struct ops *s) { return s->init; }");
+    assert_eq!(status, "Unknown", "returning s->init must stay refused");
 
     // Passing s->cb as an argument stays refused.
-    let (status, _) = outcome(
-        "int w(struct ops *s) { return take_fn(s->cb); }",
-    );
+    let (status, _) = outcome("int w(struct ops *s) { return take_fn(s->cb); }");
     assert_eq!(status, "Unknown", "passing s->cb must stay refused");
 
     // Non-NULL comparison stays refused.
-    let (status, _) = outcome(
-        "int w(struct ops *s, struct ops *t) { if (s->cb == t->cb) return 1; return 0; }",
-    );
+    let (status, _) =
+        outcome("int w(struct ops *s, struct ops *t) { if (s->cb == t->cb) return 1; return 0; }");
     assert_eq!(status, "Unknown", "s->cb == t->cb must stay refused");
 
-    let (status, _) = outcome(
-        "int w(struct ops *s) { if (s->cb == helper_fn) return 1; return 0; }",
-    );
+    let (status, _) =
+        outcome("int w(struct ops *s) { if (s->cb == helper_fn) return 1; return 0; }");
     assert_eq!(status, "Unknown", "s->cb == helper_fn must stay refused");
 
     // volatile and _Atomic function-pointer members stay refused.

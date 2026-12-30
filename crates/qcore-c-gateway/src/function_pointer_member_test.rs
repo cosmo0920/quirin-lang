@@ -32,9 +32,10 @@
 //! Lean parity: `proof/QCore/FunctionPointerMemberTest.lean`
 //! (`proof/AuditFunctionPointerMemberTest.lean`).
 
+use crate::borrowed_actual::UntrackedBases;
 use crate::indirect_chain_access::AccessChain;
 use crate::legacy_c::is_null_constant;
-use crate::typed_field_access::{DeclaredType, FunctionTypes, TypedAccessModel, UntrackedBases};
+use crate::typed_field_access::{DeclaredType, FunctionTypes, TypedAccessModel};
 
 /// Bounded number of member selections (`base->a->b->cb` has 3 selections,
 /// matching `indirect_chain_access::CHAIN_SELECTION_LIMIT`).
@@ -240,12 +241,24 @@ mod tests {
         source.split_whitespace().collect()
     }
 
-    fn setup(decls: &str, params: &str, body: &str) -> (TypedAccessModel, FunctionTypes, UntrackedBases) {
+    fn setup(
+        decls: &str,
+        params: &str,
+        body: &str,
+    ) -> (TypedAccessModel, FunctionTypes, UntrackedBases) {
         let model = TypedAccessModel::read(&words(decls));
         let param_words = words(params);
         let body_words = words(body);
-        let types = FunctionTypes::read(&model, &param_words, &body_words);
-        let bases = UntrackedBases::read(&param_words, &body_words);
+        let empty = std::collections::BTreeSet::new();
+        let types = FunctionTypes::read(&model, &param_words, &body_words, &empty);
+        let bases = crate::borrowed_actual::untracked_bases(
+            &body_words,
+            &empty,
+            &qcore_schemas::contract::ResourceContracts::default(),
+            &empty,
+            &model,
+            &types,
+        );
         (model, types, bases)
     }
 
@@ -323,11 +336,7 @@ mod tests {
                          int n ; \
                      } ; \
                      union u { void ( * cb ) ( int ) ; } ;";
-        let (model, types, bases) = setup(
-            decls,
-            "struct s * s , struct s * t , union u * u",
-            "",
-        );
+        let (model, types, bases) = setup(decls, "struct s * s , struct s * t , union u * u", "");
 
         for expr in [
             "s - > cb ( 1 )",

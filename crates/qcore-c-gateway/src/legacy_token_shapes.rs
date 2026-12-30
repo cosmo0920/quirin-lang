@@ -389,7 +389,7 @@ pub(super) fn strip_parentheses<'a>(tokens: &'a [&'a str]) -> &'a [&'a str] {
     .unwrap_or(tokens)
 }
 
-pub(super) fn is_null_constant(tokens: &[&str]) -> bool {
+pub(crate) fn is_null_constant(tokens: &[&str]) -> bool {
     let tokens = strip_parentheses(tokens);
     matches!(tokens, ["NULL" | "nullptr" | "0"])
         || tokens

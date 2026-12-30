@@ -4376,13 +4376,7 @@ mod tests {
             assert!(!m.addressable_field("s", ok), "{ok}");
         }
         for bad in [
-            "vdirect",
-            "adirect",
-            "vtd",
-            "atd",
-            "vtypedef",
-            "c",
-            "scalar",
+            "vdirect", "adirect", "vtd", "atd", "vtypedef", "c", "scalar",
         ] {
             assert!(!m.function_pointer_field("s", bad), "{bad}");
         }

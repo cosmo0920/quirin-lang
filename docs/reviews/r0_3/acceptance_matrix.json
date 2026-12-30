@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1031
+  "named_followups": 1025
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14064,13 +14064,6 @@
    "recorded_by": "OPENSSL-REMAINING-HANDSHAKE-SETTERS"
   },
   {
-   "id": "MEMBER-PREPASS-UNREADABLE-TOKEN-UNIT",
-   "title": "A slot key segment can make the member pre-pass read a unit it cannot parse, opening every member",
-   "why": "Found by OPENSSL-REMAINING-HANDSHAKE-SETTERS. The member pre-pass (member_prepass.rs, rule 12n) reads every C unit that names a closure-graph token, and a key's path segments are tokens. With the opaque slot key x509_store_st.cleanup, the opt-in current run over Fluent Bit 046accf6 read WAMR's lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c, which names `cleanup`. Its Clang AST JSON exceeds the reader's recursion limit ('unsupported Clang AST JSON: recursion limit exceeded at line 962996 column 264'), and an unread C unit opens every member. Six unrelated Safe rows went Unknown (rd_kafka_event_destroy, ut_op_destroy_free and four Monkey scheduler functions), deterministically. The card keyed the slot x509_store_st.cleanup_fn, after the page's X509_STORE_CTX_cleanup_fn, and the run matched base exactly. Fail-closed, but any future key or member segment shared with that unit costs the same rows. DISCHARGE: read deep Clang ASTs without the recursion limit (an iterative or stack-grown parse, or a bounded reader of just the record stores and function addresses), or exclude the unit with recorded evidence in member-facts-scope.json, with a test on a deeply nested AST; measured on the opt-in run. Size: small to medium. AMENDED (FT-4 triage, base d861b75a6): crates/qcore-c-gateway/src/callback_member_closure.rs:1963 now parses via crate::deep_unit_ast::from_reader::<FactsRoot> (ADMITTED_DEPTH = 256, twice serde_json's default 128); the finite 256 recursion bound and re-measurement of wasm_loader.c remain open.",
-   "source": "docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md, docs/reports/ft-4-followup-triage/README.md",
-   "recorded_by": "OPENSSL-REMAINING-HANDSHAKE-SETTERS"
-  },
-  {
    "id": "CG25-THREAD-KEY-SETTER-PLACE",
    "title": "Admit pthread_setspecific on a tracked automatic key",
    "why": "Rule 11v (7) tracks the one automatic thread key object and admits a certified getter, but pthread_setspecific's declaration is withheld from the function map (rule 12t's retained_by route), so its key is no custody actual and a setter naming a tracked key refuses the function under rule 11v (6). Admitting it needs the retention route to carry the key's place at a kinded by-value use position (and rule 11v (7)'s certified-use check over it). No Fluent Bit or Monkey row tracks a key, so nothing measured waits on it.",
@@ -14120,13 +14113,6 @@
    "recorded_by": "AG3-CONDITION-RETURN-CALLS"
   },
   {
-   "id": "AG3-FUNCTION-POINTER-MEMBER-TEST",
-   "title": "A function-pointer member truth or NULL test in a condition stays refused",
-   "why": "Registered by AG3-CONDITION-RETURN-CALLS. `if (s->cb != NULL)`, `if (p && p->init)` read a function pointer value, which carries no custody, but the lexical typed model has no function-pointer field class (`borrowable_field` excludes them), so the condition keeps the refusal: 58 sites over 35 rows of the user's current run, 5 AG3-only rows, every one of which also calls through that member (an open set, rule 11p), so no row would move today. DISCHARGE: a field class for function-pointer members read only as a truth value, with each base's dereference obligation, fixtures and Lean parity.",
-   "source": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md",
-   "recorded_by": "AG3-CONDITION-RETURN-CALLS"
-  },
-  {
    "id": "AG3-ERRNO-RETURN",
    "title": "`return errno;` stays refused",
    "why": "Registered by AG3-CONDITION-RETURN-CALLS. `return (*__errno_location ());` (rd_kafka_errno, one AG3-only row of the user's current run) is refused: the scalar accessor route (W48-BOTTOM-UP-BATCH3) reads `__errno_location` only in a controlling expression. DISCHARGE: the same exact scalar observation in a scalar-result return, with its reading-site evidence, fixtures and Lean parity. RE-MEASURED by K7-RESIDUAL-CAUSES (the user's 2026-11-24 current run): `errno` is the sole blocker of 2 rows, `return errno;` (rd_kafka_errno) and `cmt_errno()` in cmt_labels_create (an actual of the cross-unit cmt_errno_print, Safe in its own unit: reading the actual would exchange the refusal for the callee's). AMENDED (FQ-18, base b5b08dea4): `return (*__errno_location ());` (rd_kafka_errno's `return errno;`) in a scalar-result function is admitted by rule 10u's scalar return fallback under the W48-BOTTOM-UP-BATCH3 accessor admission plus the scalar result (Lean QCore.ScalarAccessorReturn, 10 audited theorems, 64 shared vectors; fixtures crates/qcore-c-gateway/tests/fq_18_scalar_accessor_return.rs move that shape Unknown to Safe; no pinned lock moved). REMAINS: (1) the corpus re-measure of rd_kafka_errno on the user's current run; (2) `cmt_errno()` as an actual of the cross-unit cmt_errno_print in cmt_labels_create, a different position not read here; (3) published reading-site evidence for the return position, now AG3-ERRNO-RETURN-READING-BINDING; (4) the bare spelling, now AG3-ERRNO-RETURN-BARE-SPELLING.",
@@ -14167,13 +14153,6 @@
    "why": "Found by OPENSSL-INNER-FREES-SILENT-METHOD-CALLBACKS. SSL_CTX_use_PrivateKey_file and SSL_CTX_use_certificate_chain_file (BIO_new(BIO_s_file()), ssl_rsa.c 3.5.5), PEM_read_bio_PrivateKey (a BIO_f_readbuffer BIO when the caller's BIO cannot tell, pem_pkey.c), and SSL_CTX_load_verify_locations and SSL_CTX_set_default_verify_paths (BIO_new_file in X509_load_cert_crl_file_ex, by_file.c) allocate and free a BIO, so they run the BIO class's ex_data callbacks, yet their EX_DATA_AUDIT classes do not list BIO. SSL_shutdown's reading lists SSL_SESSION only, though the post-handshake messages it may read run the state machine. The premise openssl_ex_data_callbacks already stands on each, so this is audit metadata. DISCHARGE: add the classes or record why not. Size: small.",
    "source": "docs/reports/archive/contracts-and-premises/openssl-inner-frees-silent-method-callbacks/README.md",
    "recorded_by": "OPENSSL-INNER-FREES-SILENT-METHOD-CALLBACKS"
-  },
-  {
-   "id": "CG10-UNPARENTHESISED-LOGICAL-AND-SEED",
-   "title": "The lexical closure's own seed still reads `x && p` as the address of `p`",
-   "why": "Rule 71 corrected rule 10o's parenthesised-writes reader. `borrowed_actual::seed_addresses_and_writes` seeds a name right after a `&` token that is not continued by `->`, `.`, `[` or `(`, so the second `&` of `x && p` (a logical AND) binds `p` too: conservative (fewer admissions), unmeasured. DISCHARGE: a census of such seeds and rule 71's operand-end test applied to the seed with Lean parity, or the rows named as unaffected.",
-   "source": "docs/reports/archive/gateway-and-clang/cg10-reader-gaps/README.md",
-   "recorded_by": "CG10-READER-GAPS"
   },
   {
    "id": "CG10-OPT-IN-PREPARED-INPUT-PATHS",
@@ -14313,13 +14292,6 @@
    "title": "Split declarators are lowered without a Clang node, so casts, non-literal scalars and nested declarations stay refused",
    "why": "LATER-DECLARATOR-INITIALISER-UNREAD (rule 74k) lowers each init-declarator as its declaration written alone, but a piece has no Clang node of its own (node matching is by line and exact tokens), so the split declines an initialiser that spells a cast other than the null constant (rule 12h's repair is node-matched; e.g. rd_kafka_topic_cmp_rkt `rd_kafka_topic_t *rkt_a = (void *)_a, *rkt_b = (void *)_b;`, still Unknown) and a scalar initialiser that is not a numeric literal (rule 11b's pointer truth-value repair), and node-matched admissions are not asked for any piece. Declarations in a `for` clause and in a statement expression are not split. DISCHARGE: give each piece its VarDecl's node (or a synthetic one-declarator DeclStmt the typed readers accept), lift the two declines, extend the split to `for` clauses; measure the corpus.",
    "source": "docs/reports/archive/language-and-tooling/later-declarator-initialiser/README.md"
-  },
-  {
-   "id": "SP10-NATIVE-RECEIPT-INTERPRETATION-PROSE",
-   "title": "State the cJSON native-domain receipt's interpretation strings symbolically",
-   "why": "Recorded by SP10-FORMAL-BINDING-DESCRIPTIONS. quirin-source-analysis::cjson_local_binding's native-domain receipt (the checked case JSON) carries English ownedChild_interpretation, next_prev_interpretation and trace_interpretation strings and the slugs universal_atoms / no_writer_trace. They are not a binding environment or a formal binding, so QF005 does not cover them. DISCHARGE: each a typed reference to the terms the receipt's cases instantiate (or removed where the receipt's checks already state it), the receipt digest and its consumers migrated, no verdict moved. Size: small.",
-   "source": "docs/reports/sp10-formal-binding-descriptions/README.md",
-   "recorded_by": "SP10-FORMAL-BINDING-DESCRIPTIONS"
   },
   {
    "id": "SP10-RETIRE-HISTORICAL-BINDING-PRODUCERS",
@@ -14550,13 +14522,6 @@
    "recorded_by": "PRIORITY0-ATTRIBUTION"
   },
   {
-   "id": "CONNECT-DECLARED-REVISION-BLOCKS",
-   "title": "measure chain --declared refuses a PREDICTION.md with two measure-prediction blocks",
-   "why": "Found by PRIORITY0-ATTRIBUTION with QUIRIN-AUDIT-CONNECT abc7ce7ad: `--declared` reads exactly one block (`2 measure-prediction blocks; exactly one is read`), and two committed predictions carry two: cg10-indirect-access-sole-residuals-r3 (a revision) and member-effect-stores (a block written after its landing measurement, 'for the record only'). The card split them by hand (docs/reports/archive/language-and-tooling/priority0-remeasurement/chain/predictions/). Also observed: a unit row attributed by derivation carries no source label (`derived_from_function_rows` only), and a four-route --runs chain peaked at 1.7 GiB resident against the short lane's 1 GiB admission budget. DISCHARGE: a stated rule for several blocks (the last before the implementation commit, or every block marked as a revision), a label on derived attributions, and a slot class or budget for chains.",
-   "source": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
-   "recorded_by": "PRIORITY0-ATTRIBUTION"
-  },
-  {
    "id": "CONNECT-CHAIN-NULL-PROPERTY",
    "title": "measure chain reconciles resource-custody rows only, not the NULL property's",
    "why": "Found by PRIORITY0-ATTRIBUTION: the corpus NULL document moved 4 rows Unknown -> Safe between 2c07390b6 and 9aed1913a (and twelve-home the same), which the chain record does not contain; they were found by docs/reports/archive/language-and-tooling/priority0-remeasurement/scripts/null_moves.py. DISCHARGE: reconcile every published property's rows (c.null.deref.v1 included) with their checks' outcome changes, and attribute them like custody moves.",
@@ -14569,13 +14534,6 @@
    "why": "Found by PRIORITY0-ATTRIBUTION: landing records measured at other bases and binaries never join (refused revision, analyzer, build commit), so a chain over the sides sees no move that cancels inside a step. Two did (mk_sched_threads_purge and mk_sched_threads_destroy_all: Unknown -> Safe in LIST-ENTRY-RELEASE-IDENTITY, back in RULE50-CONSUMER-COMPOSITION's landing); they were found by placing the 23 records with equal inputs on main's first-parent line and reading their side figures (docs/reports/archive/language-and-tooling/priority0-remeasurement/scripts/landing_records.py). DISCHARGE: accept non-joining records with equal inputs as figure and row checkpoints inside a step, listing every row a checkpoint shows at a verdict the step's ends do not.",
    "source": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
    "recorded_by": "PRIORITY0-ATTRIBUTION"
-  },
-  {
-   "id": "RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES",
-   "title": "Family S's old tests read the roots of a conditional's untaken arm under a constant condition",
-   "why": "RETURN-FAMILY-CONDITIONAL-CONSTANT-PRUNING (rule 74z) prunes only rule 74x's bases of the arm C never evaluates. Family S's old tests (the direct tests and rules 74r's, 74t's and 74w's walks) still read every root of both arms. So `return 0 ? p->n : q->n;` and `return (0 ? p->next : q)->n;` with a null local `p` stay `Unknown` (`unknown_alias:p`), while rule 10z and the `if` routes prune the same constant (`if (0) return p->n;` is `Safe`). The declaration form `long v = (0 ? p : q)->n;` is `Unknown` too (report §2 probe). This is precision, not soundness. DISCHARGE: prune by token position at every conditional whose condition rule 74z decides, in the old tests and the may-bind refusal alike; prove that every dropped base lies in an unevaluated arm and that no refusal is lost.",
-   "source": "docs/reports/archive/gateway-and-clang/return-family-conditional-constant-pruning/README.md",
-   "recorded_by": "RETURN-FAMILY-CONDITIONAL-CONSTANT-PRUNING"
   },
   {
    "id": "KEEP-OR-DELIVER-OWN-ROW",
