@@ -8864,23 +8864,23 @@ contract {
         let loaded = load_resource_contract_sources(&sources)
             .expect("valid errno write-set contracts must load");
         assert_eq!(
-            loaded.function("f_no_store").unwrap().errno_write_set,
+            loaded.contract("f_no_store").unwrap().errno_write_set,
             Some(qcore_schemas::contract::ErrnoWriteSet::NoStore)
         );
         assert_eq!(
             loaded
-                .function("f_no_store_on_success")
+                .contract("f_no_store_on_success")
                 .unwrap()
                 .errno_write_set,
             Some(qcore_schemas::contract::ErrnoWriteSet::NoStoreOnSuccess)
         );
         assert_eq!(
-            loaded.function("f_may_store").unwrap().errno_write_set,
+            loaded.contract("f_may_store").unwrap().errno_write_set,
             Some(qcore_schemas::contract::ErrnoWriteSet::MayStore(
                 BTreeSet::from(["22".to_owned(), "34".to_owned()])
             ))
         );
-        assert_eq!(loaded.function("f_plain").unwrap().errno_write_set, None);
+        assert_eq!(loaded.contract("f_plain").unwrap().errno_write_set, None);
 
         let conflicting = "\
 module contract;

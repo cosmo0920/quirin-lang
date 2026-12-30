@@ -689,6 +689,7 @@ mod tests {
             dependencies: BTreeMap::new(),
             source_profile_sha256: "0000".to_owned(),
             plugin_links_sha256: None,
+            member_facts_sha256: None,
             sync_facts_sha256: None,
         };
         let mut with_a = base.clone();
