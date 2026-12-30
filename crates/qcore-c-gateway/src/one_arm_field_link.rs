@@ -57,18 +57,6 @@ pub(crate) enum OneArmLink {
     Partial,
 }
 
-impl OneArmLink {
-    #[cfg(test)]
-    pub(crate) const fn code(self) -> &'static str {
-        match self {
-            Self::Absent => "absent",
-            Self::Must => "must",
-            Self::Conditional => "conditional",
-            Self::Partial => "partial",
-        }
-    }
-}
-
 /// Whether a side's link satisfies the invariant "whenever the child is
 /// present on a path of this side, the link holds"
 /// (`QCore.OneArmFieldLink.carriesWhenPresent`).
