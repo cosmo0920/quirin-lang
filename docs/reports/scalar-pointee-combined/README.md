@@ -131,7 +131,7 @@ caller's argument, so the premise can tell another member apart.
 - `released_in_callee_alias` and `void_release_alias`: one shape each was `Safe` while a
   string related to no record. It is `Unknown`: a formal against a member of another
   record.
-- Seven inline suites and seven locks gain `READ/RELEASED` diagnostics. Each verdict is the
+- Seven inline suites and eight locks gain `READ/RELEASED` diagnostics. Each verdict is the
   one it had. `retry_lifetime` loses two (`src/sds`, `dup/sds`): `sds` is the result of a
   call that main's contract says is new. The unit's own body contradicts that contract, so
   the call itself is refused and the row stays `Unknown`.
@@ -167,6 +167,11 @@ Base `7db839a22` (branch `fix/main-build-and-tests`, on main `7757c4477`).
   on the base fail 54 tests. No test fails here that passes there, and 11 tests that fail
   there pass here. `member_effect_component_scope`, `member_effect_summary`,
   `member_release_untyped_base` and `neighbours` pass.
+- After that run two suites were pinned to diagnostics of the scalar relation:
+  `indirect_access_sole_residuals_r3` (three cases) and `out_slot_call_write_aliasing`
+  (three tests). No verdict moved. Both pass, run alone. The digest of the binding
+  manifest in `formal-leaves.json` was corrected too. The full suite was not run again, so
+  39 failures in 26 units are expected.
 - Lean: 822 audits pass on 4.35. Clippy, `fmt`, the rule, vector, root and index checks
   and the verdict locks pass.
 - Python: 940 of 943 pass. The three that fail do so on main too: unenrolled hand-copied

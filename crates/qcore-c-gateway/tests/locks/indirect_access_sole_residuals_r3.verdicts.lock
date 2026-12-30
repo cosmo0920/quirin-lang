@@ -102,6 +102,7 @@
       "contracts": "q_base+indirect_sole+residual_r2",
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
       "diagnostics": [
+        "UnknownAlias { variable: \"a->name/a->name\" }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",
@@ -373,6 +374,7 @@
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
       "diagnostics": [
         "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r/p\" }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",
@@ -406,6 +408,8 @@
       "contracts": "q_base+indirect_sole+residual_r2",
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
       "diagnostics": [
+        "UnknownAlias { variable: \"r->start/r->start+d\" }",
+        "UnknownAlias { variable: \"r/r->start+d\" }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",

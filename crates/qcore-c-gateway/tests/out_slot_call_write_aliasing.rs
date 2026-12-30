@@ -615,7 +615,7 @@ mod fresh_object {
         expect(
             "an object from a non-owning result",
             &fresh("struct x_obj *o = x_obj_peek(1);", "x_obj_destroy(o);"),
-            &[("r", poisoned("o")), ("w", caller())],
+            &[("r", poisoned("o")), ("w", released_in_callee())],
         );
         expect(
             "a file-scope object",
@@ -623,7 +623,7 @@ mod fresh_object {
                 "static struct x_obj *g_obj; {}",
                 fresh("", "x_obj_destroy(g_obj);")
             ),
-            &[("r", poisoned("g_obj")), ("w", caller())],
+            &[("r", poisoned("g_obj")), ("w", released_in_callee())],
         );
     }
 
@@ -643,6 +643,7 @@ mod fresh_object {
                         "Unknown".to_owned(),
                         vec![
                             "unknown_alias:b".to_owned(),
+                            "unknown_alias:b/r()".to_owned(),
                             "unsupported:unmodeled call, aggregate or indirect access in branch \
                              condition"
                                 .to_owned(),
@@ -758,8 +759,9 @@ mod fresh_object {
         );
     }
 
-    /// [`caller`] of a body that releases a record through a copied name, which
-    /// is not shown to be its own: a character pointer may denote it.
+    /// [`caller`] of a body that releases a record that is not shown to be its own:
+    /// a borrowed result, a file-scope object, or one whose name is copied or
+    /// has its address taken. A character pointer may denote it.
     fn released_in_callee() -> (String, Vec<String>, Vec<String>) {
         let (status, mut diagnostics, premises) = caller();
         diagnostics.insert(1, "unknown_alias:b/r()".to_owned());
@@ -796,7 +798,7 @@ mod fresh_object {
                         Vec::new(),
                     ),
                 ),
-                ("w", caller()),
+                ("w", released_in_callee()),
             ],
         );
     }
