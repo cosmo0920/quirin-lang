@@ -798,6 +798,7 @@ import QCore.TaskMutexInterleaving
 import QCore.TaskMutexShare
 import QCore.TaskMutexShareSource
 import QCore.TaskRecordCaptures
+import QCore.TaskTraceEmittedEvents
 import QCore.TaskTraceFailureMonitor
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
@@ -990,6 +991,7 @@ import QCore.Vectors.TaskLedgerPathsVectors
 import QCore.Vectors.TaskLedgerVectors
 import QCore.Vectors.TaskMutexAdmissionVectors
 import QCore.Vectors.TaskMutexShareVectors
+import QCore.Vectors.TaskTraceEmittedEventsVectors
 import QCore.Vectors.TaskTraceModuleModelVectors
 import QCore.Vectors.TaskTraceSourceGrammarVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
