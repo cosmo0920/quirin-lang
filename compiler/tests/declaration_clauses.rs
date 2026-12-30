@@ -349,6 +349,19 @@ fn unread_extern_contract_clauses_refuse_stray_tokens() {
         "extern fn f(size: i32) -> i32 contract { requires foo(1 2); };\nfn main() -> i32 { return 0; }",
         "extern fn f(size: i32) -> i32 contract { requires size + ; };\nfn main() -> i32 { return 0; }",
         "module contract;\nextern fn f(size: i32) -> i32 contract { requires 7 size > 0; };",
+        // The qualifier after `where` and the set operators are read whole, and
+        // only where they belong.
+        "extern fn f(size: i32) -> i32 contract { requires size > 0 where quant #scope [stable]; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { requires size > 0 where quant #scope [[stable]] 7; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { requires size > 0 where quant [[stable]]; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { requires size > [0, 3]; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { ensures normal live == 1 otherwise 7; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { requires foo(size otherwise); };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { ensures normal live == 1 when #size: ; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { requires #size: rec.n == 1; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { ensures normal result_set(-1 |); };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { ensures normal result_set([1, 2, 3]); };\nfn main() -> i32 { return 0; }",
+        "extern fn f(size: i32) -> i32 contract { ensures normal result_set(-1 0); };\nfn main() -> i32 { return 0; }",
     ] {
         let errors = compile(source).expect_err(&format!("must refuse: {source}"));
         assert!(
@@ -369,6 +382,11 @@ fn valid_effect_declarations_and_extern_contracts_still_compile() {
         "error E { Fail; }\nfn main() -> i32 effects { throws<E> } { return 0; }",
         "extern fn f(a: i32) -> i32 effects { io, throws<E> } contract { requires a > 0; ensures normal a == 1; };\nfn main() -> i32 { return 0; }",
         "module contract;\nextern fn f(size: usize) -> i32 contract { requires size > 0; ensures normal live == 1; };",
+        "module contract;\nextern fn f(size: usize) -> i32 contract { requires size > 0 where quant #scope [[stable]]; };",
+        "extern fn f(size: i32) -> i32 contract { ensures normal result_set((-1 | [0, 3]) & [2, 9] ^ 3); };\nfn main() -> i32 { return 0; }",
+        "extern fn f(p: ptr<mut, u8>) -> i32 contract { ensures normal live == 1 otherwise; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(p: ptr<mut, u8>, r: i32) -> i32 contract { ensures normal live == 1 when #p: rec.fd == #r; };\nfn main() -> i32 { return 0; }",
+        "extern fn f(p: ptr<mut, u8>) -> i32 contract { ensures normal written_set(p[0], [1, MAX]) when #result == 0; };\nfn main() -> i32 { return 0; }",
         "#import std.io;\n#import std.fmt;\nfn main() -> unit effects { io } { print dec 1; return; }",
     ] {
         compile(source).unwrap_or_else(|errors| panic!("must compile `{source}`: {errors:?}"));
