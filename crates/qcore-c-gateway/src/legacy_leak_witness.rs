@@ -562,91 +562,18 @@ fn settle(
                 .edge_unknown
                 .iter()
                 .enumerate()
-<<<<<<< HEAD
-                .map(|(edge, _)| {
-                    let mut edge_output = output.clone();
-                    // Card CB-2 (rule 11qc): as the work list.
-                    super::correlated_guard_route::refine(
-                        node_id,
-                        edge,
-                        &mut edge_output,
-                        &context.correlated_prunes,
-                    );
-                    let refinement = refine_edge(
-                        &node.instruction,
-                        edge,
-                        &mut edge_output,
-                        &context.site_kinds,
-                    )
-                    .map(|(_, refinement)| refinement)
-                    // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): begin
-                    .map(|refinement| {
-                        super::borrowed_path_local_route::guard_refinement(
-                            refinement,
-                            &node.instruction,
-                            &output,
-                            &context.traversal,
-                        )
-                    });
-                    // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
-                    edge_unknown.push(matches!(refinement, Some(PointerRefinement::Unknown)));
-                    // Card SUP07-REFUSED-TEST-ACCUSATION (rule 12e): as in
-                    // the work list.
-                    if matches!(refinement, Some(PointerRefinement::Unknown)) {
-                        refused_test::settle_absent_edge(
-                            &node.instruction,
-                            edge,
-                            &output,
-                            &tie[node_id],
-                            &mut edge_output,
-                        );
-                    }
-                    absent.push(
-                        matches!(refinement, Some(PointerRefinement::Unknown))
-                            .then(|| refused_test::absent_edge_source(&node.instruction, edge))
-                            .flatten()
-                            .map(|source| {
-                                let targets = refused_test::candidate_targets(&output, source);
-                                let tied = refused_test::tied_sites(&tie[node_id], source)
-                                    .intersection(&targets)
-                                    .copied()
-                                    .collect();
-                                AbsentEdge { targets, tied }
-                            }),
-                    );
-                    if matches!(refinement, Some(PointerRefinement::Infeasible)) {
-                        if node.loop_exit_edge == Some(edge) {
-                            edge_output = output.clone();
-                        } else {
-                            return None;
-                        }
-                    }
-                    refine_collection_edge(
-                        node,
-                        edge,
-                        &mut edge_output,
-                        &context.collection_owners(),
-                    )
-                    .then_some(edge_output)
-=======
                 .map(|(edge, &is_unknown)| {
                     is_unknown
                         .then(|| refused_test::absent_edge_source(&node.instruction, edge))
                         .flatten()
                         .map(|source| {
-                            let targets = step
-                                .output
-                                .pointers
-                                .get(source)
-                                .map(|pointer| pointer.targets.clone())
-                                .unwrap_or_default();
+                            let targets = refused_test::candidate_targets(&step.output, source);
                             let tied = refused_test::tied_sites(&tie[node_id], source)
                                 .intersection(&targets)
                                 .copied()
                                 .collect();
                             AbsentEdge { targets, tied }
                         })
->>>>>>> e73180284 (fix(gateway): share Replay::step with leak-witness census and assert settled agreement)
                 })
                 .collect();
             Settled {
