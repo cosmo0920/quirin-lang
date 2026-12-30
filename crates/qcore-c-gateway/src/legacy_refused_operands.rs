@@ -489,9 +489,11 @@ fn refuses_a_condition(description: &str) -> bool {
 }
 
 /// The live identities the statement of `node` hands on at least as `how`:
-/// the targets of every bound place of the node's table, restricted to those
-/// that may still be live there. An identity already released or escaped on
-/// every path owes nothing a refusal could discharge, and leaving it alone
+/// for each bound place of the node's table, its live targets when the binding
+/// is known, or every live identity of `state` when the binding is `unknown`
+/// (for instance, widened past `MAX_ALIAS_TARGETS` by the state join, clearing
+/// its targets — rule 74q's reading). An identity already released or escaped
+/// on every path owes nothing a refusal could discharge, and leaving it alone
 /// keeps every accusation about it exactly as it was.
 ///
 /// Computed **before** the statement's transfer, from the state it reads.
@@ -518,18 +520,23 @@ pub(super) fn handed_sites(
         (condition && line.condition.get(place).is_some_and(|tag| *tag >= how))
             || (statement && line.statement.get(place).is_some_and(|tag| *tag >= how))
     };
-    state
-        .pointers
-        .iter()
-        .filter(|(place, _)| handed(place))
-        .flat_map(|(_, pointer)| pointer.targets.iter().copied())
-        .filter(|site| {
-            state
-                .resources
-                .get(site)
-                .is_some_and(|status| status & LIVE != 0)
-        })
-        .collect()
+    let live = |site: &usize| {
+        state
+            .resources
+            .get(site)
+            .is_some_and(|status| status & LIVE != 0)
+    };
+    let mut sites = BTreeSet::new();
+    for (place, pointer) in &state.pointers {
+        if !handed(place) {
+            continue;
+        }
+        if pointer.unknown {
+            return state.resources.keys().copied().filter(live).collect();
+        }
+        sites.extend(pointer.targets.iter().copied().filter(live));
+    }
+    sites
 }
 
 /// The identities the rule withdraws if `node` refuses its statement.
@@ -584,17 +591,23 @@ pub(super) fn withdraw_refused_call<'a>(
     state: &mut AbstractState,
     places: impl IntoIterator<Item = &'a str>,
 ) {
-    let sites = places
-        .into_iter()
-        .filter_map(|place| state.pointers.get(place))
-        .flat_map(|pointer| pointer.targets.iter().copied())
-        .filter(|site| {
-            state
-                .resources
-                .get(site)
-                .is_some_and(|status| status & LIVE != 0)
-        })
-        .collect::<BTreeSet<_>>();
+    let live = |site: &usize| {
+        state
+            .resources
+            .get(site)
+            .is_some_and(|status| status & LIVE != 0)
+    };
+    let mut sites = BTreeSet::new();
+    for place in places {
+        let Some(pointer) = state.pointers.get(place) else {
+            continue;
+        };
+        if pointer.unknown {
+            sites = state.resources.keys().copied().filter(live).collect();
+            break;
+        }
+        sites.extend(pointer.targets.iter().copied().filter(live));
+    }
     withdraw(state, &sites);
 }
 

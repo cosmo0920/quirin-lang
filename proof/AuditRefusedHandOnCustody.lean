@@ -43,3 +43,13 @@ leak is a provisional candidate, never an upstream defect. -/
 #print axioms QCore.RefusedHandOnCustody.a_withdrawal_by_the_rule_is_never_safe
 #print axioms QCore.RefusedHandOnCustody.a_fully_withdrawn_function_is_unknown
 #print axioms QCore.RefusedHandOnCustody.the_union_join_withdraws_a_clean_path
+#print axioms QCore.RefusedHandOnCustody.handed_by_known_agrees_with_old
+#print axioms QCore.RefusedHandOnCustody.widened_binding_hands_on_every_site
+#print axioms QCore.RefusedHandOnCustody.widened_refused_hand_on_is_withdrawn
+#print axioms QCore.RefusedHandOnCustody.old_reading_widened_hands_on_nothing
+#print axioms QCore.RefusedHandOnCustody.old_reading_widened_accuses
+#print axioms QCore.RefusedHandOnCustody.handed_by_bindings_only_withdraws
+#print axioms QCore.RefusedHandOnCustody.handed_by_bindings_changes_no_status
+#print axioms QCore.RefusedHandOnCustody.unhanded_site_keeps_report_without_widening
+#print axioms QCore.RefusedHandOnCustody.widened_hand_on_collateral
+#print axioms QCore.RefusedHandOnCustody.widened_hand_on_is_never_safe

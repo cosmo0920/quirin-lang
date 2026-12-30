@@ -341,3 +341,119 @@ fn a_call_result_or_an_expression_before_a_star_is_binary() {
     assert_eq!(among("y = m ( sizeof ( T * ) * n )", &[]), ["n"]);
     assert_eq!(among("y = ( s . n ) * k", &[]), ["k", "s.n"]);
 }
+
+// -- Card REFUSED-HAND-ON-WIDENED-BINDING ------------------------------------
+
+fn unknown_node(line: usize, description: &str) -> LegacyCfgNode {
+    LegacyCfgNode {
+        lookup: None,
+        lookup_read: None,
+        source_reads: Vec::new(),
+        source_releases: Vec::new(),
+        instruction: LegacyInstruction::Unknown {
+            description: description.to_owned(),
+            writes: super::super::RefusedWrites::Unbounded,
+        },
+        successors: Vec::new(),
+        line,
+        source_offset: None,
+        is_exit: false,
+        loop_exit_edge: None,
+    }
+}
+
+#[test]
+fn handed_sites_reads_unknown_binding_as_every_live_site() {
+    let mut state = AbstractState::default();
+    state.resources.insert(1, LIVE);
+    state.resources.insert(2, LIVE);
+    state.resources.insert(3, super::super::RELEASED);
+    state.pointers.insert(
+        "t".to_owned(),
+        super::super::AbstractPointer {
+            targets: BTreeSet::new(),
+            unknown: true,
+            may_be_null: true,
+            derivation: super::super::Derivation::Identity,
+        },
+    );
+    let tokens = ["unknown_sink", "(", "t", ")", ";"];
+    let reads = line_reads(&tokens, &[10; 5], &BTreeSet::new());
+    let node = unknown_node(10, "call to uncontracted function `unknown_sink`");
+    let sites = handed_sites(&state, &reads, &node, WITHDRAWN_FROM);
+    assert_eq!(sites, BTreeSet::from([1, 2]));
+}
+
+#[test]
+fn handed_sites_keeps_precision_for_known_and_unbound_places() {
+    let mut state = AbstractState::default();
+    state.resources.insert(1, LIVE);
+    state.resources.insert(2, LIVE);
+    state.pointers.insert(
+        "p".to_owned(),
+        super::super::AbstractPointer {
+            targets: BTreeSet::from([1]),
+            unknown: false,
+            may_be_null: false,
+            derivation: super::super::Derivation::Identity,
+        },
+    );
+    // An unrelated widened binding `w` is in state, but not handed on.
+    state.pointers.insert(
+        "w".to_owned(),
+        super::super::AbstractPointer {
+            targets: BTreeSet::new(),
+            unknown: true,
+            may_be_null: true,
+            derivation: super::super::Derivation::Identity,
+        },
+    );
+    let p_tokens = ["unknown_sink", "(", "p", ")", ";"];
+    let p_reads = line_reads(&p_tokens, &[11; 5], &BTreeSet::new());
+    let p_node = unknown_node(11, "call to uncontracted function `unknown_sink`");
+    assert_eq!(
+        handed_sites(&state, &p_reads, &p_node, WITHDRAWN_FROM),
+        BTreeSet::from([1])
+    );
+
+    let q_tokens = ["unknown_sink", "(", "q", ")", ";"];
+    let q_reads = line_reads(&q_tokens, &[12; 5], &BTreeSet::new());
+    let q_node = unknown_node(12, "call to uncontracted function `unknown_sink`");
+    assert!(handed_sites(&state, &q_reads, &q_node, WITHDRAWN_FROM).is_empty());
+}
+
+#[test]
+fn withdraw_refused_call_reads_unknown_binding_as_every_live_site() {
+    let mut state = AbstractState::default();
+    state.resources.insert(1, LIVE);
+    state.resources.insert(2, LIVE);
+    state.resources.insert(3, super::super::RELEASED);
+    state.pointers.insert(
+        "t".to_owned(),
+        super::super::AbstractPointer {
+            targets: BTreeSet::new(),
+            unknown: true,
+            may_be_null: true,
+            derivation: super::super::Derivation::Identity,
+        },
+    );
+    state.pointers.insert(
+        "u".to_owned(),
+        super::super::AbstractPointer {
+            targets: BTreeSet::from([1]),
+            unknown: false,
+            may_be_null: false,
+            derivation: super::super::Derivation::Identity,
+        },
+    );
+
+    let mut known_only = state.clone();
+    withdraw_refused_call(&mut known_only, ["u"]);
+    assert_eq!(known_only.unresolved_effect_sites, BTreeSet::from([1]));
+    assert_eq!(known_only.resources, state.resources);
+
+    let mut widened = state.clone();
+    withdraw_refused_call(&mut widened, ["t"]);
+    assert_eq!(widened.unresolved_effect_sites, BTreeSet::from([1, 2]));
+    assert_eq!(widened.resources, state.resources);
+}
