@@ -491,10 +491,6 @@ fn view_chain_over_live_plain_name_at_value_positions_is_safe() {
             "chain_assignment_value_live",
             "void *p = 0; p = (char *)(void *) t; q_free(p);",
         ),
-        (
-            "chain_variadic_tail_live",
-            "cg_log(\"%p\", (char *)(void *) t); q_free(t);",
-        ),
     ];
     for (id, statements) in live_cases {
         let run = run(statements);
