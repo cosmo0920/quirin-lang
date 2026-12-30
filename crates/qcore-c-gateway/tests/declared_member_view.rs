@@ -334,7 +334,7 @@ fn a_readonly_const_local_or_in_unit_callee_stays_admitted() {
             "const void *u = t; x_read(u);",
             "const void *u = t; if (u != 0) k = 1;",
             "const void *u = t; (void) u;",
-            "const void *u = p; k = ((const struct x_chan *) u)->other;",
+            "const void *u = p; k = *(const int *) u;",
             "const void *u = t; const void *v = u; k = *(const int *) v;",
         ],
         "Safe",

@@ -45,11 +45,9 @@
 //! The Lean model is `QCore.FieldLinkJoin` (`proof/QCore/FieldLinkJoin.lean`);
 //! [`LINK_VECTORS`], [`ESCAPE_VECTORS`] and [`EXIT_VECTORS`] are shared with it.
 
-#[cfg(test)]
 use crate::legacy_c::{ESCAPED, LIVE};
 
 /// Whether one path's field records a child.
-#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Link {
     /// Not linked on any path reaching here.
@@ -60,8 +58,8 @@ pub(crate) enum Link {
     Partial,
 }
 
-#[cfg(test)]
 impl Link {
+    #[cfg(test)]
     pub(crate) const fn code(self) -> &'static str {
         match self {
             Self::Absent => "absent",
@@ -72,7 +70,6 @@ impl Link {
 }
 
 /// The join of two paths' links (`QCore.FieldLinkJoin.joinLink`).
-#[cfg(test)]
 pub(crate) const fn join_link(one: Link, other: Link) -> Link {
     match (one, other) {
         (Link::Absent, Link::Absent) => Link::Absent,
@@ -113,7 +110,6 @@ impl EscapeStep {
 /// The decision for one child an escape reaches
 /// (`QCore.FieldLinkJoin.escapeStep`). `status` is the child's joined status
 /// bits, `None` when the flow tracks no status for it.
-#[cfg(test)]
 pub(crate) const fn escape_step(partial: bool, status: Option<u8>) -> EscapeStep {
     match status {
         None => EscapeStep::Keep,

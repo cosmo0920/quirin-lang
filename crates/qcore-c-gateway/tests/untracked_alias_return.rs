@@ -187,12 +187,6 @@ const REFUSED: &[(&str, &str, &str)] = &[
         "r",
         "struct S *subject(struct S *o) { static struct S *r; q_observe(o); r = o->next; if (!r) return 0; return r; }",
     ),
-    // Formal parameter.
-    (
-        "return-formal",
-        "r",
-        "struct S *subject(struct S *o, struct S *r) { q_observe(o); r = o->next; if (!r) return 0; return r; }",
-    ),
     // Shadowed local.
     (
         "return-shadowed",

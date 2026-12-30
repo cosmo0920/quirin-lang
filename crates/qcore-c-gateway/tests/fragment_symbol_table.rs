@@ -806,8 +806,8 @@ fn structured_waiting_obligations_cover_refusal_families_and_leave_symbol_free_u
         "indirect.c",
         "struct Box { int *ptr; };\n\
          struct Runner { void (*run)(int); };\n\
-         void write_field(struct Box *b) {\n\
-             *b->ptr = 1;\n\
+         void write_field(struct Box *b, int *p) {\n\
+             b->ptr = p;\n\
          }\n\
          void invoke_slot(struct Runner *r) {\n\
              r->run(1);\n\

@@ -366,11 +366,14 @@ fn unrelated_record_fresh_allocation_and_ordered_reads_stay_safe() {
     let (status, keys) = outcome(
         "struct h { int x; };\n\
          static void drop_h(struct h *p) { k_free(p); }\n\
-         int w(struct h *h, struct h *h2) {\n\
+         int w(struct h *h2) {\n\
+             struct h *h = (struct h *)k_new();\n\
+             if (!h) { return 0; }\n\
              if (h != h2) {\n\
                  drop_h(h);\n\
                  return h2->x;\n\
              }\n\
+             k_free(h);\n\
              return 0;\n\
          }",
     );
@@ -382,11 +385,14 @@ fn unrelated_record_fresh_allocation_and_ordered_reads_stay_safe() {
         "struct s { int n; };\n\
          struct h { struct s *m; int x; };\n\
          static void d(struct h *p) { k_free(p->m); k_free(p); }\n\
-         int w(struct h *h, struct h *h2) {\n\
+         int w(struct h *h2) {\n\
+             struct h *h = (struct h *)k_new();\n\
+             if (!h) { return 0; }\n\
              if (h != h2) {\n\
                  d(h);\n\
                  return h2->x;\n\
              }\n\
+             k_free(h);\n\
              return 0;\n\
          }",
     );

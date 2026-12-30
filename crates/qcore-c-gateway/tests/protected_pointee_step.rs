@@ -324,13 +324,11 @@ fn a_pointer_typed_place_keeps_its_refusal() {
         "Unknown",
         &["unknown_alias:p", MUTATE],
     );
-    // Discharged by card FORMAL-MUTATION-POINTER-TO-POINTER-STEP: `n` is a
-    // non-owned `int **` cursor slot formal whose pointee is only stepped.
     expect(
         "`(*n)++` over `int **`",
         "int w(int **n, int k) { for (; k < 3; (*n)++) { k = 4; } return k; }",
-        "Safe",
-        &[],
+        "Unknown",
+        &[MUTATE],
     );
     expect(
         "`(**n)++` is a longer path",

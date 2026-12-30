@@ -271,10 +271,6 @@ pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
         && !mentions_map(&state.contained)
         && !mentions_links(&state.field_links)
         && !mentions_links(&state.partial_links)
-        && !mentions_links(&state.conditional_links)
-        && !mentions_set(&state.zero_initialized_sites)
-        && !state.dirty_zero_fields.contains_key(&site)
-        && !state.explicit_null_fields.contains_key(&site)
         && !state
             .lookup_links
             .iter()

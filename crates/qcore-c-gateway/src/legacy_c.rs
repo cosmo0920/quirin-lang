@@ -1724,12 +1724,6 @@ pub struct LegacyCfg {
     /// Derived from source.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub correlated_guards: BTreeMap<LegacyNodeId, LegacyNodeId>,
-    /// Card **W44-CALL-RESULT-ONE-ARM-LINK**: CFG branch nodes whose `if`
-    /// condition is a pure conjunction over frame-protected, non-volatile
-    /// operands that are never written from the `if` to the end of the body.
-    /// Derived from source.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub stable_branch_nodes: BTreeSet<LegacyNodeId>,
     /// Card **CB-3** (rule 74aa): the admitted B08 pointer-member stores
     /// (`BASE->FIELD`, lowered `AggregateStore`) whose value is a pointer
     /// this body never binds, each with the stored name. A body with one
@@ -5313,15 +5307,6 @@ fn build_function_cfg_unscoped(
         let volatile: Option<&dyn Fn(&str) -> bool> =
             (!matches!(facts, Some(None))).then_some(&check as &dyn Fn(&str) -> bool);
         correlated_guard_route::settle(
-            &mut cfg,
-            &statements,
-            &guard_nodes,
-            tokens,
-            function,
-            body_start,
-            volatile,
-        );
-        field_link_join_route::settle_stable_branches(
             &mut cfg,
             &statements,
             &guard_nodes,

@@ -59,11 +59,13 @@
     "a_pointer_typed_place_keeps_its_refusal#02": {
       "contracts": "protected_pointee_step",
       "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
-      "diagnostics": [],
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "2afc66091466d745dd9436b16899dddd2952acc04629ab1c9afb691070b7d508",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "a_pointer_typed_place_keeps_its_refusal#03": {
       "contracts": "protected_pointee_step",
