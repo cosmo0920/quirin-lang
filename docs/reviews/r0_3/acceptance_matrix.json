@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1101
+  "named_followups": 1095
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15194,13 +15194,6 @@
    "recorded_by": "CB-5-ERRNO-CORRELATION"
   },
   {
-   "id": "R12H-PLAIN-NAME-VIEW-AT-ACTUAL",
-   "title": "A punned or unclassified-pointee view of a plain name at a call actual is still admitted, though rule 10k's FL-05 table refuses it",
-   "why": "R12H-NARROW narrowed only rule 12h (3)'s member-place table (round 3) to FL-05's. A probe on its tip (scratch test, not committed) found `int w(struct t *t) { d_len((int *)t); return 0; }` (a punned view of a plain name at a Borrowed actual, FL-05's fixture declarations) Safe; FL-05's typed reader would refuse the cast. The admission is by H-U's plain-name arm (`removable`, every identity-preserving class at a value position) or by hook H-U0 (`hides_an_identity`) after the lexical reader admitted the call; which was not attributed. Rule 12h's original text admits a punned view at a value position, so this is a policy divergence between the two readers of one position, not a measured defect. Not measured on the corpus. DISCHARGE: decide, with the user, whether the plain-name arm and H-U0's re-classification at a call actual share FL-05's table as the member-place arm now does; if so narrow them with Lean parity, migrated pins and a measured arbiter; otherwise record the divergence in rules 12h and 10k as intended.",
-   "source": "docs/reports/r12h-narrow-place-view/README.md",
-   "recorded_by": "R12H-NARROW"
-  },
-  {
    "id": "OPENSSL-VERIFY-PATHS-WRITTEN-BUILTIN-LOOKUP-TABLES",
    "title": "The verify-path calls run lookup functions an application can write into the built-in tables, which no clause states",
    "why": "Found by FQ-31 (OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS). SSL_CTX_load_verify_locations and SSL_CTX_set_default_verify_paths add the built-in lookups (X509_STORE_add_lookup with X509_LOOKUP_file(), X509_LOOKUP_hash_dir(), X509_LOOKUP_store()) and run their new_item (X509_LOOKUP_new), ctrl (X509_LOOKUP_ctrl_ex, which runs ctrl when the table has no ctrl_ex: the hash_dir table) and, on a failed push, free functions (x509_lu.c, x509_d2.c, by_dir.c at 3.5.5). Those three functions return non-const static tables, so an application can write their slots with X509_LOOKUP_meth_set_new_item, _set_ctrl or _set_free; such a table is then no longer #builtin (a table handed to a setter), so the read statement of openssl_builtin_lookup_methods does not cover it, and the two calls state no lookup slot. DISCHARGE: state x509_lookup_method_st.lookup_meth_new_item, .lookup_meth_ctrl and .lookup_meth_free on the two calls (each handed the library's X509_LOOKUP), citing ctrl's NULL argc (X509_LOOKUP_add_dir(lookup, NULL, X509_FILETYPE_DEFAULT) in X509_STORE_set_default_paths_ex) and NULL ret (the X509_LOOKUP_load_file_ex and add_dir macros) as source-derived supplied_nullable actuals (SOURCE_NULLABLE_ARGUMENTS), or measure that no run can write a built-in table. Fluent Bit calls no X509_LOOKUP_meth_set_*, so no measured row moves either way.",
@@ -15249,13 +15242,6 @@
    "recorded_by": "FQ-41"
   },
   {
-   "id": "RETENTION-DESCRIPTOR-UNDECIDED-PENDING",
-   "title": "An undecided descriptor retention (FQ-34) stays Unknown, not a named lifetime-review hold",
-   "why": "Integration fix (FQ10): FQ-41 made a named call-site retention-undecided refusal Pending under the USER DECISION 2026-10-05, which names a pointer retained in a holder. FQ-34's retained descriptors (C04.14 'Retained descriptors', resource_retained_by of an i32 with resource_kind(fd, descriptor)) are refused as `call to F retains descriptor P in H` (retained_by::descriptor_undecided_description), which named_undecided_retention never reads, so they stay Unknown. Needs a user decision before a descriptor retention may be Pending; then the review-standing analysis must accept it too, and the retention_descriptor lock and the adversarial case retained-descriptor-constant-zero must be revisited.",
-   "source": "docs/reports/fq-41-retention-undecided-pending/README.md",
-   "recorded_by": "FQ-41"
-  },
-  {
    "id": "ABI-DUPLICATE-TYPEDEF-CALLER-VERDICTS",
    "title": "The verdict movement of rd_kafka_error_new_v's callers after its va_list declaration agrees is unmeasured",
    "why": "FQ-44 made rd_kafka_error_new_v's declaration agree in all 58 librdkafka units (declared-ABI census, Fluent Bit 046accf6), so its contract (borrowed code/fmt/ap, owned nullable result) is now in force at every call site where it was withdrawn before. The card measured the census only: the four callers ABI-DUPLICATE-TYPEDEF-READING named (rd_kafka_error_new, rd_kafka_error_new_fatal, rd_kafka_error_new_retriable, rd_kafka_error_new_txn_requires_abort) and every other caller were not re-run on a route because the shared audit queue was busy. DISCHARGE: an opt-in current route run on the merged tip against its base, reporting every row that moves with its attribution (Unknown -> Safe where the contract discharges the obligation, a leak candidate where a caller drops the owned result), and no Safe -> non-Safe move left unexplained.",
@@ -15285,13 +15271,6 @@
    "id": "UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION",
    "title": "librdkafka's buffer-read macros guard their out-write only through a correlated re-test: 588 UninitializedCallArgument sites",
    "why": "UNINIT-ARG-CENSUS measured 588 UninitializedCallArgument sites in 90 librdkafka functions on the current function-linker route (Fluent Bit 26af7778b), whose writer is `rd_slice_read` (584) or `rd_slice_peek` (5), reached through the `rd_kafka_buf_read_*`/`_peek_*` macros. `rd_kafka_buf_read` expands to `if (!rd_slice_read(&rkbuf->rkbuf_reader, dst, len)) rd_kafka_buf_check_len(rkbuf, len);`, and check_len jumps to err_parse only when `len > rd_slice_remains(...)`; `rd_slice_read` returns 0 exactly when `rd_slice_remains(slice) < size` (rdbuf.c:918). So the use is reached only after a successful read, but by a correlation the must-initialize walk cannot see: a relational contract on rd_slice_read alone leaves the failure branch's conditional goto. DISCHARGE: either a contract for rd_slice_read whose failure class carries the `size > rd_slice_remains` fact plus a walk that reads check_len's test against it, or a declared macro-level summary for the rd_kafka_buf_read family, with controls; measure the sites moved on the current route. Not covered by OUT-PARAM-ON-RETURN-INIT or OUT-PARAM-UNCONDITIONAL-WRITERS. Overlaps UNINIT-ARG-LOCAL-POINTER-ALIAS, whose 202 sites carry the same guard.",
-   "source": "docs/reports/uninit-arg-census/README.md",
-   "recorded_by": "UNINIT-ARG-CENSUS"
-  },
-  {
-   "id": "UNINIT-ARG-LOCAL-POINTER-ALIAS",
-   "title": "Writes through a local pointer alias of an automatic variable are not read: 202 UninitializedCallArgument sites",
-   "why": "UNINIT-ARG-CENSUS found 202 UninitializedCallArgument sites (librdkafka production code) where `rd_kafka_buf_read_i32(rkbuf, &x)` and its siblings expand to `int32_t *_vp = &x; rd_kafka_buf_read(..., &_v, ...); *_vp = be32toh(_v);`, so x is written only through the block-local alias `_vp`. Every one also carries UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION's guard. DISCHARGE: a sound must-alias step for a block-local pointer initialised to `&x` and not reassigned before a store `*p = e`, refusing every other alias shape, with Lean parity and controls; it moves sites only together with UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION.",
    "source": "docs/reports/uninit-arg-census/README.md",
    "recorded_by": "UNINIT-ARG-CENSUS"
   },
@@ -15386,13 +15365,6 @@
    "recorded_by": "FQ-70"
   },
   {
-   "id": "FQ70-RETURN-FALLBACK-HIDDEN-PLACES",
-   "title": "The return position's fallbacks (10s, 10u, 10y, 10z, 11g, 11i, 11u, 12f) are not guarded against a cast hiding a place",
-   "why": "Card FQ-70 guards only the statement position's later routes. Rule 15z re-reads W4, B01 and W45-K, and rule 12i declines. The return fallback table can still admit a returned expression whose call actual is a chain of views or a `(T * const)` view, read as no place. Not measured. DISCHARGE: apply Parser::unless_a_hidden_place (keyed on the returned expression's Clang node) to the return fallback table, with controls and a corpus measurement.",
-   "source": "docs/reports/fq-70-gapo-uncast-actuals-after-later-lowering/README.md",
-   "recorded_by": "FQ-70"
-  },
-  {
    "id": "FQ70-FIRST-CLASSIFICATION-NO-NODE",
    "title": "Hook H-U0 keeps a first classification whose statement has no unique Clang node, even when it spells a pointer cast at an actual",
    "why": "Card FQ-70's later-route guard counts a statement with no unique Clang node and a spelled pointer cast as hiding a place. H-U0 at the first classification still keeps the original admission in that case: elaboration_node returns None. A `(T * const) t` or chained actual in such a statement (for example a macro expansion repeated on one line) stays read as no place. DISCHARGE: refuse an admitted first classification with no unique node whose actual spells a pointer cast that cast_place does not read, measured on the corpus.",
@@ -15407,25 +15379,11 @@
    "recorded_by": "FIX-SCALAR-FLAG-LOOP-REPLAY"
   },
   {
-   "id": "FQ77-PRUNING-NARROWS-INFERRED-RELEASE",
-   "title": "Branch pruning narrows an inferred release contract into a SummaryConflict (otlp_kvpair_destroy)",
-   "why": "Card FQ-77 measured the production --fb-plugin route at Fluent Bit da48bebb with refine_pointer_null's if-arm pruning disabled. One function moved TOWARD Safe: out_opentelemetry/opentelemetry_utils.c::otlp_kvpair_destroy, Unknown -> Safe. At the tip it carries a SummaryConflict, inferring Released { nullable: false } against a declared Released { nullable: true }, though its body begins with if (kvpair == NULL) return;. With the pruned arm kept, the inferred summary agrees with the declaration. Summary inference therefore reads the pruned states, and here the pruning makes the inferred contract narrower than the code. The tip's Unknown is the conservative answer, so this is precision, not soundness. DISCHARGE: trace which pruned edge narrows the inferred release nullability, then either make inference read the parameter's nullability independently of value-route pruning (with Lean parity and a measured re-pin) or record why the narrower summary is intended.",
-   "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
-   "recorded_by": "FQ-77"
-  },
-  {
    "id": "FQ77-NOPRUNE-MOVES-WITHOUT-CENSUS-ROW",
    "title": "Four Unknown -> Unsafe moves under disabled branch pruning are not attributed to a census row",
    "why": "Card FQ-77's pruning-disabled diff on the production --fb-plugin route at Fluent Bit da48bebb moved four functions Unknown -> Unsafe that have no branch-pruning census row of their own: in_splunk/splunk_config.c::setup_hec_tokens, out_kafka/kafka.c::produce_message, out_loki/loki.c::pack_record and processor_opentelemetry_envelope/otel_envelope.c::envelop_init. The census keys rows by function name, not unit. The likely mechanism is a callee summary withdrawn by a kept arm (cb_sw_exit shows it through sw_output_ctx_destroy), but it is not measured. None is a Safe function, so FQ-77's question is unaffected. DISCHARGE: key the census by unit and attribute each move to its callee or its own edge, re-run with docs/reports/fq-77-scalar-route-branch-pruning-unproved/scripts/, and record the attribution.",
    "source": "docs/reports/fq-77-scalar-route-branch-pruning-unproved/README.md",
    "recorded_by": "FQ-77"
-  },
-  {
-   "id": "VERIFIER-HOST-EARLY-ARM-VACUOUS-UNDER-LOAD",
-   "title": "Under load the early arm's provider can be killed before it starts its descendant, so the arm asserts nothing about descendants",
-   "why": "Card FQ-84, instrumented base binary (the provider script wrote started.marker as its first command): at load1 ~93 on 32 CPUs, 1 of 10 reps had no started.marker when verify returned Timeout, so the 40 ms deadline killed the shell before it closed its input or forked the descendant. The test passes such a run (the outcome is a timeout either way), so a load-dependent fraction of runs of closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request's first arm does not exercise its subject. DISCHARGE: make the arm's exercise observable and load-independent (for example, the provider signals readiness through a pipe the host does not read and the test asserts the descendant existed, or the arm retries only on a demonstrably vacuous run with the retry count recorded), without adding a load-sensitive refusal; or a recorded decision that vacuous runs are acceptable with the measured rate.",
-   "source": "docs/reports/fq-84-verifier-host-early-arm-overload/README.md",
-   "recorded_by": "FQ-84"
   },
   {
    "id": "CONF-PINNED-ROUTE-CONFIGURATION-RECORD",
