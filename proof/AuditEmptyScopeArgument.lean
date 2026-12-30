@@ -1,0 +1,14 @@
+-- SPDX-License-Identifier: Apache-2.0
+import QCore.EmptyScopeArgument
+
+#print axioms QCore.EmptyScopeArgument.certified_requires_core_derived_complete_empty_and_rechecked
+#print axioms QCore.EmptyScopeArgument.provider_asserted_always_refused
+#print axioms QCore.EmptyScopeArgument.missing_argument_on_empty_scope_refused_qp016
+#print axioms QCore.EmptyScopeArgument.nonempty_obligations_refused_by_no_obligations_check
+#print axioms QCore.EmptyScopeArgument.nonempty_obligations_with_argument_refused_qp009
+#print axioms QCore.EmptyScopeArgument.incomplete_derivation_refused
+#print axioms QCore.EmptyScopeArgument.tampered_digest_refused
+#print axioms QCore.EmptyScopeArgument.mismatched_task_digest_refused
+#print axioms QCore.EmptyScopeArgument.failed_independent_recheck_refused
+#print axioms QCore.EmptyScopeArgument.nonempty_proposal_coverage_on_empty_scope_refused
+#print axioms QCore.EmptyScopeArgument.valid_core_derived_empty_scope_certifies

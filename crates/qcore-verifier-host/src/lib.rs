@@ -58,7 +58,12 @@ pub use qcore_schemas::witness::{
 
 mod admitted_isolation;
 pub mod confinement;
+pub mod no_obligations;
 pub use confinement::{AdmittedPath, Confinement, ConfinementPolicy, PathAccess, PathState};
+pub use no_obligations::{
+    EMPTY_SCOPE_PLUGIN_ID, EMPTY_SCOPE_PROVIDER_VERSION, NO_OBLIGATIONS_ARGUMENT_VERSION,
+    NoObligationsArgument, NoObligationsChecker, NoObligationsOrigin, certify_empty_scope,
+};
 
 pub mod execution_policy;
 pub use execution_policy::{EXECUTION_POLICY_VERSION, ExecutionPolicy, ExecutionPolicyError};
@@ -122,6 +127,10 @@ pub struct CoreCertificate {
     /// the certificate records what was actually checked (including the
     /// `NativeRunBinding`s behind an observed-agreement claim).
     witness: Option<SemanticWitness>,
+    /// Evidence v2 only: when the certificate covers a genuinely empty
+    /// obligation inventory, the independently checked core-derived
+    /// no-obligations argument that justified `Safe`.
+    no_obligations_argument: Option<NoObligationsArgument>,
     /// Evidence v2 only: the bound each discharged obligation was checked
     /// under. Composition refuses to merge incomparable bounds.
     obligation_bounds: BTreeMap<String, TaskBounds>,
@@ -151,6 +160,12 @@ impl CoreCertificate {
     /// The replayed semantic witness, present exactly for evidence v2.
     pub fn witness(&self) -> Option<&SemanticWitness> {
         self.witness.as_ref()
+    }
+
+    /// The independently checked core-derived no-obligations argument, present
+    /// when this certificate covers a genuinely empty obligation inventory.
+    pub fn no_obligations_argument(&self) -> Option<&NoObligationsArgument> {
+        self.no_obligations_argument.as_ref()
     }
 
     /// The obligation identifiers this certificate discharges.
@@ -225,9 +240,9 @@ fn valid_provider_diagnostic_code(plugin_id: &PluginId, code: &str) -> bool {
 /// A firewall rejection with the reason code it is reported under. Distinct
 /// codes keep "invalid evidence" separable from "no core checker"
 /// (`docs/REEVALUATION_SPEC.md` §1's reason-code rule).
-struct EvidenceRejection {
-    code: &'static str,
-    reason: String,
+pub(crate) struct EvidenceRejection {
+    pub(crate) code: &'static str,
+    pub(crate) reason: String,
 }
 
 pub trait VerifierProvider: Send + Sync {
@@ -2531,9 +2546,31 @@ impl VerifierRegistry {
         task: &VerificationTask,
         checker: Option<&dyn WitnessChecker>,
     ) -> VerificationOutcome {
+        self.verify_v2_with_no_obligations(request, task, checker, None)
+    }
+
+    /// Evidence-v2 dispatch with an optional core-derived, independently
+    /// checked no-obligations argument for a genuinely empty verification
+    /// scope (`G1-EXCLUDED-EMPTY-SCOPE-ARGUMENT`, `docs/REEVALUATION_SPEC.md`
+    /// §6).
+    ///
+    /// When `no_obligations` is `None`, any empty core obligation inventory is
+    /// refused with `QP016`. When `Some((argument, no_obl_checker))` is
+    /// supplied, it is accepted only if the core inventory is genuinely empty,
+    /// the argument is core-derived (never provider-asserted) and bound to
+    /// `task`, derivation is complete, and `no_obl_checker` independently
+    /// confirms the empty scope; supplying a no-obligations argument for a
+    /// non-empty inventory is refused fail-closed (`QP009`).
+    pub fn verify_v2_with_no_obligations(
+        &self,
+        request: &VerificationRequestV2,
+        task: &VerificationTask,
+        checker: Option<&dyn WitnessChecker>,
+        no_obligations: Option<(&NoObligationsArgument, &dyn NoObligationsChecker)>,
+    ) -> VerificationOutcome {
         match self.dispatch_v2(request, task) {
             Ok((manifest, response)) => {
-                self.check_response_v2(manifest, request, task, checker, response)
+                self.check_response_v2(manifest, request, task, checker, no_obligations, response)
             }
             Err(refusal) => *refusal,
         }
@@ -2680,6 +2717,7 @@ impl VerifierRegistry {
         request: &VerificationRequestV2,
         task: &VerificationTask,
         checker: Option<&dyn WitnessChecker>,
+        no_obligations: Option<(&NoObligationsArgument, &dyn NoObligationsChecker)>,
         response: VerificationResponseV2,
     ) -> VerificationOutcome {
         if response.protocol_version != request.protocol_version
@@ -2712,13 +2750,19 @@ impl VerifierRegistry {
                 let Some(evidence) = response.evidence else {
                     return VerificationOutcome::unknown("QP008", "safe result has no evidence");
                 };
-                let discharged =
-                    match self.check_evidence_v2(manifest, request, task, checker, &evidence) {
-                        Ok(discharged) => discharged,
-                        Err(EvidenceRejection { code, reason }) => {
-                            return VerificationOutcome::unknown(code, reason);
-                        }
-                    };
+                let discharged = match self.check_evidence_v2(
+                    manifest,
+                    request,
+                    task,
+                    checker,
+                    no_obligations,
+                    &evidence,
+                ) {
+                    Ok(discharged) => discharged,
+                    Err(EvidenceRejection { code, reason }) => {
+                        return VerificationOutcome::unknown(code, reason);
+                    }
+                };
                 let obligation_bounds = task
                     .obligations_for(request.capability)
                     .into_iter()
@@ -2744,6 +2788,7 @@ impl VerifierRegistry {
                             reproducibility: evidence.reproducibility.clone(),
                         },
                         witness: Some(evidence.witness),
+                        no_obligations_argument: no_obligations.map(|(arg, _)| arg.clone()),
                         obligation_bounds,
                         task_digest: Some(request.task_digest.clone()),
                         task: Some(task.clone()),
@@ -2762,6 +2807,7 @@ impl VerifierRegistry {
         request: &VerificationRequestV2,
         task: &VerificationTask,
         checker: Option<&dyn WitnessChecker>,
+        no_obligations: Option<(&NoObligationsArgument, &dyn NoObligationsChecker)>,
         evidence: &ProposedEvidenceV2,
     ) -> Result<BTreeSet<String>, EvidenceRejection> {
         let reject = |code: &'static str, reason: String| EvidenceRejection { code, reason };
@@ -2791,6 +2837,58 @@ impl VerifierRegistry {
                 "the witness is bound to a different verification task".into(),
             ));
         }
+        // The denominator is the core's inventory, never the witness's own
+        // account of what it covered (design §2.2).
+        let required = task.coverage_for(request.capability);
+        if required.is_empty() {
+            if let Some((argument, no_obl_checker)) = no_obligations {
+                no_obligations::check_no_obligations_argument(
+                    task,
+                    request.capability,
+                    argument,
+                    no_obl_checker,
+                )?;
+                if evidence.coverage != required {
+                    return Err(reject(
+                        "QP009",
+                        "the proposal's coverage is not the core's obligation inventory".into(),
+                    ));
+                }
+                if matches!(evidence.witness, SemanticWitness::UserContractCheck(_)) {
+                    return Err(reject(
+                        "QP016",
+                        "the bound user-contract claim needs independent semantic review".into(),
+                    ));
+                }
+                return Ok(BTreeSet::new());
+            }
+            let Some(_checker) = checker.filter(|checker| {
+                checker.capability() == request.capability
+                    && checker.accepts_witness(&evidence.witness)
+            }) else {
+                return Err(reject(
+                    "QP016",
+                    format!(
+                        "no core witness checker for capability `{}` at evidence version {}",
+                        request.capability, evidence.evidence_version
+                    ),
+                ));
+            };
+            return Err(reject(
+                "QP016",
+                "the core derived no obligations; an empty inventory has no independently \
+                 checked no-obligations argument"
+                    .into(),
+            ));
+        }
+        if no_obligations.is_some() {
+            return Err(reject(
+                "QP009",
+                "a no-obligations argument cannot be supplied when the core derived \
+                 non-empty obligations"
+                    .into(),
+            ));
+        }
         let Some(checker) = checker.filter(|checker| {
             checker.capability() == request.capability && checker.accepts_witness(&evidence.witness)
         }) else {
@@ -2802,17 +2900,6 @@ impl VerifierRegistry {
                 ),
             ));
         };
-        // The denominator is the core's inventory, never the witness's own
-        // account of what it covered (design §2.2).
-        let required = task.coverage_for(request.capability);
-        if required.is_empty() {
-            return Err(reject(
-                "QP016",
-                "the core derived no obligations; an empty inventory has no independently \
-                 checked no-obligations argument"
-                    .into(),
-            ));
-        }
         let discharged = checker
             .check(task, &evidence.witness)
             .map_err(|reason| reject("QP009", reason))?;
@@ -2885,6 +2972,7 @@ impl VerifierRegistry {
                         unit: request.unit.clone(),
                         evidence,
                         witness: None,
+                        no_obligations_argument: None,
                         obligation_bounds: BTreeMap::new(),
                         task_digest: None,
                         task: None,
@@ -3429,6 +3517,7 @@ mod tests {
                         },
                     },
                     witness: None,
+                    no_obligations_argument: None,
                     obligation_bounds: BTreeMap::new(),
                     task_digest: None,
                     task: None,

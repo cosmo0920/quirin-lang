@@ -250,7 +250,7 @@ impl VerifierRegistry {
     ) -> PluginClaim {
         let proposed = response.verdict;
         let evidence = response.evidence.clone();
-        let outcome = self.check_response_v2(manifest, request, task, checker, response);
+        let outcome = self.check_response_v2(manifest, request, task, checker, None, response);
         match (proposed, outcome.verdict) {
             (ProposedVerdict::Safe, ProposedVerdict::Safe) => match outcome.certificate {
                 Some(certificate) => PluginClaim::CertifiedSafe(Box::new(certificate)),
@@ -492,6 +492,7 @@ pub fn certify_subcommand_claim(
             },
         },
         witness: None,
+        no_obligations_argument: None,
         obligation_bounds,
         task_digest: Some(request_sha256.to_owned()),
         task: Some(task.clone()),
