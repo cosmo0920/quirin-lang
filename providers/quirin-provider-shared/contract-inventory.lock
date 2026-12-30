@@ -22,6 +22,29 @@
       "premises": {},
       "sha256": "ccf5742701401f3d99ea494ca616a6afd68bddcc81e8ccf0e64a1d29d704f3af"
     },
+    "language/value_identity_builtins.qv": {
+      "clause_count": 6,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "value_identity_builtin_expect",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 3,
+          "name": "value_identity_builtin_expect_with_probability",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "3d9e71e7faf2cfd60629c413c4e2195f9cfbf9fae862fb67cfaa74a4d552235c"
+    },
     "library/custody_evidence.qv": {
       "clause_count": 28,
       "declaration_count": 5,

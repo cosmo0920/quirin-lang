@@ -1132,7 +1132,7 @@ pub(super) fn is_null_test(texts: &[&str], at: usize, length: usize) -> bool {
         match texts[previous] {
             "(" if previous == condition_open => break,
             "(" => match previous.checked_sub(1).map(|before| texts[before]) {
-                Some("__builtin_expect") => {
+                Some(before) if crate::value_identity_builtins::is_two_arg_hint(before) => {
                     expect = true;
                     cursor = previous - 1;
                 }

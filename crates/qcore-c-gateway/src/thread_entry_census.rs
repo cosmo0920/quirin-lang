@@ -885,12 +885,13 @@ const KEYWORDS: &[&str] = &[
     "__typeof__",
     "_Alignof",
     "__attribute__",
-    "__builtin_expect",
     "defined",
 ];
 
 fn is_callable_name(text: &str) -> bool {
-    is_identifier(text) && !KEYWORDS.contains(&text)
+    is_identifier(text)
+        && !KEYWORDS.contains(&text)
+        && !crate::value_identity_builtins::is_two_arg_hint(text)
 }
 
 /// Find file-scope definitions and declarations, reading conditional groups

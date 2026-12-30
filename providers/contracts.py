@@ -1138,7 +1138,7 @@ _ALLOCATOR_PROFILE_REQ = re.compile(r"\brequires\s+[A-Za-z_]\w*allocator_profile
 _CALLEE_IDENTITY = re.compile(r'\bensures\s+normal\s+callee\s*==\s*"[^"]+"\s*;')
 _CALLEE_EFFECT_CLAUSE = re.compile(
     r"\bensures\s+normal\s+(?:task_spawn|defer|closes_descriptor_argument|"
-    r"object_writes|result_zero_filled)\s*=="
+    r"object_writes|result_zero_filled|result_is_argument)\s*=="
 )
 _QUANT_MODEL_CLAUSE = re.compile(r"\bquant\s+(?:condition|effect)\b")
 _QUANT_AXIS_DECL = re.compile(r"\bquant\s+axis\s+[A-Za-z_]\w*\s*:")

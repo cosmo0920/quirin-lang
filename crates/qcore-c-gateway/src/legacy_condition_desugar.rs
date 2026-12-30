@@ -274,10 +274,10 @@ fn parse(texts: &[&str], start: usize, end: usize) -> Result<Tree, Refusal> {
     if start >= end {
         return Err(Refusal::Unparsed);
     }
-    // `__builtin_expect(E, K)` with a literal `K` has the value of `E`; both
-    // are evaluated and `K` is a constant, so the call is transparent to the
-    // Boolean reading (the `likely`/`unlikely` macros).
-    if texts[start] == "__builtin_expect"
+    // A declared 2-arg value-identity builtin (e.g. `__builtin_expect(E, K)`)
+    // with a literal `K` has the value of `E`; both are evaluated and `K` is a
+    // constant, so the call is transparent to the Boolean reading.
+    if crate::value_identity_builtins::is_two_arg_hint(texts[start])
         && texts.get(start + 1) == Some(&"(")
         && close_of(texts, start + 1) == Some(end - 1)
     {

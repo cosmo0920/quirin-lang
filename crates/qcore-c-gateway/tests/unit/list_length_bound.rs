@@ -162,7 +162,13 @@ fn the_declared_library_is_the_former_table() {
     let library = ReadOnlyLibrary::declared();
     assert_eq!(library.refusal(), None);
     let mut admitted: Vec<&str> = library.callees().iter().map(String::as_str).collect();
-    admitted.extend(READ_ONLY_BUILTINS);
+    admitted.extend(
+        crate::value_identity_builtins::declared()
+            .entries()
+            .iter()
+            .filter(|(_, fact)| fact.result_is_argument == 0 && fact.arity == 2)
+            .map(|(name, _)| name.as_str()),
+    );
     admitted.sort_unstable();
     assert_eq!(admitted, FORMER_TABLE);
     for name in FORMER_TABLE {

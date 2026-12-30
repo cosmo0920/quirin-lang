@@ -281,6 +281,10 @@
         "reader": "compiler/tests/quant_index_contracts.rs",
         "vocabulary": "language-corpus"
       },
+      "language/value_identity_builtins.qv": {
+        "reader": "crates/qcore-c-gateway/src/value_identity_builtins.rs",
+        "vocabulary": "callee-effect"
+      },
       "library/custody_evidence.qv": {
         "reader": "compiler/tests/qcore_contract_corpus.rs",
         "vocabulary": "lifecycle"

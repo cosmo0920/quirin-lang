@@ -1818,6 +1818,7 @@
       ],
       "modules": [
         "language/quantified_indices.qv",
+        "language/value_identity_builtins.qv",
         "library/custody_evidence.qv",
         "library/descriptor_native_observation.qv",
         "library/source_projection.qv"

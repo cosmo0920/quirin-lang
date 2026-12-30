@@ -41,8 +41,11 @@ use serde_json::Value;
 
 use crate::typed_c_ast::{children, kind};
 
-/// The builtin whose literal-hint call is read as its first actual.
-pub(crate) const CALLEE: &str = "__builtin_expect";
+/// Whether `callee` is a declared 2-argument value-identity builtin whose
+/// result is argument 0.
+fn is_expect_callee(callee: &str) -> bool {
+    crate::value_identity_builtins::is_two_arg_hint(callee)
+}
 
 /// The `)` matching the `(` at `open`, over parentheses and brackets.
 fn close_of(texts: &[&str], open: usize) -> Option<usize> {
@@ -77,7 +80,9 @@ pub(crate) fn literal_hint_spelling(mut hint: &[&str]) -> bool {
 /// the index of its closing `)`. The closures then read the call's tokens as
 /// a parenthesised `E`.
 pub(crate) fn literal_hint_tokens(texts: &[&str], callee: usize) -> Option<usize> {
-    if texts.get(callee) != Some(&CALLEE) || texts.get(callee + 1) != Some(&"(") {
+    if !texts.get(callee).copied().is_some_and(is_expect_callee)
+        || texts.get(callee + 1) != Some(&"(")
+    {
         return None;
     }
     let close = close_of(texts, callee + 1)?;
@@ -125,7 +130,9 @@ pub(crate) fn literal_hint_call(call: &Value) -> bool {
     let callee = strip(callee);
     kind(callee) == "DeclRefExpr"
         && callee["referencedDecl"]["kind"].as_str() == Some("FunctionDecl")
-        && callee["referencedDecl"]["name"].as_str() == Some(CALLEE)
+        && callee["referencedDecl"]["name"]
+            .as_str()
+            .is_some_and(is_expect_callee)
         && literal_hint_node(hint)
 }
 
@@ -217,11 +224,14 @@ mod tests {
                 {"kind": hint}
             ]})
         };
-        assert!(literal_hint_call(&call(CALLEE, "IntegerLiteral")));
-        assert!(!literal_hint_call(&call(CALLEE, "DeclRefExpr")));
+        assert!(literal_hint_call(&call(
+            "__builtin_expect",
+            "IntegerLiteral"
+        )));
+        assert!(!literal_hint_call(&call("__builtin_expect", "DeclRefExpr")));
         assert!(!literal_hint_call(&call("f", "IntegerLiteral")));
         let short = json!({"kind": "CallExpr", "inner": [
-            {"kind": "DeclRefExpr", "referencedDecl": {"kind": "FunctionDecl", "name": CALLEE}},
+            {"kind": "DeclRefExpr", "referencedDecl": {"kind": "FunctionDecl", "name": "__builtin_expect"}},
             {"kind": "IntegerLiteral"}
         ]});
         assert!(!literal_hint_call(&short));

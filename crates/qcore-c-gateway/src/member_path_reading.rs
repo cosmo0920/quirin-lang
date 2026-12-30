@@ -1560,7 +1560,8 @@ impl<'a, 'c> Reader<'a, 'c> {
                     None => break,
                 }
             } else if kind(node) == "CallExpr"
-                && Self::direct_callee(node) == Some("__builtin_expect")
+                && Self::direct_callee(node)
+                    .is_some_and(crate::value_identity_builtins::is_two_arg_hint)
                 && let Some(inner) = children(node).get(1)
             {
                 node = strip(inner);

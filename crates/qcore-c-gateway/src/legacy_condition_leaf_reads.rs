@@ -65,11 +65,7 @@ pub(crate) const RESIDUAL_READS: bool = true;
 pub(crate) const UNCONTRACTED_ATTRIBUTION: bool = true;
 
 /// Names a call-shaped token pair that this rule never reads as a call.
-const NOT_CALLEES: [&str; 2] = ["__builtin_expect_with_probability", "__builtin_choose_expr"];
-
-/// The branch hint rule 5h reads as its first operand when its second is one
-/// token of decimal digits (`likely`/`unlikely`).
-const HINT: &str = "__builtin_expect";
+const NOT_CALLEES: [&str; 1] = ["__builtin_choose_expr"];
 
 /// The classifier's text for a call whose callee has no contract in force.
 pub(super) fn uncontracted_description(callee: &str) -> String {
@@ -166,7 +162,9 @@ fn direct_calls(texts: &[&str]) -> Option<(Vec<(usize, usize)>, bool)> {
         if !is_identifier(name) || TYPE_OPERATORS.contains(&name) {
             continue;
         }
-        if NOT_CALLEES.contains(&name) {
+        if NOT_CALLEES.contains(&name)
+            || crate::value_identity_builtins::is_non_two_arg_builtin(name)
+        {
             return None;
         }
         if index > 0 && matches!(texts[index - 1], "." | ">") {
@@ -176,7 +174,7 @@ fn direct_calls(texts: &[&str]) -> Option<(Vec<(usize, usize)>, bool)> {
         if calls.iter().any(|(_, end)| index < *end) {
             return None;
         }
-        if name == HINT {
+        if crate::value_identity_builtins::is_two_arg_hint(name) {
             // Transparent, as rule 5h reads it; anything else refuses.
             if !literal_hint(texts, index + 1, close) {
                 return None;

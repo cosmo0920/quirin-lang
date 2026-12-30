@@ -1456,24 +1456,29 @@ impl<'a, 'e> Run<'a, 'e> {
             return Err(End::Unresolved("a call".into()));
         };
         let name = callee_name(node);
-        match name.as_deref() {
-            Some("__builtin_expect" | "__builtin_expect_with_probability") => {
-                let value = match arguments.first() {
-                    Some(a) => self.eval(a)?,
-                    None => V::Int(S::Opaque("an expectation".into())),
-                };
-                for rest in arguments.iter().skip(1) {
-                    self.eval(rest)?;
+        if let Some(arg_index) = name
+            .as_deref()
+            .and_then(crate::value_identity_builtins::result_arg_index)
+        {
+            let mut result = None;
+            for (idx, arg) in arguments.iter().enumerate() {
+                let value = self.eval(arg)?;
+                if idx == arg_index {
+                    result = Some(value);
                 }
-                return Ok(value);
             }
+            return Ok(result.unwrap_or_else(|| V::Int(S::Opaque("an expectation".into()))));
+        }
+        if matches!(
+            name.as_deref(),
             Some(
                 "__builtin_constant_p"
-                | "__builtin_object_size"
-                | "__builtin_dynamic_object_size"
-                | "__builtin_classify_type",
-            ) => return Ok(V::Int(S::Opaque("a builtin's answer".into()))),
-            _ => {}
+                    | "__builtin_object_size"
+                    | "__builtin_dynamic_object_size"
+                    | "__builtin_classify_type"
+            )
+        ) {
+            return Ok(V::Int(S::Opaque("a builtin's answer".into())));
         }
         if name.is_none() {
             self.eval(callee)?;
@@ -2167,18 +2172,26 @@ impl<'a, 'e> Run<'a, 'e> {
                 }
             }
             "CallExpr"
-                if matches!(
-                    callee_name(node).as_deref(),
-                    Some("__builtin_expect" | "__builtin_expect_with_probability")
-                ) =>
+                if callee_name(node)
+                    .as_deref()
+                    .and_then(crate::value_identity_builtins::result_arg_index)
+                    .is_some() =>
             {
+                let arg_index = callee_name(node)
+                    .as_deref()
+                    .and_then(crate::value_identity_builtins::result_arg_index)
+                    .unwrap();
                 let parts = kids(node).collect::<Vec<_>>();
-                let Some(first) = parts.get(1) else {
+                let arguments = parts.get(1..).unwrap_or(&[]);
+                let Some(target) = arguments.get(arg_index) else {
                     return Err(End::Unresolved("an expectation".into()));
                 };
-                let arm = self.test(first)?;
-                for rest in parts.iter().skip(2) {
-                    self.eval(rest)?;
+                for before in arguments.iter().take(arg_index) {
+                    self.eval(before)?;
+                }
+                let arm = self.test(target)?;
+                for after in arguments.iter().skip(arg_index + 1) {
+                    self.eval(after)?;
                 }
                 Ok(arm)
             }

@@ -789,11 +789,7 @@ fn is_result(node: &Value, site: &str, result: Option<&str>) -> bool {
 
 fn unexpect(node: &Value) -> &Value {
     let stripped = strip(node);
-    if kind(stripped) == "CallExpr"
-        && let Some(callee) = children(stripped).first()
-        && strip(callee)["referencedDecl"]["name"] == "__builtin_expect"
-        && let Some(argument) = children(stripped).get(1)
-    {
+    if let Some(argument) = crate::value_identity_builtins::unwrap_two_arg_call_ast(stripped) {
         return strip(argument);
     }
     stripped

@@ -71,6 +71,7 @@ pub mod multi_parent_borrow;
 pub mod ptr_nullness_handoff;
 pub mod refcount_acquire;
 pub mod struct_field_arena;
+pub mod value_identity;
 pub mod vtable_dispatch;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod contract_dependency;

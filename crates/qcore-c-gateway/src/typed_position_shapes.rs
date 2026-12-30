@@ -216,7 +216,9 @@ fn boolean_parent(node: &Value) -> bool {
                     None => return false,
                 }
             }
-            callee["referencedDecl"]["name"].as_str() == Some("__builtin_expect")
+            callee["referencedDecl"]["name"]
+                .as_str()
+                .is_some_and(crate::value_identity_builtins::is_two_arg_hint)
         }),
         _ => false,
     }

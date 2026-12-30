@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+module contract;
+// Card RSCM-VALUE-IDENTITY-BUILTINS (user decision of 2026-11-29: production
+// crates carry no built-in contract about a C callee). Compiler value-identity
+// builtins whose result is the value of argument `result_is_argument`
+// (0-indexed) with declared argument count `arity`, read by
+// `qcore_contract::value_identity` and
+// `qcore_c_gateway::value_identity_builtins`.
+//
+// TRUSTED ASSUMPTION about GCC/Clang compiler builtins (trust boundary 28):
+// - `__builtin_expect(exp, c)`: evaluates its two arguments and returns the
+//   value of argument 0 (`exp`), with no side effects of its own (GCC manual
+//   "Other Builtins", Clang Language Extensions).
+// - `__builtin_expect_with_probability(exp, c, probability)`: evaluates its
+//   three arguments and returns the value of argument 0 (`exp`), with no side
+//   effects of its own.
+//
+// `result_is_argument == P` states: the call's value is the value of argument
+// `P` (0-indexed), with `0 <= P < arity`. Condition, null-deref, custody-root,
+// member-release, list-length-bound, and census readers consult this single
+// declared binding rather than restating `__builtin_expect` name checks in
+// Rust.
+//
+// This is a literal-fact module (the fact grammar G06), not a resource
+// declaration: the resource, bounds and outer loaders refuse it, so it is in
+// no view and not pinned in `contracts.lock`. Its digest is recorded in
+// `quirin-provider-shared`'s `contract-inventory.lock`, and the gateway's copy
+// is checked against it. The reader (`qcore_contract::value_identity`) is
+// total or refused: any other declaration shape, fact, out-of-range index, or
+// repeated callee admits no builtin (fail-closed).
+//
+// NOT CLAIMED: custody, nullness, or whether the non-returned hint arguments
+// are side-effect-free (callers that require a literal hint check that on the
+// call site's AST or tokens).
+extern fn value_identity_builtin_expect() -> unit
+contract {
+    ensures normal callee == "__builtin_expect";
+    ensures normal result_is_argument == 0;
+    ensures normal arity == 2;
+};
+extern fn value_identity_builtin_expect_with_probability() -> unit
+contract {
+    ensures normal callee == "__builtin_expect_with_probability";
+    ensures normal result_is_argument == 0;
+    ensures normal arity == 3;
+};

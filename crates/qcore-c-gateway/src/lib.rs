@@ -188,6 +188,7 @@ pub mod member_path_invocation;
 /// Card MEMBER-PATH-STATES-THROUGH-UNIT-HELPERS (rule 30, amended): the
 /// bounded path reading behind it, through the unit's static helpers.
 pub mod member_path_reading;
+pub mod value_identity_builtins;
 // Card OP-APP-RK-CALLBACKS-VIA-POLL-CB (rule 12n): the run's member facts.
 pub mod lookup_record;
 pub mod loop_lifetime_source;

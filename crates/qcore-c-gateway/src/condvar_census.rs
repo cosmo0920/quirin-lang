@@ -659,7 +659,7 @@ fn scan(files: &[CensusFile]) -> (Vec<FileScan>, Vec<Definition>) {
                 ";" if depth == 0 => statement_start = index + 1,
                 _ if depth == 0
                     && is_identifier(text)
-                    && !KEYWORDS.contains(&text)
+                    && !is_non_callee_name(text)
                     && tokens.get(index + 1).is_some_and(|t| t.text == "(") =>
                 {
                     if let Some(close) = matching(&tokens, index + 1, "(", ")")
@@ -719,9 +719,12 @@ const KEYWORDS: &[&str] = &[
     "__typeof__",
     "_Alignof",
     "__attribute__",
-    "__builtin_expect",
     "defined",
 ];
+
+fn is_non_callee_name(name: &str) -> bool {
+    KEYWORDS.contains(&name) || crate::value_identity_builtins::is_two_arg_hint(name)
+}
 
 fn parameters(tokens: &[Token], open: usize, close: usize) -> Vec<(String, Option<String>)> {
     let mut out = Vec::new();
@@ -774,7 +777,7 @@ fn struct_types(tokens: &[Token], definition: &Definition) -> BTreeMap<String, S
                 let Some(name) = tokens.get(cursor) else {
                     break;
                 };
-                if !is_identifier(&name.text) || KEYWORDS.contains(&name.text.as_str()) {
+                if !is_identifier(&name.text) || is_non_callee_name(name.text.as_str()) {
                     break;
                 }
                 let next = tokens.get(cursor + 1).map_or("", |t| t.text.as_str());
@@ -1084,7 +1087,7 @@ fn calls_in(tokens: &[Token], start: usize, end: usize) -> Vec<(usize, usize, us
     for index in start..end {
         let text = tokens[index].text.as_str();
         if is_identifier(text)
-            && !KEYWORDS.contains(&text)
+            && !is_non_callee_name(text)
             && tokens.get(index + 1).is_some_and(|t| t.text == "(")
             && (index == 0 || !matches!(tokens[index - 1].text.as_str(), "." | "->"))
             && let Some(close) = matching(tokens, index + 1, "(", ")")

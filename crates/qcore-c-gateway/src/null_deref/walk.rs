@@ -2461,24 +2461,29 @@ impl<'a> Walker<'a> {
             return Val::scalar();
         };
         let name = callee_name(node);
-        match name.as_deref() {
-            Some("__builtin_expect" | "__builtin_expect_with_probability") => {
-                let value = arguments
-                    .first()
-                    .map(|a| self.eval(a, state))
-                    .unwrap_or_else(Val::scalar);
-                for rest in arguments.iter().skip(1) {
-                    self.eval(rest, state);
+        if let Some(arg_index) = name
+            .as_deref()
+            .and_then(crate::value_identity_builtins::result_arg_index)
+        {
+            let mut result = None;
+            for (idx, arg) in arguments.iter().enumerate() {
+                let value = self.eval(arg, state);
+                if idx == arg_index {
+                    result = Some(value);
                 }
-                return value;
             }
+            return result.unwrap_or_else(Val::scalar);
+        }
+        if matches!(
+            name.as_deref(),
             Some(
                 "__builtin_constant_p"
-                | "__builtin_object_size"
-                | "__builtin_dynamic_object_size"
-                | "__builtin_classify_type",
-            ) => return Val::scalar(),
-            _ => {}
+                    | "__builtin_object_size"
+                    | "__builtin_dynamic_object_size"
+                    | "__builtin_classify_type"
+            )
+        ) {
+            return Val::scalar();
         }
         if name.is_none() {
             // An indirect call: its callee expression is evaluated (a
@@ -2973,21 +2978,28 @@ impl<'a> Walker<'a> {
                 self.condition(operand, state, proof)
             }
             "CallExpr"
-                if matches!(
-                    callee_name(node).as_deref(),
-                    Some("__builtin_expect" | "__builtin_expect_with_probability")
-                ) =>
+                if callee_name(node)
+                    .as_deref()
+                    .and_then(crate::value_identity_builtins::result_arg_index)
+                    .is_some() =>
             {
+                let arg_index = callee_name(node)
+                    .as_deref()
+                    .and_then(crate::value_identity_builtins::result_arg_index)
+                    .unwrap();
                 let parts = kids(node).collect::<Vec<_>>();
-                let Some(first) = parts.get(1) else {
+                let arguments = parts.get(1..).unwrap_or(&[]);
+                let Some(target) = arguments.get(arg_index) else {
                     return (state.clone(), state);
                 };
-                let (on_true, on_false) = self.condition(first, state, proof);
-                let mut on_true = on_true;
-                let mut on_false = on_false;
-                for rest in parts.iter().skip(2) {
-                    self.eval(rest, &mut on_true);
-                    self.eval(rest, &mut on_false);
+                let mut state = state;
+                for before in arguments.iter().take(arg_index) {
+                    self.eval(before, &mut state);
+                }
+                let (mut on_true, mut on_false) = self.condition(target, state, proof);
+                for after in arguments.iter().skip(arg_index + 1) {
+                    self.eval(after, &mut on_true);
+                    self.eval(after, &mut on_false);
                 }
                 (on_true, on_false)
             }

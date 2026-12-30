@@ -64,6 +64,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/language/quantified_indices.qv"),
     ),
     (
+        "language/value_identity_builtins.qv",
+        include_str!("../contracts/language/value_identity_builtins.qv"),
+    ),
+    (
         "library/custody_evidence.qv",
         include_str!("../contracts/library/custody_evidence.qv"),
     ),

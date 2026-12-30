@@ -76,11 +76,6 @@ use qcore_contract::list_finiteness::ListFinitenessPremises;
 /// The fact model's version.
 pub const MODEL_VERSION: &str = "qcore-list-length-bound/1";
 
-/// Compiler builtins a frame may call: `__builtin_expect` evaluates its
-/// arguments and returns the first (no C library owns it; matrix entry
-/// RSCM-VALUE-IDENTITY-BUILTINS tracks its move).
-pub const READ_ONLY_BUILTINS: &[&str] = &["__builtin_expect"];
-
 /// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: quirin-provider-libc's
 /// declared frame effects, the C library functions that write no object
 /// (`object_writes == 0`). The module is the provider's reviewed text; its
@@ -145,7 +140,7 @@ impl ReadOnlyLibrary {
     }
 
     fn admits(&self, callee: &str) -> bool {
-        READ_ONLY_BUILTINS.contains(&callee) || self.callees.contains(callee)
+        crate::value_identity_builtins::is_two_arg_hint(callee) || self.callees.contains(callee)
     }
 }
 
