@@ -447,3 +447,190 @@ void test_unjoined(void)
     assert_eq!(kept.live["child"].len(), 1, "{kept:?}");
     assert!(kept.unresolved.contains(PATH_BUDGET_EXCEEDED), "{kept:?}");
 }
+
+/// Card CONDVAR-PATH-BUDGET-CUT-ROOTS: a multi-branch diamond fixture with
+/// dead local bindings and repeated helper calls would explode to 2^10 states
+/// (exceeding a tight step budget) without dead-local `Env` pruning and callee
+/// memoization. With state deduplication, it stays well within budget and
+/// discharges cleanly.
+#[test]
+fn diamond_dedup_stays_within_step_budget_and_discharges() {
+    let mut branches = String::new();
+    for k in 0..10 {
+        branches.push_str(&format!(
+            "    int d{k};\n    if (flag) {{ d{k} = 0; }} else {{ d{k} = 1; }}\n"
+        ));
+    }
+    let test = format!(
+        r#"
+static void helper_unlink(void)
+{{
+    unlink("helper.log");
+}}
+
+void test_unjoined(void)
+{{
+    int ret;
+    int flag;
+    pthread_t tid;
+    struct engine e;
+    struct box b;
+
+    pthread_cond_init(&b.cond, NULL);
+    e.data = &b;
+    mk_utils_worker_spawn(engine_worker, &b, &tid);
+{branches}
+    ret = pthread_join(tid, NULL);
+    if (ret != 0) {{
+        exit(1);
+    }}
+    helper_unlink();
+    helper_unlink();
+    finish(&b);
+}}
+"#
+    );
+    let budgets = PathBudgets {
+        root_steps: 200,
+        ..PathBudgets::default()
+    };
+    let census = program(false, Some(test), budgets);
+    assert!(
+        census.reading.cuts.is_empty(),
+        "diamond fixture should stay within 200 steps after dedup: {:?}",
+        census.reading.cuts
+    );
+    let site = destroy(&census);
+    assert_eq!(site.verdict, SyncVerdict::Discharged, "{site:?}");
+    let unlink = census
+        .releases
+        .iter()
+        .find(|r| r.reading.what == "`unlink`")
+        .expect("unlink release row");
+    assert_eq!(unlink.verdict, SyncVerdict::Discharged, "{unlink:?}");
+}
+
+/// Card CONDVAR-PATH-BUDGET-CUT-ROOTS: when only the step budget is exhausted
+/// (no states dropped), a release *before* the cut stays `Discharged`, while a
+/// release *after* the cut stays `Unresolved` fail-closed. When states *are*
+/// dropped (`paths = 1`), the cut opens fail-closed.
+#[test]
+fn pre_cut_release_stays_discharged_while_post_cut_stays_unresolved() {
+    let filler = "    tick();\n".repeat(40);
+    let test = format!(
+        r#"
+void test_unjoined(void)
+{{
+    int ret;
+    pthread_t tid;
+    struct engine e;
+    struct box b;
+
+    pthread_cond_init(&b.cond, NULL);
+    e.data = &b;
+    mk_utils_worker_spawn(engine_worker, &b, &tid);
+    ret = pthread_join(tid, NULL);
+    if (ret != 0) {{
+        exit(1);
+    }}
+    unlink("before_cut.log");
+{filler}
+    unlink("after_cut.log");
+    pthread_cond_destroy(&b.cond);
+}}
+"#
+    );
+    let budgets = PathBudgets {
+        root_steps: 25,
+        ..PathBudgets::default()
+    };
+    let census = program(false, Some(test), budgets);
+    let [cut] = census.reading.cuts.as_slice() else {
+        panic!("expected one step-cut root: {:?}", census.reading.cuts);
+    };
+    assert!(cut.steps_exhausted);
+    assert_eq!(cut.states_dropped, 0);
+
+    let mut unlinks: Vec<_> = census
+        .releases
+        .iter()
+        .filter(|r| r.reading.what == "`unlink`")
+        .collect();
+    unlinks.sort_by_key(|r| r.reading.line);
+    assert_eq!(unlinks.len(), 2, "{unlinks:?}");
+    let (pre_cut, post_cut) = (unlinks[0], unlinks[1]);
+    assert_eq!(
+        pre_cut.verdict,
+        SyncVerdict::Discharged,
+        "pre-cut release with no dropped states must not be spuriously opened: {pre_cut:?}"
+    );
+    assert!(
+        matches!(post_cut.verdict, SyncVerdict::Unresolved { .. }),
+        "post-cut release must stay unresolved: {post_cut:?}"
+    );
+    assert!(
+        post_cut.reading.unresolved.contains(ROOT_BUDGET_EXHAUSTED),
+        "{post_cut:?}"
+    );
+    let site = destroy(&census);
+    assert!(
+        matches!(site.verdict, SyncVerdict::Unresolved { .. }),
+        "post-cut destroy must stay unresolved: {site:?}"
+    );
+}
+
+/// Card CONDVAR-PATH-BUDGET-CUT-ROOTS: state deduplication never merges an
+/// unjoined thread state with a joined state; a genuine violation in one
+/// diamond arm stays `NotDischarged`.
+#[test]
+fn state_merging_never_drops_unjoined_violation() {
+    let mut branches = String::new();
+    for k in 0..8 {
+        branches.push_str(&format!(
+            "    int d{k};\n    if (flag) {{ d{k} = 0; }} else {{ d{k} = 1; }}\n"
+        ));
+    }
+    let test = format!(
+        r#"
+void test_unjoined(void)
+{{
+    int ret;
+    int flag;
+    pthread_t tid;
+    struct engine e;
+    struct box b;
+
+    pthread_cond_init(&b.cond, NULL);
+    e.data = &b;
+    mk_utils_worker_spawn(engine_worker, &b, &tid);
+{branches}
+    if (flag) {{
+        ret = pthread_join(tid, NULL);
+        if (ret != 0) {{
+            exit(1);
+        }}
+    }}
+    finish(&b);
+}}
+"#
+    );
+    let budgets = PathBudgets {
+        root_steps: 200,
+        ..PathBudgets::default()
+    };
+    let census = program(false, Some(test), budgets);
+    assert!(
+        census.reading.cuts.is_empty(),
+        "violation fixture should stay within budget: {:?}",
+        census.reading.cuts
+    );
+    let site = destroy(&census);
+    assert!(
+        matches!(site.verdict, SyncVerdict::NotDischarged { .. }),
+        "unjoined arm must never be dropped by merging: {site:?}"
+    );
+    assert!(
+        !admitted_pairs(&census).contains(&(site.function.clone(), site.callee.clone())),
+        "violating destroy must not be admitted"
+    );
+}

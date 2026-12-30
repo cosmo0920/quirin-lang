@@ -4383,4 +4383,390 @@ theorem a_resolved_wait_wrapper_separates_conflict_and_unrelated :
 
 end UnkeyedObjects
 
+/-! ## Sound state merging and pre-cut release scoping (card CONDVAR-PATH-BUDGET-CUT-ROOTS)
+
+Companion to `C5::prune_env`, callee memoization in `C5::run_function`, and
+cut-scoping in `C5::close_run` (`crates/qcore-c-gateway/src/condvar_census.rs`,
+gateway rule 10q).
+
+* **State deduplication / merging.** A canonicalization `canon : σ → σ` (in
+  Rust: pruning dead local variables from `Env`) that preserves every
+  statement's release evidence and transitions up to `canon` induces a
+  bisimulation: any state-set merge that preserves canonical equivalence
+  produces the exact same set of release evidence as the unmerged complete
+  reading (`merged_complete_preserves_evidence`). Merging therefore never drops
+  a real violation or turns a `notDischarged` release into `discharged`.
+* **Cut-scoping when no state was dropped.** Each statement carries `hasSite`,
+  indicating whether it (or any callee it reaches) can reach the release site
+  being decided (`ScopedSound`). When the step budget hits zero and no state
+  was dropped earlier (`dropped = false`), only sites present in skipped
+  statements are marked cut; if any state was dropped (`dropped = true`), the
+  run is marked cut unconditionally. Every admission under the merged,
+  cut-scoped budgeted reading is an admission of the complete unmerged reading
+  (`scoped_budgeted_admits_only_what_complete_admits`), and a `notDischarged`
+  complete verdict is never turned into `discharged`
+  (`scoped_budgeted_never_discharges_a_refused_site`). -/
+
+section BudgetReduction
+
+/-- A statement of a root's run annotated with whether it (or any callee it
+reaches) syntactically contains the release site being decided. -/
+structure ScopedStmt (σ : Type) where
+  next : σ → List σ
+  seen : σ → Option StopEvidence
+  entered : Bool := true
+  hasSite : Bool := true
+
+/-- Soundness of the syntactic `hasSite` annotation: a statement that can record
+evidence at the site has `hasSite = true`. -/
+def ScopedSound {σ : Type} (program : List (ScopedStmt σ)) : Prop :=
+  ∀ s ∈ program, ∀ x e, s.seen x = some e → s.hasSite = true
+
+/-- `canon` is a bisimulation over `program`: equivalent states produce the
+same release evidence and transition to canonically equivalent successor sets. -/
+def CanonBisim {σ : Type} (canon : σ → σ) (program : List (ScopedStmt σ)) : Prop :=
+  (∀ s ∈ program, ∀ x, s.seen (canon x) = s.seen x) ∧
+  (∀ s ∈ program, ∀ x y, canon x = canon y →
+    (∀ x' ∈ s.next x, ∃ y' ∈ s.next y, canon x' = canon y') ∧
+    (∀ y' ∈ s.next y, ∃ x' ∈ s.next x, canon x' = canon y'))
+
+/-- Two state lists represent the same set of states modulo `canon`. -/
+def StateEquiv {σ : Type} (canon : σ → σ) (xs ys : List σ) : Prop :=
+  (∀ x ∈ xs, ∃ y ∈ ys, canon x = canon y) ∧
+  (∀ y ∈ ys, ∃ x ∈ xs, canon x = canon y)
+
+/-- A state-merging / deduplication operator preserves canonical equivalence. -/
+def SoundMerge {σ : Type} (canon : σ → σ) (merge : List σ → List σ) : Prop :=
+  ∀ xs, StateEquiv canon xs (merge xs)
+
+variable {σ : Type}
+
+def scopedCompleteSeen : List (ScopedStmt σ) → List σ → List StopEvidence
+  | [], _ => []
+  | s :: rest, states => states.filterMap s.seen ++ scopedCompleteSeen rest (states.flatMap s.next)
+
+def scopedMergedCompleteSeen (merge : List σ → List σ) :
+    List (ScopedStmt σ) → List σ → List StopEvidence
+  | [], _ => []
+  | s :: rest, states =>
+    let merged := merge states
+    merged.filterMap s.seen ++ scopedMergedCompleteSeen merge rest (merged.flatMap s.next)
+
+def scopedCompleteRun (program : List (ScopedStmt σ)) (states : List σ) : RunReading :=
+  { seen := scopedCompleteSeen program states, cut := false }
+
+/-- Budgeted run with state merging (`merge`) and pre-cut release scoping:
+when `steps = 0` and no state was dropped (`dropped = false`), only a site
+present in the skipped tail `(s :: rest)` is marked `cut`. If any state was
+dropped (`dropped = true`), the run is marked `cut` unconditionally. -/
+def scopedBudgetedRun (cap : Nat) (merge : List σ → List σ) :
+    Nat → Bool → List (ScopedStmt σ) → List σ → RunReading
+  | _, dropped, [], _ => { seen := [], cut := dropped }
+  | steps, dropped, s :: rest, states =>
+    if steps = 0 then
+      { seen := [], cut := dropped || (s :: rest).any ScopedStmt.hasSite }
+    else
+      let merged := merge states
+      let next := merge (merged.flatMap s.next)
+      let droppedHere := decide (cap < next.length)
+      let tail :=
+        scopedBudgetedRun cap merge (steps - max merged.length 1) (dropped || droppedHere)
+          rest (next.take cap)
+      { seen := (if s.entered then merged.filterMap s.seen else []) ++ tail.seen
+        cut := (!s.entered && s.hasSite) || tail.cut || droppedHere }
+
+private theorem stateEquiv_trans {canon : σ → σ} {a b c : List σ}
+    (hab : StateEquiv canon a b) (hbc : StateEquiv canon b c) : StateEquiv canon a c := by
+  constructor
+  · intro x hx
+    obtain ⟨y, hy, hxy⟩ := hab.1 x hx
+    obtain ⟨z, hz, hyz⟩ := hbc.1 y hy
+    exact ⟨z, hz, hxy.trans hyz⟩
+  · intro z hz
+    obtain ⟨y, hy, hyz⟩ := hbc.2 z hz
+    obtain ⟨x, hx, hxy⟩ := hab.2 y hy
+    exact ⟨x, hx, hxy.trans hyz⟩
+
+private theorem stateEquiv_symm {canon : σ → σ} {a b : List σ}
+    (h : StateEquiv canon a b) : StateEquiv canon b a :=
+  ⟨fun y hy => let ⟨x, hx, hxy⟩ := h.2 y hy; ⟨x, hx, hxy.symm⟩,
+   fun x hx => let ⟨y, hy, hxy⟩ := h.1 x hx; ⟨y, hy, hxy.symm⟩⟩
+
+private theorem seen_eq_of_canon {canon : σ → σ} {s : ScopedStmt σ}
+    (hseen : ∀ x, s.seen (canon x) = s.seen x) {x y : σ} (hxy : canon x = canon y) :
+    s.seen x = s.seen y := by
+  rw [← hseen x, hxy, hseen y]
+
+private theorem stateEquiv_flatMap {canon : σ → σ} {s : ScopedStmt σ}
+    (hnext : ∀ x y, canon x = canon y →
+      (∀ x' ∈ s.next x, ∃ y' ∈ s.next y, canon x' = canon y') ∧
+      (∀ y' ∈ s.next y, ∃ x' ∈ s.next x, canon x' = canon y'))
+    {xs ys : List σ} (heq : StateEquiv canon xs ys) :
+    StateEquiv canon (xs.flatMap s.next) (ys.flatMap s.next) := by
+  constructor
+  · intro x' hx'
+    simp only [List.mem_flatMap] at hx' ⊢
+    obtain ⟨x, hx, hnx⟩ := hx'
+    obtain ⟨y, hy, hxy⟩ := heq.1 x hx
+    obtain ⟨y', hny, hxy'⟩ := (hnext x y hxy).1 x' hnx
+    exact ⟨y', ⟨y, hy, hny⟩, hxy'⟩
+  · intro y' hy'
+    simp only [List.mem_flatMap] at hy' ⊢
+    obtain ⟨y, hy, hny⟩ := hy'
+    obtain ⟨x, hx, hxy⟩ := heq.2 y hy
+    obtain ⟨x', hnx, hxy'⟩ := (hnext x y hxy).2 y' hny
+    exact ⟨x', ⟨x, hx, hnx⟩, hxy'⟩
+
+private theorem filterMap_mem_iff_of_stateEquiv {canon : σ → σ} {s : ScopedStmt σ}
+    (hseen : ∀ x, s.seen (canon x) = s.seen x)
+    {xs ys : List σ} (heq : StateEquiv canon xs ys) (e : StopEvidence) :
+    e ∈ xs.filterMap s.seen ↔ e ∈ ys.filterMap s.seen := by
+  simp only [List.mem_filterMap]
+  constructor
+  · rintro ⟨x, hx, hse⟩
+    obtain ⟨y, hy, hxy⟩ := heq.1 x hx
+    exact ⟨y, hy, (seen_eq_of_canon hseen hxy).symm.trans hse⟩
+  · rintro ⟨y, hy, hse⟩
+    obtain ⟨x, hx, hxy⟩ := heq.2 y hy
+    exact ⟨x, hx, (seen_eq_of_canon hseen hxy).trans hse⟩
+
+/-- Merging canonically equivalent states preserves the exact set of release
+evidence: no real violation is ever dropped, and no spurious evidence is
+introduced. -/
+theorem merged_complete_preserves_evidence (canon : σ → σ) (merge : List σ → List σ)
+    (hmerge : SoundMerge canon merge) :
+    ∀ (program : List (ScopedStmt σ)), CanonBisim canon program →
+      ∀ (xs ys : List σ), StateEquiv canon xs ys →
+        ∀ e, e ∈ scopedMergedCompleteSeen merge program xs ↔ e ∈ scopedCompleteSeen program ys
+  | [], _, _, _, _, e => by simp [scopedMergedCompleteSeen, scopedCompleteSeen]
+  | s :: rest, hbisim, xs, ys, heq, e => by
+    have hseen_s : ∀ x, s.seen (canon x) = s.seen x := hbisim.1 s (by simp)
+    have hnext_s := hbisim.2 s (by simp)
+    have hbisim_rest : CanonBisim canon rest :=
+      ⟨fun t ht => hbisim.1 t (by simp [ht]), fun t ht => hbisim.2 t (by simp [ht])⟩
+    have hm_eq : StateEquiv canon (merge xs) ys :=
+      stateEquiv_trans (stateEquiv_symm (hmerge xs)) heq
+    have hhead := filterMap_mem_iff_of_stateEquiv hseen_s hm_eq e
+    have htail := merged_complete_preserves_evidence canon merge hmerge rest hbisim_rest
+      ((merge xs).flatMap s.next) (ys.flatMap s.next) (stateEquiv_flatMap hnext_s hm_eq) e
+    simp only [scopedMergedCompleteSeen, scopedCompleteSeen, List.mem_append]
+    exact or_congr hhead htail
+
+private theorem scopedCompleteSeen_empty_of_no_site :
+    ∀ (program : List (ScopedStmt σ)), ScopedSound program →
+      program.any ScopedStmt.hasSite = false →
+      ∀ (states : List σ), scopedCompleteSeen program states = []
+  | [], _, _, _ => rfl
+  | s :: rest, hsound, hno, states => by
+    simp only [List.any_cons, Bool.or_eq_false_iff] at hno
+    obtain ⟨hns, hnr⟩ := hno
+    have hhead : states.filterMap s.seen = [] := by
+      cases hfm : states.filterMap s.seen with
+      | nil => rfl
+      | cons e es =>
+        have hmem : e ∈ states.filterMap s.seen := by simp [hfm]
+        obtain ⟨x, _, hse⟩ := List.mem_filterMap.mp hmem
+        exact absurd (hsound s (by simp) x e hse) (by simp [hns])
+    have hrest : scopedCompleteSeen rest (states.flatMap s.next) = [] :=
+      scopedCompleteSeen_empty_of_no_site rest (fun t ht => hsound t (by simp [ht])) hnr _
+    simp [scopedCompleteSeen, hhead, hrest]
+
+private theorem scopedBudgetedRun_cut_of_dropped (cap : Nat) (merge : List σ → List σ) :
+    ∀ (program : List (ScopedStmt σ)) (steps : Nat) (states : List σ),
+      (scopedBudgetedRun cap merge steps true program states).cut = true
+  | [], _, _ => by simp [scopedBudgetedRun]
+  | s :: rest, steps, states => by
+    by_cases hsteps : steps = 0
+    · simp [scopedBudgetedRun, hsteps]
+    · simp only [scopedBudgetedRun, hsteps, ite_false, Bool.true_or]
+      rw [scopedBudgetedRun_cut_of_dropped cap merge rest _ _]
+      simp
+
+/-- An uncut run under state merging and pre-cut release scoping records the
+exact same set of evidence as the complete unmerged reading. -/
+theorem scoped_uncut_run_matches_complete_evidence (cap : Nat)
+    (canon : σ → σ) (merge : List σ → List σ) (hmerge : SoundMerge canon merge) :
+    ∀ (program : List (ScopedStmt σ)),
+      ScopedSound program → CanonBisim canon program →
+      ∀ (steps : Nat) (xs ys : List σ), StateEquiv canon xs ys →
+        (scopedBudgetedRun cap merge steps false program xs).cut = false →
+        ∀ e, e ∈ (scopedBudgetedRun cap merge steps false program xs).seen ↔
+          e ∈ scopedCompleteSeen program ys
+  | [], _, _, _, _, _, _, _, e => by simp [scopedBudgetedRun, scopedCompleteSeen]
+  | s :: rest, hsound, hbisim, steps, xs, ys, heq, hcut, e => by
+    by_cases hsteps : steps = 0
+    · simp only [scopedBudgetedRun, hsteps, ite_true, Bool.false_or] at hcut ⊢
+      rw [scopedCompleteSeen_empty_of_no_site (s :: rest) hsound hcut ys]
+    · simp only [scopedBudgetedRun, hsteps, ite_false, Bool.false_or, Bool.or_eq_false_iff,
+        decide_eq_false_iff_not, Nat.not_lt] at hcut ⊢
+      obtain ⟨⟨hnot_skip, htail_cut⟩, hcap⟩ := hcut
+      have hdrop_false : decide (cap < (merge ((merge xs).flatMap s.next)).length) = false :=
+        decide_eq_false (Nat.not_lt.mpr hcap)
+      rw [hdrop_false] at htail_cut
+      have hseen_s : ∀ x, s.seen (canon x) = s.seen x := hbisim.1 s (by simp)
+      have hnext_s := hbisim.2 s (by simp)
+      have hsound_rest : ScopedSound rest := fun t ht => hsound t (by simp [ht])
+      have hbisim_rest : CanonBisim canon rest :=
+        ⟨fun t ht => hbisim.1 t (by simp [ht]), fun t ht => hbisim.2 t (by simp [ht])⟩
+      have hm_eq : StateEquiv canon (merge xs) ys :=
+        stateEquiv_trans (stateEquiv_symm (hmerge xs)) heq
+      have hnext_eq : StateEquiv canon
+          ((merge ((merge xs).flatMap s.next)).take cap) (ys.flatMap s.next) := by
+        rw [List.take_of_length_le hcap]
+        exact stateEquiv_trans (stateEquiv_symm (hmerge _)) (stateEquiv_flatMap hnext_s hm_eq)
+      have htail := scoped_uncut_run_matches_complete_evidence cap canon merge hmerge rest
+        hsound_rest hbisim_rest _ _ _ hnext_eq htail_cut e
+      rw [hdrop_false]
+      simp only [scopedCompleteSeen, List.mem_append]
+      have hhead : e ∈ (if s.entered then (merge xs).filterMap s.seen else []) ↔
+          e ∈ ys.filterMap s.seen := by
+        cases hentered : s.entered with
+        | true =>
+          simpa [hentered] using filterMap_mem_iff_of_stateEquiv hseen_s hm_eq e
+        | false =>
+          simp only [hentered, Bool.not_false, Bool.true_and] at hnot_skip
+          simp only [Bool.false_eq_true, ite_false, List.not_mem_nil, false_iff]
+          intro hmem
+          obtain ⟨y, _, hse⟩ := List.mem_filterMap.mp hmem
+          exact absurd (hsound s (by simp) y e hse) (by simp [hnot_skip])
+      exact or_congr hhead htail
+
+/-- One root for the scoped, merged budget model. -/
+structure ScopedRoot (σ : Type) where
+  program : List (ScopedStmt σ)
+  states : List σ
+  steps : Nat
+
+private theorem siteVerdict_eq_of_mem_iff {r1 r2 : List RunReading}
+    (hcut : r1.any RunReading.cut = r2.any RunReading.cut)
+    (hmem : ∀ e, e ∈ r1.flatMap RunReading.seen ↔ e ∈ r2.flatMap RunReading.seen) :
+    siteVerdict r1 = siteVerdict r2 := by
+  unfold siteVerdict
+  have hempty : (r1.flatMap RunReading.seen).isEmpty = (r2.flatMap RunReading.seen).isEmpty := by
+    cases h1 : r1.flatMap RunReading.seen with
+    | nil =>
+      cases h2 : r2.flatMap RunReading.seen with
+      | nil => rfl
+      | cons e _ =>
+        have : e ∈ r1.flatMap RunReading.seen := (hmem e).mpr (by simp [h2])
+        simp [h1] at this
+    | cons e _ =>
+      cases h2 : r2.flatMap RunReading.seen with
+      | nil =>
+        have : e ∈ r2.flatMap RunReading.seen := (hmem e).mp (by simp [h1])
+        simp [h2] at this
+      | cons _ _ => rfl
+  have hall : (r1.flatMap RunReading.seen).all StopEvidence.admitted =
+      (r2.flatMap RunReading.seen).all StopEvidence.admitted := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [List.all_eq_true]
+    constructor
+    · intro h e he; exact h e ((hmem e).mpr he)
+    · intro h e he; exact h e ((hmem e).mp he)
+  simp only [hcut, hempty, stopReleaseVerdict, hall]
+
+/-- Over any roots, an admission under state merging and pre-cut release
+scoping is an admission of the complete unmerged reading. -/
+theorem scoped_budgeted_admits_only_what_complete_admits (cap : Nat)
+    (canon : σ → σ) (merge : List σ → List σ) (hmerge : SoundMerge canon merge)
+    (roots : List (ScopedRoot σ))
+    (hsound : ∀ r ∈ roots, ScopedSound r.program)
+    (hbisim : ∀ r ∈ roots, CanonBisim canon r.program)
+    (h : (siteVerdict (roots.map fun r =>
+            scopedBudgetedRun cap merge r.steps false r.program r.states)).admits = true) :
+    (siteVerdict (roots.map fun r => scopedCompleteRun r.program r.states)).admits = true := by
+  have hnocut : ∀ r ∈ roots,
+      (scopedBudgetedRun cap merge r.steps false r.program r.states).cut = false := by
+    intro r hr
+    cases hc : (scopedBudgetedRun cap merge r.steps false r.program r.states).cut with
+    | false => rfl
+    | true =>
+      exact absurd (only_a_discharge_admits h)
+        (a_cut_run_never_discharges _ _ (List.mem_map_of_mem hr) hc)
+  have hcut_eq :
+      (roots.map fun r => scopedBudgetedRun cap merge r.steps false r.program r.states).any
+        RunReading.cut =
+      (roots.map fun r => scopedCompleteRun r.program r.states).any RunReading.cut := by
+    have h1 : (roots.map fun r =>
+        scopedBudgetedRun cap merge r.steps false r.program r.states).any RunReading.cut = false := by
+      rw [List.any_eq_false]
+      intro rr hrr
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hrr
+      simp [hnocut r hr]
+    have h2 : (roots.map fun r => scopedCompleteRun r.program r.states).any RunReading.cut = false := by
+      rw [List.any_eq_false]
+      intro rr hrr
+      obtain ⟨r, _, rfl⟩ := List.mem_map.mp hrr
+      simp [scopedCompleteRun]
+    rw [h1, h2]
+  have hmem : ∀ e,
+      e ∈ (roots.map fun r =>
+            scopedBudgetedRun cap merge r.steps false r.program r.states).flatMap RunReading.seen ↔
+      e ∈ (roots.map fun r => scopedCompleteRun r.program r.states).flatMap RunReading.seen := by
+    intro e
+    simp only [List.mem_flatMap, List.mem_map]
+    constructor
+    · rintro ⟨_, ⟨r, hr, rfl⟩, he⟩
+      refine ⟨scopedCompleteRun r.program r.states, ⟨r, hr, rfl⟩, ?_⟩
+      have hrefl : StateEquiv canon r.states r.states :=
+        ⟨fun x hx => ⟨x, hx, rfl⟩, fun x hx => ⟨x, hx, rfl⟩⟩
+      exact (scoped_uncut_run_matches_complete_evidence cap canon merge hmerge r.program
+        (hsound r hr) (hbisim r hr) r.steps r.states r.states hrefl (hnocut r hr) e).mp he
+    · rintro ⟨_, ⟨r, hr, rfl⟩, he⟩
+      refine ⟨scopedBudgetedRun cap merge r.steps false r.program r.states, ⟨r, hr, rfl⟩, ?_⟩
+      have hrefl : StateEquiv canon r.states r.states :=
+        ⟨fun x hx => ⟨x, hx, rfl⟩, fun x hx => ⟨x, hx, rfl⟩⟩
+      exact (scoped_uncut_run_matches_complete_evidence cap canon merge hmerge r.program
+        (hsound r hr) (hbisim r hr) r.steps r.states r.states hrefl (hnocut r hr) e).mpr he
+  rw [← siteVerdict_eq_of_mem_iff hcut_eq hmem]
+  exact h
+
+/-- Corollary: state merging and pre-cut release scoping never turn a
+`notDischarged` release into `discharged`. -/
+theorem scoped_budgeted_never_discharges_a_refused_site (cap : Nat)
+    (canon : σ → σ) (merge : List σ → List σ) (hmerge : SoundMerge canon merge)
+    (roots : List (ScopedRoot σ))
+    (hsound : ∀ r ∈ roots, ScopedSound r.program)
+    (hbisim : ∀ r ∈ roots, CanonBisim canon r.program)
+    (href : siteVerdict (roots.map fun r => scopedCompleteRun r.program r.states) = .notDischarged) :
+    siteVerdict (roots.map fun r =>
+      scopedBudgetedRun cap merge r.steps false r.program r.states) ≠ .discharged := by
+  intro hdis
+  have hadm : (siteVerdict (roots.map fun r =>
+      scopedBudgetedRun cap merge r.steps false r.program r.states)).admits = true := by
+    simp [hdis, Verdict.admits]
+  have hcomp := scoped_budgeted_admits_only_what_complete_admits cap canon merge hmerge
+    roots hsound hbisim hadm
+  simp [href, Verdict.admits] at hcomp
+
+/-- Concrete witness: with 1 step (so the second statement is cut and no state
+was dropped), a release *before* the cut discharges cleanly, a release *after*
+the cut stays `unresolved`, and an unjoined violation before the cut stays
+`notDischarged`. -/
+theorem pre_cut_release_discharges_while_post_cut_stays_unresolved :
+    let preCutSite : ScopedRoot Nat :=
+      { program :=
+          [{ next := fun s => [s], seen := fun _ => some .checkedSuccess, hasSite := true },
+           { next := fun s => [s], seen := fun _ => Option.none, hasSite := false }]
+        states := [0], steps := 1 }
+    let postCutSite : ScopedRoot Nat :=
+      { program :=
+          [{ next := fun s => [s], seen := fun _ => Option.none, hasSite := false },
+           { next := fun s => [s], seen := fun _ => some .checkedSuccess, hasSite := true }]
+        states := [0], steps := 1 }
+    let violatedPreCut : ScopedRoot Nat :=
+      { program :=
+          [{ next := fun s => [s], seen := fun _ => some .absent, hasSite := true },
+           { next := fun s => [s], seen := fun _ => Option.none, hasSite := false }]
+        states := [0], steps := 1 }
+    siteVerdict [scopedBudgetedRun 8 id preCutSite.steps false preCutSite.program preCutSite.states] =
+        .discharged ∧
+      siteVerdict [scopedBudgetedRun 8 id postCutSite.steps false postCutSite.program postCutSite.states] =
+        .unresolved ∧
+      siteVerdict [scopedBudgetedRun 8 id violatedPreCut.steps false violatedPreCut.program violatedPreCut.states] =
+        .notDischarged := by
+  decide
+
+end BudgetReduction
+
 end QCore.CondvarJoin

@@ -266,6 +266,11 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_resolved_signal_wrapper_does_not_signal_other_condvars
 #print axioms QCore.CondvarJoin.an_incomplete_or_empty_wait_wrapper_withholds_pairing
 #print axioms QCore.CondvarJoin.a_resolved_wait_wrapper_separates_conflict_and_unrelated
+#print axioms QCore.CondvarJoin.merged_complete_preserves_evidence
+#print axioms QCore.CondvarJoin.scoped_uncut_run_matches_complete_evidence
+#print axioms QCore.CondvarJoin.scoped_budgeted_admits_only_what_complete_admits
+#print axioms QCore.CondvarJoin.scoped_budgeted_never_discharges_a_refused_site
+#print axioms QCore.CondvarJoin.pre_cut_release_discharges_while_post_cut_stays_unresolved
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_hold

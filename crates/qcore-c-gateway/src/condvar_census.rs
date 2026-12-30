@@ -2113,6 +2113,20 @@ impl std::fmt::Display for CutCounts {
     }
 }
 
+/// Maximum memoized `(callee, global, published_count)` entries kept per C5
+/// run (card CONDVAR-PATH-BUDGET-CUT-ROOTS). Bounding the table keeps memory
+/// bounded while avoiding redundant exploration of identical callee states.
+const MEMO_LIMIT: usize = 8192;
+
+/// Complete, uncut summary of one `(callee, global)` execution, valid for
+/// reuse whenever the caller's stack does not exceed the nesting bound or
+/// recurse into any definition entered during the call.
+struct MemoEntry {
+    exits: BTreeSet<(Global, Option<Val>)>,
+    max_sub_depth: usize,
+    entered_defs: BTreeSet<usize>,
+}
+
 struct C5<'a> {
     scans: &'a [FileScan],
     definitions: &'a [Definition],
@@ -2151,6 +2165,20 @@ struct C5<'a> {
     /// Every callee this run called and did not enter (its body is not read,
     /// it recurses or it nests too deeply), with why.
     skipped: BTreeMap<usize, String>,
+    /// Card CONDVAR-PATH-BUDGET-CUT-ROOTS: expression ranges `(definition,
+    /// (start, end))` inside statements skipped when the step budget reached
+    /// zero. Used by [`Self::close_run`] to open only post-cut sites when no
+    /// state was dropped.
+    skipped_exprs: Vec<(usize, (usize, usize))>,
+    /// Card CONDVAR-PATH-BUDGET-CUT-ROOTS: `return` positions `(definition,
+    /// token)` inside statements skipped when the step budget reached zero.
+    skipped_returns: Vec<(usize, usize)>,
+    /// Card CONDVAR-PATH-BUDGET-CUT-ROOTS: memoized complete executions of
+    /// `(callee, global, published.len())`.
+    memo: BTreeMap<(usize, Global, usize), MemoEntry>,
+    /// Active `run_function` frames tracking `(max_depth_seen, entered_defs)`
+    /// for safe memoization.
+    call_frames: Vec<(usize, BTreeSet<usize>)>,
     /// The budget cuts of a clause check's runs, by function.
     body_cuts: BTreeMap<String, RunCut>,
     budget_reason: &'static str,
@@ -2194,15 +2222,23 @@ impl C5<'_> {
     }
 
     /// Close a test root's run fail-closed (`QCore.CondvarJoin`,
-    /// `a_cut_reading_admits_only_what_the_complete_reading_admits`).
+    /// `a_cut_reading_admits_only_what_the_complete_reading_admits`,
+    /// `scoped_budgeted_admits_only_what_complete_admits`).
     ///
     /// The marker a kept state carries is not enough: a dropped state, or one
     /// whose statement was skipped, can be the only one that reaches a site,
     /// so the site would be settled on the states that were kept, or have no
-    /// reading at all and be settled by another root's. A run a budget cut
-    /// therefore leaves **every** release and lifecycle call its root can
-    /// reach through the calls the reader follows unresolved, recorded or
-    /// not; a callee the run did not enter leaves those under the callee so.
+    /// reading at all and be settled by another root's.
+    ///
+    /// When states were dropped (`states_dropped > 0`), a dropped state could
+    /// have reached any release in the root, so **every** release and lifecycle
+    /// call reachable from the root is left unresolved. When only the step
+    /// budget was exhausted (`steps_exhausted && states_dropped == 0`), any
+    /// release executed completely before the first skipped statement saw every
+    /// state of the complete reading, so only releases, lifecycle calls,
+    /// skipped returns and callees inside skipped statements (plus the root's
+    /// closing scope end) are left unresolved. A callee the run did not enter
+    /// leaves those under the callee unresolved.
     fn close_run(&mut self) {
         let root = self.root_definition;
         let mut open: BTreeMap<usize, BTreeSet<String>> = std::mem::take(&mut self.skipped)
@@ -2210,10 +2246,10 @@ impl C5<'_> {
             .map(|(callee, reason)| (callee, BTreeSet::from([reason])))
             .collect();
         let cut = self.cut_reasons();
-        if !cut.is_empty() {
+        if self.states_dropped > 0 {
             open.entry(root).or_default().extend(cut);
         }
-        if open.is_empty() {
+        if open.is_empty() && !self.steps_exhausted {
             return;
         }
         // Every local the root may publish, whether or not the run reached
@@ -2226,6 +2262,29 @@ impl C5<'_> {
                 && tokens[index + 1].text == "&"
             {
                 self.published.insert(tokens[index + 2].text.clone());
+            }
+        }
+        if self.steps_exhausted && self.states_dropped == 0 {
+            let reason = BTreeSet::from([self.budget_reason.to_owned()]);
+            let skipped_exprs = std::mem::take(&mut self.skipped_exprs);
+            for (definition, range) in skipped_exprs {
+                for callee in self.leave_open_range(definition, range, &reason) {
+                    open.entry(callee)
+                        .or_default()
+                        .extend(reason.iter().cloned());
+                }
+            }
+            let skipped_returns = std::mem::take(&mut self.skipped_returns);
+            let mut root_ends = BTreeSet::from([end]);
+            for (definition, ret_index) in skipped_returns {
+                if definition == root {
+                    root_ends.insert(ret_index);
+                }
+            }
+            for name in self.published.clone() {
+                for index in &root_ends {
+                    self.open_release(root, *index, format!("scope end of `{name}`"), &reason);
+                }
             }
         }
         for (start, reasons) in open {
@@ -2253,15 +2312,66 @@ impl C5<'_> {
         }
     }
 
+    /// Record every expression range and `return` inside a statement skipped
+    /// because the step budget reached zero.
+    fn record_skipped_stmt(&mut self, definition: usize, stmt: &Stmt) {
+        match stmt {
+            Stmt::Empty | Stmt::Break | Stmt::Continue => {}
+            Stmt::Block(list) => {
+                for s in list {
+                    self.record_skipped_stmt(definition, s);
+                }
+            }
+            Stmt::Maybe(inner) => self.record_skipped_stmt(definition, inner),
+            Stmt::Expr(s, e) => self.skipped_exprs.push((definition, (*s, *e))),
+            Stmt::Return(s, e) => {
+                self.skipped_exprs.push((definition, (*s, *e)));
+                self.skipped_returns.push((definition, *s));
+            }
+            Stmt::If { cond, then, els } => {
+                self.skipped_exprs.push((definition, *cond));
+                self.record_skipped_stmt(definition, then);
+                if let Some(els) = els {
+                    self.record_skipped_stmt(definition, els);
+                }
+            }
+            Stmt::Loop {
+                cond,
+                init,
+                body,
+                step,
+                ..
+            } => {
+                for range in [init, cond, step].into_iter().flatten() {
+                    self.skipped_exprs.push((definition, *range));
+                }
+                self.record_skipped_stmt(definition, body);
+            }
+        }
+    }
+
     /// Leave every release and lifecycle call in one body unresolved, and
     /// return the callees the path reader would enter from it.
     fn leave_open(&mut self, definition: usize, reasons: &BTreeSet<String>) -> Vec<usize> {
+        let body = self.definitions[definition].body;
+        self.leave_open_range(definition, body, reasons)
+    }
+
+    /// Leave every release and lifecycle call in one token range of
+    /// `definition` unresolved, and return the callees the path reader would
+    /// enter from it.
+    fn leave_open_range(
+        &mut self,
+        definition: usize,
+        range: (usize, usize),
+        reasons: &BTreeSet<String>,
+    ) -> Vec<usize> {
         let def = &self.definitions[definition];
         let file = def.file;
         let tokens = &self.scans[file].tokens;
         self.types = struct_types(tokens, def);
         let mut callees = Vec::new();
-        for (name_index, open, close) in calls_in(tokens, def.body.0, def.body.1) {
+        for (name_index, open, close) in calls_in(tokens, range.0, range.1) {
             let name = tokens[name_index].text.clone();
             let args = arguments(tokens, open, close);
             if let Some(call) = self.lifecycle_entry(definition, &name, &args, name_index) {
@@ -2450,6 +2560,62 @@ impl C5<'_> {
             .collect()
     }
 
+    /// Collect every identifier appearing in `stmt` (conservative liveness:
+    /// any local not named in any following statement can never be read by
+    /// `branch`, `value_of`, or `is_join`).
+    fn stmt_identifiers(&self, definition: usize, stmt: &Stmt, out: &mut BTreeSet<String>) {
+        let tokens = &self.scans[self.definitions[definition].file].tokens;
+        let mut collect_range = |(s, e): (usize, usize)| {
+            for token in &tokens[s..e] {
+                if is_identifier(&token.text) && !is_non_callee_name(&token.text) {
+                    out.insert(token.text.clone());
+                }
+            }
+        };
+        match stmt {
+            Stmt::Empty | Stmt::Break | Stmt::Continue => {}
+            Stmt::Block(list) => {
+                for s in list {
+                    self.stmt_identifiers(definition, s, out);
+                }
+            }
+            Stmt::Maybe(inner) => self.stmt_identifiers(definition, inner, out),
+            Stmt::Expr(s, e) | Stmt::Return(s, e) => collect_range((*s, *e)),
+            Stmt::If { cond, then, els } => {
+                collect_range(*cond);
+                self.stmt_identifiers(definition, then, out);
+                if let Some(els) = els {
+                    self.stmt_identifiers(definition, els, out);
+                }
+            }
+            Stmt::Loop {
+                cond,
+                init,
+                body,
+                step,
+                ..
+            } => {
+                for range in [init, cond, step].into_iter().flatten() {
+                    collect_range(*range);
+                }
+                self.stmt_identifiers(definition, body, out);
+            }
+        }
+    }
+
+    /// Drop dead local bindings from every state's `Env` before deduplicating
+    /// into a `BTreeSet` (card CONDVAR-PATH-BUDGET-CUT-ROOTS,
+    /// `QCore.CondvarJoin.merged_complete_preserves_evidence`).
+    fn prune_env(states: BTreeSet<PState>, live: &BTreeSet<String>) -> BTreeSet<PState> {
+        states
+            .into_iter()
+            .map(|(g, mut env)| {
+                env.retain(|name, _| live.contains(name));
+                (g, env)
+            })
+            .collect()
+    }
+
     /// Run a root: a `return` records the scope end where it stands, the
     /// closing brace for every path that falls off the end.
     fn run_root(&mut self, root: usize) {
@@ -2463,7 +2629,8 @@ impl C5<'_> {
         self.stack.push(root);
         let mut global = Global::default();
         global.open_for(self.unseen.included_code(root).as_ref());
-        let flow = self.block(root, tree, BTreeSet::from([(global, Env::new())]));
+        let empty = BTreeSet::new();
+        let flow = self.block(root, tree, BTreeSet::from([(global, Env::new())]), &empty);
         self.stack.pop();
         let close = self.definitions[root].body.1;
         for (global, _) in &flow.normal {
@@ -2513,7 +2680,32 @@ impl C5<'_> {
                 ),
             );
         }
+        // Card CONDVAR-PATH-BUDGET-CUT-ROOTS: reuse a complete, uncut summary
+        // of `(definition, global, published.len())` when the budget is not
+        // already exhausted and the caller's stack would not hit recursion or
+        // the nesting bound.
+        let memo_key = (definition, global.clone(), self.published.len());
+        if self.budget != Some(0)
+            && let Some(entry) = self.memo.get(&memo_key)
+            && self.stack.len() + entry.max_sub_depth <= 8
+            && !entry.entered_defs.iter().any(|d| self.stack.contains(d))
+        {
+            if let Some(budget) = &mut self.budget {
+                *budget = budget.saturating_sub(1);
+            }
+            if let Some((parent_max, parent_defs)) = self.call_frames.last_mut() {
+                *parent_max = (*parent_max).max(self.stack.len() + entry.max_sub_depth);
+                parent_defs.extend(entry.entered_defs.iter().copied());
+            }
+            return entry.exits.clone();
+        }
+        let depth_before = self.stack.len();
+        let states_dropped_before = self.states_dropped;
+        let skipped_before = self.skipped.len();
+        let steps_exhausted_before = self.steps_exhausted;
         self.stack.push(definition);
+        self.call_frames
+            .push((depth_before, BTreeSet::from([definition])));
         let tree: &[Stmt] = tree.as_slice();
         let def = &self.definitions[definition];
         let saved = std::mem::replace(
@@ -2528,9 +2720,20 @@ impl C5<'_> {
             .filter(|(_, joined)| matches!(joined, Joined::Live(_)))
             .map(|(thread, _)| thread.clone())
             .collect();
-        let flow = self.block(definition, tree, BTreeSet::from([(global, Env::new())]));
+        let empty = BTreeSet::new();
+        let flow = self.block(
+            definition,
+            tree,
+            BTreeSet::from([(global, Env::new())]),
+            &empty,
+        );
         self.types = saved;
         self.stack.pop();
+        let (max_depth_seen, entered_defs) = self.call_frames.pop().unwrap_or_default();
+        if let Some((parent_max, parent_defs)) = self.call_frames.last_mut() {
+            *parent_max = (*parent_max).max(max_depth_seen);
+            parent_defs.extend(entered_defs.iter().copied());
+        }
         let mut out = BTreeSet::new();
         let note = |g: Global, site: &str| -> Global {
             if !joins_here {
@@ -2557,23 +2760,55 @@ impl C5<'_> {
         for (g, _) in flow.normal {
             out.insert((note(g, &close), None));
         }
-        self.cap_exits(out)
+        let out = self.cap_exits(out);
+        if !self.steps_exhausted
+            && !steps_exhausted_before
+            && self.states_dropped == states_dropped_before
+            && self.skipped.len() == skipped_before
+            && self.memo.len() < MEMO_LIMIT
+        {
+            self.memo.insert(
+                memo_key,
+                MemoEntry {
+                    exits: out.clone(),
+                    max_sub_depth: max_depth_seen.saturating_sub(depth_before),
+                    entered_defs,
+                },
+            );
+        }
+        out
     }
 
-    fn block(&mut self, definition: usize, list: &[Stmt], states: BTreeSet<PState>) -> PFlow {
+    fn block(
+        &mut self,
+        definition: usize,
+        list: &[Stmt],
+        states: BTreeSet<PState>,
+        live_after: &BTreeSet<String>,
+    ) -> PFlow {
+        let mut suffix_live = vec![BTreeSet::new(); list.len() + 1];
+        suffix_live[list.len()] = live_after.clone();
+        for index in (0..list.len()).rev() {
+            let mut live = suffix_live[index + 1].clone();
+            self.stmt_identifiers(definition, &list[index], &mut live);
+            suffix_live[index] = live;
+        }
         let mut flow = PFlow {
             normal: states,
             ..PFlow::default()
         };
-        for stmt in list {
+        for (index, stmt) in list.iter().enumerate() {
             if flow.normal.is_empty() {
                 break;
             }
-            let inner = self.stmt(definition, stmt, std::mem::take(&mut flow.normal));
-            flow.normal = self.cap(inner.normal);
-            flow.breaks.extend(inner.breaks);
+            let after = &suffix_live[index + 1];
+            let inner = self.stmt(definition, stmt, std::mem::take(&mut flow.normal), after);
+            flow.normal = self.cap(Self::prune_env(inner.normal, after));
+            flow.breaks
+                .extend(Self::prune_env(inner.breaks, live_after));
             flow.breaks = self.cap(flow.breaks);
-            flow.continues.extend(inner.continues);
+            flow.continues
+                .extend(Self::prune_env(inner.continues, live_after));
             flow.continues = self.cap(flow.continues);
             flow.returns.extend(inner.returns);
             flow.returns = self.cap_returns(flow.returns);
@@ -2581,7 +2816,13 @@ impl C5<'_> {
         flow
     }
 
-    fn stmt(&mut self, definition: usize, stmt: &Stmt, states: BTreeSet<PState>) -> PFlow {
+    fn stmt(
+        &mut self,
+        definition: usize,
+        stmt: &Stmt,
+        states: BTreeSet<PState>,
+        live_after: &BTreeSet<String>,
+    ) -> PFlow {
         let normal = |normal| PFlow {
             normal,
             ..PFlow::default()
@@ -2589,6 +2830,7 @@ impl C5<'_> {
         if let Some(budget) = &mut self.budget {
             if *budget == 0 {
                 self.steps_exhausted = true;
+                self.record_skipped_stmt(definition, stmt);
                 let reason = self.budget_reason;
                 return normal(
                     states
@@ -2612,9 +2854,9 @@ impl C5<'_> {
                 continues: states,
                 ..PFlow::default()
             },
-            Stmt::Block(list) => self.block(definition, list, states),
+            Stmt::Block(list) => self.block(definition, list, states, live_after),
             Stmt::Maybe(inner) => {
-                let mut flow = self.stmt(definition, inner, states.clone());
+                let mut flow = self.stmt(definition, inner, states.clone(), live_after);
                 flow.normal.extend(states);
                 flow
             }
@@ -2656,17 +2898,17 @@ impl C5<'_> {
                         not_taken.extend(f);
                     }
                 }
-                let mut a = self.stmt(definition, then, taken);
+                let mut a = self.stmt(definition, then, taken, live_after);
                 let b = match els {
-                    Some(els) => self.stmt(definition, els, not_taken),
+                    Some(els) => self.stmt(definition, els, not_taken, live_after),
                     None => normal(not_taken),
                 };
                 a.normal.extend(b.normal);
-                a.normal = self.cap(a.normal);
+                a.normal = self.cap(Self::prune_env(a.normal, live_after));
                 a.breaks.extend(b.breaks);
-                a.breaks = self.cap(a.breaks);
+                a.breaks = self.cap(Self::prune_env(a.breaks, live_after));
                 a.continues.extend(b.continues);
-                a.continues = self.cap(a.continues);
+                a.continues = self.cap(Self::prune_env(a.continues, live_after));
                 a.returns.extend(b.returns);
                 a.returns = self.cap_returns(a.returns);
                 a
@@ -2744,7 +2986,9 @@ impl C5<'_> {
                 } else {
                     (mark(enter), mark(skip))
                 };
-                let flow = self.stmt(definition, body, enter);
+                let mut loop_live = live_after.clone();
+                self.stmt_identifiers(definition, stmt, &mut loop_live);
+                let flow = self.stmt(definition, body, enter, &loop_live);
                 let waits_in_body = {
                     let mut found = false;
                     visit_exprs(body, &mut |(s, e)| {
@@ -2814,7 +3058,7 @@ impl C5<'_> {
                 }
                 after.extend(flow.breaks);
                 PFlow {
-                    normal: self.cap(after),
+                    normal: self.cap(Self::prune_env(after, live_after)),
                     breaks: BTreeSet::new(),
                     continues: BTreeSet::new(),
                     returns: self.cap_returns(flow.returns),
@@ -3864,6 +4108,10 @@ pub fn read_program_budgeted(
             steps_exhausted: false,
             states_dropped: 0,
             skipped: BTreeMap::new(),
+            skipped_exprs: Vec::new(),
+            skipped_returns: Vec::new(),
+            memo: BTreeMap::new(),
+            call_frames: Vec::new(),
             body_cuts: BTreeMap::new(),
             budget_reason: ROOT_BUDGET_EXHAUSTED,
             roles,
@@ -3963,6 +4211,10 @@ pub fn read_program_budgeted(
             steps_exhausted: false,
             states_dropped: 0,
             skipped: BTreeMap::new(),
+            skipped_exprs: Vec::new(),
+            skipped_returns: Vec::new(),
+            memo: BTreeMap::new(),
+            call_frames: Vec::new(),
             body_cuts: BTreeMap::new(),
             budget_reason: ENTRY_BUDGET_EXHAUSTED,
             roles: None,
@@ -4052,6 +4304,10 @@ pub fn read_program_budgeted(
                 steps_exhausted: false,
                 states_dropped: 0,
                 skipped: BTreeMap::new(),
+                skipped_exprs: Vec::new(),
+                skipped_returns: Vec::new(),
+                memo: BTreeMap::new(),
+                call_frames: Vec::new(),
                 body_cuts: BTreeMap::new(),
                 budget_reason: ENTRY_BUDGET_EXHAUSTED,
                 roles: None,

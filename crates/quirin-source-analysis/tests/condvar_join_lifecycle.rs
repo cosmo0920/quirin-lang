@@ -818,18 +818,35 @@ fn no_budget_strengthens(
                 .cloned()
                 .collect();
             assert!(extra.is_empty(), "{steps} steps, {paths} paths: {extra:?}");
-            if census
+            if let Some(root_cut) = census
                 .reading
                 .cuts
                 .iter()
-                .any(|c| c.kind == qcore_c_gateway::condvar_census::RunKind::Root)
+                .find(|c| c.kind == qcore_c_gateway::condvar_census::RunKind::Root)
             {
                 cut += 1;
-                assert_eq!(
-                    lifecycle(&census).calls.len(),
-                    lifecycle(&complete).calls.len()
-                );
-                assert!(lifecycle(&census).calls.iter().all(|c| c.undetermined));
+                let cut_lc = lifecycle(&census);
+                let complete_lc = lifecycle(&complete);
+                assert_eq!(cut_lc.calls.len(), complete_lc.calls.len());
+                if root_cut.states_dropped > 0 {
+                    // When states were dropped, every call in the root is opened.
+                    assert!(cut_lc.calls.iter().all(|c| c.undetermined));
+                } else {
+                    // Card CONDVAR-PATH-BUDGET-CUT-ROOTS: when only the step
+                    // budget was exhausted (no states dropped), pre-cut calls
+                    // keep their exact complete reading while post-cut calls
+                    // are undetermined.
+                    for (got, want) in cut_lc.calls.iter().zip(&complete_lc.calls) {
+                        assert!(
+                            got.undetermined
+                                || (got.reading == want.reading
+                                    && got.states == want.states
+                                    && got.violations == want.violations
+                                    && got.not_established == want.not_established),
+                            "{steps} steps, {paths} paths: {got:?} != {want:?}"
+                        );
+                    }
+                }
             }
         }
     }
