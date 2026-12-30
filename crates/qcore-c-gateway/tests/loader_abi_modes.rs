@@ -2013,16 +2013,15 @@ fn the_compared_domain_checksum_matches_the_lean_decision() {
 ///   `resource_return_borrowed_from(_, nullable)`. The derived-result route
 ///   publishes the same `Derived(0, Borrowed)` result: **admitted**.
 /// * `ctr_id_get_buf` (`return cid->buf;` from a `void *` function over a
-///   `cfl_sds_t` member): the same declaration, but the returned expression is
-///   an implicit `char *` to `void *` conversion of the member, which rule
-///   119's Clang-confirmed shapes do not include, so the route publishes
-///   nothing and the declaration stays **withdrawn** (precision, not
-///   soundness).
+///   `cfl_sds_t` member): card `LOADER-ABI-MODES-REFINEMENT-ORDERING` extends
+///   rule 119's AST confirmation to unwrap an implicit pointer-to-pointer
+///   `BitCast` (`char *` to `void *`), so the route publishes the declared
+///   `Derived(0, Borrowed)` result and the declaration is **admitted**.
 /// * `yyjson_doc_get_root` (`return doc ? doc->root : NULL;`): declared
 ///   `resource_return_interior(doc, nullable)` over a `const` formal and a
-///   non-`const` result. The route's result is not that `Interior`,
-///   `const_dropped` reading, so it stays **withdrawn** with
-///   `mode-refinement-contradiction` — precision lost, not soundness.
+///   non-`const` result. The route's `Borrowed` result is not soundly covered
+///   by `Interior`, so it stays **withdrawn** with
+///   `mode-refinement-contradiction` — fail-closed (precision, not soundness).
 #[test]
 fn the_derived_census_rows_under_the_narrowed_comparison() {
     if !clang_available() {
@@ -2092,14 +2091,106 @@ int caller(struct ctrace_id *cid)
 }
 ",
     );
-    assert_eq!(status, AnalysisStatus::Unknown, "{reasons:?}");
-    assert!(
-        reasons.contains(&withdrawal(
-            "ctr_id_get_buf",
-            ModeRefusal::RefinementContradiction
-        )),
-        "{reasons:?}"
-    );
+    assert_eq!(status, AnalysisStatus::Safe, "{reasons:?}");
+
+    // Negative controls for card LOADER-ABI-MODES-REFINEMENT-ORDERING:
+    // explicit C-style casts and integer-to-pointer casts are NOT unwrapped by
+    // rule 119's implicit pointer-conversion rule and stay withdrawn.
+    for (label, body) in [
+        ("explicit_c_cast", "return (void *)cid->buf;"),
+        ("int_to_ptr_cast", "return (void *)cid->len;"),
+    ] {
+        let source = format!(
+            "typedef char *cfl_sds_t;
+struct ctrace_id {{ cfl_sds_t buf; __SIZE_TYPE__ len; }};
+void *ctr_id_get_buf(struct ctrace_id *cid)
+{{
+    {body}
+}}
+int caller(struct ctrace_id *cid)
+{{
+    void *b = ctr_id_get_buf(cid);
+    return b != 0;
+}}
+"
+        );
+        let (status, reasons) = reader_status("ctraces/resource_mpack_core.qv", core, &source);
+        assert_eq!(status, AnalysisStatus::Unknown, "{label}: {reasons:?}");
+        assert!(
+            reasons.contains(&withdrawal(
+                "ctr_id_get_buf",
+                ModeRefusal::RefinementContradiction
+            )),
+            "{label}: {reasons:?}"
+        );
+    }
+
+    // Positive control: ternary implicit pointer conversion and fixed-size
+    // scalar array decay to `void *` are also confirmed by rule 119.
+    for (label, struct_def, body) in [
+        (
+            "ternary_bitcast",
+            "typedef char *cfl_sds_t; struct ctrace_id { cfl_sds_t buf; };",
+            "return cid ? cid->buf : ((void *) 0);",
+        ),
+        (
+            "array_decay_bitcast",
+            "struct ctrace_id { char buf[16]; };",
+            "return cid->buf;",
+        ),
+    ] {
+        let source = format!(
+            "{struct_def}
+void *ctr_id_get_buf(struct ctrace_id *cid)
+{{
+    {body}
+}}
+int caller(struct ctrace_id *cid)
+{{
+    void *b = ctr_id_get_buf(cid);
+    return b != 0;
+}}
+"
+        );
+        let (status, reasons) = reader_status("ctraces/resource_mpack_core.qv", core, &source);
+        assert_eq!(status, AnalysisStatus::Safe, "{label}: {reasons:?}");
+    }
+
+    // Negative control: caller freeing the `void *` derived result returned by
+    // `ctr_id_get_buf` is still refused (never `Safe`).
+    {
+        let sources = BTreeMap::from([
+            ("ctraces/resource_mpack_core.qv".to_owned(), core.to_owned()),
+            ("ambient.qv".to_owned(), AMBIENT.to_owned()),
+        ]);
+        let contracts = load_resource_contract_sources(&sources).expect("contracts load");
+        let source = "typedef char *cfl_sds_t;
+void m_free(void *p);
+struct ctrace_id { cfl_sds_t buf; };
+void *ctr_id_get_buf(struct ctrace_id *cid)
+{
+    return cid->buf;
+}
+void caller(struct ctrace_id *cid)
+{
+    void *b = ctr_id_get_buf(cid);
+    if (b) { m_free(b); }
+}
+";
+        let outcome = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source,
+                ..Default::default()
+            },
+            "caller",
+            &contracts,
+        )
+        .expect("Clang accepts caller-free negative control");
+        assert!(
+            !matches!(outcome, UnrestrictedLegacyResult::Safe(_)),
+            "freeing a pointer-converted derived member must never be Safe"
+        );
+    }
 
     let inlines =
         include_str!("../../../providers/quirin-provider-yyjson/contracts/yyjson/inlines.qv");

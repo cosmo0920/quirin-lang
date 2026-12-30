@@ -917,6 +917,26 @@ theorem the_owned_census_rows_stay_withdrawn (a : Option ResultMode) :
           = some .refinement := by
   constructor <;> rfl
 
+/-- Card `LOADER-ABI-MODES-REFINEMENT-ORDERING`: a `borrowed` declaration over
+an `owned` body (whether `nullable` or `nonnull`) is a weaker precondition than
+the body requires and stays withdrawn for every derived-result alternative. -/
+theorem a_borrowed_declaration_over_owned_stays_withdrawn (n : Bool) (a : Option ResultMode) :
+    decision ⟨[.borrowed], .absent⟩
+        (compared ⟨[.borrowed], .absent⟩ ⟨[.owned n], .absent⟩ a) = some .refinement := by
+  cases n <;> rfl
+
+/-- Card `LOADER-ABI-MODES-REFINEMENT-ORDERING` (`yyjson_doc_get_root` shape):
+a declared `Interior` (`1`), `const_dropped` derived result over a `Borrowed`
+(`2`), non-const-dropped rule-119 derivation (or `none`) stays withdrawn,
+because `Interior` does not soundly cover `Borrowed`. -/
+theorem an_interior_const_dropped_declaration_over_borrowed_stays_withdrawn :
+    decision ⟨[.borrowed], .derived 0 1 true true⟩
+        (compared ⟨[.borrowed], .derived 0 1 true true⟩ ⟨[.borrowed], .absent⟩
+          (some (.derived 0 2 true false))) = some .refinement
+      ∧ decision ⟨[.borrowed], .derived 0 1 true true⟩
+        (compared ⟨[.borrowed], .derived 0 1 true true⟩ ⟨[.borrowed], .absent⟩ none)
+          = some .refinement := by decide
+
 /-- Non-vacuity, `flb_input_name`/`flb_output_name` (extent index 2 is
 `Borrowed`): admitted with the route's result, withdrawn without it. -/
 theorem an_honest_field_load_accessor_is_admitted :

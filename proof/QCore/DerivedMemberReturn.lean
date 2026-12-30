@@ -94,6 +94,15 @@ integer literal (`derived_member_return::ast_expr_matches_shape`). -/
 def confirmsOffsetAst (a : AstFacts) (isAddition literalOffset : Bool) : Bool :=
   confirmsAst a && isAddition && literalOffset
 
+/-- Card `LOADER-ABI-MODES-REFINEMENT-ORDERING`: an implicit pointer-to-pointer
+`BitCast` wrapping a returned member expression (such as `char *` to `void *`
+in `ctr_id_get_buf`) is confirmed only when the inner member expression is
+confirmed by `confirmsAst`, the cast is an implicit `BitCast`, and both outer
+and inner types are non-union pointer types
+(`derived_member_return::unwrap_return_pointer_casts`). -/
+def confirmsPointerConversionAst (a : AstFacts) (implicitBitCast bothPointerTypes : Bool) : Bool :=
+  confirmsAst a && implicitBitCast && bothPointerTypes
+
 /-- Derivation tag of an abstract pointer binding. -/
 inductive DerivationTag where
   | identity
@@ -299,5 +308,32 @@ theorem member_offset_classifies_as_member1 (b : BaseFacts) :
     classifyExit .memberOffset b = classifyExit .member1 b := by
   unfold classifyExit
   cases cleanDerivedBase b <;> simp
+
+/-! ### Card `LOADER-ABI-MODES-REFINEMENT-ORDERING`: implicit pointer-conversion returns -/
+
+theorem pointer_conversion_needs_member_confirmation (a : AstFacts) (bc pt : Bool)
+    (h : confirmsPointerConversionAst a bc pt = true) : confirmsAst a = true := by
+  simp [confirmsPointerConversionAst] at h
+  exact h.1.1
+
+theorem non_bitcast_pointer_conversion_refused (a : AstFacts) (pt : Bool) :
+    confirmsPointerConversionAst a false pt = false := by
+  simp [confirmsPointerConversionAst]
+
+theorem non_pointer_bitcast_refused (a : AstFacts) (bc : Bool) :
+    confirmsPointerConversionAst a bc false = false := by
+  simp [confirmsPointerConversionAst]
+
+theorem ordinary_cfg_refuses_pointer_conversion (a : AstFacts) (bc pt : Bool)
+    (h : a.admitDerived = false) : confirmsPointerConversionAst a bc pt = false := by
+  simp [confirmsPointerConversionAst, confirmsAst, h]
+
+/-- A pointer-conversion return still publishes `Derived(Borrowed, nullable)`
+and never `Owned`, so callers freeing the returned pointer remain refused. -/
+theorem pointer_conversion_refuses_caller_free
+    (arity : Nat) (exits : List ExitValue) (c : Contract)
+    (h : publishSummary arity exits = some c) :
+    callerFreeResult c.result = .invalidRelease :=
+  caller_free_of_derived_member_refused arity exits c h
 
 end QCore.DerivedMemberReturn

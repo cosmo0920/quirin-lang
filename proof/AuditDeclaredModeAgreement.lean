@@ -173,6 +173,8 @@ wrong about the C; it says this analysis will not apply it here. -/
 #print axioms QCore.DeclaredModeAgreement.a_parameter_refinement_still_withdraws
 #print axioms QCore.DeclaredModeAgreement.an_admitted_derived_declaration_matches_its_alternative
 #print axioms QCore.DeclaredModeAgreement.the_owned_census_rows_stay_withdrawn
+#print axioms QCore.DeclaredModeAgreement.a_borrowed_declaration_over_owned_stays_withdrawn
+#print axioms QCore.DeclaredModeAgreement.an_interior_const_dropped_declaration_over_borrowed_stays_withdrawn
 #print axioms QCore.DeclaredModeAgreement.an_honest_field_load_accessor_is_admitted
 #print axioms QCore.DeclaredModeAgreement.an_honest_field_load_accessor_applies_its_declaration
 #print axioms QCore.DeclaredModeAgreement.a_fresh_allocation_under_a_derived_declaration_is_withdrawn

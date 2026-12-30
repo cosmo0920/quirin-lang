@@ -274,6 +274,50 @@ fn member_returns_pointer_or_scalar_array(node: &Value) -> bool {
     is_pointer_type(ty) || is_fixed_scalar_array_type(ty)
 }
 
+/// Unwrap outer parentheses and representation-preserving implicit casts on a
+/// returned pointer expression, including an implicit pointer-to-pointer
+/// `BitCast` (card `LOADER-ABI-MODES-REFINEMENT-ORDERING`, e.g. `char *` to
+/// `void *` in `ctr_id_get_buf`) when both the cast result and its operand
+/// have non-union pointer types. Explicit casts (`CStyleCastExpr`),
+/// integer-to-pointer casts (`IntegralToPointer`), and union conversions are
+/// never unwrapped.
+fn unwrap_return_pointer_casts(mut node: &Value) -> &Value {
+    loop {
+        match kind(node) {
+            "ParenExpr" => {
+                let Some(child) = children(node).first() else {
+                    return node;
+                };
+                node = child;
+            }
+            "ImplicitCastExpr"
+                if matches!(
+                    node["castKind"].as_str(),
+                    Some("LValueToRValue" | "ArrayToPointerDecay" | "NoOp")
+                ) =>
+            {
+                let Some(child) = children(node).first() else {
+                    return node;
+                };
+                node = child;
+            }
+            "ImplicitCastExpr" if node["castKind"].as_str() == Some("BitCast") => {
+                let Some(child) = children(node).first() else {
+                    return node;
+                };
+                if qual(node).is_some_and(is_pointer_type)
+                    && qual(child).is_some_and(is_pointer_type)
+                {
+                    node = child;
+                } else {
+                    return node;
+                }
+            }
+            _ => return node,
+        }
+    }
+}
+
 fn ast_expr_matches_shape(expr: &Value, shape: &ParsedReturnShape) -> bool {
     // The overall returned expression must evaluate to a pointer type (never a
     // scalar return like `return p->count;`).
@@ -283,7 +327,7 @@ fn ast_expr_matches_shape(expr: &Value, shape: &ParsedReturnShape) -> bool {
     if !is_pointer_type(outer_ty) {
         return false;
     }
-    let inner = unwrap_parens_and_casts(expr);
+    let inner = unwrap_return_pointer_casts(expr);
     match shape.kind {
         DerivedMemberKind::Member1 => {
             if !member_is_non_union_arrow(inner, &shape.field1)
@@ -378,7 +422,7 @@ pub(crate) fn confirm_in_ast(
                     return true;
                 }
                 // Also support rule 114's desugaring of `return C ? E1 : E2;`.
-                let mut cond_stack = vec![unwrap_parens_and_casts(operand)];
+                let mut cond_stack = vec![unwrap_return_pointer_casts(operand)];
                 while let Some(expr) = cond_stack.pop() {
                     if kind(expr) == "ConditionalOperator" {
                         let kids = children(expr);
@@ -388,8 +432,8 @@ pub(crate) fn confirm_in_ast(
                             {
                                 return true;
                             }
-                            cond_stack.push(unwrap_parens_and_casts(&kids[1]));
-                            cond_stack.push(unwrap_parens_and_casts(&kids[2]));
+                            cond_stack.push(unwrap_return_pointer_casts(&kids[1]));
+                            cond_stack.push(unwrap_return_pointer_casts(&kids[2]));
                         }
                     }
                 }

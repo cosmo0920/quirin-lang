@@ -49,3 +49,8 @@ Audits:
 #print axioms QCore.DerivedMemberReturn.non_addition_offset_refused
 #print axioms QCore.DerivedMemberReturn.ordinary_cfg_refuses_member_offset
 #print axioms QCore.DerivedMemberReturn.member_offset_classifies_as_member1
+#print axioms QCore.DerivedMemberReturn.pointer_conversion_needs_member_confirmation
+#print axioms QCore.DerivedMemberReturn.non_bitcast_pointer_conversion_refused
+#print axioms QCore.DerivedMemberReturn.non_pointer_bitcast_refused
+#print axioms QCore.DerivedMemberReturn.ordinary_cfg_refuses_pointer_conversion
+#print axioms QCore.DerivedMemberReturn.pointer_conversion_refuses_caller_free
