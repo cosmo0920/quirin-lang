@@ -41,15 +41,17 @@ leaves the state unchanged (`a_declined_pair_is_the_identity`,
 whatever the refinement removes (`a_refusal_keeps_unknown`), so the rule
 never makes a refused row `Safe`.
 
-A first or second test whose condition rule 5h desugars into a plan (card
-CB2-PLANNED-GUARD-NODES, through FQ-26's bare-connective hook) stands in the
-CFG as plan nodes, not one branch. Over `QCore.ConditionCallDesugar`'s
-desugaring (with `QCore.BareConnectiveNullLeaf.facts`, FQ-26's path facts), the plan's deciding node's edge 0 is taken exactly when the
-condition holds (`the_decider_true_edge_is_the_true_exit`) and every
-false-exit edge 1 only when it fails (`a_false_exit_edge_is_a_false_exit`),
-so the path argument carries over unchanged
-(`a_planned_pair_keeps_the_path_argument`). The Rust selection of those
-nodes is `plannedGuard`, bound by `plannedVectors`.
+A first or second test whose condition rule 5h desugars into a plan (cards
+CB2-PLANNED-GUARD-NODES and CB2-PLANNED-NEGATED-DECIDER, through FQ-26's
+bare-connective hook) stands in the CFG as plan nodes, not one branch. Over
+`QCore.ConditionCallDesugar`'s desugaring (with
+`QCore.BareConnectiveNullLeaf.facts`, FQ-26's path facts), the plan's deciding
+node's true-exit edge (`trueOnYes = true` for edge 0, `trueOnYes = false` for
+edge 1) is taken exactly when the condition holds
+(`the_decider_true_edge_is_the_true_exit`) and every false-exit edge 1 only
+when it fails (`a_false_exit_edge_is_a_false_exit`), so the path argument
+carries over unchanged (`a_planned_pair_keeps_the_path_argument`). The Rust
+selection of those nodes is `plannedGuard`, bound by `plannedVectors`.
 
 ## What this is not
 
@@ -328,14 +330,18 @@ def isExitFalse {α : Type} : Node α → Bool
   | .exitFalse => true
   | _ => false
 
-/-- Leaf `d` decides the whole test: every decision on it goes to the true
-exit on `yes` and the false exit on `no`, and the true exit is reached from
-nowhere else. -/
-def guardedBy {α : Type} (d : Nat) : Node α → Bool
-  | .call _ k => guardedBy d k
+/-- Leaf `d` decides the whole test on its `trueOnYes` edge: every decision
+on it goes to the true exit on `yes` and the false exit on `no` when
+`trueOnYes` is `true`, or to the false exit on `yes` and the true exit on
+`no` when `trueOnYes` is `false`, and the true exit is reached from nowhere
+else. -/
+def guardedBy {α : Type} (d : Nat) (trueOnYes : Bool) : Node α → Bool
+  | .call _ k => guardedBy d trueOnYes k
   | .decide i yes no =>
-      if i = d then isExitTrue yes && isExitFalse no
-      else guardedBy d yes && guardedBy d no
+      if i = d then
+        if trueOnYes then isExitTrue yes && isExitFalse no
+        else isExitFalse yes && isExitTrue no
+      else guardedBy d trueOnYes yes && guardedBy d trueOnYes no
   | .exitTrue => false
   | .exitFalse => true
 
@@ -355,12 +361,12 @@ theorem isExitFalse_run {α : Type} (v : Nat → Bool) (n : Node α) (h : isExit
     run v n = ([], false) ∧ facts v n = [] := by
   cases n <;> simp_all [isExitFalse, run, facts]
 
-/-- **The decider's true edge is the true exit.** Under `guardedBy d`, an
-execution decides leaf `d` true exactly when the plan leaves by its true
-exit. -/
+/-- **The decider's true edge is the true exit.** Under `guardedBy d trueOnYes`,
+an execution takes leaf `d`'s `trueOnYes` edge (`yes` when `trueOnYes = true`,
+`no` when `trueOnYes = false`) exactly when the plan leaves by its true exit. -/
 theorem the_decider_true_edge_is_the_true_exit {α : Type} (v : Nat → Bool) (d : Nat)
-    (n : Node α) (hg : guardedBy d n = true) :
-    (run v n).2 = true ↔ (d, true) ∈ facts v n := by
+    (trueOnYes : Bool) (n : Node α) (hg : guardedBy d trueOnYes n = true) :
+    (run v n).2 = true ↔ (d, trueOnYes) ∈ facts v n := by
   induction n with
   | call x k ih =>
       simp only [guardedBy] at hg
@@ -369,14 +375,23 @@ theorem the_decider_true_edge_is_the_true_exit {α : Type} (v : Nat → Bool) (d
   | decide i yes no ihy ihn =>
       by_cases hi : i = d
       · subst hi
-        simp only [guardedBy, ite_true, Bool.and_eq_true] at hg
-        obtain ⟨hy, hn⟩ := hg
-        obtain ⟨ry, fy⟩ := isExitTrue_run v yes hy
-        obtain ⟨rn, fn⟩ := isExitFalse_run v no hn
-        cases hv : v i <;> simp [run, facts, hv, ry, fy, rn, fn]
+        cases trueOnYes with
+        | false =>
+            simp only [guardedBy, ite_true, Bool.false_eq_true, ite_false,
+              Bool.and_eq_true] at hg
+            obtain ⟨hy, hn⟩ := hg
+            obtain ⟨ry, fy⟩ := isExitFalse_run v yes hy
+            obtain ⟨rn, fn⟩ := isExitTrue_run v no hn
+            cases hv : v i <;> simp [run, facts, hv, ry, fy, rn, fn]
+        | true =>
+            simp only [guardedBy, ite_true, Bool.and_eq_true] at hg
+            obtain ⟨hy, hn⟩ := hg
+            obtain ⟨ry, fy⟩ := isExitTrue_run v yes hy
+            obtain ⟨rn, fn⟩ := isExitFalse_run v no hn
+            cases hv : v i <;> simp [run, facts, hv, ry, fy, rn, fn]
       · simp only [guardedBy, hi, ite_false, Bool.and_eq_true] at hg
         obtain ⟨hy, hn⟩ := hg
-        have hne : ∀ b, (d, true) ≠ (i, b) := by
+        have hne : ∀ b, (d, trueOnYes) ≠ (i, b) := by
           intro b h
           exact hi (Prod.mk.inj h).1.symm
         cases hv : v i
@@ -432,11 +447,12 @@ theorem a_false_exit_edge_is_a_false_exit {α : Type} (v : Nat → Bool) (j : Na
   | exitTrue => simp [facts] at htaken
   | exitFalse => simp [facts] at htaken
 
-/-- Over the desugaring: the decider's true edge is C's value true. -/
-theorem the_decider_true_edge_is_c_true {α : Type} (v : Nat → Bool) (d : Nat) (c : Cond α)
-    (hg : guardedBy d (desugar c) = true) :
-    (d, true) ∈ facts v (desugar c) ↔ (eval v c).2 = true := by
-  rw [← the_decider_true_edge_is_the_true_exit v d _ hg, the_desugaring_is_c_evaluation]
+/-- Over the desugaring: the decider's true-exit edge is C's value true. -/
+theorem the_decider_true_edge_is_c_true {α : Type} (v : Nat → Bool) (d : Nat)
+    (trueOnYes : Bool) (c : Cond α) (hg : guardedBy d trueOnYes (desugar c) = true) :
+    (d, trueOnYes) ∈ facts v (desugar c) ↔ (eval v c).2 = true := by
+  rw [← the_decider_true_edge_is_the_true_exit v d trueOnYes _ hg,
+    the_desugaring_is_c_evaluation]
 
 /-- Over the desugaring: a false-exit edge is C's value false. -/
 theorem a_false_exit_edge_is_c_false {α : Type} (v : Nat → Bool) (j : Nat) (c : Cond α)
@@ -446,17 +462,18 @@ theorem a_false_exit_edge_is_c_false {α : Type} (v : Nat → Bool) (j : Nat) (c
   exact a_false_exit_edge_is_a_false_exit v j _ hn htaken
 
 /-- **The path argument over plans.** The first test's condition `cA`
-desugared with decider `d`, the second's `cB` with a false-exit node `j`
-(either may be a plain test: a one-leaf plan). If the site is acquired only
-when the first's decider edge is taken, C's values of the two conditions are
-the conjunctions the reader took (G1), G3–G5 hold, and the execution takes
-`j`'s false edge at the second test, the site was not acquired. -/
+desugared with decider `d` on its `trueOnYes` edge, the second's `cB` with a
+false-exit node `j` (either may be a plain test: a one-leaf plan). If the
+site is acquired only when the first's decider edge is taken, C's values of
+the two conditions are the conjunctions the reader took (G1), G3–G5 hold, and
+the execution takes `j`'s false edge at the second test, the site was not
+acquired. -/
 theorem a_planned_pair_keeps_the_path_argument {α : Type} {first second : List Atom}
-    {r : Run} (cA cB : Cond α) (vA vB : Nat → Bool) (d j : Nat)
-    (hg : guardedBy d (desugar cA) = true) (hn : noIsFalse j (desugar cB) = true)
+    {r : Run} (cA cB : Cond α) (vA vB : Nat → Bool) (d : Nat) (trueOnYes : Bool) (j : Nat)
+    (hg : guardedBy d trueOnYes (desugar cA) = true) (hn : noIsFalse j (desugar cB) = true)
     (hA : (eval vA cA).2 = holds first r.atFirst)
     (hB : (eval vB cB).2 = holds second r.atSecond)
-    (hfirst : r.firstTrue = decide ((d, true) ∈ facts vA (desugar cA)))
+    (hfirst : r.firstTrue = decide ((d, trueOnYes) ∈ facts vA (desugar cA)))
     (honly : r.acquired = true → r.firstTrue = true)
     (hun : agreeOn (operands second) r.atFirst r.atSecond)
     (hent : entails first second) (hpure : ∀ a ∈ second, a.pure)
@@ -464,7 +481,7 @@ theorem a_planned_pair_keeps_the_path_argument {α : Type} {first second : List 
     r.acquired = false := by
   have hvalue : r.firstTrue = holds first r.atFirst := by
     rw [hfirst, ← hA]
-    have hiff := the_decider_true_edge_is_c_true vA d cA hg
+    have hiff := the_decider_true_edge_is_c_true vA d trueOnYes cA hg
     cases he : (eval vA cA).2
     · rw [he] at hiff
       simp only [Bool.false_eq_true, iff_false] at hiff
@@ -479,24 +496,31 @@ theorem a_planned_pair_keeps_the_path_argument {α : Type} {first second : List 
     ⟨hvalue, honly, hun, hent, hpure⟩ hfalse
 
 /-- The FQ7 probe's first test `flag == 1 && !nb` (leaves 0 and 1): leaf 1
-decides it, and both leaves' `no` edges are false exits. -/
+decides it on `yes` (`trueOnYes = true`), and both leaves' `no` edges are
+false exits. -/
 theorem the_probe_conjunction_is_a_planned_guard :
-    guardedBy 1 (desugar (.and (.leaf 0 []) (.leaf 1 [])) : Node Unit) = true ∧
+    guardedBy 1 true (desugar (.and (.leaf 0 []) (.leaf 1 [])) : Node Unit) = true ∧
       noIsFalse 0 (desugar (.and (.leaf 0 []) (.leaf 1 [])) : Node Unit) = true ∧
       noIsFalse 1 (desugar (.and (.leaf 0 []) (.leaf 1 [])) : Node Unit) = true := by
   decide
 
 /-- A negated last group (`a && !(b)`) reaches the true exit on leaf 1's
-`no` edge: no leaf decides it, so the `if` is no planned guard. -/
-theorem a_negated_last_group_has_no_decider :
-    guardedBy 0 (desugar (.and (.leaf 0 []) (.not (.leaf 1 []))) : Node Unit) = false ∧
-      guardedBy 1 (desugar (.and (.leaf 0 []) (.not (.leaf 1 []))) : Node Unit) = false := by
+`no` edge (`trueOnYes = false`): leaf 1 decides it on edge 1 (not edge 0),
+and leaf 0's `no` edge is a false exit while leaf 1's `no` edge is not. -/
+theorem a_negated_last_group_is_a_planned_guard :
+    guardedBy 1 false (desugar (.and (.leaf 0 []) (.not (.leaf 1 []))) : Node Unit) = true ∧
+      guardedBy 1 true (desugar (.and (.leaf 0 []) (.not (.leaf 1 []))) : Node Unit) = false ∧
+      noIsFalse 0 (desugar (.and (.leaf 0 []) (.not (.leaf 1 []))) : Node Unit) = true ∧
+      noIsFalse 1 (desugar (.and (.leaf 0 []) (.not (.leaf 1 []))) : Node Unit) = false := by
   decide
 
-/-- A disjunction reaches the true exit from both leaves: no decider. -/
+/-- A disjunction reaches the true exit from both leaves: no decider on
+either edge. -/
 theorem a_disjunction_has_no_decider :
-    guardedBy 0 (desugar (.or (.leaf 0 []) (.leaf 1 [])) : Node Unit) = false ∧
-      guardedBy 1 (desugar (.or (.leaf 0 []) (.leaf 1 [])) : Node Unit) = false := by
+    guardedBy 0 true (desugar (.or (.leaf 0 []) (.leaf 1 [])) : Node Unit) = false ∧
+      guardedBy 0 false (desugar (.or (.leaf 0 []) (.leaf 1 [])) : Node Unit) = false ∧
+      guardedBy 1 true (desugar (.or (.leaf 0 []) (.leaf 1 [])) : Node Unit) = false ∧
+      guardedBy 1 false (desugar (.or (.leaf 0 []) (.leaf 1 [])) : Node Unit) = false := by
   decide
 
 /-! ### The Rust selection over the plan graph (bound to Rust) -/
@@ -514,20 +538,24 @@ def indexed {β : Type} : Nat → List β → List (Nat × β)
   | k, x :: xs => (k, x) :: indexed (k + 1) xs
 
 /-- `correlated_guard::planned_guard`: each node is `(decides, successors)`.
-`some (d, falseNodes)` exactly when every node decides and is two-way, the
-true exit is the target of exactly one edge, edge 0 of `d`, whose edge 1 is
-the false exit; `falseNodes` are the nodes whose edge 1 is the false exit. -/
-def plannedGuard (plan : List (Bool × List Edge)) : Option (Nat × List Nat) :=
+`some (d, trueEdge, falseNodes)` exactly when every node decides and is
+two-way, the true exit is the target of exactly one edge `(d, trueEdge)`
+(`0` or `1`), and `d`'s other edge is the false exit; `falseNodes` are the
+nodes whose edge 1 is the false exit. -/
+def plannedGuard (plan : List (Bool × List Edge)) : Option (Nat × Nat × List Nat) :=
   if plan.all (fun n => n.1 && n.2.length == 2) then
     let trues := (indexed 0 plan).flatMap (fun (i, n) =>
       (indexed 0 n.2).filterMap (fun (e, t) => if t = Edge.tru then some (i, e) else none))
     match trues with
-    | [(d, 0)] =>
-        match plan[d]? with
-        | some (_, [_, Edge.fls]) =>
-            some (d, (indexed 0 plan).filterMap
-              (fun (i, n) => if n.2[1]? = some Edge.fls then some i else none))
-        | _ => none
+    | [(d, e)] =>
+        let ok := match plan[d]? with
+          | some (_, [Edge.tru, Edge.fls]) => e == 0
+          | some (_, [Edge.fls, Edge.tru]) => e == 1
+          | _ => false
+        if ok then
+          some (d, e, (indexed 0 plan).filterMap
+            (fun (i, n) => if n.2[1]? = some Edge.fls then some i else none))
+        else none
     | _ => none
   else none
 
@@ -543,18 +571,21 @@ def decodeNode : List Nat → Bool × List Edge
   | [] => (false, [])
   | b :: edges => (b == 1, edges.map decodeEdge)
 
-/-- An expected result: `[]` declines, `d :: falseNodes` is the guard. -/
-def decodeExpected : List Nat → Option (Nat × List Nat)
-  | [] => none
-  | d :: rest => some (d, rest)
+/-- An expected result: `[]` declines, `d :: e :: falseNodes` is the guard
+with decider `d`, true-exit edge `e`, and `falseNodes`. -/
+def decodeExpected : List Nat → Option (Nat × Nat × List Nat)
+  | d :: e :: rest => some (d, e, rest)
+  | _ => none
 
 /-- The rows the Rust selection is pinned to: `(plan, expected)`. -/
 def plannedVectors : List (List (List Nat) × List Nat) := [
-  ([[1, 0, 1], [1, 2, 1]], [0, 0, 1]),
-  ([[1, 0, 1]], [0, 0]),
-  ([[1, 0, 1], [1, 2, 1], [1, 3, 1]], [0, 0, 1, 2]),
-  ([[1, 0, 1], [1, 1, 2]], [0, 0]),
-  ([[1, 1, 0], [1, 2, 1]], []),
+  ([[1, 0, 1], [1, 2, 1]], [0, 0, 0, 1]),
+  ([[1, 0, 1]], [0, 0, 0]),
+  ([[1, 0, 1], [1, 2, 1], [1, 3, 1]], [0, 0, 0, 1, 2]),
+  ([[1, 0, 1], [1, 1, 2]], [0, 0, 0]),
+  ([[1, 1, 0], [1, 2, 1]], [0, 1, 1]),
+  ([[1, 1, 0]], [0, 1]),
+  ([[1, 2, 0], [1, 2, 1]], []),
   ([[1, 0, 1], [1, 0, 2]], []),
   ([[1, 0, 2], [1, 2, 1]], []),
   ([[0, 0, 1], [1, 2, 1]], []),

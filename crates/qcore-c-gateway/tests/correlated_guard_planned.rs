@@ -132,6 +132,14 @@ const CASES: &[(&str, &str, &str, &[&str])] = &[
         "Safe",
         &[],
     ),
+    (
+        "pos_06_negated_group_decides_on_edge_1",
+        "int subject(int flag) { void *nb; nb = 0; \
+         if (flag == 1 && !(nb != 0)) { nb = q_maybe_alloc(); if (nb == 0) return -1; } \
+         if (flag == 1) { q_nullable_free(nb); } return 0; }",
+        "Safe",
+        &[],
+    ),
     // --- negative controls -------------------------------------------------
     (
         "neg_01_operand_written_between",
@@ -174,10 +182,10 @@ const CASES: &[(&str, &str, &str, &[&str])] = &[
         &["leak"],
     ),
     (
-        "neg_06_negated_group_decides_on_its_false_edge",
+        "neg_06_negated_group_operand_written_between",
         "int subject(int flag) { void *nb; nb = 0; \
          if (flag == 1 && !(nb != 0)) { nb = q_maybe_alloc(); if (nb == 0) return -1; } \
-         if (flag == 1) { q_nullable_free(nb); } return 0; }",
+         flag = 0; if (flag == 1) { q_nullable_free(nb); } return 0; }",
         "Unsafe",
         &["leak"],
     ),
@@ -189,6 +197,22 @@ const CASES: &[(&str, &str, &str, &[&str])] = &[
          if (flag == 1) { q_nullable_free(nb); } } return 0; }",
         "Unsafe",
         &["DoubleRelease", "leak"],
+    ),
+    (
+        "neg_08_negated_group_genuine_leak_on_true_edge",
+        "int subject(int flag) { void *nb; nb = 0; \
+         if (flag == 1 && !(nb != 0)) { nb = q_maybe_alloc(); if (nb == 0) return -1; } \
+         if (flag == 1) { return 1; } return 0; }",
+        "Unsafe",
+        &["leak"],
+    ),
+    (
+        "neg_09_negated_group_uncorrelated_second_test",
+        "int subject(int flag, int other) { void *nb; nb = 0; \
+         if (flag == 1 && !(nb != 0)) { nb = q_maybe_alloc(); if (nb == 0) return -1; } \
+         if (other == 1) { q_nullable_free(nb); } return 0; }",
+        "Unsafe",
+        &["leak"],
     ),
 ];
 

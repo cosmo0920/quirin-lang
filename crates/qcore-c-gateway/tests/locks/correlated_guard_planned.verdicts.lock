@@ -55,7 +55,7 @@
       "source_sha256": "27e87369849162eb4c9d51023bedc4b3fd1819d7af0b0a87b91f40b4476971dd",
       "verdict": "Unsafe"
     },
-    "neg_06_negated_group_decides_on_its_false_edge": {
+    "neg_06_negated_group_operand_written_between": {
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
       "diagnostics": [
@@ -63,7 +63,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "618cc10e4f1ee57e0bf7f4059dedfa7359b53546850ee4f244f07cf9641ef5cb",
+      "source_sha256": "756104c55a4baaca214f356ab00d0a283d1c692c99a1e05dc2dcaad6e3322342",
       "verdict": "Unsafe"
     },
     "neg_07_tests_inside_a_loop": {
@@ -76,6 +76,28 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "77f739557b063d525e30b2bc6cadd4a749386d33c08ec43a0d18630fbaf5f7f9",
+      "verdict": "Unsafe"
+    },
+    "neg_08_negated_group_genuine_leak_on_true_edge": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42ae12e8e0a52f4fa8d4718c92d9414ffe7e83b8c88497bd79796bac4375f300",
+      "verdict": "Unsafe"
+    },
+    "neg_09_negated_group_uncorrelated_second_test": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4c192bc82f476d0052bcc7809b0db72810535492d08505fd2ef872dca07eb354",
       "verdict": "Unsafe"
     },
     "pos_01_fq7_probe_null_leaf_in_the_first_test": {
@@ -122,6 +144,21 @@
       "rule_citation": null,
       "source_sha256": "d1c0ed87552dffe29091b94f45d4e1f402ca8ef5903f3e0ea388cdd9cec1b13e",
       "verdict": "Safe"
+    },
+    "pos_06_negated_group_decides_on_edge_1": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "618cc10e4f1ee57e0bf7f4059dedfa7359b53546850ee4f244f07cf9641ef5cb",
+      "verdict": "Safe"
+    }
+  },
+  "retired_cases": {
+    "neg_06_negated_group_decides_on_its_false_edge": {
+      "reason": "CB2-PLANNED-NEGATED-DECIDER: negated last group is now admitted on edge 1; moved to pos_06_negated_group_decides_on_edge_1",
+      "rule_citation": "11qc"
     }
   },
   "schema_version": 1,

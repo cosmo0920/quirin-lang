@@ -294,29 +294,31 @@ pub fn body_admits(tokens: &[&str]) -> bool {
 
 /// G6 over a CFG given as successor lists: the sites that no execution
 /// reaching `second`'s false edge (edge 1) acquired, given that `first`'s
-/// true edge is edge 0.
+/// true edge is `first_true_edge` (`0` or `1`).
 ///
 /// A site qualifies when it has at least one producer, every producer is
-/// unreachable from `entry` once `first`'s edge 0 is removed, and it is not in
-/// `excluded` (the caller-held sites). `None` when `first` or `second` lies on
-/// a cycle, or either is not a two-way branch.
+/// unreachable from `entry` once `(first, first_true_edge)` is removed, and
+/// it is not in `excluded` (the caller-held sites). `None` when `first` or
+/// `second` lies on a cycle, either is not a two-way branch, or
+/// `first_true_edge >= 2`.
 #[must_use]
 pub fn prunable_sites(
     successors: &[Vec<usize>],
     produced: &[Vec<usize>],
     entry: usize,
     first: usize,
+    first_true_edge: usize,
     second: usize,
     excluded: &BTreeSet<usize>,
 ) -> Option<BTreeSet<usize>> {
     let two_way = |node: usize| successors.get(node).is_some_and(|edges| edges.len() == 2);
-    if !two_way(first) || !two_way(second) || first == second {
+    if !two_way(first) || !two_way(second) || first == second || first_true_edge >= 2 {
         return None;
     }
     if on_cycle(successors, first) || on_cycle(successors, second) {
         return None;
     }
-    let avoiding = reachable(successors, entry, Some((first, 0)));
+    let avoiding = reachable(successors, entry, Some((first, first_true_edge)));
     let mut producers: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (node, sites) in produced.iter().enumerate() {
         for &site in sites {
@@ -344,15 +346,19 @@ pub enum PlanEdge {
     Node(usize),
 }
 
-/// Card **CB2-PLANNED-GUARD-NODES** (rule 11qc amended): how a desugared
-/// `if` condition (rule 5h's plan, one node per leaf) stands for the whole
-/// test in G6 and in the false-edge refinement.
+/// Card **CB2-PLANNED-GUARD-NODES** / **CB2-PLANNED-NEGATED-DECIDER**
+/// (rule 11qc amended): how a desugared `if` condition (rule 5h's plan, one
+/// node per leaf) stands for the whole test in G6 and in the false-edge
+/// refinement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedGuard {
-    /// The node whose edge 0 is the plan's only edge to the true exit: an
-    /// execution takes it exactly when the condition holds (G6's cut, as the
-    /// first test).
+    /// The node whose [`Self::decider_true_edge`] is the plan's only edge to
+    /// the true exit: an execution takes it exactly when the condition holds
+    /// (G6's cut, as the first test).
     pub decider: usize,
+    /// Which successor edge of [`Self::decider`] (`0` or `1`) reaches the
+    /// true exit. The other edge (`1 - decider_true_edge`) is the false exit.
+    pub decider_true_edge: usize,
     /// Every node whose edge 1 is the false exit: an execution takes one only
     /// when the condition fails (the refined edges, as the second test).
     pub false_edges: Vec<usize>,
@@ -364,9 +370,10 @@ pub struct PlannedGuard {
 /// the node is a leaf decision that writes and produces nothing (a
 /// `BranchOnNull` or a `NoOp`). `Some` exactly when every node decides and
 /// is two-way, the condition's true exit is the target of exactly one edge
-/// of the whole plan, and that edge is edge 0 of a node whose edge 1 is the
-/// false exit. `QCore.CorrelatedGuard` proves the two readings over rule
-/// 5h's desugaring (`the_decider_true_edge_is_the_true_exit`,
+/// `(decider, edge)` of the whole plan (`edge` in `0..2`), and the decider's
+/// other edge (`1 - edge`) is the false exit. `QCore.CorrelatedGuard` proves
+/// the two readings over rule 5h's desugaring
+/// (`the_decider_true_edge_is_the_true_exit`,
 /// `a_false_exit_edge_is_a_false_exit`) and binds this function by
 /// `plannedVectors` (`rule_11qc_planned_vectors_hold`).
 #[must_use]
@@ -384,8 +391,8 @@ pub fn planned_guard(plan: &[(bool, Vec<PlanEdge>)]) -> Option<PlannedGuard> {
             .filter(|(_, target)| **target == PlanEdge::True)
             .map(move |(edge, _)| (node, edge))
     });
-    let (decider, edge) = true_edges.next()?;
-    if true_edges.next().is_some() || edge != 0 || plan[decider].1[1] != PlanEdge::False {
+    let (decider, decider_true_edge) = true_edges.next()?;
+    if true_edges.next().is_some() || plan[decider].1[1 - decider_true_edge] != PlanEdge::False {
         return None;
     }
     let false_edges = plan
@@ -396,6 +403,7 @@ pub fn planned_guard(plan: &[(bool, Vec<PlanEdge>)]) -> Option<PlannedGuard> {
         .collect();
     Some(PlannedGuard {
         decider,
+        decider_true_edge,
         false_edges,
     })
 }
@@ -565,7 +573,7 @@ mod tests {
     /// declines) as the Lean `plannedGuard` decides it. Encoding: a node is
     /// `[decides, edge, …]` (`1` decides), an edge `0` is the true exit, `1`
     /// the false exit, `k + 2` node `k`; an expected `[]` declines and
-    /// `d :: false_edges` is the guard.
+    /// `d :: true_edge :: false_edges` is the guard.
     #[test]
     fn rule_11qc_planned_vectors_hold() {
         const LEAN: &str = include_str!("../../../proof/QCore/CorrelatedGuard.lean");
@@ -606,10 +614,11 @@ mod tests {
                 (plan, expected)
             })
             .collect::<Vec<_>>();
-        assert!(rows.len() >= 12, "{rows:?}");
+        assert!(rows.len() >= 14, "{rows:?}");
         for (plan, expected) in rows {
             let measured = planned_guard(&plan).map(|guard| {
-                std::iter::once(guard.decider)
+                [guard.decider, guard.decider_true_edge]
+                    .into_iter()
                     .chain(guard.false_edges)
                     .collect::<Vec<_>>()
             });
@@ -618,7 +627,7 @@ mod tests {
     }
 
     #[test]
-    fn the_probe_plan_is_a_guard_and_a_negated_group_is_not() {
+    fn the_probe_and_negated_group_plans_are_guards_and_a_call_is_not() {
         use PlanEdge::{False, Node, True};
         // `flag == 1 && !nb`: node 0 is `!nb` (true exit, false exit), node 1
         // is `flag == 1` (node 0, false exit), as rule 5h assembles it.
@@ -627,13 +636,22 @@ mod tests {
             planned_guard(&probe),
             Some(PlannedGuard {
                 decider: 0,
+                decider_true_edge: 0,
                 false_edges: vec![0, 1],
             })
         );
         // `flag == 1 && !(nb != 0)`: the negated group reaches the true exit
-        // on its edge 1.
+        // on its edge 1, and its edge 0 is the false exit; only node 1 has
+        // edge 1 as the false exit.
         let negated = [(true, vec![False, True]), (true, vec![Node(0), False])];
-        assert_eq!(planned_guard(&negated), None);
+        assert_eq!(
+            planned_guard(&negated),
+            Some(PlannedGuard {
+                decider: 0,
+                decider_true_edge: 1,
+                false_edges: vec![1],
+            })
+        );
         // A call node in the plan declines.
         let call = [(true, vec![True, False]), (false, vec![Node(0), False])];
         assert_eq!(planned_guard(&call), None);
@@ -659,18 +677,37 @@ mod tests {
     #[test]
     fn a_site_acquired_only_under_the_first_test_is_prunable() {
         let (successors, produced) = diamond();
-        let sites = prunable_sites(&successors, &produced, 0, 0, 3, &BTreeSet::new()).unwrap();
+        let sites = prunable_sites(&successors, &produced, 0, 0, 0, 3, &BTreeSet::new()).unwrap();
         assert_eq!(sites, BTreeSet::from([7]));
         // Caller-held sites never qualify.
-        let sites = prunable_sites(&successors, &produced, 0, 0, 3, &BTreeSet::from([7])).unwrap();
+        let sites =
+            prunable_sites(&successors, &produced, 0, 0, 0, 3, &BTreeSet::from([7])).unwrap();
         assert!(sites.is_empty());
+        // An out-of-range true-edge index declines fail-closed.
+        assert_eq!(
+            prunable_sites(&successors, &produced, 0, 0, 2, 3, &BTreeSet::new()),
+            None
+        );
+    }
+
+    #[test]
+    fn a_site_acquired_only_under_edge_1_of_the_first_test_is_prunable() {
+        let (mut successors, produced) = diamond();
+        // Flip A's edges so edge 1 is the true exit (node 1) and edge 0 is
+        // the false exit (node 3).
+        successors[0] = vec![3, 1];
+        let sites = prunable_sites(&successors, &produced, 0, 0, 1, 3, &BTreeSet::new()).unwrap();
+        assert_eq!(sites, BTreeSet::from([7]));
+        // Cutting the wrong edge (edge 0) does not hide node 1's producer.
+        let wrong = prunable_sites(&successors, &produced, 0, 0, 0, 3, &BTreeSet::new()).unwrap();
+        assert!(wrong.is_empty());
     }
 
     #[test]
     fn a_second_producer_outside_the_guard_keeps_the_site() {
         let (successors, mut produced) = diamond();
         produced[0] = vec![7];
-        let sites = prunable_sites(&successors, &produced, 0, 0, 3, &BTreeSet::new()).unwrap();
+        let sites = prunable_sites(&successors, &produced, 0, 0, 0, 3, &BTreeSet::new()).unwrap();
         assert!(sites.is_empty());
     }
 
@@ -679,7 +716,7 @@ mod tests {
         let (mut successors, produced) = diamond();
         successors[4] = vec![0];
         assert_eq!(
-            prunable_sites(&successors, &produced, 0, 0, 3, &BTreeSet::new()),
+            prunable_sites(&successors, &produced, 0, 0, 0, 3, &BTreeSet::new()),
             None
         );
     }

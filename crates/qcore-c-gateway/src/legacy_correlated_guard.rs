@@ -32,7 +32,8 @@ use crate::correlated_guard::{self as rule, Atom};
 
 use super::condition_desugar::ConditionPlan;
 use super::{
-    AbstractState, LegacyCfg, LegacyInstruction, LegacyNodeId, Statement, Token, may_write_names,
+    AbstractState, CorrelatedGuardDecider, LegacyCfg, LegacyInstruction, LegacyNodeId, Statement,
+    Token, may_write_names,
 };
 
 /// The parser's reading of one `if` condition that G1 and G2 admit.
@@ -65,13 +66,14 @@ pub(super) fn read(
     }))
 }
 
-/// Where a guarded `if` stands in the CFG (card CB-2; card
-/// CB2-PLANNED-GUARD-NODES for a desugared condition).
+/// Where a guarded `if` stands in the CFG (card CB-2; cards
+/// CB2-PLANNED-GUARD-NODES and CB2-PLANNED-NEGATED-DECIDER for a desugared
+/// condition).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct GuardNode {
-    /// As the first test: the node whose edge 0 is taken exactly when the
-    /// condition holds.
-    pub(super) decider: LegacyNodeId,
+    /// As the first test: the node and successor edge index (`0` or `1`)
+    /// taken exactly when the condition holds.
+    pub(super) decider: CorrelatedGuardDecider,
     /// As the second test: the nodes whose edge 1 ([`FALSE_EDGE`]) is taken
     /// only when the condition fails.
     pub(super) false_edges: Vec<LegacyNodeId>,
@@ -81,15 +83,16 @@ impl GuardNode {
     /// An `if` lowered to one two-way branch node.
     pub(super) fn branch(node: LegacyNodeId) -> Self {
         Self {
-            decider: node,
+            decider: CorrelatedGuardDecider { node, true_edge: 0 },
             false_edges: vec![node],
         }
     }
 }
 
-/// Card **CB2-PLANNED-GUARD-NODES** (rule 11qc amended): an `if` whose
-/// condition was lowered through `plan`, its nodes pushed from `first`, as a
-/// guard ([`rule::planned_guard`]); `None` declines the `if` as a guard.
+/// Cards **CB2-PLANNED-GUARD-NODES** and **CB2-PLANNED-NEGATED-DECIDER**
+/// (rule 11qc amended): an `if` whose condition was lowered through `plan`,
+/// its nodes pushed from `first`, as a guard ([`rule::planned_guard`]);
+/// `None` declines the `if` as a guard.
 pub(super) fn planned_guard(plan: &ConditionPlan, first: LegacyNodeId) -> Option<GuardNode> {
     use super::condition_desugar::Target;
     let shape = plan
@@ -114,7 +117,10 @@ pub(super) fn planned_guard(plan: &ConditionPlan, first: LegacyNodeId) -> Option
         .collect::<Vec<_>>();
     let guard = rule::planned_guard(&shape)?;
     Some(GuardNode {
-        decider: first + guard.decider,
+        decider: CorrelatedGuardDecider {
+            node: first + guard.decider,
+            true_edge: guard.decider_true_edge,
+        },
         false_edges: guard.false_edges.iter().map(|node| first + node).collect(),
     })
 }
@@ -213,8 +219,15 @@ pub(super) fn prunes(
     cfg.correlated_guards
         .iter()
         .filter_map(|(&second, &first)| {
-            let sites =
-                rule::prunable_sites(&successors, &produced, cfg.entry, first, second, excluded)?;
+            let sites = rule::prunable_sites(
+                &successors,
+                &produced,
+                cfg.entry,
+                first.node,
+                first.true_edge,
+                second,
+                excluded,
+            )?;
             (!sites.is_empty()).then_some((second, sites))
         })
         .collect()
@@ -329,5 +342,33 @@ pub(super) fn drop_site(state: &mut AbstractState, site: usize) {
         if pointer.targets.remove(&site) && pointer.targets.is_empty() && !pointer.unknown {
             pointer.derivation = Default::default();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CorrelatedGuardDecider;
+
+    #[test]
+    fn decider_serde_preserves_plain_edge_0_and_roundtrips_edge_1() {
+        let plain = CorrelatedGuardDecider {
+            node: 7,
+            true_edge: 0,
+        };
+        let plain_json = serde_json::to_string(&plain).expect("serialize edge 0");
+        assert_eq!(plain_json, "7");
+        let decoded_plain: CorrelatedGuardDecider =
+            serde_json::from_str(&plain_json).expect("deserialize edge 0");
+        assert_eq!(decoded_plain, plain);
+
+        let negated = CorrelatedGuardDecider {
+            node: 7,
+            true_edge: 1,
+        };
+        let negated_json = serde_json::to_string(&negated).expect("serialize edge 1");
+        assert_eq!(negated_json, r#"{"node":7,"true_edge":1}"#);
+        let decoded_negated: CorrelatedGuardDecider =
+            serde_json::from_str(&negated_json).expect("deserialize edge 1");
+        assert_eq!(decoded_negated, negated);
     }
 }

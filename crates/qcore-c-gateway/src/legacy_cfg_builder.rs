@@ -231,10 +231,11 @@ impl CfgBuilder {
             // The plan's nodes are pushed in order from here.
             let first = self.nodes.len();
             let entry = self.compile_planned_if(plan, *line, then_entry, else_entry);
-            // Card CB2-PLANNED-GUARD-NODES (rule 11qc amended): a
-            // pure conjunction lowered through a plan is a guard on
-            // the node whose edge 0 is the plan's only true exit and
-            // whose edge 1 a false exit; any other plan declines.
+            // Cards CB2-PLANNED-GUARD-NODES & CB2-PLANNED-NEGATED-DECIDER
+            // (rule 11qc amended): a pure conjunction lowered through a plan
+            // is a guard on the node whose unique true-exit edge (edge 0 or
+            // edge 1) pairs with the false exit on its other edge; any other
+            // plan declines.
             if let Some(span) = correlation
                 && condition_call.is_none()
                 && let Some(guard) = correlated_guard_route::planned_guard(plan, first)

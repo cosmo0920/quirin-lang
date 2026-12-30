@@ -1647,6 +1647,56 @@ pub struct LegacyCfgNode {
     pub loop_exit_edge: Option<usize>,
 }
 
+/// Card **CB-2** / **CB2-PLANNED-NEGATED-DECIDER** (rule 11qc): the first
+/// test's deciding node and the successor edge index (`0` or `1`) taken when
+/// the condition holds.
+///
+/// Serialises as a plain [`LegacyNodeId`] when `true_edge` is `0` so existing
+/// certificates are byte-identical, and as `{ "node": …, "true_edge": … }`
+/// when `true_edge` is non-zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CorrelatedGuardDecider {
+    pub node: LegacyNodeId,
+    pub true_edge: usize,
+}
+
+impl serde::Serialize for CorrelatedGuardDecider {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(serde::Serialize)]
+        struct Edged {
+            node: LegacyNodeId,
+            true_edge: usize,
+        }
+        if self.true_edge == 0 {
+            self.node.serialize(serializer)
+        } else {
+            Edged {
+                node: self.node,
+                true_edge: self.true_edge,
+            }
+            .serialize(serializer)
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for CorrelatedGuardDecider {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(serde::Deserialize)]
+        #[serde(untagged)]
+        enum Repr {
+            Plain(LegacyNodeId),
+            Edged {
+                node: LegacyNodeId,
+                true_edge: usize,
+            },
+        }
+        match Repr::deserialize(deserializer)? {
+            Repr::Plain(node) => Ok(Self { node, true_edge: 0 }),
+            Repr::Edged { node, true_edge } => Ok(Self { node, true_edge }),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LegacyCfg {
     pub function: String,
@@ -1721,13 +1771,13 @@ pub struct LegacyCfg {
     /// `ContractCall::aggregate_addresses`.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub bound_untracked_roots: BTreeSet<String>,
-    /// Card **CB-2** (rule 11qc): `second -> first` for each pair of the
-    /// outermost block's tests where the first's conjuncts entail the
-    /// second's over operands nothing between them writes. Read only by
-    /// the false-edge refinement, which decides the CFG premises itself.
-    /// Derived from source.
+    /// Card **CB-2** / **CB2-PLANNED-NEGATED-DECIDER** (rule 11qc):
+    /// `second -> (first_decider, true_edge)` for each pair of the outermost
+    /// block's tests where the first's conjuncts entail the second's over
+    /// operands nothing between them writes. Read only by the false-edge
+    /// refinement, which decides the CFG premises itself. Derived from source.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub correlated_guards: BTreeMap<LegacyNodeId, LegacyNodeId>,
+    pub correlated_guards: BTreeMap<LegacyNodeId, CorrelatedGuardDecider>,
     /// Card **CB-3** (rule 74aa): the admitted B08 pointer-member stores
     /// (`BASE->FIELD`, lowered `AggregateStore`) whose value is a pointer
     /// this body never binds, each with the stored name. A body with one
