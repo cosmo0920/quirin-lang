@@ -1289,7 +1289,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8613ba511cc47584aa97d709bf2b848a06fce5ab4d828afaaaa1c9087e05106d"
+      "sha256": "aa8a81a46af2fc57ce3d85c4da523c95ac720691621936723a436430e8fee55e"
     },
     "libc/stdio.qv": {
       "clause_count": 87,
@@ -1899,7 +1899,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "92558bd3cb7030f5f0a3f31f84c34eda5c0ce274877cdca07febe708bf9cf580"
+      "sha256": "b291dc5640fa11f629b73ef2416ee1faca0b2e5f8eef839c16befbc2799e0d61"
     },
     "libc/string.qv": {
       "clause_count": 108,

@@ -61,9 +61,11 @@ module contract;
 //   reader withdrew; card W43-LIBC-RESTRICT-PROTOTYPES declares both at the
 //   end of this module, where `getpeername`'s remaining `_GNU_SOURCE`
 //   withdrawal is recorded.)
-//   Superseded for `socket` by the descriptor section at the end of this
-//   module (card W43-DESCRIPTOR-RESOURCE-TRACKING); `accept4`, `getaddrinfo`
-//   and `freeaddrinfo` stay undeclared, see there.
+//   Superseded for `socket` by the descriptor section below (card
+//   W43-DESCRIPTOR-RESOURCE-TRACKING), for `accept4` by card
+//   W43-LIBC-ABI-READER-SHAPES below, and for `getaddrinfo`/`freeaddrinfo` by
+//   the address lookup section at the end of this module (card
+//   ADDRINFO-RESOURCE-KIND, `addrinfo` resource kind).
 //   `bind`/`connect` take `__CONST_SOCKADDR_ARG`, a transparent union under
 //   `_GNU_SOURCE`, which the reader does not read in the units that call them
 //   (measured withdrawn at every call site), so they are not shipped either.
@@ -301,7 +303,10 @@ contract {
 //   at the end of this module.) `getaddrinfo`'s list is valid exactly when the call
 //   returns `0`, which needs a status witness bound to the out slot; a
 //   `nullable` out slot would misstate the failure arm, and `freeaddrinfo`
-//   without its acquisition decides nothing. `socketpair` writes an `int[2]`.
+//   without its acquisition decides nothing. (Superseded for both: the
+//   address lookup section at the end of this module declares `getaddrinfo`
+//   and `freeaddrinfo` with return-code disposition and the `addrinfo` kind,
+//   card ADDRINFO-RESOURCE-KIND.) `socketpair` writes an `int[2]`.
 
 extern fn socket(domain: i32, kind: i32, protocol: i32) -> i32
 contract {

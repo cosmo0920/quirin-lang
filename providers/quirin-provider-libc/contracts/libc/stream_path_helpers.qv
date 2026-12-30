@@ -91,12 +91,11 @@ module contract;
 //   `strtok` keeps a hidden static pointer: `strtok(NULL, d)` returns a
 //   pointer into the string an EARLIER call received, which no derived mode
 //   can bind (global state).
-//   `getaddrinfo` delivers a list through `res` exactly when it returns `0`
-//   (a C04.13 disposition could say so), but the list is released only by
-//   `freeaddrinfo`, which frees each node and its `ai_canonname`: under the
-//   heap kind `free(res)` would discharge it, and the closed kind set
-//   (C04.6) has no `addrinfo` kind. `freeaddrinfo` without its acquisition
-//   decides nothing.
+//   `getaddrinfo` and `freeaddrinfo` were omitted in row #48 before the
+//   closed kind set (C04.6) included `addrinfo` (under the `heap` kind,
+//   `free(res)` would discharge a list that must be released by
+//   `freeaddrinfo`). Superseded: `addrinfo` is now in C04.6 and both are
+//   declared in `libc/socket.qv` (card ADDRINFO-RESOURCE-KIND).
 
 extern fn fputs(s: ptr<const, u8>, stream: ptr<mut, u8>) -> i32
 contract {
