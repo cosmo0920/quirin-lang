@@ -144,6 +144,7 @@ pub fn mutex_footprints(program: &MutexInvariantProgram) -> Vec<AccessFootprint>
             | MutexInvariantEvent::DestroyMutex { .. }
             | MutexInvariantEvent::RegisterWaiter { .. }
             | MutexInvariantEvent::Lock { .. }
+            | MutexInvariantEvent::TryLockBusy { .. }
             | MutexInvariantEvent::Unlock { .. }
             | MutexInvariantEvent::ErrorExit { .. }
             | MutexInvariantEvent::OpenInvariant { .. }

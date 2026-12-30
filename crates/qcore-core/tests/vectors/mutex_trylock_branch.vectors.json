@@ -1,0 +1,211 @@
+{
+  "lean_audit": "AuditMutexTryLockBranch.lean",
+  "lean_module": "QCore.MutexTryLockBranch",
+  "module": "mutex_trylock_branch",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 12,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "TryLockOutcome",
+          "name": "outcome"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "task_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "mutex_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "mutex_destroyed"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "held_by_self"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "held_by_other"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "guard_fresh"
+        }
+      ],
+      "lean_fn": "trylockOutcomeAdmitted",
+      "lean_output_type": "Bool",
+      "name": "trylock_outcome_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "tlb_acquired_valid",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "acquired",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_acquired_reentrant_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": true,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "acquired",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_acquired_held_by_other_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": true,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "acquired",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_acquired_stale_guard_refused",
+          "input": {
+            "guard_fresh": false,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "acquired",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_acquired_dead_task_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "acquired",
+            "task_live": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_acquired_destroyed_mutex_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": true,
+            "mutex_live": true,
+            "outcome": "acquired",
+            "task_live": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "tlb_busy_unheld_valid",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "busy",
+            "task_live": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "tlb_busy_held_by_other_valid",
+          "input": {
+            "guard_fresh": false,
+            "held_by_other": true,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "busy",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_busy_reentrant_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": true,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "busy",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_busy_dead_task_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "outcome": "busy",
+            "task_live": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_busy_destroyed_mutex_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": true,
+            "mutex_live": true,
+            "outcome": "busy",
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tlb_busy_unknown_mutex_refused",
+          "input": {
+            "guard_fresh": true,
+            "held_by_other": false,
+            "held_by_self": false,
+            "mutex_destroyed": false,
+            "mutex_live": false,
+            "outcome": "busy",
+            "task_live": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -72,6 +72,7 @@ pub mod mutex_c_emit;
 // Card NULL-SAFETY-PROPERTY (gateway rules 14k-14p).
 pub mod mutex_invariant;
 pub mod mutex_sync_kinds;
+pub mod mutex_trylock_branch;
 pub mod native_concurrency;
 pub mod native_library;
 pub mod native_library_header;
@@ -203,8 +204,13 @@ pub use mutex_invariant::{
     AdmittedGuardLocalJoin, BorrowId, CertificateRecheckError, DerivedSyncEdge, FactId, GuardId,
     IdentityKind, InvariantId, InvariantPhase, InvariantTransition, InvariantWitness,
     MutexInvariantCertificate, MutexInvariantDiagnostic, MutexInvariantEvent,
-    MutexInvariantProgram, ShareGrant, SyncWitness, UnsupportedSynchronization,
+    MutexInvariantProgram, ShareGrant, SyncWitness, TryLockKind, UnsupportedSynchronization,
     check_mutex_invariant_program, recheck_mutex_invariant_certificate,
+};
+pub use mutex_trylock_branch::{
+    TryLockBranchCertificate, TryLockBranchPoint, TryLockBranchProgram, TryLockBranchRecheckError,
+    TryLockBranchRefusal, TryLockOutcome, check_trylock_branch_program,
+    recheck_trylock_branch_certificate, trylock_outcome_admitted,
 };
 pub use native_concurrency::{
     FeatureDisposition, NativeBackendError, NativeCellId, NativeExecutionCertificate,

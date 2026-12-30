@@ -447,6 +447,7 @@ import QCore.MutexShareCross
 import QCore.MutexShareCrossArms
 import QCore.MutexShareCrossEmission
 import QCore.MutexSyncKinds
+import QCore.MutexTryLockBranch
 import QCore.NameKeyedHolderShadowing
 import QCore.NativeHandleIdentity
 import QCore.NativeLibrary
@@ -917,6 +918,7 @@ import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MultiParentBorrowVectors
 import QCore.Vectors.MutexSyncKindsVectors
+import QCore.Vectors.MutexTryLockBranchVectors
 import QCore.Vectors.NestedClosureSpawnVectors
 import QCore.Vectors.NestedObsReorderingVectors
 import QCore.Vectors.NestedTaskWorkersVectors

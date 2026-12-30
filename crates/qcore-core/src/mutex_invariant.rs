@@ -273,6 +273,15 @@ pub enum SyncWitness {
     MutexHandoff { mutex: MutexId },
 }
 
+/// Distinguishes non-blocking (`TryLock`) and bounded-timeout (`TimedLock`)
+/// conditional mutex acquisition attempts. Both share the two-outcome
+/// branching discipline of card `MUTEX-TRYLOCK-OUTCOME-BRANCH`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TryLockKind {
+    TryLock,
+    TimedLock,
+}
+
 /// Synchronization shapes this profile refuses rather than approximates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum UnsupportedSynchronization {
@@ -341,6 +350,21 @@ pub enum MutexInvariantEvent {
         task: TaskId,
         mutex: MutexId,
         guard: GuardId,
+    },
+    /// The busy (failed-acquisition) outcome of a conditional mutex acquisition
+    /// (`TryLock` or `TimedLock`) — card `MUTEX-TRYLOCK-OUTCOME-BRANCH`.
+    ///
+    /// Preconditions: `task` is active, `mutex` generation is live (not
+    /// destroyed, exists), and `mutex` is not currently held by `task`
+    /// (re-entrant deadlock refusal via `DuplicateLockCapability`).
+    ///
+    /// Effect: none. No guard is minted, no exclusive access is granted, no
+    /// happens-before edge is created (the mutex's release clock is not merged
+    /// into `task`'s clock), and parked authority is unchanged.
+    TryLockBusy {
+        task: TaskId,
+        mutex: MutexId,
+        kind: TryLockKind,
     },
     Unlock {
         task: TaskId,
@@ -1191,6 +1215,7 @@ const fn mutex_keying_task(event: &MutexInvariantEvent) -> Option<TaskId> {
         | MutexInvariantEvent::DestroyMutex { task, .. }
         | MutexInvariantEvent::RegisterWaiter { task, .. }
         | MutexInvariantEvent::Lock { task, .. }
+        | MutexInvariantEvent::TryLockBusy { task, .. }
         | MutexInvariantEvent::Unlock { task, .. }
         | MutexInvariantEvent::ErrorExit { task, .. }
         | MutexInvariantEvent::OpenInvariant { task, .. }
@@ -1751,6 +1776,37 @@ pub fn check_mutex_invariant_program(
                         witness: None,
                     });
                     tick(&mut clocks, *task);
+                }
+                MutexInvariantEvent::TryLockBusy { task, mutex, .. } => {
+                    if !require_active(&clocks, &active, index, *task, &mut diagnostics) {
+                        break 'event;
+                    }
+                    if destroyed_mutexes.contains(mutex) {
+                        diagnostics.insert(MutexInvariantDiagnostic::DeadMutexGeneration {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    }
+                    let Some(state) = mutexes.get(mutex) else {
+                        diagnostics.insert(MutexInvariantDiagnostic::UnknownMutex {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    };
+                    if let Some(held_guard) = state.holder
+                        && guards.get(&held_guard).is_some_and(|g| g.holder == *task)
+                    {
+                        diagnostics.insert(MutexInvariantDiagnostic::DuplicateLockCapability {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    }
+                    // Busy outcome: no guard minted, no state change, no
+                    // happens-before edge (release_clock is deliberately not
+                    // merged).
                 }
                 MutexInvariantEvent::Unlock { task, guard }
                 | MutexInvariantEvent::ErrorExit { task, guard, .. } => {
