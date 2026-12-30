@@ -37,35 +37,78 @@ pub(crate) fn eligible(
         && crate::scalar_accessor_condition::eligible(external, scalar, empty, none, identity)
 }
 
-/// The exact return operand `*F()` or `(*F())`, with any number of redundant
-/// whole-operand parentheses. Returns the index of `F`. Nothing else may
-/// stand in the operand: no actual, arithmetic, cast, second dereference,
-/// address, member access, subscript or comma.
+/// Built-in C scalar type keywords admitted inside a leading `(T)` cast
+/// around a scalar accessor dereference. Restricting casts to built-in
+/// scalar keywords guarantees that no pointer (`*`), qualifier (`volatile`),
+/// `void`, or arbitrary typedef (which could alias a pointer type) is read.
+pub(crate) fn is_scalar_cast_keyword(token: &str) -> bool {
+    matches!(
+        token,
+        "signed" | "unsigned" | "char" | "short" | "int" | "long" | "_Bool" | "float" | "double"
+    )
+}
+
+/// The exact read-only return operand `*F()`, optionally wrapped in redundant
+/// whole-operand parentheses, unary `+`/`-`, or built-in scalar casts `(T)`.
+/// Returns the index of `F`.
+///
+/// Nothing else may stand in the operand: no actual argument, binary
+/// arithmetic, pointer cast, qualifier cast, write (`=`, `+=`, `++`, `--`),
+/// second dereference, address-of, comparison, member access, subscript, or
+/// comma.
 pub(crate) fn callee(texts: &[&str]) -> Option<usize> {
     let mut start = 0;
     let mut end = texts.len();
-    while texts.get(start) == Some(&"(") && end > start + 1 && texts[end - 1] == ")" {
-        // Strip only a pair that encloses the whole remaining operand.
-        let mut depth = 0usize;
-        let mut close = None;
-        for (i, text) in texts.iter().enumerate().take(end).skip(start) {
-            match *text {
-                "(" => depth += 1,
-                ")" => {
-                    depth = depth.checked_sub(1)?;
-                    if depth == 0 {
-                        close = Some(i);
-                        break;
+    loop {
+        if start >= end {
+            return None;
+        }
+        // Strip a single leading unary `+` or `-`. Reject consecutive `+`/`-`
+        // tokens so split-tokenized `++` / `--` (mutating increment/decrement)
+        // are never misread as nested unary signs.
+        if matches!(texts[start], "-" | "+")
+            && start + 1 < end
+            && !matches!(texts[start + 1], "-" | "+")
+        {
+            start += 1;
+            continue;
+        }
+        if texts[start] == "(" {
+            // Find the matching `)` for `texts[start]`.
+            let mut depth = 0usize;
+            let mut close = None;
+            for (i, text) in texts.iter().enumerate().take(end).skip(start) {
+                match *text {
+                    "(" => depth += 1,
+                    ")" => {
+                        depth = depth.checked_sub(1)?;
+                        if depth == 0 {
+                            close = Some(i);
+                            break;
+                        }
                     }
+                    _ => {}
                 }
-                _ => {}
+            }
+            let close = close?;
+            if close == end - 1 {
+                // Redundant parentheses enclosing the entire remaining operand.
+                start += 1;
+                end -= 1;
+                continue;
+            }
+            // Leading built-in scalar cast `(T) <rest>`: non-empty scalar type
+            // specifiers followed by a non-empty operand.
+            let cast_tokens = &texts[start + 1..close];
+            if !cast_tokens.is_empty()
+                && cast_tokens.iter().all(|t| is_scalar_cast_keyword(t))
+                && close + 1 < end
+            {
+                start = close + 1;
+                continue;
             }
         }
-        if close != Some(end - 1) {
-            break;
-        }
-        start += 1;
-        end -= 1;
+        break;
     }
     let ["*", name, "(", ")"] = &texts[start..end] else {
         return None;
@@ -113,13 +156,40 @@ mod tests {
             ("( * __errno_location ( ) )", true),
             ("* __errno_location ( )", true),
             ("( ( * slot ( ) ) )", true),
+            ("( * __error ( ) )", true),
+            ("( * _errno ( ) )", true),
+            ("- ( * __errno_location ( ) )", true),
+            ("- * __errno_location ( )", true),
+            ("+ ( * __errno_location ( ) )", true),
+            ("+ * __errno_location ( )", true),
+            ("( int ) ( * __errno_location ( ) )", true),
+            ("( int ) * __errno_location ( )", true),
+            ("( unsigned int ) ( * __errno_location ( ) )", true),
+            ("- ( int ) ( * __errno_location ( ) )", true),
+            ("( int ) ( - ( * __errno_location ( ) ) )", true),
+            ("( int ) - ( * slot ( ) )", true),
             ("( * slot ( p ) )", false),
             ("( * slot ( ) ) + 1", false),
-            ("- ( * slot ( ) )", false),
+            ("- ( * slot ( ) ) + 1", false),
+            ("( int ) ( * slot ( ) ) + 1", false),
             ("! ( * slot ( ) )", false),
             ("( * * slot ( ) )", false),
             ("& ( * slot ( ) )", false),
-            ("( int ) ( * slot ( ) )", false),
+            ("( int * ) ( * slot ( ) )", false),
+            ("( void * ) ( * slot ( ) )", false),
+            ("( volatile int ) ( * slot ( ) )", false),
+            ("( my_type ) ( * slot ( ) )", false),
+            ("( * slot ( ) ) = 0", false),
+            ("* slot ( ) = 0", false),
+            ("( * slot ( ) ) += 1", false),
+            ("++ ( * slot ( ) )", false),
+            ("+ + ( * slot ( ) )", false),
+            ("-- ( * slot ( ) )", false),
+            ("- - ( * slot ( ) )", false),
+            ("( * slot ( ) ) ++", false),
+            ("( * slot ( ) ) + +", false),
+            ("slot ( )", false),
+            ("( int ) slot ( )", false),
             ("( * slot ( ) ) , 1", false),
             ("( * slot ( ) ) = = 1", false),
             ("slot ( ) [ 0 ]", false),
@@ -128,6 +198,8 @@ mod tests {
             ("* 1slot ( )", false),
             ("( * slot ( ) ) ( )", false),
             ("( * slot ( ) ) )", false),
+            ("( int )", false),
+            ("-", false),
             ("", false),
         ] {
             let tokens = text.split_whitespace().collect::<Vec<_>>();

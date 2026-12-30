@@ -106,19 +106,38 @@ a declaration boundary (`start == 0` or preceding `;`, `{`, `}`), so it misread
 contract as `AmbiguousDeclaration`.
 -/
 
+/-- Pure scalar unary arithmetic wrapper admitted around a dereferenced scalar
+    accessor in a `return` operand (`+` or `-`; never mutating `++`/`--`). -/
+inductive ScalarUnaryOp where
+  | plus
+  | minus
+  deriving DecidableEq, Repr
+
 /-- The syntactic shape of a scalar `return` operand seen by
     `scalar_accessor_return::callee`. -/
 inductive ReturnOperand where
   | bare (callee : String)
   | paren (inner : ReturnOperand)
+  | unary (op : ScalarUnaryOp) (inner : ReturnOperand)
+  | scalarCast (inner : ReturnOperand)
+  | write (inner : ReturnOperand)
+  | ptrWithoutDeref (callee : String)
+  | pointerCast (inner : ReturnOperand)
   | other
   deriving DecidableEq, Repr
 
-/-- Extract the accessor name from `*F()` or `(*F())` (with any number of
-    redundant whole-operand parentheses). Every other shape returns `none`. -/
+/-- Extract the accessor name from `*F()`, optionally wrapped in redundant
+    whole-operand parentheses, unary `+`/`-`, or built-in scalar casts `(T)`.
+    Writes, non-dereferenced pointer returns, pointer casts, and every other
+    shape return `none`. -/
 def extractCallee : ReturnOperand → Option String
   | .bare name => some name
   | .paren inner => extractCallee inner
+  | .unary _ inner => extractCallee inner
+  | .scalarCast inner => extractCallee inner
+  | .write _ => none
+  | .ptrWithoutDeref _ => none
+  | .pointerCast _ => none
   | .other => none
 
 /-- Combined operand + premise admission for scalar accessor returns. -/
@@ -207,5 +226,57 @@ theorem declaration_boundary_reads_candidate {α : Type}
     (h : isDeclarationBoundary prev = true) :
     readCandidate prev candidate = some candidate := by
   simp [readCandidate, h]
+
+/-!
+## Unary sign and scalar-cast wrappers (`AG3-ERRNO-RETURN`)
+
+Admitting pure scalar wrappers (unary `+`/`-` and built-in scalar casts `(T)`)
+around `*F()` preserves all six `eligible` premises, keeps writes, pointer
+returns without dereference, and pointer casts strictly refused, and preserves
+the post-call state because the returned scalar decides nothing.
+-/
+
+theorem unary_preserves_callee (op : ScalarUnaryOp) (operand : ReturnOperand) :
+    extractCallee (.unary op operand) = extractCallee operand := by rfl
+
+theorem scalar_cast_preserves_callee (operand : ReturnOperand) :
+    extractCallee (.scalarCast operand) = extractCallee operand := by rfl
+
+theorem negated_paren_extracts_callee (name : String) :
+    extractCallee (.unary .minus (.paren (.bare name))) = some name := by rfl
+
+theorem write_shape_never_extracts (operand : ReturnOperand) :
+    extractCallee (.write operand) = none := by rfl
+
+theorem ptr_without_deref_never_extracts (name : String) :
+    extractCallee (.ptrWithoutDeref name) = none := by rfl
+
+theorem pointer_cast_never_extracts (operand : ReturnOperand) :
+    extractCallee (.pointerCast operand) = none := by rfl
+
+theorem write_shape_never_admits (operand : ReturnOperand) (r a b c d e : Bool) :
+    admitOperand (.write operand) r a b c d e = none := by
+  simp [admitOperand, extractCallee]
+
+theorem ptr_without_deref_never_admits (name : String) (r a b c d e : Bool) :
+    admitOperand (.ptrWithoutDeref name) r a b c d e = none := by
+  simp [admitOperand, extractCallee]
+
+theorem pointer_cast_never_admits (operand : ReturnOperand) (r a b c d e : Bool) :
+    admitOperand (.pointerCast operand) r a b c d e = none := by
+  simp [admitOperand, extractCallee]
+
+theorem wrapped_admission_requires_all_premises (op : ReturnOperand)
+    (r a b c d e : Bool) (h : (admitOperand op r a b c d e).isSome = true) :
+    r = true ∧ a = true ∧ b = true ∧ c = true ∧ d = true ∧ e = true := by
+  unfold admitOperand at h
+  cases he : eligible r a b c d e
+  · simp [he] at h
+  · exact admission_needs_every_fact r a b c d e he
+
+theorem negated_value_decides_nothing {σ ε : Type} (v : Int)
+    (o : QCore.ScalarAccessorCondition.Outcome σ ε) :
+    returned (-v) o = returned v o :=
+  the_value_decides_nothing (-v) v o
 
 end QCore.ScalarAccessorReturn

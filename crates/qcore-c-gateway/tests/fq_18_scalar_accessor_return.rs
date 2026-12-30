@@ -128,6 +128,14 @@ fn the_production_errno_return_is_admitted() {
         "int q_run(void) { return (*q_slot ()); }",
         // A branch beside it keeps both exits.
         "int q_run(int n) { if (n) return 0; return (*__errno_location ()); }",
+        // AG3-ERRNO-RETURN: pure scalar unary sign and built-in scalar casts.
+        "int q_run(void) { return -(*__errno_location ()); }",
+        "int q_run(void) { return +(*__errno_location ()); }",
+        "int q_run(void) { return (int) (*__errno_location ()); }",
+        "int q_run(void) { return (unsigned int) (*__errno_location ()); }",
+        "int q_run(void) { return -(int) (*__errno_location ()); }",
+        "int q_run(void) { return (int) (-(*__errno_location ())); }",
+        "int q_run(void) { return -(*q_slot ()); }",
     ] {
         assert_eq!(verdict(body), (AnalysisStatus::Safe, Vec::new()), "{body}");
     }
@@ -136,27 +144,50 @@ fn the_production_errno_return_is_admitted() {
 #[test]
 fn the_admitted_return_keeps_a_live_resource_a_leak() {
     // The retained call is the identity: a resource acquired and never
-    // released is still reported, and the function never becomes Safe.
-    let (status, _, kinds) = analyse(
+    // released is still reported as Unsafe (Leak), and the function never
+    // becomes Safe — including with unary negation or scalar casts.
+    for body in [
         "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; \
          return (*__errno_location ()); }",
-    );
-    assert_ne!(status, AnalysisStatus::Safe);
-    assert!(
-        kinds
-            .iter()
-            .any(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
-        "{kinds:?}"
-    );
+        "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; \
+         return -(*__errno_location ()); }",
+        "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; \
+         return (int) (*__errno_location ()); }",
+    ] {
+        let (status, _, kinds) = analyse(body);
+        assert_eq!(status, AnalysisStatus::Unsafe, "{body}");
+        assert!(
+            kinds
+                .iter()
+                .any(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
+            "{body}: {kinds:?}"
+        );
+    }
 }
 
 #[test]
 fn every_other_shape_keeps_the_return_refusal() {
     for body in [
-        // A richer residual than the whole dereference.
+        // A richer residual than the whole dereference (with or without unary/cast).
         "int q_run(void) { return (*__errno_location ()) + 1; }",
-        "int q_run(void) { return -(*__errno_location ()); }",
-        "int q_run(void) { return (int) (*__errno_location ()); }",
+        "int q_run(void) { return -(*__errno_location ()) + 1; }",
+        "int q_run(void) { return (int) (*__errno_location ()) + 1; }",
+        // Writes through the errno accessor in return expressions must stay strictly refused.
+        "int q_run(void) { return (*__errno_location ()) = 0; }",
+        "int q_run(void) { return (*__errno_location ()) += 1; }",
+        "int q_run(void) { return ++(*__errno_location ()); }",
+        "int q_run(void) { return --(*__errno_location ()); }",
+        "int q_run(void) { return (*__errno_location ())++; }",
+        // Returning the pointer itself without dereference in a scalar function.
+        "int q_run(void) { return (int) (__SIZE_TYPE__) __errno_location (); }",
+        // Pointer-returning function with dereferenced accessor.
+        "int *q_run(void) { return (int *) (__SIZE_TYPE__) (*__errno_location ()); }",
+        // Pointer cast or qualifier cast around the dereference.
+        "int q_run(void) { return (int) (__SIZE_TYPE__) (void *) (*__errno_location ()); }",
+        "int q_run(void) { return (volatile int) (*__errno_location ()); }",
+        // Arbitrary uncontracted call.
+        "int *q_unknown_fn(void);\nint q_run(void) { return (*q_unknown_fn ()); }",
+        "int *q_unknown_fn(void);\nint q_run(void) { return -(*q_unknown_fn ()); }",
         // A pointer-valued pointee.
         "int q_run(void) { return **q_handle (); }",
         // A volatile pointee the scalar reader does not admit.
@@ -184,12 +215,17 @@ fn every_other_shape_keeps_the_return_refusal() {
 
 #[test]
 fn the_bare_spelling_is_admitted_under_the_same_premises() {
-    // Card AG3-ERRNO-RETURN-BARE-SPELLING: `return *F ();` without outer
-    // parentheses is admitted under the exact same premises as `return (*F ());`.
+    // Card AG3-ERRNO-RETURN-BARE-SPELLING & AG3-ERRNO-RETURN: `return *F ();`
+    // without outer parentheses (including unary sign and scalar casts) is
+    // admitted under the exact same premises as `return (*F ());`.
     for body in [
         "int q_run(void) { return *__errno_location (); }",
         "int q_run(void) { return *q_slot (); }",
         "int q_run(int n) { if (n) return 0; return *__errno_location (); }",
+        "int q_run(void) { return -*__errno_location (); }",
+        "int q_run(void) { return +*__errno_location (); }",
+        "int q_run(void) { return (int) *__errno_location (); }",
+        "int q_run(void) { return -(int) *__errno_location (); }",
     ] {
         assert_eq!(verdict(body), (AnalysisStatus::Safe, Vec::new()), "{body}");
     }
@@ -198,7 +234,7 @@ fn the_bare_spelling_is_admitted_under_the_same_premises() {
         "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; \
          return *__errno_location (); }",
     );
-    assert_ne!(status, AnalysisStatus::Safe);
+    assert_eq!(status, AnalysisStatus::Unsafe);
     assert!(
         kinds
             .iter()
@@ -214,8 +250,8 @@ fn bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences() {
     for body in [
         // Richer residuals than the bare dereference.
         "int q_run(void) { return *__errno_location () + 1; }",
-        "int q_run(void) { return -*__errno_location (); }",
-        "int q_run(void) { return (int) *__errno_location (); }",
+        // Write through bare dereference.
+        "int q_run(void) { return *__errno_location () = 0; }",
         // Non-scalar (pointer-valued) pointee.
         "int q_run(void) { return *q_handle (); }",
         "int q_run(void) { return **q_handle (); }",
@@ -240,6 +276,78 @@ fn bare_spelling_refuses_non_scalar_custody_and_uncontracted_dereferences() {
             !unsupported.is_empty(),
             "{body}: refused without a diagnostic"
         );
+    }
+}
+
+#[test]
+fn platform_errno_spellings_are_admitted_and_checked() {
+    // Platform errno accessors: macOS/BSD `__error()` and Windows/MSVC `_errno()`.
+    let mut c = contracts();
+    for name in ["__error", "_errno"] {
+        c.insert_contract(
+            name,
+            ResourceFunctionContract::new([], ResourceReturnMode::None),
+        );
+    }
+    let decls = "int *__error(void);\nint *_errno(void);\nint *q_owned(void);\n";
+
+    // Positive read-only scalar returns (including unary negation and scalar casts).
+    for body in [
+        "int q_run(void) { return (*__error ()); }",
+        "int q_run(void) { return -(*__error ()); }",
+        "int q_run(void) { return (int) (*__error ()); }",
+        "int q_run(void) { return (*_errno ()); }",
+        "int q_run(void) { return -(*_errno ()); }",
+        "int q_run(void) { return (int) (*_errno ()); }",
+    ] {
+        let source = format!("{decls}{body}\n");
+        let summary = analyze_legacy_c_translation_unit(&source, "q_run", &c)
+            .unwrap_or_else(|e| panic!("{e:?}\n{source}"));
+        let function = &summary.functions["q_run"];
+        assert_eq!(function.status, AnalysisStatus::Safe, "{body}");
+        assert!(
+            function.diagnostics.is_empty(),
+            "{body}: {:?}",
+            function.diagnostics
+        );
+    }
+
+    // Leak before platform errno return must still report Unsafe Leak.
+    for body in [
+        "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; return -(*__error ()); }",
+        "int q_run(void) { int *p; p = q_owned(); if (!p) return 0; return -(*_errno ()); }",
+    ] {
+        let source = format!("{decls}{body}\n");
+        let summary = analyze_legacy_c_translation_unit(&source, "q_run", &c)
+            .unwrap_or_else(|e| panic!("{e:?}\n{source}"));
+        let function = &summary.functions["q_run"];
+        assert_eq!(function.status, AnalysisStatus::Unsafe, "{body}");
+        assert!(
+            function
+                .diagnostics
+                .iter()
+                .any(|d| matches!(d.kind, LegacyDiagnosticKind::Leak { .. })),
+            "{body}: {:?}",
+            function.diagnostics
+        );
+    }
+
+    // Fail-closed negatives: return-position writes, non-deref cast, pointer-returning function.
+    for body in [
+        "int q_run(void) { return (*__error ()) = 0; }",
+        "int q_run(void) { return (*_errno ()) = 0; }",
+        "int q_run(void) { return ++(*__error ()); }",
+        "int q_run(void) { return --(*_errno ()); }",
+        "int q_run(void) { return (int) (__SIZE_TYPE__) __error (); }",
+        "int q_run(void) { return (int) (__SIZE_TYPE__) _errno (); }",
+        "int *q_run(void) { return (int *) (__SIZE_TYPE__) (*__error ()); }",
+        "int *q_run(void) { return (int *) (__SIZE_TYPE__) (*_errno ()); }",
+    ] {
+        let source = format!("{decls}{body}\n");
+        let summary = analyze_legacy_c_translation_unit(&source, "q_run", &c)
+            .unwrap_or_else(|e| panic!("{e:?}\n{source}"));
+        let function = &summary.functions["q_run"];
+        assert_ne!(function.status, AnalysisStatus::Safe, "{body}");
     }
 }
 

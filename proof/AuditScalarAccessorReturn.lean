@@ -35,3 +35,14 @@ import QCore.ScalarAccessorReturn
 #print axioms QCore.ScalarAccessorReturn.return_position_never_poisons_declaration
 #print axioms QCore.ScalarAccessorReturn.expression_position_never_poisons_declaration
 #print axioms QCore.ScalarAccessorReturn.declaration_boundary_reads_candidate
+#print axioms QCore.ScalarAccessorReturn.unary_preserves_callee
+#print axioms QCore.ScalarAccessorReturn.scalar_cast_preserves_callee
+#print axioms QCore.ScalarAccessorReturn.negated_paren_extracts_callee
+#print axioms QCore.ScalarAccessorReturn.write_shape_never_extracts
+#print axioms QCore.ScalarAccessorReturn.ptr_without_deref_never_extracts
+#print axioms QCore.ScalarAccessorReturn.pointer_cast_never_extracts
+#print axioms QCore.ScalarAccessorReturn.write_shape_never_admits
+#print axioms QCore.ScalarAccessorReturn.ptr_without_deref_never_admits
+#print axioms QCore.ScalarAccessorReturn.pointer_cast_never_admits
+#print axioms QCore.ScalarAccessorReturn.wrapped_admission_requires_all_premises
+#print axioms QCore.ScalarAccessorReturn.negated_value_decides_nothing
