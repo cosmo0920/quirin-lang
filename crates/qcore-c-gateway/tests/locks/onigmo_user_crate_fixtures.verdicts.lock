@@ -349,10 +349,8 @@
       "contracts": "quirin-provider-onigmo",
       "contracts_sha256": "c83598cba7817dd4a384a6bf6609ae2860aef56e706f90787a0f825c426d6fa2",
       "diagnostics": [
-        "UnknownAlias { variable: \"e/region\" }",
         "UnknownAlias { variable: \"reg\" }",
-        "UnknownAlias { variable: \"region\" }",
-        "UnknownAlias { variable: \"s/region\" }"
+        "UnknownAlias { variable: \"region\" }"
       ],
       "entry": "search_region_after_free",
       "input_rewritten_under": "proof/QCore/OnigmoContractPlugin.lean",
