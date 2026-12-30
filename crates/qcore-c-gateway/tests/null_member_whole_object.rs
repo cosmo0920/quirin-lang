@@ -361,3 +361,213 @@ fn verdict_lock_matches() {
     assert_eq!(session.len(), count);
     session.verify_or_emit(include_str!("locks/null_member_whole_object.verdicts.lock"));
 }
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: positive controls for rule 14t.
+/// A struct assignment or fill/copy of a record holding `struct S` by value
+/// (directly, transitively, through typedefs, arrays, unions, inline
+/// anonymous records, typedef'd anonymous records, or local structs) is
+/// attributed as a `whole-object` `candidate` store of `S.next`.
+#[test]
+fn enclosing_record_whole_object_writes_are_attributed_for_declared_members() {
+    if !clang_available() {
+        return;
+    }
+    let unit = report(
+        "struct Direct { struct S inner; };\n\
+         struct Mid { S_t items[2]; };\n\
+         typedef struct Mid Mid_t;\n\
+         struct Deep { Mid_t grid[2][2]; };\n\
+         union WrapU { struct S s; int tag; };\n\
+         struct WithAnon { struct { struct S s; } sub; };\n\
+         typedef struct { struct S s; } AnonWrap;\n\
+         void direct_copy(struct Direct *a, struct Direct *b) { *a = *b; }\n\
+         void direct_fill(struct Direct *a) { memset(a, 0, sizeof *a); }\n\
+         void deep_copy(struct Deep *a, struct Deep *b) { *a = *b; }\n\
+         void deep_fill(struct Deep *a) { memset(a, 0, sizeof *a); }\n\
+         void cast_outer(void *p, struct Direct *b) { memcpy((struct Direct *)p, b, sizeof *b); }\n\
+         void union_fill(union WrapU *u) { memset(u, 0, sizeof *u); }\n\
+         void union_copy(union WrapU *a, union WrapU *b) { *a = *b; }\n\
+         void anon_fill(struct WithAnon *w) { memset(w, 0, sizeof *w); }\n\
+         void anon_typedef_copy(AnonWrap *a, AnonWrap *b) { *a = *b; }\n\
+         void local_outer(struct S *t) { struct Local { struct S inner; } x, y; x.inner = *t; y = x; nd_use(&y); }",
+        &[
+            "direct_copy",
+            "direct_fill",
+            "deep_copy",
+            "deep_fill",
+            "cast_outer",
+            "union_fill",
+            "union_copy",
+            "anon_fill",
+            "anon_typedef_copy",
+            "local_outer",
+        ],
+        Some(MEMBER),
+    );
+    let stores = stores(&unit);
+    for function in [
+        "direct_copy",
+        "direct_fill",
+        "deep_copy",
+        "deep_fill",
+        "cast_outer",
+        "union_fill",
+        "union_copy",
+        "anon_fill",
+        "anon_typedef_copy",
+        "local_outer",
+    ] {
+        assert!(
+            stores.contains(&(function, "whole-object", "candidate")),
+            "{function}: {stores:?}"
+        );
+    }
+    assert!(
+        unit.member_stores.iter().all(|s| s.member == "S.next"),
+        "{:?}",
+        unit.member_stores
+    );
+    assert!(
+        unit.untyped_whole_object_writes.is_empty(),
+        "{:?}",
+        unit.untyped_whole_object_writes
+    );
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: positive controls for rule 14x.
+/// Enclosing record writes attribute `whole-object` stores to enclosed stable
+/// members too.
+#[test]
+fn enclosing_record_whole_object_writes_are_attributed_for_stable_members() {
+    if !clang_available() {
+        return;
+    }
+    let unit = report(
+        "struct Direct { struct S inner; };\n\
+         struct Deep { struct Direct arr[3]; };\n\
+         void direct_copy(struct Direct *a, struct Direct *b) { *a = *b; }\n\
+         void direct_fill(struct Direct *a) { memset(a, 0, sizeof *a); }\n\
+         void deep_cast(void *p, struct Deep *b) { memcpy((struct Deep *)p, b, sizeof *b); }",
+        &["direct_copy", "direct_fill", "deep_cast"],
+        Some(STABLE_LOCK),
+    );
+    let stores = unit
+        .stable_stores
+        .iter()
+        .map(|s| (s.function.as_str(), s.member.as_str(), s.kind, s.outcome))
+        .collect::<Vec<_>>();
+    for function in ["direct_copy", "direct_fill", "deep_cast"] {
+        assert!(
+            stores.contains(&(function, "S.next", "whole-object", "candidate")),
+            "{function}: {stores:?}"
+        );
+    }
+    assert!(
+        unit.untyped_whole_object_writes.is_empty(),
+        "{:?}",
+        unit.untyped_whole_object_writes
+    );
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: a single write of an enclosing
+/// record holding multiple member-declared records attributes every one of
+/// them (none overwrites another at the same AST site).
+#[test]
+fn enclosing_record_with_multiple_declared_members_attributes_each() {
+    if !clang_available() {
+        return;
+    }
+    const TWO_MEMBERS: &str = "module contract;
+extern fn nd_get(k: i32) -> ptr<mut, u8>
+contract {
+    requires bounds_contract_v1;
+    requires nonnull_member(S, next);
+    requires nonnull_member(S2, peer);
+};
+";
+    let unit = report(
+        "struct S2 { struct S2 *peer; };\n\
+         struct Both { struct S a; struct S2 b; };\n\
+         void copy_both(struct Both *x, struct Both *y) { *x = *y; }\n\
+         void fill_both(struct Both *x) { memset(x, 0, sizeof *x); }",
+        &["copy_both", "fill_both"],
+        Some(TWO_MEMBERS),
+    );
+    let pairs = unit
+        .member_stores
+        .iter()
+        .map(|s| (s.function.as_str(), s.member.as_str(), s.kind, s.outcome))
+        .collect::<Vec<_>>();
+    for function in ["copy_both", "fill_both"] {
+        for member in ["S.next", "S2.peer"] {
+            assert!(
+                pairs.contains(&(function, member, "whole-object", "candidate")),
+                "{function}/{member}: {pairs:?}"
+            );
+        }
+    }
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: negative controls. A record
+/// holding only pointers to `struct S` (or arrays of pointers, function
+/// pointers, a pointer to an anonymous struct, or unrelated complete records)
+/// is neither attributed nor sized.
+#[test]
+fn pointer_fields_and_unrelated_enclosing_records_are_not_attributed() {
+    if !clang_available() {
+        return;
+    }
+    let unit = report(
+        "struct PtrOnly { struct S *p; struct S *arr[2]; struct S (*pa)[2]; void (*cb)(struct S); };\n\
+         struct AnonPtr { struct { struct S s; } *ptr; };\n\
+         struct UnrelatedOuter { struct Other o[2]; int x; };\n\
+         void ptr_copy(struct PtrOnly *a, struct PtrOnly *b) { *a = *b; }\n\
+         void ptr_fill(struct PtrOnly *a) { memset(a, 0, sizeof *a); }\n\
+         void anon_ptr_fill(struct AnonPtr *a) { memset(a, 0, sizeof *a); }\n\
+         void unrelated_copy(struct UnrelatedOuter *a, struct UnrelatedOuter *b) { *a = *b; }\n\
+         void unrelated_fill(struct UnrelatedOuter *a) { memset(a, 0, sizeof *a); }",
+        &[
+            "ptr_copy",
+            "ptr_fill",
+            "anon_ptr_fill",
+            "unrelated_copy",
+            "unrelated_fill",
+        ],
+        Some(MEMBER),
+    );
+    assert!(unit.member_stores.is_empty(), "{:?}", unit.member_stores);
+    assert!(
+        unit.untyped_whole_object_writes.is_empty(),
+        "{:?}",
+        unit.untyped_whole_object_writes
+    );
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: fail-closed sizing. A fill of an
+/// incomplete (forward-declared) record whose layout cannot be read in this
+/// unit is sized in `untyped_whole_object_writes` rather than silently
+/// dropped as disjoint.
+#[test]
+fn incomplete_record_fill_is_sized_fail_closed() {
+    if !clang_available() {
+        return;
+    }
+    let unit = report(
+        "struct Opaque;\n\
+         void fill_opaque(struct Opaque *op) { memset(op, 0, 16); }\n\
+         void fill_cast_opaque(void *p) { memset((struct Opaque *)p, 0, 16); }",
+        &["fill_opaque", "fill_cast_opaque"],
+        Some(MEMBER),
+    );
+    assert!(unit.member_stores.is_empty(), "{:?}", unit.member_stores);
+    let mut sized = unit
+        .untyped_whole_object_writes
+        .iter()
+        .map(|w| (w.function.as_str(), w.callee.as_str()))
+        .collect::<Vec<_>>();
+    sized.sort_unstable();
+    assert_eq!(
+        sized,
+        vec![("fill_cast_opaque", "memset"), ("fill_opaque", "memset")]
+    );
+}

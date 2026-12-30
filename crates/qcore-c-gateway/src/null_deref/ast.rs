@@ -211,6 +211,15 @@ pub(super) struct Unit {
     /// Card NULL-CANDIDATE-TRIAGE: each complete `struct TAG`'s members in
     /// declaration order (an initializer list's positions).
     pub(super) records: BTreeMap<String, Vec<String>>,
+    /// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: each complete record's
+    /// (`struct TAG`, `union TAG`, or a typedef'd anonymous record's name)
+    /// field type spellings (by value, arrays included, and recursively any
+    /// inline anonymous nested records' fields), for transitive whole-object
+    /// write attribution.
+    pub(super) record_field_types: BTreeMap<String, Vec<String>>,
+    /// Anonymous complete records' field type spellings by `RecordDecl` id,
+    /// bound to a typedef name when `TypedefDecl` owns the tag.
+    anon_record_field_types: BTreeMap<String, Vec<String>>,
     /// Card NULL-CANDIDATE-TRIAGE: typedef names of enumerations (an
     /// integer type whose spelling the AST may leave as the typedef).
     pub(super) enum_typedefs: BTreeSet<String>,
@@ -280,6 +289,7 @@ pub(super) fn read_declaration(unit: &mut Unit, decl: &Value) {
                 unit.no_return.insert(name.clone());
             }
             if kids(decl).any(|c| kind(c) == "CompoundStmt") {
+                read_local_records(unit, decl);
                 match span(decl) {
                     Some(span) => {
                         unit.spans.insert(name.clone(), span);
@@ -328,6 +338,14 @@ pub(super) fn read_declaration(unit: &mut Unit, decl: &Value) {
                     "RecordDecl" => read_record(unit, child),
                     _ => {}
                 }
+            }
+            if let Some(name) = decl["name"].as_str()
+                && let Some(id) = typedef_anon_record_id(decl)
+                && let Some(fields) = unit.anon_record_field_types.get(id).cloned()
+            {
+                unit.record_field_types
+                    .entry(name.to_owned())
+                    .or_insert(fields);
             }
         }
         _ => {}
@@ -478,20 +496,113 @@ pub(super) fn constant_value(node: &Value, enums: &BTreeMap<String, i128>) -> Op
     }
 }
 
-/// Card NULL-CANDIDATE-TRIAGE: a complete struct's member names in order.
+/// Card NULL-CANDIDATE-TRIAGE: a complete struct's member names in order,
+/// and (card NULL-MEMBER-ENCLOSING-OBJECT-WRITES) every complete struct or
+/// union's field type spellings for transitive whole-object attribution.
 fn read_record(unit: &mut Unit, decl: &Value) {
     unit.protocol.read_record(decl);
-    if decl["tagUsed"] != "struct" || decl["completeDefinition"] != true {
+    let tag_used = decl["tagUsed"].as_str().unwrap_or("");
+    if !matches!(tag_used, "struct" | "union") || decl["completeDefinition"] != true {
         return;
     }
-    let Some(name) = decl["name"].as_str() else {
+    let mut field_types = Vec::new();
+    collect_record_field_types(unit, decl, &mut field_types);
+    if let Some(name) = decl["name"].as_str().filter(|n| !n.is_empty()) {
+        if tag_used == "struct" {
+            let fields = kids(decl)
+                .filter(|c| kind(c) == "FieldDecl")
+                .map(|c| c["name"].as_str().unwrap_or("").to_owned())
+                .collect::<Vec<_>>();
+            unit.records.entry(name.to_owned()).or_insert(fields);
+        }
+        unit.record_field_types
+            .entry(format!("{tag_used} {name}"))
+            .or_insert(field_types);
+    } else if let Some(id) = decl["id"].as_str() {
+        unit.anon_record_field_types
+            .entry(id.to_owned())
+            .or_insert(field_types);
+    }
+}
+
+/// Collect a complete record's field type spellings, recursing into nested
+/// named records (to register them) and inline anonymous records held by
+/// value (so their fields are visible on the enclosing record).
+fn collect_record_field_types(unit: &mut Unit, decl: &Value, out: &mut Vec<String>) {
+    let mut has_by_value_anon_field = false;
+    for child in kids(decl) {
+        if kind(child) == "FieldDecl" {
+            let spelled = child["type"]["desugaredQualType"]
+                .as_str()
+                .or_else(|| child["type"]["qualType"].as_str())
+                .unwrap_or("");
+            if (spelled.contains("(unnamed ") || spelled.contains("(anonymous "))
+                && !spelled.contains('*')
+            {
+                has_by_value_anon_field = true;
+            }
+        }
+    }
+    let mut collected_inline_anon = false;
+    for child in kids(decl) {
+        if kind(child) == "RecordDecl" {
+            if child["name"].as_str().is_some_and(|n| !n.is_empty()) {
+                read_record(unit, child);
+            } else if has_by_value_anon_field {
+                collected_inline_anon = true;
+                collect_record_field_types(unit, child, out);
+            }
+        }
+    }
+    for child in kids(decl) {
+        if kind(child) == "FieldDecl" {
+            let spelled = child["type"]["desugaredQualType"]
+                .as_str()
+                .or_else(|| child["type"]["qualType"].as_str())
+                .unwrap_or("");
+            if collected_inline_anon
+                && (spelled.contains("(unnamed ") || spelled.contains("(anonymous "))
+                && !spelled.contains('*')
+            {
+                continue;
+            }
+            out.push(spelled.to_owned());
+        }
+    }
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: the `RecordDecl` id of an
+/// anonymous record named directly by a `TypedefDecl` (never through a
+/// pointer or array).
+fn typedef_anon_record_id(decl: &Value) -> Option<&str> {
+    let mut node = kids(decl).next()?;
+    loop {
+        match kind(node) {
+            "ElaboratedType" => {
+                if node["ownedTagDecl"]["kind"] == "RecordDecl"
+                    && let Some(id) = node["ownedTagDecl"]["id"].as_str()
+                {
+                    return Some(id);
+                }
+            }
+            "RecordType" => return node["decl"]["id"].as_str(),
+            "ParenType" | "QualType" => {}
+            _ => return None,
+        }
+        node = kids(node).next()?;
+    }
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: read any complete `RecordDecl`
+/// defined locally inside a function body.
+fn read_local_records(unit: &mut Unit, node: &Value) {
+    if kind(node) == "RecordDecl" {
+        read_record(unit, node);
         return;
-    };
-    let fields = kids(decl)
-        .filter(|c| kind(c) == "FieldDecl")
-        .map(|c| c["name"].as_str().unwrap_or("").to_owned())
-        .collect::<Vec<_>>();
-    unit.records.entry(name.to_owned()).or_insert(fields);
+    }
+    for child in kids(node) {
+        read_local_records(unit, child);
+    }
 }
 
 /// The no-return builtins, for callers that name one without a declaration.

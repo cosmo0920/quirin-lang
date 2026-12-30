@@ -223,4 +223,163 @@ theorem kept_stores_give_the_invariant (stores : List (Kind × Outcome × Bool))
     QCore.NullTriage.readsSeeNonNull false oracle (events stores) :=
   QCore.NullTriage.member_invariant_holds _ oracle (kept_events_are_proved stores h)
 
+/-! ## Enclosing records (card NULL-MEMBER-ENCLOSING-OBJECT-WRITES) -/
+
+/-- Direct by-value containment: `outer` is a complete record in `layout`
+one of whose by-value (or array-of-value) fields has record tag `inner`. -/
+def DirectField (layout : Nat → Option (List Nat)) (outer inner : Nat) : Prop :=
+  ∃ fields, layout outer = some fields ∧ inner ∈ fields
+
+/-- Reflexive-transitive by-value containment (`outer` is `inner` or holds
+`inner` by value directly or transitively, including through arrays, unions
+and anonymous nested records). -/
+inductive Encloses (layout : Nat → Option (List Nat)) : Nat → Nat → Prop where
+  | refl (t : Nat) : Encloses layout t t
+  | step {a b c : Nat} : DirectField layout a b → Encloses layout b c → Encloses layout a c
+
+theorem encloses_trans (layout : Nat → Option (List Nat)) {a b c : Nat}
+    (hab : Encloses layout a b) (hbc : Encloses layout b c) :
+    Encloses layout a c := by
+  induction hab with
+  | refl _ => exact hbc
+  | step h _ ih => exact Encloses.step h (ih hbc)
+
+/-- Bounded transitive traversal of the by-value record layout, matching the
+walk's `enclosed_records` closure. -/
+def enclosedTags (layout : Nat → Option (List Nat)) : Nat → Nat → List Nat
+  | 0, root => [root]
+  | fuel + 1, root =>
+      match layout root with
+      | none => [root]
+      | some fields => root :: fields.flatMap (enclosedTags layout fuel)
+
+/-- Whether any record reached from `root` within `fuel` steps has an
+unreadable (absent/incomplete) layout (fail-closed). -/
+def layoutUnreadable (layout : Nat → Option (List Nat)) : Nat → Nat → Bool
+  | 0, root => (layout root).isNone
+  | fuel + 1, root =>
+      match layout root with
+      | none => true
+      | some fields => fields.any (layoutUnreadable layout fuel)
+
+/-- Every tag returned by `enclosedTags` is reflexively-transitively enclosed
+by `root`. -/
+theorem encloses_of_mem_enclosedTags (layout : Nat → Option (List Nat))
+    (fuel root target : Nat) (h : target ∈ enclosedTags layout fuel root) :
+    Encloses layout root target := by
+  induction fuel generalizing root with
+  | zero =>
+      simp [enclosedTags] at h
+      subst h
+      exact Encloses.refl _
+  | succ fuel ih =>
+      unfold enclosedTags at h
+      cases hlay : layout root with
+      | none =>
+          rw [hlay] at h
+          simp at h
+          subst h
+          exact Encloses.refl _
+      | some fields =>
+          rw [hlay] at h
+          rcases List.mem_cons.mp h with rfl | hmem
+          · exact Encloses.refl _
+          · rcases List.mem_flatMap.mp hmem with ⟨mid, hmid, htarget⟩
+            exact Encloses.step ⟨fields, hlay, hmid⟩ (ih mid htarget)
+
+/-- Step-bounded by-value containment (`outer` reaches `inner` in `n` steps). -/
+inductive EnclosesN (layout : Nat → Option (List Nat)) : Nat → Nat → Nat → Prop where
+  | zero (t : Nat) : EnclosesN layout 0 t t
+  | succ {n a b c : Nat} : DirectField layout a b → EnclosesN layout n b c →
+      EnclosesN layout (n + 1) a c
+
+theorem encloses_of_enclosesN (layout : Nat → Option (List Nat)) {n a b : Nat}
+    (h : EnclosesN layout n a b) : Encloses layout a b := by
+  induction h with
+  | zero _ => exact Encloses.refl _
+  | succ hd _ ih => exact Encloses.step hd ih
+
+theorem mem_enclosedTags_of_enclosesN (layout : Nat → Option (List Nat))
+    {n fuel a b : Nat} (h : EnclosesN layout n a b) (hle : n ≤ fuel) :
+    b ∈ enclosedTags layout fuel a := by
+  induction h generalizing fuel with
+  | zero t =>
+      cases fuel with
+      | zero => simp [enclosedTags]
+      | succ _ =>
+          unfold enclosedTags
+          cases layout t <;> simp
+  | succ hd _ ih =>
+      cases fuel with
+      | zero => omega
+      | succ f =>
+          rcases hd with ⟨fields, hlay, hmem⟩
+          unfold enclosedTags
+          rw [hlay]
+          apply List.mem_cons_of_mem
+          exact List.mem_flatMap.mpr ⟨_, hmem, ih (by omega)⟩
+
+/-- Fail-closed: an incomplete/unreadable record layout (`layout t = none`) is
+always flagged `layoutUnreadable = true`, so it is never silently dropped as
+disjoint. -/
+theorem unreadable_layout_is_flagged (layout : Nat → Option (List Nat))
+    (fuel t : Nat) (h : layout t = none) :
+    layoutUnreadable layout fuel t = true := by
+  cases fuel with
+  | zero => simp [layoutUnreadable, h]
+  | succ _ => simp [layoutUnreadable, h]
+
+/-- Fail-closed propagation: if `outer` encloses an unreadable record `u`
+within `fuel` steps, `layoutUnreadable layout fuel outer = true`. -/
+theorem unreadable_enclosed_propagates (layout : Nat → Option (List Nat))
+    {n fuel outer u : Nat} (h : EnclosesN layout n outer u) (hle : n ≤ fuel)
+    (hu : layout u = none) :
+    layoutUnreadable layout fuel outer = true := by
+  induction h generalizing fuel with
+  | zero t => exact unreadable_layout_is_flagged layout fuel t hu
+  | succ hd _ ih =>
+      cases fuel with
+      | zero => omega
+      | succ f =>
+          rcases hd with ⟨fields, hlay, hmem⟩
+          unfold layoutUnreadable
+          rw [hlay]
+          exact List.any_eq_true.mpr ⟨_, hmem, ih (by omega) hu⟩
+
+/-- Whole-object stores attributed to `target` from a write targeting `outer`
+under `layout` (one `Kind.wholeObject` store when `target` is enclosed by
+`outer`). -/
+def attributedStores (layout : Nat → Option (List Nat)) (fuel outer target : Nat)
+    (o : Outcome) (r : Bool) : List (Kind × Outcome × Bool) :=
+  if target ∈ enclosedTags layout fuel outer then [(Kind.wholeObject, o, r)] else []
+
+/-- **A whole-object write of an enclosing record withdraws an enclosed
+declared member** (rule 14t). -/
+theorem enclosing_write_withdraws_member (layout : Nat → Option (List Nat))
+    {n fuel outer inner : Nat} (h : EnclosesN layout n outer inner) (hle : n ≤ fuel)
+    (o : Outcome) (r : Bool) (existing : List (Kind × Outcome × Bool)) (examined : Nat) :
+    QCore.NullTriage.memberStanding examined
+      (failedCount .member (existing ++ attributedStores layout fuel outer inner o r)) =
+      "withdrawn" := by
+  have hmem : inner ∈ enclosedTags layout fuel outer :=
+    mem_enclosedTags_of_enclosesN layout h hle
+  have hstore : (Kind.wholeObject, o, r) ∈
+      existing ++ attributedStores layout fuel outer inner o r := by
+    simp [attributedStores, hmem]
+  exact a_whole_object_write_withdraws_a_member _ o r hstore examined
+
+/-- **And withdraws an enclosed stable member** (rule 14x). -/
+theorem enclosing_write_withdraws_stable_member (layout : Nat → Option (List Nat))
+    {n fuel outer inner : Nat} (h : EnclosesN layout n outer inner) (hle : n ≤ fuel)
+    (o : Outcome) (r : Bool) (existing : List (Kind × Outcome × Bool)) (examined : Nat) :
+    QCore.NullMemberScope.stableStanding examined
+      (failedCount .stable (existing ++ attributedStores layout fuel outer inner o r)) =
+      "withdrawn" := by
+  have hmem : inner ∈ enclosedTags layout fuel outer :=
+    mem_enclosedTags_of_enclosesN layout h hle
+  have hstore : (Kind.wholeObject, o, r) ∈
+      existing ++ attributedStores layout fuel outer inner o r := by
+    simp [attributedStores, hmem]
+  exact a_whole_object_write_withdraws_a_stable_member _ o r hstore examined
+
 end QCore.NullMemberWholeObject

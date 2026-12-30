@@ -399,6 +399,173 @@ pub(super) fn record_tag(unit: &ast::Unit, base: &str, arrow: bool) -> Option<St
     None
 }
 
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: classification of a type
+/// spelling as a by-value record (arrays stripped, typedefs resolved).
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum FieldRecord {
+    /// Definitely not a record held by value (pointer, function pointer,
+    /// scalar, enumeration).
+    NotRecord,
+    /// A record held by value, by its canonical key (`struct TAG`,
+    /// `union TAG`, or a typedef'd anonymous record's name).
+    Record(String),
+    /// Could not resolve the spelling (malformed brackets, typedef cycle or
+    /// depth > 8, unrecognized non-primitive type).
+    Unreadable,
+}
+
+/// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: the `struct TAG` records
+/// transitively held by value inside a record, plus whether any record or
+/// field along the closure was unreadable (incomplete or unparsed).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct EnclosedRecords {
+    tags: BTreeSet<String>,
+    unreadable: bool,
+}
+
+fn strip_array_suffixes(mut text: &str) -> Option<&str> {
+    text = text.trim();
+    while let Some(prefix) = text.strip_suffix(']') {
+        let open = prefix.rfind('[')?;
+        text = prefix[..open].trim_end();
+    }
+    if text.contains('[') || text.contains(']') {
+        return None;
+    }
+    Some(text)
+}
+
+fn is_primitive_scalar_word(word: &str) -> bool {
+    matches!(
+        word,
+        "void"
+            | "char"
+            | "signed"
+            | "unsigned"
+            | "short"
+            | "int"
+            | "long"
+            | "float"
+            | "double"
+            | "_Bool"
+            | "__int128"
+            | "_Complex"
+            | "_Imaginary"
+            | "__float128"
+            | "_Float16"
+            | "__bf16"
+    )
+}
+
+fn field_record(unit: &ast::Unit, spelled: &str) -> FieldRecord {
+    let mut current = spelled.trim().to_owned();
+    for _ in 0..8 {
+        if current.is_empty() {
+            return FieldRecord::Unreadable;
+        }
+        if current.contains("(unnamed ") || current.contains("(anonymous ") {
+            return if current.contains('*') {
+                FieldRecord::NotRecord
+            } else {
+                FieldRecord::Unreadable
+            };
+        }
+        // Any pointer, pointer-to-array, or function pointer is never a
+        // record held by value.
+        if current.contains('*') || current.contains('(') {
+            return FieldRecord::NotRecord;
+        }
+        let Some(base) = strip_array_suffixes(&current) else {
+            return FieldRecord::Unreadable;
+        };
+        let words = base
+            .split_whitespace()
+            .filter(|w| {
+                !matches!(
+                    *w,
+                    "const"
+                        | "volatile"
+                        | "restrict"
+                        | "__restrict"
+                        | "_Nonnull"
+                        | "_Nullable"
+                        | "_Atomic"
+                )
+            })
+            .collect::<Vec<_>>();
+        match words.as_slice() {
+            [] => return FieldRecord::Unreadable,
+            ["struct", tag] => {
+                let key = format!("struct {tag}");
+                if unit.record_field_types.contains_key(&key) {
+                    return FieldRecord::Record(key);
+                }
+                if unit.record_field_types.contains_key(*tag) {
+                    return FieldRecord::Record((*tag).to_owned());
+                }
+                return FieldRecord::Record(key);
+            }
+            ["union", tag] => {
+                let key = format!("union {tag}");
+                if unit.record_field_types.contains_key(&key) {
+                    return FieldRecord::Record(key);
+                }
+                if unit.record_field_types.contains_key(*tag) {
+                    return FieldRecord::Record((*tag).to_owned());
+                }
+                return FieldRecord::Record(key);
+            }
+            ["enum", ..] => return FieldRecord::NotRecord,
+            words if words.iter().all(|w| is_primitive_scalar_word(w)) => {
+                return FieldRecord::NotRecord;
+            }
+            [name] => {
+                if unit.record_field_types.contains_key(*name) {
+                    return FieldRecord::Record((*name).to_owned());
+                }
+                if unit.enum_typedefs.contains(*name) {
+                    return FieldRecord::NotRecord;
+                }
+                let Some(next) = unit.typedefs.get(*name) else {
+                    return FieldRecord::Unreadable;
+                };
+                if next.trim() == *name {
+                    return FieldRecord::Unreadable;
+                }
+                current = next.trim().to_owned();
+            }
+            _ => return FieldRecord::Unreadable,
+        }
+    }
+    FieldRecord::Unreadable
+}
+
+fn enclosed_records(unit: &ast::Unit, root: String) -> EnclosedRecords {
+    let mut out = EnclosedRecords::default();
+    let mut visited = BTreeSet::new();
+    let mut worklist = vec![root];
+    while let Some(key) = worklist.pop() {
+        if !visited.insert(key.clone()) {
+            continue;
+        }
+        if let Some(tag) = key.strip_prefix("struct ") {
+            out.tags.insert(tag.to_owned());
+        }
+        let Some(fields) = unit.record_field_types.get(&key) else {
+            out.unreadable = true;
+            continue;
+        };
+        for field_ty in fields {
+            match field_record(unit, field_ty) {
+                FieldRecord::NotRecord => {}
+                FieldRecord::Record(child) => worklist.push(child),
+                FieldRecord::Unreadable => out.unreadable = true,
+            }
+        }
+    }
+    out
+}
+
 /// What the walk reads besides the body.
 pub(super) struct Env<'a> {
     pub(super) unit: &'a ast::Unit,
@@ -493,7 +660,7 @@ pub(super) struct Walker<'a> {
     returns: Option<Nullness>,
     pub(super) consulted: BTreeSet<String>,
     indirect_calls: BTreeSet<usize>,
-    member_stores: BTreeMap<usize, MemberStore>,
+    member_stores: BTreeMap<(usize, String), MemberStore>,
     external_calls: BTreeMap<(usize, usize), ExternalCall>,
     /// Card NULL-MEMBER-INVARIANT-SCOPE: each tracked pointer variable's
     /// pointee struct tag, and the stores to stable members.
@@ -1471,7 +1638,7 @@ impl<'a> Walker<'a> {
         };
         let relies = self.stable_relies(value);
         let record = MemberStore {
-            member,
+            member: member.clone(),
             function: self.function.clone(),
             line: self.line(node),
             kind: store_kind,
@@ -1481,11 +1648,11 @@ impl<'a> Walker<'a> {
         };
         // A store reached twice keeps its worse record: a discharged one
         // never replaces a recorded failure.
-        match self.member_stores.get_mut(&id) {
+        match self.member_stores.get_mut(&(id, member.clone())) {
             Some(_) if outcome.discharged() => {}
             Some(existing) => *existing = record,
             None => {
-                self.member_stores.insert(id, record);
+                self.member_stores.insert((id, member), record);
             }
         }
     }
@@ -1542,36 +1709,47 @@ impl<'a> Walker<'a> {
             .map(|_| format!("{}.{}", key.0, key.1))
     }
 
-    /// Card NULL-MEMBER-INVARIANT-SCOPE: the stable members (in force) of a
-    /// `struct TAG` type spelling (not a pointer).
-    fn stable_fields_of(&self, spelled: &str) -> Vec<String> {
-        if self.env.stable.is_empty() {
+    /// Card NULL-MEMBER-ENCLOSING-OBJECT-WRITES: the `struct TAG` records
+    /// held by value (directly or transitively, arrays, unions and anonymous
+    /// nested records included) by a record type spelling, together with
+    /// whether any record or field along the closure had an unreadable
+    /// layout (fail-closed). `None` when `spelled` is definitely not a record
+    /// by value (pointer, scalar, enumeration).
+    fn enclosed_records_of(&self, spelled: &str) -> Option<EnclosedRecords> {
+        match field_record(self.env.unit, spelled) {
+            FieldRecord::NotRecord => None,
+            FieldRecord::Unreadable => Some(EnclosedRecords {
+                tags: BTreeSet::new(),
+                unreadable: true,
+            }),
+            FieldRecord::Record(root) => Some(enclosed_records(self.env.unit, root)),
+        }
+    }
+
+    /// Card NULL-MEMBER-INVARIANT-SCOPE & NULL-MEMBER-ENCLOSING-OBJECT-WRITES:
+    /// the stable members (in force) of every `struct TAG` in `tags`.
+    fn stable_fields_of_tags(&self, tags: &BTreeSet<String>) -> Vec<String> {
+        if self.env.stable.is_empty() || tags.is_empty() {
             return Vec::new();
         }
-        let Some(tag) = record_tag(self.env.unit, spelled, false) else {
-            return Vec::new();
-        };
         self.env
             .stable
             .iter()
-            .filter(|((t, _), m)| *t == tag && m.held.is_none())
+            .filter(|((t, _), m)| tags.contains(t) && m.held.is_none())
             .map(|((t, f), _)| format!("{t}.{f}"))
             .collect()
     }
 
-    /// Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): rule 14t's declared
-    /// members (in force) of a `struct TAG` type spelling (not a pointer).
-    fn declared_fields_of(&self, spelled: &str) -> Vec<String> {
-        if self.env.members.is_empty() {
+    /// Card FQ-64 & NULL-MEMBER-ENCLOSING-OBJECT-WRITES: rule 14t's declared
+    /// members (in force) of every `struct TAG` in `tags`.
+    fn declared_fields_of_tags(&self, tags: &BTreeSet<String>) -> Vec<String> {
+        if self.env.members.is_empty() || tags.is_empty() {
             return Vec::new();
         }
-        let Some(tag) = record_tag(self.env.unit, spelled, false) else {
-            return Vec::new();
-        };
         self.env
             .members
             .iter()
-            .filter(|((t, _), m)| *t == tag && m.held.is_none())
+            .filter(|((t, _), m)| tags.contains(t) && m.held.is_none())
             .map(|((t, f), _)| format!("{t}.{f}"))
             .collect()
     }
@@ -1645,28 +1823,55 @@ impl<'a> Walker<'a> {
         // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the facts and
         // marks the store invalidates.
         self.cond_store(lhs, place.as_ref(), state);
+        let mut declared_assigned = false;
+        let mut stable_assigned = false;
         if let Some(member) = self.declared_member(lhs) {
             let at = strip(lhs);
             self.member_store(at, member, "assignment", &value.null, state);
-        } else if !is_pointer(ty(lhs)) {
-            // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): a struct
-            // assignment of a record with a declared member is a whole-object
-            // store of each, as for a stable member (rule 14x).
-            for member in self.declared_fields_of(ty(lhs)) {
-                let at = strip(lhs);
-                self.member_store(at, member, WHOLE_OBJECT, &value.null, state);
-            }
+            declared_assigned = true;
         }
         // Card NULL-MEMBER-INVARIANT-SCOPE (rule 14x): a store to a stable
-        // member of an existing object; a struct assignment of a record
-        // with one is a whole-object store.
+        // member of an existing object.
         if let Some(member) = self.stable_member(lhs) {
             let at = strip(lhs);
             self.stable_store(at, member, "assignment", &value.null, state);
-        } else if !is_pointer(ty(lhs)) {
-            for member in self.stable_fields_of(ty(lhs)) {
-                let at = strip(lhs);
-                self.stable_store(at, member, WHOLE_OBJECT, &value.null, state);
+            stable_assigned = true;
+        }
+        if !is_pointer(ty(lhs))
+            && (!declared_assigned || !stable_assigned)
+            && let Some(enclosed) = self.enclosed_records_of(ty(lhs))
+        {
+            let at = strip(lhs);
+            let mut attributed = false;
+            if !declared_assigned {
+                // Card FQ-64 & NULL-MEMBER-ENCLOSING-OBJECT-WRITES: a struct
+                // assignment of a record carrying a declared member (directly
+                // or transitively by value) is a whole-object store of each.
+                for member in self.declared_fields_of_tags(&enclosed.tags) {
+                    self.member_store(at, member, WHOLE_OBJECT, &value.null, state);
+                    attributed = true;
+                }
+            }
+            if !stable_assigned {
+                for member in self.stable_fields_of_tags(&enclosed.tags) {
+                    self.stable_store(at, member, WHOLE_OBJECT, &value.null, state);
+                    attributed = true;
+                }
+            }
+            if enclosed.unreadable
+                && !attributed
+                && self.recording
+                && state.live
+                && self.sizes_untyped_writes()
+            {
+                let id = self.site(at);
+                let record = UntypedWrite {
+                    function: self.function.clone(),
+                    line: self.line(at),
+                    callee: "assignment".to_owned(),
+                    destination: ty(lhs).trim().to_owned(),
+                };
+                self.untyped_writes.entry(id).or_insert(record);
             }
         }
         match place {
@@ -2373,33 +2578,45 @@ impl<'a> Walker<'a> {
                 }
             }
             let whole = Nullness::maybe(Source::Other("a whole-object write".into()));
-            let stable = pointees
-                .iter()
-                .flat_map(|p| self.stable_fields_of(p))
-                .collect::<BTreeSet<_>>();
+            let mut enclosed_tags = BTreeSet::new();
+            let mut any_complete_record = false;
+            let mut any_unreadable_record = false;
+            for p in &pointees {
+                if let Some(enclosed) = self.enclosed_records_of(p) {
+                    if enclosed.unreadable {
+                        any_unreadable_record = true;
+                    } else {
+                        any_complete_record = true;
+                    }
+                    enclosed_tags.extend(enclosed.tags);
+                }
+            }
+            let stable = self.stable_fields_of_tags(&enclosed_tags);
+            let declared = self.declared_fields_of_tags(&enclosed_tags);
+            let attributed = !stable.is_empty() || !declared.is_empty();
             for member in stable {
                 self.stable_store(node, member, WHOLE_OBJECT, &whole, state);
             }
-            // Card FQ-64 (NULL-MEMBER-WHOLE-OBJECT-WRITES): and of each
-            // declared member (rule 14t).
-            let declared = pointees
-                .iter()
-                .flat_map(|p| self.declared_fields_of(p))
-                .collect::<BTreeSet<_>>();
+            // Card FQ-64 & NULL-MEMBER-ENCLOSING-OBJECT-WRITES: and of each
+            // declared member (rule 14t), including transitively enclosed
+            // records.
             for member in declared {
                 self.member_store(node, member, WHOLE_OBJECT, &whole, state);
             }
-            // Card FQ-64: a fill or copy whose destination names no record
-            // at any cast and is an untyped pointer (not a member or element
-            // sub-object) is sized.
+            // Card FQ-64 & NULL-MEMBER-ENCLOSING-OBJECT-WRITES: a fill or
+            // copy that was not attributed, is not a member or element
+            // sub-object, and either writes through an untyped pointer with
+            // no complete record in its cast chain or names a record with an
+            // unreadable layout, is sized.
             let spelled = ty(target).trim().to_owned();
+            let untyped_dest = spelled
+                .strip_suffix('*')
+                .is_some_and(|p| scope::is_untyped_pointee(p, &self.env.unit.typedefs))
+                && !any_complete_record;
             if self.recording
                 && state.live
-                && let Some(pointee) = spelled.strip_suffix('*')
-                && scope::is_untyped_pointee(pointee, &self.env.unit.typedefs)
-                && pointees
-                    .iter()
-                    .all(|p| record_tag(self.env.unit, p, false).is_none())
+                && !attributed
+                && (untyped_dest || any_unreadable_record)
                 && !scope::is_sub_object(target)
                 && self.sizes_untyped_writes()
             {
@@ -2408,7 +2625,7 @@ impl<'a> Walker<'a> {
                     function: self.function.clone(),
                     line: self.line(node),
                     callee: callee_name.clone(),
-                    destination: spelled.clone(),
+                    destination: spelled,
                 };
                 self.untyped_writes.entry(id).or_insert(record);
             }

@@ -39,4 +39,12 @@ vectors `crates/qcore-audit/tests/vectors/null_member_whole_object.vectors.json`
 #print axioms QCore.NullMemberWholeObject.a_whole_object_write_can_null_the_member
 #print axioms QCore.NullMemberWholeObject.kept_events_are_proved
 #print axioms QCore.NullMemberWholeObject.kept_stores_give_the_invariant
+#print axioms QCore.NullMemberWholeObject.encloses_trans
+#print axioms QCore.NullMemberWholeObject.encloses_of_mem_enclosedTags
+#print axioms QCore.NullMemberWholeObject.encloses_of_enclosesN
+#print axioms QCore.NullMemberWholeObject.mem_enclosedTags_of_enclosesN
+#print axioms QCore.NullMemberWholeObject.unreadable_layout_is_flagged
+#print axioms QCore.NullMemberWholeObject.unreadable_enclosed_propagates
+#print axioms QCore.NullMemberWholeObject.enclosing_write_withdraws_member
+#print axioms QCore.NullMemberWholeObject.enclosing_write_withdraws_stable_member
 #print axioms QCore.Vectors.NullMemberWholeObjectVectors.store_vectors_hold
