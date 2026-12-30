@@ -2042,7 +2042,7 @@ pub(crate) fn out_mode(
     let mut nullable = false;
     let mut delivered = false;
     for observation in observations {
-        match observation.out_slots[index]? {
+        match observation.out_slots[index].as_ref()? {
             OutSlotValue::Site {
                 nullable: site_nullable,
                 disposition,
@@ -2051,13 +2051,15 @@ pub(crate) fn out_mode(
             } => {
                 // Card W43-DESCRIPTOR-RESOURCE-TRACKING: no non-heap out slot
                 // is inferred; the probe's slot is heap-kinded.
-                if site_nullable || disposition != SiteDisposition::Live || !kind.is_heap() {
+                if *site_nullable || *disposition != SiteDisposition::Live || !kind.is_heap() {
                     return None;
                 }
                 delivered = true;
             }
             OutSlotValue::Null => nullable = true,
-            OutSlotValue::Unwritten | OutSlotValue::Ambiguous => return None,
+            OutSlotValue::Unwritten
+            | OutSlotValue::Ambiguous
+            | OutSlotValue::MutuallyExclusiveSites(_) => return None,
         }
     }
     delivered.then_some(ResourceParameterMode::Out { nullable })
@@ -2460,7 +2462,7 @@ fn out_slots_match(
                 // no slot, so the analysis registered none for it.
                 return observation.out_slots[index].is_none();
             };
-            match observation.out_slots[index] {
+            match &observation.out_slots[index] {
                 Some(OutSlotValue::Site {
                     site,
                     nullable: site_nullable,
@@ -2469,11 +2471,25 @@ fn out_slots_match(
                 }) => {
                     // Card W43-DESCRIPTOR-RESOURCE-TRACKING: the slot delivers
                     // exactly the declared kind.
-                    kind == contract.parameter_kind(index)
-                        && disposition == SiteDisposition::Live
-                        && (!site_nullable || nullable)
-                        && !parameter_sites.contains(&site)
-                        && claimed.insert(site)
+                    *kind == contract.parameter_kind(index)
+                        && *disposition == SiteDisposition::Live
+                        && (!*site_nullable || nullable)
+                        && !parameter_sites.contains(site)
+                        && claimed.insert(*site)
+                }
+                // Card CUSTODY-BREAKAGE-OUT-PARAMETER-SINK: a sanctioned out
+                // slot holding a join of pairwise mutually exclusive fresh
+                // sites validates when every site satisfies the per-site
+                // delivery contract and claims a distinct identity.
+                Some(OutSlotValue::MutuallyExclusiveSites(sites)) => {
+                    !sites.is_empty()
+                        && sites.iter().all(|delivered| {
+                            delivered.kind == contract.parameter_kind(index)
+                                && delivered.disposition == SiteDisposition::Live
+                                && (!delivered.nullable || nullable)
+                                && !parameter_sites.contains(&delivered.site)
+                                && claimed.insert(delivered.site)
+                        })
                 }
                 // A null store is only consistent with a slot the caller has
                 // been told to null-check.

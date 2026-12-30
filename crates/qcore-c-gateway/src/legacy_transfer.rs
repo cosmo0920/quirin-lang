@@ -36,6 +36,11 @@ pub(super) mod released_binding_route;
 #[path = "legacy_unsanctioned_store_sink.rs"]
 pub(super) mod unsanctioned_store_sink;
 
+// Card CUSTODY-BREAKAGE-OUT-PARAMETER-SINK: per-site delivery for a sanctioned
+// out slot holding a join of mutually exclusive fresh sites.
+#[path = "legacy_widened_out_slot.rs"]
+pub(super) mod widened_out_slot;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct AbstractPointer {
     pub(super) targets: BTreeSet<usize>,
@@ -289,6 +294,13 @@ pub(super) struct AbstractState {
     /// widened binding never re-accumulates targets and oscillates across loop
     /// joins.
     pub(super) widened_pointers: BTreeSet<String>,
+    /// Card **CUSTODY-BREAKAGE-OUT-PARAMETER-SINK**: pairs `(a, b)` (`a <= b`)
+    /// of abstract sites that were simultaneously live on some reaching path
+    /// (or `(a, a)` when `a` was re-acquired while already live). Recorded only
+    /// when `track_co_live` is enabled (sanctioned out-slot analyses), keeping
+    /// every unsanctioned analysis's join and work-list schedule unchanged.
+    pub(super) co_live: BTreeSet<(usize, usize)>,
+    pub(super) track_co_live: bool,
     /// Whether some instruction on *this* path was refused or reported an
     /// unresolved effect (O04). It is the per-path counterpart of the
     /// function-wide `Unknown` status: a path carrying it can support no
@@ -658,7 +670,18 @@ impl AbstractState {
     /// carry a target (a descriptor a contracted call produced) keeps the
     /// generic arm.
     pub(super) fn join(&mut self, incoming: &Self, scalars: &BTreeSet<String>) -> bool {
+        self.join_with_options(incoming, scalars, false)
+    }
+
+    pub(super) fn join_with_options(
+        &mut self,
+        incoming: &Self,
+        scalars: &BTreeSet<String>,
+        allow_mutually_exclusive_out_join: bool,
+    ) -> bool {
         let before = self.clone();
+        self.track_co_live |= incoming.track_co_live;
+        self.co_live.extend(incoming.co_live.iter().copied());
         self.widened_pointers
             .extend(incoming.widened_pointers.iter().cloned());
         let variables = self
@@ -693,7 +716,10 @@ impl AbstractState {
                     } else {
                         current.targets.extend(other.targets.iter().copied());
                         current.unknown |= other.unknown;
-                        if current.targets.len() > MAX_ALIAS_TARGETS {
+                        if current.targets.len() > MAX_ALIAS_TARGETS
+                            && (!allow_mutually_exclusive_out_join
+                                || !widened_out_slot::can_defer_widening(&current, &self.co_live))
+                        {
                             current.targets.clear();
                             current.unknown = true;
                             self.widened = true;
@@ -1881,7 +1907,9 @@ impl EntryCustody {
             .copied()
             .collect::<BTreeSet<_>>();
         for place in self.out_slots.iter().flatten() {
-            if let Some(pointer) = state.pointers.get(place) {
+            if let Some(pointer) = state.pointers.get(place)
+                && widened_out_slot::exemptible_out_pointer(state, pointer)
+            {
                 sites.extend(pointer.targets.iter().copied());
             }
         }
@@ -1986,10 +2014,19 @@ pub(crate) enum ReturnedValue {
     },
 }
 
+/// One site delivered through an out slot in a mutually exclusive join.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct DeliveredSite {
+    pub(crate) site: usize,
+    pub(crate) nullable: bool,
+    pub(crate) disposition: SiteDisposition,
+    pub(crate) kind: ResourceKind,
+}
+
 /// What an out slot holds at one exit. `Unwritten` is deliberately distinct
 /// from `Null`: a slot the callee never stored to leaves the caller's variable
 /// as it was, which no `Out` mode describes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum OutSlotValue {
     /// The slot was never stored to on this path.
     Unwritten,
@@ -2002,6 +2039,10 @@ pub(crate) enum OutSlotValue {
         /// Card W43-DESCRIPTOR-RESOURCE-TRACKING: the delivered identity's kind.
         kind: ResourceKind,
     },
+    /// Card CUSTODY-BREAKAGE-OUT-PARAMETER-SINK: the slot holds a join of
+    /// pairwise mutually exclusive sites (at most one live on any path),
+    /// each observed individually.
+    MutuallyExclusiveSites(Vec<DeliveredSite>),
     /// The slot denotes more than one site, or an unknown one.
     Ambiguous,
 }
@@ -2016,12 +2057,11 @@ pub(super) fn observe_out_slot(
         // Card W43-LIBC-RESULT-ALIAS: a derived pointer is not the identity it
         // targets, so a slot holding one delivers no custody a summary could
         // name.
-        Some(pointer)
-            if pointer.unknown
-                || pointer.targets.len() > 1
-                || !pointer.derivation.is_identity() =>
-        {
+        Some(pointer) if pointer.unknown || !pointer.derivation.is_identity() => {
             OutSlotValue::Ambiguous
+        }
+        Some(pointer) if pointer.targets.len() > 1 => {
+            widened_out_slot::observe_multi_site(state, pointer, kinds)
         }
         // Card W43-INDEXED-RESOURCE-COLLECTIONS: an array still owing elements
         // delivers more than the identity a summary can name.
@@ -3065,7 +3105,12 @@ fn analyze_cfg_with_entry_collected(
     // names, derived only where they differ from the conditional names.
     let tie = refused_test::tie_facts(&cfg);
     let mut incoming = vec![None::<AbstractState>; cfg.nodes.len()];
-    incoming[cfg.entry] = Some(entry_custody.state.clone());
+    let mut entry_state = entry_custody.state.clone();
+    if !context.sanctioned.is_empty() {
+        entry_state.track_co_live = true;
+        widened_out_slot::record_initial_co_live(&mut entry_state);
+    }
+    incoming[cfg.entry] = Some(entry_state);
     let mut work = VecDeque::from([cfg.entry]);
     let mut diagnostics = BTreeSet::new();
     // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c).
@@ -3322,7 +3367,11 @@ fn analyze_cfg_with_entry_collected(
                 continue;
             }
             let changed = match &mut incoming[successor] {
-                Some(current) => current.join(&edge_output, &cfg.traversal.scalars),
+                Some(current) => current.join_with_options(
+                    &edge_output,
+                    &cfg.traversal.scalars,
+                    !context.sanctioned.is_empty(),
+                ),
                 slot @ None => {
                     *slot = Some(edge_output);
                     true
@@ -6123,6 +6172,7 @@ pub(super) fn transfer_base(
             unreachable!("an offset return is decided at the transfer entry")
         }
         LegacyInstruction::Acquire { destination, site } => {
+            widened_out_slot::record_co_live(&mut state, *site);
             state.resources.insert(*site, LIVE);
             state.pointers.insert(
                 destination.clone(),
@@ -6956,6 +7006,7 @@ pub(super) fn transfer_base(
                             diagnostics,
                         );
                     } else {
+                        widened_out_slot::record_co_live(&mut state, *site);
                         state.resources.insert(*site, LIVE);
                         state.pointers.insert(
                             destination.clone(),
@@ -9686,6 +9737,7 @@ pub(super) fn create_resource(
 ) {
     // Acquisition sites may repeat in loops; retain prior uncertainty rather
     // than assuming this abstract site is a fresh runtime generation.
+    widened_out_slot::record_co_live(state, site);
     state.resources.insert(site, LIVE);
     if nullable {
         state.nullable_sites.insert(site);
@@ -9837,6 +9889,7 @@ pub(super) fn detach_contained_resource(
                 state.contained.remove(&owner_site);
             }
         }
+        widened_out_slot::record_co_live(state, child);
         state.resources.insert(child, (status & !CONTAINED) | LIVE);
     }
 }

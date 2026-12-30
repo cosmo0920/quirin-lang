@@ -452,6 +452,13 @@ pub(super) fn observe_out_slot(state: &AbstractState, value: OutSlotValue) -> Ou
         OutSlotValue::Site { site, .. } if state.owned_unless.contains_key(&site) => {
             OutSlotValue::Ambiguous
         }
+        OutSlotValue::MutuallyExclusiveSites(ref sites)
+            if sites
+                .iter()
+                .any(|delivered| state.owned_unless.contains_key(&delivered.site)) =>
+        {
+            OutSlotValue::Ambiguous
+        }
         other => other,
     }
 }

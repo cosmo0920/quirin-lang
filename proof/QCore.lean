@@ -1036,6 +1036,7 @@ import QCore.Vectors.UntrackedNullTestVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.Vectors.WidenedNullGuardVectors
+import QCore.Vectors.WidenedOutSlotDeliveryVectors
 import QCore.VerdictSemigroup
 import QCore.VerificationCore
 import QCore.VerificationOracle
@@ -1047,6 +1048,7 @@ import QCore.WaitFailurePaths
 import QCore.WeakMemory
 import QCore.WholeProgram
 import QCore.WidenedNullGuard
+import QCore.WidenedOutSlotDelivery
 import QCore.WriteLend
 import QCore.WriteLendTasks
 import QCore.WriteLendTasksExercise

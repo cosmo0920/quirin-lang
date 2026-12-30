@@ -145,8 +145,9 @@ fn cases() -> Vec<(&'static str, &'static str, String)> {
             converter("y_conv", 10, "", ""),
         ),
         // The same body under the declared disposition (cm_utils.qv's shape):
-        // the relational row does not validate a widened body, and the
-        // ordinary reading refuses the store instead of accusing.
+        // card CUSTODY-BREAKAGE-OUT-PARAMETER-SINK delivers the mutually
+        // exclusive fresh-site join through the sanctioned out slot, so the
+        // declared row validates Safe.
         (
             "widened_09_declared",
             "x_conv",
@@ -281,14 +282,7 @@ const EXPECTED: &[(&str, &str, &[&str])] = &[
             "unsupported:store through `*o` without an out-parameter contract",
         ],
     ),
-    (
-        "widened_09_declared",
-        "Unknown",
-        &[
-            "unsupported:alias set exceeded 8 targets and was widened",
-            "unsupported:store through `*o` without an out-parameter contract",
-        ],
-    ),
+    ("widened_09_declared", "Safe", &[]),
     (
         "known_08_undeclared",
         "Unknown",

@@ -1,0 +1,246 @@
+{
+  "lean_audit": "AuditWidenedOutSlotDelivery.lean",
+  "lean_module": "QCore.WidenedOutSlotDelivery",
+  "module": "widened_out_slot_delivery",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "sanctioned"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "known"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "identity_derivation"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "non_empty"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "mutually_exclusive"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_fresh"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_kind_match"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "nullability_ok"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "disjoint_claims"
+        }
+      ],
+      "lean_fn": "slotDeliverable",
+      "lean_input_type": "SlotQuery",
+      "lean_output_type": "Bool",
+      "name": "slot",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "admitted_mutually_exclusive_fresh_join",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_unsanctioned_slot",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_unknown_binding",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": false,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_derived_pointer",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": false,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_empty_targets",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": false,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_co_live_targets",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": false,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_released_target",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": false,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_parameter_site",
+          "input": {
+            "all_fresh": false,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_kind_mismatch",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": false,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_nullable_in_nonnull_slot",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": true,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": false,
+            "sanctioned": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_duplicate_claim",
+          "input": {
+            "all_fresh": true,
+            "all_kind_match": true,
+            "all_live": true,
+            "disjoint_claims": false,
+            "identity_derivation": true,
+            "known": true,
+            "mutually_exclusive": true,
+            "non_empty": true,
+            "nullability_ok": true,
+            "sanctioned": true
+          }
+        }
+      ]
+    }
+  ]
+}

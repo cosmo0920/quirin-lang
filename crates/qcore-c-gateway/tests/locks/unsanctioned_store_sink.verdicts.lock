@@ -161,14 +161,11 @@
     "widened_09_declared": {
       "contracts": "unsanctioned_store_sink",
       "contracts_sha256": "7f6e91340f670f59adc767125f5fe50dc1773bd759d48575723256d6456aeaa4",
-      "diagnostics": [
-        "unsupported:alias set exceeded 8 targets and was widened",
-        "unsupported:store through `*o` without an out-parameter contract"
-      ],
+      "diagnostics": [],
       "entry": "x_conv",
-      "rule_citation": null,
+      "rule_citation": "12s",
       "source_sha256": "ac65ab7b39f7355a798649eb9c56898e17b597943ac82ec02e66f0330ca55228",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "widened_09_undeclared": {
       "contracts": "unsanctioned_store_sink",
