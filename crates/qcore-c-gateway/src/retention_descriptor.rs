@@ -153,6 +153,59 @@ pub fn decide_class(actual: DescriptorActual, holder: HolderClass) -> Outcome {
     }
 }
 
+/// Card **RETAINING-CALL-DESCRIPTOR-BORROW**: whether every tracked descriptor
+/// passed directly as an argument of a retaining call sits at a declared
+/// `Borrowed` position of `parameters`.
+///
+/// A tracked descriptor at any non-borrowed position (`Consumed`, `Released`,
+/// `ReleasedIfHeap`, `Owned`, `Out`, `Stored`, `Removed`) or past the declared
+/// parameter list (a variadic tail) returns `false`, so the W43 descriptor
+/// guard keeps the minted name and refuses fail-closed.
+#[must_use]
+pub fn descriptor_arguments_borrowed(
+    arguments: &[Option<String>],
+    parameters: &[qcore_schemas::contract::ResourceParameterMode],
+    is_descriptor: impl Fn(&str) -> bool,
+) -> bool {
+    arguments.iter().enumerate().all(|(index, argument)| {
+        let Some(name) = argument.as_deref() else {
+            return true;
+        };
+        if !is_descriptor(name) {
+            return true;
+        }
+        matches!(
+            parameters.get(index),
+            Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+        )
+    })
+}
+
+/// Card **RETAINING-CALL-DESCRIPTOR-BORROW**: resolve a call's callee name for
+/// the W43 descriptor guard (`classify_simple_descriptors`).
+///
+/// A plain (non-minted) callee name is returned unchanged. A minted retaining
+/// name (`qcore_retained__<declared>`) resolves to `<declared>` only when
+/// `<declared>` has a retaining contract in force, is in `declared_callees`,
+/// and every tracked descriptor argument in the call sits at a declared
+/// `Borrowed` position; otherwise the minted name is kept, which is never in
+/// `declared_callees`, so the guard refuses fail-closed.
+#[must_use]
+pub fn guard_callee_name(
+    callee: &str,
+    has_retaining_contract: impl FnOnce(&str) -> bool,
+    is_declared: impl FnOnce(&str) -> bool,
+    all_descriptor_args_borrowed: bool,
+) -> &str {
+    crate::retained_by::retained_callee(callee)
+        .filter(|declared| {
+            all_descriptor_args_borrowed
+                && has_retaining_contract(declared)
+                && is_declared(declared)
+        })
+        .unwrap_or(callee)
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/retention_descriptor.rs"]
 mod tests;

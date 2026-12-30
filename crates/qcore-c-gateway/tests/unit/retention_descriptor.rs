@@ -168,3 +168,91 @@ fn the_global_holder_never_holds_a_descriptor() {
         );
     }
 }
+
+/// Card RETAINING-CALL-DESCRIPTOR-BORROW: every tracked descriptor passed as an
+/// argument of a retaining call must sit at a declared `Borrowed` position.
+#[test]
+fn descriptor_arguments_borrowed_enforces_borrowed_mode() {
+    use qcore_schemas::contract::ResourceParameterMode as Mode;
+    use std::collections::BTreeSet;
+
+    let descriptors = BTreeSet::from(["fd".to_owned(), "fd2".to_owned()]);
+    let is_desc = |name: &str| descriptors.contains(name);
+    let args = vec![Some("loop".to_owned()), Some("fd".to_owned()), None];
+
+    assert!(descriptor_arguments_borrowed(
+        &args,
+        &[Mode::Borrowed, Mode::Borrowed, Mode::Borrowed],
+        is_desc,
+    ));
+
+    for non_borrowed in [
+        Mode::Owned { nullable: false },
+        Mode::Consumed { nullable: false },
+        Mode::Released { nullable: false },
+        Mode::ReleasedIfHeap { nullable: false },
+        Mode::Out { nullable: false },
+        Mode::Stored {
+            owner_parameter: 0,
+            nullable: false,
+        },
+        Mode::Removed {
+            owner_parameter: 0,
+            nullable: false,
+        },
+    ] {
+        assert!(
+            !descriptor_arguments_borrowed(
+                &args,
+                &[Mode::Borrowed, non_borrowed, Mode::Borrowed],
+                is_desc,
+            ),
+            "non-borrowed mode {non_borrowed:?} must be refused"
+        );
+    }
+
+    // Variadic tail (beyond declared parameters) is refused fail-closed.
+    assert!(!descriptor_arguments_borrowed(
+        &[Some("loop".to_owned()), Some("fd".to_owned())],
+        &[Mode::Borrowed],
+        is_desc,
+    ));
+
+    // A second tracked descriptor at a non-borrowed position refuses even when
+    // the first tracked descriptor is borrowed.
+    assert!(!descriptor_arguments_borrowed(
+        &[Some("fd".to_owned()), Some("fd2".to_owned())],
+        &[Mode::Borrowed, Mode::Consumed { nullable: false }],
+        is_desc,
+    ));
+}
+
+/// Card RETAINING-CALL-DESCRIPTOR-BORROW: `guard_callee_name` resolves a minted
+/// retaining name only when the callee is declared, has a retaining contract,
+/// and all tracked descriptor arguments are borrowed.
+#[test]
+fn guard_callee_name_resolves_only_declared_retaining_borrowed() {
+    assert_eq!(
+        guard_callee_name("write", |_| false, |_| true, false),
+        "write"
+    );
+    assert_eq!(
+        guard_callee_name("qcore_retained__mk_event_add", |_| true, |_| true, true),
+        "mk_event_add"
+    );
+    // Undeclared / derived retaining summary keeps minted name.
+    assert_eq!(
+        guard_callee_name("qcore_retained__derived_fn", |_| true, |_| false, true),
+        "qcore_retained__derived_fn"
+    );
+    // Missing retaining contract keeps minted name.
+    assert_eq!(
+        guard_callee_name("qcore_retained__not_retaining", |_| false, |_| true, true),
+        "qcore_retained__not_retaining"
+    );
+    // Non-borrowed descriptor argument keeps minted name.
+    assert_eq!(
+        guard_callee_name("qcore_retained__ret_consume", |_| true, |_| true, false),
+        "qcore_retained__ret_consume"
+    );
+}

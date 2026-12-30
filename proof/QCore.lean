@@ -653,6 +653,7 @@ import QCore.ResultConstructors
 import QCore.ResultHolderRefusal
 import QCore.ResultSet
 import QCore.RetainedBy
+import QCore.RetainingCallDescriptorBorrow
 import QCore.RetainingCallMintedName
 import QCore.RetentionDescriptor
 import QCore.RetentionGuard

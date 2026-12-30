@@ -130,28 +130,47 @@ impl Parser<'_> {
             };
         }
         if let LegacyInstruction::ContractCall {
-            function, nested, ..
+            function,
+            arguments,
+            contract,
+            nested,
+            ..
         } = &instruction
-            && let Some(callee) =
-                std::iter::once(function.as_str())
-                    .chain(nested.iter().map(|nested| nested.function.as_str()))
-                    // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, rule 12t): a
-                    // retaining call carries its callee's minted name. Where the
-                    // callee's declaration retains a descriptor, it states its
-                    // effect on the descriptor it keeps (rule 12t decides it), so
-                    // the declared set is read under the callee's own name. Every
-                    // other retaining call keeps its minted name, and is refused
-                    // as before (follow-up RETAINING-CALL-DESCRIPTOR-BORROW).
-                    .map(|callee| {
-                        crate::retained_by::retained_callee(callee)
-                            .filter(|declared| {
-                                self.contracts.retaining_contract(declared).is_some_and(
-                                    |retaining| retaining.retentions.iter().any(|r| r.descriptor),
-                                )
-                            })
-                            .unwrap_or(callee)
-                    })
-                    .find(|callee| !self.declared_callees.contains(*callee))
+            && let Some(callee) = std::iter::once((
+                function.as_str(),
+                arguments.as_slice(),
+                contract.parameters.as_slice(),
+            ))
+            .chain(nested.iter().map(|nested| {
+                (
+                    nested.function.as_str(),
+                    nested.arguments.as_slice(),
+                    nested.contract.parameters.as_slice(),
+                )
+            }))
+            // Card RETAINING-CALL-DESCRIPTOR-BORROW (generalising card FQ-34,
+            // rule 12t): a retaining call carries its callee's minted name
+            // (`qcore_retained__NAME`), which is never in `declared_callees`.
+            // Resolve to the callee's own name only when the callee has a
+            // retaining contract, is declared, and every tracked descriptor
+            // argument sits at a declared `Borrowed` position (including
+            // descriptor-retaining declarations such as `SSL_set_fd`, whose
+            // descriptor position is `Borrowed` and decided by rule 12t).
+            // Non-borrowed, variadic-tail, and undeclared/derived retaining
+            // calls keep their minted name and refuse fail-closed.
+            .map(|(callee, args, params)| {
+                crate::retention_descriptor::guard_callee_name(
+                    callee,
+                    |declared| self.contracts.retaining_contract(declared).is_some(),
+                    |declared| self.declared_callees.contains(declared),
+                    crate::retention_descriptor::descriptor_arguments_borrowed(
+                        args,
+                        params,
+                        |name| self.descriptor_names.contains(name),
+                    ),
+                )
+            })
+            .find(|callee| !self.declared_callees.contains(*callee))
         {
             self.restore_probe_state(saved);
             return LegacyInstruction::Unknown {
