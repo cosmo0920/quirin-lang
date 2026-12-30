@@ -555,6 +555,7 @@ import QCore.PluginReadingEnvironment
 import QCore.PluginSourceWitnesses
 import QCore.PointerOffsetPlace
 import QCore.PointerPairScalar
+import QCore.PointerPlaceIdentity
 import QCore.PointerQualifierReader
 import QCore.PointerStore
 import QCore.PointerStoreDerived

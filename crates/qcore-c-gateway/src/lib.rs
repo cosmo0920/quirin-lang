@@ -41,12 +41,15 @@ pub mod audit_ir_store;
 pub mod cross_module_place;
 pub mod cross_module_pointer_link;
 pub mod cross_module_use_summary;
+// Card CROSS-MODULE-POINTER-PLACE-IDENTITY: shared cross-unit record-field
+// and linked-global place identity with transitive Clang layout checks.
 pub mod diagnostic_presentation;
 pub mod event_concurrency;
 pub mod fragment_link_facts;
 pub mod fragment_link_standing;
 pub mod fragment_link_target;
 pub mod fragment_partial_link;
+pub mod pointer_place_identity;
 // Card FRAGMENT-SYMBOL-TABLE: what each `.qc` fragment defines and uses.
 pub mod fragment_symbol_link;
 mod fragment_symbol_reader;
