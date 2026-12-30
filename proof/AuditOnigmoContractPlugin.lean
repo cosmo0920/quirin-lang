@@ -67,3 +67,12 @@ caller is never `Safe`; `flb_regex_init` over `onig_init` is `Pending`. -/
 #print axioms QCore.OnigmoContractPlugin.a_bound_caller_is_never_safe
 #print axioms QCore.OnigmoContractPlugin.a_safe_host_over_one_established_binding_is_pending
 #print axioms QCore.OnigmoContractPlugin.every_reason_is_kept
+
+-- Releaser kinds (card ONIGMO-RELEASER-KIND).
+#print axioms QCore.OnigmoContractPlugin.onigmo_releaser_kinds_are_disjoint
+#print axioms QCore.OnigmoContractPlugin.heap_cannot_release_onigmo_regex
+#print axioms QCore.OnigmoContractPlugin.heap_cannot_release_onigmo_region
+#print axioms QCore.OnigmoContractPlugin.onig_free_cannot_release_onigmo_region
+#print axioms QCore.OnigmoContractPlugin.onig_region_free_cannot_release_onigmo_regex
+#print axioms QCore.OnigmoContractPlugin.onig_free_releases_onigmo_regex
+#print axioms QCore.OnigmoContractPlugin.onig_region_free_releases_onigmo_region

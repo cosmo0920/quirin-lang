@@ -45,7 +45,7 @@ abbrev Recorded := QCore.DescriptorNativeObservation.Kind
 
 /-- `observed_kind`. -/
 def observedKind : Declared → Option Recorded
-  | .heap | .dynamicLibrary | .regex | .reference | .threadKey => none
+  | .heap | .dynamicLibrary | .regex | .reference | .threadKey | .onigmoRegex | .onigmoRegion => none
   | .descriptor => some .fd
   | .stream => some .file
   | .directory => some .dir

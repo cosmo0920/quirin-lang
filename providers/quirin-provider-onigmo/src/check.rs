@@ -98,6 +98,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_foreach_name",
         ensures: &[
             "ensures normal resource_owned(reg, nonnull)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_borrowed(func)",
             "ensures normal resource_borrowed(arg)",
             "ensures normal resource_callback_invoked(func, _, _, _, _, reg, arg)",
@@ -117,6 +118,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_free",
         ensures: &[
             "ensures normal resource_released(reg, nullable)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_return_none()",
         ],
         premises: &[],
@@ -136,10 +138,12 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_match",
         ensures: &[
             "ensures normal resource_owned(reg, nonnull)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_borrowed(string)",
             "ensures normal resource_borrowed(string_end)",
             "ensures normal resource_borrowed(at)",
             "ensures normal resource_owned(region, nullable)",
+            "ensures normal resource_kind(region, onigmo_region)",
             "ensures normal resource_borrowed(option)",
             "ensures normal resource_return_none()",
         ],
@@ -155,9 +159,11 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_name_to_backref_number",
         ensures: &[
             "ensures normal resource_owned(reg, nonnull)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_borrowed(name)",
             "ensures normal resource_borrowed(name_end)",
             "ensures normal resource_owned(region, nullable)",
+            "ensures normal resource_kind(region, onigmo_region)",
             "ensures normal resource_return_none()",
         ],
         premises: &[],
@@ -173,6 +179,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_new",
         ensures: &[
             "ensures normal resource_out(reg, nullable)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_borrowed(pattern)",
             "ensures normal resource_borrowed(pattern_end)",
             "ensures normal resource_borrowed(option)",
@@ -199,6 +206,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_number_of_names",
         ensures: &[
             "ensures normal resource_owned(reg, nonnull)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_return_none()",
         ],
         premises: &[],
@@ -210,6 +218,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_region_clear",
         ensures: &[
             "ensures normal resource_owned(region, nonnull)",
+            "ensures normal resource_kind(region, onigmo_region)",
             "ensures normal resource_return_none()",
         ],
         premises: &[],
@@ -221,6 +230,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_region_free",
         ensures: &[
             "ensures normal resource_released(region, nullable)",
+            "ensures normal resource_kind(region, onigmo_region)",
             "ensures normal resource_borrowed(free_self)",
             "ensures normal resource_return_none()",
         ],
@@ -241,7 +251,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     },
     DocumentedFunction {
         function: "onig_region_new",
-        ensures: &["ensures normal resource_return_owned(nullable)"],
+        ensures: &[
+            "ensures normal resource_return_owned(nullable)",
+            "ensures normal resource_return_kind(onigmo_region)",
+        ],
         premises: &[],
         extra_arms: &[],
         result_classes: &[],
@@ -251,11 +264,13 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         function: "onig_search",
         ensures: &[
             "ensures normal resource_owned(reg, nonnull)",
+            "ensures normal resource_kind(reg, onigmo_regex)",
             "ensures normal resource_borrowed(string)",
             "ensures normal resource_borrowed(string_end)",
             "ensures normal resource_borrowed(search_start)",
             "ensures normal resource_borrowed(search_range)",
             "ensures normal resource_owned(region, nullable)",
+            "ensures normal resource_kind(region, onigmo_region)",
             "ensures normal resource_borrowed(option)",
             "ensures normal resource_return_none()",
         ],
@@ -888,6 +903,19 @@ mod tests {
             let failure = check_function(path, text, function).unwrap_err();
             assert!(failure.ends_with("-> #false"), "{failure}");
         };
+        // Card ONIGMO-RELEASER-KIND: dropping or swapping the releaser kind is refused.
+        refused(
+            &text.replace("    ensures normal resource_kind(reg, onigmo_regex);\n", ""),
+            "onig_new",
+        );
+        refused(
+            &text.replace("    ensures normal resource_kind(reg, onigmo_regex);\n", ""),
+            "onig_free",
+        );
+        refused(
+            &text.replace("resource_kind(reg, onigmo_regex)", "resource_kind(reg, onigmo_region)"),
+            "onig_free",
+        );
         // A non-nullable release.
         refused(
             &text.replace(
@@ -980,7 +1008,7 @@ mod tests {
         ] {
             assert!(check_function(path, &drift, "onig_region_free").is_err());
         }
-        // A non-null region.
+        // A non-null region, or dropping the region kind.
         assert!(
             check_function(
                 path,
@@ -989,6 +1017,28 @@ mod tests {
                     "resource_return_owned(nonnull)"
                 ),
                 "onig_region_new"
+            )
+            .is_err()
+        );
+        assert!(
+            check_function(
+                path,
+                &text.replace(
+                    "    ensures normal resource_return_kind(onigmo_region);\n",
+                    ""
+                ),
+                "onig_region_new"
+            )
+            .is_err()
+        );
+        assert!(
+            check_function(
+                path,
+                &text.replace(
+                    "    ensures normal resource_kind(region, onigmo_region);\n",
+                    ""
+                ),
+                "onig_region_free"
             )
             .is_err()
         );

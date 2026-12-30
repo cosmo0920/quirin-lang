@@ -12,6 +12,7 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
+import QCore.KindedCustody
 import QCore.VerdictSemigroup
 
 /-!
@@ -346,5 +347,72 @@ theorem a_safe_host_over_one_established_binding_is_pending (b : Binding)
 theorem every_reason_is_kept {R : Type} (host link : Reasoned R) (r : R)
     (member : r ∈ link.reasons) : r ∈ (Reasoned.join host link).reasons :=
   Reasoned.join_keeps_reasons host link r (Or.inr member)
+
+/-! ## Releaser kinds (card **ONIGMO-RELEASER-KIND**) -/
+
+open QCore.KindedCustody in
+/-- Onigmo's regex and region kinds are distinct from each other and from heap. -/
+theorem onigmo_releaser_kinds_are_disjoint :
+    Kind.onigmoRegex ≠ Kind.onigmoRegion
+      ∧ Kind.onigmoRegex ≠ Kind.heap
+      ∧ Kind.onigmoRegion ≠ Kind.heap := by
+  decide
+
+open QCore.KindedCustody in
+/-- Plain `free(reg)` cannot release an `onig_new` regex object: status is
+unchanged and a `kindMismatchedRelease` candidate is emitted. -/
+theorem heap_cannot_release_onigmo_regex (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegex) :
+    (transfer s (.release x .heap)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .heap)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .heap hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+open QCore.KindedCustody in
+/-- Plain `free(region)` cannot release an `onig_region_new` region object:
+status is unchanged and a `kindMismatchedRelease` candidate is emitted. -/
+theorem heap_cannot_release_onigmo_region (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegion) :
+    (transfer s (.release x .heap)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .heap)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .heap hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+open QCore.KindedCustody in
+/-- Cross-kind `onig_free(region)` cannot release an `onig_region_new` region
+object: status is unchanged and a `kindMismatchedRelease` candidate is emitted. -/
+theorem onig_free_cannot_release_onigmo_region (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegion) :
+    (transfer s (.release x .onigmoRegex)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .onigmoRegex)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .onigmoRegex hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+open QCore.KindedCustody in
+/-- Cross-kind `onig_region_free(reg, 1)` cannot release an `onig_new` regex
+object: status is unchanged and a `kindMismatchedRelease` candidate is emitted. -/
+theorem onig_region_free_cannot_release_onigmo_regex (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegex) :
+    (transfer s (.release x .onigmoRegion)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .onigmoRegion)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .onigmoRegion hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+open QCore.KindedCustody in
+/-- Matching `onig_free(reg)` releases a live `onig_new` regex object. -/
+theorem onig_free_releases_onigmo_regex (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hl : s.status site = some .live)
+    (hk : s.kind site = .onigmoRegex) :
+    (transfer s (.release x .onigmoRegex)).status site = some .released := by
+  simpa [hk] using a_matching_release_releases s x site hb hl
+
+open QCore.KindedCustody in
+/-- Matching `onig_region_free(region, 1)` releases a live `onig_region_new`
+region object. -/
+theorem onig_region_free_releases_onigmo_region (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hl : s.status site = some .live)
+    (hk : s.kind site = .onigmoRegion) :
+    (transfer s (.release x .onigmoRegion)).status site = some .released := by
+  simpa [hk] using a_matching_release_releases s x site hb hl
 
 end QCore.OnigmoContractPlugin

@@ -87,6 +87,8 @@ def _root_.QCore.KindedCustody.Kind.spelling : Kind → String
   | .reference => "reference"
   | .threadKey => "thread_key"
   | .addrInfo => "addrinfo"
+  | .onigmoRegex => "onigmo_regex"
+  | .onigmoRegion => "onigmo_region"
 
 def Carrier.word : Carrier → String
   | .pointer => "pointer"
@@ -95,7 +97,7 @@ def Carrier.word : Carrier → String
 
 /-- Every kind, in the Rust `ResourceKind::ALL` order. -/
 def allKinds : List Kind :=
-  [.heap, .descriptor, .stream, .directory, .dynamicLibrary, .regex, .reference, .threadKey, .addrInfo]
+  [.heap, .descriptor, .stream, .directory, .dynamicLibrary, .regex, .reference, .threadKey, .addrInfo, .onigmoRegex, .onigmoRegion]
 
 /-- `KIND_VECTORS`: spelling, carrier, integer-carried, in place. -/
 def kindVectors : List (String × String × Bool × Bool) := [
@@ -107,7 +109,9 @@ def kindVectors : List (String × String × Bool × Bool) := [
   ("regex", "storage", false, true),
   ("reference", "pointer", false, false),
   ("thread_key", "storage", false, true),
-  ("addrinfo", "pointer", false, false)
+  ("addrinfo", "pointer", false, false),
+  ("onigmo_regex", "pointer", false, false),
+  ("onigmo_region", "pointer", false, false)
 ]
 
 theorem kind_vectors_are_the_table :
@@ -153,6 +157,48 @@ theorem freeaddrinfo_on_heap_is_a_candidate (s : State) (x site : Nat)
     (transfer s (.release x .addrInfo)).status = s.status
       ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .addrInfo)).diagnostics := by
   refine ⟨a_mismatched_release_discharges_nothing s x site .addrInfo hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+/-! ### Onigmo regex and region objects (Card **ONIGMO-RELEASER-KIND**) -/
+
+theorem the_onigmo_regex_is_a_pointer_kind :
+    Kind.onigmoRegex.carrier = .pointer ∧ Kind.onigmoRegex.isInteger = false := by
+  decide
+
+theorem the_onigmo_region_is_a_pointer_kind :
+    Kind.onigmoRegion.carrier = .pointer ∧ Kind.onigmoRegion.isInteger = false := by
+  decide
+
+/-- `free(reg)` on an `onig_new` regex discharges nothing and is a candidate. -/
+theorem freeing_an_onigmo_regex_is_a_candidate (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegex) :
+    (transfer s (.release x .heap)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .heap)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .heap hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+/-- `free(region)` on an `onig_region_new` region discharges nothing and is a candidate. -/
+theorem freeing_an_onigmo_region_is_a_candidate (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegion) :
+    (transfer s (.release x .heap)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .heap)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .heap hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+/-- `onig_free(region)` on a region discharges nothing and is a candidate. -/
+theorem onigmo_regex_release_of_region_is_a_candidate (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegion) :
+    (transfer s (.release x .onigmoRegex)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .onigmoRegex)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .onigmoRegex hb (by simp [hk]), ?_⟩
+  simp [transfer, hb, hk]
+
+/-- `onig_region_free(reg, 1)` on a regex discharges nothing and is a candidate. -/
+theorem onigmo_region_release_of_regex_is_a_candidate (s : State) (x site : Nat)
+    (hb : s.binding x = some site) (hk : s.kind site = .onigmoRegex) :
+    (transfer s (.release x .onigmoRegion)).status = s.status
+      ∧ .kindMismatchedRelease site ∈ (transfer s (.release x .onigmoRegion)).diagnostics := by
+  refine ⟨a_mismatched_release_discharges_nothing s x site .onigmoRegion hb (by simp [hk]), ?_⟩
   simp [transfer, hb, hk]
 
 /-! ### The library handle: the pointer-kind protocol, instantiated -/

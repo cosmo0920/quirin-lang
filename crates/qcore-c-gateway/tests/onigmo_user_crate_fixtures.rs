@@ -40,7 +40,7 @@ use qcore_c_gateway::legacy_c::{
     analyze_unrestricted_c11,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
-use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::contract::{ResourceContracts, ResourceKind};
 
 fn clang_available() -> bool {
     match qcore_c_gateway::clang_command() {
@@ -80,8 +80,88 @@ const MODULES: [(&str, &str); 5] = [
 ];
 
 /// Two callback candidates for `onig_foreach_name`: one that only reads what
-/// it is handed (the identity), one that keeps the name pointer.
+/// it is handed (the identity), one that keeps the name pointer; plus plain
+/// heap `free` for card ONIGMO-RELEASER-KIND's kind-mismatch tests.
 const CANDIDATES: &str = "module contract;
+
+extern fn free(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ptr, nullable);
+    ensures normal resource_return_none();
+};
+
+// Entry contracts for fixtures that take an `OnigRegex` / `OnigRegion *`
+// formal (card ONIGMO-RELEASER-KIND, §C04.6 rule 7: uncontracted formals are
+// probed as `heap`, while declared entry formals are seeded with their kind).
+extern fn destroy(reg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(reg, nullable);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_return_none();
+};
+
+extern fn search_region(reg: ptr<mut, u8>, s: ptr<const, u8>, e: ptr<const, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+extern fn match_region(reg: ptr<mut, u8>, s: ptr<const, u8>, e: ptr<const, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+extern fn match_no_region(reg: ptr<mut, u8>, s: ptr<const, u8>, e: ptr<const, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+extern fn search_no_region(reg: ptr<mut, u8>, s: ptr<const, u8>, e: ptr<const, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+extern fn backref(reg: ptr<mut, u8>, n: ptr<const, u8>, ne: ptr<const, u8>, region: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(ne);
+    ensures normal resource_owned(region, nullable);
+    ensures normal resource_kind(region, onigmo_region);
+    ensures normal resource_return_none();
+};
+
+extern fn names_each(reg: ptr<mut, u8>, arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
 
 extern fn names_read(name: ptr<const, u8>, name_end: ptr<const, u8>, ngroups: i32, groups: ptr<mut, u8>, reg: ptr<mut, u8>, arg: ptr<mut, u8>) -> i32
 contract {
@@ -134,6 +214,7 @@ void onig_region_free(OnigRegion* region, int free_self);
 int onig_name_to_backref_number(OnigRegex reg, const OnigUChar* name, const OnigUChar* name_end, const OnigRegion *region);
 int onig_foreach_name(OnigRegex reg, int (*func)(const OnigUChar*, const OnigUChar*,int,int*,OnigRegex,void*), void* arg);
 int onig_end(void);
+void free(void *ptr);
 int names_read(const OnigUChar* name, const OnigUChar* name_end, int ngroups, int* groups, OnigRegex reg, void* arg);
 int names_keep(const OnigUChar* name, const OnigUChar* name_end, int ngroups, int* groups, OnigRegex reg, void* arg);
 ";
@@ -385,6 +466,45 @@ int search_after_null_exit(const OnigUChar *p, const OnigUChar *pe)
     onig_free(reg);
     return (int) n;
 }
+
+int compile_plain_free(const OnigUChar *p, const OnigUChar *pe)
+{
+    OnigRegex reg;
+    OnigErrorInfo einfo;
+    int r = onig_new(&reg, p, pe, 0, 0, 0, &einfo);
+    free(reg);
+    return r;
+}
+
+int region_plain_free(void)
+{
+    OnigRegion *region = onig_region_new();
+    if (!region) {
+        return -1;
+    }
+    free(region);
+    return 0;
+}
+
+int region_freed_as_regex(void)
+{
+    OnigRegion *region = onig_region_new();
+    if (!region) {
+        return -1;
+    }
+    onig_free((OnigRegex) region);
+    return 0;
+}
+
+int regex_freed_as_region(const OnigUChar *p, const OnigUChar *pe)
+{
+    OnigRegex reg;
+    OnigErrorInfo einfo;
+    int r = onig_new(&reg, p, pe, 0, 0, 0, &einfo);
+    void *raw = reg;
+    onig_region_free(raw, 1);
+    return r;
+}
 ";
 
 fn contracts() -> ResourceContracts {
@@ -467,6 +587,22 @@ fn the_crate_modules_load_as_declared() {
     ] {
         assert!(contracts.contract(name).is_some(), "{name} is declared");
     }
+    assert_eq!(
+        contracts.contract("onig_free").unwrap().parameter_kind(0),
+        ResourceKind::OnigmoRegex
+    );
+    assert_eq!(
+        contracts.contract("onig_region_new").unwrap().result_kind,
+        ResourceKind::OnigmoRegion
+    );
+    assert_eq!(
+        contracts
+            .retaining_contract("onig_new")
+            .unwrap()
+            .contract
+            .parameter_kind(0),
+        ResourceKind::OnigmoRegex
+    );
     assert!(
         contracts.contract("onig_region_free").is_none(),
         "onig_region_free is withheld from plain functions (multi-arm literal)"
@@ -580,6 +716,12 @@ fn refused_and_accused_near_misses() {
         ("names_undeclared", AnalysisStatus::Unknown),
         // onig_end has no declaration.
         ("end_library", AnalysisStatus::Unknown),
+        // Card ONIGMO-RELEASER-KIND: plain free or cross-kind release of regex
+        // or region is accused as a kind-mismatched release (Unsafe).
+        ("compile_plain_free", AnalysisStatus::Unsafe),
+        ("region_plain_free", AnalysisStatus::Unsafe),
+        ("region_freed_as_regex", AnalysisStatus::Unsafe),
+        ("regex_freed_as_region", AnalysisStatus::Unsafe),
     ] {
         let (status, leaves) = row(name, &contracts);
         assert_eq!(status, expected, "{name}: {leaves:?}");
@@ -622,10 +764,28 @@ fn refusal_reasons() {
     reason("names_kept", "callback `names_keep`");
     reason("names_undeclared", "callback-undecided");
     reason("end_library", "uncontracted function `onig_end`");
+    // Card ONIGMO-RELEASER-KIND: plain free and cross-kind releases emit
+    // KindMismatchedRelease with the exact acquired/released kinds.
+    reason(
+        "compile_plain_free",
+        "acquired: OnigmoRegex, released: Heap",
+    );
+    reason(
+        "region_plain_free",
+        "acquired: OnigmoRegion, released: Heap",
+    );
+    reason(
+        "region_freed_as_regex",
+        "acquired: OnigmoRegion, released: OnigmoRegex",
+    );
+    reason(
+        "regex_freed_as_region",
+        "acquired: OnigmoRegex, released: OnigmoRegion",
+    );
 }
 
 /// Every fixture function, in source order.
-const ROWS: [&str; 29] = [
+const ROWS: [&str; 33] = [
     "init_once",
     "compile_frame",
     "compile_fluent_bit",
@@ -655,6 +815,10 @@ const ROWS: [&str; 29] = [
     "search_null",
     "search_after_compile",
     "search_after_null_exit",
+    "compile_plain_free",
+    "region_plain_free",
+    "region_freed_as_regex",
+    "regex_freed_as_region",
 ];
 
 /// Every fixture row's verdict, pinned by
@@ -688,7 +852,7 @@ fn verdict_lock_matches() {
             keys,
         );
     }
-    assert_eq!(session.len(), 29);
+    assert_eq!(session.len(), 33);
     session.verify_or_emit(include_str!(
         "locks/onigmo_user_crate_fixtures.verdicts.lock"
     ));

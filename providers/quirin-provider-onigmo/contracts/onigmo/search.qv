@@ -53,11 +53,13 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
     ensures normal resource_borrowed(string);
     ensures normal resource_borrowed(string_end);
     ensures normal resource_borrowed(search_start);
     ensures normal resource_borrowed(search_range);
     ensures normal resource_owned(region, nullable);
+    ensures normal resource_kind(region, onigmo_region);
     ensures normal resource_borrowed(option);
     ensures normal resource_return_none();
 };
@@ -77,10 +79,12 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
     ensures normal resource_borrowed(string);
     ensures normal resource_borrowed(string_end);
     ensures normal resource_borrowed(at);
     ensures normal resource_owned(region, nullable);
+    ensures normal resource_kind(region, onigmo_region);
     ensures normal resource_borrowed(option);
     ensures normal resource_return_none();
 };
@@ -101,8 +105,10 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_kind(reg, onigmo_regex);
     ensures normal resource_borrowed(name);
     ensures normal resource_borrowed(name_end);
     ensures normal resource_owned(region, nullable);
+    ensures normal resource_kind(region, onigmo_region);
     ensures normal resource_return_none();
 };

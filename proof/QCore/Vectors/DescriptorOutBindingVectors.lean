@@ -31,6 +31,8 @@ def observedKindVectors : List (QCore.KindedCustody.Kind × (Option QCore.Descri
   , (.reference, .none)
   , (.threadKey, .none)
   , (.addrInfo, .some .addrinfo)
+  , (.onigmoRegex, .none)
+  , (.onigmoRegion, .none)
   ]
 
 theorem observed_kind_vectors_hold :

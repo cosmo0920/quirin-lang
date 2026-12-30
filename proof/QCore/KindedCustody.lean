@@ -88,6 +88,13 @@ inductive Kind where
   /-- Card ADDRINFO-RESOURCE-KIND: a POSIX `struct addrinfo` list
   (`getaddrinfo`/`freeaddrinfo`), pointer-carried and distinct from heap. -/
   | addrInfo
+  /-- Card ONIGMO-RELEASER-KIND: a compiled Onigmo regular expression
+  (`onig_new`/`onig_free`), pointer-carried and distinct from heap and region. -/
+  | onigmoRegex
+  /-- Card ONIGMO-RELEASER-KIND: an Onigmo match region
+  (`onig_region_new`/`onig_region_free(r, 1)`), pointer-carried and distinct
+  from heap and regex. -/
+  | onigmoRegion
   deriving DecidableEq, Repr
 
 /-- The kinds carried by an integer rather than a pointer. -/

@@ -399,9 +399,12 @@ fn k06_derived_results_have_no_offset_or_length() {
 /// to seven). Card CURRENT-CONTEXT-NEW-TRIAGE (D3, rule 11v) adds the in-place
 /// `thread_key` kind, finalised by value (deliberate update: seven to eight).
 /// Card ADDRINFO-RESOURCE-KIND adds the pointer-carried `addrinfo` kind for
-/// `getaddrinfo`/`freeaddrinfo` (deliberate update: eight to nine).
+/// `getaddrinfo`/`freeaddrinfo` (deliberate update: eight to nine). Card
+/// ONIGMO-RELEASER-KIND adds the pointer-carried `onigmo_regex` and
+/// `onigmo_region` kinds for Onigmo's regex and region objects (deliberate
+/// update: nine to eleven).
 #[test]
-fn k07_resource_kinds_are_exactly_nine() {
+fn k07_resource_kinds_are_exactly_eleven() {
     assert_eq!(
         ResourceKind::ALL,
         [
@@ -414,6 +417,8 @@ fn k07_resource_kinds_are_exactly_nine() {
             ResourceKind::Reference,
             ResourceKind::ThreadKey,
             ResourceKind::AddrInfo,
+            ResourceKind::OnigmoRegex,
+            ResourceKind::OnigmoRegion,
         ]
     );
     let error = load("    ensures normal resource_released(p, nonnull);\n    ensures normal resource_borrowed(n);\n    ensures normal resource_kind(p, reference);\n    ensures normal resource_return_none();\n")

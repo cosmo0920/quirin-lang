@@ -56,10 +56,12 @@ module contract;
 //   ABI reader folds the typedef chain to the aggregate and reads no pointee
 //   qualifier through it (`legacy_declared_abi.rs`, `project_scalar`), and
 //   the checker maps the header's spellings the same way.
-// * Kinds: heap (no kind clause). `xmalloc`/`xfree` are `malloc`/`free`
-//   (`regint.h:142-145`). Resource-v1's heap custody does not name the
-//   releaser, so a plain `free` of a regex object reads as its release while
-//   the body leaks its interior; recorded as ONIGMO-RELEASER-KIND.
+// * Kinds (card ONIGMO-RELEASER-KIND): `onigmo_regex` for compiled regex
+//   objects (`onig_new`/`onig_free`) and `onigmo_region` for match regions
+//   (`onig_region_new`/`onig_region_free(r, 1)`). Both are pointer-carried
+//   kinds distinct from `heap` and from each other, so plain `free(reg)`,
+//   plain `free(region)`, and cross-kind releases (`onig_free(region)`,
+//   `onig_region_free(reg, 1)`) are kind-mismatched releases (`Unsafe`).
 
 // onig_new (`regcomp.c:5875-5895`):
 //
@@ -100,6 +102,7 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_out(reg, nullable);
+    ensures normal resource_kind(reg, onigmo_regex);
     ensures normal resource_borrowed(pattern);
     ensures normal resource_borrowed(pattern_end);
     ensures normal resource_borrowed(option);
@@ -125,5 +128,6 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_released(reg, nullable);
+    ensures normal resource_kind(reg, onigmo_regex);
     ensures normal resource_return_none();
 };

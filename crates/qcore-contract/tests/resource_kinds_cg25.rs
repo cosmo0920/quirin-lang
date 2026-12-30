@@ -54,6 +54,9 @@ fn every_kind_has_one_spelling_and_one_carrier() {
             ("thread_key", ResourceCarrier::Storage),
             // Card ADDRINFO-RESOURCE-KIND.
             ("addrinfo", ResourceCarrier::Pointer),
+            // Card ONIGMO-RELEASER-KIND.
+            ("onigmo_regex", ResourceCarrier::Pointer),
+            ("onigmo_region", ResourceCarrier::Pointer),
         ]
     );
     for kind in ResourceKind::ALL {

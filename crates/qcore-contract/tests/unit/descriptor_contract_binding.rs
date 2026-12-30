@@ -531,6 +531,8 @@ fn lean_declared(kind: ResourceKind) -> &'static str {
         ResourceKind::Reference => "reference",
         ResourceKind::ThreadKey => "threadKey",
         ResourceKind::AddrInfo => "addrInfo",
+        ResourceKind::OnigmoRegex => "onigmoRegex",
+        ResourceKind::OnigmoRegion => "onigmoRegion",
     }
 }
 

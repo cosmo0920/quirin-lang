@@ -46,6 +46,14 @@ candidate is never a validated upstream defect. -/
 #print axioms QCore.ResourceKinds.freeing_an_addrinfo_is_a_candidate
 #print axioms QCore.ResourceKinds.freeaddrinfo_on_heap_is_a_candidate
 
+-- Onigmo regex and region objects (Card ONIGMO-RELEASER-KIND).
+#print axioms QCore.ResourceKinds.the_onigmo_regex_is_a_pointer_kind
+#print axioms QCore.ResourceKinds.the_onigmo_region_is_a_pointer_kind
+#print axioms QCore.ResourceKinds.freeing_an_onigmo_regex_is_a_candidate
+#print axioms QCore.ResourceKinds.freeing_an_onigmo_region_is_a_candidate
+#print axioms QCore.ResourceKinds.onigmo_regex_release_of_region_is_a_candidate
+#print axioms QCore.ResourceKinds.onigmo_region_release_of_regex_is_a_candidate
+
 -- The library handle.
 #print axioms QCore.ResourceKinds.the_library_handle_is_a_pointer_kind
 #print axioms QCore.ResourceKinds.freeing_a_library_handle_is_a_candidate

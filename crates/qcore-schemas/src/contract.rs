@@ -213,6 +213,18 @@ pub enum ResourceKind {
     /// out-slot on zero return. Not a generic heap allocation: `free` does not
     /// release an `addrinfo` list and `freeaddrinfo` does not free heap memory.
     AddrInfo,
+    /// Card **ONIGMO-RELEASER-KIND**: a compiled Onigmo regular expression
+    /// (`onig_new`; `onig_free`). Pointer-carried, delivered through an
+    /// out-slot. Not a generic heap allocation: `free` leaks its interior
+    /// (`onig_free_body`), and `onig_free` does not release heap or region
+    /// objects.
+    OnigmoRegex,
+    /// Card **ONIGMO-RELEASER-KIND**: an Onigmo match region
+    /// (`onig_region_new`; `onig_region_free(r, 1)`). Pointer-carried, failure
+    /// value NULL. Not a generic heap allocation and distinct from
+    /// [`ResourceKind::OnigmoRegex`]: `free` leaks its `beg`/`end` arrays and
+    /// `onig_free` does not release a region.
+    OnigmoRegion,
 }
 
 /// Card **CG25-RESOURCE-KINDS**: what carries a kind's identity.
@@ -230,7 +242,7 @@ pub enum ResourceCarrier {
 
 impl ResourceKind {
     /// Every kind, in declaration order.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Heap,
         Self::Descriptor,
         Self::Stream,
@@ -240,6 +252,8 @@ impl ResourceKind {
         Self::Reference,
         Self::ThreadKey,
         Self::AddrInfo,
+        Self::OnigmoRegex,
+        Self::OnigmoRegion,
     ];
 
     #[must_use]
@@ -258,7 +272,9 @@ impl ResourceKind {
             | Self::Directory
             | Self::DynamicLibrary
             | Self::Reference
-            | Self::AddrInfo => ResourceCarrier::Pointer,
+            | Self::AddrInfo
+            | Self::OnigmoRegex
+            | Self::OnigmoRegion => ResourceCarrier::Pointer,
         }
     }
 
@@ -303,6 +319,8 @@ impl ResourceKind {
             Self::Reference => "reference",
             Self::ThreadKey => "thread_key",
             Self::AddrInfo => "addrinfo",
+            Self::OnigmoRegex => "onigmo_regex",
+            Self::OnigmoRegion => "onigmo_region",
         }
     }
 

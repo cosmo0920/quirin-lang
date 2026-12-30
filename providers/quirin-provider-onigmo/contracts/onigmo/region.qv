@@ -31,6 +31,7 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(onigmo_region);
 };
 
 // onig_region_free (`regexec.c:342-355`):
@@ -59,6 +60,7 @@ contract {
     requires resource_library_version(onigmo, documented "6.1.2");
     requires resource_literal_argument(free_self, 1);
     ensures normal resource_released(region, nullable);
+    ensures normal resource_kind(region, onigmo_region);
     ensures normal resource_borrowed(free_self);
     ensures normal resource_return_none();
 };
@@ -82,5 +84,6 @@ contract {
     requires resource_contract_v1;
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_owned(region, nonnull);
+    ensures normal resource_kind(region, onigmo_region);
     ensures normal resource_return_none();
 };

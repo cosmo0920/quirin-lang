@@ -57,7 +57,8 @@
 //! [`null_pointer_constant_spelling`]: crate::legacy_c::literal_premise::null_pointer_constant_spelling
 
 use qcore_schemas::contract::{
-    ContainerEffect, ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
+    ContainerEffect, ResourceCarrier, ResourceFunctionContract, ResourceParameterMode,
+    ResourceReturnMode,
 };
 
 /// The declared mode of a position, as the reading classes it.
@@ -153,7 +154,15 @@ pub fn named_elsewhere(contract: &ResourceFunctionContract, index: usize) -> boo
     result
         || owner
         || container
-        || contract.parameter_kinds.contains_key(&index)
+        // Non-pointer kinds (integer `descriptor` where `0` is a valid fd, and
+        // in-place storage kinds) do not have NULL as their absent sentinel;
+        // pointer-carried kinds (`onigmo_region`, `stream`, `addrinfo`, ...)
+        // do, so a null pointer constant at `resource_owned(p, nullable)`
+        // designates no object.
+        || contract
+            .parameter_kinds
+            .get(&index)
+            .is_some_and(|kind| !matches!(kind.carrier(), ResourceCarrier::Pointer))
         || users.effects.contains_key(&index)
         || users.exits.iter().any(|exit| exit.parameter == index)
         || contract.link_members.contains_key(&index)
@@ -343,6 +352,13 @@ mod tests {
         let mut kinded = contract(vec![NULLABLE]);
         kinded.parameter_kinds.insert(0, ResourceKind::Descriptor);
         assert!(positions(&kinded, &["0"]).is_empty());
+
+        let mut pointer_kinded = contract(vec![NULLABLE]);
+        pointer_kinded
+            .parameter_kinds
+            .insert(0, ResourceKind::OnigmoRegion);
+        assert_eq!(positions(&pointer_kinded, &["0"]), [0]);
+        assert_eq!(positions(&pointer_kinded, &["( void * ) 0"]), [0]);
 
         let mut reallocated = contract(vec![NULLABLE, ResourceParameterMode::Borrowed]);
         reallocated.result = ResourceReturnMode::Reallocated {
