@@ -814,8 +814,8 @@ fn structured_waiting_obligations_cover_refusal_families_and_leave_symbol_free_u
         "indirect.c",
         "struct Box { void *ptr; }; void *make_ptr(void);\n\
          struct Runner { void (*run)(int); };\n\
-         void write_field(struct Box *b) {\n\
-             void *p = make_ptr(); b->ptr = p;\n\
+         void write_field(struct Box *b, int i) {\n\
+             void *p = make_ptr(); b[i].ptr = p;\n\
          }\n\
          void invoke_slot(struct Runner *r) {\n\
              r->run(1);\n\
@@ -836,8 +836,9 @@ fn structured_waiting_obligations_cover_refusal_families_and_leave_symbol_free_u
                 && r.is_place
                 && r.source_line == 4
         }),
-        "expected IndirectAccess record for ptr: {:?}",
-        wf_audit.waiting_obligations
+        "expected IndirectAccess record for ptr: {:?} (diags={:?})",
+        wf_audit.waiting_obligations,
+        wf_audit.diagnostics
     );
     assert!(wf_entry.symbols.sites().any(|(sym, site)| {
         sym.to_string() == "struct Box.ptr"
@@ -871,9 +872,10 @@ fn structured_waiting_obligations_cover_refusal_families_and_leave_symbol_free_u
         &store,
         "negative.c",
         "extern int g_val;\n\
-         int deref_only(int *p) {\n\
-             *p = 1;\n\
-             return g_val;\n\
+         int deref_only(int x) {\n\
+             void *lbl = &&L;\n\
+             if (x) { goto *lbl; }\n\
+             L: return g_val;\n\
          }\n\
          int asm_only(void) {\n\
              __asm__ volatile(\"\" ::: \"memory\");\n\
