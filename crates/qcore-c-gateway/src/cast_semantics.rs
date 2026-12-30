@@ -763,24 +763,58 @@ fn after_attribute<'a, 'b>(tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
 /// before, and `_Atomic ( type-name )`, a `typeof` specifier over a
 /// non-empty balanced group, and an attribute. A plain word followed by `(`
 /// ends the list, and the `(` starts the declarator
-/// (`QCore.TypeGroupNestedDeclarator.specs`).
-fn after_specifiers<'a, 'b>(mut tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
+/// (`QCore.TypeGroupNestedDeclarator.specs`,
+/// `QCore.CastTypeWordNestedDeclarator.specsHit`).
+///
+/// When `target` is `Some(offset)`, sets `*hit = true` if `offset` (in the
+/// enclosing `group` of length `group_len`) is consumed as a specifier word,
+/// `_Atomic`, `typeof` or attribute keyword (never an expression token inside
+/// `typeof ( … )` or `__attribute__ ( ( … ) )`).
+fn after_specifiers<'a, 'b>(
+    group_len: usize,
+    mut tokens: &'b [&'a str],
+    target: Option<usize>,
+    hit: &mut bool,
+) -> Option<&'b [&'a str]> {
     loop {
+        let pos = group_len - tokens.len();
         tokens = match tokens {
-            ["_Atomic", "(", rest @ ..] => match rest {
-                [first, ..] if type_word(first) => match after_declarator(after_specifiers(rest)?)?
-                {
-                    [")", rest @ ..] => rest,
+            ["_Atomic", "(", rest @ ..] => {
+                if target == Some(pos) {
+                    *hit = true;
+                }
+                match rest {
+                    [first, ..] if type_word(first) => {
+                        let after = after_specifiers(group_len, rest, target, hit)?;
+                        match after_declarator(group_len, after, target, hit)? {
+                            [")", rest @ ..] => rest,
+                            _ => return None,
+                        }
+                    }
                     _ => return None,
-                },
-                _ => return None,
-            },
-            [word, "(", rest @ ..] if TYPEOF_SPECIFIERS.contains(word) => match rest {
-                [")", ..] => return None,
-                _ => after_group(rest, true)?,
-            },
-            [word, rest @ ..] if ATTRIBUTE_KEYWORDS.contains(word) => after_attribute(rest)?,
-            [word, rest @ ..] if type_word(word) => rest,
+                }
+            }
+            [word, "(", rest @ ..] if TYPEOF_SPECIFIERS.contains(word) => {
+                if target == Some(pos) {
+                    *hit = true;
+                }
+                match rest {
+                    [")", ..] => return None,
+                    _ => after_group(rest, true)?,
+                }
+            }
+            [word, rest @ ..] if ATTRIBUTE_KEYWORDS.contains(word) => {
+                if target == Some(pos) {
+                    *hit = true;
+                }
+                after_attribute(rest)?
+            }
+            [word, rest @ ..] if type_word(word) => {
+                if target == Some(pos) {
+                    *hit = true;
+                }
+                rest
+            }
             _ => return Some(tokens),
         };
     }
@@ -788,17 +822,37 @@ fn after_specifiers<'a, 'b>(mut tokens: &'b [&'a str]) -> Option<&'b [&'a str]> 
 
 /// Rule 74ua: C11 6.7.6.1's `pointer` with GNU attributes among each `*`'s
 /// qualifiers; `tokens` itself when it starts with no `*`
-/// (`QCore.TypeGroupNestedDeclarator.afterStars`).
-fn after_pointer<'a, 'b>(mut tokens: &'b [&'a str]) -> &'b [&'a str] {
+/// (`QCore.TypeGroupNestedDeclarator.afterStars`,
+/// `QCore.CastTypeWordNestedDeclarator.afterStarsHit`).
+///
+/// When `target` is `Some(offset)`, sets `*hit = true` if `offset` is
+/// consumed as a pointer qualifier or attribute keyword.
+fn after_pointer<'a, 'b>(
+    group_len: usize,
+    mut tokens: &'b [&'a str],
+    target: Option<usize>,
+    hit: &mut bool,
+) -> &'b [&'a str] {
     if tokens.first() != Some(&"*") {
         return tokens;
     }
     loop {
+        let pos = group_len - tokens.len();
         tokens = match tokens {
             ["*", rest @ ..] => rest,
-            [word, rest @ ..] if POINTER_QUALIFIERS.contains(word) => rest,
+            [word, rest @ ..] if POINTER_QUALIFIERS.contains(word) => {
+                if target == Some(pos) {
+                    *hit = true;
+                }
+                rest
+            }
             [word, rest @ ..] if ATTRIBUTE_KEYWORDS.contains(word) => match after_attribute(rest) {
-                Some(rest) => rest,
+                Some(rest) => {
+                    if target == Some(pos) {
+                        *hit = true;
+                    }
+                    rest
+                }
                 None => return tokens,
             },
             _ => return tokens,
@@ -812,14 +866,23 @@ fn after_pointer<'a, 'b>(mut tokens: &'b [&'a str]) -> &'b [&'a str] {
 /// declarator, or, only after a `pointer`, a `[ … ]` (so `a [ 4 ]` and
 /// `a ( b )`, which read as a subscript and a call, are never read); any
 /// number of balanced `[ … ]` and `( … )` suffixes follow it
-/// (`QCore.TypeGroupNestedDeclarator.declarator`).
-fn after_declarator<'a, 'b>(tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
-    let rest = after_pointer(tokens);
+/// (`QCore.TypeGroupNestedDeclarator.declarator`,
+/// `QCore.CastTypeWordNestedDeclarator.declaratorHit`).
+///
+/// Expression tokens inside `[ … ]` and `( … )` suffixes are skipped via
+/// [`after_group`] and never set `*hit`.
+fn after_declarator<'a, 'b>(
+    group_len: usize,
+    tokens: &'b [&'a str],
+    target: Option<usize>,
+    hit: &mut bool,
+) -> Option<&'b [&'a str]> {
+    let rest = after_pointer(group_len, tokens, target, hit);
     let pointered = rest.len() < tokens.len();
     let mut rest = match rest {
         ["(", inner @ ..] => match inner {
             [")", ..] => return None,
-            _ => match after_declarator(inner)? {
+            _ => match after_declarator(group_len, inner, target, hit)? {
                 [")", rest @ ..] => rest,
                 _ => return None,
             },
@@ -836,6 +899,24 @@ fn after_declarator<'a, 'b>(tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
     }
 }
 
+/// Shared parser for [`nested_type_name`] and [`nested_type_word`]: returns
+/// `Some(hit)` when `group` is a valid C11 6.7.7 nested type name, where
+/// `hit` is true iff `target` names a type-word position (specifier word or
+/// pointer qualifier, never an expression operand inside `[ … ]`,
+/// `typeof ( … )`, `__attribute__ ( ( … ) )` or a parameter suffix).
+fn parse_nested_type_name(group: &[&str], target: Option<usize>) -> Option<bool> {
+    let first = group.first()?;
+    if !type_word(first) {
+        return None;
+    }
+    let mut hit = false;
+    let after = after_specifiers(group.len(), group, target, &mut hit)?;
+    match after_declarator(group.len(), after, target, &mut hit) {
+        Some([]) => Some(hit),
+        _ => None,
+    }
+}
+
 /// Rule 74ua: whether `group` (holding a parenthesis, bracket or brace) is
 /// a type name, C11 6.7.7's `specifier-qualifier-list
 /// abstract-declarator_opt` read by [`after_specifiers`] and
@@ -846,12 +927,82 @@ fn after_declarator<'a, 'b>(tokens: &'b [&'a str]) -> Option<&'b [&'a str]> {
 /// `( long * __attribute__ ( ( aligned ( 8 ) ) ) )` are type groups; a call
 /// `( f ( x ) )`, a subscript `( a [ 0 ] )` and `( a * ( b ) )` are not.
 pub(crate) fn nested_type_name(group: &[&str]) -> bool {
-    match group.first() {
-        Some(first) if type_word(first) => {
-            matches!(after_specifiers(group).and_then(after_declarator), Some([]))
-        }
-        _ => false,
+    parse_nested_type_name(group, None).is_some()
+}
+
+/// Matching `)` for an opening `(` at `open`.
+fn matching_close_paren(texts: &[&str], open: usize) -> Option<usize> {
+    if texts.get(open) != Some(&"(") {
+        return None;
     }
+    let mut depth = 0usize;
+    for (at, text) in texts.iter().enumerate().skip(open + 1) {
+        match *text {
+            "(" => depth += 1,
+            ")" if depth == 0 => return Some(at),
+            ")" => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Card **CAST-TYPE-WORD-NESTED-DECLARATOR**: whether `texts[index]` is a
+/// type-word position (specifier word or pointer qualifier, never an
+/// expression operand inside `[ … ]`, `typeof ( … )`,
+/// `__attribute__ ( ( … ) )` or a parameter suffix) of an enclosing nested
+/// group that [`type_group_open`] reads as a type
+/// (`QCore.CastTypeWordNestedDeclarator.nestedTypeWordAt`).
+///
+/// Shares [`parse_nested_type_name`] with [`type_group_open`] (never a
+/// second detector). Flat groups return `false` and keep their existing
+/// reading.
+pub(crate) fn nested_type_word(texts: &[&str], index: usize) -> bool {
+    if !texts.get(index).is_some_and(|text| type_word(text)) {
+        return false;
+    }
+    let mut depth = 0usize;
+    let mut bracket_depth = 0usize;
+    for open in (0..index).rev() {
+        match texts[open] {
+            ")" => depth += 1,
+            "]" => bracket_depth += 1,
+            "[" => {
+                if bracket_depth == 0 {
+                    // `index` is inside `[ … ]` (an array dimension
+                    // expression, never a type word of an outer declarator
+                    // group).
+                    return false;
+                }
+                bracket_depth -= 1;
+            }
+            "(" => {
+                if depth > 0 {
+                    depth -= 1;
+                    continue;
+                }
+                if bracket_depth > 0 {
+                    return false;
+                }
+                let Some(close) = matching_close_paren(texts, open) else {
+                    return false;
+                };
+                if close <= index {
+                    return false;
+                }
+                let group = &texts[open + 1..close];
+                if nested_group(group)
+                    && type_group_open(texts, close) == Some(open)
+                    && parse_nested_type_name(group, Some(index - (open + 1))) == Some(true)
+                {
+                    return true;
+                }
+            }
+            "{" | "}" => return false,
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The scalar kinds whose `NoOp` reading is a scalar identity conversion.

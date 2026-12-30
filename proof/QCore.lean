@@ -104,6 +104,7 @@ import QCore.CastBeforeStar
 import QCore.CastRepresentation
 import QCore.CastReturnEscape
 import QCore.CastSemantics
+import QCore.CastTypeWordNestedDeclarator
 import QCore.CellArraySlots
 import QCore.CellProtocolCloseActual
 import QCore.CellProtocolPerEnd

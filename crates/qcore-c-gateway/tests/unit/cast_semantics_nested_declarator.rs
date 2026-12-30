@@ -186,14 +186,12 @@ fn bases(expression: &str) -> Option<Vec<String>> {
 }
 
 /// Every reader of `type_group_open` through a nested declarator group: the
-/// untracked root `p` is a base (rules 74r, 74t, 74w, 74y), where at the
-/// base the walk stopped at the group and only the group's own word `T` was
-/// one. The group's words (`T`, `const`) stay roots: rule 74r's
-/// `cast_type_word` reads no nested group (follow-up
-/// CAST-TYPE-WORD-NESTED-DECLARATOR).
+/// untracked root `p` is the sole base (rules 74r, 74t, 74w, 74y). Under
+/// card CAST-TYPE-WORD-NESTED-DECLARATOR, the group's own type words (`T`,
+/// `const`) are no roots and do not appear in `bases`.
 #[test]
 fn an_untracked_root_through_a_nested_group_is_a_base() {
-    let missed = [
+    let wrong = [
         // Rule 74r.
         "* * ( T * ( * ) [ 4 ] ) p",
         "* * ( T * ( * const ) [ 4 ] ) p",
@@ -206,10 +204,10 @@ fn an_untracked_root_through_a_nested_group_is_a_base() {
         "n [ ( T * ( * ) [ 4 ] ) p ]",
     ]
     .into_iter()
-    .filter(|expression| !bases(expression).is_some_and(|bases| bases.contains(&"p".to_owned())))
+    .filter(|expression| bases(expression) != Some(vec!["p".to_owned()]))
     .map(|expression| format!("{expression}: {:?}", bases(expression)))
     .collect::<Vec<_>>();
-    assert!(missed.is_empty(), "{missed:#?}");
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// Rule 12h(4) through a nested group: a may-bind member or subscript root
@@ -226,18 +224,24 @@ fn a_may_bind_root_counts_through_a_nested_group() {
 }
 
 /// The readings the card keeps: a value cast through a nested group is no
-/// dereference, and a group that is also an expression (a call, a
-/// subscript, a product) is still no type group.
+/// dereference, a cast arm through a nested group now reads the operand's
+/// root (CAST-TYPE-WORD-NESTED-DECLARATOR), and a group that is also an
+/// expression (a call, a subscript, a product) is still no type group.
 #[test]
 fn the_base_readings_are_kept() {
     assert_eq!(bases("( T * ( * ) [ 4 ] ) p"), Some(vec![]));
+    assert_eq!(bases("( T * ( * const ) [ 4 ] ) p"), Some(vec![]));
     assert_eq!(bases("* ( long * ) p"), Some(vec!["p".to_owned()]));
     // A `)` followed by `(` that `is_cast_group` does not resolve is read as
     // a call, at the base and still (rule 74h).
     assert_eq!(bases("* * ( T * ( * ) [ 4 ] ) ( char * ) p"), None);
-    // Rule 74x's arm reads only through a group rule 74u read: an arm cast
-    // through a nested group stays unclassified and refuses, as at the base.
-    assert_eq!(bases("( n ? ( T * ( * ) [ 4 ] ) p : 0 ) - > f"), None);
+    // Card CAST-TYPE-WORD-NESTED-DECLARATOR: rule 74x's arm reads through
+    // both flat (rule 74u) and nested (rule 74ua) type groups, yielding `p`
+    // and never the group's type word `T`.
+    assert_eq!(
+        bases("( n ? ( T * ( * ) [ 4 ] ) p : 0 ) - > f"),
+        Some(vec!["p".to_owned()])
+    );
     assert_eq!(
         bases("( n ? ( T * ) p : 0 ) - > f"),
         Some(vec!["p".to_owned()])
@@ -252,4 +256,90 @@ fn the_base_readings_are_kept() {
         let group = group.split_whitespace().collect::<Vec<_>>();
         assert!(!type_group(&group), "{group:?}");
     }
+}
+
+/// Card CAST-TYPE-WORD-NESTED-DECLARATOR: `nested_type_word` identifies
+/// specifier words and pointer qualifiers inside nested abstract declarator
+/// groups, never operands, flat groups, VLA array dimensions, `typeof`
+/// operands, attribute arguments or expression-shaped groups.
+#[test]
+fn nested_type_words_positive_and_fail_closed_negative() {
+    // Positive: specifier and pointer-qualifier positions in nested groups.
+    let expr = "* * ( T * ( * const ) [ 4 ] ) p"
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    assert!(nested_type_word(&expr, 3)); // T
+    assert!(nested_type_word(&expr, 7)); // const
+    assert!(!nested_type_word(&expr, 13)); // p
+
+    let atomic = "* ( _Atomic ( long ) * ) p"
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    assert!(nested_type_word(&atomic, 2)); // _Atomic
+    assert!(nested_type_word(&atomic, 4)); // long
+    assert!(!nested_type_word(&atomic, 8)); // p
+
+    // Negative: flat groups keep their prior reading (never nested_type_word).
+    for flat_expr in ["* ( long * ) p", "( a * b )", "* ( long * ) ( p )"] {
+        let tokens = flat_expr.split_whitespace().collect::<Vec<_>>();
+        for idx in 0..tokens.len() {
+            assert!(!nested_type_word(&tokens, idx), "{flat_expr} @ {idx}");
+        }
+    }
+
+    // Negative (fail-closed): VLA array dimension `* p` inside `[ * p ]` is
+    // an evaluated expression operand, never a type word.
+    let vla = "* * ( T * ( * ) [ * p ] ) r"
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    assert!(nested_type_word(&vla, 3)); // T
+    assert!(!nested_type_word(&vla, 10)); // p inside [ * p ]
+    assert!(!nested_type_word(&vla, 13)); // r
+    assert_eq!(
+        bases("* * ( T * ( * ) [ * p ] ) r"),
+        Some(vec!["p".to_owned(), "r".to_owned()])
+    );
+    // A may-bind variable inside a VLA array dimension still refuses.
+    assert_eq!(bases("* * ( T * ( * ) [ * q ] ) r"), None);
+
+    // Negative (fail-closed): `typeof` operand and attribute arguments are
+    // never type words.
+    let typeof_expr = "* ( __typeof__ ( p ) ) r"
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    assert!(!nested_type_word(&typeof_expr, 4)); // p
+    let attr_expr = "* ( long * __attribute__ ( ( aligned ( n ) ) ) ) p"
+        .split_whitespace()
+        .collect::<Vec<_>>();
+    assert!(nested_type_word(&attr_expr, 2)); // long
+    assert!(!nested_type_word(&attr_expr, 8)); // n
+
+    // Negative (fail-closed): expression-shaped groups never mark any word.
+    for non_type in ["( f ( x ) )", "( a [ 0 ] )", "( a * ( b ) )"] {
+        let tokens = non_type.split_whitespace().collect::<Vec<_>>();
+        for idx in 0..tokens.len() {
+            assert!(!nested_type_word(&tokens, idx), "{non_type} @ {idx}");
+        }
+    }
+}
+
+/// Card CAST-TYPE-WORD-NESTED-DECLARATOR: rule 74x's conditional arm through
+/// nested declarator casts preserves all operand roots and fails closed on
+/// may-bind operands, expression-shaped groups and VLA dimensions.
+#[test]
+fn conditional_arm_through_nested_group_positive_and_fail_closed() {
+    assert_eq!(
+        bases("( n ? ( T * ( * const ) [ 4 ] ) p : ( T * ( * ) [ 4 ] ) r ) [ 0 ]"),
+        Some(vec!["p".to_owned(), "r".to_owned()])
+    );
+    // Fail-closed: may-bind operand in a nested cast arm refuses.
+    assert_eq!(bases("( n ? ( T * ( * ) [ 4 ] ) q : 0 ) - > f"), None);
+    // Fail-closed: expression-shaped groups in an arm still refuse.
+    assert_eq!(bases("( n ? ( f ( x ) ) p : 0 ) - > f"), None);
+    assert_eq!(bases("( n ? ( a * ( b ) ) p : 0 ) - > f"), None);
+    // Fail-closed: VLA dimension `* p` inside a nested cast arm remains a base.
+    assert_eq!(
+        bases("( n ? ( T * ( * ) [ * p ] ) r : 0 ) - > f"),
+        Some(vec!["p".to_owned(), "r".to_owned()])
+    );
 }

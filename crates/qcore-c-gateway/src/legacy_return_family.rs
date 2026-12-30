@@ -637,6 +637,13 @@ fn group_dereferenced(texts: &[&str], open: usize, close: usize, names: &impl Na
 /// and its name may be a root (`* ( long * ) ( p )`). A name this calls a
 /// type word only keeps the base's reading.
 fn cast_type_word(texts: &[&str], index: usize, names: &impl NameFacts) -> bool {
+    // Card CAST-TYPE-WORD-NESTED-DECLARATOR: a specifier word or pointer
+    // qualifier of a nested abstract declarator group that
+    // `cast_semantics::type_group_open` reads as a type is no root (sharing
+    // `cast_semantics`' reader, never a second detector).
+    if crate::cast_semantics::nested_type_word(texts, index) {
+        return true;
+    }
     let mut first = index;
     while first
         .checked_sub(1)
@@ -1103,13 +1110,12 @@ fn arm_roots(
         && let Some(close) = close_of(texts, lo)
         && close + 1 < hi
         && crate::cast_semantics::type_group_open(texts, close) == Some(lo)
-        // Card TYPE-GROUP-NESTED-DECLARATOR (rule 74ua): reading an arm
-        // through a group is the one reading that admits more, so an arm
-        // reads only through a group rule 74u read, and a nested declarator
-        // group keeps the base's refusal
-        // (`QCore.TypeGroupNestedDeclarator.the_arm_reads_as_before`).
-        && !crate::cast_semantics::nested_group(&texts[lo + 1..close])
     {
+        // Card CAST-TYPE-WORD-NESTED-DECLARATOR: `type_group_open` reads both
+        // flat (rule 74u) and nested abstract declarator (rule 74ua) cast
+        // groups; reading through a nested cast arm preserves all operand
+        // roots while refusing non-type groups and unclassifiable operands
+        // (`QCore.CastTypeWordNestedDeclarator.armCastNested_preserves_operand_roots`).
         return arm_roots(texts, close + 1, hi, names, roots);
     }
     if hi == lo + 1 {
@@ -1337,6 +1343,16 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
         if next == Some("(") {
             // A call of any kind.
             return None;
+        }
+        // Card CAST-TYPE-WORD-NESTED-DECLARATOR: a specifier word or pointer
+        // qualifier inside a nested abstract declarator group that
+        // `cast_semantics::type_group_open` reads as a type is no root (not a
+        // dereferenced base and not a may-bind variable). Expression tokens
+        // inside `[ … ]`, `typeof ( … )`, `__attribute__ ( ( … ) )` and
+        // parameter suffixes are never skipped.
+        if crate::cast_semantics::nested_type_word(texts, index) {
+            index += 1;
+            continue;
         }
         if names.declared_scalar(text) && !names.untracked(text) {
             // A scalar binds no identity; it is not dereferenced.
