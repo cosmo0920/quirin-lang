@@ -177,6 +177,7 @@ GATE_KEYS = [
 # reading a frozen close's gate.json, which is archived text this script does
 # not open (constraint 21).
 CHECKED_GATE_KEYS = ["lean_audits", "clang"]
+OPTIONAL_GATE_KEYS = ["landing"]
 CLANG_PRESENCE = ("present", "absent")
 
 
@@ -223,11 +224,11 @@ def carried(key):
 gate_path = option("--gate")
 if gate_path:
     supplied = json.loads(pathlib.Path(gate_path).read_text(encoding="utf-8"))
-    unknown = sorted(set(supplied) - set(GATE_KEYS) - set(CHECKED_GATE_KEYS))
+    unknown = sorted(set(supplied) - set(GATE_KEYS) - set(CHECKED_GATE_KEYS) - set(OPTIONAL_GATE_KEYS))
     if unknown:
         sys.exit(
             f"--gate {gate_path} carries unknown key(s) {unknown}; expected {GATE_KEYS} "
-            f"plus, optionally, the checked key(s) {CHECKED_GATE_KEYS}"
+            f"plus, optionally, the checked key(s) {CHECKED_GATE_KEYS} and optional key(s) {OPTIONAL_GATE_KEYS}"
         )
     missing = sorted(set(GATE_KEYS) - set(supplied))
     if missing:
@@ -242,6 +243,13 @@ if gate_path:
             "'present: <first line of clang-version.txt>' or 'absent: <that line>' with the "
             "recording beside the gate file"
         )
+    if "landing" in supplied:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import unpublished_landings  # noqa: E402
+        try:
+            unpublished_landings.validate_landing(supplied["landing"], source=str(gate_path))
+        except unpublished_landings.LandingError as error:
+            sys.exit(f"--gate {gate_path} carries malformed landing metadata: {error}")
     GATE = {key: supplied[key] for key in GATE_KEYS}
     # A checked key is read here and compared below, once the derived figure
     # exists; it is never copied into the published block.

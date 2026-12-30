@@ -53,10 +53,17 @@ class Repository:
         git(self.root, "commit", "-qm", message, "--allow-empty")
         return git(self.root, "rev-parse", "HEAD")
 
-    def gate(self, directory, note):
+    def gate(self, directory, note, landing=None, extra=None):
         path = self.root / "docs/reports" / directory / "integration/gate.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"note": note, "standing_gate": "pass"}))
+        record = {"standing_gate": "pass"}
+        if note is not None:
+            record["note"] = note
+        if landing is not None:
+            record["landing"] = landing
+        if extra:
+            record.update(extra)
+        path.write_text(json.dumps(record))
 
     def landing(self, label, card, directory=None):
         self.gate(directory or card.lower(),
@@ -318,6 +325,181 @@ class ChainBreak(unittest.TestCase):
         self.repo.chain_break("abc")
         with self.assertRaisesRegex(ul.LandingError, "chain_break must be"):
             ul.generated_status(self.root, self.git)
+
+
+class StructuredLanding(unittest.TestCase):
+    """Card LANDING-GATE-RECORD-UNSTRUCTURED: structured `landing` objects on
+    landing gate records, precedence over free-text `note`, fail-closed
+    validation, and backward compatibility with historical records."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.repo = Repository(self.directory.name)
+        self.root = self.repo.root
+        self.git = ul.Git(self.root, untracked=False)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def sentence(self):
+        _, new, problems = ul.generated_status(self.root, self.git)
+        start, end = ul.block_bounds(new)
+        return new[start:end].split("\n")[1], problems
+
+    def test_emission_and_round_trip_parsing(self):
+        landing = ul.build_landing(
+            label="r60",
+            merges=[
+                {"card": "CARD-ALPHA", "revision": "abcdef0"},
+                {"card": "CARD-BETA phase 2", "revision": "1234567890abcdef"},
+            ],
+            base="0123456",
+            merge_revision="fedcba9",
+        )
+        path_a = self.root / "docs/reports/card-alpha/integration/gate.json"
+        path_b = self.root / "docs/reports/card-beta/integration/gate.json"
+        doc = ul.write_landing_gate(path_a, landing, gate_fields={"standing_gate": "pass"})
+        ul.write_landing_gate(path_b, landing, gate_fields={"standing_gate": "pass"})
+        self.assertEqual(doc["landing"]["schema"], ul.LANDING_RECORD_SCHEMA)
+        self.assertEqual(doc["landing"]["label"], "r60")
+        self.assertEqual(doc["landing"]["base"], "0123456")
+        self.assertEqual(doc["landing"]["merge_revision"], "fedcba9")
+        self.assertIn("Landing integrate/r60 (base main 0123456; merges CARD-ALPHA abcdef0, "
+                      "CARD-BETA phase 2 1234567890abcdef).", doc["note"])
+        self.repo.commit("structured r60")
+        landings, problems = ul.read_landings(self.root, self.git)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(landings), 1)
+        self.assertTrue(landings[0]["structured"])
+        self.assertFalse(landings[0]["fallback"])
+        self.assertEqual(landings[0]["label"], "r60")
+        self.assertEqual(landings[0]["number"], 60)
+        self.assertEqual(landings[0]["cards"], ["CARD-ALPHA", "CARD-BETA phase 2"])
+        self.assertEqual(landings[0]["merges"], landing["merges"])
+        self.assertEqual(len(landings[0]["records"]), 2)
+        sentence, sentence_problems = self.sentence()
+        self.assertEqual(sentence_problems, [])
+        self.assertIn("integrate/r60 (CARD-ALPHA and CARD-BETA phase 2)", sentence)
+
+    def test_same_label_with_distinct_merges_stays_distinct(self):
+        first = ul.build_landing("r15", [{"card": "LANE-A", "revision": "1111111"}])
+        second = ul.build_landing("r15", [{"card": "LANE-B", "revision": "2222222"}])
+        ul.write_landing_gate(self.root / "docs/reports/lane-a/integration/gate.json", first)
+        ul.write_landing_gate(self.root / "docs/reports/lane-b/integration/gate.json", second)
+        self.repo.commit("two r15s")
+        landings, problems = ul.read_landings(self.root, self.git)
+        self.assertEqual(problems, [])
+        self.assertEqual([g["cards"] for g in landings], [["LANE-A"], ["LANE-B"]])
+
+    def test_structured_landing_takes_precedence_over_free_text_note(self):
+        # 1. Conflicting free-text note is ignored in favor of structured `landing`.
+        self.repo.gate(
+            "card-real",
+            "Landing integrate/r999 (base main 0000000; merges WRONG-CARD 0000000).",
+            landing={"label": "r12", "merges": [{"card": "REAL-CARD", "revision": "abcdef0"}]},
+        )
+        # 2. Missing `note` altogether still parses via structured `landing`.
+        self.repo.gate(
+            "card-noteless",
+            None,
+            landing={"label": "r13", "merges": [{"card": "NOTELESS-CARD", "revision": "1234567"}]},
+        )
+        # 3. Non-matching branch-merge note does not fall back to directory name.
+        self.repo.gate(
+            "wrong-dir-name",
+            "Landing integrate/r14 (merges fix/some-branch 8231af235).",
+            landing={"label": "r14", "merges": [{"card": "STRUCTURED-FIX", "revision": "8231af235"}]},
+        )
+        self.repo.commit("structured precedence")
+        landings, problems = ul.read_landings(self.root, self.git)
+        self.assertEqual(problems, [])
+        self.assertEqual([(g["label"], g["cards"]) for g in landings], [
+            ("r12", ["REAL-CARD"]),
+            ("r13", ["NOTELESS-CARD"]),
+            ("r14", ["STRUCTURED-FIX"]),
+        ])
+        sentence, _ = self.sentence()
+        self.assertIn("integrate/r12 (REAL-CARD) to r14 (STRUCTURED-FIX)", sentence)
+        self.assertNotIn("WRONG-CARD", sentence)
+        self.assertNotIn("r999", sentence)
+        self.assertNotIn("WRONG-DIR-NAME", sentence)
+
+    def test_mixed_historical_and_structured_records(self):
+        self.repo.landing("r1", "HISTORICAL-ONE")
+        self.repo.gate(
+            "structured-two",
+            "Landing integrate/r2 (merges STRUCTURED-TWO abcdef0).",
+            landing={"label": "r2", "merges": [{"card": "STRUCTURED-TWO", "revision": "abcdef0"}]},
+        )
+        self.repo.commit("structured r2")
+        landings, problems = ul.read_landings(self.root, self.git)
+        self.assertEqual(problems, [])
+        self.assertEqual([(g["label"], g["cards"], g["structured"]) for g in landings], [
+            ("r1", ["HISTORICAL-ONE"], False),
+            ("r2", ["STRUCTURED-TWO"], True),
+        ])
+
+    def test_malformed_structured_landing_is_refused_fail_closed(self):
+        bad_cases = [
+            ("null landing", None),
+            ("bool landing without gate-scope schema", True),
+            ("list landing", []),
+            ("string landing", "r1"),
+            ("missing label", {"merges": [{"card": "CARD-A", "revision": "abcdef0"}]}),
+            ("empty label", {"label": "", "merges": [{"card": "CARD-A", "revision": "abcdef0"}]}),
+            ("label with slash", {"label": "integrate/r1",
+                                  "merges": [{"card": "CARD-A", "revision": "abcdef0"}]}),
+            ("non-string label", {"label": 1, "merges": [{"card": "CARD-A", "revision": "abcdef0"}]}),
+            ("missing merges", {"label": "r1"}),
+            ("non-list merges", {"label": "r1", "merges": {"card": "CARD-A", "revision": "abcdef0"}}),
+            ("empty merges", {"label": "r1", "merges": []}),
+            ("non-dict merge entry", {"label": "r1", "merges": ["CARD-A abcdef0"]}),
+            ("missing card", {"label": "r1", "merges": [{"revision": "abcdef0"}]}),
+            ("missing revision", {"label": "r1", "merges": [{"card": "CARD-A"}]}),
+            ("unknown merge key", {"label": "r1",
+                                   "merges": [{"card": "CARD-A", "revision": "abcdef0", "extra": 1}]}),
+            ("empty card", {"label": "r1", "merges": [{"card": "   ", "revision": "abcdef0"}]}),
+            ("untrimmed card", {"label": "r1", "merges": [{"card": " CARD-A", "revision": "abcdef0"}]}),
+            ("multiline card", {"label": "r1", "merges": [{"card": "CARD-A\nB", "revision": "abcdef0"}]}),
+            ("short revision", {"label": "r1", "merges": [{"card": "CARD-A", "revision": "abc12"}]}),
+            ("uppercase revision", {"label": "r1", "merges": [{"card": "CARD-A", "revision": "ABCDEF0"}]}),
+            ("non-hex revision", {"label": "r1", "merges": [{"card": "CARD-A", "revision": "zzzzzzz"}]}),
+            ("overlong revision", {"label": "r1", "merges": [{"card": "CARD-A", "revision": "a" * 41}]}),
+            ("wrong schema", {"schema": "wrong/1", "label": "r1",
+                              "merges": [{"card": "CARD-A", "revision": "abcdef0"}]}),
+            ("unknown top-level key", {"label": "r1",
+                                       "merges": [{"card": "CARD-A", "revision": "abcdef0"}],
+                                       "unexpected": True}),
+            ("bad base revision", {"label": "r1",
+                                   "merges": [{"card": "CARD-A", "revision": "abcdef0"}],
+                                   "base": "not-a-sha"}),
+            ("null merge_revision", {"label": "r1",
+                                     "merges": [{"card": "CARD-A", "revision": "abcdef0"}],
+                                     "merge_revision": None}),
+        ]
+        for name, bad_landing in bad_cases:
+            with self.subTest(name):
+                path = self.root / "docs/reports/bad-card/integration/gate.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({
+                    "note": "Landing integrate/r1 (merges CARD-A abcdef0).",
+                    "landing": bad_landing,
+                }))
+                self.repo.commit(f"bad {name}")
+                with self.assertRaises(ul.LandingError):
+                    ul.read_landings(self.root, self.git)
+
+    def test_gate_scope_boolean_landing_flag_is_ignored_not_rejected(self):
+        self.repo.gate(
+            "raw-scope-log",
+            "Integrator landing gate on 2c07390b6",
+            landing=True,
+            extra={"schema": "quirin-gate-scope/1"},
+        )
+        self.repo.commit("raw gate-scope log")
+        landings, problems = ul.read_landings(self.root, self.git)
+        self.assertEqual(landings, [])
+        self.assertEqual(problems, [])
 
 
 class RealRepository(unittest.TestCase):

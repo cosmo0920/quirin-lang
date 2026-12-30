@@ -69,15 +69,19 @@ bound is restored by the compaction procedure, not by raising it.
 Usage:
 
     python3 scripts/land.py            # print the sequence
+    python3 scripts/land.py record --gate PATH --label LABEL --merge CARD=REV [--merge ...] [--base REV] [--merge-revision REV] [--note TEXT] [--root DIR]
     python3 scripts/land.py check [--root DIR]
     python3 scripts/land.py unpublished [--write] [--root DIR]
     python3 scripts/land.py publish [--root DIR] [--previous SHA] [--inputs-base DIR] [--bootstrap]
 
-`check` exits 0 when the records are fresh, 1 naming each stale record and the
-command that regenerates it. `unpublished` prints every landing, published or
-not, and the records it could not fully parse; `--write` rewrites the sentence
-between the `<!-- unpublished-landings: ... -->` and
-`<!-- unpublished-landings:end -->` lines of `docs/STATUS.md`.
+`record` writes (or updates) a landing gate record JSON file with a validated
+structured `landing` object (`quirin-landing-gate-record/1`, card
+LANDING-GATE-RECORD-UNSTRUCTURED) alongside `note`. `check` exits 0 when the
+records are fresh, 1 naming each stale record and the command that regenerates
+it. `unpublished` prints every landing, published or not, and the records it
+could not fully parse; `--write` rewrites the sentence between the
+`<!-- unpublished-landings: ... -->` and `<!-- unpublished-landings:end -->`
+lines of `docs/STATUS.md`.
 """
 from __future__ import annotations
 
@@ -108,7 +112,9 @@ STATUS_COMPACTION = (
 COUNTED_SECTIONS = ("requirements", "named_followups")
 SEQUENCE = (
     "write the landing gate record docs/reports/<card>/integration/gate.json "
-    "(when the merged measurement differs from the card's gate)",
+    "with a structured landing object (python3 scripts/land.py record --gate "
+    "docs/reports/<card>/integration/gate.json --label <label> --merge <CARD>=<REV> "
+    "...; when the merged measurement differs from the card's gate)",
     MATRIX_COMMAND,
     INDEX_COMMAND,
     CONTRIBUTIONS_COMMAND,
@@ -348,6 +354,31 @@ def status_problems(root):
     return found
 
 
+def parse_merge_spec(spec):
+    """Parse a CLI `--merge` argument of the form `CARD=REVISION` or
+    `CARD:REVISION` into `{"card": CARD, "revision": REVISION}`."""
+    if "=" in spec:
+        card, revision = spec.rsplit("=", 1)
+    elif ":" in spec:
+        card, revision = spec.rsplit(":", 1)
+    else:
+        raise ValueError(f"--merge {spec!r} must be formatted as CARD=REVISION or CARD:REVISION")
+    return {"card": card.strip(), "revision": revision.strip()}
+
+
+def record_landing_gate(root, gate_path, label, merges, base=None, merge_revision=None,
+                        note=None, gate_fields=None):
+    """Emit a validated structured `landing` object alongside `note` into a
+    landing gate record JSON file (card LANDING-GATE-RECORD-UNSTRUCTURED)."""
+    target = Path(gate_path)
+    if not target.is_absolute():
+        target = Path(root) / target
+    landing = unpublished_landings.build_landing(
+        label=label, merges=merges, base=base, merge_revision=merge_revision)
+    return unpublished_landings.write_landing_gate(
+        target, landing, gate_fields=gate_fields, note=note)
+
+
 def unpublished(root, write=False):
     """`land.py unpublished [--write]` (module doc)."""
     for line in unpublished_landings.listing(root):
@@ -363,11 +394,24 @@ def unpublished(root, write=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", nargs="?", choices=("sequence", "check", "publish", "unpublished"),
+    parser.add_argument("command", nargs="?",
+                        choices=("sequence", "record", "check", "publish", "unpublished"),
                         default="sequence")
     parser.add_argument("--write", action="store_true",
                         help="unpublished: rewrite the sentence in docs/STATUS.md")
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--gate", type=Path,
+                        help="record: landing gate record JSON path")
+    parser.add_argument("--label",
+                        help="record: landing label (for example r125)")
+    parser.add_argument("--merge", action="append", default=[],
+                        help="record: merged card and revision as CARD=REV or CARD:REV (repeatable)")
+    parser.add_argument("--base",
+                        help="record: optional base main revision (7-40 hex chars)")
+    parser.add_argument("--merge-revision",
+                        help="record: optional merge commit revision (7-40 hex chars)")
+    parser.add_argument("--note",
+                        help="record: optional human-readable note (defaults to existing note or generated summary)")
     parser.add_argument("--previous", help="previous landing revision (default: nearest published first-parent ancestor; HEAD^1 for bootstrap)")
     parser.add_argument("--inputs-base", type=Path,
                         default=Path("/media/Data/GitHub/quirin-lang"),
@@ -378,6 +422,27 @@ def main(argv=None):
     if args.command == "sequence":
         for number, step in enumerate(SEQUENCE, 1):
             print(f"{number}. {step}")
+        return 0
+    if args.command == "record":
+        if not args.gate or not args.label or not args.merge:
+            print("land: record requires --gate, --label and at least one --merge CARD=REV",
+                  file=sys.stderr)
+            return 1
+        try:
+            merges = [parse_merge_spec(spec) for spec in args.merge]
+            record_landing_gate(
+                args.root.resolve(),
+                args.gate,
+                label=args.label,
+                merges=merges,
+                base=args.base,
+                merge_revision=args.merge_revision,
+                note=args.note,
+            )
+        except (OSError, ValueError, unpublished_landings.LandingError) as error:
+            print(f"land: record failed: {error}", file=sys.stderr)
+            return 1
+        print(f"land: recorded structured landing {args.label} in {args.gate}")
         return 0
     if args.command == "publish":
         try:

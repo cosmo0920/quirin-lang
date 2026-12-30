@@ -406,6 +406,89 @@ else:
         self.assertIs(ledger["publications"][0]["bootstrap"], True)
         self.assertNotIn("bootstrap", ledger["publications"][1])
 
+    def test_record_command_emits_structured_landing_and_round_trips(self):
+        gate_rel = "docs/reports/card/integration/gate.json"
+        code, out, err = run(
+            "record",
+            "--root", str(self.root),
+            "--gate", gate_rel,
+            "--label", "r77",
+            "--merge", "CARD-ONE=abcdef0",
+            "--merge", "CARD-TWO:1234567890",
+            "--base", "0123456",
+            "--merge-revision", "fedcba9",
+        )
+        self.assertEqual(code, 0, err)
+        self.assertIn("r77", out)
+        recorded = json.loads((self.root / gate_rel).read_text(encoding="utf-8"))
+        self.assertEqual(recorded["landing"], {
+            "schema": "quirin-landing-gate-record/1",
+            "label": "r77",
+            "merges": [
+                {"card": "CARD-ONE", "revision": "abcdef0"},
+                {"card": "CARD-TWO", "revision": "1234567890"},
+            ],
+            "base": "0123456",
+            "merge_revision": "fedcba9",
+        })
+        self.assertIn("Landing integrate/r77", recorded["note"])
+        self.assertEqual(run("check", "--root", str(self.root))[0], 1)
+        code, out, err = run("unpublished", "--write", "--root", str(self.root))
+        self.assertEqual(code, 0, err)
+        self.assertIn("integrate/r77: unpublished: CARD-ONE and CARD-TWO", out)
+        self.assertIn("integrate/r77 (CARD-ONE and CARD-TWO)",
+                      (self.root / land.STATUS).read_text(encoding="utf-8"))
+        self.assertEqual(run("check", "--root", str(self.root))[0], 0)
+
+    def test_record_command_preserves_existing_gate_fields_and_note(self):
+        gate = self.root / "docs/reports/card/integration/gate.json"
+        gate.parent.mkdir(parents=True, exist_ok=True)
+        gate.write_text(json.dumps({"workspace_tests": 999, "note": "Custom note."}))
+        code, _, err = run(
+            "record",
+            "--root", str(self.root),
+            "--gate", "docs/reports/card/integration/gate.json",
+            "--label", "r88",
+            "--merge", "CARD-KEEP=abcdef0",
+        )
+        self.assertEqual(code, 0, err)
+        recorded = json.loads(gate.read_text(encoding="utf-8"))
+        self.assertEqual(recorded["workspace_tests"], 999)
+        self.assertEqual(recorded["note"], "Custom note.")
+        self.assertEqual(recorded["landing"]["label"], "r88")
+        self.assertEqual(recorded["landing"]["merges"], [{"card": "CARD-KEEP", "revision": "abcdef0"}])
+
+    def test_record_command_refuses_malformed_inputs_without_writing(self):
+        gate = self.root / "docs/reports/card/integration/gate.json"
+        for argv in (
+            ("record", "--root", str(self.root), "--gate", str(gate), "--label", "r1"),
+            ("record", "--root", str(self.root), "--gate", str(gate),
+             "--label", "integrate/r1", "--merge", "CARD=abcdef0"),
+            ("record", "--root", str(self.root), "--gate", str(gate),
+             "--label", "r1", "--merge", "BADSPEC"),
+            ("record", "--root", str(self.root), "--gate", str(gate),
+             "--label", "r1", "--merge", "CARD=nothex"),
+            ("record", "--root", str(self.root), "--gate", str(gate),
+             "--label", "r1", "--merge", "CARD=abcdef0", "--base", "short"),
+        ):
+            with self.subTest(argv=argv):
+                code, _, err = run(*argv)
+                self.assertEqual(code, 1)
+                self.assertTrue(err.strip())
+                self.assertFalse(gate.exists())
+
+    def test_check_refuses_malformed_structured_landing_in_gate_record(self):
+        gate = self.root / "docs/reports/card/integration/gate.json"
+        gate.parent.mkdir(parents=True, exist_ok=True)
+        gate.write_text(json.dumps({
+            "note": "Landing integrate/r1 (merges CARD 1234567).",
+            "landing": {"label": "r1", "merges": []},
+        }))
+        code, _, err = run("check", "--root", str(self.root))
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be generated", err)
+        self.assertIn("landing.merges", err)
+
     def test_an_unreadable_matrix_is_refused(self):
         (self.root / land.MATRIX).write_text("{")
         self.assertEqual(run("check", "--root", str(self.root))[0], 1)

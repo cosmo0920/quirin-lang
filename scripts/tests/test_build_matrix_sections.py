@@ -453,6 +453,29 @@ class BuildMatrixSections(unittest.TestCase):
         self.assertNotEqual(finished.returncode, 0)
         self.assertIn("invented_gate", finished.stderr + finished.stdout)
 
+    def test_a_valid_structured_landing_key_on_gate_is_accepted_and_not_copied(self):
+        with tempfile.TemporaryDirectory(prefix="qcore-matrix-") as scratch:
+            scratch = pathlib.Path(scratch)
+            gate = write_gate(scratch, extra={
+                "landing": {
+                    "schema": "quirin-landing-gate-record/1",
+                    "label": "r125",
+                    "merges": [{"card": "CARD-TEST", "revision": "abcdef0"}],
+                    "base": "1234567",
+                }
+            })
+            supplied = generate_ok(self, scratch / "out.json", extra=["--gate", str(gate)])
+        self.assertNotIn("landing", supplied["validation"])
+        self.assertEqual(supplied["validation"]["workspace_tests"], 1234)
+
+    def test_a_malformed_structured_landing_key_on_gate_is_refused(self):
+        with tempfile.TemporaryDirectory(prefix="qcore-matrix-") as scratch:
+            scratch = pathlib.Path(scratch)
+            gate = write_gate(scratch, extra={"landing": {"label": "r125", "merges": []}})
+            finished = generate(scratch / "out.json", extra=["--gate", str(gate)])
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("malformed landing metadata", finished.stderr + finished.stdout)
+
     # A close's gate.json MAY record the Lean audit count it measured, so the
     # figure has a machine-readable source in the record that publishes it
     # (GATE-ROW-FIGURE-ATTRIBUTION-DRIFT, card DOCS-COMPACT-7). The generator
