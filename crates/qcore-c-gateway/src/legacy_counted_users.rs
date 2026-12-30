@@ -760,8 +760,30 @@ impl Unit<'_> {
             )
         };
         if let Some(index) = StatementIndex::read(function) {
-            let holds = |_: Option<&str>, name: &str, ty: &serde_json::Value| {
-                counter(name) && may_count(type_text(ty))
+            let mut incomplete_counter_tags = BTreeSet::new();
+            let mut untyped_counter_param = false;
+            for (callee, contract) in self.contracts.functions() {
+                for position in contract
+                    .counted_users
+                    .effects
+                    .keys()
+                    .copied()
+                    .chain(contract.counted_users.exits.iter().map(|exit| exit.parameter))
+                {
+                    if index.aggregates.param_has_void_pointer(callee, position) {
+                        untyped_counter_param = true;
+                    }
+                    incomplete_counter_tags
+                        .extend(index.aggregates.param_opaque_tags(callee, position));
+                }
+            }
+            let holds = |tag: Option<&str>, name: &str, ty: &serde_json::Value| {
+                if name.is_empty() && ty.is_null() {
+                    untyped_counter_param
+                        || tag.is_some_and(|t| incomplete_counter_tags.contains(t))
+                } else {
+                    counter(name) && may_count(type_text(ty))
+                }
             };
             let shared = |place: &serde_json::Value| {
                 segments(place)
