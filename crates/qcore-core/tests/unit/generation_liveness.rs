@@ -111,7 +111,7 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
             outcome: ObservedOutcome::Buffer(1),
         },
         ObservedEvent::Completed {
-            task: 1,
+            task: 0,
             outcome: ObservedOutcome::ErrorWithBuffer {
                 tag: "E".into(),
                 buffer: 1,
@@ -611,7 +611,9 @@ fn rendered_trace_fails_closed_on_unsupported_or_malformed_lines() {
         "QCORE_BUFFER_BYTE_WRITE 1 1 0 9",
         "QCORE_TASK_JOIN_FAILED 1",
         "QCORE_TASK_RESULT 0 BUFFER 1",
-        "QCORE_TASK_RESULT 1 ERROR_BUFFER E 1",
+        "QCORE_TASK_RESULT 0 ERROR_BUFFER E 1",
+        "QCORE_TASK_RESULT 1 ERROR_BUFFER E",
+        "QCORE_TASK_RESULT 1 ERROR_BUFFER E not_a_gen",
         "QCORE_TASK_RESULT 1 RECORD 2",
         "QCORE_BUFFER_ALLOC 0 2 U64 not_a_number",
         "QCORE_BUFFER_READ 0 1 BOOL maybe",
@@ -623,4 +625,99 @@ fn rendered_trace_fails_closed_on_unsupported_or_malformed_lines() {
             "{bad}"
         );
     }
+}
+
+#[test]
+fn error_with_buffer_trace_derives_move_and_move_back() {
+    let events = vec![
+        ObservedEvent::Allocated {
+            task: 0,
+            buffer: 1,
+            payload: 42,
+        },
+        ObservedEvent::Spawned {
+            child: 1,
+            worker: 1,
+        },
+        ObservedEvent::Allocated {
+            task: 1,
+            buffer: (1 << 32) + 1,
+            payload: 7,
+        },
+        ObservedEvent::AllocationFailed { task: 1 },
+        ObservedEvent::Dropped {
+            task: 1,
+            buffer: (1 << 32) + 1,
+        },
+        ObservedEvent::Completed {
+            task: 1,
+            outcome: ObservedOutcome::ErrorWithBuffer {
+                tag: "Recovery::Failed".into(),
+                buffer: 1,
+            },
+        },
+        ObservedEvent::Joined { child: 1 },
+        ObservedEvent::Read {
+            task: 0,
+            buffer: 1,
+            value: 42,
+        },
+        ObservedEvent::Dropped { task: 0, buffer: 1 },
+        ObservedEvent::Completed {
+            task: 0,
+            outcome: ObservedOutcome::I32(42),
+        },
+    ];
+    let facts = facts_of_trace(&events).unwrap();
+    let certificate = check_facts(&facts).unwrap();
+    assert_eq!(certificate.completed_tasks, [1]);
+    assert!(facts.contains(&F::Move {
+        child: 1,
+        generation: 1,
+    }));
+    assert!(facts.contains(&F::MoveBack {
+        child: 1,
+        generation: 1,
+    }));
+    // Worker-allocated generation 1<<32 + 1 is NOT treated as moved into child 1.
+    assert!(!facts.contains(&F::Move {
+        child: 1,
+        generation: (1 << 32) + 1,
+    }));
+
+    // Rendered trace parity for ERROR_BUFFER (both moved-in and worker-created).
+    let rendered = "\
+QCORE_BUFFER_ALLOC 0 1 42
+QCORE_TASK_SPAWN 1 1
+QCORE_BUFFER_ALLOC 1 4294967297 7
+QCORE_BUFFER_ALLOC_FAILED 1
+QCORE_BUFFER_DROP 1 4294967297
+QCORE_TASK_RESULT 1 ERROR_BUFFER Recovery::Failed 1
+QCORE_TASK_JOIN 1
+QCORE_BUFFER_READ 0 1 42
+QCORE_BUFFER_DROP 0 1
+QCORE_TASK_RESULT 0 I32 42
+";
+    assert_eq!(facts_of_rendered_trace(rendered).unwrap(), facts);
+
+    // Worker-created Buffer returned via ERROR_BUFFER: not treated as moved in.
+    let worker_created_rendered = "\
+QCORE_TASK_SPAWN 1 1
+QCORE_BUFFER_ALLOC 1 4294967297 99
+QCORE_TASK_RESULT 1 ERROR_BUFFER WorkerErr::Made 4294967297
+QCORE_TASK_JOIN 1
+QCORE_BUFFER_READ 0 4294967297 99
+QCORE_BUFFER_DROP 0 4294967297
+QCORE_TASK_RESULT 0 I32 99
+";
+    let wc_facts = facts_of_rendered_trace(worker_created_rendered).unwrap();
+    assert!(check_facts(&wc_facts).is_ok());
+    assert!(!wc_facts.contains(&F::Move {
+        child: 1,
+        generation: (1 << 32) + 1,
+    }));
+    assert!(wc_facts.contains(&F::MoveBack {
+        child: 1,
+        generation: (1 << 32) + 1,
+    }));
 }

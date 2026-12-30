@@ -82,7 +82,7 @@ use crate::concurrency::{
 use crate::scoped_tasks::{ROOT_TASK, ResourceId, TaskId};
 use crate::task_execution::{
     BUFFER_PAYLOAD_BYTES, BlockId, FunctionId, ScalarOperand, ScalarType, SlotId, TaskFunction,
-    TaskInstructionKind, TaskModule, TaskTerminatorKind,
+    TaskInstructionKind, TaskModule, TaskTerminatorKind, TaskValueOperand, TaskValueOperation,
 };
 use crate::task_trace_relation::{ObservedEvent, ObservedOutcome};
 use std::collections::{BTreeMap, BTreeSet};
@@ -595,8 +595,16 @@ pub const MAX_PATH_FACTS: usize = 1024;
 pub enum PathChoice {
     Allocation(bool),
     Creation(bool),
+    /// One of the entry function's fallible scalar computations (`TryCompute`).
+    Compute(bool),
     /// One of a worker's own allocations, in the worker's program order.
     WorkerAllocation {
+        task: TaskId,
+        succeeded: bool,
+    },
+    /// One of a worker's own fallible scalar computations (`TryCompute`), in
+    /// the worker's program order.
+    WorkerCompute {
         task: TaskId,
         succeeded: bool,
     },
@@ -693,11 +701,19 @@ enum WorkerUse {
     Drop,
 }
 
-/// How a worker ends, with the Buffer it returns.
+/// How a worker ends, with any Buffer it returns (normal return or typed error
+/// carrying an owned Buffer).
 #[derive(Clone, Copy)]
 enum WorkerEnd<T> {
     Value(Option<T>),
-    Error,
+    Error(Option<T>),
+}
+
+/// One branch choice taken inside a worker.
+#[derive(Clone, Copy)]
+enum WorkerChoice {
+    Allocation(bool),
+    Compute(bool),
 }
 
 /// One path of a worker inside the shape.
@@ -705,8 +721,8 @@ enum WorkerEnd<T> {
 struct WorkerPath {
     block: BlockId,
     visited: BTreeSet<BlockId>,
-    /// Whether each allocation succeeded.
-    allocations: Vec<bool>,
+    /// Branch outcomes along this worker path, in program order.
+    choices: Vec<WorkerChoice>,
     made: u64,
     buffers: BTreeMap<SlotId, WorkerBuffer>,
     /// The slots known to hold a non-unit scalar payload (`i32` or a
@@ -719,9 +735,10 @@ struct WorkerPath {
 /// Every path of a worker inside the shape: scalar parameters, typed scalar
 /// read loans and owned typed scalar Buffers (`i32` and any §G02t scalar
 /// payload); blocks without a cycle that allocate typed scalar Buffers, read,
-/// write and drop them and the parameters, and return a scalar or an owned
-/// Buffer, or raise an error that carries nothing. The first path is the one
-/// on which every allocation succeeds.
+/// write and drop them and the parameters, perform pure or fallible scalar
+/// value computations (`Compute` / `TryCompute`), and return a scalar or an
+/// owned Buffer, or raise a payloadless error or an error carrying an owned
+/// Buffer. The first path is the one on which every branch succeeds.
 fn worker_paths(
     id: FunctionId,
     function: &TaskFunction,
@@ -749,7 +766,7 @@ fn worker_paths(
     let mut pending = vec![WorkerPath {
         block: function.entry,
         visited: BTreeSet::new(),
-        allocations: Vec::new(),
+        choices: Vec::new(),
         made: 0,
         buffers: parameters
             .clone()
@@ -787,15 +804,33 @@ fn worker_paths(
             } if path.is_payload_scalar(initial) => {
                 let mut failed = path.clone();
                 failed.block = *allocation_error;
-                failed.allocations.push(false);
+                failed.choices.push(WorkerChoice::Allocation(false));
                 path.block = *success;
-                path.allocations.push(true);
+                path.choices.push(WorkerChoice::Allocation(true));
                 path.made += 1;
                 let made = WorkerBuffer::Made(path.made);
                 path.uses.push((WorkerUse::Create, made));
                 if path.buffers.insert(*value_slot, made).is_some() {
                     return Err(outside);
                 }
+                pending.extend([failed, path]);
+            }
+            TaskTerminatorKind::TryCompute {
+                slot,
+                operation,
+                error_slot,
+                success,
+                error,
+            } if path.is_scalar_operation(operation)
+                && !path.buffers.contains_key(slot)
+                && !path.buffers.contains_key(error_slot) =>
+            {
+                let mut failed = path.clone();
+                failed.block = *error;
+                failed.choices.push(WorkerChoice::Compute(false));
+                path.block = *success;
+                path.choices.push(WorkerChoice::Compute(true));
+                path.payload_scalars.insert(*slot);
                 pending.extend([failed, path]);
             }
             TaskTerminatorKind::Return {
@@ -810,7 +845,14 @@ fn worker_paths(
                 finished.push((path, WorkerEnd::Value(None)));
             }
             TaskTerminatorKind::Raise { payload: None, .. } => {
-                finished.push((path, WorkerEnd::Error));
+                finished.push((path, WorkerEnd::Error(None)));
+            }
+            TaskTerminatorKind::Raise {
+                payload: Some(ScalarOperand::Move(slot)),
+                ..
+            } => {
+                let returned = buffers(*slot).ok_or(outside.clone())?;
+                finished.push((path, WorkerEnd::Error(Some(returned))));
             }
             _ => return Err(outside),
         }
@@ -825,6 +867,16 @@ impl WorkerPath {
             ScalarOperand::Slot(slot) => self.payload_scalars.contains(slot),
             _ => false,
         }
+    }
+
+    fn is_scalar_operation(&self, operation: &TaskValueOperation) -> bool {
+        operation
+            .operands()
+            .into_iter()
+            .all(|operand| match operand {
+                TaskValueOperand::Literal { .. } => true,
+                TaskValueOperand::Slot(slot) => !self.buffers.contains_key(&slot),
+            })
     }
 
     /// One instruction, or `None` if it is outside the shape.
@@ -845,6 +897,12 @@ impl WorkerPath {
                 if self.is_payload_scalar(value) {
                     self.payload_scalars.insert(*slot);
                 }
+                return Some(());
+            }
+            TaskInstructionKind::Compute { slot, operation }
+                if self.is_scalar_operation(operation) && !self.buffers.contains_key(slot) =>
+            {
+                self.payload_scalars.insert(*slot);
                 return Some(());
             }
             _ => return None,
@@ -901,8 +959,29 @@ struct Walk {
     handles: BTreeMap<SlotId, Child>,
     /// Join outcome slot to how the child ended.
     outcomes: BTreeMap<SlotId, WorkerEnd<ResourceId>>,
+    /// Bound typed-error slot to the owned Buffer generation it carries.
+    error_payloads: BTreeMap<SlotId, ResourceId>,
     next_generation: ResourceId,
     next_child: TaskId,
+}
+
+impl Walk {
+    fn is_reserved_slot(&self, slot: &SlotId) -> bool {
+        self.buffers.contains_key(slot)
+            || self.handles.contains_key(slot)
+            || self.outcomes.contains_key(slot)
+            || self.error_payloads.contains_key(slot)
+    }
+
+    fn is_scalar_operation(&self, operation: &TaskValueOperation) -> bool {
+        operation
+            .operands()
+            .into_iter()
+            .all(|operand| match operand {
+                TaskValueOperand::Literal { .. } => true,
+                TaskValueOperand::Slot(slot) => !self.is_reserved_slot(&slot),
+            })
+    }
 }
 
 fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary> {
@@ -937,6 +1016,7 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
         buffers: BTreeMap::new(),
         handles: BTreeMap::new(),
         outcomes: BTreeMap::new(),
+        error_payloads: BTreeMap::new(),
         next_generation: 1,
         next_child: 1,
     }];
@@ -971,9 +1051,7 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                 allocation_error,
             } if copies_payload_scalar(initial, &buffers)
                 && match initial {
-                    ScalarOperand::Slot(slot) => {
-                        !walk.handles.contains_key(slot) && !walk.outcomes.contains_key(slot)
-                    }
+                    ScalarOperand::Slot(slot) => !walk.is_reserved_slot(slot),
                     _ => true,
                 } =>
             {
@@ -991,6 +1069,23 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                 if walk.buffers.insert(*value_slot, generation).is_some() {
                     return Err(outside("rebound buffer slot"));
                 }
+                pending.extend([failed, walk]);
+            }
+            TaskTerminatorKind::TryCompute {
+                slot,
+                operation,
+                error_slot,
+                success,
+                error,
+            } if walk.is_scalar_operation(operation)
+                && !walk.is_reserved_slot(slot)
+                && !walk.is_reserved_slot(error_slot) =>
+            {
+                let mut failed = walk.clone();
+                failed.block = *error;
+                failed.path.choices.push(PathChoice::Compute(false));
+                walk.block = *success;
+                walk.path.choices.push(PathChoice::Compute(true));
                 pending.extend([failed, walk]);
             }
             TaskTerminatorKind::TrySpawn {
@@ -1080,14 +1175,22 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                         WorkerEnd::Value(returned) => {
                             WorkerEnd::Value(returned.map(generation).transpose()?)
                         }
-                        WorkerEnd::Error => WorkerEnd::Error,
+                        WorkerEnd::Error(returned) => {
+                            WorkerEnd::Error(returned.map(generation).transpose()?)
+                        }
                     };
                     let mut taken = walk.clone();
-                    taken.path.choices.extend(
-                        path.allocations
-                            .iter()
-                            .map(|&succeeded| PathChoice::WorkerAllocation { task, succeeded }),
-                    );
+                    taken
+                        .path
+                        .choices
+                        .extend(path.choices.iter().map(|&choice| match choice {
+                            WorkerChoice::Allocation(succeeded) => {
+                                PathChoice::WorkerAllocation { task, succeeded }
+                            }
+                            WorkerChoice::Compute(succeeded) => {
+                                PathChoice::WorkerCompute { task, succeeded }
+                            }
+                        }));
                     let child = Child {
                         task,
                         lent: lent.clone(),
@@ -1102,9 +1205,9 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
             TaskTerminatorKind::TryOutcome {
                 result_slot,
                 value_slot,
+                error_slot,
                 success,
                 error,
-                ..
             } => {
                 walk.block = match walk.outcomes.get(result_slot).copied() {
                     Some(WorkerEnd::Value(returned)) => {
@@ -1115,7 +1218,17 @@ fn module_paths(module: &TaskModule) -> Result<Vec<LivenessPath>, ShapeBoundary>
                         }
                         *success
                     }
-                    Some(WorkerEnd::Error) => *error,
+                    Some(WorkerEnd::Error(returned)) => {
+                        if let Some(generation) = returned
+                            && walk
+                                .error_payloads
+                                .insert(*error_slot, generation)
+                                .is_some()
+                        {
+                            return Err(outside("rebound error payload slot"));
+                        }
+                        *error
+                    }
                     None => return Err(outside("unbound outcome slot")),
                 };
                 pending.push(walk);
@@ -1179,7 +1292,9 @@ impl Walk {
                     .ok_or(outside("unbound handle slot"))?;
                 let task = child.task;
                 self.path.facts.extend(child.facts);
-                if let WorkerEnd::Value(Some(generation)) = child.end {
+                if let WorkerEnd::Value(Some(generation)) | WorkerEnd::Error(Some(generation)) =
+                    child.end
+                {
                     // It comes back under the join's name alone: the one it
                     // was moved from stands for nothing now.
                     self.buffers.retain(|_, named| *named != generation);
@@ -1216,8 +1331,22 @@ impl Walk {
                     }
                 }
                 Some(WorkerEnd::Value(None)) => {}
-                Some(WorkerEnd::Error) | None => return Err(outside("unwrapped outcome")),
+                Some(WorkerEnd::Error(_)) | None => return Err(outside("unwrapped outcome")),
             },
+            TaskInstructionKind::TakeErrorPayload {
+                error_slot,
+                buffer_slot,
+            } => {
+                let generation = self
+                    .error_payloads
+                    .remove(error_slot)
+                    .ok_or(outside("unbound error payload slot"))?;
+                if self.buffers.insert(*buffer_slot, generation).is_some() {
+                    return Err(outside("rebound buffer slot"));
+                }
+            }
+            TaskInstructionKind::Compute { slot, operation }
+                if self.is_scalar_operation(operation) && !self.is_reserved_slot(slot) => {}
             TaskInstructionKind::BindScalar { value, .. }
                 if copies_scalar(value, &|slot| self.buffers.get(&slot)) => {}
             TaskInstructionKind::EnterScope { .. } | TaskInstructionKind::ExitScope { .. } => {}
@@ -1240,7 +1369,8 @@ fn moved_into(events: &[ObservedEvent], child: TaskId) -> BTreeSet<ResourceId> {
             ObservedEvent::Dropped { task, buffer }
             | ObservedEvent::Completed {
                 task,
-                outcome: ObservedOutcome::Buffer(buffer),
+                outcome:
+                    ObservedOutcome::Buffer(buffer) | ObservedOutcome::ErrorWithBuffer { buffer, .. },
             } if *task == child => {
                 moved.insert(*buffer);
             }
@@ -1299,7 +1429,8 @@ pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, Sha
             },
             ObservedEvent::Completed {
                 task,
-                outcome: ObservedOutcome::Buffer(buffer),
+                outcome:
+                    ObservedOutcome::Buffer(buffer) | ObservedOutcome::ErrorWithBuffer { buffer, .. },
             } if *task != ROOT_TASK => LivenessFact::MoveBack {
                 child: *task,
                 generation: *buffer,
@@ -1519,6 +1650,17 @@ pub fn facts_of_rendered_trace(text: &str) -> Result<Vec<LivenessFact>, ShapeBou
                                 child: task,
                                 buffer,
                             },
+                            _ => return Err(ShapeBoundary::ObservedEvent(index)),
+                        }
+                    }
+                    Some("ERROR_BUFFER") if task != ROOT_TASK => {
+                        match (words.next(), parse_u64(words.next()), words.next()) {
+                            (Some(tag), Some(buffer), None) if !tag.is_empty() => {
+                                LineEvent::MoveBack {
+                                    child: task,
+                                    buffer,
+                                }
+                            }
                             _ => return Err(ShapeBoundary::ObservedEvent(index)),
                         }
                     }

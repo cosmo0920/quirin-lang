@@ -1782,4 +1782,174 @@ theorem typed_admitted_worker_generations_are_destroyed {facts : List TypedFact}
     simpa [TypedFact.erase] using h
   exact admitted_worker_generations_are_destroyed ok made'
 
+/-! ## Error-carrying Buffers and scalar value computations (card CONF-LIFETIME-SOURCE-SHAPES, slice 5) -/
+
+/-- The channel by which a worker hands an owned `Buffer` back to the root at
+its join: either a normal `Buffer` return or a typed error carrying an owned
+`Buffer` (`ERROR_BUFFER`, `Raise { payload: Some(Move(_)) }` +
+`TakeErrorPayload`). -/
+inductive ReturnChannel where
+  | value
+  | errorPayload
+  deriving DecidableEq, Repr
+
+/-- Flip between a normal `Buffer` return and an error-carrying `Buffer`
+return. -/
+def ReturnChannel.flip : ReturnChannel → ReturnChannel
+  | .value => .errorPayload
+  | .errorPayload => .value
+
+/-- A generation-liveness step carrying its worker-return channel and
+pure/branching scalar value computation steps (`Compute` / `TryCompute`).
+Scalar value computations touch neither Buffer custody nor generation identity,
+so they erase to no liveness fact, while both worker-return channels erase to
+`Fact.moveBack`. -/
+inductive ShapeFact where
+  | plain (fact : Fact)
+  | returnBuffer (channel : ReturnChannel) (child generation : Nat)
+  | compute (task : Nat) (succeeded : Bool)
+  deriving DecidableEq, Repr
+
+/-- Lower a `ShapeFact` list into the core `Fact` alphabet. -/
+def ShapeFact.lower : List ShapeFact → List Fact
+  | [] => []
+  | .plain f :: rest => f :: ShapeFact.lower rest
+  | .returnBuffer _ c g :: rest => .moveBack c g :: ShapeFact.lower rest
+  | .compute _ _ :: rest => ShapeFact.lower rest
+
+theorem ShapeFact.lower_append (xs ys : List ShapeFact) :
+    ShapeFact.lower (xs ++ ys) = ShapeFact.lower xs ++ ShapeFact.lower ys := by
+  induction xs with
+  | nil => rfl
+  | cons x rest ih =>
+    cases x <;> simp [ShapeFact.lower, ih]
+
+/-- Flip every `returnBuffer` channel in a `ShapeFact`. -/
+def ShapeFact.flipChannel : ShapeFact → ShapeFact
+  | .plain f => .plain f
+  | .returnBuffer ch c g => .returnBuffer ch.flip c g
+  | .compute t ok => .compute t ok
+
+theorem ShapeFact.lower_flipChannel (facts : List ShapeFact) :
+    ShapeFact.lower (facts.map ShapeFact.flipChannel) = ShapeFact.lower facts := by
+  induction facts with
+  | nil => rfl
+  | cons f rest ih =>
+    cases f <;> simp [ShapeFact.flipChannel, ShapeFact.lower, ih]
+
+/-- Decide a `ShapeFact` list by lowering to `Fact` and running `decideFacts`. -/
+def decideShapeFacts (facts : List ShapeFact) : Verdict :=
+  decideFacts (ShapeFact.lower facts)
+
+/-- **Scalar computation invariance.** Inserting a pure or fallible scalar
+computation (`Compute` / `TryCompute`) anywhere in a path leaves its liveness
+verdict unchanged. -/
+theorem compute_preserves_verdict (before after : List ShapeFact) (task : Nat) (succeeded : Bool) :
+    decideShapeFacts (before ++ .compute task succeeded :: after) =
+      decideShapeFacts (before ++ after) := by
+  unfold decideShapeFacts
+  simp [ShapeFact.lower_append, ShapeFact.lower]
+
+/-- **Return-channel invariance.** Returning an owned `Buffer` via a typed
+error payload (`ERROR_BUFFER`) has the exact same liveness verdict as returning
+it on the normal value channel. -/
+theorem channel_invariance (facts : List ShapeFact) :
+    decideShapeFacts (facts.map ShapeFact.flipChannel) = decideShapeFacts facts := by
+  unfold decideShapeFacts
+  rw [ShapeFact.lower_flipChannel]
+
+/-- **Error-payload use after destroy.** No admitted run uses a generation
+after destroying it, even when scalar computations or error-payload returns
+occur around it. -/
+theorem shape_use_after_destroy_is_never_admitted (before between after : List ShapeFact)
+    (t g : Nat) {use : Fact} (used : use.uses = some g) :
+    decideShapeFacts (before ++ .plain (.destroy t g) :: (between ++ .plain use :: after)) ≠
+      .admitted := by
+  unfold decideShapeFacts
+  simp only [ShapeFact.lower_append, ShapeFact.lower]
+  exact use_after_destroy_is_never_admitted (ShapeFact.lower before)
+    (ShapeFact.lower between) (ShapeFact.lower after) t g used
+
+/-- **Creator use after move waits for the return and join (either channel).**
+Whether the worker returns the moved Buffer normally or inside a typed error
+payload, any later creator use in an admitted run comes after both the worker's
+return and its join. -/
+theorem shape_creator_use_after_move_waits_for_return_and_join
+    (before between after : List ShapeFact) (c g : Nat) {use : Fact}
+    (creator : use.creatorUses g)
+    (ok : decideShapeFacts
+      (before ++ .plain (.move c g) :: (between ++ .plain use :: after)) = .admitted) :
+    Fact.moveBack c g ∈ ShapeFact.lower between ∧ Fact.join c ∈ ShapeFact.lower between := by
+  unfold decideShapeFacts at ok
+  simp only [ShapeFact.lower_append, ShapeFact.lower] at ok
+  exact creator_use_after_move_waits_for_the_return (ShapeFact.lower before)
+    (ShapeFact.lower between) (ShapeFact.lower after) c g creator ok
+
+/-- **Creator use of a worker-created generation waits for the return and join
+(either channel).** -/
+theorem shape_creator_use_of_worker_generation_waits_for_return_and_join
+    (before between after : List ShapeFact) (c g : Nat) {use : Fact}
+    (creator : use.creatorUses g)
+    (ok : decideShapeFacts
+      (before ++ .plain (.workerCreate c g) :: (between ++ .plain use :: after)) = .admitted) :
+    Fact.moveBack c g ∈ ShapeFact.lower between ∧ Fact.join c ∈ ShapeFact.lower between := by
+  unfold decideShapeFacts at ok
+  simp only [ShapeFact.lower_append, ShapeFact.lower] at ok
+  exact creator_use_of_a_workers_generation_waits_for_the_return (ShapeFact.lower before)
+    (ShapeFact.lower between) (ShapeFact.lower after) c g creator ok
+
+theorem ShapeFact.plain_mem_lower {facts : List ShapeFact} {f : Fact}
+    (h : ShapeFact.plain f ∈ facts) : f ∈ ShapeFact.lower facts := by
+  induction facts with
+  | nil => cases h
+  | cons x rest ih =>
+    rcases List.mem_cons.mp h with rfl | later
+    · simp [ShapeFact.lower]
+    · cases x <;> simp [ShapeFact.lower, ih later]
+
+/-- **Every generation in an admitted shape run is destroyed**, whether
+returned normally or via an error payload (an unextracted or dropped-without-
+destroy error payload is refused as `UndestroyedGeneration`). -/
+theorem shape_admitted_generations_are_destroyed {facts : List ShapeFact} {g : Nat}
+    (ok : decideShapeFacts facts = .admitted) (made : ShapeFact.plain (.create g) ∈ facts) :
+    ∃ m, run { life := initial (ShapeFact.lower facts) } (ShapeFact.lower facts) = some m ∧
+      g ∈ m.life.destroyedResources :=
+  admitted_generations_are_destroyed ok (ShapeFact.plain_mem_lower made)
+
+/-- **Observation boundary for `ErrorWithBuffer`.** Mirrors `facts_of_trace`
+and `facts_of_rendered_trace`: a worker (`task ≠ 0`) completing with an error
+carrying a Buffer maps to `Fact.moveBack`, whereas the root (`task = 0`)
+completing with an error carrying a Buffer or a normal Buffer, or any failed
+join, is refused (`none`). -/
+inductive ObservedCompletion where
+  | scalar (task : Nat)
+  | buffer (task generation : Nat)
+  | errorWithBuffer (task generation : Nat)
+  | joinFailed (child : Nat)
+  deriving DecidableEq, Repr
+
+/-- Map one observed completion to `some (some fact)`, `some none` (skipped
+scalar), or `none` (refused outside the shape). -/
+def classifyCompletion : ObservedCompletion → Option (Option Fact)
+  | .scalar _ => some none
+  | .buffer task g => if task = 0 then none else some (some (.moveBack task g))
+  | .errorWithBuffer task g => if task = 0 then none else some (some (.moveBack task g))
+  | .joinFailed _ => none
+
+theorem worker_error_with_buffer_maps_to_moveBack {task g : Nat} (worker : task ≠ 0) :
+    classifyCompletion (.errorWithBuffer task g) = some (some (.moveBack task g)) := by
+  simp [classifyCompletion, worker]
+
+theorem root_error_with_buffer_is_refused (g : Nat) :
+    classifyCompletion (.errorWithBuffer 0 g) = none :=
+  rfl
+
+theorem root_buffer_return_is_refused (g : Nat) :
+    classifyCompletion (.buffer 0 g) = none :=
+  rfl
+
+theorem join_failed_is_refused (child : Nat) :
+    classifyCompletion (.joinFailed child) = none :=
+  rfl
+
 end QCore.GenerationLiveness

@@ -83,6 +83,20 @@ import QCore.Vectors.GenerationLivenessVectors
 #print axioms QCore.GenerationLiveness.typed_admitted_generations_are_destroyed
 #print axioms QCore.GenerationLiveness.typed_admitted_worker_generations_are_destroyed
 
+-- Error-carrying Buffers and scalar value computations (the same card's fifth
+-- slice): computation invariance, return-channel invariance, join ordering,
+-- destruction completeness, and fail-closed observation boundaries.
+#print axioms QCore.GenerationLiveness.compute_preserves_verdict
+#print axioms QCore.GenerationLiveness.channel_invariance
+#print axioms QCore.GenerationLiveness.shape_use_after_destroy_is_never_admitted
+#print axioms QCore.GenerationLiveness.shape_creator_use_after_move_waits_for_return_and_join
+#print axioms QCore.GenerationLiveness.shape_creator_use_of_worker_generation_waits_for_return_and_join
+#print axioms QCore.GenerationLiveness.shape_admitted_generations_are_destroyed
+#print axioms QCore.GenerationLiveness.worker_error_with_buffer_maps_to_moveBack
+#print axioms QCore.GenerationLiveness.root_error_with_buffer_is_refused
+#print axioms QCore.GenerationLiveness.root_buffer_return_is_refused
+#print axioms QCore.GenerationLiveness.join_failed_is_refused
+
 -- The single-source decision vectors shared with Rust.
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_hold
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_count

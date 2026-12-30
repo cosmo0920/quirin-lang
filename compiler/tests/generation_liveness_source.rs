@@ -789,11 +789,12 @@ fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
         liveness(&leased),
         GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
     ));
-    // A worker that raises an error carrying a Buffer.
+    // A worker that raises an error carrying a Buffer is now admitted
+    // (slice 5 of CONF-LIFETIME-SOURCE-SHAPES).
     let carrying = compile(include_str!("fixtures/ct/CT17/case.qr")).unwrap();
     assert!(matches!(
         liveness(&carrying),
-        GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
+        GenerationLiveness::Checked(_)
     ));
     // A worker that creates a Buffer of a typed scalar payload is now admitted
     // (slice 4 of CONF-LIFETIME-SOURCE-SHAPES).
@@ -2245,4 +2246,240 @@ fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn,
         ref_leak.refusal,
         LivenessRefusal::UndestroyedGeneration(_)
     ));
+}
+
+/* --------------------- slice 5: error-carrying Buffers & value computations */
+
+#[test]
+fn error_carrying_buffer_ct17_is_checked_on_every_path() {
+    use qcore_core::generation_liveness::facts_of_trace;
+    use qcore_core::task_execution::{
+        TaskExecutionScript, execute_task_module_with_worker_allocations,
+    };
+    use qcore_core::task_trace_relation::reference_trace;
+
+    let module = compile(include_str!("fixtures/ct/CT17/case.qr")).unwrap();
+    let ev = evidence(&module);
+    // Paths:
+    // 1. main alloc fails
+    // 2. main alloc succeeds, spawn fails
+    // 3. worker alloc 1 fails -> raises Recovery::Failed(payload)
+    // 4. worker alloc 1 succeeds, alloc 2 fails -> drops first, raises Recovery::Failed(payload)
+    // 5. worker alloc 1 & 2 succeed -> drops payload/first/second, returns seen
+    assert_eq!(ev.paths().len(), 5);
+    for checked in ev.paths() {
+        assert_eq!(
+            check_facts(&checked.path.facts).unwrap(),
+            checked.certificate
+        );
+    }
+
+    // Verify all three worker execution outcomes match a checked path.
+    let checked_tasks = module.checked.as_scoped_tasks().unwrap();
+    for worker_allocs in [vec![true, true], vec![true, false], vec![false]] {
+        let obs = execute_task_module_with_worker_allocations(
+            checked_tasks,
+            &TaskExecutionScript::default(),
+            &[(1, worker_allocs)].into_iter().collect(),
+        )
+        .unwrap();
+        let trace = reference_trace(&obs).unwrap();
+        let facts = facts_of_trace(&trace).unwrap();
+        let cert = check_facts(&facts).unwrap();
+        let path = ev.path_of(&facts).expect("a checked path of CT17");
+        assert_eq!(path.certificate, cert);
+    }
+}
+
+#[test]
+fn error_carrying_buffer_negative_controls_are_refused_by_both_checkers() {
+    // 1. Creator receives error-carried Buffer and reads it after drop -> DeadResource.
+    let uaf_after_recover = r#"#import std.concurrency;
+concurrency checked;
+error Recovery { Failed(own<Buffer>); }
+fn worker(payload: own<Buffer> use one) -> i32 effects { throws<Recovery> } {
+    raise Recovery::Failed(payload);
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let buffer = qcore_buffer_new(42)?;
+    thread scope s {
+        match spawn s worker(move buffer) {
+            Result::Ok { value: handle } => {
+                match join move handle {
+                    Result::Ok { value: seen } => { return seen; }
+                    Result::Err { error: failure } => {
+                        let recovered = qcore_error_payload(failure);
+                        drop recovered;
+                        let stale = qcore_buffer_read(recovered);
+                        return stale;
+                    }
+                }
+            }
+            Result::Err { error: refused } => { drop buffer; return 0; }
+        }
+    }
+}"#;
+    assert!(
+        compile(uaf_after_recover)
+            .unwrap_err()
+            .iter()
+            .any(|(c, _)| c == "Q600")
+    );
+    let ref_uaf = refused(uaf_after_recover);
+    assert!(matches!(
+        diagnostics(&ref_uaf),
+        [Diagnostic::DeadResource { .. }]
+    ));
+
+    // 2. Creator receives error-carried Buffer and forgets to extract/drop it -> UndestroyedGeneration.
+    let leak_error_payload = r#"#import std.concurrency;
+concurrency checked;
+error Recovery { Failed(own<Buffer>); }
+fn worker(payload: own<Buffer> use one) -> i32 effects { throws<Recovery> } {
+    raise Recovery::Failed(payload);
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let buffer = qcore_buffer_new(42)?;
+    thread scope s {
+        match spawn s worker(move buffer) {
+            Result::Ok { value: handle } => {
+                match join move handle {
+                    Result::Ok { value: seen } => { return seen; }
+                    Result::Err { error: failure } => { return 1; }
+                }
+            }
+            Result::Err { error: refused } => { drop buffer; return 0; }
+        }
+    }
+}"#;
+    assert!(
+        compile(leak_error_payload)
+            .unwrap_err()
+            .iter()
+            .any(|(c, _)| c == "Q600")
+    );
+    let ref_leak = refused(leak_error_payload);
+    assert!(matches!(
+        ref_leak.refusal,
+        LivenessRefusal::UndestroyedGeneration(1)
+    ));
+}
+
+#[test]
+fn pure_and_fallible_scalar_computations_are_checked_on_every_path() {
+    // Pure Compute + fallible TryCompute in both entry and worker.
+    let source = r#"#import std.concurrency;
+concurrency checked;
+fn compute_worker(b: own<Buffer<i32>> use one, d: i32) -> own<Buffer<i32>> effects { throws<ArithmeticError> } {
+    let v = qcore_buffer_read(b);
+    let doubled = v + v;
+    let q = doubled / d;
+    let u = qcore_buffer_write(b, q);
+    return move b;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<ArithmeticError>, spawn, join, may_block } {
+    let seed: i32 = 10;
+    let b = qcore_buffer_new(seed)?;
+    let denom: i32 = 2;
+    let checked_sum = seed + denom;
+    let w = qcore_buffer_write(b, checked_sum);
+    thread scope s {
+        match spawn s compute_worker(move b, copy denom) {
+            Result::Ok { value: h } => {
+                match join move h {
+                    Result::Ok { value: b_back } => {
+                        let out = qcore_buffer_read(b_back);
+                        drop b_back;
+                        return out;
+                    }
+                    Result::Err { error: arith } => {
+                        return 1;
+                    }
+                }
+            }
+            Result::Err { error: refused } => {
+                drop b;
+                return 2;
+            }
+        }
+    }
+}"#;
+    // Notice: if `compute_worker` faults at `doubled / d`, `b` is NOT dropped!
+    // Both the task checker AND the liveness obligation must refuse it!
+    assert!(
+        compile(source)
+            .unwrap_err()
+            .iter()
+            .any(|(c, _)| c == "Q600")
+    );
+    let ref_arith_leak = refused(source);
+    assert!(matches!(
+        ref_arith_leak.refusal,
+        LivenessRefusal::UndestroyedGeneration(1)
+    ));
+
+    // Clean version: worker only borrows the Buffer (read-only), so an
+    // arithmetic fault leaves custody with the creator, who drops it on both
+    // the Ok and Err join arms.
+    let clean = r#"#import std.concurrency;
+concurrency checked;
+fn compute_reader(b: borrow<Buffer<i32>>, d: i32) -> i32 effects { throws<ArithmeticError> } {
+    let v = qcore_buffer_read(b);
+    let q = v / d;
+    let ok = q > 0;
+    let wide = q as i64;
+    return q;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<ArithmeticError>, spawn, join, may_block } {
+    let seed: i32 = 10;
+    let b = qcore_buffer_new(seed)?;
+    let denom: i32 = 2;
+    let total = seed + denom;
+    let w = qcore_buffer_write(b, total);
+    thread scope s {
+        match spawn s compute_reader(read b share 512, copy denom) {
+            Result::Ok { value: h } => {
+                match join move h {
+                    Result::Ok { value: q } => {
+                        drop b;
+                        return q;
+                    }
+                    Result::Err { error: arith } => {
+                        drop b;
+                        return 1;
+                    }
+                }
+            }
+            Result::Err { error: refused } => {
+                drop b;
+                return 2;
+            }
+        }
+    }
+}"#;
+    let module = compile(clean).unwrap();
+    let ev = evidence(&module);
+    // Worker has 2 TryCompute outcomes (Ok and Err) -> both walked and checked!
+    assert!(
+        ev.paths()
+            .iter()
+            .any(|p| p.path.choices.contains(&PathChoice::WorkerCompute {
+                task: 1,
+                succeeded: true,
+            }))
+    );
+    assert!(
+        ev.paths()
+            .iter()
+            .any(|p| p.path.choices.contains(&PathChoice::WorkerCompute {
+                task: 1,
+                succeeded: false,
+            }))
+    );
+    for checked in ev.paths() {
+        assert_eq!(
+            check_facts(&checked.path.facts).unwrap(),
+            checked.certificate
+        );
+    }
 }
