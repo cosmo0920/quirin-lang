@@ -458,13 +458,12 @@ impl Parser<'_> {
 /// pointer store, the body then publishes no derived summary.
 fn guarded_initializer(
     root: String,
-    lowered: Statement,
+    mut lowered: Statement,
     fallback: &LegacyInstruction,
     line: usize,
 ) -> Statement {
-    let access = match lowered {
-        Statement::Instruction(access, _) => access,
-        other => return other,
+    let Some((access, _)) = lowered.take_instruction() else {
+        return lowered;
     };
     Statement::Instruction(
         LegacyInstruction::PointerStore {

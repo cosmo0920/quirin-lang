@@ -213,72 +213,35 @@ impl Parser<'_> {
         &mut self,
         tokens: &[Token],
         line: usize,
-        statement: Statement,
+        mut statement: Statement,
     ) -> Statement {
         // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): a retention store's
         // fallback (the node when a flow premise fails) is the gate's refusal,
         // which this rule names as it named the store before rule 70.
-        let statement = match statement {
-            Statement::Instruction(
-                LegacyInstruction::PointerStore {
-                    store,
-                    access,
-                    mut fallback,
-                },
-                at,
-            ) if store.value == crate::member_store_retention::RETAINED => {
-                if let LegacyInstruction::Unknown { description, .. } = fallback.as_mut()
-                    && description == GATE_REFUSAL
-                    && let Some(premise) = self.member_custody_premise(tokens, line)
-                {
-                    *description = premise.description();
-                }
-                return Statement::Instruction(
-                    LegacyInstruction::PointerStore {
-                        store,
-                        access,
-                        fallback,
-                    },
-                    at,
-                );
-            }
-            other => other,
-        };
-        let Statement::Instruction(
-            LegacyInstruction::Unknown {
-                description,
-                writes,
+        if let Statement::Instruction(
+            LegacyInstruction::PointerStore {
+                store, fallback, ..
             },
-            at,
-        ) = statement
-        else {
+            _,
+        ) = &mut statement
+            && store.value == crate::member_store_retention::RETAINED
+        {
+            if let LegacyInstruction::Unknown { description, .. } = fallback.as_mut()
+                && description == GATE_REFUSAL
+                && let Some(premise) = self.member_custody_premise(tokens, line)
+            {
+                *description = premise.description();
+            }
             return statement;
-        };
-        if description != GATE_REFUSAL {
-            return Statement::Instruction(
-                LegacyInstruction::Unknown {
-                    description,
-                    writes,
-                },
-                at,
-            );
         }
-        match self.member_custody_premise(tokens, line) {
-            Some(premise) => Statement::Instruction(
-                LegacyInstruction::Unknown {
-                    description: premise.description(),
-                    writes,
-                },
-                at,
-            ),
-            None => Statement::Instruction(
-                LegacyInstruction::Unknown {
-                    description,
-                    writes,
-                },
-                at,
-            ),
+        if let Statement::Instruction(LegacyInstruction::Unknown { description, .. }, _) =
+            &mut statement
+            && description == GATE_REFUSAL
+            && let Some(premise) = self.member_custody_premise(tokens, line)
+        {
+            *description = premise.description();
         }
+        statement
     }
 
     /// The premise the gate's refusal of `tokens` is re-attributed to, or

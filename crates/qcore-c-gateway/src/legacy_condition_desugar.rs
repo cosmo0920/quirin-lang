@@ -73,8 +73,8 @@ use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
 use super::call_instantiation_route::CallRefusal;
 use super::condition_acquisition_route as acquisition;
 use super::{
-    CfgBuilder, LegacyInstruction, LegacyNodeId, Parser, Statement, SwitchTargets, TYPE_OPERATORS,
-    Token, contains_braces, descriptor_custody, is_identifier, matching,
+    CfgBuilder, LegacyInstruction, LegacyNodeId, Parser, TYPE_OPERATORS, Token, contains_braces,
+    descriptor_custody, is_identifier, matching,
 };
 use crate::call_instantiation::Decline;
 use crate::condition_acquisition::{self as acquisition_rule, LeafRoute, Split};
@@ -1384,7 +1384,7 @@ fn assemble(
 
 impl CfgBuilder {
     /// Push every plan node with no successors yet; returns their ids.
-    fn allocate_plan(&mut self, plan: &ConditionPlan, line: usize) -> Vec<LegacyNodeId> {
+    pub(super) fn allocate_plan(&mut self, plan: &ConditionPlan, line: usize) -> Vec<LegacyNodeId> {
         plan.nodes
             .iter()
             .map(|node| self.push(node.instruction.clone(), Vec::new(), line, false))
@@ -1395,7 +1395,7 @@ impl CfgBuilder {
     /// for a switch), `when_false` the false exit. In a loop, every edge to
     /// the false exit is recorded as a loop exit edge, which the value route
     /// may never remove (card SCALAR-ROUTE-EXIT-EDGE).
-    fn connect_plan(
+    pub(super) fn connect_plan(
         &mut self,
         plan: &ConditionPlan,
         ids: &[LegacyNodeId],
@@ -1455,101 +1455,6 @@ impl CfgBuilder {
     ) -> LegacyNodeId {
         let ids = self.allocate_plan(plan, line);
         self.connect_plan(plan, &ids, &[then_entry], Some(else_entry), false);
-        ids[plan.entry]
-    }
-
-    /// `while` with a desugared condition: the plan's entry is the header
-    /// every back edge and `continue` revisits.
-    pub(super) fn compile_planned_while(
-        &mut self,
-        plan: &ConditionPlan,
-        line: usize,
-        body: &[Statement],
-        continuation: LegacyNodeId,
-    ) -> LegacyNodeId {
-        let ids = self.allocate_plan(plan, line);
-        let header = ids[plan.entry];
-        self.break_targets.push(continuation);
-        self.continue_targets.push(header);
-        let body_entry = self.compile_sequence(body, header);
-        self.continue_targets.pop();
-        self.break_targets.pop();
-        self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
-        header
-    }
-
-    /// `for` with a desugared condition: the increment returns to the plan's
-    /// entry, `continue` reaches the increment, and the init precedes it.
-    pub(super) fn compile_planned_for(
-        &mut self,
-        plan: &ConditionPlan,
-        line: usize,
-        (init, init_rest): (Option<&(LegacyInstruction, usize)>, &[LegacyInstruction]),
-        (increment, increment_rest): (Option<&(LegacyInstruction, usize)>, &[LegacyInstruction]),
-        body: &[Statement],
-        continuation: LegacyNodeId,
-    ) -> LegacyNodeId {
-        let ids = self.allocate_plan(plan, line);
-        let header = ids[plan.entry];
-        // Card FQ-20: a comma clause's further operands follow its node.
-        let increment_entry = increment.map_or(header, |(instruction, line)| {
-            let rest_entry = self.push_clause_rest(increment_rest, *line, header);
-            self.push(instruction.clone(), vec![rest_entry], *line, false)
-        });
-        self.break_targets.push(continuation);
-        self.continue_targets.push(increment_entry);
-        let body_entry = self.compile_sequence(body, increment_entry);
-        self.continue_targets.pop();
-        self.break_targets.pop();
-        self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
-        init.map_or(header, |(instruction, line)| {
-            let rest_entry = self.push_clause_rest(init_rest, *line, header);
-            self.push(instruction.clone(), vec![rest_entry], *line, false)
-        })
-    }
-
-    /// `do … while` with a desugared condition: the body runs first; the plan
-    /// is where the body's end and `continue` arrive.
-    pub(super) fn compile_planned_do_while(
-        &mut self,
-        plan: &ConditionPlan,
-        line: usize,
-        body: &[Statement],
-        continuation: LegacyNodeId,
-    ) -> LegacyNodeId {
-        let ids = self.allocate_plan(plan, line);
-        let header = ids[plan.entry];
-        self.break_targets.push(continuation);
-        self.continue_targets.push(header);
-        let body_entry = self.compile_sequence(body, header);
-        self.continue_targets.pop();
-        self.break_targets.pop();
-        self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
-        body_entry
-    }
-
-    /// `switch` with a desugared expression: the calls run once, then the
-    /// dispatch node selects a case exactly as the undesugared switch does.
-    pub(super) fn compile_planned_switch(
-        &mut self,
-        plan: &ConditionPlan,
-        line: usize,
-        body: &[Statement],
-        continuation: LegacyNodeId,
-    ) -> LegacyNodeId {
-        self.break_targets.push(continuation);
-        self.switch_cases.push(SwitchTargets::default());
-        let _body_entry = self.compile_sequence(body, continuation);
-        let targets = self.switch_cases.pop().expect("switch target scope");
-        self.break_targets.pop();
-        let mut successors = targets.entries;
-        if !targets.has_default || successors.is_empty() {
-            successors.push(continuation);
-        }
-        successors.sort_unstable();
-        successors.dedup();
-        let ids = self.allocate_plan(plan, line);
-        self.connect_plan(plan, &ids, &successors, None, false);
         ids[plan.entry]
     }
 }

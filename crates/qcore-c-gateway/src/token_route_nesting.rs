@@ -12,32 +12,19 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK, gateway rule 13za):
-//! the token route reads an `if` / `else if` chain in a loop, and refuses by
-//! name a chain longer than [`crate::legacy_c::IF_CHAIN_ARM_BOUND`] arms.
+//! Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK, gateway rule 13za) and
+//! card **`TOKEN-ROUTE-STATEMENT-NESTING-STACK`**:
+//! the token route reads both `if` / `else if` chains and arbitrarily nested
+//! statements (blocks, nested `if`, `while`, `for`, `do ... while`, `switch`)
+//! using an explicit heap stack in the parser (`Parser::run_parse_stack`), an
+//! explicit heap stack in the CFG builder (`CfgBuilder::compile_sequence`),
+//! and an iterative `Drop` implementation on `Statement`.
 //!
-//! Before this card the legacy parser read each `else if` arm by one more
-//! recursion (`parse_statement` → `parse_statement_body` → `parse_statement`),
-//! and the CFG builder compiled it by one more (`compile` →
-//! `compile_sequence` → `compile`). Both frames are large in a debug build
-//! (about 40 KiB an arm together), so a 2 MiB thread overflowed at 47 arms
-//! (debug) and 387 arms (release): a crash, not a refusal.
-//!
-//! * `Parser::parse_if_chain` reads arm after arm in token order and folds
-//!   the arms from the innermost out, so the statement tree is the one the
-//!   recursion built.
-//! * `CfgBuilder::compile_if_chain` pushes the nodes in the recursion's
-//!   order: every arm's then-body, the last else-body, then each arm's own
-//!   nodes from the last arm back to the first.
-//! * The statement tree is still nested one level per arm, and its other
-//!   readers (its drop among them) still recurse over it with small frames,
-//!   so a chain beyond the bound is refused before its next arm is read: the
-//!   body's parse fails at that arm's line, named by
-//!   [`crate::legacy_c::IF_CHAIN_REFUSAL`], which every route already
-//!   treats as an unprojected body (never `Safe`).
-//!
-//! [`if_chain_reference`] keeps the recursive reading, for the differential
-//! test only.
+//! Call-stack depth is O(1) in statement nesting depth, so 1,000+ nested
+//! `if` / `{}` / loop / `switch` blocks never overflow a 2 MiB worker thread
+//! stack in either debug or release builds, while preserving exact CFG node
+//! order, indices, and verdicts. The `if` / `else if` chain arm bound
+//! ([`crate::legacy_c::IF_CHAIN_ARM_BOUND`], rule 13za) is unchanged.
 
 /// The recursive reading of an `if` chain, kept as the differential test's
 /// reference: while set on this thread, the parser and the CFG builder read
@@ -422,6 +409,160 @@ mod tests {
             .expect("a number");
         assert_eq!(value, IF_CHAIN_ARM_BOUND);
         assert!(IF_CHAIN_REFUSAL.contains(&IF_CHAIN_ARM_BOUND.to_string()));
+    }
+
+    /// Card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`: 1,500 nested `if` blocks,
+    /// 1,500 nested bare `{}` blocks, 1,200 mixed nested statements (`if`,
+    /// `else if`, `{}`, `while`, `for`, `do ... while`, `switch`), and deep
+    /// parse-error unwinding all complete on a 2 MiB thread stack without
+    /// overflowing, while preserving exact verdicts (`Safe`, `Unsafe`, and
+    /// `MalformedFunction`).
+    #[test]
+    fn deep_statement_nesting_does_not_overflow_worker_stack() {
+        // 1. 1,500 nested `if` blocks -> Safe on a 2 MiB stack (previously
+        //    overflowed at depth 45 in debug and 1,183 in release).
+        let row = on_stack(WORKER_STACK, || {
+            analyze_legacy_c(&nested(1_500), "chain", &ResourceContracts::default())
+        })
+        .expect("1,500 nested `if` blocks are read on a 2 MiB stack");
+        assert_eq!(row.status, crate::legacy_c::AnalysisStatus::Safe);
+
+        // 2. 1,500 nested bare `{}` blocks -> Safe on a 2 MiB stack.
+        let bare_blocks = {
+            let mut body = String::from("int bare(int x) {\n");
+            for _ in 0..1_500 {
+                body.push_str("{\n");
+            }
+            body.push_str("x = x + 1;\n");
+            for _ in 0..1_500 {
+                body.push_str("}\n");
+            }
+            body.push_str("return x;\n}\n");
+            body
+        };
+        let row = on_stack(WORKER_STACK, move || {
+            analyze_legacy_c(&bare_blocks, "bare", &ResourceContracts::default())
+        })
+        .expect("1,500 nested `{}` blocks are read on a 2 MiB stack");
+        assert_eq!(row.status, crate::legacy_c::AnalysisStatus::Safe);
+
+        // 3. 1,200 nested `if` blocks containing a custody leak at the deepest
+        //    level -> Unsafe (verdict preserved, never flipped to Safe).
+        let deep_leak = {
+            let mut body = format!("{PRELUDE}int deep_leak(int x) {{\n    void *p = q_alloc();\n");
+            for level in 0..1_200 {
+                body.push_str(&format!("if (x != {level}) {{\n"));
+            }
+            body.push_str("return 1;\n");
+            for _ in 0..1_200 {
+                body.push_str("}\n");
+            }
+            body.push_str("q_free(p);\nreturn 0;\n}\n");
+            body
+        };
+        let row = on_stack(WORKER_STACK, move || {
+            let contracts = contracts();
+            analyze_legacy_c(&deep_leak, "deep_leak", &contracts)
+        })
+        .expect("1,200 nested `if` blocks with deep leak are analysed");
+        assert_eq!(row.status, crate::legacy_c::AnalysisStatus::Unsafe);
+
+        // 4. 1,000 nested `if`/`else if`/`{}` blocks plus 60 nested loop and
+        //    `switch` levels (`while`, `for`, `do ... while`, `switch`, well
+        //    above the old 45-level debug overflow) -> Safe on a 2 MiB stack.
+        let mixed = {
+            let mut body = String::from("int mixed(int x) {\n");
+            let mut closers: Vec<&str> = Vec::with_capacity(1_060);
+            for level in 0..1_000usize {
+                if level % 2 == 0 {
+                    body.push_str(&format!(
+                        "if (x == -1) return 0; else if (x != {level}) {{\n"
+                    ));
+                } else {
+                    body.push_str("{\n");
+                }
+                closers.push("}\n");
+            }
+            for level in 0..60usize {
+                match level % 4 {
+                    0 => {
+                        body.push_str("while (x > 10) {\n");
+                        closers.push("}\n");
+                    }
+                    1 => {
+                        body.push_str("for (int i = 0; i < 1; i = i + 1) {\n");
+                        closers.push("}\n");
+                    }
+                    2 => {
+                        body.push_str("do {\n");
+                        closers.push("} while (0);\n");
+                    }
+                    _ => {
+                        body.push_str("switch (x) {\ncase 0:\n");
+                        closers.push("break;\n}\n");
+                    }
+                }
+            }
+            body.push_str("x = 1;\n");
+            while let Some(closer) = closers.pop() {
+                body.push_str(closer);
+            }
+            body.push_str("return x;\n}\n");
+            body
+        };
+        let row = on_stack(WORKER_STACK, move || {
+            analyze_legacy_c(&mixed, "mixed", &ResourceContracts::default())
+        })
+        .expect("1,060 mixed nested statements are read on a 2 MiB stack");
+        assert_eq!(row.status, crate::legacy_c::AnalysisStatus::Safe);
+
+        // 5. Parse failure at depth 1,200 inside nested `while`/`if` blocks
+        //    unwinds cleanly on a 2 MiB stack (refused, never crashes).
+        let deep_malformed = {
+            let mut body = String::from("int bad(int x) {\n");
+            for level in 0..1_200usize {
+                if level % 2 == 0 {
+                    body.push_str("while (x > 10) {\n");
+                } else {
+                    body.push_str("if (x != 0) {\n");
+                }
+            }
+            body.push_str("if (x == 1 return 1;\n");
+            for _ in 0..1_200 {
+                body.push_str("}\n");
+            }
+            body.push_str("return 0;\n}\n");
+            body
+        };
+        let err = on_stack(WORKER_STACK, move || {
+            analyze_legacy_c(&deep_malformed, "bad", &ResourceContracts::default())
+        })
+        .expect_err("deeply nested malformed statement is refused");
+        assert!(
+            matches!(err, LegacyCError::MalformedFunction { reason: None, .. }),
+            "{err:?}"
+        );
+
+        // 6. Whole-unit route (Clang) on 200 nested `if` blocks (well above
+        //    the prior debug overflow at 44 and within Clang's own bracket
+        //    nesting limit) -> Safe on a 2 MiB stack.
+        if clang_available() {
+            let verdict = on_stack(WORKER_STACK, || {
+                let source = nested(200);
+                let unit = C11TranslationUnit {
+                    source: &source,
+                    ..C11TranslationUnit::default()
+                };
+                matches!(
+                    analyze_unrestricted_c11(&unit, "chain", &ResourceContracts::default()),
+                    Ok(UnrestrictedLegacyResult::Safe(_))
+                )
+            });
+            assert!(
+                verdict,
+                "the unit route reads 200 nested `if` blocks on a 2 MiB stack"
+            );
+        }
     }
 
     // ----------------------------------------------------------- measurements

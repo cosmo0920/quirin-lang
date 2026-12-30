@@ -123,12 +123,15 @@ impl Parser<'_> {
             return None;
         }
         let saved = self.probe_state();
-        let lowered = match self.expression_statement(tokens, line, None) {
-            Statement::Instruction(
+        let lowered = match self
+            .expression_statement(tokens, line, None)
+            .take_instruction()
+        {
+            Some((
                 instruction @ (LegacyInstruction::PointerStore { .. }
                 | LegacyInstruction::SubObjectStore { .. }),
                 _,
-            ) => Some(instruction),
+            )) => Some(instruction),
             _ => None,
         };
         let lowered = match lowered {

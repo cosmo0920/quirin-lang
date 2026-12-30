@@ -37,7 +37,7 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
-use super::{Parser, Statement, Token, may_write_names};
+use super::{Parser, Token, may_write_names};
 use crate::pass_correlated_loop::{Premises, body_admits, first_pass_test, guarded, pass_header};
 
 /// The parser's state for rule 11aa (see the module comment).
@@ -66,17 +66,20 @@ fn texts(tokens: &[Token]) -> Vec<&str> {
 }
 
 impl Parser<'_> {
-    /// Parse a loop body one loop deeper; a body at depth two or more
-    /// records the sites it produced as nested.
-    pub(super) fn parse_loop_body(&mut self) -> Result<Vec<Statement>, usize> {
+    /// Enter one loop body deeper; returns the first site index for
+    /// [`Self::end_loop_body`].
+    pub(super) fn begin_loop_body(&mut self) -> usize {
         self.pass_loops.depth += 1;
-        let first = self.next_site;
-        let body = self.parse_statement_body();
+        self.next_site
+    }
+
+    /// Leave a loop body entered by [`Self::begin_loop_body`]; a body at
+    /// depth two or more records the sites it produced as nested.
+    pub(super) fn end_loop_body(&mut self, first: usize) {
         if self.pass_loops.depth >= 2 && self.next_site > first {
             self.pass_loops.nested.push(first..self.next_site);
         }
         self.pass_loops.depth -= 1;
-        body
     }
 
     fn pass_body_admits(&mut self) -> bool {

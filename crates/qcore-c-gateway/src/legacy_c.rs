@@ -6455,6 +6455,84 @@ enum Statement {
     },
 }
 
+impl Statement {
+    fn take_instruction(&mut self) -> Option<(LegacyInstruction, usize)> {
+        match self {
+            Statement::Instruction(instruction, line) => Some((
+                std::mem::replace(instruction, LegacyInstruction::NoOp),
+                *line,
+            )),
+            _ => None,
+        }
+    }
+}
+
+/// Card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`: drop nested [`Statement`] trees
+/// iteratively using an explicit heap stack so deeply nested bodies (e.g.
+/// 1,000+ nested `if` / `{}` / loop blocks) never overflow a 2 MiB thread
+/// stack during drop.
+impl Drop for Statement {
+    fn drop(&mut self) {
+        fn drain_children(stmt: &mut Statement, stack: &mut Vec<Statement>) {
+            match stmt {
+                Statement::Located { inner, .. } => {
+                    if !matches!(
+                        inner.as_ref(),
+                        Statement::Instruction(..)
+                            | Statement::PathEnd(..)
+                            | Statement::Case { .. }
+                            | Statement::Label { .. }
+                            | Statement::Goto { .. }
+                            | Statement::Break { .. }
+                            | Statement::Continue { .. }
+                            | Statement::Return { .. }
+                    ) {
+                        let child = std::mem::replace(inner.as_mut(), Statement::Break { line: 0 });
+                        stack.push(child);
+                    }
+                }
+                Statement::Block(statements)
+                | Statement::While {
+                    body: statements, ..
+                }
+                | Statement::For {
+                    body: statements, ..
+                }
+                | Statement::DoWhile {
+                    body: statements, ..
+                }
+                | Statement::Switch {
+                    body: statements, ..
+                } => {
+                    stack.extend(std::mem::take(statements));
+                }
+                Statement::If {
+                    then_body,
+                    else_body,
+                    ..
+                } => {
+                    stack.extend(std::mem::take(then_body));
+                    stack.extend(std::mem::take(else_body));
+                }
+                Statement::Instruction(..)
+                | Statement::PathEnd(..)
+                | Statement::Case { .. }
+                | Statement::Label { .. }
+                | Statement::Goto { .. }
+                | Statement::Break { .. }
+                | Statement::Continue { .. }
+                | Statement::Return { .. } => {}
+            }
+        }
+
+        let mut stack = Vec::new();
+        drain_children(self, &mut stack);
+        while let Some(mut stmt) = stack.pop() {
+            drain_children(&mut stmt, &mut stack);
+        }
+    }
+}
+
 /// Card CELL-GUARD-RESULT-RANGE-CHECKED: a comparison operator of
 /// [`LegacyInstruction::BranchOnResult`] (serialisable).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -6802,6 +6880,98 @@ struct Parser<'a> {
     uncast_lowering: bool,
 }
 
+/// Saved `while` header while its body is parsed on the explicit statement
+/// stack (card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
+struct WhileHead {
+    line: usize,
+    condition: Vec<Token>,
+    condition_supported: bool,
+    condition_call: Option<Box<LegacyInstruction>>,
+    condition_access: Option<Box<LegacyInstruction>>,
+    null_condition: Option<PointerNullCondition>,
+    condition_plan: Option<Box<condition_desugar::ConditionPlan>>,
+}
+
+/// Saved `for` header while its body is parsed on the explicit statement stack
+/// (card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
+struct ForHead {
+    line: usize,
+    clauses: Vec<Token>,
+    init: Vec<Token>,
+    condition: Vec<Token>,
+    increment: Vec<Token>,
+    condition_supported: bool,
+    null_condition: Option<PointerNullCondition>,
+    condition_call: Option<Box<LegacyInstruction>>,
+    condition_access: Option<Box<LegacyInstruction>>,
+    condition_plan: Option<Box<condition_desugar::ConditionPlan>>,
+    lowered_before: usize,
+    body_start: usize,
+    pass_frame: pass_correlated_loop_route::PassFrame,
+}
+
+/// Saved `switch` header while its body is parsed on the explicit statement
+/// stack (card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
+struct SwitchHead {
+    line: usize,
+    expression: Vec<Token>,
+    expression_supported: bool,
+    expression_call: Option<Box<LegacyInstruction>>,
+    expression_access: Option<Box<LegacyInstruction>>,
+    expression_plan: Option<Box<condition_desugar::ConditionPlan>>,
+    prelude: Option<Statement>,
+}
+
+/// Next parsing goal for [`Parser::run_parse_stack`] (card
+/// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
+enum ParseGoal {
+    Block,
+    Statement,
+    StatementBody,
+    LoopBody,
+}
+
+/// Value returned by a completed child goal to its parent [`ParseFrame`].
+enum ParsedValue {
+    Stmt(Box<Statement>),
+    Body(Vec<Statement>),
+}
+
+/// Explicit heap-stack frames for statement parsing (card
+/// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`). Keeps call-stack depth O(1) in
+/// statement nesting depth while preserving exact token-order reading,
+/// pass-loop accounting, list-iteration frame scoping, and error unwinding.
+#[allow(clippy::vec_box)]
+enum ParseFrame {
+    Block {
+        opening_line: usize,
+        statements: Vec<Statement>,
+    },
+    Located {
+        offset: Option<usize>,
+    },
+    SingleStatementBody,
+    BlockStatement,
+    LoopBody {
+        first_site: usize,
+    },
+    IfThen {
+        arms: Vec<Box<IfArm>>,
+        current_arm: Box<IfArm>,
+        pass_test: Option<usize>,
+    },
+    IfElse {
+        arms: Vec<Box<IfArm>>,
+    },
+    While(Box<WhileHead>),
+    For(Box<ForHead>),
+    ListIteration(Box<list_iteration::ListIterationHead>),
+    DoWhile {
+        line: usize,
+    },
+    Switch(Box<SwitchHead>),
+}
+
 impl Parser<'_> {
     /// Consult the Clang statement index only after the old classifier has
     /// named an access refusal. Missing or ambiguous AST facts refuse.
@@ -6980,78 +7150,255 @@ impl Parser<'_> {
     }
 
     fn parse_block(&mut self) -> Result<Vec<Statement>, usize> {
-        let opening_line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
-        if self.text() != Some("{") {
-            return Err(opening_line);
+        match self.run_parse_stack(ParseGoal::Block)? {
+            ParsedValue::Body(statements) => Ok(statements),
+            ParsedValue::Stmt(_) => unreachable!("ParseGoal::Block yields Body"),
         }
-        self.cursor += 1;
-        let mut statements = Vec::new();
-        while self.cursor < self.tokens.len() && self.text() != Some("}") {
-            statements.push(self.parse_statement()?);
-        }
-        if self.text() != Some("}") {
-            return Err(self.tokens.last().map_or(opening_line, |token| token.line));
-        }
-        self.cursor += 1;
-        Ok(statements)
     }
 
-    /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `if`
-    /// statement and every `else if` arm that follows it, read in a loop.
-    ///
-    /// Each arm is read by [`Self::read_if_arms`] in token order, exactly as
-    /// the recursion it replaces read it: the arm's condition and then-body,
-    /// then its `else`. An `else` followed by `if` opens the next arm; any
-    /// other `else` body ends the chain. The arms are then folded from the
-    /// innermost out, each becoming the one statement of its predecessor's
-    /// else-body, so the statement tree is the one the recursion built.
+    /// Card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`: unwind active parser frames
+    /// in LIFO order on parse error so loop-depth, pass-loop, and
+    /// list-iteration state matches recursive unwinding.
+    fn unwind_parse_frames(&mut self, mut frames: Vec<ParseFrame>) {
+        while let Some(frame) = frames.pop() {
+            match frame {
+                ParseFrame::LoopBody { first_site } => self.end_loop_body(first_site),
+                ParseFrame::For(head) => self.leave_pass_loop(head.pass_frame, false),
+                ParseFrame::ListIteration(_) => self.cancel_list_iteration(),
+                ParseFrame::Block { .. }
+                | ParseFrame::Located { .. }
+                | ParseFrame::SingleStatementBody
+                | ParseFrame::BlockStatement
+                | ParseFrame::IfThen { .. }
+                | ParseFrame::IfElse { .. }
+                | ParseFrame::While(_)
+                | ParseFrame::DoWhile { .. }
+                | ParseFrame::Switch(_) => {}
+            }
+        }
+    }
+
+    /// Card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`: explicit heap-stack driver
+    /// for statement, block, loop, `switch`, and `if` / `else if` parsing.
+    /// Call-stack depth is O(1) in statement nesting depth; every token,
+    /// pass-loop range, list-iteration frame, and refusal line matches the
+    /// recursive parser.
+    fn run_parse_stack(&mut self, initial: ParseGoal) -> Result<ParsedValue, usize> {
+        let mut frames: Vec<ParseFrame> = Vec::new();
+        let mut goal = Some(initial);
+        let mut value: Option<ParsedValue> = None;
+        loop {
+            if let Some(next_goal) = goal.take() {
+                let step = self.step_parse_goal(next_goal, &mut frames);
+                match step {
+                    Ok(Ok(done)) => value = Some(done),
+                    Ok(Err(child_goal)) => goal = Some(child_goal),
+                    Err(line) => {
+                        self.unwind_parse_frames(frames);
+                        return Err(line);
+                    }
+                }
+                continue;
+            }
+            let current = value.take().expect("completed child yields a value");
+            let Some(frame) = frames.pop() else {
+                return Ok(current);
+            };
+            let step = self.resume_parse_frame(frame, current, &mut frames);
+            match step {
+                Ok(Ok(done)) => value = Some(done),
+                Ok(Err(child_goal)) => goal = Some(child_goal),
+                Err(line) => {
+                    self.unwind_parse_frames(frames);
+                    return Err(line);
+                }
+            }
+        }
+    }
+
+    fn step_parse_goal(
+        &mut self,
+        goal: ParseGoal,
+        frames: &mut Vec<ParseFrame>,
+    ) -> Result<Result<ParsedValue, ParseGoal>, usize> {
+        match goal {
+            ParseGoal::Block => {
+                let opening_line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
+                if self.text() != Some("{") {
+                    return Err(opening_line);
+                }
+                self.cursor += 1;
+                if self.cursor < self.tokens.len() && self.text() != Some("}") {
+                    frames.push(ParseFrame::Block {
+                        opening_line,
+                        statements: Vec::new(),
+                    });
+                    Ok(Err(ParseGoal::Statement))
+                } else if self.text() != Some("}") {
+                    Err(self.tokens.last().map_or(opening_line, |token| token.line))
+                } else {
+                    self.cursor += 1;
+                    Ok(Ok(ParsedValue::Body(Vec::new())))
+                }
+            }
+            ParseGoal::StatementBody => {
+                if self.text() == Some("{") {
+                    Ok(Err(ParseGoal::Block))
+                } else {
+                    frames.push(ParseFrame::SingleStatementBody);
+                    Ok(Err(ParseGoal::Statement))
+                }
+            }
+            ParseGoal::LoopBody => {
+                let first_site = self.begin_loop_body();
+                frames.push(ParseFrame::LoopBody { first_site });
+                Ok(Err(ParseGoal::StatementBody))
+            }
+            ParseGoal::Statement => {
+                let offset = self.tokens.get(self.cursor).and_then(|token| token.offset);
+                frames.push(ParseFrame::Located { offset });
+                self.step_statement_inner(frames)
+            }
+        }
+    }
+
+    fn resume_parse_frame(
+        &mut self,
+        frame: ParseFrame,
+        value: ParsedValue,
+        frames: &mut Vec<ParseFrame>,
+    ) -> Result<Result<ParsedValue, ParseGoal>, usize> {
+        match (frame, value) {
+            (
+                ParseFrame::Block {
+                    opening_line,
+                    mut statements,
+                },
+                ParsedValue::Stmt(statement),
+            ) => {
+                statements.push(*statement);
+                if self.cursor < self.tokens.len() && self.text() != Some("}") {
+                    frames.push(ParseFrame::Block {
+                        opening_line,
+                        statements,
+                    });
+                    Ok(Err(ParseGoal::Statement))
+                } else if self.text() != Some("}") {
+                    Err(self.tokens.last().map_or(opening_line, |token| token.line))
+                } else {
+                    self.cursor += 1;
+                    Ok(Ok(ParsedValue::Body(statements)))
+                }
+            }
+            (ParseFrame::Located { offset }, ParsedValue::Stmt(statement)) => {
+                let wrapped = match (offset, *statement) {
+                    (Some(_), inner @ Statement::Block(_)) => Box::new(inner),
+                    (Some(offset), inner) => Box::new(Statement::Located {
+                        offset,
+                        inner: Box::new(inner),
+                    }),
+                    (None, inner) => Box::new(inner),
+                };
+                Ok(Ok(ParsedValue::Stmt(wrapped)))
+            }
+            (ParseFrame::SingleStatementBody, ParsedValue::Stmt(statement)) => {
+                Ok(Ok(ParsedValue::Body(vec![*statement])))
+            }
+            (ParseFrame::BlockStatement, ParsedValue::Body(statements)) => Ok(Ok(
+                ParsedValue::Stmt(Box::new(Statement::Block(statements))),
+            )),
+            (ParseFrame::LoopBody { first_site }, ParsedValue::Body(statements)) => {
+                self.end_loop_body(first_site);
+                Ok(Ok(ParsedValue::Body(statements)))
+            }
+            (
+                ParseFrame::IfThen {
+                    mut arms,
+                    mut current_arm,
+                    pass_test,
+                },
+                ParsedValue::Body(then_body),
+            ) => {
+                current_arm.then_body = then_body;
+                if let Some(first) = pass_test {
+                    self.note_pass_test(first);
+                }
+                arms.push(current_arm);
+                if self.text() != Some("else") {
+                    return Ok(Ok(ParsedValue::Stmt(Box::new(
+                        self.fold_if_arms(arms, Vec::new()),
+                    ))));
+                }
+                self.cursor += 1;
+                if self.text() != Some("if") {
+                    frames.push(ParseFrame::IfElse { arms });
+                    return Ok(Err(ParseGoal::StatementBody));
+                }
+                let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
+                // Rule 13za: a chain beyond the bound is refused by name
+                // before its next arm is read.
+                if arms.len() == IF_CHAIN_ARM_BOUND {
+                    self.if_chain_refused.set(Some(line));
+                    return Err(line);
+                }
+                let next_arm = self.parse_if_head(line)?;
+                // Card FQ-28 (rule 11aa).
+                let next_pass_test = self
+                    .is_pass_test(&next_arm.condition)
+                    .then_some(self.next_site);
+                frames.push(ParseFrame::IfThen {
+                    arms,
+                    current_arm: next_arm,
+                    pass_test: next_pass_test,
+                });
+                Ok(Err(ParseGoal::StatementBody))
+            }
+            (ParseFrame::IfElse { arms }, ParsedValue::Body(else_body)) => Ok(Ok(
+                ParsedValue::Stmt(Box::new(self.fold_if_arms(arms, else_body))),
+            )),
+            (ParseFrame::While(head), ParsedValue::Body(body)) => Ok(Ok(ParsedValue::Stmt(
+                Box::new(self.finish_while(*head, body)),
+            ))),
+            (ParseFrame::For(head), ParsedValue::Body(body)) => Ok(Ok(ParsedValue::Stmt(
+                Box::new(self.finish_for(*head, body)),
+            ))),
+            (ParseFrame::ListIteration(head), ParsedValue::Body(body)) => Ok(Ok(
+                ParsedValue::Stmt(Box::new(self.finish_list_iteration(*head, body))),
+            )),
+            (ParseFrame::DoWhile { line }, ParsedValue::Body(body)) => Ok(Ok(ParsedValue::Stmt(
+                Box::new(self.finish_do_while(line, body)?),
+            ))),
+            (ParseFrame::Switch(head), ParsedValue::Body(body)) => Ok(Ok(ParsedValue::Stmt(
+                Box::new(self.finish_switch(*head, body)),
+            ))),
+            _ => unreachable!("parse frame and child value kind always match"),
+        }
+    }
+
+    /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK) &
+    /// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`: start reading an `if` statement
+    /// and every `else if` arm that follows it on the explicit statement stack.
     #[inline(never)]
-    fn parse_if_chain(&mut self, line: usize) -> Result<Statement, usize> {
+    fn parse_if_chain(
+        &mut self,
+        line: usize,
+        frames: &mut Vec<ParseFrame>,
+    ) -> Result<Result<ParsedValue, ParseGoal>, usize> {
         #[cfg(test)]
         if if_chain_reference::recursive() {
-            return self.parse_if_recursively(line);
+            return Ok(Ok(ParsedValue::Stmt(Box::new(
+                self.parse_if_recursively(line)?,
+            ))));
         }
-        let (arms, else_body) = self.read_if_arms(line)?;
-        Ok(self.fold_if_arms(arms, else_body))
-    }
-
-    /// The arms of a chain in token order, and its final else-body (empty
-    /// when it has none). Every local is a pointer or a vector, so the frame
-    /// a nested statement's reading stands on stays small (card FQ-55: the
-    /// nesting depth a 2 MiB thread reads must not fall below the
-    /// recursion's).
-    /// The arms stay boxed: an unboxed arm moved into the vector would take
-    /// an arm-sized slot in this frame, which nested statements stand on.
-    #[inline(never)]
-    #[allow(clippy::vec_box)]
-    fn read_if_arms(&mut self, line: usize) -> Result<(Vec<Box<IfArm>>, Vec<Statement>), usize> {
-        let mut arms = Vec::new();
-        let mut line = line;
-        loop {
-            let mut arm = self.parse_if_head(line)?;
-            // Card FQ-28 (rule 11aa).
-            let pass_test = self.is_pass_test(&arm.condition).then_some(self.next_site);
-            arm.then_body = self.parse_statement_body()?;
-            if let Some(first) = pass_test {
-                self.note_pass_test(first);
-            }
-            arms.push(arm);
-            if self.text() != Some("else") {
-                return Ok((arms, Vec::new()));
-            }
-            self.cursor += 1;
-            if self.text() != Some("if") {
-                return Ok((arms, self.parse_statement_body()?));
-            }
-            line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
-            // Rule 13za: the statement tree's other readers (its drop
-            // included) still recurse once per arm, so a chain beyond the
-            // bound is refused before its next arm is read.
-            if arms.len() == IF_CHAIN_ARM_BOUND {
-                self.if_chain_refused.set(Some(line));
-                return Err(line);
-            }
-        }
+        let arm = self.parse_if_head(line)?;
+        // Card FQ-28 (rule 11aa).
+        let pass_test = self.is_pass_test(&arm.condition).then_some(self.next_site);
+        frames.push(ParseFrame::IfThen {
+            arms: Vec::new(),
+            current_arm: arm,
+            pass_test,
+        });
+        Ok(Err(ParseGoal::StatementBody))
     }
 
     /// The arms folded from the innermost out: each arm's statement is the
@@ -7268,81 +7615,401 @@ impl Parser<'_> {
     }
 
     fn parse_statement(&mut self) -> Result<Statement, usize> {
-        let offset = self.tokens.get(self.cursor).and_then(|token| token.offset);
-        let statement = self.parse_statement_inner()?;
-        match (offset, statement) {
-            (Some(_), inner @ Statement::Block(_)) => Ok(inner),
-            (Some(offset), inner) => Ok(Statement::Located {
-                offset,
-                inner: Box::new(inner),
-            }),
-            (None, inner) => Ok(inner),
+        match self.run_parse_stack(ParseGoal::Statement)? {
+            ParsedValue::Stmt(statement) => Ok(*statement),
+            ParsedValue::Body(_) => unreachable!("ParseGoal::Statement yields Stmt"),
         }
     }
 
-    fn parse_statement_inner(&mut self) -> Result<Statement, usize> {
+    #[inline(never)]
+    fn parse_while_head(&mut self, line: usize) -> Result<Box<WhileHead>, usize> {
+        self.cursor += 1;
+        let condition = self.take_parenthesized()?;
+        let condition_supported = self.supported_expression(&condition, ExpressionRole::Decides);
+        // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
+        // the `if` arm).
+        let null_condition = self.null_condition(&condition);
+        let condition_call = (!condition_supported)
+            .then(|| self.condition_call_instruction(&condition))
+            .flatten()
+            .map(Box::new);
+        let condition_access = (!condition_supported && condition_call.is_none())
+            .then(|| self.condition_access(&condition))
+            .flatten();
+        #[cfg(feature = "indirect-census")]
+        self.census_traversal_condition(
+            line,
+            "while",
+            &condition,
+            !condition_supported && condition_call.is_none() && null_condition.is_none(),
+        );
+        // Card W44-BRANCH-CONDITION-CALLS.
+        let refused = !condition_supported
+            && condition_call.is_none()
+            && condition_access.is_none()
+            && null_condition.is_none();
+        let condition_plan = self
+            .planned_condition(line, &condition, condition_desugar::Position::Loop, refused)
+            // Card AG3-CONDITION-RETURN-CALLS (rule 63).
+            .or_else(|| {
+                self.condition_leaf_reads(&condition, condition_desugar::Position::Loop, refused)
+            })
+            // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
+            .or_else(|| {
+                self.bare_connective_null_plan(
+                    &condition,
+                    condition_desugar::Position::Loop,
+                    condition_supported,
+                    null_condition.is_some(),
+                )
+            });
+        Ok(Box::new(WhileHead {
+            line,
+            condition,
+            condition_supported,
+            condition_call,
+            condition_access,
+            null_condition,
+            condition_plan,
+        }))
+    }
+
+    #[inline(never)]
+    fn finish_while(&self, head: WhileHead, body: Vec<Statement>) -> Statement {
+        Statement::While {
+            line: head.line,
+            writes: self.expression_writes(&head.condition),
+            condition_supported: head.condition_supported,
+            condition_call: head.condition_call,
+            condition_access: head.condition_access,
+            null_condition: head.null_condition,
+            condition_plan: head.condition_plan,
+            body,
+        }
+    }
+
+    #[inline(never)]
+    fn parse_for_head(&mut self, clauses: Vec<Token>, line: usize) -> Option<Box<ForHead>> {
+        let [init, _stripped_condition, increment] = split_for_clauses(&clauses)?;
+        // The condition is classified from its original spelling; the
+        // other two clauses keep the stripped one they have today.
+        let condition = for_condition_tokens(&clauses)?;
+        let condition_supported = self.supported_expression(&condition, ExpressionRole::Decides);
+        // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
+        // the `if` arm).
+        let null_condition = self.null_condition(&condition);
+        let condition_call = (!condition_supported && !condition.is_empty())
+            .then(|| self.condition_call_instruction(&condition))
+            .flatten()
+            .map(Box::new);
+        let lowered_before = self.element_lowerings;
+        let body_start = self.cursor;
+        let condition_access = (!condition_supported && condition_call.is_none())
+            .then(|| self.condition_access(&condition))
+            .flatten();
+        #[cfg(feature = "indirect-census")]
+        self.census_traversal_condition(
+            line,
+            "for",
+            &condition,
+            !condition_supported && condition_call.is_none() && null_condition.is_none(),
+        );
+        // Card W44-BRANCH-CONDITION-CALLS.
+        let refused = !condition_supported
+            && condition_call.is_none()
+            && condition_access.is_none()
+            && null_condition.is_none();
+        let condition_plan = self
+            .planned_condition(
+                line,
+                &condition,
+                condition_desugar::Position::ForLoop,
+                refused,
+            )
+            // Card AG3-CONDITION-RETURN-CALLS (rule 63).
+            .or_else(|| {
+                self.condition_leaf_reads(&condition, condition_desugar::Position::ForLoop, refused)
+            })
+            // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
+            .or_else(|| {
+                self.bare_connective_null_plan(
+                    &condition,
+                    condition_desugar::Position::ForLoop,
+                    condition_supported,
+                    null_condition.is_some(),
+                )
+            });
+        // Card FQ-28 (rule 11aa).
+        let pass_frame = self.enter_pass_loop(&init, &condition, &increment);
+        Some(Box::new(ForHead {
+            line,
+            clauses,
+            init,
+            condition,
+            increment,
+            condition_supported,
+            null_condition,
+            condition_call,
+            condition_access,
+            condition_plan,
+            lowered_before,
+            body_start,
+            pass_frame,
+        }))
+    }
+
+    #[inline(never)]
+    fn finish_for(&mut self, head: ForHead, body: Vec<Statement>) -> Statement {
+        self.leave_pass_loop(head.pass_frame, true);
+        let body_end = self.cursor;
+        let line = head.line;
+        // Card W45-PARENTHESISED-CALLEE: a clause whose stripped
+        // spelling lost its groups is never admitted from it.
+        let original = parenthesised_callee::for_clauses(&head.clauses);
+        // Card FQ-20: a clause is its instructions in order; the first
+        // is the clause's node, the rest follow it.
+        let split = |mut lowered: Vec<LegacyInstruction>| {
+            let rest = lowered.split_off(1.min(lowered.len()));
+            (lowered.pop(), rest)
+        };
+        let (init, init_rest) = if head.init.is_empty() {
+            (None, Vec::new())
+        } else {
+            let original = original.as_ref().map(|clauses| clauses[0].as_slice());
+            let (first, rest) = split(self.classify_for_clause(&head.init, original));
+            (first.map(|first| Box::new((first, line))), rest)
+        };
+        let increment_clause = head.increment.clone();
+        let (increment, increment_rest) = if head.increment.is_empty() {
+            (None, Vec::new())
+        } else {
+            let original = original.as_ref().map(|clauses| clauses[2].as_slice());
+            let (first, rest) = split(self.classify_for_clause(&head.increment, original));
+            (first.map(|first| Box::new((first, line))), rest)
+        };
+        // A counted loop's recognition reads one init and one step.
+        let counted = (self.element_lowerings > head.lowered_before
+            && init_rest.is_empty()
+            && increment_rest.is_empty()
+            && head.condition_supported
+            && head.condition_call.is_none()
+            && head.null_condition.is_none()
+            && head.condition_plan.is_none())
+        .then(|| {
+            self.counted_loop(
+                init.as_deref(),
+                &head.condition,
+                &increment_clause,
+                increment.as_deref(),
+                &self.tokens[head.body_start..body_end],
+            )
+        })
+        .flatten();
+        // Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: suppress the
+        // zero-iteration entry exit only when the unstripped init and
+        // condition clauses prove the first test statically true.
+        let first_iteration_guaranteed = init.is_some()
+            && init_rest.is_empty()
+            && !head.condition.is_empty()
+            && head.condition_supported
+            && head.condition_call.is_none()
+            && head.condition_access.is_none()
+            && head.null_condition.is_none()
+            && head.condition_plan.is_none()
+            && original.as_ref().is_some_and(|clauses| {
+                let init_texts: Vec<&str> =
+                    clauses[0].iter().map(|token| token.text.as_str()).collect();
+                let cond_texts: Vec<&str> = head
+                    .condition
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect();
+                crate::counted_loop_first_iteration::for_first_iteration_guaranteed(
+                    &init_texts,
+                    &cond_texts,
+                    |name| self.frame_protected.contains(name),
+                    |name| self.collection_types.integer(name),
+                )
+            });
+        #[cfg(feature = "indirect-census")]
+        {
+            let clauses = split_for_clauses(&head.clauses).unwrap_or_default();
+            if let Some(clause) = &init {
+                self.census_traversal_statement(line, "for-init", &clauses[0], &clause.0);
+            }
+            if let Some(clause) = &increment {
+                self.census_traversal_statement(line, "for-increment", &clauses[2], &clause.0);
+            }
+        }
+        Statement::For {
+            line,
+            counted,
+            first_iteration_guaranteed,
+            writes: self.expression_writes(&head.condition),
+            init,
+            condition_always_true: head.condition.is_empty(),
+            condition_supported: head.condition_supported,
+            condition_call: head.condition_call,
+            condition_access: head.condition_access,
+            null_condition: head.null_condition,
+            condition_plan: head.condition_plan,
+            increment,
+            list_step: None,
+            init_rest,
+            increment_rest,
+            body,
+        }
+    }
+
+    #[inline(never)]
+    fn finish_do_while(&mut self, line: usize, body: Vec<Statement>) -> Result<Statement, usize> {
+        if self.text() != Some("while") {
+            return Err(line);
+        }
+        self.cursor += 1;
+        let condition = self.take_parenthesized()?;
+        if self.text() != Some(";") {
+            return Err(line);
+        }
+        self.cursor += 1;
+        let condition_supported = self.supported_expression(&condition, ExpressionRole::Decides);
+        // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
+        // the `if` arm).
+        let null_condition = self.null_condition(&condition);
+        let condition_call = (!condition_supported)
+            .then(|| self.condition_call_instruction(&condition))
+            .flatten()
+            .map(Box::new);
+        let condition_access = (!condition_supported && condition_call.is_none())
+            .then(|| self.condition_access(&condition))
+            .flatten();
+        #[cfg(feature = "indirect-census")]
+        self.census_traversal_condition(
+            line,
+            "do-while",
+            &condition,
+            !condition_supported && condition_call.is_none() && null_condition.is_none(),
+        );
+        // Card W44-BRANCH-CONDITION-CALLS. The body was parsed first,
+        // as C writes it; its sites precede the condition's.
+        let refused = !condition_supported
+            && condition_call.is_none()
+            && condition_access.is_none()
+            && null_condition.is_none();
+        let condition_plan = self
+            .planned_condition(
+                line,
+                &condition,
+                condition_desugar::Position::DoWhile,
+                refused,
+            )
+            // Card AG3-CONDITION-RETURN-CALLS (rule 63).
+            .or_else(|| {
+                self.condition_leaf_reads(&condition, condition_desugar::Position::DoWhile, refused)
+            })
+            // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
+            .or_else(|| {
+                self.bare_connective_null_plan(
+                    &condition,
+                    condition_desugar::Position::DoWhile,
+                    condition_supported,
+                    null_condition.is_some(),
+                )
+            });
+        Ok(Statement::DoWhile {
+            line,
+            writes: self.expression_writes(&condition),
+            condition_supported,
+            condition_call,
+            condition_access,
+            condition_is_literal_zero: condition_is_literal_zero(&condition),
+            null_condition,
+            condition_plan,
+            body,
+        })
+    }
+
+    #[inline(never)]
+    fn parse_switch_head(&mut self, line: usize) -> Result<Box<SwitchHead>, usize> {
+        self.cursor += 1;
+        let expression = self.take_parenthesized()?;
+        let expression_supported = self.supported_expression(&expression, ExpressionRole::Decides);
+        let expression_call = (!expression_supported)
+            .then(|| self.condition_call_instruction(&expression))
+            .flatten()
+            .map(Box::new);
+        let expression_access = (!expression_supported && expression_call.is_none())
+            .then(|| self.condition_access(&expression))
+            .flatten();
+        #[cfg(feature = "indirect-census")]
+        self.census_traversal_condition(
+            line,
+            "switch",
+            &expression,
+            !expression_supported && expression_call.is_none(),
+        );
+        // Card W44-BRANCH-CONDITION-CALLS.
+        let expression_plan = self.planned_condition(
+            line,
+            &expression,
+            condition_desugar::Position::Switch,
+            !expression_supported && expression_call.is_none() && expression_access.is_none(),
+        );
+        // Card FQ-23 hook (rule 10za): a value `?:` or connective in
+        // the controlling expression every route above refused is
+        // evaluated as rule 10z evaluates a fresh temporary's
+        // initializer; the switch then dispatches without a read.
+        let prelude = self.connective_switch(
+            &expression,
+            line,
+            !expression_supported
+                && expression_call.is_none()
+                && expression_access.is_none()
+                && expression_plan.is_none(),
+        );
+        // End of the FQ-23 hook.
+        Ok(Box::new(SwitchHead {
+            line,
+            expression,
+            expression_supported,
+            expression_call,
+            expression_access,
+            expression_plan,
+            prelude,
+        }))
+    }
+
+    #[inline(never)]
+    fn finish_switch(&self, head: SwitchHead, body: Vec<Statement>) -> Statement {
+        let switch = Statement::Switch {
+            line: head.line,
+            writes: self.expression_writes(&head.expression),
+            expression_supported: head.expression_supported || head.prelude.is_some(),
+            expression_call: head.expression_call,
+            expression_access: head.expression_access,
+            expression_plan: head.expression_plan,
+            body,
+        };
+        match head.prelude {
+            Some(prelude) => Statement::Block(vec![prelude, switch]),
+            None => switch,
+        }
+    }
+
+    fn step_statement_inner(
+        &mut self,
+        frames: &mut Vec<ParseFrame>,
+    ) -> Result<Result<ParsedValue, ParseGoal>, usize> {
         let line = self.tokens.get(self.cursor).map_or(1, |token| token.line);
         match self.text() {
-            // Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `else if`
-            // chain is read arm by arm in a loop, not by one recursion per arm.
-            Some("if") => self.parse_if_chain(line),
+            // Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK) &
+            // TOKEN-ROUTE-STATEMENT-NESTING-STACK: an `if` / `else if` chain
+            // is read on the explicit statement stack.
+            Some("if") => self.parse_if_chain(line, frames),
             Some("while") => {
-                self.cursor += 1;
-                let condition = self.take_parenthesized()?;
-                let condition_supported =
-                    self.supported_expression(&condition, ExpressionRole::Decides);
-                // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
-                // the `if` arm).
-                let null_condition = self.null_condition(&condition);
-                let condition_call = (!condition_supported)
-                    .then(|| self.condition_call_instruction(&condition))
-                    .flatten()
-                    .map(Box::new);
-                let condition_access = (!condition_supported && condition_call.is_none())
-                    .then(|| self.condition_access(&condition))
-                    .flatten();
-                #[cfg(feature = "indirect-census")]
-                self.census_traversal_condition(
-                    line,
-                    "while",
-                    &condition,
-                    !condition_supported && condition_call.is_none() && null_condition.is_none(),
-                );
-                // Card W44-BRANCH-CONDITION-CALLS.
-                let refused = !condition_supported
-                    && condition_call.is_none()
-                    && condition_access.is_none()
-                    && null_condition.is_none();
-                let condition_plan = self
-                    .planned_condition(line, &condition, condition_desugar::Position::Loop, refused)
-                    // Card AG3-CONDITION-RETURN-CALLS (rule 63).
-                    .or_else(|| {
-                        self.condition_leaf_reads(
-                            &condition,
-                            condition_desugar::Position::Loop,
-                            refused,
-                        )
-                    })
-                    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
-                    .or_else(|| {
-                        self.bare_connective_null_plan(
-                            &condition,
-                            condition_desugar::Position::Loop,
-                            condition_supported,
-                            null_condition.is_some(),
-                        )
-                    });
-                let body = self.parse_loop_body()?;
-                Ok(Statement::While {
-                    line,
-                    writes: self.expression_writes(&condition),
-                    condition_supported,
-                    condition_call,
-                    condition_access,
-                    null_condition,
-                    condition_plan,
-                    body,
-                })
+                let head = self.parse_while_head(line)?;
+                frames.push(ParseFrame::While(head));
+                Ok(Err(ParseGoal::LoopBody))
             }
             Some("for") => {
                 self.cursor += 1;
@@ -7350,318 +8017,38 @@ impl Parser<'_> {
                 // Card W45-FB-BACKLOG-CUSTODY: an intrusive-list header the
                 // premises admit is the whole statement; anything else keeps
                 // the lowering below.
-                if let Some(statement) = self.list_iteration_statement(&clauses, line)? {
-                    return Ok(statement);
+                if let Some(head) = self.begin_list_iteration(&clauses, line) {
+                    frames.push(ParseFrame::ListIteration(head));
+                    return Ok(Err(ParseGoal::LoopBody));
                 }
-                let Some([init, _stripped_condition, increment]) = split_for_clauses(&clauses)
-                else {
-                    return Ok(Statement::Instruction(
+                match self.parse_for_head(clauses, line) {
+                    Some(head) => {
+                        frames.push(ParseFrame::For(head));
+                        Ok(Err(ParseGoal::LoopBody))
+                    }
+                    None => Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Instruction(
                         LegacyInstruction::Unknown {
                             description: "malformed for-loop clauses".to_owned(),
                             writes: RefusedWrites::Unbounded,
                         },
                         line,
-                    ));
-                };
-                // The condition is classified from its original spelling; the
-                // other two clauses keep the stripped one they have today.
-                let Some(condition) = for_condition_tokens(&clauses) else {
-                    return Ok(Statement::Instruction(
-                        LegacyInstruction::Unknown {
-                            description: "malformed for-loop clauses".to_owned(),
-                            writes: RefusedWrites::Unbounded,
-                        },
-                        line,
-                    ));
-                };
-                let condition_supported =
-                    self.supported_expression(&condition, ExpressionRole::Decides);
-                // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
-                // the `if` arm).
-                let null_condition = self.null_condition(&condition);
-                let condition_call = (!condition_supported && !condition.is_empty())
-                    .then(|| self.condition_call_instruction(&condition))
-                    .flatten()
-                    .map(Box::new);
-                let lowered_before = self.element_lowerings;
-                let body_start = self.cursor;
-                let condition_access = (!condition_supported && condition_call.is_none())
-                    .then(|| self.condition_access(&condition))
-                    .flatten();
-                #[cfg(feature = "indirect-census")]
-                self.census_traversal_condition(
-                    line,
-                    "for",
-                    &condition,
-                    !condition_supported && condition_call.is_none() && null_condition.is_none(),
-                );
-                // Card W44-BRANCH-CONDITION-CALLS.
-                let refused = !condition_supported
-                    && condition_call.is_none()
-                    && condition_access.is_none()
-                    && null_condition.is_none();
-                let condition_plan = self
-                    .planned_condition(
-                        line,
-                        &condition,
-                        condition_desugar::Position::ForLoop,
-                        refused,
-                    )
-                    // Card AG3-CONDITION-RETURN-CALLS (rule 63).
-                    .or_else(|| {
-                        self.condition_leaf_reads(
-                            &condition,
-                            condition_desugar::Position::ForLoop,
-                            refused,
-                        )
-                    })
-                    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
-                    .or_else(|| {
-                        self.bare_connective_null_plan(
-                            &condition,
-                            condition_desugar::Position::ForLoop,
-                            condition_supported,
-                            null_condition.is_some(),
-                        )
-                    });
-                // Card FQ-28 (rule 11aa).
-                let pass_frame = self.enter_pass_loop(&init, &condition, &increment);
-                let body = self.parse_loop_body();
-                self.leave_pass_loop(pass_frame, body.is_ok());
-                let body = body?;
-                let body_end = self.cursor;
-                // Card W45-PARENTHESISED-CALLEE: a clause whose stripped
-                // spelling lost its groups is never admitted from it.
-                let original = parenthesised_callee::for_clauses(&clauses);
-                // Card FQ-20: a clause is its instructions in order; the first
-                // is the clause's node, the rest follow it.
-                let split = |mut lowered: Vec<LegacyInstruction>| {
-                    let rest = lowered.split_off(1.min(lowered.len()));
-                    (lowered.pop(), rest)
-                };
-                let (init, init_rest) = if init.is_empty() {
-                    (None, Vec::new())
-                } else {
-                    let original = original.as_ref().map(|clauses| clauses[0].as_slice());
-                    let (first, rest) = split(self.classify_for_clause(&init, original));
-                    (first.map(|first| Box::new((first, line))), rest)
-                };
-                let increment_clause = increment.clone();
-                let (increment, increment_rest) = if increment.is_empty() {
-                    (None, Vec::new())
-                } else {
-                    let original = original.as_ref().map(|clauses| clauses[2].as_slice());
-                    let (first, rest) = split(self.classify_for_clause(&increment, original));
-                    (first.map(|first| Box::new((first, line))), rest)
-                };
-                // A counted loop's recognition reads one init and one step.
-                let counted = (self.element_lowerings > lowered_before
-                    && init_rest.is_empty()
-                    && increment_rest.is_empty()
-                    && condition_supported
-                    && condition_call.is_none()
-                    && null_condition.is_none()
-                    && condition_plan.is_none())
-                .then(|| {
-                    self.counted_loop(
-                        init.as_deref(),
-                        &condition,
-                        &increment_clause,
-                        increment.as_deref(),
-                        &self.tokens[body_start..body_end],
-                    )
-                })
-                .flatten();
-                // Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: suppress the
-                // zero-iteration entry exit only when the unstripped init and
-                // condition clauses prove the first test statically true.
-                let first_iteration_guaranteed = init.is_some()
-                    && init_rest.is_empty()
-                    && !condition.is_empty()
-                    && condition_supported
-                    && condition_call.is_none()
-                    && condition_access.is_none()
-                    && null_condition.is_none()
-                    && condition_plan.is_none()
-                    && original.as_ref().is_some_and(|clauses| {
-                        let init_texts: Vec<&str> =
-                            clauses[0].iter().map(|token| token.text.as_str()).collect();
-                        let cond_texts: Vec<&str> =
-                            condition.iter().map(|token| token.text.as_str()).collect();
-                        crate::counted_loop_first_iteration::for_first_iteration_guaranteed(
-                            &init_texts,
-                            &cond_texts,
-                            |name| self.frame_protected.contains(name),
-                            |name| self.collection_types.integer(name),
-                        )
-                    });
-                #[cfg(feature = "indirect-census")]
-                {
-                    let clauses = split_for_clauses(&clauses).unwrap_or_default();
-                    if let Some(clause) = &init {
-                        self.census_traversal_statement(line, "for-init", &clauses[0], &clause.0);
-                    }
-                    if let Some(clause) = &increment {
-                        self.census_traversal_statement(
-                            line,
-                            "for-increment",
-                            &clauses[2],
-                            &clause.0,
-                        );
-                    }
+                    ))))),
                 }
-                Ok(Statement::For {
-                    line,
-                    counted,
-                    first_iteration_guaranteed,
-                    writes: self.expression_writes(&condition),
-                    init,
-                    condition_always_true: condition.is_empty(),
-                    condition_supported,
-                    condition_call,
-                    condition_access,
-                    null_condition,
-                    condition_plan,
-                    increment,
-                    list_step: None,
-                    init_rest,
-                    increment_rest,
-                    body,
-                })
             }
             Some("do") => {
                 self.cursor += 1;
-                let body = self.parse_loop_body()?;
-                if self.text() != Some("while") {
-                    return Err(line);
-                }
-                self.cursor += 1;
-                let condition = self.take_parenthesized()?;
-                if self.text() != Some(";") {
-                    return Err(line);
-                }
-                self.cursor += 1;
-                let condition_supported =
-                    self.supported_expression(&condition, ExpressionRole::Decides);
-                // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
-                // the `if` arm).
-                let null_condition = self.null_condition(&condition);
-                let condition_call = (!condition_supported)
-                    .then(|| self.condition_call_instruction(&condition))
-                    .flatten()
-                    .map(Box::new);
-                let condition_access = (!condition_supported && condition_call.is_none())
-                    .then(|| self.condition_access(&condition))
-                    .flatten();
-                #[cfg(feature = "indirect-census")]
-                self.census_traversal_condition(
-                    line,
-                    "do-while",
-                    &condition,
-                    !condition_supported && condition_call.is_none() && null_condition.is_none(),
-                );
-                // Card W44-BRANCH-CONDITION-CALLS. The body was parsed first,
-                // as C writes it; its sites precede the condition's.
-                let refused = !condition_supported
-                    && condition_call.is_none()
-                    && condition_access.is_none()
-                    && null_condition.is_none();
-                let condition_plan = self
-                    .planned_condition(
-                        line,
-                        &condition,
-                        condition_desugar::Position::DoWhile,
-                        refused,
-                    )
-                    // Card AG3-CONDITION-RETURN-CALLS (rule 63).
-                    .or_else(|| {
-                        self.condition_leaf_reads(
-                            &condition,
-                            condition_desugar::Position::DoWhile,
-                            refused,
-                        )
-                    })
-                    // Card BARE-CONNECTIVE-NULL-LEAF-LOOP-POSITIONS (rule 5h amended).
-                    .or_else(|| {
-                        self.bare_connective_null_plan(
-                            &condition,
-                            condition_desugar::Position::DoWhile,
-                            condition_supported,
-                            null_condition.is_some(),
-                        )
-                    });
-                Ok(Statement::DoWhile {
-                    line,
-                    writes: self.expression_writes(&condition),
-                    condition_supported,
-                    condition_call,
-                    condition_access,
-                    condition_is_literal_zero: condition_is_literal_zero(&condition),
-                    null_condition,
-                    condition_plan,
-                    body,
-                })
+                frames.push(ParseFrame::DoWhile { line });
+                Ok(Err(ParseGoal::LoopBody))
             }
             Some("switch") => {
-                self.cursor += 1;
-                let expression = self.take_parenthesized()?;
-                let expression_supported =
-                    self.supported_expression(&expression, ExpressionRole::Decides);
-                let expression_call = (!expression_supported)
-                    .then(|| self.condition_call_instruction(&expression))
-                    .flatten()
-                    .map(Box::new);
-                let expression_access = (!expression_supported && expression_call.is_none())
-                    .then(|| self.condition_access(&expression))
-                    .flatten();
-                #[cfg(feature = "indirect-census")]
-                self.census_traversal_condition(
-                    line,
-                    "switch",
-                    &expression,
-                    !expression_supported && expression_call.is_none(),
-                );
-                // Card W44-BRANCH-CONDITION-CALLS.
-                let expression_plan = self.planned_condition(
-                    line,
-                    &expression,
-                    condition_desugar::Position::Switch,
-                    !expression_supported
-                        && expression_call.is_none()
-                        && expression_access.is_none(),
-                );
-                // Card FQ-23 hook (rule 10za): a value `?:` or connective in
-                // the controlling expression every route above refused is
-                // evaluated as rule 10z evaluates a fresh temporary's
-                // initializer; the switch then dispatches without a read.
-                let prelude = self.connective_switch(
-                    &expression,
-                    line,
-                    !expression_supported
-                        && expression_call.is_none()
-                        && expression_access.is_none()
-                        && expression_plan.is_none(),
-                );
-                // End of the FQ-23 hook.
-                let body = self.parse_statement_body()?;
-                let switch = Statement::Switch {
-                    line,
-                    writes: self.expression_writes(&expression),
-                    expression_supported: expression_supported || prelude.is_some(),
-                    expression_call,
-                    expression_access,
-                    expression_plan,
-                    body,
-                };
-                Ok(match prelude {
-                    Some(prelude) => Statement::Block(vec![prelude, switch]),
-                    None => switch,
-                })
+                let head = self.parse_switch_head(line)?;
+                frames.push(ParseFrame::Switch(head));
+                Ok(Err(ParseGoal::StatementBody))
             }
             Some("case") => {
                 self.cursor += 1;
                 let expression = self.consume_to_colon()?;
-                Ok(Statement::Case {
+                Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Case {
                     line,
                     writes: self.expression_writes(&expression),
                     // A `case` label is an integer constant expression: no call and
@@ -7670,7 +8057,7 @@ impl Parser<'_> {
                     // deliberately (W4-EXPR-POS-CASE).
                     expression_supported: supported_neutral_expression(&expression),
                     is_default: false,
-                })
+                }))))
             }
             Some("default") => {
                 self.cursor += 1;
@@ -7678,12 +8065,12 @@ impl Parser<'_> {
                     return Err(line);
                 }
                 self.cursor += 1;
-                Ok(Statement::Case {
+                Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Case {
                     line,
                     writes: RefusedWrites::Unbounded,
                     expression_supported: true,
                     is_default: true,
-                })
+                }))))
             }
             Some("goto") => {
                 self.cursor += 1;
@@ -7692,7 +8079,9 @@ impl Parser<'_> {
                 // rather than failing the whole parse.
                 if self.text() == Some("*") {
                     let tokens = self.consume_to_semicolon()?;
-                    return Ok(self.computed_goto(&tokens, line));
+                    return Ok(Ok(ParsedValue::Stmt(Box::new(
+                        self.computed_goto(&tokens, line),
+                    ))));
                 }
                 let Some(label) = self.text().filter(|text| is_identifier(text)) else {
                     return Err(line);
@@ -7703,7 +8092,10 @@ impl Parser<'_> {
                     return Err(line);
                 }
                 self.cursor += 1;
-                Ok(Statement::Goto { line, label })
+                Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Goto {
+                    line,
+                    label,
+                }))))
             }
             Some("break") => {
                 self.cursor += 1;
@@ -7711,7 +8103,7 @@ impl Parser<'_> {
                     return Err(line);
                 }
                 self.cursor += 1;
-                Ok(Statement::Break { line })
+                Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Break { line }))))
             }
             Some("continue") => {
                 self.cursor += 1;
@@ -7719,7 +8111,9 @@ impl Parser<'_> {
                     return Err(line);
                 }
                 self.cursor += 1;
-                Ok(Statement::Continue { line })
+                Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Continue {
+                    line,
+                }))))
             }
             Some("return") => {
                 self.cursor += 1;
@@ -7730,12 +8124,12 @@ impl Parser<'_> {
                 // repair asked first: a pointer C converts to a truth value
                 // is no escape.
                 if let Some(tested) = self.pointer_test_return(&expression, line) {
-                    return Ok(tested);
+                    return Ok(Ok(ParsedValue::Stmt(Box::new(tested))));
                 }
                 // Card R134-2 (rule 114): top-level `return C ? E1 : E2;`
                 // desugared to `if (C) { return E1; } else { return E2; }`.
                 if let Some(desugared) = self.return_ternary_desugar(&expression, line) {
-                    return Ok(desugared);
+                    return Ok(Ok(ParsedValue::Stmt(Box::new(desugared))));
                 }
                 let statement = self.return_statement(expression.clone(), line);
                 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the return
@@ -7752,9 +8146,12 @@ impl Parser<'_> {
                 // Card GAPO-RETURN-CORRECTNESS (rule 15z), parity runs only:
                 // the statement-only rules this return's lowering would need.
                 self.record_return_route_gaps(&expression, line, &lowered);
-                Ok(lowered)
+                Ok(Ok(ParsedValue::Stmt(Box::new(lowered))))
             }
-            Some("{") => Ok(Statement::Block(self.parse_block()?)),
+            Some("{") => {
+                frames.push(ParseFrame::BlockStatement);
+                Ok(Err(ParseGoal::Block))
+            }
             Some(name)
                 if is_identifier(name)
                     && self
@@ -7765,7 +8162,10 @@ impl Parser<'_> {
             {
                 let name = name.to_owned();
                 self.cursor += 2;
-                Ok(Statement::Label { line, name })
+                Ok(Ok(ParsedValue::Stmt(Box::new(Statement::Label {
+                    line,
+                    name,
+                }))))
             }
             Some(_) => {
                 let origin = self.cursor;
@@ -7773,9 +8173,13 @@ impl Parser<'_> {
                 // Card LATER-DECLARATOR-INITIALISER-UNREAD (rule 74k): several
                 // init-declarators, read as one declaration per statement.
                 if let Some(split) = self.later_declarator_statement(&tokens, line) {
-                    return Ok(split);
+                    return Ok(Ok(ParsedValue::Stmt(Box::new(split))));
                 }
-                Ok(self.expression_statement(&tokens, line, Some(origin)))
+                Ok(Ok(ParsedValue::Stmt(Box::new(self.expression_statement(
+                    &tokens,
+                    line,
+                    Some(origin),
+                )))))
             }
             None => Err(line),
         }
@@ -8275,11 +8679,11 @@ impl Parser<'_> {
         )
     }
 
+    #[cfg(test)]
     fn parse_statement_body(&mut self) -> Result<Vec<Statement>, usize> {
-        if self.text() == Some("{") {
-            self.parse_block()
-        } else {
-            Ok(vec![self.parse_statement()?])
+        match self.run_parse_stack(ParseGoal::StatementBody)? {
+            ParsedValue::Body(statements) => Ok(statements),
+            ParsedValue::Stmt(_) => unreachable!("ParseGoal::StatementBody yields Body"),
         }
     }
 

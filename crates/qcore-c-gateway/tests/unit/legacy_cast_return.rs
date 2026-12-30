@@ -71,19 +71,20 @@ fn an_uncommitted_operand_under_a_non_pointer_target_keeps_its_answer() {
 
 #[test]
 fn a_refusal_is_a_node_before_a_placeless_exit() {
+    let stmt = refusal(7, RefusedWrites::Unbounded);
     let Statement::Return {
         returned_place,
         returned_evaluation: Some(evaluation),
         returned_evaluation_escapes,
         ..
-    } = refusal(7, RefusedWrites::Unbounded)
+    } = &stmt
     else {
         panic!("a refusal answers with a return statement carrying its node");
     };
-    assert_eq!(returned_place, None);
+    assert_eq!(*returned_place, None);
     assert!(!returned_evaluation_escapes);
     assert!(matches!(
-        *evaluation,
-        LegacyInstruction::Unknown { ref description, .. } if description == CAST_RETURN_REFUSAL
+        evaluation.as_ref(),
+        LegacyInstruction::Unknown { description, .. } if description == CAST_RETURN_REFUSAL
     ));
 }

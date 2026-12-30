@@ -326,7 +326,8 @@ impl Parser<'_> {
         let site = self.next_site;
         self.next_site += 1;
         let line = *at_line.max(&line);
-        let Statement::Instruction(fallback, _) = statement else {
+        let mut statement = statement;
+        let Some((fallback, _)) = statement.take_instruction() else {
             unreachable!("matched above")
         };
         Statement::Instruction(

@@ -335,19 +335,22 @@ impl Parser<'_> {
         rule::record(&self.typed_path_function, line, &spelled, Ok(()));
         // The fallback is the gate's refusal, under rule 38i's name where
         // rule 38i names it.
-        let fallback = match self.member_custody_attribution(
-            tokens,
-            line,
-            Statement::Instruction(
-                LegacyInstruction::Unknown {
-                    description: GATE_REFUSAL.to_owned(),
-                    writes: writes.clone(),
-                },
+        let fallback = match self
+            .member_custody_attribution(
+                tokens,
                 line,
-            ),
-        ) {
-            Statement::Instruction(instruction, _) => instruction,
-            _ => LegacyInstruction::Unknown {
+                Statement::Instruction(
+                    LegacyInstruction::Unknown {
+                        description: GATE_REFUSAL.to_owned(),
+                        writes: writes.clone(),
+                    },
+                    line,
+                ),
+            )
+            .take_instruction()
+        {
+            Some((instruction, _)) => instruction,
+            None => LegacyInstruction::Unknown {
                 description: GATE_REFUSAL.to_owned(),
                 writes: writes.clone(),
             },

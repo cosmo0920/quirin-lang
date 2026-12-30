@@ -129,26 +129,18 @@ impl Parser<'_> {
         &mut self,
         tokens: &[Token],
         line: usize,
-        statement: Statement,
+        mut statement: Statement,
     ) -> Statement {
-        let Statement::Instruction(instruction, at) = statement else {
-            return statement;
-        };
-        match self.embedded_container_reading(tokens, line, "statement", &instruction) {
-            Some(description) => {
-                let LegacyInstruction::Unknown { writes, .. } = instruction else {
-                    unreachable!("the reading is asked only for the gate's refusal");
-                };
-                Statement::Instruction(
-                    LegacyInstruction::Unknown {
-                        description,
-                        writes,
-                    },
-                    at,
-                )
-            }
-            None => Statement::Instruction(instruction, at),
+        if let Statement::Instruction(instruction, _) = &mut statement
+            && let Some(new_description) =
+                self.embedded_container_reading(tokens, line, "statement", instruction)
+        {
+            let LegacyInstruction::Unknown { description, .. } = instruction else {
+                unreachable!("the reading is asked only for the gate's refusal");
+            };
+            *description = new_description;
         }
+        statement
     }
 
     /// Rule 69, the whole-call return form: the returned evaluation with the

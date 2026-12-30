@@ -48,6 +48,62 @@ pub(super) struct SwitchTargets {
     pub(super) has_default: bool,
 }
 
+/// Explicit heap-stack frames for [`CfgBuilder::compile_sequence`] (card
+/// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`). Every frame preserves the exact
+/// node push order, indices, offsets, and target stacks of the recursive
+/// compiler while keeping call-stack depth O(1) in statement nesting depth.
+enum CompileFrame<'a> {
+    /// Compiling `statements[..remaining]` in reverse order; the incoming
+    /// `entry` is the continuation for `statements[remaining - 1]`.
+    Sequence {
+        statements: &'a [Statement],
+        remaining: usize,
+    },
+    /// Restore `self.current_offset` after compiling an inner statement.
+    RestoreOffset(Option<usize>),
+    /// Compiling an `if` / `else if` chain iteratively (card FQ-55 +
+    /// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
+    IfChain {
+        arms: Vec<(Option<usize>, &'a Statement)>,
+        tail: &'a [Statement],
+        continuation: LegacyNodeId,
+        then_entries: Vec<LegacyNodeId>,
+        next_arm: usize,
+        compiling_tail: bool,
+    },
+    /// Finishing a `while` loop after its body has been compiled.
+    FinishWhile {
+        header: LegacyNodeId,
+        continuation: LegacyNodeId,
+        planned: Option<(&'a condition_desugar::ConditionPlan, Vec<LegacyNodeId>)>,
+    },
+    /// Finishing a `for` loop after its body has been compiled.
+    FinishFor {
+        statement: &'a Statement,
+        header: LegacyNodeId,
+        continuation: LegacyNodeId,
+        header_instruction: Option<Box<LegacyInstruction>>,
+        planned: Option<(&'a condition_desugar::ConditionPlan, Vec<LegacyNodeId>)>,
+    },
+    /// Finishing a `do ... while` loop after its body has been compiled.
+    FinishDoWhile {
+        header: LegacyNodeId,
+        continuation: LegacyNodeId,
+        condition_is_literal_zero: bool,
+        planned: Option<(&'a condition_desugar::ConditionPlan, Vec<LegacyNodeId>)>,
+    },
+    /// Finishing a `switch` statement after its body has been compiled.
+    FinishSwitch {
+        statement: &'a Statement,
+        continuation: LegacyNodeId,
+    },
+}
+
+enum CompileWork<'a> {
+    Sequence(&'a [Statement], LegacyNodeId),
+    Statement(&'a Statement, LegacyNodeId),
+}
+
 impl CfgBuilder {
     /// The CFG, and the branch node of every guarded test (card CB-2, rule
     /// 11qc).
@@ -114,37 +170,295 @@ impl CfgBuilder {
         statements: &[Statement],
         continuation: LegacyNodeId,
     ) -> LegacyNodeId {
-        statements
-            .iter()
-            .rev()
-            .fold(continuation, |next, statement| {
-                self.compile(statement, next)
-            })
+        let mut frames: Vec<CompileFrame<'_>> = Vec::new();
+        let mut work = Some(CompileWork::Sequence(statements, continuation));
+        let mut result = continuation;
+        loop {
+            if let Some(next_work) = work.take() {
+                match next_work {
+                    CompileWork::Sequence(stmts, cont) => {
+                        if let Some((last, prefix)) = stmts.split_last() {
+                            if !prefix.is_empty() {
+                                frames.push(CompileFrame::Sequence {
+                                    statements: stmts,
+                                    remaining: prefix.len(),
+                                });
+                            }
+                            work = Some(CompileWork::Statement(last, cont));
+                        } else {
+                            result = cont;
+                        }
+                    }
+                    CompileWork::Statement(statement, cont) => {
+                        match self.step_statement(statement, cont, &mut frames) {
+                            Ok(entry) => result = entry,
+                            Err(child_work) => work = Some(child_work),
+                        }
+                    }
+                }
+                continue;
+            }
+            let Some(frame) = frames.pop() else {
+                return result;
+            };
+            match frame {
+                CompileFrame::Sequence {
+                    statements,
+                    remaining,
+                } => {
+                    let index = remaining - 1;
+                    if index > 0 {
+                        frames.push(CompileFrame::Sequence {
+                            statements,
+                            remaining: index,
+                        });
+                    }
+                    work = Some(CompileWork::Statement(&statements[index], result));
+                }
+                CompileFrame::RestoreOffset(previous) => {
+                    self.current_offset = previous;
+                }
+                CompileFrame::IfChain {
+                    arms,
+                    tail,
+                    continuation,
+                    mut then_entries,
+                    next_arm,
+                    compiling_tail,
+                } => {
+                    if !compiling_tail {
+                        then_entries.push(result);
+                        if next_arm < arms.len() {
+                            let Statement::If { then_body, .. } = arms[next_arm].1 else {
+                                unreachable!("every arm is an `if` statement");
+                            };
+                            frames.push(CompileFrame::IfChain {
+                                arms,
+                                tail,
+                                continuation,
+                                then_entries,
+                                next_arm: next_arm + 1,
+                                compiling_tail: false,
+                            });
+                            work = Some(CompileWork::Sequence(then_body, continuation));
+                        } else {
+                            frames.push(CompileFrame::IfChain {
+                                arms,
+                                tail,
+                                continuation,
+                                then_entries,
+                                next_arm,
+                                compiling_tail: true,
+                            });
+                            work = Some(CompileWork::Sequence(tail, continuation));
+                        }
+                    } else {
+                        let mut entry = result;
+                        for ((arm_offset, arm), then_entry) in arms.iter().zip(then_entries).rev() {
+                            let previous = self.current_offset;
+                            self.current_offset = *arm_offset;
+                            entry = self.compile_if_node(arm, then_entry, entry);
+                            self.current_offset = previous;
+                        }
+                        result = entry;
+                    }
+                }
+                CompileFrame::FinishWhile {
+                    header,
+                    continuation,
+                    planned,
+                } => {
+                    self.continue_targets.pop();
+                    self.break_targets.pop();
+                    let body_entry = result;
+                    if let Some((plan, ids)) = planned {
+                        self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
+                        super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
+                            plan,
+                            &mut self.nodes,
+                            ids[0],
+                        );
+                    } else {
+                        self.nodes[header].successors = vec![body_entry, continuation];
+                        // SCALAR-ROUTE-EXIT-EDGE: index 1 is the successor that leaves
+                        // the loop.
+                        self.nodes[header].loop_exit_edge = Some(1);
+                    }
+                    result = header;
+                }
+                CompileFrame::FinishFor {
+                    statement,
+                    header,
+                    continuation,
+                    header_instruction,
+                    planned,
+                } => {
+                    let Statement::For {
+                        line,
+                        first_iteration_guaranteed,
+                        init,
+                        condition_always_true,
+                        init_rest,
+                        ..
+                    } = statement
+                    else {
+                        unreachable!("FinishFor is only pushed for Statement::For");
+                    };
+                    self.continue_targets.pop();
+                    self.break_targets.pop();
+                    let body_entry = result;
+                    if let Some((plan, ids)) = planned {
+                        self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
+                        super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
+                            plan,
+                            &mut self.nodes,
+                            ids[0],
+                        );
+                        result = init.as_deref().map_or(header, |(instruction, line)| {
+                            let rest_entry = self.push_clause_rest(init_rest, *line, header);
+                            self.push(instruction.clone(), vec![rest_entry], *line, false)
+                        });
+                    } else {
+                        self.nodes[header].successors = if *condition_always_true {
+                            vec![body_entry]
+                        } else {
+                            vec![body_entry, continuation]
+                        };
+                        // SCALAR-ROUTE-EXIT-EDGE. A `for (;;)` header has no exit
+                        // successor to protect — that route removes it at construction
+                        // and is a different, unowned neighbour
+                        // (`FOREVER-FOR-EXIT-EDGE-UNOWNED`), deliberately untouched.
+                        self.nodes[header].loop_exit_edge = (!*condition_always_true).then_some(1);
+                        // Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: when the init
+                        // and bound statically satisfy the entry condition, the entry
+                        // path enters `body_entry` directly (carrying the same header
+                        // instruction on edge 0, e.g. `NoOp` or `CountedLoopHeader`),
+                        // suppressing the unreachable zero-iteration exit to
+                        // `continuation`. Back edges still reach `header` with both
+                        // successors intact.
+                        let loop_entry = if *first_iteration_guaranteed && !*condition_always_true {
+                            self.push(
+                                *header_instruction.expect("header instruction saved"),
+                                vec![body_entry],
+                                *line,
+                                false,
+                            )
+                        } else {
+                            header
+                        };
+                        result = init.as_ref().map_or(loop_entry, |clause| {
+                            let (instruction, line) = clause.as_ref();
+                            let rest_entry = self.push_clause_rest(init_rest, *line, loop_entry);
+                            self.push(instruction.clone(), vec![rest_entry], *line, false)
+                        });
+                    }
+                }
+                CompileFrame::FinishDoWhile {
+                    header,
+                    continuation,
+                    condition_is_literal_zero,
+                    planned,
+                } => {
+                    self.continue_targets.pop();
+                    self.break_targets.pop();
+                    let body_entry = result;
+                    if let Some((plan, ids)) = planned {
+                        self.connect_plan(plan, &ids, &[body_entry], Some(continuation), true);
+                        super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
+                            plan,
+                            &mut self.nodes,
+                            ids[0],
+                        );
+                    } else {
+                        // `do S while (0)` executes S exactly once (C11 §6.8.5.2), so
+                        // the controlling expression has the single successor
+                        // `continuation`: the CFG is sequential composition, and the
+                        // back edge to `body_entry` would be a path the C does not
+                        // have. Removing it is the admitting direction (invariant 1),
+                        // which is why the key is the literal token and the rule is
+                        // proved in `QCore.ConstantDoWhile`. A `continue` in the body
+                        // still targets `header`, which is exactly C's "jump to the
+                        // controlling expression", and so now exits.
+                        self.nodes[header].successors = if condition_is_literal_zero {
+                            vec![continuation]
+                        } else {
+                            vec![body_entry, continuation]
+                        };
+                        // SCALAR-ROUTE-EXIT-EDGE. Under card
+                        // `C-GATEWAY-CONSTANT-DO-WHILE`'s rule the continuation is the
+                        // header's only successor, so it is index 0; otherwise index 1,
+                        // as for `while`. Either way it is the edge that leaves.
+                        self.nodes[header].loop_exit_edge =
+                            Some(usize::from(!condition_is_literal_zero));
+                    }
+                    result = body_entry;
+                }
+                CompileFrame::FinishSwitch {
+                    statement,
+                    continuation,
+                } => {
+                    let Statement::Switch {
+                        line,
+                        writes,
+                        expression_supported,
+                        expression_call,
+                        expression_access,
+                        expression_plan,
+                        ..
+                    } = statement
+                    else {
+                        unreachable!("FinishSwitch is only pushed for Statement::Switch");
+                    };
+                    let targets = self.switch_cases.pop().expect("switch target scope");
+                    self.break_targets.pop();
+                    let mut successors = targets.entries;
+                    if !targets.has_default || successors.is_empty() {
+                        successors.push(continuation);
+                    }
+                    successors.sort_unstable();
+                    successors.dedup();
+                    if let Some(plan) = expression_plan {
+                        let ids = self.allocate_plan(plan, *line);
+                        self.connect_plan(plan, &ids, &successors, None, false);
+                        result = ids[plan.entry];
+                    } else {
+                        let instruction = if let Some(call) = expression_call {
+                            (**call).clone()
+                        } else if *expression_supported {
+                            LegacyInstruction::NoOp
+                        } else if let Some(access) = expression_access {
+                            (**access).clone()
+                        } else {
+                            LegacyInstruction::Unknown {
+                                description:
+                                    "unmodeled call, aggregate or indirect access in switch expression"
+                                        .to_owned(),
+                                writes: writes.clone(),
+                            }
+                        };
+                        result = self.push(instruction, successors, *line, false);
+                    }
+                }
+            }
+        }
     }
 
-    /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK): an `if` and
-    /// every `if` that is the one statement of its predecessor's else-body,
-    /// compiled in a loop.
-    ///
-    /// The recursion this replaces compiled arm `k`'s then-body, then its
-    /// else-body (which is arm `k + 1`, in full), then arm `k`'s own nodes.
-    /// So the nodes are pushed in this order: every arm's then-body in chain
-    /// order, the last arm's else-body, then each arm's own nodes from the
-    /// last arm back to the first, each branching to its then-entry and to
-    /// the entry of the arm after it. The loop pushes them in that order,
-    /// so every node keeps its index and its successors.
+    /// Card **FQ-55** (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK) &
+    /// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`: collect an `if` / `else if` chain
+    /// and push its [`CompileFrame::IfChain`] onto `frames`.
     #[inline(never)]
-    fn compile_if_chain(
+    fn begin_if_chain<'a>(
         &mut self,
-        statement: &Statement,
+        statement: &'a Statement,
         continuation: LegacyNodeId,
-    ) -> LegacyNodeId {
+        frames: &mut Vec<CompileFrame<'a>>,
+    ) -> Result<LegacyNodeId, CompileWork<'a>> {
         #[cfg(test)]
         if if_chain_reference::recursive() {
-            return self.compile_if_recursively(statement, continuation);
+            return Ok(self.compile_if_recursively(statement, continuation));
         }
-        let mut arms: Vec<(Option<usize>, &Statement)> = vec![(self.current_offset, statement)];
-        let mut tail: &[Statement] = &[];
+        let mut arms: Vec<(Option<usize>, &'a Statement)> = vec![(self.current_offset, statement)];
+        let mut tail: &'a [Statement] = &[];
         while let Some((_, Statement::If { else_body, .. })) = arms.last() {
             match else_body.as_slice() {
                 [next @ Statement::If { .. }] => arms.push((None, next)),
@@ -159,21 +473,19 @@ impl CfgBuilder {
                 }
             }
         }
-        let then_entries = arms
-            .iter()
-            .map(|(_, arm)| match arm {
-                Statement::If { then_body, .. } => self.compile_sequence(then_body, continuation),
-                _ => unreachable!("every arm is an `if` statement"),
-            })
-            .collect::<Vec<_>>();
-        let mut entry = self.compile_sequence(tail, continuation);
-        for ((arm_offset, arm), then_entry) in arms.iter().zip(then_entries).rev() {
-            let previous = self.current_offset;
-            self.current_offset = *arm_offset;
-            entry = self.compile_if_node(arm, then_entry, entry);
-            self.current_offset = previous;
-        }
-        entry
+        let Statement::If { then_body, .. } = arms[0].1 else {
+            unreachable!("every arm is an `if` statement");
+        };
+        let arm_count = arms.len();
+        frames.push(CompileFrame::IfChain {
+            arms,
+            tail,
+            continuation,
+            then_entries: Vec::with_capacity(arm_count),
+            next_arm: 1,
+            compiling_tail: false,
+        });
+        Err(CompileWork::Sequence(then_body, continuation))
     }
 
     /// The recursive compilation this card replaced (the differential test's
@@ -329,27 +641,27 @@ impl CfgBuilder {
         })
     }
 
-    pub(super) fn compile(
+    fn step_statement<'a>(
         &mut self,
-        statement: &Statement,
+        statement: &'a Statement,
         continuation: LegacyNodeId,
-    ) -> LegacyNodeId {
+        frames: &mut Vec<CompileFrame<'a>>,
+    ) -> Result<LegacyNodeId, CompileWork<'a>> {
         match statement {
             Statement::Located { offset, inner } => {
                 let previous = self.current_offset;
                 self.current_offset = Some(*offset);
-                let entry = self.compile(inner, continuation);
-                self.current_offset = previous;
-                entry
+                frames.push(CompileFrame::RestoreOffset(previous));
+                Err(CompileWork::Statement(inner.as_ref(), continuation))
             }
             Statement::Instruction(instruction, line) => {
-                self.push(instruction.clone(), vec![continuation], *line, false)
+                Ok(self.push(instruction.clone(), vec![continuation], *line, false))
             }
             // Card CG21-CALL-EXITS-AND-BOUNDARIES (rule 11o).
             Statement::PathEnd(instruction, line) => {
-                self.push(instruction.clone(), Vec::new(), *line, false)
+                Ok(self.push(instruction.clone(), Vec::new(), *line, false))
             }
-            Statement::Block(statements) => self.compile_sequence(statements, continuation),
+            Statement::Block(statements) => Err(CompileWork::Sequence(statements, continuation)),
             Statement::Return {
                 line,
                 writes,
@@ -372,7 +684,7 @@ impl CfgBuilder {
                             | LegacyInstruction::DerivedMemberReturn { .. }
                             | LegacyInstruction::OffsetReturn { .. }
                     ) {
-                        return self.push((**call).clone(), Vec::new(), *line, true);
+                        return Ok(self.push((**call).clone(), Vec::new(), *line, true));
                     }
                     let exit_instruction = if *returned_evaluation_escapes {
                         LegacyInstruction::EscapeIfOwned {
@@ -382,7 +694,7 @@ impl CfgBuilder {
                         LegacyInstruction::NoOp
                     };
                     let exit = self.push(exit_instruction, Vec::new(), *line, true);
-                    return self.push((**call).clone(), vec![exit], *line, false);
+                    return Ok(self.push((**call).clone(), vec![exit], *line, false));
                 }
                 let instruction = if !*expression_supported {
                     LegacyInstruction::Unknown {
@@ -403,10 +715,10 @@ impl CfgBuilder {
                 } else {
                     LegacyInstruction::NoOp
                 };
-                self.push(instruction, Vec::new(), *line, true)
+                Ok(self.push(instruction, Vec::new(), *line, true))
             }
             // Card FQ-55 (TOKEN-ROUTE-ELSE-IF-RECURSION-STACK).
-            Statement::If { .. } => self.compile_if_chain(statement, continuation),
+            Statement::If { .. } => self.begin_if_chain(statement, continuation, frames),
             Statement::While {
                 line,
                 writes,
@@ -419,14 +731,16 @@ impl CfgBuilder {
             } => {
                 // Card W44-BRANCH-CONDITION-CALLS.
                 if let Some(plan) = condition_plan {
-                    let plan_start = self.nodes.len();
-                    let entry = self.compile_planned_while(plan, *line, body, continuation);
-                    super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
-                        plan,
-                        &mut self.nodes,
-                        plan_start,
-                    );
-                    return entry;
+                    let ids = self.allocate_plan(plan, *line);
+                    let header = ids[plan.entry];
+                    self.break_targets.push(continuation);
+                    self.continue_targets.push(header);
+                    frames.push(CompileFrame::FinishWhile {
+                        header,
+                        continuation,
+                        planned: Some((plan, ids)),
+                    });
+                    return Err(CompileWork::Sequence(body, header));
                 }
                 let instruction = if let Some(condition) = null_condition {
                     condition.branch()
@@ -447,22 +761,20 @@ impl CfgBuilder {
                 let header = self.push(instruction, Vec::new(), *line, false);
                 self.break_targets.push(continuation);
                 self.continue_targets.push(header);
-                let body_entry = self.compile_sequence(body, header);
-                self.continue_targets.pop();
-                self.break_targets.pop();
-                self.nodes[header].successors = vec![body_entry, continuation];
-                // SCALAR-ROUTE-EXIT-EDGE: index 1 is the successor that leaves
-                // the loop.
-                self.nodes[header].loop_exit_edge = Some(1);
-                header
+                frames.push(CompileFrame::FinishWhile {
+                    header,
+                    continuation,
+                    planned: None,
+                });
+                Err(CompileWork::Sequence(body, header))
             }
             Statement::For {
                 line,
                 counted,
-                first_iteration_guaranteed,
+                first_iteration_guaranteed: _,
                 writes,
-                init,
-                condition_always_true,
+                init: _,
+                condition_always_true: _,
                 condition_supported,
                 condition_call,
                 condition_access,
@@ -484,21 +796,23 @@ impl CfgBuilder {
                     counted.is_none() || (init_rest.is_empty() && increment_rest.is_empty())
                 );
                 if let Some(plan) = condition_plan {
-                    let plan_start = self.nodes.len();
-                    let entry = self.compile_planned_for(
-                        plan,
-                        *line,
-                        (init.as_deref(), init_rest),
-                        (increment.as_deref(), increment_rest),
-                        body,
+                    let ids = self.allocate_plan(plan, *line);
+                    let header = ids[plan.entry];
+                    // Card FQ-20: a comma clause's further operands follow its node.
+                    let increment_entry = increment.as_deref().map_or(header, |(inst, line)| {
+                        let rest_entry = self.push_clause_rest(increment_rest, *line, header);
+                        self.push(inst.clone(), vec![rest_entry], *line, false)
+                    });
+                    self.break_targets.push(continuation);
+                    self.continue_targets.push(increment_entry);
+                    frames.push(CompileFrame::FinishFor {
+                        statement,
+                        header,
                         continuation,
-                    );
-                    super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
-                        plan,
-                        &mut self.nodes,
-                        plan_start,
-                    );
-                    return entry;
+                        header_instruction: None,
+                        planned: Some((plan, ids)),
+                    });
+                    return Err(CompileWork::Sequence(body, increment_entry));
                 }
                 let instruction = condition_call.as_ref().map_or_else(
                     || {
@@ -543,36 +857,14 @@ impl CfgBuilder {
                 });
                 self.break_targets.push(continuation);
                 self.continue_targets.push(increment_entry);
-                let body_entry = self.compile_sequence(body, increment_entry);
-                self.continue_targets.pop();
-                self.break_targets.pop();
-                self.nodes[header].successors = if *condition_always_true {
-                    vec![body_entry]
-                } else {
-                    vec![body_entry, continuation]
-                };
-                // SCALAR-ROUTE-EXIT-EDGE. A `for (;;)` header has no exit
-                // successor to protect — that route removes it at construction
-                // and is a different, unowned neighbour
-                // (`FOREVER-FOR-EXIT-EDGE-UNOWNED`), deliberately untouched.
-                self.nodes[header].loop_exit_edge = (!*condition_always_true).then_some(1);
-                // Card COUNTED-LOOP-CONSTANT-FIRST-ITERATION: when the init
-                // and bound statically satisfy the entry condition, the entry
-                // path enters `body_entry` directly (carrying the same header
-                // instruction on edge 0, e.g. `NoOp` or `CountedLoopHeader`),
-                // suppressing the unreachable zero-iteration exit to
-                // `continuation`. Back edges still reach `header` with both
-                // successors intact.
-                let loop_entry = if *first_iteration_guaranteed && !*condition_always_true {
-                    self.push(instruction, vec![body_entry], *line, false)
-                } else {
-                    header
-                };
-                init.as_ref().map_or(loop_entry, |clause| {
-                    let (instruction, line) = clause.as_ref();
-                    let rest_entry = self.push_clause_rest(init_rest, *line, loop_entry);
-                    self.push(instruction.clone(), vec![rest_entry], *line, false)
-                })
+                frames.push(CompileFrame::FinishFor {
+                    statement,
+                    header,
+                    continuation,
+                    header_instruction: Some(Box::new(instruction)),
+                    planned: None,
+                });
+                Err(CompileWork::Sequence(body, increment_entry))
             }
             Statement::DoWhile {
                 line,
@@ -588,14 +880,17 @@ impl CfgBuilder {
                 // Card W44-BRANCH-CONDITION-CALLS. A call-bearing condition is
                 // never the literal `0`, so the constant rule never applies.
                 if let Some(plan) = condition_plan {
-                    let plan_start = self.nodes.len();
-                    let entry = self.compile_planned_do_while(plan, *line, body, continuation);
-                    super::bare_connective_null_leaf_route::mark_indirect_loop_exit_edges(
-                        plan,
-                        &mut self.nodes,
-                        plan_start,
-                    );
-                    return entry;
+                    let ids = self.allocate_plan(plan, *line);
+                    let header = ids[plan.entry];
+                    self.break_targets.push(continuation);
+                    self.continue_targets.push(header);
+                    frames.push(CompileFrame::FinishDoWhile {
+                        header,
+                        continuation,
+                        condition_is_literal_zero: false,
+                        planned: Some((plan, ids)),
+                    });
+                    return Err(CompileWork::Sequence(body, header));
                 }
                 let instruction = condition_call.as_ref().map_or_else(
                     || {
@@ -612,69 +907,22 @@ impl CfgBuilder {
                 let header = self.push(instruction, Vec::new(), *line, false);
                 self.break_targets.push(continuation);
                 self.continue_targets.push(header);
-                let body_entry = self.compile_sequence(body, header);
-                self.continue_targets.pop();
-                self.break_targets.pop();
-                // `do S while (0)` executes S exactly once (C11 §6.8.5.2), so
-                // the controlling expression has the single successor
-                // `continuation`: the CFG is sequential composition, and the
-                // back edge to `body_entry` would be a path the C does not
-                // have. Removing it is the admitting direction (invariant 1),
-                // which is why the key is the literal token and the rule is
-                // proved in `QCore.ConstantDoWhile`. A `continue` in the body
-                // still targets `header`, which is exactly C's "jump to the
-                // controlling expression", and so now exits.
-                self.nodes[header].successors = if *condition_is_literal_zero {
-                    vec![continuation]
-                } else {
-                    vec![body_entry, continuation]
-                };
-                // SCALAR-ROUTE-EXIT-EDGE. Under card
-                // `C-GATEWAY-CONSTANT-DO-WHILE`'s rule the continuation is the
-                // header's only successor, so it is index 0; otherwise index 1,
-                // as for `while`. Either way it is the edge that leaves.
-                self.nodes[header].loop_exit_edge = Some(usize::from(!*condition_is_literal_zero));
-                body_entry
+                frames.push(CompileFrame::FinishDoWhile {
+                    header,
+                    continuation,
+                    condition_is_literal_zero: *condition_is_literal_zero,
+                    planned: None,
+                });
+                Err(CompileWork::Sequence(body, header))
             }
-            Statement::Switch {
-                line,
-                writes,
-                expression_supported,
-                expression_call,
-                expression_access,
-                expression_plan,
-                body,
-            } => {
-                // Card W44-BRANCH-CONDITION-CALLS.
-                if let Some(plan) = expression_plan {
-                    return self.compile_planned_switch(plan, *line, body, continuation);
-                }
+            Statement::Switch { body, .. } => {
                 self.break_targets.push(continuation);
                 self.switch_cases.push(SwitchTargets::default());
-                let _body_entry = self.compile_sequence(body, continuation);
-                let targets = self.switch_cases.pop().expect("switch target scope");
-                self.break_targets.pop();
-                let mut successors = targets.entries;
-                if !targets.has_default || successors.is_empty() {
-                    successors.push(continuation);
-                }
-                successors.sort_unstable();
-                successors.dedup();
-                let instruction = if let Some(call) = expression_call {
-                    (**call).clone()
-                } else if *expression_supported {
-                    LegacyInstruction::NoOp
-                } else if let Some(access) = expression_access {
-                    (**access).clone()
-                } else {
-                    LegacyInstruction::Unknown {
-                        description:
-                            "unmodeled call, aggregate or indirect access in switch expression"
-                                .to_owned(),
-                        writes: writes.clone(),
-                    }
-                };
-                self.push(instruction, successors, *line, false)
+                frames.push(CompileFrame::FinishSwitch {
+                    statement,
+                    continuation,
+                });
+                Err(CompileWork::Sequence(body, continuation))
             }
             Statement::Case {
                 line,
@@ -702,7 +950,7 @@ impl CfgBuilder {
                         writes: RefusedWrites::Unbounded,
                     };
                 }
-                entry
+                Ok(entry)
             }
             Statement::Label { line, name } => {
                 let entry = self.push(LegacyInstruction::NoOp, vec![continuation], *line, false);
@@ -712,7 +960,7 @@ impl CfgBuilder {
                         writes: RefusedWrites::Unbounded,
                     };
                 }
-                entry
+                Ok(entry)
             }
             Statement::Goto { line, label } => {
                 let node = self.push(LegacyInstruction::NoOp, Vec::new(), *line, false);
@@ -721,13 +969,13 @@ impl CfgBuilder {
                 } else {
                     self.pending_gotos.push((node, label.clone(), continuation));
                 }
-                node
+                Ok(node)
             }
             Statement::Break { line } => {
                 if let Some(target) = self.break_targets.last().copied() {
-                    self.push(LegacyInstruction::NoOp, vec![target], *line, false)
+                    Ok(self.push(LegacyInstruction::NoOp, vec![target], *line, false))
                 } else {
-                    self.push(
+                    Ok(self.push(
                         LegacyInstruction::Unknown {
                             description: "break outside loop or switch".to_owned(),
                             writes: RefusedWrites::Unbounded,
@@ -735,14 +983,14 @@ impl CfgBuilder {
                         vec![continuation],
                         *line,
                         false,
-                    )
+                    ))
                 }
             }
             Statement::Continue { line } => {
                 if let Some(target) = self.continue_targets.last().copied() {
-                    self.push(LegacyInstruction::NoOp, vec![target], *line, false)
+                    Ok(self.push(LegacyInstruction::NoOp, vec![target], *line, false))
                 } else {
-                    self.push(
+                    Ok(self.push(
                         LegacyInstruction::Unknown {
                             description: "continue outside loop".to_owned(),
                             writes: RefusedWrites::Unbounded,
@@ -750,7 +998,7 @@ impl CfgBuilder {
                         vec![continuation],
                         *line,
                         false,
-                    )
+                    ))
                 }
             }
         }

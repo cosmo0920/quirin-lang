@@ -674,9 +674,10 @@ impl Parser<'_> {
         if to_forget.is_empty() {
             return statement;
         }
-        let mut items = match statement {
-            Statement::Block(items) => items,
-            other => vec![other],
+        let mut statement = statement;
+        let mut items = match &mut statement {
+            Statement::Block(items) => std::mem::take(items),
+            _ => vec![statement],
         };
         for name in to_forget {
             let already_forgotten = items.iter().any(|item| {

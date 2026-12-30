@@ -851,49 +851,53 @@ pub(crate) fn frame_refusal(
     None
 }
 
+/// Saved state of a recognised list-iteration header while its body is parsed
+/// on the parser's explicit statement stack (card
+/// `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
+pub(super) struct ListIterationHead {
+    line: usize,
+    prefix: Option<LegacyInstruction>,
+    init: LegacyInstruction,
+    increment: LegacyInstruction,
+    list_step: Option<LegacyInstruction>,
+}
+
 impl super::Parser<'_> {
-    /// Rules 1 and 2: the whole `for` statement whose header `clauses` spell
-    /// an admissible list iteration, with its body parsed under the
-    /// iteration's frame. `Ok(None)` leaves the header to the ordinary
-    /// lowering, byte for byte.
-    pub(super) fn list_iteration_statement(
+    /// Rules 1 and 2, header half: recognise an admissible list-iteration
+    /// header and push its frame onto `self.list_frames`. `None` leaves the
+    /// header to the ordinary `for` lowering, byte for byte.
+    pub(super) fn begin_list_iteration(
         &mut self,
         clauses: &[Token],
         line: usize,
-    ) -> Result<Option<super::Statement>, usize> {
-        let Some(shape) = recognise_header(clauses) else {
-            return Ok(None);
-        };
+    ) -> Option<Box<ListIterationHead>> {
+        let shape = recognise_header(clauses)?;
         if !self.list_facts.guard_holds {
-            return Ok(None);
+            return None;
         }
         let head = shape.head.iter().map(String::as_str).collect::<Vec<_>>();
-        let Some(read) = head_read(
+        let read = head_read(
             &head,
             &self.typed_model,
             &self.typed_types,
             &self.typed_bases,
-        ) else {
-            return Ok(None);
-        };
+        )?;
         // P-ILI-BRACED and P-ILI-BODY.
         if self.text() != Some("{") {
-            return Ok(None);
+            return None;
         }
-        let Some(body_end) = super::matching(self.tokens, self.cursor, "{", "}") else {
-            return Ok(None);
-        };
+        let body_end = super::matching(self.tokens, self.cursor, "{", "}")?;
         let mut cursors = vec![shape.cursor.as_str()];
         cursors.extend(shape.successor.as_deref());
         if cursors
             .iter()
             .any(|name| self.formal_parameters.contains(*name))
         {
-            return Ok(None);
+            return None;
         }
         let body = texts(&self.tokens[self.cursor..=body_end]);
         if !body_leaves_cursors(&body, &cursors) {
-            return Ok(None);
+            return None;
         }
         let read_access = |parser: &Self, bases: Vec<String>, chains, destination: &str| {
             LegacyInstruction::IndirectScalarAccess {
@@ -945,36 +949,56 @@ impl super::Parser<'_> {
             links: BTreeSet::new(),
             head: shape.head.clone(),
         });
-        // Card FQ-28 (rule 11aa): one loop deeper.
-        let body = self.parse_loop_body();
+        Some(Box::new(ListIterationHead {
+            line,
+            prefix,
+            init,
+            increment,
+            list_step,
+        }))
+    }
+
+    /// Rules 1 and 2, body-completion half: pop the frame pushed by
+    /// [`Self::begin_list_iteration`] and build the `for` statement.
+    pub(super) fn finish_list_iteration(
+        &mut self,
+        head: ListIterationHead,
+        body: Vec<super::Statement>,
+    ) -> super::Statement {
         self.list_frames.pop();
-        let body = body?;
+        let line = head.line;
         let statement = super::Statement::For {
             line,
             counted: None,
             first_iteration_guaranteed: false,
             // The condition is supported, so its refusal frame is never read.
             writes: super::RefusedWrites::Unbounded,
-            init: Some(Box::new((init, line))),
+            init: Some(Box::new((head.init, line))),
             condition_always_true: false,
             condition_supported: true,
             condition_call: None,
             condition_access: None,
             null_condition: None,
             condition_plan: None,
-            increment: Some(Box::new((increment, line))),
-            list_step: list_step.map(|step| Box::new((step, line))),
+            increment: Some(Box::new((head.increment, line))),
+            list_step: head.list_step.map(|step| Box::new((step, line))),
             init_rest: Vec::new(),
             increment_rest: Vec::new(),
             body,
         };
-        Ok(Some(match prefix {
+        match head.prefix {
             None => statement,
             Some(prefix) => super::Statement::Block(vec![
                 super::Statement::Instruction(prefix, line),
                 statement,
             ]),
-        }))
+        }
+    }
+
+    /// Unwind a frame pushed by [`Self::begin_list_iteration`] when parsing
+    /// its body failed.
+    pub(super) fn cancel_list_iteration(&mut self) {
+        self.list_frames.pop();
     }
 
     /// Rule 3: an element statement expression over an active cursor, an
