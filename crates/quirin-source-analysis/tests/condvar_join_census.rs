@@ -1203,3 +1203,381 @@ void signal_after_trylock(struct box *b)
         "trylock must not be treated as holding the mutex for cond_signal"
     );
 }
+
+/// Card W47-LIFECYCLE-CENSUS-RELEASES-AFTER-DESTROY: releases reached after a
+/// first context's `stop` + `flb_destroy` and a second `create` + `start` are
+/// recorded in the lifecycle census's release denominator (matching the plain
+/// census denominator) and soundly evaluated:
+/// - second context properly stopped and destroyed -> `Discharged`;
+/// - second context still running (not stopped/destroyed) -> `NotDischarged`;
+/// - first context violated a lifecycle precondition before the second `create`
+///   -> refusal preserved (never erased by the second `create`);
+/// - step-budget cut after the first destroy -> releases still recorded in the
+///   denominator as `Unresolved` (fail-closed).
+#[test]
+fn lifecycle_census_records_and_decides_releases_after_destroy_and_recreate() {
+    use qcore_c_gateway::condvar_census::{PathBudgets, RunKind};
+    use qcore_contract::contract_loader::lifecycle_obligations;
+    use quirin_source_analysis::condvar_join_census::{census_budgeted, census_with_lifecycle};
+
+    let lifecycle_module = r#"
+module contract;
+
+extern fn start(ctx: ptr<mut, u8>, arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_lifecycle(ctx, start);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
+extern fn stop(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_lifecycle(ctx, stop);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_lifecycle(ctx, destroy);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+"#;
+    let declared = lifecycle_obligations(&BTreeMap::from([(
+        "m.qv".to_owned(),
+        lifecycle_module.to_owned(),
+    )]))
+    .expect("fixture lifecycle module loads");
+    let roles = quirin_source_analysis::lifecycle_census::roles(&declared, &["create"]);
+
+    let stdlib = load_resource_contract_sources(&BTreeMap::from([(
+        "libc/stdlib.qv".to_owned(),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/stdlib.qv"
+        ))
+        .to_owned(),
+    )]))
+    .expect("libc/stdlib.qv loads");
+    let tables = fluent_bit_sync_with_contracts("libc/pthread_sync.qv", CONTRACTS, Some(&stdlib))
+        .expect("thread-sync roles bind");
+
+    // Fixture uses only fixed-width/pointer types (LLP64-safe on Windows).
+    let engine_lib = r#"
+struct engine { pthread_t worker; void *data; int status; };
+typedef struct engine engine_t;
+
+static void engine_worker(void *data)
+{
+    publish(data);
+}
+
+engine_t *create(void)
+{
+    engine_t *e;
+    e = flb_calloc(1, sizeof(engine_t));
+    if (!e) {
+        return NULL;
+    }
+    e->status = 0;
+    return e;
+}
+
+int start(engine_t *e, void *arg)
+{
+    pthread_t tid;
+    int ret;
+
+    ret = mk_utils_worker_spawn(engine_worker, arg, &tid);
+    if (ret == -1) {
+        return -1;
+    }
+    e->worker = tid;
+    e->status = 1;
+    return 0;
+}
+
+int stop(engine_t *e)
+{
+    int ret;
+    pthread_t tid;
+
+    tid = e->worker;
+    ret = pthread_join(tid, NULL);
+    return ret;
+}
+"#;
+
+    let build_files = |test_body: &str| -> Vec<CensusFile> {
+        vec![
+            CensusFile {
+                path: "src/flb_lib.c".into(),
+                text: engine_lib.into(),
+            },
+            CensusFile {
+                path: "tests/runtime/in_tail.c".into(),
+                text: format!(
+                    "{COMMON}\n{test_body}\nTEST_LIST = {{\n    {{ \"recreate\", test_recreate }},\n    {{ NULL, NULL }}\n}};\n"
+                ),
+            },
+            CensusFile {
+                path: "src/called.c".into(),
+                text: CALLED.into(),
+            },
+        ]
+    };
+
+    // Case 1: first create -> start -> checked stop -> destroy ->
+    //         second create -> start -> checked stop -> destroy -> unlink.
+    let second_destroyed = r#"
+void test_recreate(void)
+{
+    int ret;
+    engine_t *e;
+    struct box b;
+
+    e = create();
+    if (!e) {
+        exit(1);
+    }
+    ret = start(e, &b);
+    if (ret != 0) {
+        exit(1);
+    }
+    ret = stop(e);
+    if (ret != 0) {
+        exit(1);
+    }
+    flb_destroy(e);
+
+    e = create();
+    if (!e) {
+        exit(1);
+    }
+    ret = start(e, &b);
+    if (ret != 0) {
+        exit(1);
+    }
+    ret = stop(e);
+    if (ret != 0) {
+        exit(1);
+    }
+    flb_destroy(e);
+    unlink("after_second_destroy.log");
+}
+"#;
+    let files_ok = build_files(second_destroyed);
+    let plain_ok = census(&files_ok, &FLUENT_BIT_HOPS, &tables);
+    let life_ok =
+        census_with_lifecycle(&files_ok, &FLUENT_BIT_HOPS, &tables, &declared, &["create"]);
+    assert_eq!(
+        life_ok.releases.len(),
+        plain_ok.releases.len(),
+        "lifecycle release denominator must match plain census"
+    );
+    let unlink_ok = life_ok
+        .releases
+        .iter()
+        .find(|r| r.reading.what == "`unlink`")
+        .expect("unlink release after second destroy must be recorded");
+    assert_eq!(
+        unlink_ok.verdict,
+        SyncVerdict::Discharged,
+        "release after first destroy + second create + second checked stop/destroy must be Discharged: {unlink_ok:#?}"
+    );
+    assert!(
+        unlink_ok.lifecycle_violations.is_empty(),
+        "conforming recreate must have no lifecycle violations: {:#?}",
+        unlink_ok.lifecycle_violations
+    );
+    assert_eq!(
+        unlink_ok
+            .lifecycle_split
+            .as_ref()
+            .and_then(|s| s.conforming_verdict.as_ref()),
+        Some(&SyncVerdict::Discharged),
+        "conforming split verdict must be Discharged"
+    );
+
+    // Case 2: first create -> start -> checked stop -> destroy ->
+    //         second create -> start (NO second stop/destroy) -> unlink.
+    let second_still_running = r#"
+void test_recreate(void)
+{
+    int ret;
+    engine_t *e;
+    struct box b;
+
+    e = create();
+    if (!e) {
+        exit(1);
+    }
+    ret = start(e, &b);
+    if (ret != 0) {
+        exit(1);
+    }
+    ret = stop(e);
+    if (ret != 0) {
+        exit(1);
+    }
+    flb_destroy(e);
+
+    e = create();
+    if (!e) {
+        exit(1);
+    }
+    ret = start(e, &b);
+    if (ret != 0) {
+        exit(1);
+    }
+    unlink("while_second_running.log");
+}
+"#;
+    let files_running = build_files(second_still_running);
+    let plain_running = census(&files_running, &FLUENT_BIT_HOPS, &tables);
+    let life_running = census_with_lifecycle(
+        &files_running,
+        &FLUENT_BIT_HOPS,
+        &tables,
+        &declared,
+        &["create"],
+    );
+    assert_eq!(
+        life_running.releases.len(),
+        plain_running.releases.len(),
+        "lifecycle release denominator must match plain census when second context is running"
+    );
+    let unlink_running = life_running
+        .releases
+        .iter()
+        .find(|r| r.reading.what == "`unlink`")
+        .expect("unlink release while second context is running must be recorded");
+    assert!(
+        matches!(unlink_running.verdict, SyncVerdict::NotDischarged { .. }),
+        "release while second context is still running must be NotDischarged (fail-closed): {unlink_running:#?}"
+    );
+    assert_ne!(
+        unlink_running
+            .lifecycle_split
+            .as_ref()
+            .and_then(|s| s.conforming_verdict.as_ref()),
+        Some(&SyncVerdict::Discharged),
+        "conforming split must not discharge while second context is running"
+    );
+
+    // Case 3: first context violates L4 (stop after failed start), then
+    //         second create -> start -> checked stop -> destroy -> unlink.
+    //         The second `create` must NOT erase the first context's refusal.
+    let first_violated = r#"
+void test_recreate(void)
+{
+    int ret;
+    engine_t *e;
+    struct box b;
+
+    e = create();
+    if (!e) {
+        exit(1);
+    }
+    ret = start(e, &b);
+    if (ret != 0) {
+        stop(e);
+        flb_destroy(e);
+        e = create();
+        if (!e) {
+            exit(1);
+        }
+        ret = start(e, &b);
+        if (ret != 0) {
+            exit(1);
+        }
+        ret = stop(e);
+        if (ret != 0) {
+            exit(1);
+        }
+        flb_destroy(e);
+        unlink("after_violated_first.log");
+        return;
+    }
+    ret = stop(e);
+    if (ret != 0) {
+        exit(1);
+    }
+    flb_destroy(e);
+}
+"#;
+    let files_violated = build_files(first_violated);
+    let life_violated = census_with_lifecycle(
+        &files_violated,
+        &FLUENT_BIT_HOPS,
+        &tables,
+        &declared,
+        &["create"],
+    );
+    let unlink_violated = life_violated
+        .releases
+        .iter()
+        .find(|r| r.reading.what == "`unlink`")
+        .expect("unlink release after violated first context must be recorded");
+    assert!(
+        !unlink_violated.lifecycle_violations.is_empty(),
+        "second create must not erase the first context's L4 lifecycle violation: {unlink_violated:#?}"
+    );
+    assert!(
+        matches!(
+            unlink_violated.verdict,
+            SyncVerdict::NotDischarged { ref reason }
+                if reason.contains("L4 no-stop-after-failed-start")
+        ),
+        "release after violated first context must remain NotDischarged with L4 reason: {unlink_violated:#?}"
+    );
+    assert_eq!(
+        unlink_violated
+            .lifecycle_split
+            .as_ref()
+            .map(|s| (s.conforming_paths, s.refused_paths)),
+        Some((0, 1)),
+        "violated path must be counted as refused, not conforming"
+    );
+
+    // Case 4: step-budget cut after the first destroy still records all
+    //         reachable releases in the lifecycle denominator as Unresolved.
+    let cut_budgets = PathBudgets {
+        root_steps: 20,
+        ..PathBudgets::default()
+    };
+    let life_cut = census_budgeted(
+        &files_ok,
+        &FLUENT_BIT_HOPS,
+        &tables,
+        Some(&roles),
+        cut_budgets,
+    );
+    assert!(
+        life_cut
+            .reading
+            .cuts
+            .iter()
+            .any(|c| c.kind == RunKind::Root && c.steps_exhausted),
+        "small root_steps budget must cut the root"
+    );
+    assert_eq!(
+        life_cut.releases.len(),
+        plain_ok.releases.len(),
+        "cut lifecycle root must still record every release in its denominator"
+    );
+    let unlink_cut = life_cut
+        .releases
+        .iter()
+        .find(|r| r.reading.what == "`unlink`")
+        .expect("unlink release must still be recorded when step budget cuts the root");
+    assert!(
+        matches!(unlink_cut.verdict, SyncVerdict::Unresolved { .. }),
+        "cut root's release must be Unresolved (fail-closed): {unlink_cut:#?}"
+    );
+}

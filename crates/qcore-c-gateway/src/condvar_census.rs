@@ -3329,8 +3329,11 @@ impl C5<'_> {
                 return vec![(None, None)];
             }
         }
-        // Card W47-FLB-LIB-LIFECYCLE: `KEY = CREATOR(…)` starts a context's
-        // history.
+        // Card W47-FLB-LIB-LIFECYCLE / W47-LIFECYCLE-CENSUS-RELEASES-AFTER-DESTROY:
+        // `KEY = CREATOR(…)` appends a new instance creation to `KEY`'s history
+        // instead of overwriting earlier events on the same key, so an earlier
+        // lifecycle refusal is never erased by a second creation while
+        // `run_history` resets to `Created` after a conforming destroy.
         let created = self.created_key(definition, &words, range);
         let mut out = Vec::new();
         for ((mut global, mut env), value) in current {
@@ -3338,7 +3341,9 @@ impl C5<'_> {
             if let Some((key, site)) = &created {
                 global
                     .histories
-                    .insert(key.clone(), vec![(ReadLifeEvent::Create, site.clone())]);
+                    .entry(key.clone())
+                    .or_default()
+                    .push((ReadLifeEvent::Create, site.clone()));
             }
             if let Some(name) = &assigned {
                 let rest = &words[2..];
