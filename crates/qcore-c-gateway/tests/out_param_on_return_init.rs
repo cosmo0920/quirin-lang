@@ -671,3 +671,146 @@ void sink_u64(unsigned long long v);
         assert_eq!(row, expected, "{id}: {messages:?}");
     }
 }
+
+/// Card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`: end-to-end gateway review
+/// integration test covering `rd_kafka_buf_read` / `rd_kafka_buf_peek`
+/// correlated `rd_kafka_buf_check_len` guards and fail-closed controls.
+#[test]
+fn librdkafka_read_correlation_positive_and_negative() {
+    if !clang_available() {
+        return;
+    }
+    // LLP64-clean: `__SIZE_TYPE__` and fixed-width `int` typedefs, no plain `long`.
+    let contracts = BTreeMap::from([(
+        "librdkafka_slice.qcore".to_owned(),
+        "module contract;
+extern fn rd_slice_read(slice: ptr<mut, u8>, dst: ptr<mut, u8>, size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slice);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(ne, 0, resource_written(dst));
+    ensures normal resource_return_none();
+};
+extern fn rd_slice_peek(slice: ptr<const, u8>, offset: usize, dst: ptr<mut, u8>, size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slice);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(ne, 0, resource_written(dst));
+    ensures normal resource_return_none();
+};
+"
+        .to_owned(),
+    )]);
+
+    let header = "
+typedef __SIZE_TYPE__ size_t;
+typedef int int32_t;
+typedef struct rd_slice_s { const void *base; size_t read; size_t end; } rd_slice_t;
+typedef struct rd_kafka_buf_s { rd_slice_t rkbuf_reader; } rd_kafka_buf_t;
+size_t rd_slice_read(rd_slice_t *slice, void *dst, size_t size);
+size_t rd_slice_peek(const rd_slice_t *slice, size_t offset, void *dst, size_t size);
+size_t rd_slice_remains(const rd_slice_t *slice);
+void parse_fail(rd_kafka_buf_t *rkbuf);
+int32_t bswap32(int32_t x);
+void sink_i32(int32_t x);
+";
+
+    let cases: &[(&str, &str, &str)] = &[
+        // Positive: full rd_kafka_buf_read + rd_kafka_buf_check_len macro expansion.
+        (
+            "ok_read_check_len_macro",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t v; \
+             do { if (__builtin_expect(!!(!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))), 0)) { \
+                 do { size_t __len = (size_t)(sizeof(v)); \
+                      if (__builtin_expect(!!(__len > rd_slice_remains(&rkbuf->rkbuf_reader)), 0)) { \
+                          parse_fail(rkbuf); goto err_parse; } \
+                 } while (0); \
+             } } while (0); \
+             sink_i32(v); return 0; err_parse: return -1; }",
+            "Safe",
+        ),
+        // Positive: rd_kafka_buf_read_i32 with local pointer alias.
+        (
+            "ok_read_i32_with_local_alias",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t x; \
+             do { int32_t *_vp = &x; int32_t _v; \
+                 if (!rd_slice_read(&rkbuf->rkbuf_reader, &_v, sizeof(_v))) { \
+                     size_t __len = (size_t)(sizeof(_v)); \
+                     if (__len > rd_slice_remains(&rkbuf->rkbuf_reader)) goto err_parse; \
+                 } \
+                 *_vp = bswap32(_v); \
+             } while (0); \
+             sink_i32(x); return 0; err_parse: return -1; }",
+            "Safe",
+        ),
+        // Positive: rd_kafka_buf_peek with constant offset.
+        (
+            "ok_peek_const_offset",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t v; \
+             if (!rd_slice_peek(&rkbuf->rkbuf_reader, 4, &v, sizeof(v))) { \
+                 size_t __len = (size_t)(4 + sizeof(v)); \
+                 if (__len > rd_slice_remains(&rkbuf->rkbuf_reader)) goto err_parse; \
+             } \
+             sink_i32(v); return 0; err_parse: return -1; }",
+            "Safe",
+        ),
+        // Negative: failure arm can fall through without exiting.
+        (
+            "control_fallthrough_no_exit",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t v; \
+             if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) { \
+                 if (sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader)) { parse_fail(rkbuf); } \
+             } \
+             sink_i32(v); return 0; }",
+            "Unknown",
+        ),
+        // Negative: wrong polarity on writer return test.
+        (
+            "control_wrong_polarity",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t v; \
+             if (rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) goto err_parse; \
+             sink_i32(v); return 0; err_parse: return -1; }",
+            "Unknown",
+        ),
+        // Negative: partial write (len < sizeof(v)).
+        (
+            "control_partial_write",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t v; \
+             if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v) - 1)) goto err_parse; \
+             sink_i32(v); return 0; err_parse: return -1; }",
+            "Unknown",
+        ),
+        // Negative: different slice tested in check_len.
+        (
+            "control_different_slice",
+            "int subject(rd_kafka_buf_t *a, rd_kafka_buf_t *b) { int32_t v; \
+             if (!rd_slice_read(&a->rkbuf_reader, &v, sizeof(v))) { \
+                 if (sizeof(v) > rd_slice_remains(&b->rkbuf_reader)) goto err_parse; \
+             } \
+             sink_i32(v); return 0; err_parse: return -1; }",
+            "Unknown",
+        ),
+        // Negative: mutating call before rd_slice_remains invalidates correlation.
+        (
+            "control_mutated_before_check",
+            "int subject(rd_kafka_buf_t *rkbuf) { int32_t v; \
+             if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) { \
+                 parse_fail(rkbuf); \
+                 if (sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader)) goto err_parse; \
+             } \
+             sink_i32(v); return 0; err_parse: return -1; }",
+            "Unknown",
+        ),
+    ];
+
+    for &(id, body, expected) in cases {
+        let source = format!("{header}\n{body}\n");
+        let (row, messages) = review_under(&source, &contracts);
+        assert_eq!(row, expected, "{id}: {messages:?}");
+    }
+}

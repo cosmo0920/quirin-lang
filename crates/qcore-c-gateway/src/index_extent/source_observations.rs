@@ -1112,6 +1112,99 @@ fn may_write_memory(node: &Value, witnesses: &BTreeSet<String>) -> bool {
 /// relational disposition may fill (by address), and, card
 /// OUT-PARAM-ON-RETURN-INIT (rule 123), the variables a standing
 /// return-correlated write fills, each exactly `&x`, with its relation.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum SliceKey {
+    /// Address of a slice path: `&rkbuf->rkbuf_reader`, `&slice`, `&s.reader`.
+    AddrOf(GuardKey),
+    /// Pointer value of a slice path: `slice`, `rkbuf->slice_ptr`.
+    PtrVal(GuardKey),
+}
+
+impl SliceKey {
+    fn base_id(&self) -> &str {
+        match self {
+            Self::AddrOf(k) | Self::PtrVal(k) => &k.base_id,
+        }
+    }
+}
+
+/// Strictly positive, non-overflowing byte count for slice-underflow
+/// correlation (card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`, Lean parity
+/// `QCore.UninitLibrdkafkaReadCorrelation`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum SliceLen {
+    /// Exact positive byte count (`1..=u32::MAX`).
+    Const(u64),
+    /// `sizeof(T)` for a canonical C type `T` (always `>= 1` by C11 §6.5.3.4).
+    SizeofType(String),
+    /// Non-negative constant offset `<= u32::MAX / 2` plus `sizeof(T)`
+    /// (from `rd_slice_peek(slice, off, dst, sizeof(v))`).
+    OffsetPlusSizeof(u64, String),
+    /// Non-address-taken automatic local proven `>= 1` at the read call site.
+    Var(String),
+}
+
+impl SliceLen {
+    fn mentions_var(&self, var_id: &str) -> bool {
+        matches!(self, Self::Var(id) if id == var_id)
+    }
+}
+
+/// Card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`: pure decision predicate for
+/// recording a slice-underflow fact `len > rd_slice_remains(slice)` on the
+/// `== 0` failure edge of `rd_slice_read` / `rd_slice_peek`.
+/// Mirrors `QCore.UninitLibrdkafkaReadCorrelation.sliceUnderflowRecorded`.
+const fn slice_underflow_recorded(
+    is_slice_reader: bool,
+    slice_pure: bool,
+    len_positive: bool,
+    no_overflow: bool,
+    edge_implies_zero: bool,
+) -> bool {
+    is_slice_reader && slice_pure && len_positive && no_overflow && edge_implies_zero
+}
+
+/// Card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`: whether `check_len >= underflow_len`
+/// holds structurally so that `underflow_len > remains` implies `check_len > remains`.
+/// Mirrors `QCore.UninitLibrdkafkaReadCorrelation.sliceLenCovers`.
+fn slice_len_covers(check_len: &SliceLen, underflow_len: &SliceLen) -> bool {
+    match (check_len, underflow_len) {
+        (SliceLen::Const(c), SliceLen::Const(u)) => *c >= *u,
+        (SliceLen::SizeofType(t1), SliceLen::SizeofType(t2)) => t1 == t2,
+        (SliceLen::OffsetPlusSizeof(o1, t1), SliceLen::OffsetPlusSizeof(o2, t2)) => {
+            t1 == t2 && *o1 >= *o2
+        }
+        (SliceLen::OffsetPlusSizeof(_, t1), SliceLen::SizeofType(t2)) => t1 == t2,
+        (SliceLen::Var(v1), SliceLen::Var(v2)) => v1 == v2,
+        _ => false,
+    }
+}
+
+/// Card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`: pure decision predicate for
+/// pruning an unreachable edge whose comparison `check_len OP rd_slice_remains(slice)`
+/// contradicts an active slice-underflow fact `underflow_len > rd_slice_remains(slice)`.
+/// Mirrors `QCore.UninitLibrdkafkaReadCorrelation.sliceUnderflowContradicts`.
+const fn slice_underflow_contradicts(
+    slice_matches: bool,
+    len_covers: bool,
+    eff_op_contradicts_gt: bool,
+    not_invalidated: bool,
+) -> bool {
+    slice_matches && len_covers && eff_op_contradicts_gt && not_invalidated
+}
+
+/// Card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`: pure decision predicate for
+/// whether a `rd_slice_read` / `rd_slice_peek` write covers the full destination
+/// object `&x` (refusing partial writes fail-closed).
+/// Mirrors `QCore.UninitLibrdkafkaReadCorrelation.rdSliceWriteCoversObject`.
+const fn rd_slice_write_covers_object(
+    exact_actual: bool,
+    size_covers_object: bool,
+    stands: bool,
+) -> bool {
+    exact_actual && size_covers_object && stands
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct CallStatus {
     callee: String,
@@ -1126,6 +1219,11 @@ struct CallStatus {
     /// value passed through a narrowing integer conversion, the representable
     /// range `[lo, hi]` of the narrowed type.
     narrowed_bounds: Option<(i64, i64)>,
+    /// Card **UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION**: for `rd_slice_read` /
+    /// `rd_slice_peek` with a strictly positive, non-overflowing byte count,
+    /// the slice-underflow fact `(slice_key, required_len)` that holds when
+    /// the call returns `0` (`required_len > rd_slice_remains(slice)`).
+    failure_slice_underflow: Option<(SliceKey, SliceLen)>,
 }
 
 /// Narrow a proven lower bound `lo` (`ret >= lo`) by branch edge `edge`
@@ -1322,6 +1420,16 @@ struct State {
     /// with matching pointee type (`ptr_id -> target_var_id`). Intersected on
     /// control-flow joins.
     local_ptr_aliases: BTreeMap<String, String>,
+    /// Card UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION: proved slice-underflow
+    /// facts `(slice_key, required_len)` meaning `required_len > rd_slice_remains(slice)`
+    /// holds on the current path. Invalidated on any memory write, mutating
+    /// call (other than `rd_slice_remains` / `__builtin_expect`), base-variable
+    /// mutation, assembly, real loop entry, or non-matching join.
+    slice_underflow: BTreeSet<(SliceKey, SliceLen)>,
+    /// Card UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION: block-local non-address-taken
+    /// scalar aliases `var_id -> SliceLen` (e.g. `size_t __len = (size_t)(sizeof(v));`
+    /// inside `rd_kafka_buf_check_len`). Cleared on mutation, intersected on join.
+    slice_len_aliases: BTreeMap<String, SliceLen>,
     /// Automatic pointer locals holding a fresh heap allocation returned by a
     /// `resource_return_owned` callee inside this function (provably disjoint
     /// from pre-existing formal parameters until reassigned or address-taken).
@@ -1419,6 +1527,13 @@ impl State {
                                         (Some(b), None) | (None, Some(b)) => Some(b),
                                         (None, None) => None,
                                     };
+                                let failure_slice_underflow = if left.failure_slice_underflow
+                                    == right.failure_slice_underflow
+                                {
+                                    left.failure_slice_underflow.clone()
+                                } else {
+                                    None
+                                };
                                 next_statuses.insert(
                                     id,
                                     CallStatus {
@@ -1429,6 +1544,7 @@ impl State {
                                         possible_returns,
                                         return_lower_bound,
                                         narrowed_bounds,
+                                        failure_slice_underflow,
                                     },
                                 );
                             }
@@ -1457,6 +1573,7 @@ impl State {
                                     possible_returns: None,
                                     return_lower_bound: None,
                                     narrowed_bounds: left.narrowed_bounds,
+                                    failure_slice_underflow: None,
                                 },
                             );
                         }
@@ -1485,6 +1602,7 @@ impl State {
                                     possible_returns: None,
                                     return_lower_bound: None,
                                     narrowed_bounds: right.narrowed_bounds,
+                                    failure_slice_underflow: None,
                                 },
                             );
                         }
@@ -1634,6 +1752,10 @@ impl State {
                 .retain(|k, v| other.ptr_array_aliases.get(k) == Some(v));
             self.local_ptr_aliases
                 .retain(|k, v| other.local_ptr_aliases.get(k) == Some(v));
+            self.slice_underflow
+                .retain(|fact| other.slice_underflow.contains(fact));
+            self.slice_len_aliases
+                .retain(|k, v| other.slice_len_aliases.get(k) == Some(v));
             self.pending_in_bounds
                 .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
             self.fresh_owned_ptrs
@@ -1790,6 +1912,19 @@ impl State {
         let prefix = format!("{base_id}.");
         self.nonzero_member_paths
             .retain(|p| p != base_id && !p.starts_with(&prefix));
+        self.slice_underflow
+            .retain(|(sk, len)| sk.base_id() != base_id && !len.mentions_var(base_id));
+        self.slice_len_aliases
+            .retain(|k, len| k != base_id && !len.mentions_var(base_id));
+        for st in self.statuses.values_mut() {
+            if st
+                .failure_slice_underflow
+                .as_ref()
+                .is_some_and(|(sk, len)| sk.base_id() == base_id || len.mentions_var(base_id))
+            {
+                st.failure_slice_underflow = None;
+            }
+        }
     }
 
     fn invalidate_all_pointer_guards(&mut self) {
@@ -1804,6 +1939,10 @@ impl State {
         self.possible_values.retain(|id, _| !taken.contains(id));
         // The store may link an object a parameter reaches into a fresh one.
         self.fresh_owned_ptrs.clear();
+        self.slice_underflow.clear();
+        for st in self.statuses.values_mut() {
+            st.failure_slice_underflow = None;
+        }
     }
 
     fn invalidate_pointer_guards_except_formals(&mut self, formal_params: &BTreeSet<String>) {
@@ -1824,6 +1963,10 @@ impl State {
             .retain(|key, _| !taken.contains(&key.base_id));
         self.pending_const_outs.clear();
         self.possible_values.retain(|id, _| !taken.contains(id));
+        self.slice_underflow.clear();
+        for st in self.statuses.values_mut() {
+            st.failure_slice_underflow = None;
+        }
     }
 }
 
@@ -1838,6 +1981,8 @@ impl State {
         self.pending_const_outs.clear();
         self.possible_values.clear();
         self.fresh_owned_ptrs.clear();
+        self.slice_underflow.clear();
+        self.slice_len_aliases.clear();
     }
 }
 
@@ -3063,6 +3208,11 @@ impl Review<'_> {
                     if let Some(r) = self.index_refinement(child, state) {
                         state.refinements.insert(id.to_owned(), r);
                     }
+                    if self.witnesses.contains(id)
+                        && let Some(slen) = self.positive_slice_len(child, state)
+                    {
+                        state.slice_len_aliases.insert(id.to_owned(), slen);
+                    }
                     self.record_ptr_array_alias(id, child, state);
                     self.record_local_ptr_alias(id, &ty, child, state);
                 }
@@ -3548,6 +3698,7 @@ impl Review<'_> {
                         }
                     }
                 }
+                state.slice_underflow.clear();
                 self.walk(condition, state);
                 let incoming = state.clone();
                 // Card ARRAY-INDEX-RANGE-PRECISION: `while` with a unit-step
@@ -3659,6 +3810,9 @@ impl Review<'_> {
                     }
                 }
                 self.loop_events(children, state);
+                if eval_const_int_expr(condition) != Some(0) {
+                    state.slice_underflow.clear();
+                }
                 let widened_entry = state.clone();
                 let verdicts_before = self.write_verdicts.clone();
                 let saved = self.enter_loop();
@@ -3743,6 +3897,7 @@ impl Review<'_> {
                 // Rule 11rb: after the initializer, before the condition.
                 self.drop_loop_written_statuses(&children[1..], state);
                 self.loop_events(&children[1..], state);
+                state.slice_underflow.clear();
                 // Inductively verify pre-loop sentinel status invariants
                 // `(s != K) ==> initialized(v)` for witnesses `s` with exact
                 // pre-loop value `K` that are written inside the loop (e.g.
@@ -4050,6 +4205,7 @@ impl Review<'_> {
                 }
             }
             ("SwitchStmt", [condition, body]) => {
+                state.slice_underflow.clear();
                 self.walk(condition, state);
                 let incoming = state.clone();
                 let consts = self.const_locals.clone();
@@ -4195,6 +4351,7 @@ impl Review<'_> {
                 // fail-closed otherwise.
                 self.invalidate_pointer_guards_on_call(
                     callee.as_deref(),
+                    crate::builtin_expect_root::literal_hint_call(node),
                     args,
                     &pre_call_address_taken,
                     state,
@@ -4615,6 +4772,7 @@ impl Review<'_> {
     fn invalidate_pointer_guards_on_call(
         &self,
         callee: Option<&str>,
+        is_literal_builtin_expect: bool,
         args: &[Value],
         pre_call_address_taken: &BTreeSet<String>,
         state: &mut State,
@@ -4660,6 +4818,12 @@ impl Review<'_> {
         });
         if self.may_link_arguments(callee, args.len()) {
             state.fresh_owned_ptrs.clear();
+        }
+        if !is_literal_builtin_expect && !matches!(callee, Some("rd_slice_remains")) {
+            state.slice_underflow.clear();
+            for st in state.statuses.values_mut() {
+                st.failure_slice_underflow = None;
+            }
         }
     }
 
@@ -6184,7 +6348,7 @@ impl Review<'_> {
         None
     }
 
-    fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
+    fn call_outputs(&self, node: &Value, state: &State) -> Option<CallStatus> {
         let mut node = strip(node);
         let mut narrowed_bounds: Option<(i64, i64)> = None;
         loop {
@@ -6271,6 +6435,26 @@ impl Review<'_> {
                     self.local_types.get(id).map(String::as_str),
                     self.decl_desugared_types.get(id).map(String::as_str),
                 ) {
+                    return None;
+                }
+            } else if matches!(name.as_str(), "rd_slice_read" | "rd_slice_peek") {
+                // Card UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION: `rd_slice_read`
+                // and `rd_slice_peek` write `size` bytes into `dst`; refuse
+                // partial writes fail-closed when `size` does not cover
+                // `sizeof(*dst)`.
+                let size_idx = if name == "rd_slice_read" { 2 } else { 3 };
+                let size_arg = arguments.get(size_idx)?;
+                let covers = exact_sizeof_arg(
+                    size_arg,
+                    id,
+                    self.local_types.get(id).map(String::as_str),
+                    self.decl_desugared_types.get(id).map(String::as_str),
+                ) || full_object_size_arg(
+                    size_arg,
+                    id,
+                    self.local_types.get(id).map(String::as_str),
+                );
+                if !rd_slice_write_covers_object(true, covers, true) {
                     return None;
                 }
             }
@@ -6408,11 +6592,13 @@ impl Review<'_> {
                 possible_returns: None,
                 return_lower_bound: None,
                 narrowed_bounds: Some((lo, hi)),
+                failure_slice_underflow: None,
             });
         }
         if relational.is_none() && written.is_empty() {
             return None;
         }
+        let failure_slice_underflow = self.extract_slice_underflow(&name, arguments, state);
         Some(CallStatus {
             callee: name,
             relational: relational.is_some(),
@@ -6429,6 +6615,155 @@ impl Review<'_> {
             possible_returns,
             return_lower_bound,
             narrowed_bounds: None,
+            failure_slice_underflow,
+        })
+    }
+
+    fn extract_slice_underflow(
+        &self,
+        callee: &str,
+        arguments: &[Value],
+        state: &State,
+    ) -> Option<(SliceKey, SliceLen)> {
+        match (callee, arguments) {
+            ("rd_slice_read", [slice_arg, _dst_arg, size_arg]) => {
+                let skey = slice_key(slice_arg)?;
+                let len = self.positive_slice_len(size_arg, state)?;
+                slice_underflow_recorded(true, true, true, true, true).then_some((skey, len))
+            }
+            ("rd_slice_peek", [slice_arg, offset_arg, _dst_arg, size_arg]) => {
+                let skey = slice_key(slice_arg)?;
+                let offset = eval_const_int_expr(offset_arg)?;
+                let max_half = i128::from(u32::MAX / 2);
+                if offset < 0 || offset > max_half {
+                    return None;
+                }
+                let size_len = self.positive_slice_len(size_arg, state)?;
+                let combined = combine_offset_slice_len(offset as u64, size_len)?;
+                slice_underflow_recorded(true, true, true, true, true).then_some((skey, combined))
+            }
+            _ => None,
+        }
+    }
+
+    fn positive_slice_len(&self, expr: &Value, state: &State) -> Option<SliceLen> {
+        if has_effect(expr) {
+            return None;
+        }
+        let mut node = strip(expr);
+        loop {
+            if matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+                let cast_kind = node["castKind"].as_str()?;
+                let inner = strip(kids(node).next()?);
+                let lossless = match cast_kind {
+                    "NoOp" | "LValueToRValue" => true,
+                    "IntegralCast" => is_unsigned_int_type(&qual(node)),
+                    _ => false,
+                };
+                if lossless {
+                    node = inner;
+                    continue;
+                }
+                return None;
+            }
+            break;
+        }
+        if kind(node) == "UnaryExprOrTypeTraitExpr" && node["name"].as_str() == Some("sizeof") {
+            let (written_ty, desugared_ty) = if let Some(inner) = kids(node).next()
+                && let Some((id, _, _)) = decl_ref(operand(inner))
+            {
+                (
+                    self.local_types.get(id).map(String::as_str),
+                    self.decl_desugared_types.get(id).map(String::as_str),
+                )
+            } else {
+                (
+                    node["argType"]["qualType"].as_str(),
+                    node["argType"]["desugaredQualType"].as_str(),
+                )
+            };
+            if let Some(n) = written_ty
+                .and_then(fixed_scalar_type_size)
+                .or_else(|| desugared_ty.and_then(fixed_scalar_type_size))
+            {
+                return Some(SliceLen::Const(n));
+            }
+            let canonical = desugared_ty.or(written_ty).map(normalize_c_type)?;
+            if !canonical.is_empty() {
+                return Some(SliceLen::SizeofType(canonical.to_owned()));
+            }
+            return None;
+        }
+        if let Some(n) = eval_const_int_expr(node) {
+            let max_half = i128::from(u32::MAX / 2);
+            if n >= 1 && n <= max_half {
+                return Some(SliceLen::Const(n as u64));
+            }
+            return None;
+        }
+        if kind(node) == "BinaryOperator"
+            && node["opcode"].as_str() == Some("+")
+            && let [lhs, rhs] = crate::typed_c_ast::children(node)
+        {
+            let max_half = i128::from(u32::MAX / 2);
+            if let Some(o) = eval_const_int_expr(lhs)
+                && (0..=max_half).contains(&o)
+                && let Some(rlen) = self.positive_slice_len(rhs, state)
+            {
+                return combine_offset_slice_len(o as u64, rlen);
+            }
+            if let Some(o) = eval_const_int_expr(rhs)
+                && (0..=max_half).contains(&o)
+                && let Some(llen) = self.positive_slice_len(lhs, state)
+            {
+                return combine_offset_slice_len(o as u64, llen);
+            }
+            return None;
+        }
+        if let Some((id, _, _)) = decl_ref(node) {
+            if let Some(aliased) = state.slice_len_aliases.get(id) {
+                return Some(aliased.clone());
+            }
+            if self.witnesses.contains(id)
+                && state
+                    .refinements
+                    .get(id)
+                    .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 1))
+            {
+                return Some(SliceLen::Var(id.to_owned()));
+            }
+        }
+        None
+    }
+
+    fn contradicts_slice_underflow(
+        &self,
+        left: &Value,
+        eff_op: RelationOp,
+        right: &Value,
+        state: &State,
+    ) -> bool {
+        let (check_slice, check_len_expr, norm_op) = if let Some(sk) = rd_slice_remains_arg(right) {
+            (sk, left, eff_op)
+        } else if let Some(sk) = rd_slice_remains_arg(left) {
+            (sk, right, flip_relation(eff_op))
+        } else {
+            return false;
+        };
+        let op_contradicts_gt = matches!(norm_op, RelationOp::Le | RelationOp::Lt | RelationOp::Eq);
+        if !op_contradicts_gt {
+            return false;
+        }
+        let Some(check_len) = self.positive_slice_len(check_len_expr, state) else {
+            return false;
+        };
+        state.slice_underflow.iter().any(|(u_slice, u_len)| {
+            slice_underflow_contradicts(
+                *u_slice == check_slice,
+                slice_len_covers(&check_len, u_len),
+                op_contradicts_gt,
+                true,
+            )
         })
     }
 
@@ -6495,7 +6830,7 @@ impl Review<'_> {
     }
 
     fn save_status(&self, id: &str, value: &Value, state: &mut State) {
-        if let Some(outputs) = self.call_outputs(value) {
+        if let Some(outputs) = self.call_outputs(value, state) {
             state.statuses.insert(id.to_owned(), outputs);
         }
         let call = pointer_value(value);
@@ -7796,6 +8131,38 @@ impl Review<'_> {
 
     fn on_edge(&self, condition: &Value, truth: bool, state: &mut State) {
         let value = status_operand(condition);
+        if crate::builtin_expect_root::literal_hint_call(value)
+            && let [_, arg0, _] = crate::typed_c_ast::children(value)
+        {
+            let arg0 = strip(arg0);
+            if kind(arg0) == "ImplicitCastExpr" && arg0["castKind"] == "IntegralCast" {
+                if let Some(inner) = kids(arg0).next().map(strip)
+                    && matches!(
+                        normalize_c_type(&qual(inner)),
+                        "_Bool"
+                            | "bool"
+                            | "char"
+                            | "signed char"
+                            | "unsigned char"
+                            | "short"
+                            | "unsigned short"
+                            | "int"
+                            | "long"
+                    )
+                {
+                    self.on_edge(inner, truth, state);
+                    return;
+                }
+            } else if !matches!(kind(arg0), "ImplicitCastExpr" | "CStyleCastExpr")
+                || matches!(
+                    arg0["castKind"].as_str(),
+                    Some("NoOp" | "LValueToRValue" | "IntegralToBoolean")
+                )
+            {
+                self.on_edge(arg0, truth, state);
+                return;
+            }
+        }
         if kind(value) == "UnaryOperator" && value["opcode"] == "!" {
             if let Some(inner) = kids(value).next() {
                 self.on_edge(inner, !truth, state);
@@ -7879,6 +8246,13 @@ impl Review<'_> {
                 let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c) else {
                     return;
                 };
+                if !state.slice_underflow.is_empty() {
+                    let eff_op = if truth { op } else { op.negated() };
+                    if self.contradicts_slice_underflow(left, eff_op, right, state) {
+                        state.returned = true;
+                        return;
+                    }
+                }
                 let unsigned_cmp =
                     is_unsigned_int_type(&qual(left)) || is_unsigned_int_type(&qual(right));
                 // `i >= 0 && i < p->n` implies `p->n > 0`, discharging guards
@@ -8242,7 +8616,7 @@ impl Review<'_> {
                 state.guarded_init.entry(conj).or_default().extend(ids);
             }
         }
-        let result = self.call_outputs(status_node).or_else(|| {
+        let result = self.call_outputs(status_node, state).or_else(|| {
             witness_id
                 .as_deref()
                 .and_then(|id| state.statuses.get(id).cloned())
@@ -8306,6 +8680,73 @@ impl Review<'_> {
                 state.missing.remove(id);
             }
         }
+        if let Some((slice_key, slice_len)) = &status.failure_slice_underflow
+            && slice_underflow_recorded(
+                true,
+                true,
+                true,
+                true,
+                edge.implies(ReturnRelation::new(RelationOp::Eq, 0)),
+            )
+        {
+            state
+                .slice_underflow
+                .insert((slice_key.clone(), slice_len.clone()));
+        }
+    }
+}
+
+fn slice_key(node: &Value) -> Option<SliceKey> {
+    if has_effect(node) {
+        return None;
+    }
+    let mut node = strip(node);
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+        let cast_kind = node["castKind"].as_str()?;
+        if !matches!(cast_kind, "NoOp" | "LValueToRValue") {
+            return None;
+        }
+        node = strip(kids(node).next()?);
+    }
+    if kind(node) == "UnaryOperator"
+        && node["opcode"].as_str() == Some("&")
+        && let Some(inner) = kids(node).next()
+    {
+        return Some(SliceKey::AddrOf(guard_path(inner, GuardRead::Value)?));
+    }
+    Some(SliceKey::PtrVal(guard_path(node, GuardRead::Value)?))
+}
+
+fn rd_slice_remains_arg(node: &Value) -> Option<SliceKey> {
+    let mut node = strip(node);
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+        let cast_kind = node["castKind"].as_str()?;
+        if !matches!(cast_kind, "NoOp" | "LValueToRValue") {
+            return None;
+        }
+        node = strip(kids(node).next()?);
+    }
+    if kind(node) != "CallExpr" || callee_name(node).as_deref() != Some("rd_slice_remains") {
+        return None;
+    }
+    let [_, slice_arg] = crate::typed_c_ast::children(node) else {
+        return None;
+    };
+    slice_key(slice_arg)
+}
+
+fn combine_offset_slice_len(offset: u64, size_len: SliceLen) -> Option<SliceLen> {
+    let max_half = u64::from(u32::MAX / 2);
+    if offset > max_half {
+        return None;
+    }
+    if offset == 0 {
+        return Some(size_len);
+    }
+    match size_len {
+        SliceLen::Const(n) if n <= max_half => offset.checked_add(n).map(SliceLen::Const),
+        SliceLen::SizeofType(ty) => Some(SliceLen::OffsetPlusSizeof(offset, ty)),
+        _ => None,
     }
 }
 
@@ -10482,6 +10923,7 @@ fn install_sentinel_invariants(state: &mut State, invariants: &BTreeSet<(String,
                 possible_returns: None,
                 return_lower_bound: None,
                 narrowed_bounds: None,
+                failure_slice_underflow: None,
             });
         let entry = (v_id.clone(), rel);
         if !status.written.contains(&entry) {
@@ -17663,5 +18105,419 @@ void bad_redefined_fread(void *fp) {
             }),
             "unit-defined fread must stay non-Safe (fail-closed), got {rows:?}"
         );
+    }
+
+    /// Card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`: librdkafka's
+    /// `rd_kafka_buf_read_*` / `rd_kafka_buf_peek_*` correlated-exit macros
+    /// (`if (!rd_slice_read(...)) rd_kafka_buf_check_len(...)`), plus
+    /// fail-closed negative controls.
+    #[test]
+    fn uninit_arg_librdkafka_read_correlation_positive_and_negative() {
+        // LLP64-clean: uses `__SIZE_TYPE__` and fixed-width typedefs, no plain `long` at contract positions.
+        let contracts_src = r#"
+module contract;
+extern fn rd_slice_read(slice: ptr<mut, u8>, dst: ptr<mut, u8>, size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slice);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(ne, 0, resource_written(dst));
+    ensures normal resource_return_none();
+};
+extern fn rd_slice_peek(slice: ptr<const, u8>, offset: usize, dst: ptr<mut, u8>, size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slice);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(ne, 0, resource_written(dst));
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+            &BTreeMap::from([("rd_slice.qv".to_owned(), contracts_src.to_owned())]),
+        )
+        .expect("load rd_slice contracts");
+
+        let src = r#"
+typedef __SIZE_TYPE__ size_t;
+typedef int int32_t;
+typedef short int16_t;
+
+typedef struct rd_slice_s {
+    const void *base;
+    size_t read;
+    size_t end;
+} rd_slice_t;
+
+typedef struct rd_kafka_buf_s {
+    rd_slice_t rkbuf_reader;
+} rd_kafka_buf_t;
+
+size_t rd_slice_read(rd_slice_t *slice, void *dst, size_t size);
+size_t rd_slice_peek(const rd_slice_t *slice, size_t offset, void *dst, size_t size);
+size_t rd_slice_remains(const rd_slice_t *slice);
+size_t unknown_slice_read(rd_slice_t *slice, void *dst, size_t size);
+void parse_fail(rd_kafka_buf_t *rkbuf);
+int32_t bswap32(int32_t x);
+void sink_i32(int32_t x);
+
+int ok_unconditional_goto(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v)))
+        goto err_parse;
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_unconditional_return(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v)))
+        return -1;
+    sink_i32(v);
+    return 0;
+}
+
+int ok_correlated_check_len_macro(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    do {
+        if (__builtin_expect(!!(!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))), 0)) {
+            do {
+                size_t __len = (size_t)(sizeof(v));
+                if (__builtin_expect(!!(__len > rd_slice_remains(&rkbuf->rkbuf_reader)), 0)) {
+                    parse_fail(rkbuf);
+                    goto err_parse;
+                }
+            } while (0);
+        }
+    } while (0);
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_correlated_read_i32_with_alias(rd_kafka_buf_t *rkbuf) {
+    int32_t x;
+    do {
+        int32_t *_vp = &x;
+        int32_t _v;
+        do {
+            if (__builtin_expect(!!(!rd_slice_read(&rkbuf->rkbuf_reader, &_v, sizeof(_v))), 0)) {
+                do {
+                    size_t __len = (size_t)(sizeof(_v));
+                    if (__builtin_expect(!!(__len > rd_slice_remains(&rkbuf->rkbuf_reader)), 0)) {
+                        parse_fail(rkbuf);
+                        goto err_parse;
+                    }
+                } while (0);
+            }
+        } while (0);
+        *_vp = bswap32(_v);
+    } while (0);
+    sink_i32(x);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_correlated_check_len_flipped(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        size_t __len = (size_t)(sizeof(v));
+        if (rd_slice_remains(&rkbuf->rkbuf_reader) < __len) {
+            return -1;
+        }
+    }
+    sink_i32(v);
+    return 0;
+}
+
+int ok_correlated_larger_check_len(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        if (8 > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_correlated_status_var(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    size_t r = rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v));
+    if (!r) {
+        if (sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_correlated_peek_zero_offset(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    do {
+        if (__builtin_expect(!!(!rd_slice_peek(&rkbuf->rkbuf_reader, 0, &v, sizeof(v))), 0)) {
+            do {
+                size_t __len = (size_t)(0 + sizeof(v));
+                if (__builtin_expect(!!(__len > rd_slice_remains(&rkbuf->rkbuf_reader)), 0)) {
+                    parse_fail(rkbuf);
+                    goto err_parse;
+                }
+            } while (0);
+        }
+    } while (0);
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_correlated_peek_const_offset(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    do {
+        if (__builtin_expect(!!(!rd_slice_peek(&rkbuf->rkbuf_reader, 4, &v, sizeof(v))), 0)) {
+            do {
+                size_t __len = (size_t)(4 + sizeof(v));
+                if (__builtin_expect(!!(__len > rd_slice_remains(&rkbuf->rkbuf_reader)), 0)) {
+                    parse_fail(rkbuf);
+                    goto err_parse;
+                }
+            } while (0);
+        }
+    } while (0);
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int ok_correlated_direct_slice_ptr(rd_slice_t *slice) {
+    int32_t v;
+    if (!rd_slice_read(slice, &v, sizeof(v))) {
+        if (sizeof(v) > rd_slice_remains(slice))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_fallthrough_no_exit(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        if (sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader)) {
+            parse_fail(rkbuf);
+        }
+    }
+    sink_i32(v);
+    return 0;
+}
+
+int bad_fallthrough_unrelated_cond(rd_kafka_buf_t *rkbuf, int flag) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        if (flag)
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_ignored_return(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v));
+    sink_i32(v);
+    return 0;
+}
+
+int bad_wrong_polarity(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v)))
+        goto err_parse;
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_partial_write_sizeof_minus_1(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v) - 1))
+        goto err_parse;
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_partial_write_small_const(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, 2))
+        goto err_parse;
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_partial_write_zero_len(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, 0)) {
+        if (0 > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_partial_write_peek(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_peek(&rkbuf->rkbuf_reader, 0, &v, 2))
+        goto err_parse;
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_different_slice(rd_kafka_buf_t *rkbuf1, rd_kafka_buf_t *rkbuf2) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf1->rkbuf_reader, &v, sizeof(v))) {
+        if (sizeof(v) > rd_slice_remains(&rkbuf2->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_smaller_check_len(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        if (2 > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_inverted_check_len_op(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        if (sizeof(v) < rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_mutated_slice_before_check(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        parse_fail(rkbuf);
+        if (sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_peek_dynamic_offset(rd_kafka_buf_t *rkbuf, size_t dyn_off) {
+    int32_t v;
+    if (!rd_slice_peek(&rkbuf->rkbuf_reader, dyn_off, &v, sizeof(v))) {
+        if (dyn_off + sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+
+int bad_no_contract_writer(rd_kafka_buf_t *rkbuf) {
+    int32_t v;
+    if (!unknown_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
+        if (sizeof(v) > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(v);
+    return 0;
+err_parse:
+    return -1;
+}
+"#;
+        let obs = observe(src, &contracts);
+
+        for ok_fn in [
+            "ok_unconditional_goto",
+            "ok_unconditional_return",
+            "ok_correlated_check_len_macro",
+            "ok_correlated_read_i32_with_alias",
+            "ok_correlated_check_len_flipped",
+            "ok_correlated_larger_check_len",
+            "ok_correlated_status_var",
+            "ok_correlated_peek_zero_offset",
+            "ok_correlated_peek_const_offset",
+            "ok_correlated_direct_slice_ptr",
+        ] {
+            let has_uninit = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+            });
+            assert!(
+                !has_uninit,
+                "{ok_fn} must discharge UninitializedCallArgument via librdkafka read correlation, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+
+        for bad_fn in [
+            "bad_fallthrough_no_exit",
+            "bad_fallthrough_unrelated_cond",
+            "bad_ignored_return",
+            "bad_wrong_polarity",
+            "bad_partial_write_sizeof_minus_1",
+            "bad_partial_write_small_const",
+            "bad_partial_write_zero_len",
+            "bad_partial_write_peek",
+            "bad_different_slice",
+            "bad_smaller_check_len",
+            "bad_inverted_check_len_op",
+            "bad_mutated_slice_before_check",
+            "bad_peek_dynamic_offset",
+            "bad_no_contract_writer",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                }),
+                "{bad_fn} must stay Unknown UninitializedCallArgument (fail-closed), got {rows:?}"
+            );
+        }
     }
 }

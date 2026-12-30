@@ -1,0 +1,24 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+import QCore.UninitLibrdkafkaReadCorrelation
+
+/-! Audited companion to card `UNINIT-ARG-LIBRDKAFKA-READ-CORRELATION`. -/
+
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.slice_len_covers_sound
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.op_contradicts_gt_sound
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.unconditional_exit_discharges
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.correlated_check_len_discharges
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.peek_const_offset_discharges
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.slice_len_covers_refl
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.larger_const_check_len_covers
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.fallthrough_failure_arm_keeps_missing
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.ignored_or_wrong_polarity_keeps_missing
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.partial_write_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.missing_contract_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.zero_len_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.overflow_offset_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.different_slice_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.smaller_check_len_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.inverted_op_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.invalidated_underflow_refused
+#print axioms QCore.UninitLibrdkafkaReadCorrelation.non_matching_join_drops_underflow
