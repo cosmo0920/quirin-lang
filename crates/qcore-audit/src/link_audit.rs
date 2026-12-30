@@ -39,6 +39,7 @@ use qcore_c_gateway::function_fragment::{
 };
 use qcore_c_gateway::function_linker::{
     ExternalLinkPremise, LinkAuditReport, link_audit_with_context, link_context_from_manifests,
+    link_context_with_derived_standing,
 };
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyFunctionScope,
@@ -491,13 +492,17 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
     }
 
     let contracts = load_contracts(contracts_path.as_deref())?;
-    let premise = if let Some(ref res_path) = link_resolution_path {
-        crate::cross_module_link_cli::load_link_resolution_premise(res_path)?
+    let (premise, ctx) = if let Some(ref res_path) = link_resolution_path {
+        let resolution = crate::cross_unit_links::DerivedResolution::load(res_path)?;
+        let (premise, derived_standing) = resolution.derive_for_manifests(&manifests);
+        let ctx = link_context_with_derived_standing(&manifests, derived_standing);
+        (premise, ctx)
     } else {
-        load_link_premise(link_map_path.as_deref())?
+        let premise = load_link_premise(link_map_path.as_deref())?;
+        let enforce_link_standing = enforce_link_standing_flag || !premise.homes.is_empty();
+        let ctx = link_context_from_manifests(&manifests, enforce_link_standing);
+        (premise, ctx)
     };
-    let enforce_link_standing = enforce_link_standing_flag || !premise.homes.is_empty();
-    let ctx = link_context_from_manifests(&manifests, enforce_link_standing);
     if verbose {
         eprintln!(
             "[link-audit] loaded {} binary manifest(s) from {}",

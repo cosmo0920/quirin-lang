@@ -31,6 +31,13 @@ import QCore.Vectors.FragmentLinkStandingVectors
 #print axioms QCore.FragmentLinkStanding.enforced_admission_is_no_weaker
 #print axioms QCore.FragmentLinkStanding.an_admitted_import_reads_the_callers_declarations
 #print axioms QCore.FragmentLinkStanding.an_admitted_import_keeps_the_floor
+#print axioms QCore.FragmentLinkStanding.derived_admission_iff
+#print axioms QCore.FragmentLinkStanding.derived_failed_condition_refuses
+#print axioms QCore.FragmentLinkStanding.derived_unverified_artifact_refuses
+#print axioms QCore.FragmentLinkStanding.derived_unlinked_caller_refuses
+#print axioms QCore.FragmentLinkStanding.derived_unlinked_home_refuses
+#print axioms QCore.FragmentLinkStanding.derived_refused_symbol_refuses
+#print axioms QCore.FragmentLinkStanding.derived_admitted_import_reads_callers_declarations
 
 #print axioms QCore.Vectors.FragmentLinkStandingVectors.component_target_vectors_hold
 #print axioms QCore.Vectors.FragmentLinkStandingVectors.component_target_vectors_count
@@ -38,3 +45,5 @@ import QCore.Vectors.FragmentLinkStandingVectors
 #print axioms QCore.Vectors.FragmentLinkStandingVectors.declaration_read_vectors_count
 #print axioms QCore.Vectors.FragmentLinkStandingVectors.standing_vectors_hold
 #print axioms QCore.Vectors.FragmentLinkStandingVectors.standing_vectors_count
+#print axioms QCore.Vectors.FragmentLinkStandingVectors.standing_derived_vectors_hold
+#print axioms QCore.Vectors.FragmentLinkStandingVectors.standing_derived_vectors_count

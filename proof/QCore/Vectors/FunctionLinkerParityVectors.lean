@@ -69,4 +69,21 @@ theorem floored_verdict_vectors_hold :
 
 theorem floored_verdict_vectors_count : flooredVerdictVectors.length = 6 := by decide
 
+def derivedRelinkVectors : List (QCore.VerdictSemigroup.V × QCore.VerdictSemigroup.V × QCore.VerdictSemigroup.V × Bool × Bool × Bool × QCore.VerdictSemigroup.V) :=
+  [ (.unknown, .safe, .safe, true, true, true, .safe)
+  , (.unknown, .safe, .safe, true, true, false, .unknown)
+  , (.unknown, .safe, .safe, true, false, true, .unknown)
+  , (.unknown, .safe, .safe, false, true, true, .unknown)
+  , (.unknown, .unknown, .safe, true, true, true, .unknown)
+  , (.unknown, .safe, .unknown, true, true, true, .unknown)
+  , (.provisionalUnsafe, .provisionalUnsafe, .safe, true, true, true, .provisionalUnsafe)
+  , (.unknown, .safe, .provisionalUnsafe, true, true, true, .provisionalUnsafe)
+  ]
+
+theorem derived_relink_vectors_hold :
+    derivedRelinkVectors.all (fun (a0, a1, a2, a3, a4, a5, expected) => derivedRelinkVerdict a0 a1 a2 a3 a4 a5 == expected) = true := by
+  decide
+
+theorem derived_relink_vectors_count : derivedRelinkVectors.length = 8 := by decide
+
 end QCore.Vectors.FunctionLinkerParityVectors

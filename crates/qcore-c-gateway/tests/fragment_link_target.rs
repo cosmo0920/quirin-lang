@@ -146,6 +146,7 @@ fn refusal_kind(refusal: &LinkStandingVerdict) -> &'static str {
         LinkStandingVerdict::RefusedDuplicateDefinition { .. } => "duplicateDefinition",
         LinkStandingVerdict::RefusedTargetMismatch { .. } => "targetMismatch",
         LinkStandingVerdict::RefusedRecordLayout { .. } => "recordLayout",
+        LinkStandingVerdict::RefusedDerivedStanding { .. } => "derivedRefused",
     }
 }
 
@@ -887,8 +888,101 @@ fn decisions_match_the_lean_model() {
                     home_target,
                     export: flag("exported").then_some(&export),
                     definitions: &definitions,
+                    derived_standing: None,
                 },
                 flag("enforce"),
+            ))
+            .to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "standing_derived",
+        |row| {
+            let flag = |key: &str| row.input[key].as_bool().unwrap();
+            let number = |key: &str| row.input[key].as_u64().unwrap();
+            let caller_target = triple(row.input["caller_target"].as_str().unwrap());
+            let home_target = triple(row.input["home_target"].as_str().unwrap());
+            let layouts = row.input["layouts"].as_str().unwrap();
+            let signature = |name: &str, layout: RecordLayout| {
+                (number(name) != 0).then(|| {
+                    let mut signature = FragmentCallSignature::canonical(
+                        "int",
+                        [format!("t{}", number(name))],
+                        false,
+                    );
+                    signature.records.insert("struct s".into(), layout);
+                    signature
+                })
+            };
+            let whole = |text: &str| RecordLayout::Complete(text.to_owned());
+            // Deliberately use DIFFERENT config_ids for caller and home to
+            // prove harmless macro differences are tolerated under verified
+            // derived standing.
+            let expectation = CallerLinkExpectation {
+                callee: "helper".into(),
+                declared_signature: signature(
+                    "declared",
+                    if layouts == "ambiguous" {
+                        RecordLayout::Ambiguous
+                    } else {
+                        whole("a")
+                    },
+                ),
+                config_id: "caller-cfg-no-flb-core".into(),
+            };
+            let export = CalleeExportStanding {
+                symbol: "helper".into(),
+                unit_label: "h.c".into(),
+                config_id: "home-cfg-with-flb-core".into(),
+                external_linkage: flag("external"),
+                binding: (!flag("strong")).then(|| "Weak attribute".to_owned()),
+                defined_signature: signature(
+                    "defined",
+                    whole(if layouts == "differ" { "b" } else { "a" }),
+                ),
+            };
+            let mut definitions = Vec::new();
+            if flag("exported") && flag("external") {
+                definitions.push("h.c".to_owned());
+            }
+            if flag("others") {
+                definitions.push("o.c".to_owned());
+            }
+            let mut linked_units = std::collections::BTreeSet::new();
+            if flag("caller_linked") {
+                linked_units.insert("c.c".to_owned());
+            }
+            if flag("home_linked") {
+                linked_units.insert("h.c".to_owned());
+            }
+            let mut admitted_homes = std::collections::BTreeMap::new();
+            let mut symbol_refusals = std::collections::BTreeMap::new();
+            if flag("symbol_admitted") {
+                admitted_homes.insert("helper".to_owned(), "h.c".to_owned());
+            } else {
+                symbol_refusals.insert("helper".to_owned(), "refused by artifact".to_owned());
+            }
+            let derived = qcore_c_gateway::fragment_link_standing::DerivedLinkStanding {
+                artifact_sha256: "a".repeat(64),
+                artifact_verified: flag("artifact_verified"),
+                artifact_refusal: (!flag("artifact_verified")).then(|| "digest mismatch".into()),
+                linked_units,
+                admitted_homes,
+                symbol_refusals,
+            };
+            refusal_kind(&check_linked_call(
+                &LinkedCall {
+                    caller_unit: "c.c",
+                    caller_target,
+                    expectation: &expectation,
+                    home_unit: Some("h.c"),
+                    home_target,
+                    export: flag("exported").then_some(&export),
+                    definitions: &definitions,
+                    derived_standing: Some(&derived),
+                },
+                true,
             ))
             .to_owned()
         },

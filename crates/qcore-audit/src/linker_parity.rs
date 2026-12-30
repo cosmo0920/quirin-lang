@@ -664,6 +664,44 @@ contract {
             |row| row.expected_str(),
         );
 
+        // Table 4: derived_relink (`LINKER-LINK-STANDING` selective promotion)
+        harness.assert_table(
+            "derived_relink",
+            |row| {
+                let stage1 = parse_verdict_label(row.str("stage1"));
+                let non_ob = parse_verdict_label(row.str("non_ob_verdict"));
+                let relinked = parse_verdict_label(row.str("relinked"));
+                let has_waiting = row.bool("has_waiting");
+                let all_discharged = row.bool("all_waiting_discharged");
+                let derived_verified = row.bool("derived_verified");
+                let result = if derived_verified && has_waiting && non_ob == Verdict::Safe {
+                    let states = if all_discharged {
+                        vec![
+                            qcore_c_gateway::fragment_partial_link::ObligationState::Discharged {
+                                symbol: "helper".into(),
+                                home_unit: "h.c".into(),
+                                summary_digest: String::new(),
+                            },
+                        ]
+                    } else {
+                        vec![
+                            qcore_c_gateway::fragment_partial_link::ObligationState::Refused {
+                                symbol: "helper".into(),
+                                reason: "standing-refused".into(),
+                            },
+                        ]
+                    };
+                    qcore_c_gateway::fragment_partial_link::linked_row_verdict(
+                        non_ob, relinked, &states, false,
+                    )
+                } else {
+                    relinked.join(stage1)
+                };
+                verdict_to_label(result)
+            },
+            |row| row.expected_str(),
+        );
+
         harness.finish();
     }
 }

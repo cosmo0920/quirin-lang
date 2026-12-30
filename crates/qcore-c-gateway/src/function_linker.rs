@@ -43,7 +43,8 @@ use crate::audit_ir::{AuditPlan, FunctionId};
 use crate::audit_ir_store::ObjectId;
 use crate::diagnostic_presentation::{DiagnosticPresentation, LineSpace, diagnostic_description};
 use crate::fragment_link_standing::{
-    CalleeExportStanding, CallerLinkExpectation, LinkStandingVerdict, LinkedCall, check_linked_call,
+    CalleeExportStanding, CallerLinkExpectation, DerivedLinkStanding, LinkStandingVerdict,
+    LinkedCall, check_linked_call,
 };
 use crate::fragment_link_target::{TargetContracts, component_target};
 use crate::function_fragment::{
@@ -175,6 +176,25 @@ impl LinkPlan {
                 //    exported with external linkage by that home unit, and
                 //    admitted by the caller's link standing.
                 let Some(home_unit) = premise.home_for(callee) else {
+                    if let Some(derived) = ctx.derived_standing.as_deref() {
+                        if !derived.artifact_verified {
+                            link_refusals.entry(qualified.clone()).or_default().push(
+                                LinkStandingVerdict::RefusedDerivedStanding {
+                                    callee: callee.clone(),
+                                    reason: derived.artifact_refusal.clone().unwrap_or_else(|| {
+                                        "link resolution artifact digests did not verify".to_owned()
+                                    }),
+                                },
+                            );
+                        } else if let Some(reason) = derived.symbol_refusals.get(callee) {
+                            link_refusals.entry(qualified.clone()).or_default().push(
+                                LinkStandingVerdict::RefusedDerivedStanding {
+                                    callee: callee.clone(),
+                                    reason: reason.clone(),
+                                },
+                            );
+                        }
+                    }
                     continue;
                 };
                 let home = external_defs.get(&(home_unit, callee.as_str()));
@@ -202,6 +222,7 @@ impl LinkPlan {
                             .link_exports
                             .get(&(home_unit.to_owned(), callee.clone())),
                         definitions: definitions.get(callee).map_or(&[], Vec::as_slice),
+                        derived_standing: ctx.derived_standing.as_deref(),
                     },
                     ctx.enforce_link_standing,
                 );
@@ -493,6 +514,31 @@ pub struct LinkContext {
     /// `Safe < Pending < Unknown < Unsafe`. Default `false` preserves
     /// byte-identical Rule 110 floor behavior.
     pub enable_partial_link_discharge: bool,
+    /// Card `LINKER-LINK-STANDING`: verified rule 40 standing derived from a
+    /// `quirin-link-resolution/1` artifact. When `Some` and
+    /// `artifact_verified == true`, cross-unit calls are checked against the
+    /// artifact's linked/reproduced configurations and per-symbol executable
+    /// standing (admitting harmless macro diffs within one executable while
+    /// refusing unverified digests, dynamic relocations, and unextracted
+    /// duplicates), and admitted cross-unit imports whose Stage 1 non-`Safe`
+    /// verdict came solely from attributed waiting function-symbol obligations
+    /// may promote to `Safe` once re-analysis proves `Safe`.
+    pub derived_standing: Option<Arc<DerivedLinkStanding>>,
+}
+
+impl LinkContext {
+    /// Returns `true` when cross-unit summary imports may promote a function
+    /// whose Stage 1 non-`Safe` verdict came solely from attributed waiting
+    /// function-symbol obligations (either via opt-in `enable_partial_link_discharge`
+    /// or via a verified `quirin-link-resolution/1` `derived_standing`).
+    #[must_use]
+    pub fn allows_cross_unit_promotion(&self) -> bool {
+        self.enable_partial_link_discharge
+            || self
+                .derived_standing
+                .as_deref()
+                .is_some_and(|standing| standing.artifact_verified)
+    }
 }
 
 /// Assemble a run-wide [`LinkContext`] from per-unit [`UnitFragmentManifest`]s.
@@ -580,7 +626,20 @@ pub fn link_context_from_manifests(
         caller_expectations,
         enforce_link_standing,
         enable_partial_link_discharge: false,
+        derived_standing: None,
     }
+}
+
+/// Assemble a [`LinkContext`] backed by a `quirin-link-resolution/1`
+/// [`DerivedLinkStanding`] (card `LINKER-LINK-STANDING`). Always enforces
+/// link standing.
+pub fn link_context_with_derived_standing(
+    manifests: &[UnitFragmentManifest],
+    derived_standing: DerivedLinkStanding,
+) -> LinkContext {
+    let mut ctx = link_context_from_manifests(manifests, true);
+    ctx.derived_standing = Some(Arc::new(derived_standing));
+    ctx
 }
 
 /// Complete output of a linker-like function-by-function audit.
@@ -806,9 +865,19 @@ pub fn link_audit_with_context(
         } else {
             Verdict::Safe
         };
-        // Rule 110: never better than the standard per-unit publication.
+        // Rule 110: never better than the standard per-unit publication,
+        // except when verified derived link-resolution standing (or opt-in
+        // partial-link discharge) allows attributed waiting obligations to
+        // promote and the unit gate carried no unit-level refusal reason or
+        // Unsafe verdict.
         if let Some(gate) = &manifest.unit_gate {
-            unit_verdict = unit_verdict.join(gate.verdict);
+            let gate_only_from_function_obligations = ctx.allows_cross_unit_promotion()
+                && gate.reason.is_none()
+                && gate.verdict != Verdict::Unsafe
+                && !manifest.functions.is_empty();
+            if !gate_only_from_function_obligations {
+                unit_verdict = unit_verdict.join(gate.verdict);
+            }
         }
         let mut safe_count = 0usize;
         let mut pending_count = 0usize;
@@ -1038,6 +1107,11 @@ fn audit_single_component(
                 .map_err(|e| format!("component cache key sync_facts encode: {e}"))
         })
         .transpose()?;
+    let derived_standing_digest = ctx
+        .derived_standing
+        .as_deref()
+        .map(DerivedLinkStanding::digest)
+        .transpose()?;
     let cache_key = component_cache_key(
         target,
         dialect.as_ref().ok().map(|d| d.std_name()),
@@ -1049,10 +1123,12 @@ fn audit_single_component(
         ctx.enforce_link_standing,
         member_facts_digest.as_deref(),
         sync_facts_digest.as_deref(),
+        derived_standing_digest.as_deref(),
     )?;
     if !has_run_facts
         && !ctx.enforce_link_standing
         && !ctx.enable_partial_link_discharge
+        && ctx.derived_standing.is_none()
         && let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&cache_key)
     {
         for (qname, verdict) in cached.verdicts {
@@ -1119,7 +1195,11 @@ fn audit_single_component(
                 component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
                 results.insert(planned.qualified_name.clone(), verdict_record);
             }
-            if !has_run_facts && !ctx.enforce_link_standing && !ctx.enable_partial_link_discharge {
+            if !has_run_facts
+                && !ctx.enforce_link_standing
+                && !ctx.enable_partial_link_discharge
+                && ctx.derived_standing.is_none()
+            {
                 let _ = store.write_component_cache(
                     &cache_key,
                     &CachedComponentVerdict {
@@ -1195,7 +1275,11 @@ fn audit_single_component(
             component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
             results.insert(planned.qualified_name.clone(), verdict_record);
         }
-        if !has_run_facts && !ctx.enforce_link_standing && !ctx.enable_partial_link_discharge {
+        if !has_run_facts
+            && !ctx.enforce_link_standing
+            && !ctx.enable_partial_link_discharge
+            && ctx.derived_standing.is_none()
+        {
             let _ = store.write_component_cache(
                 &cache_key,
                 &CachedComponentVerdict {
@@ -1261,12 +1345,14 @@ fn audit_single_component(
                     let relinked = status_to_verdict(summary.status);
                     // Rule 110: by default, a re-analysis from the fragment's
                     // tokens never improves the Stage 1 typed (floored) verdict.
-                    // Under opt-in `FRAGMENT-PARTIAL-LINK`, a row whose Stage 1
-                    // non-Safe verdict came solely from attributed waiting
-                    // function-symbol obligations may discharge to Safe when
-                    // every waiting obligation is Discharged and re-analysis
-                    // proves Safe; all other rows keep the conservative join.
-                    let verdict = if ctx.enable_partial_link_discharge
+                    // Under verified derived link-resolution standing
+                    // (`LINKER-LINK-STANDING`) or opt-in `FRAGMENT-PARTIAL-LINK`,
+                    // a row whose Stage 1 non-Safe verdict came solely from
+                    // attributed waiting function-symbol obligations may
+                    // discharge to Safe when every waiting obligation is
+                    // Discharged and re-analysis proves Safe; all other rows
+                    // keep the conservative join.
+                    let verdict = if ctx.allows_cross_unit_promotion()
                         && let Some(typed) = &fragment.typed_audit
                     {
                         let (non_ob_verdict, waiting_syms) =
@@ -1441,7 +1527,11 @@ fn audit_single_component(
     }
 
     // Persist compact binary `.qc` component verdict for symbol-level reuse.
-    if !has_run_facts && !ctx.enforce_link_standing {
+    if !has_run_facts
+        && !ctx.enforce_link_standing
+        && !ctx.enable_partial_link_discharge
+        && ctx.derived_standing.is_none()
+    {
         let component_verdicts = loaded
             .iter()
             .filter_map(|(planned, _)| {
@@ -1532,6 +1622,7 @@ fn component_cache_key(
     enforce_link_standing: bool,
     member_facts_digest: Option<&str>,
     sync_facts_digest: Option<&str>,
+    derived_standing_digest: Option<&str>,
 ) -> Result<String, String> {
     let member_ids: Vec<(&str, &str)> = planned_members
         .iter()
@@ -1561,6 +1652,7 @@ fn component_cache_key(
         enforce_link_standing,
         member_facts_digest,
         sync_facts_digest,
+        derived_standing_digest,
         member_ids,
         symbol_slice,
     ))

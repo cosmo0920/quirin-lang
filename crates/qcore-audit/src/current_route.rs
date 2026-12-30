@@ -682,6 +682,7 @@ pub fn run_current_route_with_options(
     // configurations. A refused artifact leaves every call uncontracted.
     let mut derived = None;
     let mut link_refused = None;
+    let mut link_refused_standing: Option<(String, String)> = None;
     let cross_unit_links = match derived_resolution {
         None => stated_links,
         Some(resolution) => match resolution.verify(&database_sha256) {
@@ -690,6 +691,10 @@ pub fn run_current_route_with_options(
                     "cross-unit import phase refused: {}: {detail}",
                     refusal.phrase()
                 );
+                link_refused_standing = Some((
+                    resolution.artifact_sha256.clone(),
+                    format!("{}: {detail}", refusal.phrase()),
+                ));
                 link_refused = Some(serde_json::json!({
                     "evidence": "derived",
                     "refused": refusal.phrase(),
@@ -785,6 +790,8 @@ pub fn run_current_route_with_options(
             &root,
             &tasks,
             cross_unit_links.as_ref(),
+            derived.as_ref(),
+            link_refused_standing.as_ref(),
             fragments_dir,
             verbose,
         )?;
@@ -1491,12 +1498,15 @@ pub(crate) fn retained_refutations<'a>(
 ///    after each unit.
 /// 2. Link-audit one SCC at a time with bounded single-SCC residency and
 ///    surgical caller-only relinking on refuted contracts.
+#[allow(clippy::too_many_arguments)]
 fn run_function_linker_route(
     route: &CurrentRoute<'_>,
     audit: &CurrentAudit,
     root: &Path,
     tasks: &[ConfiguredTask<'_>],
     links: Option<&LinkMap>,
+    derived: Option<&crate::cross_unit_links::Derived>,
+    link_refused_standing: Option<&(String, String)>,
     fragments_dir: &Path,
     verbose: bool,
 ) -> Result<bool, String> {
@@ -2015,27 +2025,62 @@ fn run_function_linker_route(
             );
         }
 
-        let premise = match links {
-            Some(map) => {
-                let mut homes = BTreeMap::new();
-                for symbol in map.requested() {
-                    if let Some(home) = map.home_for(&symbol) {
-                        homes.insert(symbol, home.to_owned());
-                    }
-                }
-                ExternalLinkPremise {
-                    premise: map.premise.clone(),
-                    homes,
-                }
-            }
-            None => ExternalLinkPremise::default(),
-        };
+        let unit_identities: Vec<(String, crate::cross_unit_links::ConfigurationIdentity)> = tasks
+            .iter()
+            .zip(crate::linker_parity::distinct_labels(
+                tasks.iter().map(|task| task_label(root, task)),
+            ))
+            .filter_map(|(task, label)| match task.input {
+                TaskInput::Configured(entry) => Some((
+                    label,
+                    crate::cross_unit_links::ConfigurationIdentity::of(entry),
+                )),
+                _ => None,
+            })
+            .collect();
 
         let link_started = Instant::now();
-        let link_ctx = qcore_c_gateway::function_linker::link_context_from_manifests(
-            &manifests,
-            !premise.homes.is_empty(),
-        );
+        let (premise, link_ctx) = if let Some(derived) = derived {
+            let (premise, standing) = derived.to_function_linker_standing(&unit_identities);
+            let ctx = qcore_c_gateway::function_linker::link_context_with_derived_standing(
+                &manifests, standing,
+            );
+            (premise, ctx)
+        } else if let Some((artifact_sha256, refusal_detail)) = link_refused_standing {
+            let standing = qcore_c_gateway::fragment_link_standing::DerivedLinkStanding {
+                artifact_sha256: artifact_sha256.clone(),
+                artifact_verified: false,
+                artifact_refusal: Some(refusal_detail.clone()),
+                linked_units: std::collections::BTreeSet::new(),
+                admitted_homes: BTreeMap::new(),
+                symbol_refusals: BTreeMap::new(),
+            };
+            let ctx = qcore_c_gateway::function_linker::link_context_with_derived_standing(
+                &manifests, standing,
+            );
+            (ExternalLinkPremise::default(), ctx)
+        } else {
+            let premise = match links {
+                Some(map) => {
+                    let mut homes = BTreeMap::new();
+                    for symbol in map.requested() {
+                        if let Some(home) = map.home_for(&symbol) {
+                            homes.insert(symbol, home.to_owned());
+                        }
+                    }
+                    ExternalLinkPremise {
+                        premise: map.premise.clone(),
+                        homes,
+                    }
+                }
+                None => ExternalLinkPremise::default(),
+            };
+            let ctx = qcore_c_gateway::function_linker::link_context_from_manifests(
+                &manifests,
+                !premise.homes.is_empty(),
+            );
+            (premise, ctx)
+        };
         if verbose {
             eprintln!(
                 "[function-linker] planning and auditing SCCs from {} binary manifest(s) (member_facts={} sync_facts={})...",

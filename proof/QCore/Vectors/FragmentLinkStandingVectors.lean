@@ -93,4 +93,27 @@ theorem standing_vectors_hold :
 
 theorem standing_vectors_count : standingVectors.length = 22 := by decide
 
+def standingDerivedVectors : List (Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool × Target × Target × Nat × Nat × Layouts × DerivedStanding) :=
+  [ (true, true, true, true, true, true, true, false, .linux, .linux, 1, 1, .agree, .admitted)
+  , (false, true, true, true, true, true, true, false, .linux, .linux, 1, 1, .agree, .derivedRefused)
+  , (true, false, true, true, true, true, true, false, .linux, .linux, 1, 1, .agree, .derivedRefused)
+  , (true, true, false, true, true, true, true, false, .linux, .linux, 1, 1, .agree, .derivedRefused)
+  , (true, true, true, false, true, true, true, false, .linux, .linux, 1, 1, .agree, .derivedRefused)
+  , (true, true, true, true, true, true, true, false, .linux, .windows, 1, 1, .agree, .targetMismatch)
+  , (true, true, true, true, true, true, true, false, .unknown, .unknown, 1, 1, .agree, .targetMismatch)
+  , (true, true, true, true, true, true, true, true, .linux, .linux, 1, 1, .agree, .duplicateDefinition)
+  , (true, true, true, true, false, true, true, false, .linux, .linux, 1, 1, .agree, .unpremised)
+  , (true, true, true, true, true, false, true, false, .linux, .linux, 1, 1, .agree, .internalLinkage)
+  , (true, true, true, true, true, true, false, false, .linux, .linux, 1, 1, .agree, .binding)
+  , (true, true, true, true, true, true, true, false, .linux, .linux, 0, 1, .agree, .missingSignature)
+  , (true, true, true, true, true, true, true, false, .linux, .linux, 1, 2, .agree, .signatureMismatch)
+  , (true, true, true, true, true, true, true, false, .linux, .linux, 1, 1, .differ, .recordLayout)
+  ]
+
+theorem standing_derived_vectors_hold :
+    standingDerivedVectors.all (fun (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, expected) => standingDerived a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 == expected) = true := by
+  decide
+
+theorem standing_derived_vectors_count : standingDerivedVectors.length = 14 := by decide
+
 end QCore.Vectors.FragmentLinkStandingVectors

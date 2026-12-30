@@ -371,6 +371,7 @@ impl<'a> Linker<'a> {
                     .link_exports
                     .get(&(home.to_owned(), name.to_owned())),
                 definitions: self.definitions.get(name).map_or(&[], Vec::as_slice),
+                derived_standing: self.context.derived_standing.as_deref(),
             },
             true,
         );

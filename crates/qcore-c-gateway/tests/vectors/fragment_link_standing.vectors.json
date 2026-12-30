@@ -728,6 +728,349 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 14,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "artifact_verified"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "caller_linked"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "home_linked"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "symbol_admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "exported"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "external"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "strong"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "others"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Target",
+          "name": "caller_target"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Target",
+          "name": "home_target"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "declared"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "defined"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Layouts",
+          "name": "layouts"
+        }
+      ],
+      "lean_fn": "standingDerived",
+      "lean_output_type": "DerivedStanding",
+      "name": "standing_derived",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitted",
+          "id": "sd_admitted_with_harmless_macro_diff",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "derivedRefused",
+          "id": "sd_tampered_digest",
+          "input": {
+            "artifact_verified": false,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "derivedRefused",
+          "id": "sd_unlinked_caller",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": false,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "derivedRefused",
+          "id": "sd_unlinked_home",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": false,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "derivedRefused",
+          "id": "sd_refused_symbol_dynreloc_or_unextracted_dup",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": false
+          }
+        },
+        {
+          "expected": "targetMismatch",
+          "id": "sd_target_mismatch",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "windows",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "targetMismatch",
+          "id": "sd_unknown_target",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "unknown",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "unknown",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "duplicateDefinition",
+          "id": "sd_extracted_duplicate",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": true,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "unpremised",
+          "id": "sd_not_exported",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": false,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "internalLinkage",
+          "id": "sd_static_definition",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": false,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "binding",
+          "id": "sd_weak_binding",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": false,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "missingSignature",
+          "id": "sd_missing_declared_signature",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 0,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "signatureMismatch",
+          "id": "sd_signature_mismatch",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 2,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        },
+        {
+          "expected": "recordLayout",
+          "id": "sd_record_layout_diff",
+          "input": {
+            "artifact_verified": true,
+            "caller_linked": true,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "exported": true,
+            "external": true,
+            "home_linked": true,
+            "home_target": "linux",
+            "layouts": "differ",
+            "others": false,
+            "strong": true,
+            "symbol_admitted": true
+          }
+        }
+      ]
     }
   ]
 }

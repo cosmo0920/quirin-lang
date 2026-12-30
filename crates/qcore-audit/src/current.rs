@@ -576,8 +576,10 @@ impl CurrentAudit {
             map,
             standing,
             refused: _,
+            symbol_refusals: _,
             outside: _,
             evidence,
+            ..
         } = &derived;
         self.contracts = environment;
         self.cross_unit_homes = homes;

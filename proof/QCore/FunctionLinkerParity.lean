@@ -185,4 +185,72 @@ theorem linked_unit_ge_unit_gate (prepErr : Bool) (gateVerdict funcsJoin : V) :
     le_join_right _ gateVerdict
   exact Nat.le_trans h1 (le_join_left _ funcsJoin)
 
+/-! ## Derived link-resolution promotion (`LINKER-LINK-STANDING`) -/
+
+/-- `function_linker.rs` slow-path verdict when a verified
+    `quirin-link-resolution/1` artifact backs cross-unit imports. Promotion to
+    `Safe` requires verified derived standing, non-empty attributed waiting
+    obligations, `nonObVerdict == .safe`, every waiting obligation discharged,
+    and `relinked == .safe`; otherwise the Stage 1 floor stays in force. -/
+def derivedRelinkVerdict (stage1 nonObVerdict relinked : V)
+    (hasWaiting allWaitingDischarged derivedVerified : Bool) : V :=
+  if derivedVerified && hasWaiting && nonObVerdict == .safe && allWaitingDischarged &&
+      relinked == .safe then
+    .safe
+  else
+    V.join relinked stage1
+
+/-- `function_linker.rs` unit-level verdict folding when derived promotion is
+    active: a unit gate with a refusal reason, an `Unsafe` verdict, no
+    functions, or unverified derived standing always floors the unit. -/
+def derivedUnitVerdict (prepErr : Bool) (gateVerdict : V) (hasGateReason : Bool)
+    (funcsJoin : V) (derivedVerified hasFunctions : Bool) : V :=
+  let prep := if prepErr then V.unknown else V.safe
+  let gated :=
+    if derivedVerified && !hasGateReason && gateVerdict != .provisionalUnsafe && hasFunctions then
+      prep
+    else
+      V.join prep gateVerdict
+  V.join gated funcsJoin
+
+theorem derived_relink_without_verified_standing_never_promotes
+    (stage1 nonOb relinked : V) (hw awd : Bool) :
+    stage1.rank ≤ (derivedRelinkVerdict stage1 nonOb relinked hw awd false).rank := by
+  simp only [derivedRelinkVerdict, Bool.false_and]
+  exact le_join_right relinked stage1
+
+theorem derived_relink_with_undischarged_obligation_never_promotes
+    (stage1 nonOb relinked : V) (hw dv : Bool) :
+    stage1.rank ≤ (derivedRelinkVerdict stage1 nonOb relinked hw false dv).rank := by
+  simp only [derivedRelinkVerdict, Bool.and_false, Bool.false_and]
+  exact le_join_right relinked stage1
+
+theorem derived_relink_never_promotes_unsafe
+    (relinked : V) (hw awd dv : Bool) :
+    derivedRelinkVerdict .provisionalUnsafe .provisionalUnsafe relinked hw awd dv =
+      .provisionalUnsafe := by
+  cases relinked <;> cases hw <;> cases awd <;> cases dv <;> decide
+
+theorem derived_relink_promotes_iff_safe
+    (nonOb relinked : V) (hw awd dv : Bool) :
+    derivedRelinkVerdict .unknown nonOb relinked hw awd dv = .safe ↔
+      dv = true ∧ hw = true ∧ nonOb = .safe ∧ awd = true ∧ relinked = .safe := by
+  cases nonOb <;> cases relinked <;> cases hw <;> cases awd <;> cases dv <;> decide
+
+theorem derived_unit_verdict_respects_gate_reason
+    (prepErr : Bool) (gateVerdict funcsJoin : V) (dv hf : Bool) :
+    gateVerdict.rank ≤ (derivedUnitVerdict prepErr gateVerdict true funcsJoin dv hf).rank := by
+  simp only [derivedUnitVerdict, Bool.not_true, Bool.and_false, Bool.false_and]
+  have h1 : gateVerdict.rank ≤ (V.join (if prepErr then .unknown else .safe) gateVerdict).rank :=
+    le_join_right _ gateVerdict
+  exact Nat.le_trans h1 (le_join_left _ funcsJoin)
+
+theorem derived_unit_verdict_without_verified_standing_respects_gate
+    (prepErr : Bool) (gateVerdict funcsJoin : V) (hgr hf : Bool) :
+    gateVerdict.rank ≤ (derivedUnitVerdict prepErr gateVerdict hgr funcsJoin false hf).rank := by
+  simp only [derivedUnitVerdict, Bool.false_and]
+  have h1 : gateVerdict.rank ≤ (V.join (if prepErr then .unknown else .safe) gateVerdict).rank :=
+    le_join_right _ gateVerdict
+  exact Nat.le_trans h1 (le_join_left _ funcsJoin)
+
 end QCore.FunctionLinkerParity

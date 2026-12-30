@@ -314,40 +314,180 @@ fn cross_module_pointers_enabled_writes_valid_report_and_disabled_writes_nothing
     let _ = fs::remove_dir_all(&root);
 }
 
+fn write_bound_file(path: &Path, bytes: &[u8]) -> String {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).expect("create parent dir");
+    }
+    fs::write(path, bytes).expect("write bound file");
+    qcore_schemas::sha256_hex(bytes)
+}
+
+struct LinkResolutionFixture {
+    artifact_path: PathBuf,
+    exe_path: PathBuf,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_real_link_resolution_artifact(
+    root: &Path,
+    name: &str,
+    caller_c: &Path,
+    callee_c: &Path,
+    caller_linked: bool,
+    callee_linked: bool,
+    dynamic_relocations: u64,
+    extra_unextracted_def: bool,
+) -> LinkResolutionFixture {
+    let link_dir = root.join(format!("link-{name}"));
+    fs::create_dir_all(&link_dir).expect("create link dir");
+
+    let exe_path = link_dir.join("app.elf");
+    let link_txt_path = link_dir.join("link.txt");
+    let map_path = link_dir.join("app.map");
+    let driver_path = link_dir.join("clang");
+    let linker_path = link_dir.join("ld");
+    let caller_o_path = link_dir.join("caller.o");
+    let callee_o_path = link_dir.join("callee.o");
+
+    let exe_sha = write_bound_file(&exe_path, b"elf-executable-bytes");
+    let link_txt_sha = write_bound_file(&link_txt_path, b"clang caller.o callee.o -o app.elf");
+    let map_sha = write_bound_file(&map_path, b"0x1000 ext_helper\n");
+    let driver_sha = write_bound_file(&driver_path, b"driver-binary");
+    let linker_sha = write_bound_file(&linker_path, b"linker-binary");
+    let caller_o_sha = write_bound_file(&caller_o_path, b"caller-object-bytes");
+    let callee_o_sha = write_bound_file(&callee_o_path, b"callee-object-bytes");
+
+    let mut definitions = vec![json!({
+        "input": "callee.o",
+        "type": "function",
+        "binding": "global",
+        "visibility": "default",
+    })];
+    if extra_unextracted_def {
+        definitions.push(json!({
+            "input": "unextracted_shadow.o",
+            "type": "function",
+            "binding": "global",
+            "visibility": "default",
+        }));
+    }
+
+    let artifact_path = root.join(format!("link-resolution-{name}.json"));
+    let artifact = json!({
+        "schema": "quirin-link-resolution/1",
+        "compile_database": {
+            "sha256": "d".repeat(64)
+        },
+        "executable": {
+            "path": exe_path,
+            "sha256": exe_sha,
+            "image": {
+                "is_executable": true
+            }
+        },
+        "link": {
+            "directory": link_dir,
+            "link_txt": link_txt_path,
+            "link_txt_sha256": link_txt_sha,
+            "map": map_path,
+            "map_sha256": map_sha
+        },
+        "toolchain": {
+            "driver": {
+                "resolved": driver_path,
+                "sha256": driver_sha
+            },
+            "linker": {
+                "resolved": linker_path,
+                "sha256": linker_sha
+            }
+        },
+        "inputs": [
+            {
+                "label": "caller.o",
+                "sha256": caller_o_sha,
+                "configurations": [0]
+            },
+            {
+                "label": "callee.o",
+                "sha256": callee_o_sha,
+                "configurations": [1]
+            }
+        ],
+        "configurations": [
+            {
+                "id": 0,
+                "file": caller_c,
+                "directory": root,
+                "command_sha256": "1".repeat(64),
+                "linked": caller_linked,
+                "reproduction": if caller_linked { "equal" } else { "differs" }
+            },
+            {
+                "id": 1,
+                "file": callee_c,
+                "directory": root,
+                "command_sha256": "2".repeat(64),
+                "linked": callee_linked,
+                "reproduction": if callee_linked { "equal" } else { "differs" }
+            }
+        ],
+        "symbols": [
+            {
+                "name": "ext_helper",
+                "kind": "function",
+                "decision": "derived",
+                "home_unit": callee_c,
+                "reason": null,
+                "definition": {
+                    "in": "executable",
+                    "configuration": 1,
+                    "type": "function",
+                    "binding": "global",
+                    "visibility": "default"
+                },
+                "definitions": definitions,
+                "executable": {
+                    "in_definer_text": true,
+                    "dynamic_relocations": dynamic_relocations
+                }
+            },
+            {
+                "name": "truly_missing",
+                "kind": "function",
+                "decision": "refused",
+                "home_unit": null,
+                "reason": "no-definition",
+                "definition": {},
+                "definitions": [],
+                "executable": {
+                    "in_definer_text": false,
+                    "dynamic_relocations": 0
+                }
+            }
+        ]
+    });
+    fs::write(
+        &artifact_path,
+        serde_json::to_string_pretty(&artifact).unwrap(),
+    )
+    .expect("write link-resolution artifact");
+    LinkResolutionFixture {
+        artifact_path,
+        exe_path,
+    }
+}
+
 #[test]
 fn link_resolution_accepts_valid_v1_and_refuses_bad_schema_or_conflicting_link_map() {
     let root = unique_temp_dir("link-resolution");
-    let (fragments_dir, _, callee_c) = extract_two_unit_fixture(&root);
+    let (fragments_dir, caller_c, callee_c) = extract_two_unit_fixture(&root);
     let report_path = root.join("report.json");
 
-    // 1. Valid `quirin-link-resolution/1` artifact succeeds.
-    let valid_res = root.join("link-resolution.json");
-    fs::write(
-        &valid_res,
-        serde_json::to_string_pretty(&json!({
-            "schema": "quirin-link-resolution/1",
-            "executable": {
-                "path": "/tmp/app",
-                "sha256": "0123456789abcdef"
-            },
-            "symbols": [
-                {
-                    "name": "ext_helper",
-                    "decision": "derived",
-                    "home_unit": callee_c.to_string_lossy(),
-                    "reason": null
-                },
-                {
-                    "name": "truly_missing",
-                    "decision": "refused",
-                    "home_unit": null,
-                    "reason": "no-definition"
-                }
-            ]
-        }))
-        .unwrap(),
-    )
-    .expect("write valid link-resolution.json");
+    // 1. Valid `quirin-link-resolution/1` artifact with verified bound digests succeeds.
+    let valid_res = write_real_link_resolution_artifact(
+        &root, "valid", &caller_c, &callee_c, true, true, 0, false,
+    );
 
     run_link_audit(&[
         "--fragments-dir".to_owned(),
@@ -355,7 +495,7 @@ fn link_resolution_accepts_valid_v1_and_refuses_bad_schema_or_conflicting_link_m
         "--report".to_owned(),
         report_path.to_string_lossy().into_owned(),
         "--link-resolution".to_owned(),
-        valid_res.to_string_lossy().into_owned(),
+        valid_res.artifact_path.to_string_lossy().into_owned(),
     ])
     .expect("link-audit with valid quirin-link-resolution/1");
 
@@ -381,7 +521,7 @@ fn link_resolution_accepts_valid_v1_and_refuses_bad_schema_or_conflicting_link_m
     ])
     .expect_err("wrong schema must fail-closed");
     assert!(
-        err_schema.contains("unsupported link-resolution schema"),
+        err_schema.contains("not a `quirin-link-resolution/1` artifact"),
         "unexpected error: {err_schema}"
     );
 
@@ -407,12 +547,284 @@ fn link_resolution_accepts_valid_v1_and_refuses_bad_schema_or_conflicting_link_m
         "--link-map".to_owned(),
         dummy_map.to_string_lossy().into_owned(),
         "--link-resolution".to_owned(),
-        valid_res.to_string_lossy().into_owned(),
+        valid_res.artifact_path.to_string_lossy().into_owned(),
     ])
     .expect_err("conflicting --link-map and --link-resolution must fail-closed");
     assert!(
         err_conflict.contains("not both"),
         "unexpected conflict error: {err_conflict}"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Extract a clean two-unit compile-database fixture where `callee.c` is
+/// compiled with `-DFLB_CORE=1` (a harmless macro difference that does not
+/// change the C signature or record layouts) and `caller.c` is not.
+fn extract_harmless_macro_diff_fixture(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let caller_c = root.join("caller.c");
+    let callee_c = root.join("callee.c");
+    let fragments_dir = root.join("fragments");
+    let compile_db = root.join("compile_commands.json");
+
+    fs::write(
+        &caller_c,
+        "extern int ext_helper(int x);\nint call_helper(int y) { return ext_helper(y); }\n",
+    )
+    .expect("write caller.c");
+    fs::write(&callee_c, "int ext_helper(int x) { return x + 1; }\n").expect("write callee.c");
+
+    let db = json!([
+        {
+            "directory": root,
+            "file": caller_c,
+            "command": format!("clang -std=c11 -c {}", caller_c.display())
+        },
+        {
+            "directory": root,
+            "file": callee_c,
+            "command": format!("clang -std=c11 -DFLB_CORE=1 -c {}", callee_c.display())
+        }
+    ]);
+    fs::write(&compile_db, serde_json::to_string_pretty(&db).unwrap())
+        .expect("write compile_commands.json");
+
+    run_extract(&[
+        "--out-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--compile-db".to_owned(),
+        compile_db.to_string_lossy().into_owned(),
+    ])
+    .expect("extract compile-db fixture");
+
+    (fragments_dir, caller_c, callee_c)
+}
+
+#[test]
+fn link_resolution_standing_admits_harmless_macro_diff_and_promotes_while_refusing_invalid_artifacts()
+ {
+    if qcore_c_gateway::clang_command().is_err() {
+        return;
+    }
+    let root = unique_temp_dir("linker-link-standing");
+    let (fragments_dir, caller_c, callee_c) = extract_harmless_macro_diff_fixture(&root);
+    let caller_qname = format!("{}::call_helper", caller_c.to_string_lossy());
+    let callee_qname = format!("{}::ext_helper", callee_c.to_string_lossy());
+
+    // 1. Missing standing (no --link-resolution, no --link-map): caller stays Unknown.
+    let no_standing_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--report".to_owned(),
+        root.join("no-standing.json").to_string_lossy().into_owned(),
+    ])
+    .expect("link-audit without standing");
+    assert_eq!(
+        no_standing_report.functions[&callee_qname].verdict,
+        Verdict::Safe
+    );
+    assert_eq!(
+        no_standing_report.functions[&caller_qname].verdict,
+        Verdict::Unknown
+    );
+
+    // 2. Stated --link-map (no derived artifact): harmless macro diff is
+    //    refused with RefusedConfigMismatch and caller stays Unknown.
+    let link_map = root.join("stated-map.json");
+    fs::write(
+        &link_map,
+        serde_json::to_string_pretty(&json!({
+            "schema_version": 1,
+            "premise": "stated test premise",
+            "symbols": [
+                {
+                    "function": "ext_helper",
+                    "home_unit": callee_c.to_string_lossy()
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .expect("write stated-map.json");
+    let stated_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--link-map".to_owned(),
+        link_map.to_string_lossy().into_owned(),
+        "--report".to_owned(),
+        root.join("stated.json").to_string_lossy().into_owned(),
+    ])
+    .expect("link-audit with stated link-map");
+    assert_eq!(
+        stated_report.functions[&caller_qname].verdict,
+        Verdict::Unknown
+    );
+    assert!(
+        stated_report
+            .cross_unit_link_refusals
+            .get(&caller_qname)
+            .is_some_and(|r| r.iter().any(|v| matches!(
+                v,
+                qcore_c_gateway::fragment_link_standing::LinkStandingVerdict::RefusedConfigMismatch { .. }
+            ))),
+        "stated map must refuse macro diff: {:?}",
+        stated_report.cross_unit_link_refusals
+    );
+
+    // 3. Valid `quirin-link-resolution/1` artifact: harmless macro diff within
+    //    one linked executable is admitted AND caller promotes from Unknown to Safe!
+    let valid_res = write_real_link_resolution_artifact(
+        &root, "valid", &caller_c, &callee_c, true, true, 0, false,
+    );
+    let valid_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--link-resolution".to_owned(),
+        valid_res.artifact_path.to_string_lossy().into_owned(),
+        "--report".to_owned(),
+        root.join("valid.json").to_string_lossy().into_owned(),
+    ])
+    .expect("link-audit with valid link-resolution");
+    assert_eq!(valid_report.functions[&callee_qname].verdict, Verdict::Safe);
+    assert_eq!(
+        valid_report.functions[&caller_qname].verdict,
+        Verdict::Safe,
+        "valid derived standing must admit harmless macro diff and promote caller; refusals={:?}",
+        valid_report.cross_unit_link_refusals
+    );
+    assert_eq!(valid_report.verdict, Verdict::Safe);
+    assert!(valid_report.cross_unit_link_refusals.is_empty());
+
+    // 4. Tampered executable digest: refused fail-closed, caller stays Unknown.
+    let tampered_res = write_real_link_resolution_artifact(
+        &root, "tampered", &caller_c, &callee_c, true, true, 0, false,
+    );
+    fs::write(&tampered_res.exe_path, b"TAMPERED-EXECUTABLE-BYTES").expect("tamper exe");
+    let tampered_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--link-resolution".to_owned(),
+        tampered_res.artifact_path.to_string_lossy().into_owned(),
+        "--report".to_owned(),
+        root.join("tampered.json").to_string_lossy().into_owned(),
+    ])
+    .expect("link-audit with tampered digest");
+    assert_eq!(
+        tampered_report.functions[&caller_qname].verdict,
+        Verdict::Unknown
+    );
+    assert!(
+        tampered_report
+            .cross_unit_link_refusals
+            .get(&caller_qname)
+            .is_some_and(|r| r
+                .iter()
+                .any(|v| v.refusal_reason().is_some_and(|msg| msg.contains("digest")))),
+        "tampered digest must be recorded in refusals: {:?}",
+        tampered_report.cross_unit_link_refusals
+    );
+
+    // 5. Dynamic relocation on callee: refused fail-closed, caller stays Unknown.
+    let dynreloc_res = write_real_link_resolution_artifact(
+        &root, "dynreloc", &caller_c, &callee_c, true, true, 1, false,
+    );
+    let dynreloc_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--link-resolution".to_owned(),
+        dynreloc_res.artifact_path.to_string_lossy().into_owned(),
+        "--report".to_owned(),
+        root.join("dynreloc.json").to_string_lossy().into_owned(),
+    ])
+    .expect("link-audit with dynamic relocation");
+    assert_eq!(
+        dynreloc_report.functions[&caller_qname].verdict,
+        Verdict::Unknown
+    );
+    assert!(
+        dynreloc_report
+            .cross_unit_link_refusals
+            .get(&caller_qname)
+            .is_some_and(|r| r.iter().any(|v| v
+                .refusal_reason()
+                .is_some_and(|msg| msg.contains("dynamic relocation")))),
+        "dynamic relocation must be recorded in refusals: {:?}",
+        dynreloc_report.cross_unit_link_refusals
+    );
+
+    // 6. Duplicate definition in an unextracted unit: refused fail-closed, caller stays Unknown.
+    let dup_res = write_real_link_resolution_artifact(
+        &root,
+        "unextracted-dup",
+        &caller_c,
+        &callee_c,
+        true,
+        true,
+        0,
+        true,
+    );
+    let dup_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--link-resolution".to_owned(),
+        dup_res.artifact_path.to_string_lossy().into_owned(),
+        "--report".to_owned(),
+        root.join("dup.json").to_string_lossy().into_owned(),
+    ])
+    .expect("link-audit with unextracted duplicate definition");
+    assert_eq!(
+        dup_report.functions[&caller_qname].verdict,
+        Verdict::Unknown
+    );
+    assert!(
+        dup_report
+            .cross_unit_link_refusals
+            .get(&caller_qname)
+            .is_some_and(|r| r.iter().any(|v| v
+                .refusal_reason()
+                .is_some_and(|msg| msg.contains("more than one definition")))),
+        "unextracted duplicate definition must be recorded in refusals: {:?}",
+        dup_report.cross_unit_link_refusals
+    );
+
+    // 7. Unlinked caller configuration: refused fail-closed, caller stays Unknown.
+    let unlinked_caller_res = write_real_link_resolution_artifact(
+        &root,
+        "unlinked-caller",
+        &caller_c,
+        &callee_c,
+        false,
+        true,
+        0,
+        false,
+    );
+    let unlinked_caller_report = run_link_audit(&[
+        "--fragments-dir".to_owned(),
+        fragments_dir.to_string_lossy().into_owned(),
+        "--link-resolution".to_owned(),
+        unlinked_caller_res
+            .artifact_path
+            .to_string_lossy()
+            .into_owned(),
+        "--report".to_owned(),
+        root.join("unlinked-caller.json")
+            .to_string_lossy()
+            .into_owned(),
+    ])
+    .expect("link-audit with unlinked caller");
+    assert_eq!(
+        unlinked_caller_report.functions[&caller_qname].verdict,
+        Verdict::Unknown
+    );
+    assert!(
+        unlinked_caller_report
+            .cross_unit_link_refusals
+            .get(&caller_qname)
+            .is_some_and(|r| r.iter().any(|v| v
+                .refusal_reason()
+                .is_some_and(|msg| msg.contains("not a linked, reproduced configuration")))),
+        "unlinked caller must be recorded in refusals: {:?}",
+        unlinked_caller_report.cross_unit_link_refusals
     );
 
     let _ = fs::remove_dir_all(&root);

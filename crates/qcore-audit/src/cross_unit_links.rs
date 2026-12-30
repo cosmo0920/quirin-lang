@@ -676,6 +676,13 @@ impl DerivedResolution {
                 ),
             ));
         }
+        self.verify_digests()
+    }
+
+    /// Rule 40 condition (2): every file the artifact binds by digest
+    /// (executable, link command, map, driver, linker, and every linked
+    /// input) still has that digest on disk.
+    pub fn verify_digests(&self) -> Result<(), (Refusal, String)> {
         let differs = |what: &str, found: Result<String, String>, expected: &str| match found {
             Ok(found) if found == expected => Ok(()),
             Ok(found) => Err((
@@ -735,8 +742,10 @@ impl DerivedResolution {
             .map(|(key, identity)| (identity, key.as_str()))
             .collect::<BTreeMap<_, _>>();
         let mut homes = BTreeMap::new();
+        let mut home_identities = BTreeMap::new();
         let mut records = BTreeMap::new();
         let mut refused = BTreeMap::<Refusal, usize>::new();
+        let mut symbol_refusals = BTreeMap::<String, Refusal>::new();
         for symbol in &self.symbols {
             let key = symbol
                 .configuration
@@ -753,10 +762,19 @@ impl DerivedResolution {
                 None => {
                     if let Some(key) = key {
                         homes.insert(symbol.name.clone(), key.to_owned());
+                        if let Some(id) = symbol.configuration {
+                            home_identities.insert(
+                                symbol.name.clone(),
+                                self.configurations[id].identity.clone(),
+                            );
+                        }
                         records.insert(symbol.name.clone(), symbol.record.clone());
                     }
                 }
-                Some(refusal) => *refused.entry(refusal).or_default() += 1,
+                Some(refusal) => {
+                    *refused.entry(refusal).or_default() += 1;
+                    symbol_refusals.insert(symbol.name.clone(), refusal);
+                }
             }
         }
         let premise = format!(
@@ -789,6 +807,8 @@ impl DerivedResolution {
                 home_types: std::sync::Mutex::default(),
             },
             refused,
+            symbol_refusals,
+            home_identities,
             outside,
             evidence: serde_json::json!({
                 "artifact": self.path,
@@ -800,6 +820,132 @@ impl DerivedResolution {
             }),
         }
     }
+
+    /// Card `LINKER-LINK-STANDING`: verify bound digests and derive rule 40
+    /// standing for `quirin-audit link-audit --link-resolution` over extracted
+    /// binary `.qc` manifests. Fail-closed on any unverified digest, unlinked
+    /// or unreproduced configuration, ambiguous configuration match, dynamic
+    /// relocation, or duplicate definition (including in unextracted units).
+    #[must_use]
+    pub fn derive_for_manifests(
+        &self,
+        manifests: &[qcore_c_gateway::function_fragment::UnitFragmentManifest],
+    ) -> (
+        qcore_c_gateway::function_linker::ExternalLinkPremise,
+        qcore_c_gateway::fragment_link_standing::DerivedLinkStanding,
+    ) {
+        use qcore_c_gateway::fragment_link_standing::DerivedLinkStanding;
+        use qcore_c_gateway::function_linker::ExternalLinkPremise;
+
+        if let Err((refusal, detail)) = self.verify_digests() {
+            return (
+                ExternalLinkPremise {
+                    premise: format!("REFUSED (rule 40): {}: {detail}", refusal.phrase()),
+                    homes: BTreeMap::new(),
+                },
+                DerivedLinkStanding {
+                    artifact_sha256: self.artifact_sha256.clone(),
+                    artifact_verified: false,
+                    artifact_refusal: Some(format!("{}: {detail}", refusal.phrase())),
+                    linked_units: BTreeSet::new(),
+                    admitted_homes: BTreeMap::new(),
+                    symbol_refusals: BTreeMap::new(),
+                },
+            );
+        }
+
+        let canonical_of = |raw: &str| fs::canonicalize(raw).ok();
+        let config_canonicals: Vec<Option<std::path::PathBuf>> = self
+            .configurations
+            .iter()
+            .map(|c| canonical_of(&c.identity.file))
+            .collect();
+
+        let mut linked_units = BTreeSet::new();
+        let mut config_to_label = BTreeMap::<usize, String>::new();
+        let mut unique_label = BTreeMap::<String, bool>::new();
+
+        for manifest in manifests {
+            let label = &manifest.unit_identity.unit_label;
+            let source_path = &manifest.unit_identity.source_path;
+            let manifest_canon = canonical_of(source_path).or_else(|| canonical_of(label));
+            let matching_non_outside: Vec<usize> = self
+                .configurations
+                .iter()
+                .enumerate()
+                .filter(|(idx, cfg)| {
+                    if cfg.outside {
+                        return false;
+                    }
+                    cfg.identity.file == *source_path
+                        || cfg.identity.file == *label
+                        || (manifest_canon.is_some() && config_canonicals[*idx] == manifest_canon)
+                })
+                .map(|(idx, _)| idx)
+                .collect();
+
+            if let [only_id] = matching_non_outside.as_slice() {
+                unique_label.insert(label.clone(), true);
+                config_to_label.insert(*only_id, label.clone());
+                if self.configurations[*only_id].linked {
+                    linked_units.insert(label.clone());
+                }
+            } else if matching_non_outside.len() > 1 {
+                unique_label.insert(label.clone(), false);
+                for id in matching_non_outside {
+                    config_to_label.insert(id, label.clone());
+                }
+            }
+        }
+
+        let mut admitted_homes = BTreeMap::new();
+        let mut symbol_refusals = BTreeMap::new();
+        for symbol in &self.symbols {
+            let label = symbol
+                .configuration
+                .and_then(|id| config_to_label.get(&id).cloned());
+            let facts = Facts {
+                route_unit: label.is_some(),
+                unique_key: label
+                    .as_deref()
+                    .and_then(|l| unique_label.get(l).copied())
+                    .unwrap_or(false)
+                    && symbol
+                        .configuration
+                        .is_some_and(|id| !self.configurations[id].outside),
+                ..symbol.facts
+            };
+            match decide(facts) {
+                None => {
+                    if let Some(home_label) = label {
+                        admitted_homes.insert(symbol.name.clone(), home_label);
+                    }
+                }
+                Some(refusal) => {
+                    symbol_refusals.insert(symbol.name.clone(), refusal.phrase().to_owned());
+                }
+            }
+        }
+
+        let premise = ExternalLinkPremise {
+            premise: format!(
+                "DERIVED (rule 40) from {} (artifact sha256 {}, executable sha256 {})",
+                crate::link_resolution::ARTIFACT_SCHEMA,
+                self.artifact_sha256,
+                self.executable_sha256,
+            ),
+            homes: admitted_homes.clone(),
+        };
+        let standing = DerivedLinkStanding {
+            artifact_sha256: self.artifact_sha256.clone(),
+            artifact_verified: true,
+            artifact_refusal: None,
+            linked_units,
+            admitted_homes,
+            symbol_refusals,
+        };
+        (premise, standing)
+    }
 }
 
 /// What a verified artifact derives for one run.
@@ -809,6 +955,11 @@ pub struct Derived {
     pub map: LinkMap,
     pub standing: LinkStanding,
     pub refused: BTreeMap<Refusal, usize>,
+    /// Per-symbol rule 40 refusals from [`DerivedResolution::derive`].
+    pub symbol_refusals: BTreeMap<String, Refusal>,
+    /// Admitted home configuration identity per symbol, for mapping to
+    /// function-linker unit labels (including `#N` disambiguated labels).
+    home_identities: BTreeMap<String, ConfigurationIdentity>,
     /// The route configurations shown outside the link (card
     /// LINK-STANDING-SELECTION-TWO-CONFIGURATION-KEYS): each exports and
     /// defines nothing in rule 4c's census, since the link used nothing it
@@ -818,6 +969,64 @@ pub struct Derived {
 }
 
 impl Derived {
+    /// Card `LINKER-LINK-STANDING`: convert this verified rule 40 derivation
+    /// into an [`ExternalLinkPremise`] and [`DerivedLinkStanding`] keyed by
+    /// the function-linker route's unit labels.
+    #[must_use]
+    pub fn to_function_linker_standing(
+        &self,
+        unit_identities: &[(String, ConfigurationIdentity)],
+    ) -> (
+        qcore_c_gateway::function_linker::ExternalLinkPremise,
+        qcore_c_gateway::fragment_link_standing::DerivedLinkStanding,
+    ) {
+        use qcore_c_gateway::fragment_link_standing::DerivedLinkStanding;
+        use qcore_c_gateway::function_linker::ExternalLinkPremise;
+
+        let mut linked_units = BTreeSet::new();
+        let mut by_identity = BTreeMap::<&ConfigurationIdentity, Vec<&str>>::new();
+        for (label, identity) in unit_identities {
+            if self.standing.linked.contains(identity) {
+                linked_units.insert(label.clone());
+            }
+            by_identity
+                .entry(identity)
+                .or_default()
+                .push(label.as_str());
+        }
+
+        let mut admitted_homes = BTreeMap::new();
+        let mut symbol_refusals: BTreeMap<String, String> = self
+            .symbol_refusals
+            .iter()
+            .map(|(sym, refusal)| (sym.clone(), refusal.phrase().to_owned()))
+            .collect();
+
+        for (symbol, identity) in &self.home_identities {
+            if let Some(labels) = by_identity.get(identity)
+                && let [only_label] = labels.as_slice()
+            {
+                admitted_homes.insert(symbol.clone(), (*only_label).to_owned());
+            } else {
+                symbol_refusals.insert(symbol.clone(), Refusal::AmbiguousKey.phrase().to_owned());
+            }
+        }
+
+        let premise = ExternalLinkPremise {
+            premise: self.map.premise.clone(),
+            homes: admitted_homes.clone(),
+        };
+        let standing = DerivedLinkStanding {
+            artifact_sha256: self.map.digest.clone(),
+            artifact_verified: true,
+            artifact_refusal: None,
+            linked_units,
+            admitted_homes,
+            symbol_refusals,
+        };
+        (premise, standing)
+    }
+
     /// Whether the run's census leaves this configuration out.
     #[must_use]
     pub fn outside_the_link(&self, configuration: &ConfigurationIdentity) -> bool {

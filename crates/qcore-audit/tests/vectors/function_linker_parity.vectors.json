@@ -292,6 +292,144 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.VerdictSemigroup.V",
+          "name": "stage1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.VerdictSemigroup.V",
+          "name": "non_ob_verdict"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.VerdictSemigroup.V",
+          "name": "relinked"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_waiting"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_waiting_discharged"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "derived_verified"
+        }
+      ],
+      "lean_fn": "derivedRelinkVerdict",
+      "lean_output_type": "QCore.VerdictSemigroup.V",
+      "name": "derived_relink",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "dr_verified_all_discharged_promotes_to_safe",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": true,
+            "has_waiting": true,
+            "non_ob_verdict": "safe",
+            "relinked": "safe",
+            "stage1": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "dr_unverified_artifact_never_promotes",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": false,
+            "has_waiting": true,
+            "non_ob_verdict": "safe",
+            "relinked": "safe",
+            "stage1": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "dr_undischarged_obligation_stays_unknown",
+          "input": {
+            "all_waiting_discharged": false,
+            "derived_verified": true,
+            "has_waiting": true,
+            "non_ob_verdict": "safe",
+            "relinked": "safe",
+            "stage1": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "dr_no_waiting_obligations_keeps_stage1_floor",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": true,
+            "has_waiting": false,
+            "non_ob_verdict": "safe",
+            "relinked": "safe",
+            "stage1": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "dr_non_ob_unknown_never_promotes",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": true,
+            "has_waiting": true,
+            "non_ob_verdict": "unknown",
+            "relinked": "safe",
+            "stage1": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "dr_relinked_unknown_stays_unknown",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": true,
+            "has_waiting": true,
+            "non_ob_verdict": "safe",
+            "relinked": "unknown",
+            "stage1": "unknown"
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "dr_stage1_unsafe_never_promotes",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": true,
+            "has_waiting": true,
+            "non_ob_verdict": "provisionalUnsafe",
+            "relinked": "safe",
+            "stage1": "provisionalUnsafe"
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "dr_relinked_unsafe_dominates",
+          "input": {
+            "all_waiting_discharged": true,
+            "derived_verified": true,
+            "has_waiting": true,
+            "non_ob_verdict": "safe",
+            "relinked": "provisionalUnsafe",
+            "stage1": "unknown"
+          }
+        }
+      ]
     }
   ]
 }

@@ -29,6 +29,12 @@ import QCore.Vectors.FunctionLinkerParityVectors
 #print axioms QCore.FunctionLinkerParity.relink_never_promotes
 #print axioms QCore.FunctionLinkerParity.relink_ge_row
 #print axioms QCore.FunctionLinkerParity.linked_unit_ge_unit_gate
+#print axioms QCore.FunctionLinkerParity.derived_relink_without_verified_standing_never_promotes
+#print axioms QCore.FunctionLinkerParity.derived_relink_with_undischarged_obligation_never_promotes
+#print axioms QCore.FunctionLinkerParity.derived_relink_never_promotes_unsafe
+#print axioms QCore.FunctionLinkerParity.derived_relink_promotes_iff_safe
+#print axioms QCore.FunctionLinkerParity.derived_unit_verdict_respects_gate_reason
+#print axioms QCore.FunctionLinkerParity.derived_unit_verdict_without_verified_standing_respects_gate
 
 #print axioms QCore.Vectors.FunctionLinkerParityVectors.run_fold_vectors_hold
 #print axioms QCore.Vectors.FunctionLinkerParityVectors.run_fold_vectors_count
@@ -36,3 +42,5 @@ import QCore.Vectors.FunctionLinkerParityVectors
 #print axioms QCore.Vectors.FunctionLinkerParityVectors.unit_floor_vectors_count
 #print axioms QCore.Vectors.FunctionLinkerParityVectors.floored_verdict_vectors_hold
 #print axioms QCore.Vectors.FunctionLinkerParityVectors.floored_verdict_vectors_count
+#print axioms QCore.Vectors.FunctionLinkerParityVectors.derived_relink_vectors_hold
+#print axioms QCore.Vectors.FunctionLinkerParityVectors.derived_relink_vectors_count

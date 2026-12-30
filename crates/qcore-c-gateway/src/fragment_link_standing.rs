@@ -53,10 +53,64 @@
 //! All metadata types derive `Serialize` and `Deserialize` so they embed
 //! directly inside binary `.qc` `UnitFragmentManifest` frames.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+/// Verified rule 40 standing derived from a `quirin-link-resolution/1`
+/// artifact for one function-linker run (card `LINKER-LINK-STANDING`).
+///
+/// When present in [`crate::function_linker::LinkContext`], cross-unit calls
+/// are governed by rule 40's executable-level conditions in addition to
+/// Clang's per-unit type/layout/linkage checks:
+/// - Run-level verification (`artifact_verified` / `artifact_refusal`):
+///   compile-database digest (when applicable) and every bound file digest
+///   (executable, link command, map, driver, linker, and every linked input).
+/// - Per-unit linked & reproduced standing (`linked_units`): the unit labels
+///   whose compile configuration is linked into the executable and reproduced
+///   byte-for-byte by its own command (rule 40 conditions (3) and (11)).
+/// - Per-symbol executable standing (`admitted_homes` and `symbol_refusals`):
+///   for each symbol, either the admitted home unit label (rule 40 conditions
+///   (4)-(13): executable image, defined in executable, strong global function,
+///   default visibility, unique definition across ALL linked objects including
+///   unextracted units, zero dynamic relocations, artifact link facts agree,
+///   home linked & reproduced, unique route key) or the exact refusal reason.
+///
+/// Because a verified `quirin-link-resolution/1` artifact proves that one
+/// executable links both the caller and home units, harmless macro
+/// differences (e.g. `-DFLB_CORE=1` in core vs plugin) do not fail
+/// `config_id` equality when both units are linked into that executable;
+/// equal known targets, external strong binding, Clang signatures, and record
+/// layouts remain strictly enforced fail-closed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DerivedLinkStanding {
+    /// SHA-256 of the `quirin-link-resolution/1` artifact bytes.
+    pub artifact_sha256: String,
+    /// `true` iff rule 40 run-level checks (database digest when applicable,
+    /// and every bound file digest) succeeded.
+    pub artifact_verified: bool,
+    /// When `!artifact_verified`, the exact run-level refusal reason.
+    pub artifact_refusal: Option<String>,
+    /// Unit labels whose compile configuration is linked into the executable
+    /// and reproduced (`linked: true && reproduction == "equal"`).
+    pub linked_units: BTreeSet<String>,
+    /// Symbols admitted by rule 40 conditions (4)-(13), mapping
+    /// `symbol -> home_unit_label`.
+    pub admitted_homes: BTreeMap<String, String>,
+    /// Symbols refused by rule 40 conditions (4)-(13), mapping
+    /// `symbol -> refusal_reason`.
+    pub symbol_refusals: BTreeMap<String, String>,
+}
+
+impl DerivedLinkStanding {
+    /// Deterministic SHA-256 digest of this standing payload for cache keys.
+    pub fn digest(&self) -> Result<String, String> {
+        postcard::to_allocvec(self)
+            .map(|bytes| qcore_schemas::sha256_hex(&bytes))
+            .map_err(|e| format!("derived_standing digest encode: {e}"))
+    }
+}
 
 /// How one unit lays out a tagged record that a signature names.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -284,6 +338,10 @@ pub enum LinkStandingVerdict {
     },
     /// Equal types that name a record the two units lay out differently.
     RefusedRecordLayout { callee: String, record: String },
+    /// Rule 40 derived link-resolution standing failed (unverified artifact
+    /// digest, unlinked/unreproduced caller or home, dynamic relocation,
+    /// unextracted duplicate definition, or refused symbol facts).
+    RefusedDerivedStanding { callee: String, reason: String },
 }
 
 impl LinkStandingVerdict {
@@ -304,7 +362,8 @@ impl LinkStandingVerdict {
             | Self::RefusedBinding { callee, .. }
             | Self::RefusedDuplicateDefinition { callee, .. }
             | Self::RefusedTargetMismatch { callee, .. }
-            | Self::RefusedRecordLayout { callee, .. } => Some(callee),
+            | Self::RefusedRecordLayout { callee, .. }
+            | Self::RefusedDerivedStanding { callee, .. } => Some(callee),
         }
     }
 
@@ -366,6 +425,9 @@ impl LinkStandingVerdict {
             Self::RefusedRecordLayout { callee, record } => Some(format!(
                 "cross-unit call `{callee}`: `{record}` has no one layout in the two units"
             )),
+            Self::RefusedDerivedStanding { callee, reason } => Some(format!(
+                "cross-unit call `{callee}` refused by derived link-resolution standing: {reason}"
+            )),
         }
     }
 }
@@ -398,6 +460,16 @@ pub fn check_cross_unit_link_standing(
     expectation: &CallerLinkExpectation,
     home_unit: Option<&str>,
     export: Option<&CalleeExportStanding>,
+) -> LinkStandingVerdict {
+    check_cross_unit_link_standing_inner(caller_unit, expectation, home_unit, export, true)
+}
+
+fn check_cross_unit_link_standing_inner(
+    caller_unit: &str,
+    expectation: &CallerLinkExpectation,
+    home_unit: Option<&str>,
+    export: Option<&CalleeExportStanding>,
+    require_equal_config: bool,
 ) -> LinkStandingVerdict {
     let callee = expectation.callee.as_str();
     let Some(premised_home) = home_unit.filter(|unit| !unit.is_empty()) else {
@@ -443,9 +515,10 @@ pub fn check_cross_unit_link_standing(
         };
     }
 
-    if expectation.config_id.is_empty()
-        || export.config_id.is_empty()
-        || expectation.config_id != export.config_id
+    if require_equal_config
+        && (expectation.config_id.is_empty()
+            || export.config_id.is_empty()
+            || expectation.config_id != export.config_id)
     {
         return LinkStandingVerdict::RefusedConfigMismatch {
             callee: expectation.callee.clone(),
@@ -514,11 +587,15 @@ pub struct LinkedCall<'a> {
     pub export: Option<&'a CalleeExportStanding>,
     /// Every unit that defines the callee with external linkage.
     pub definitions: &'a [String],
+    /// Verified rule 40 standing derived from a `quirin-link-resolution/1`
+    /// artifact, when present (`LINKER-LINK-STANDING`).
+    pub derived_standing: Option<&'a DerivedLinkStanding>,
 }
 
 /// Decide one cross-unit import. The targets must agree always; the rest of
 /// rule 40's conditions are decided when `enforce` holds
-/// (`QCore.FragmentLinkStanding.standing`).
+/// (`QCore.FragmentLinkStanding.standing` and
+/// `QCore.FragmentLinkStanding.standingDerived`).
 #[must_use]
 pub fn check_linked_call(call: &LinkedCall<'_>, enforce: bool) -> LinkStandingVerdict {
     let callee = &call.expectation.callee;
@@ -532,6 +609,55 @@ pub fn check_linked_call(call: &LinkedCall<'_>, enforce: bool) -> LinkStandingVe
     if !enforce {
         return LinkStandingVerdict::Admitted;
     }
+    if let Some(derived) = call.derived_standing {
+        if !derived.artifact_verified {
+            return LinkStandingVerdict::RefusedDerivedStanding {
+                callee: callee.clone(),
+                reason: derived.artifact_refusal.clone().unwrap_or_else(|| {
+                    "link resolution artifact digests did not verify".to_owned()
+                }),
+            };
+        }
+        if !derived.linked_units.contains(call.caller_unit) {
+            return LinkStandingVerdict::RefusedDerivedStanding {
+                callee: callee.clone(),
+                reason: format!(
+                    "caller unit `{}` is not a linked, reproduced configuration of the executable",
+                    call.caller_unit
+                ),
+            };
+        }
+        if let Some(reason) = derived.symbol_refusals.get(callee) {
+            return LinkStandingVerdict::RefusedDerivedStanding {
+                callee: callee.clone(),
+                reason: reason.clone(),
+            };
+        }
+        if derived.admitted_homes.get(callee).map(String::as_str) != call.home_unit {
+            return LinkStandingVerdict::RefusedDerivedStanding {
+                callee: callee.clone(),
+                reason: "symbol is not admitted by the verified link resolution artifact"
+                    .to_owned(),
+            };
+        }
+        if !call
+            .home_unit
+            .is_some_and(|home| derived.linked_units.contains(home))
+        {
+            return LinkStandingVerdict::RefusedDerivedStanding {
+                callee: callee.clone(),
+                reason: "home unit is not a linked, reproduced configuration of the executable"
+                    .to_owned(),
+            };
+        }
+        if call.caller_target.is_none() {
+            return LinkStandingVerdict::RefusedTargetMismatch {
+                callee: callee.clone(),
+                caller_target: None,
+                home_target: None,
+            };
+        }
+    }
     // A home without an external definition is refused below for that reason.
     if call.export.is_some_and(|export| export.external_linkage)
         && call
@@ -544,11 +670,12 @@ pub fn check_linked_call(call: &LinkedCall<'_>, enforce: bool) -> LinkStandingVe
             units: call.definitions.to_vec(),
         };
     }
-    check_cross_unit_link_standing(
+    check_cross_unit_link_standing_inner(
         call.caller_unit,
         call.expectation,
         call.home_unit,
         call.export,
+        call.derived_standing.is_none(),
     )
 }
 

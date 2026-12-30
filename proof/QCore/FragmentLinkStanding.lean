@@ -240,4 +240,128 @@ theorem an_admitted_import_keeps_the_floor
       (QCore.FragmentFunctionLink.floor stage1 linked) :=
   QCore.FragmentFunctionLink.link_respects_stage1_floor stage1 linked
 
+/-! ## Derived link-resolution standing (`LINKER-LINK-STANDING`, rule 40) -/
+
+/-- Outcome of `check_linked_call` when backed by a `quirin-link-resolution/1`
+artifact (`DerivedLinkStanding`). Because one verified executable links both
+units, exact macro-level `configId` equality is waived for harmless macro
+diffs, while artifact digests, linked/reproduced caller & home, per-symbol
+executable standing (dynamic relocations, unextracted duplicates), equal known
+targets, external strong binding, Clang signatures and record layouts all
+remain strictly fail-closed. -/
+inductive DerivedStanding where
+  | admitted
+  | targetMismatch
+  | derivedRefused
+  | duplicateDefinition
+  | unpremised
+  | internalLinkage
+  | binding
+  | missingSignature
+  | signatureMismatch
+  | recordLayout
+  deriving DecidableEq, Repr
+
+/-- `check_linked_call` with `derived_standing = Some _`, `enforce = true`. -/
+def standingDerived (artifactVerified callerLinked homeLinked symbolAdmitted
+    exported external strong others : Bool)
+    (callerTarget homeTarget : Target) (declared defined : Nat)
+    (layouts : Layouts) : DerivedStanding :=
+  if callerTarget ≠ homeTarget then .targetMismatch
+  else if !artifactVerified || !callerLinked || !symbolAdmitted || !homeLinked then .derivedRefused
+  else if callerTarget = .unknown then .targetMismatch
+  else if exported && external && others then .duplicateDefinition
+  else if !exported then .unpremised
+  else if !external then .internalLinkage
+  else if !strong then .binding
+  else if declared = 0 ∨ defined = 0 then .missingSignature
+  else if declared ≠ defined then .signatureMismatch
+  else if layouts ≠ .agree then .recordLayout
+  else .admitted
+
+/-- Derived link-resolution admission holds iff every executable-level and
+per-unit Clang condition holds. -/
+theorem derived_admission_iff (av cl hl sa x l s o : Bool) (ct ht : Target)
+    (cs hs : Nat) (r : Layouts) :
+    standingDerived av cl hl sa x l s o ct ht cs hs r = .admitted ↔
+      av = true ∧ cl = true ∧ hl = true ∧ sa = true ∧
+      x = true ∧ l = true ∧ s = true ∧ o = false ∧
+      ct = ht ∧ ct ≠ .unknown ∧ cs ≠ 0 ∧ cs = hs ∧ r = .agree := by
+  constructor
+  · intro admitted
+    unfold standingDerived at admitted
+    split at admitted
+    · cases admitted
+    rename_i same
+    have same : ct = ht := Decidable.not_not.mp same
+    subst same
+    cases av <;> cases cl <;> cases sa <;> cases hl <;> simp at admitted
+    split at admitted
+    · cases admitted
+    rename_i known
+    cases x <;> cases l <;> cases s <;> cases o <;> simp at admitted
+    split at admitted
+    · cases admitted
+    rename_i read
+    have types : cs = hs := by
+      by_cases e : cs = hs
+      · exact e
+      · simp [e] at admitted
+    have layouts : r = .agree := by
+      by_cases e : r = .agree
+      · exact e
+      · simp [types, e] at admitted
+    simp_all
+  · rintro ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, known, read, rfl, rfl⟩
+    simp [standingDerived, known, read]
+
+/-- Any single failed condition refuses derived cross-unit admission. -/
+theorem derived_failed_condition_refuses (av cl hl sa x l s o : Bool) (ct ht : Target)
+    (cs hs : Nat) (r : Layouts)
+    (h : av = false ∨ cl = false ∨ hl = false ∨ sa = false ∨
+      x = false ∨ l = false ∨ s = false ∨ o = true ∨
+      ct ≠ ht ∨ ct = .unknown ∨ cs = 0 ∨ hs = 0 ∨ cs ≠ hs ∨ r ≠ .agree) :
+    standingDerived av cl hl sa x l s o ct ht cs hs r ≠ .admitted := by
+  intro admitted
+  obtain ⟨hav, hcl, hhl, hsa, hx, hl', hs', ho, ht', hk, hsig, heq, hr⟩ :=
+    (derived_admission_iff av cl hl sa x l s o ct ht cs hs r).mp admitted
+  subst heq
+  rcases h with h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> simp_all
+
+/-- An unverified artifact (e.g. tampered digest) refuses every cross-unit call. -/
+theorem derived_unverified_artifact_refuses (cl hl sa x l s o : Bool) (ct ht : Target)
+    (cs hs : Nat) (r : Layouts) :
+    standingDerived false cl hl sa x l s o ct ht cs hs r ≠ .admitted :=
+  derived_failed_condition_refuses false cl hl sa x l s o ct ht cs hs r (Or.inl rfl)
+
+/-- An unlinked caller configuration refuses every cross-unit call. -/
+theorem derived_unlinked_caller_refuses (av hl sa x l s o : Bool) (ct ht : Target)
+    (cs hs : Nat) (r : Layouts) :
+    standingDerived av false hl sa x l s o ct ht cs hs r ≠ .admitted :=
+  derived_failed_condition_refuses av false hl sa x l s o ct ht cs hs r (Or.inr (Or.inl rfl))
+
+/-- An unlinked home configuration refuses every cross-unit call. -/
+theorem derived_unlinked_home_refuses (av cl sa x l s o : Bool) (ct ht : Target)
+    (cs hs : Nat) (r : Layouts) :
+    standingDerived av cl false sa x l s o ct ht cs hs r ≠ .admitted :=
+  derived_failed_condition_refuses av cl false sa x l s o ct ht cs hs r
+    (Or.inr (Or.inr (Or.inl rfl)))
+
+/-- A symbol refused by the artifact (e.g. dynamic relocation or unextracted
+duplicate definition) refuses every cross-unit call. -/
+theorem derived_refused_symbol_refuses (av cl hl x l s o : Bool) (ct ht : Target)
+    (cs hs : Nat) (r : Layouts) :
+    standingDerived av cl hl false x l s o ct ht cs hs r ≠ .admitted :=
+  derived_failed_condition_refuses av cl hl false x l s o ct ht cs hs r
+    (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
+
+/-- An admitted derived import reads the caller's own target declarations. -/
+theorem derived_admitted_import_reads_callers_declarations
+    (av cl hl sa x l s o : Bool) (ct ht : Target) (cs hs : Nat) (r : Layouts) (d w : Bool)
+    (h : standingDerived av cl hl sa x l s o ct ht cs hs r = .admitted) :
+    declarationRead ht d w = declarationRead ct d w := by
+  obtain ⟨_, _, _, _, _, _, _, _, ht', _, _, _, _⟩ :=
+    (derived_admission_iff av cl hl sa x l s o ct ht cs hs r).mp h
+  rw [ht']
+
 end QCore.FragmentLinkStanding
