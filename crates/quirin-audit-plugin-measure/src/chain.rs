@@ -1323,8 +1323,30 @@ pub fn chain(
                                     )
                                 });
                         if all {
-                            sources.push(json!({"step": step.number,
-                                "derived_from_function_rows": function_moves}));
+                            for source in attributions.get(&step.number).into_iter().flatten() {
+                                let covered_rows: Vec<&String> = function_moves
+                                    .iter()
+                                    .copied()
+                                    .filter(|function_key| {
+                                        let event = &per_step[position]
+                                            [&(Kind::Function, (*function_key).clone())];
+                                        source.covers(
+                                            route,
+                                            function_key,
+                                            event.before.as_deref().unwrap_or_default(),
+                                            event.after.as_deref().unwrap_or_default(),
+                                        )
+                                    })
+                                    .collect();
+                                if !covered_rows.is_empty() {
+                                    sources.push(json!({
+                                        "step": step.number,
+                                        "declared": source.label,
+                                        "sha256": source.sha256,
+                                        "derived_from_function_rows": covered_rows,
+                                    }));
+                                }
+                            }
                         }
                     }
                     let candidates: Vec<&String> = step_changes[position]

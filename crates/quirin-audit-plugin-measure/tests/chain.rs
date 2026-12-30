@@ -550,3 +550,189 @@ fn malformed_invocations_refuse() {
         .contains("step 3")
     );
 }
+
+#[test]
+fn declared_revision_blocks_select_active_and_refuse_unmarked_duplicates() {
+    let directory = scratch("chain-declared-revisions");
+    let chain = [
+        Step {
+            before: R1,
+            after: R2,
+            entry: entry(&[("f", "Unknown", "Safe")], &[]),
+            declared: None,
+        },
+        Step {
+            before: R2,
+            after: R3,
+            entry: entry(&[], &[]),
+            declared: None,
+        },
+    ];
+
+    // Multi-block PREDICTION.md with explicit revision + for-the-record block:
+    // selects the active revision (`f`), not the initial block or record block.
+    let revised = directory.join("PREDICTION-revised.md");
+    std::fs::write(
+        &revised,
+        "\
+# Prediction
+
+```measure-prediction
+route corpus
+move superseded_fn Unknown -> Safe
+```
+
+## Revision
+
+```measure-prediction revision=2
+route corpus
+move f Unknown -> Safe
+```
+
+## Post-landing record
+
+```measure-prediction for-the-record
+route corpus
+move post_landing_fn Unknown -> Safe
+```
+",
+    )
+    .unwrap();
+    let mut arguments = steps(&directory, &chain);
+    arguments.extend(["--declared".into(), format!("1={}", revised.display())]);
+    let (completed, record) = run(&directory, arguments);
+    assert!(completed, "{record:#}");
+    assert_eq!(record["unattributed_new_safe"], json!([]));
+    let f = find(&record, "f");
+    assert_eq!(f["review"], false);
+    assert_eq!(
+        f["attributed"][0]["declared"],
+        revised.display().to_string()
+    );
+
+    // Ambiguous unmarked duplicate blocks must be refused fail-closed.
+    let duplicate = directory.join("PREDICTION-dup.md");
+    std::fs::write(
+        &duplicate,
+        "\
+```measure-prediction
+route corpus
+move f Unknown -> Safe
+```
+
+```measure-prediction
+route corpus
+move g Unknown -> Safe
+```
+",
+    )
+    .unwrap();
+    let output = directory.join("out-dup");
+    std::fs::create_dir_all(&output).unwrap();
+    let mut dup_args = vec!["chain".to_owned()];
+    dup_args.extend(steps(&directory, &chain));
+    dup_args.extend(["--declared".into(), format!("1={}", duplicate.display())]);
+    let request = Request::new(
+        "measure",
+        dup_args,
+        &directory,
+        &output.canonicalize().unwrap(),
+    );
+    let invocation = invoke(Path::new(PLUGIN), &request).unwrap();
+    let reason = support::failure(&invocation);
+    assert!(
+        reason.contains("unmarked duplicate"),
+        "expected unmarked duplicate refusal, got: {reason}"
+    );
+}
+
+#[test]
+fn derived_unit_attribution_carries_source_label_and_sha() {
+    let directory = scratch("chain-derived-unit");
+    let mut step1_entry = entry(&[("f", "Unknown", "Safe"), ("g", "Unknown", "Safe")], &[]);
+    step1_entry["unit_moves"] = json!([{"row": KEY, "verdict": ["Unknown", "Safe"]}]);
+    let chain = [
+        Step {
+            before: R1,
+            after: R2,
+            entry: step1_entry,
+            declared: None,
+        },
+        Step {
+            before: R2,
+            after: R3,
+            entry: entry(&[], &[]),
+            declared: None,
+        },
+    ];
+
+    let pred_f = directory.join("PREDICTION-f.md");
+    std::fs::write(
+        &pred_f,
+        "```measure-prediction\nroute corpus\nmove f Unknown -> Safe\n```\n",
+    )
+    .unwrap();
+    let pred_g = directory.join("PREDICTION-g.md");
+    std::fs::write(
+        &pred_g,
+        "```measure-prediction\nroute corpus\nmove g Unknown -> Safe\n```\n",
+    )
+    .unwrap();
+
+    // When only one of the unit's two moved functions is attributed, the unit
+    // stays unattributed (fail-closed).
+    let mut partial_args = steps(&directory, &chain);
+    partial_args.extend(["--declared".into(), format!("1={}", pred_f.display())]);
+    let (completed, partial_record) = run(&directory, partial_args);
+    assert!(!completed);
+    let unit_row = rows(&partial_record)
+        .iter()
+        .find(|entry| entry["kind"] == "unit" && entry["row"] == json!(KEY))
+        .expect("unit row");
+    assert_eq!(unit_row["attributed"], json!([]));
+    assert_eq!(unit_row["unattributed_in"], json!([1]));
+    assert_eq!(unit_row["review"], true);
+
+    // When every moved function in the unit is attributed, the derived unit
+    // attribution carries each covering source's label, sha256, and covered
+    // function rows.
+    let mut full_args = steps(&directory, &chain);
+    full_args.extend([
+        "--declared".into(),
+        format!("1={}", pred_f.display()),
+        "--declared".into(),
+        format!("1={}", pred_g.display()),
+    ]);
+    let (completed, full_record) = run(&directory, full_args);
+    assert!(completed, "{full_record:#}");
+    assert_eq!(full_record["unattributed_new_safe"], json!([]));
+    let unit_row = rows(&full_record)
+        .iter()
+        .find(|entry| entry["kind"] == "unit" && entry["row"] == json!(KEY))
+        .expect("unit row");
+    assert_eq!(unit_row["review"], false);
+    let attributed = unit_row["attributed"].as_array().unwrap();
+    assert_eq!(attributed.len(), 2, "{attributed:#?}");
+    assert_eq!(attributed[0]["step"], 1);
+    assert_eq!(attributed[0]["declared"], pred_f.display().to_string());
+    assert!(
+        attributed[0]["sha256"]
+            .as_str()
+            .is_some_and(|sha| !sha.is_empty())
+    );
+    assert_eq!(
+        attributed[0]["derived_from_function_rows"],
+        json!([row("f")])
+    );
+    assert_eq!(attributed[1]["step"], 1);
+    assert_eq!(attributed[1]["declared"], pred_g.display().to_string());
+    assert!(
+        attributed[1]["sha256"]
+            .as_str()
+            .is_some_and(|sha| !sha.is_empty())
+    );
+    assert_eq!(
+        attributed[1]["derived_from_function_rows"],
+        json!([row("g")])
+    );
+}
