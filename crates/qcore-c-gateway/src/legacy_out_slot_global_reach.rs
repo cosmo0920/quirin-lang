@@ -238,8 +238,9 @@ fn direct_callee(call: &Value) -> Option<&str> {
         .flatten()
 }
 
-/// Read one function body: its automatic objects, then every mention.
-fn read_body(function: &Value) -> Body {
+/// Automatic variable IDs of `function`: every `ParmVarDecl` and every
+/// `VarDecl` whose `storageClass` is neither `"static"` nor `"extern"`.
+pub(super) fn automatic_ids(function: &Value) -> BTreeSet<String> {
     let mut automatic = BTreeSet::new();
     walk(function, &mut |node| {
         let kind = node["kind"].as_str();
@@ -251,6 +252,39 @@ fn read_body(function: &Value) -> Body {
             automatic.insert(id.to_owned());
         }
     });
+    automatic
+}
+
+/// Classify a single `DeclRefExpr` referencing a `VarDecl`, or `None` for any
+/// other AST node.
+pub(super) fn classify_decl_ref(
+    node: &Value,
+    parent: Option<&Value>,
+    automatic: &BTreeSet<String>,
+) -> Option<Mention> {
+    if node["kind"].as_str() == Some("DeclRefExpr")
+        && node["referencedDecl"]["kind"].as_str() == Some("VarDecl")
+    {
+        let id = node["referencedDecl"]["id"].as_str();
+        let mention = if id.is_some_and(|id| automatic.contains(id)) {
+            Mention::Automatic
+        } else if parent.is_some_and(|parent| {
+            parent["kind"].as_str() == Some("ImplicitCastExpr")
+                && parent["castKind"].as_str() == Some("LValueToRValue")
+        }) && pointer_free(node)
+        {
+            Mention::PointerFreeStaticRead
+        } else {
+            Mention::StaticOther
+        };
+        return Some(mention);
+    }
+    None
+}
+
+/// Read one function body: its automatic objects, then every mention.
+fn read_body(function: &Value) -> Body {
+    let automatic = automatic_ids(function);
     let mut own_free = true;
     let mut names = BTreeSet::new();
     let mut indirect = false;
@@ -272,21 +306,7 @@ fn mentions(
     automatic: &BTreeSet<String>,
     visit: &mut dyn FnMut(Mention),
 ) {
-    if node["kind"].as_str() == Some("DeclRefExpr")
-        && node["referencedDecl"]["kind"].as_str() == Some("VarDecl")
-    {
-        let id = node["referencedDecl"]["id"].as_str();
-        let mention = if id.is_some_and(|id| automatic.contains(id)) {
-            Mention::Automatic
-        } else if parent.is_some_and(|parent| {
-            parent["kind"].as_str() == Some("ImplicitCastExpr")
-                && parent["castKind"].as_str() == Some("LValueToRValue")
-        }) && pointer_free(node)
-        {
-            Mention::PointerFreeStaticRead
-        } else {
-            Mention::StaticOther
-        };
+    if let Some(mention) = classify_decl_ref(node, parent, automatic) {
         visit(mention);
     }
     if let Some(children) = node["inner"].as_array() {

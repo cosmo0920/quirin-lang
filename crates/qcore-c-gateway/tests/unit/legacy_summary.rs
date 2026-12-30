@@ -445,12 +445,21 @@ fn mutual_recursion_stays_unknown_for_every_member() {
 fn an_out_parameter_wrapper_is_inferred_and_validated() {
     // `*out = p` is a store the contract in force sanctions as an out slot;
     // the resource it leaves there is the caller's obligation, not a leak.
+    // Card OUT-SLOT-DIRECT-GLOBAL-STORE reads direct non-automatic mentions
+    // from the AST, so the source is entered for Clang.
     let source = "int fill(void **out) { void *p = q_alloc(); *out = p; return 0; } \
                   void subject(void) { void *p; int rc = fill(&p); q_free(p); }";
-    let summary = analyze(source, &[Q_BASE, Q_RICH_MODES]);
+    let Some((summary, inferred)) = read(source, |source| {
+        (
+            analyze(source, &[Q_BASE, Q_RICH_MODES]),
+            summary_in(source, &[Q_BASE, Q_RICH_MODES], "fill"),
+        )
+    }) else {
+        return;
+    };
     assert_eq!(summary.status, AnalysisStatus::Safe);
     assert_eq!(
-        summary_in(source, &[Q_BASE, Q_RICH_MODES], "fill"),
+        inferred,
         ResourceFunctionContract::new(
             [ResourceParameterMode::Out { nullable: false }],
             ResourceReturnMode::None,
@@ -458,11 +467,12 @@ fn an_out_parameter_wrapper_is_inferred_and_validated() {
     );
 
     // The obligation the summary hands the caller is a real one.
-    let leaked = analyze(
+    let leaked = analyze_read(
         "int fill(void **out) { void *p = q_alloc(); *out = p; return 0; } \
          void subject(void) { void *p; int rc = fill(&p); return; }",
         &[Q_BASE, Q_RICH_MODES],
-    );
+    )
+    .unwrap();
     assert_eq!(leaked.status, AnalysisStatus::Unsafe);
     assert!(has(&leaked, "subject", |kind| matches!(
         kind,
@@ -486,10 +496,17 @@ fn an_out_slot_left_unwritten_on_some_path_yields_no_summary() {
 fn an_out_slot_nulled_on_a_failure_path_is_nullable() {
     let source = "int fill(void **out, int c) { if (c) { void *p = q_alloc(); *out = p; return 0; } *out = 0; return -1; } \
                   void subject(void) { void *p; int rc = fill(&p, 1); if (p) { q_free(p); } }";
-    let summary = analyze(source, &[Q_BASE, Q_RICH_MODES]);
+    let Some((summary, inferred)) = read(source, |source| {
+        (
+            analyze(source, &[Q_BASE, Q_RICH_MODES]),
+            summary_in(source, &[Q_BASE, Q_RICH_MODES], "fill"),
+        )
+    }) else {
+        return;
+    };
     assert_eq!(summary.status, AnalysisStatus::Safe);
     assert_eq!(
-        summary_in(source, &[Q_BASE, Q_RICH_MODES], "fill"),
+        inferred,
         ResourceFunctionContract::new(
             [
                 ResourceParameterMode::Out { nullable: true },
@@ -500,11 +517,12 @@ fn an_out_slot_nulled_on_a_failure_path_is_nullable() {
     );
 
     // Without the caller's null check the unit stays unresolved.
-    let unchecked = analyze(
+    let unchecked = analyze_read(
         "int fill(void **out, int c) { if (c) { void *p = q_alloc(); *out = p; return 0; } *out = 0; return -1; } \
          void subject(void) { void *p; int rc = fill(&p, 1); q_free(p); }",
         &[Q_BASE, Q_RICH_MODES],
-    );
+    )
+    .unwrap();
     assert_eq!(unchecked.status, AnalysisStatus::Unknown);
 }
 
@@ -1458,9 +1476,17 @@ fn removal_preserves_other_children_and_rejects_aliased_removal_arguments() {
 fn direct_out_forwarding_initializes_the_callers_original_slot() {
     let source = "void fill(void **out) { q_make(out); } void subject(void) { void *p; fill(&p); q_free(p); }";
     let modules = &[Q_BASE, Q_RICH_MODES];
-    assert_eq!(analyze(source, modules).status, AnalysisStatus::Safe);
+    let Some((status, inferred)) = read(source, |source| {
+        (
+            analyze(source, modules).status,
+            summary_in(source, modules, "fill"),
+        )
+    }) else {
+        return;
+    };
+    assert_eq!(status, AnalysisStatus::Safe);
     assert_eq!(
-        summary_in(source, modules, "fill"),
+        inferred,
         ResourceFunctionContract::new(
             [ResourceParameterMode::Out { nullable: false }],
             ResourceReturnMode::None
@@ -1472,9 +1498,17 @@ fn direct_out_forwarding_initializes_the_callers_original_slot() {
 fn forwarded_out_slots_compose_through_acyclic_wrappers_and_parentheses() {
     let source = "void fill(void **out) { q_make((out)); } void relay(void **out) { fill(out); } void subject(void) { void *p; relay(&p); q_free(p); }";
     let modules = &[Q_BASE, Q_RICH_MODES];
-    assert_eq!(analyze(source, modules).status, AnalysisStatus::Safe);
+    let Some((status, inferred)) = read(source, |source| {
+        (
+            analyze(source, modules).status,
+            summary_in(source, modules, "relay"),
+        )
+    }) else {
+        return;
+    };
+    assert_eq!(status, AnalysisStatus::Safe);
     assert_eq!(
-        summary_in(source, modules, "relay"),
+        inferred,
         ResourceFunctionContract::new(
             [ResourceParameterMode::Out { nullable: false }],
             ResourceReturnMode::None
@@ -1532,16 +1566,22 @@ fn forwarding_does_not_accept_reassigned_escaping_or_unwritten_slots() {
 fn forwarded_outputs_keep_nullability_and_dont_invent_unresolved_handback() {
     let source = "void fill(void **out, int flag) { if (flag) { q_make(out); return; } *out = 0; } void subject(void) { void *p; fill(&p, 1); if (p) { q_free(p); } }";
     let modules = &[Q_BASE, Q_RICH_MODES];
-    assert_eq!(analyze(source, modules).status, AnalysisStatus::Safe);
-    assert_eq!(
-        summary_in(source, modules, "fill").parameters[0],
-        ResourceParameterMode::Out { nullable: true }
-    );
+    let Some((status, param0)) = read(source, |source| {
+        (
+            analyze(source, modules).status,
+            summary_in(source, modules, "fill").parameters[0].clone(),
+        )
+    }) else {
+        return;
+    };
+    assert_eq!(status, AnalysisStatus::Safe);
+    assert_eq!(param0, ResourceParameterMode::Out { nullable: true });
     assert_ne!(
-        analyze(
+        analyze_read(
             &source.replace("if (p) { q_free(p); }", "q_free(p);"),
             modules
         )
+        .unwrap()
         .status,
         AnalysisStatus::Safe
     );
@@ -1655,10 +1695,10 @@ fn out_forwarding_respects_declared_contracts_and_certificate_rederivation() {
 #[test]
 fn formal_identity_guards_keep_scalar_updates_but_reject_resource_mutation() {
     let source = "void fill(void **out, int count) { count++; q_make(out); } void subject(void) { void *p; fill(&p, 0); q_free(p); }";
-    assert_eq!(
-        analyze(source, &[Q_BASE, Q_RICH_MODES]).status,
-        AnalysisStatus::Safe
-    );
+    let Some(summary) = analyze_read(source, &[Q_BASE, Q_RICH_MODES]) else {
+        return;
+    };
+    assert_eq!(summary.status, AnalysisStatus::Safe);
     for body in ["p++; q_free(p);", "{ void *p; q_free(p); }"] {
         assert!(no_summary(
             &format!("void drop(void *p) {{ {body} }}"),
@@ -1732,19 +1772,30 @@ fn immutable_out_aliases_and_chains_keep_original_caller_slots() {
 fn immutable_out_aliases_compose_and_preserve_nullable_exit_checks() {
     let modules = &[Q_BASE, Q_RICH_MODES];
     let chained = "void fill(void **out){void **alias=out;q_make(alias);} void relay(void **out){void **alias=out;fill(alias);} void subject(void){void *p;relay(&p);q_free(p);}";
-    assert_eq!(analyze(chained, modules).status, AnalysisStatus::Safe);
-    assert_eq!(
-        summary_in(chained, modules, "relay").parameters,
-        [ResourceParameterMode::Out { nullable: false }]
-    );
+    let Some((status, parameters)) = read(chained, |source| {
+        (
+            analyze(source, modules).status,
+            summary_in(source, modules, "relay").parameters,
+        )
+    }) else {
+        return;
+    };
+    assert_eq!(status, AnalysisStatus::Safe);
+    assert_eq!(parameters, [ResourceParameterMode::Out { nullable: false }]);
     let source = "void fill(void **out,int flag) {void **alias=out;if(flag){q_make(alias);return;}*alias=0;} void subject(void){void *p;fill(&p,1);if(p){q_free(p);}}";
-    assert_eq!(analyze(source, modules).status, AnalysisStatus::Safe);
-    assert_eq!(
-        summary_in(source, modules, "fill").parameters[0],
-        ResourceParameterMode::Out { nullable: true }
-    );
+    let (status, param0) = read(source, |source| {
+        (
+            analyze(source, modules).status,
+            summary_in(source, modules, "fill").parameters[0].clone(),
+        )
+    })
+    .unwrap();
+    assert_eq!(status, AnalysisStatus::Safe);
+    assert_eq!(param0, ResourceParameterMode::Out { nullable: true });
     assert_ne!(
-        analyze(&source.replace("if(p){q_free(p);}", "q_free(p);"), modules).status,
+        analyze_read(&source.replace("if(p){q_free(p);}", "q_free(p);"), modules)
+            .unwrap()
+            .status,
         AnalysisStatus::Safe
     );
     assert!(no_summary(
@@ -1822,7 +1873,10 @@ fn aliased_out_callers_still_discharge_distinct_fresh_outputs() {
 fn aliased_out_inference_preserves_declared_precedence() {
     let source = "void fill(void **out){void **alias=out;q_make(alias);}void subject(void){void *p;fill(&p);q_free(p);}";
     let declared = "module contract; extern fn fill(out: ptr<mut, ptr<mut, u8>>) -> unit contract { requires resource_contract_v1; ensures normal resource_borrowed(out); ensures normal resource_return_none(); };";
-    let result = analyze(source, &[Q_BASE, Q_RICH_MODES, ("fill.qcore", declared)]);
+    let Some(result) = analyze_read(source, &[Q_BASE, Q_RICH_MODES, ("fill.qcore", declared)])
+    else {
+        return;
+    };
     assert!(has(&result, "fill", |kind| matches!(
         kind,
         LegacyDiagnosticKind::SummaryConflict { .. }

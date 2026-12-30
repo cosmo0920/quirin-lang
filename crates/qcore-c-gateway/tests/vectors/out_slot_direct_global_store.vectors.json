@@ -1,0 +1,94 @@
+{
+  "lean_audit": "AuditOutSlotDirectGlobalStore.lean",
+  "lean_module": "QCore.OutSlotDirectGlobalStore",
+  "module": "out_slot_direct_global_store",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "ast_read"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.OutSlotCallGlobalReach.Mention",
+          "name": "mention"
+        }
+      ],
+      "lean_fn": "keepsOne",
+      "lean_input_type": "KeepQuery",
+      "lean_output_type": "Bool",
+      "name": "keep",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "read_automatic",
+          "input": {
+            "ast_read": true,
+            "mention": "automatic"
+          }
+        },
+        {
+          "expected": true,
+          "id": "read_pointerFreeStaticRead",
+          "input": {
+            "ast_read": true,
+            "mention": "pointerFreeStaticRead"
+          }
+        },
+        {
+          "expected": false,
+          "id": "read_staticOther",
+          "input": {
+            "ast_read": true,
+            "mention": "staticOther"
+          }
+        },
+        {
+          "expected": false,
+          "id": "read_indirectCall",
+          "input": {
+            "ast_read": true,
+            "mention": "indirectCall"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unread_automatic",
+          "input": {
+            "ast_read": false,
+            "mention": "automatic"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unread_pointerFreeStaticRead",
+          "input": {
+            "ast_read": false,
+            "mention": "pointerFreeStaticRead"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unread_staticOther",
+          "input": {
+            "ast_read": false,
+            "mention": "staticOther"
+          }
+        },
+        {
+          "expected": false,
+          "id": "unread_indirectCall",
+          "input": {
+            "ast_read": false,
+            "mention": "indirectCall"
+          }
+        }
+      ]
+    }
+  ]
+}

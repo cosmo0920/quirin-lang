@@ -100,6 +100,12 @@ mod fresh_object;
 #[path = "legacy_out_slot_global_reach.rs"]
 pub(crate) mod global_reach;
 
+// Card OUT-SLOT-DIRECT-GLOBAL-STORE: a direct by-name mention of a
+// non-automatic object in the function's own body may overwrite a bound
+// out slot.
+#[path = "legacy_out_slot_direct_global_store.rs"]
+pub(crate) mod direct_global_store;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::ResourceParameterMode;
@@ -140,6 +146,7 @@ pub(crate) enum Frame {
         calls: Vec<Call>,
         modeled_lines: BTreeMap<String, BTreeSet<usize>>,
         local_arrays: BTreeSet<String>,
+        direct_global: direct_global_store::DirectGlobalFrame,
     },
     /// The AST did not read: no actual is read as excluded.
     Unread,
@@ -152,6 +159,16 @@ impl Frame {
         match self {
             Self::Read { local_arrays, .. } => local_arrays.contains(name),
             Self::Unread => false,
+        }
+    }
+
+    /// Card OUT-SLOT-DIRECT-GLOBAL-STORE: whether the statement at `line`
+    /// directly mentions a non-automatic object other than a pointer-free read
+    /// (or the AST is unread / unlocated, failing closed).
+    pub(crate) fn direct_global_writes(&self, line: usize) -> bool {
+        match self {
+            Self::Read { direct_global, .. } => direct_global.writes(line),
+            Self::Unread => !direct_global_store::keeps(false, &[]),
         }
     }
     /// Whether the call-bearing instruction at `line` may write a caller
@@ -430,6 +447,9 @@ pub(crate) fn body_is_confined(function: &str, cfg: &crate::legacy_c::LegacyCfg)
     }
     let derived_refs: BTreeSet<&str> = derived_from_confined.iter().map(String::as_str).collect();
     for node in &cfg.nodes {
+        if frame.direct_global_writes(node.line) {
+            return false;
+        }
         match &node.instruction {
             LegacyInstruction::Unknown { .. }
             | LegacyInstruction::AggregateStore { .. }
@@ -482,6 +502,7 @@ pub(crate) fn frame<'a>(
         }
     }
     let constructors = fresh_object::fresh_constructors(collected.iter().map(|(_, i)| *i));
+    let cfg_lines: BTreeSet<usize> = collected.iter().map(|(line, _)| *line).collect();
     Some(
         crate::typed_access_path::with_indirect_call_unit(|unit| {
             let ast = unit.function(function)?;
@@ -508,6 +529,8 @@ pub(crate) fn frame<'a>(
             let mut reach = global_reach::Reader::new(unit);
             let mut calls = Vec::new();
             let line = |node: &Value| unit.node_line(node);
+            let direct_global =
+                direct_global_store::DirectGlobalFrame::collect(ast, &line, &cfg_lines);
             statements(ast, None, &line, &mut |node, statement| {
                 if node["kind"].as_str() != Some("CallExpr") {
                     return;
@@ -556,13 +579,16 @@ pub(crate) fn frame<'a>(
             calls
                 .into_iter()
                 .collect::<Option<Vec<_>>>()
-                .map(|calls| (calls, local_arrays))
+                .map(|calls| (calls, local_arrays, direct_global))
         })
         .flatten()
-        .map_or(Frame::Unread, |(calls, local_arrays)| Frame::Read {
-            calls,
-            modeled_lines,
-            local_arrays,
+        .map_or(Frame::Unread, |(calls, local_arrays, direct_global)| {
+            Frame::Read {
+                calls,
+                modeled_lines,
+                local_arrays,
+                direct_global,
+            }
         }),
     )
 }

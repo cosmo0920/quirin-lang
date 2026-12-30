@@ -4349,6 +4349,19 @@ pub(super) fn transfer(
             }
         }
     }
+    // Card OUT-SLOT-DIRECT-GLOBAL-STORE: a direct by-name mention of a
+    // non-automatic object (other than a pointer-free read) in the slot's own
+    // body may overwrite caller memory (e.g. `r(&g)` followed by `g = 0`).
+    if let Some(frame) = &context.out_slot_call_write
+        && frame.direct_global_writes(node.line)
+    {
+        for place in &context.sanctioned {
+            if let Some(pointer) = output.pointers.get_mut(*place) {
+                pointer.unknown = true;
+                pointer.may_be_null = true;
+            }
+        }
+    }
     // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a call that may reach a
     // record with a fact forwards it under its protocol, or refuses. A
     // cell-bearing call is rule 38's own.

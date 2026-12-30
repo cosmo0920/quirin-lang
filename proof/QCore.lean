@@ -530,6 +530,7 @@ import QCore.OutParameterScalarFramePremise
 import QCore.OutSlotCallGlobalReach
 import QCore.OutSlotCallWrite
 import QCore.OutSlotCallWriteFresh
+import QCore.OutSlotDirectGlobalStore
 import QCore.OutSlotKeepOrDeliver
 import QCore.OutSlotRelationalForwarding
 import QCore.OutSlotRewriteAfterOwnTest
@@ -938,6 +939,7 @@ import QCore.Vectors.NullMemberWholeObjectVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OtherAdjacencyWriteReadersVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
+import QCore.Vectors.OutSlotDirectGlobalStoreVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.ParallelRaceVectors

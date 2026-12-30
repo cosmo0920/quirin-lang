@@ -1,0 +1,177 @@
+{
+  "cases": {
+    "automatic_local_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "6765420622659d9105f2e861070ddcdb8b64c544f1f85f3f01f5abaad48cec54",
+      "verdict": "Safe"
+    },
+    "block_extern_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "5a9b9560563497b92ddfe2ccd7a81f8f1a3a434bd1ffd2477fa6106b697b1d5c",
+      "verdict": "Unknown"
+    },
+    "file_scope_address_of": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "a7d68de699f4203c8ec98f39aa9d26ad2d9acaa9444c9a8243857d16fe93a45c",
+      "verdict": "Unknown"
+    },
+    "file_scope_array_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unknown_alias:g_arr",
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "d9b7075f9dd9864be1b4d7ae9df09bd8aa2479644eb2303bccad95df1d7307b7",
+      "verdict": "Unknown"
+    },
+    "file_scope_increment": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract",
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "0157517d0e25144b38e0c2505c51da122e508e9a5512fd8fd0fdae7001692667",
+      "verdict": "Unknown"
+    },
+    "file_scope_member_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "0262b0cd549af36a98e4f118a7c272dc55de21403ecbe05647317be433fee252",
+      "verdict": "Unknown"
+    },
+    "file_scope_null_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "29d22344b794f29959decd7bb9f37eb84159b5cd4ccba49fd0215790e2e82c88",
+      "verdict": "Unknown"
+    },
+    "file_scope_null_store_caller": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unknown_alias:b",
+        "unsupported:call to uncontracted function `r` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "29d22344b794f29959decd7bb9f37eb84159b5cd4ccba49fd0215790e2e82c88",
+      "verdict": "Unknown"
+    },
+    "file_scope_same_line_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "b85c08994c0776062f01115ce7fa8da96fd61d89c3111ae4d85f5998a44a057d",
+      "verdict": "Unknown"
+    },
+    "file_scope_scalar_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "ccadb5f7647b42ce4d1b6b8c53b34f3b3ebe63ee1c6bc0ec13badedddea223d3",
+      "verdict": "Unknown"
+    },
+    "pointer_free_global_read": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "af03ebaa6f42f74dc1e15214518fdcd723ce6110c9b1b5b3709bf73e6b7bc3cc",
+      "verdict": "Safe"
+    },
+    "pointer_free_global_read_caller": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "af03ebaa6f42f74dc1e15214518fdcd723ce6110c9b1b5b3709bf73e6b7bc3cc",
+      "verdict": "Safe"
+    },
+    "pointer_global_read": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "57f53b9255e021cbd32526aa043850c92a4e4652a05835f640867773b82d58b5",
+      "verdict": "Unknown"
+    },
+    "static_local_increment": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [
+        "unsupported:store through `*buf` without an out-parameter contract"
+      ],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "a850f530488076b0616c49bb07b420f3782103dd686fff09663c3a54b06a0f1a",
+      "verdict": "Unknown"
+    },
+    "store_before_the_slot_store": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "30ed4fb1ada4692eb47c80b3858af4745aab5de0ee6059a5276deaa4c928ed38",
+      "verdict": "Safe"
+    },
+    "store_on_the_unwritten_path": {
+      "contracts": "out_slot_direct_global_store",
+      "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
+      "diagnostics": [],
+      "entry": "r",
+      "rule_citation": null,
+      "source_sha256": "f2b34949ac41120f42f547342d4bb1ad32b34778dfa254c5879e09903c044dcf",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_slot_direct_global_store"
+}

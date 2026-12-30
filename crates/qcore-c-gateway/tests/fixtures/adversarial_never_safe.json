@@ -1027,6 +1027,38 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "static void *g; int subject(void **buf) { void *d = q_alloc(); if (!d) return -1; *buf = d; g = 0; return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-direct-file-scope-store",
+      "origin": "card OUT-SLOT-DIRECT-GLOBAL-STORE",
+      "reason": "A direct by-name store to a file-scope object after binding an out slot may overwrite the slot when the caller passes &g.",
+      "rule_refs": [
+        "11ra",
+        "QCore.OutSlotDirectGlobalStore"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(void **buf) { static int n; void *d = q_alloc(); if (!d) return -1; *buf = d; n++; return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-direct-static-local-store",
+      "origin": "card OUT-SLOT-DIRECT-GLOBAL-STORE",
+      "reason": "A direct by-name increment of a static-storage local after binding an out slot is a non-automatic mention that poisons the bound slot.",
+      "rule_refs": [
+        "11ra",
+        "QCore.OutSlotDirectGlobalStore"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "struct st { int fd; }; int d_keep_fd(struct st *state, int fd); void d_reset(struct st *state); void subject(void) { struct st s; d_keep_fd(&s, 0); d_reset(&s); }",
       "contracts": "clang_gap_retained_descriptor",
       "entry": "subject",

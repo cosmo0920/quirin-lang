@@ -742,12 +742,19 @@ mod tests {
     #[test]
     fn out_slot_forwarding_wrapper_validates_both_classes() {
         use qcore_schemas::contract::ResourceReturnMode;
-        let tokens = stream(
-            "int callee ( const char * js , char * * out_buf , void * opts ) ; \
+        if !crate::test_support::clang_available() {
+            return;
+        }
+        let source = "int callee ( const char * js , char * * out_buf , void * opts ) ; \
              int wrapper ( const char * js , char * * buffer ) { \
                  return callee ( js , buffer , ( ( void * ) 0 ) ) ; \
-             }",
+             }";
+        let _entered = crate::typed_access_path::enter_source(
+            source,
+            crate::legacy_c::CCompilerDialect::C11,
+            None,
         );
+        let tokens = stream(source);
         let eq = ReturnRelation::new(RelationOp::Eq, 0);
         let ne = ReturnRelation::new(RelationOp::Ne, 0);
         let mut env = ResourceContracts::default();
