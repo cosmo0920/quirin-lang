@@ -213,4 +213,46 @@ theorem hu_never_lowers_a_kept_hidden_place (lowered : Answer) :
     hookHU true lowered ≠ .admit := by
   simp [hookHU]
 
+/-! ## Hook H-U0 at the first classification without a unique Clang node -/
+
+/-- Card FQ70-FIRST-CLASSIFICATION-NO-NODE (rule 12h amended):
+Rust `first_classification_keeps`. When the first classification admitted a
+call (`admitted`) and no unique Clang node was found (`hasNode = false`),
+hook H-U0 keeps the original admission only when no actual spells a pointer
+cast (`spellsPointerCast = false`) or every cast actual was already read by
+`cast_place` into the call's recorded arguments (`readByCastPlace = true`).
+With a unique Clang node (`hasNode = true`), H-U0 inspects the AST instead. -/
+def firstClassKeeps (admitted hasNode spellsPointerCast readByCastPlace : Bool) : Bool :=
+  !admitted || hasNode || !spellsPointerCast || readByCastPlace
+
+/-- Hook H-U0's no-node guard on the first classification's answer (Rust
+`uncast_call_actuals` and `uncast_returned_call` when `typed_positions_index`
+or `elaboration_node` returns `None`). -/
+def hookHU0NoNode (spellsPointerCast readByCastPlace : Bool) (a : Answer) : Answer :=
+  if firstClassKeeps (a == .admit) false spellsPointerCast readByCastPlace then a else .refuse
+
+theorem no_node_unread_cast_is_never_admitted (a : Answer) :
+    hookHU0NoNode true false a ≠ .admit := by
+  cases a <;> simp [hookHU0NoNode, firstClassKeeps]
+
+theorem no_node_refusal_is_kept (s r : Bool) :
+    hookHU0NoNode s r .refuse = .refuse := by
+  simp [hookHU0NoNode, firstClassKeeps]
+
+theorem no_node_without_pointer_cast_is_identity (r : Bool) (a : Answer) :
+    hookHU0NoNode false r a = a := by
+  cases a <;> simp [hookHU0NoNode, firstClassKeeps]
+
+theorem no_node_read_by_cast_place_is_identity (s : Bool) (a : Answer) :
+    hookHU0NoNode s true a = a := by
+  cases a <;> simp [hookHU0NoNode, firstClassKeeps]
+
+theorem no_node_guard_only_removes_admissions (s r : Bool) (a : Answer) :
+    hookHU0NoNode s r a = a ∨ (a = .admit ∧ hookHU0NoNode s r a = .refuse) := by
+  cases a <;> cases s <;> cases r <;> simp [hookHU0NoNode, firstClassKeeps]
+
+theorem with_node_first_class_keeps_defers_to_ast (a s r : Bool) :
+    firstClassKeeps a true s r = true := by
+  simp [firstClassKeeps]
+
 end QCore.UncastLaterLowerings

@@ -1291,6 +1291,198 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_node"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "spells_pointer_cast"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "read_by_cast_place"
+        }
+      ],
+      "lean_fn": "firstClassKeeps",
+      "lean_output_type": "Bool",
+      "name": "first_class_keeps",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "a0_n0_s0_r0",
+          "input": {
+            "admitted": false,
+            "has_node": false,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n0_s0_r1",
+          "input": {
+            "admitted": false,
+            "has_node": false,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n0_s1_r0",
+          "input": {
+            "admitted": false,
+            "has_node": false,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n0_s1_r1",
+          "input": {
+            "admitted": false,
+            "has_node": false,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n1_s0_r0",
+          "input": {
+            "admitted": false,
+            "has_node": true,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n1_s0_r1",
+          "input": {
+            "admitted": false,
+            "has_node": true,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n1_s1_r0",
+          "input": {
+            "admitted": false,
+            "has_node": true,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a0_n1_s1_r1",
+          "input": {
+            "admitted": false,
+            "has_node": true,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n0_s0_r0",
+          "input": {
+            "admitted": true,
+            "has_node": false,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n0_s0_r1",
+          "input": {
+            "admitted": true,
+            "has_node": false,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "a1_n0_s1_r0",
+          "input": {
+            "admitted": true,
+            "has_node": false,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n0_s1_r1",
+          "input": {
+            "admitted": true,
+            "has_node": false,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n1_s0_r0",
+          "input": {
+            "admitted": true,
+            "has_node": true,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n1_s0_r1",
+          "input": {
+            "admitted": true,
+            "has_node": true,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n1_s1_r0",
+          "input": {
+            "admitted": true,
+            "has_node": true,
+            "read_by_cast_place": false,
+            "spells_pointer_cast": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "a1_n1_s1_r1",
+          "input": {
+            "admitted": true,
+            "has_node": true,
+            "read_by_cast_place": true,
+            "spells_pointer_cast": true
+          }
+        }
+      ]
     }
   ]
 }

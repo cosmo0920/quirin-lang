@@ -289,6 +289,23 @@ pub(crate) fn later_route_keeps(uncast_route: bool, admitted: bool, hides: bool)
     uncast_route || !admitted || !hides
 }
 
+/// Card FQ70-FIRST-CLASSIFICATION-NO-NODE (rule 12h amended): hook H-U0's
+/// decision (`QCore.UncastLaterLowerings.firstClassKeeps`) when the first
+/// classification admitted a call (`admitted`) and no unique Clang node was
+/// found (`has_node == false`). Kept only when no actual spells a pointer
+/// cast (`!spells_pointer_cast`) or every cast actual was already read by
+/// `cast_place` into the call's recorded arguments (`read_by_cast_place`).
+/// With a unique Clang node (`has_node == true`), H-U0 inspects the AST
+/// instead.
+pub(crate) fn first_classification_keeps(
+    admitted: bool,
+    has_node: bool,
+    spells_pointer_cast: bool,
+    read_by_cast_place: bool,
+) -> bool {
+    !admitted || has_node || !spells_pointer_cast || read_by_cast_place
+}
+
 /// Round 3's amendment of H-U (rule 12h), narrowed by card R12H-NARROW to
 /// rule 10k's FL-05 table: a view of a member-chain place over a plain name,
 /// at a call actual only, is removed exactly when the typed call-actual
@@ -481,6 +498,46 @@ fn may_hold_a_pointer_cast(tokens: &[Token]) -> bool {
     })
 }
 
+/// Card FQ70-FIRST-CLASSIFICATION-NO-NODE: inspect the call's actuals in
+/// `tokens` when no unique Clang node is available. Returns
+/// `(spells_pointer_cast, read_by_cast_place)` for
+/// [`first_classification_keeps`]:
+/// - if `find_call` or `call_argument_spans` cannot locate the call actuals,
+///   fail closed with `(true, false)`;
+/// - if no actual satisfies [`may_hold_a_pointer_cast`], `(false, true)`;
+/// - otherwise `(true, all_read)`, where `all_read` holds iff every actual
+///   spelling a pointer cast is read by `cast_place` as a plain identifier
+///   (no `.`, `[`, `*`, `->`) matching `arguments[arg_index]`.
+fn no_node_actual_cast_state(tokens: &[Token], arguments: &[Option<String>]) -> (bool, bool) {
+    let wanted = texts(tokens);
+    let Some((call_index, _)) = super::token_shapes::find_call(&wanted) else {
+        return (true, false);
+    };
+    let Some(spans) = super::token_shapes::call_argument_spans(&wanted, call_index) else {
+        return (true, false);
+    };
+    let mut spells_pointer_cast = false;
+    let mut all_read = true;
+    for (arg_index, (start, end)) in spans.into_iter().enumerate() {
+        let arg_tokens = &tokens[start..end];
+        if !may_hold_a_pointer_cast(arg_tokens) {
+            continue;
+        }
+        spells_pointer_cast = true;
+        let arg_texts = &wanted[start..end];
+        let read = super::token_shapes::cast_place(arg_texts)
+            .filter(|place| !place.contains(['.', '[', '*']) && !place.contains("->"))
+            .is_some_and(|place| {
+                arguments.get(arg_index).and_then(Option::as_deref) == Some(place.as_str())
+            });
+        if !read {
+            all_read = false;
+            break;
+        }
+    }
+    (spells_pointer_cast, all_read)
+}
+
 /// The call to `callee` a statement node is, or holds as its initializer or
 /// assigned value (rule 11w's `statement_call`).
 fn statement_call<'n>(node: &'n Value, callee: &str) -> Option<&'n Value> {
@@ -570,18 +627,41 @@ impl Parser<'_> {
         instruction: &LegacyInstruction,
         before: &super::probe_state::ParserProbeState,
     ) -> Option<LegacyInstruction> {
-        if !matches!(instruction, LegacyInstruction::ContractCall { .. })
-            || !may_hold_a_pointer_cast(tokens)
-        {
+        let LegacyInstruction::ContractCall { arguments, .. } = instruction else {
+            return None;
+        };
+        if !may_hold_a_pointer_cast(tokens) {
             return None;
         }
-        let index = self.typed_positions_index().cloned()?;
+        let index = self.typed_positions_index().cloned();
         let wanted = texts(tokens);
-        let statement = Self::elaboration_node(&index, tokens.first()?.line, &wanted, &|node| {
-            matches!(kind(node), "DeclStmt" | "BinaryOperator" | "CallExpr")
-        })?;
-        let (synthetic, removed) =
-            uncast_tokens(&index, statement, tokens, &|site| hides_a_place(site))?;
+        let uncast = index.as_ref().and_then(|index| {
+            let line = tokens.first()?.line;
+            let statement = Self::elaboration_node(index, line, &wanted, &|node| {
+                matches!(kind(node), "DeclStmt" | "BinaryOperator" | "CallExpr")
+            })?;
+            Some(uncast_tokens(index, statement, tokens, &|site| {
+                hides_a_place(site)
+            }))
+        });
+        let Some(uncast) = uncast else {
+            // Card FQ70-FIRST-CLASSIFICATION-NO-NODE (rule 12h amended):
+            // no unique Clang node; refuse when an actual spells a pointer
+            // cast that `cast_place` did not already read into `arguments`.
+            let (spells_pointer_cast, read_by_cast_place) =
+                no_node_actual_cast_state(tokens, arguments);
+            if first_classification_keeps(true, false, spells_pointer_cast, read_by_cast_place) {
+                return None;
+            }
+            self.restore_probe_state(before);
+            let line = tokens.first().map_or(0, |token| token.line);
+            self.record_uncast(line, tokens, "uncast-actuals-no-node-refused", &[]);
+            return Some(LegacyInstruction::Unknown {
+                description: "pointer cast at call actual without unique Clang node".to_owned(),
+                writes: super::RefusedWrites::Unbounded,
+            });
+        };
+        let (synthetic, removed) = uncast?;
         self.restore_probe_state(before);
         let repaired = self.classify_simple(&synthetic);
         let answer = if matches!(repaired, LegacyInstruction::ContractCall { .. }) {
@@ -602,8 +682,9 @@ impl Parser<'_> {
     /// of a place at an actual is classified again as its uncast spelling,
     /// from `before` (the probe state the original classification started
     /// from, rule 15x), and that answer replaces the original's, exactly as
-    /// at a statement. `None` keeps the original (no such cast, or no unique
-    /// Clang call node).
+    /// at a statement. Without a unique Clang call node, an actual spelling
+    /// a pointer cast that `cast_place` did not read refuses fail-closed
+    /// (card FQ70-FIRST-CLASSIFICATION-NO-NODE).
     pub(super) fn uncast_returned_call(
         &mut self,
         prefix: &[Token],
@@ -611,17 +692,38 @@ impl Parser<'_> {
         instruction: &LegacyInstruction,
         before: &super::probe_state::ParserProbeState,
     ) -> Option<LegacyInstruction> {
-        if !matches!(instruction, LegacyInstruction::ContractCall { .. })
-            || !may_hold_a_pointer_cast(call)
-        {
+        let LegacyInstruction::ContractCall { arguments, .. } = instruction else {
+            return None;
+        };
+        if !may_hold_a_pointer_cast(call) {
             return None;
         }
-        let index = self.typed_positions_index().cloned()?;
+        let index = self.typed_positions_index().cloned();
         let wanted = texts(call);
-        let node = Self::elaboration_node(&index, call.first()?.line, &wanted, &|node| {
-            kind(node) == "CallExpr"
-        })?;
-        let (uncast, removed) = uncast_tokens(&index, node, call, &|site| hides_a_place(site))?;
+        let uncast = index.as_ref().and_then(|index| {
+            let line = call.first()?.line;
+            let node =
+                Self::elaboration_node(index, line, &wanted, &|node| kind(node) == "CallExpr")?;
+            Some(uncast_tokens(index, node, call, &|site| {
+                hides_a_place(site)
+            }))
+        });
+        let Some(uncast) = uncast else {
+            let (spells_pointer_cast, read_by_cast_place) =
+                no_node_actual_cast_state(call, arguments);
+            if first_classification_keeps(true, false, spells_pointer_cast, read_by_cast_place) {
+                return None;
+            }
+            self.restore_probe_state(before);
+            let line = call.first().map_or(0, |token| token.line);
+            self.record_uncast(line, call, "uncast-return-actuals-no-node-refused", &[]);
+            return Some(LegacyInstruction::Unknown {
+                description: "pointer cast at returned call actual without unique Clang node"
+                    .to_owned(),
+                writes: super::RefusedWrites::Unbounded,
+            });
+        };
+        let (uncast, removed) = uncast?;
         let mut synthetic = prefix.to_vec();
         synthetic.extend(uncast);
         self.restore_probe_state(before);
@@ -1066,6 +1168,100 @@ mod uncast_later_lowerings_tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(read.len(), 24);
+        let first_keeps = harness.assert_table(
+            "first_class_keeps",
+            |row| {
+                super::first_classification_keeps(
+                    row.bool("admitted"),
+                    row.bool("has_node"),
+                    row.bool("spells_pointer_cast"),
+                    row.bool("read_by_cast_place"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(first_keeps.len(), 16);
         harness.finish();
+    }
+
+    fn toks(words: &[&str]) -> Vec<super::Token> {
+        words
+            .iter()
+            .map(|text| super::Token {
+                text: (*text).to_owned(),
+                line: 1,
+                offset: 0,
+                separated_sign: false,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fq70_no_node_actual_cast_state_cases() {
+        // Chained cast at actual: spells pointer cast, not read by cast_place.
+        let chain = toks(&[
+            "cg_pair", "(", "(", "char", "*", ")", "(", "void", "*", ")", "t", ",", "1", ")",
+        ]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&chain, &[None, None]),
+            (true, false)
+        );
+
+        // Trailing-qualifier pointer cast at actual: not read by cast_place.
+        let qual = toks(&[
+            "cg_pair", "(", "(", "char", "*", "const", ")", "t", ",", "1", ")",
+        ]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&qual, &[None, None]),
+            (true, false)
+        );
+
+        // Single cast_place-readable cast at Borrowed actual recorded in arguments.
+        let simple = toks(&["cg_pair", "(", "(", "void", "*", ")", "t", ",", "1", ")"]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&simple, &[Some("t".to_owned()), None]),
+            (true, true)
+        );
+        // Same spelling when arguments[0] was NOT recorded (e.g. non-Borrowed or tail).
+        assert_eq!(
+            super::no_node_actual_cast_state(&simple, &[None, None]),
+            (true, false)
+        );
+        assert_eq!(
+            super::no_node_actual_cast_state(&simple, &[]),
+            (true, false)
+        );
+
+        // Member-chain cast: not a plain identifier, must not be treated as read.
+        let member = toks(&[
+            "cg_pair", "(", "(", "void", "*", ")", "r", "-", ">", "t", ",", "1", ")",
+        ]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&member, &[Some("r->t".to_owned()), None]),
+            (true, false)
+        );
+
+        // Cast on call result, not inside call actuals: no actual spells a pointer cast.
+        let result_cast = toks(&[
+            "struct", "T", "*", "p", "=", "(", "struct", "T", "*", ")", "q_alloc", "(", ")",
+        ]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&result_cast, &[]),
+            (false, true)
+        );
+
+        // No pointer cast at all.
+        let plain = toks(&["cg_pair", "(", "t", ",", "1", ")"]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&plain, &[Some("t".to_owned()), None]),
+            (false, true)
+        );
+
+        // Malformed / no call found: fail closed.
+        let no_call = toks(&["(", "void", "*", ")", "t"]);
+        assert_eq!(
+            super::no_node_actual_cast_state(&no_call, &[]),
+            (true, false)
+        );
     }
 }

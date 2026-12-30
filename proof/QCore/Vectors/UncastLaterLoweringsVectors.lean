@@ -160,4 +160,29 @@ theorem read_later_vectors_hold :
 
 theorem read_later_vectors_count : readLaterVectors.length = 24 := by decide
 
+def firstClassKeepsVectors : List (Bool × Bool × Bool × Bool × Bool) :=
+  [ (false, false, false, false, true)
+  , (false, false, false, true, true)
+  , (false, false, true, false, true)
+  , (false, false, true, true, true)
+  , (false, true, false, false, true)
+  , (false, true, false, true, true)
+  , (false, true, true, false, true)
+  , (false, true, true, true, true)
+  , (true, false, false, false, true)
+  , (true, false, false, true, true)
+  , (true, false, true, false, false)
+  , (true, false, true, true, true)
+  , (true, true, false, false, true)
+  , (true, true, false, true, true)
+  , (true, true, true, false, true)
+  , (true, true, true, true, true)
+  ]
+
+theorem first_class_keeps_vectors_hold :
+    firstClassKeepsVectors.all (fun (a0, a1, a2, a3, expected) => firstClassKeeps a0 a1 a2 a3 == expected) = true := by
+  decide
+
+theorem first_class_keeps_vectors_count : firstClassKeepsVectors.length = 16 := by decide
+
 end QCore.Vectors.UncastLaterLoweringsVectors
