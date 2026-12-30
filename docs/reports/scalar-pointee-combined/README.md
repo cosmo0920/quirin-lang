@@ -158,3 +158,17 @@ proved.
   return *p; }` is `Safe`, though `p` may be `&q->n`.
 - The premise does not reach a record named at file scope, array elements, or a list loop
   that binds its name again (`l = x`). They stay `Unknown`.
+
+## 10. Checks
+
+Base `7db839a22` (branch `fix/main-build-and-tests`, on main `7757c4477`).
+
+- Rust suite: 14121 passed, 43 failed, 28 ignored, in 28 failing units. The same 28 units
+  on the base fail 54 tests. No test fails here that passes there, and 11 tests that fail
+  there pass here. `member_effect_component_scope`, `member_effect_summary`,
+  `member_release_untyped_base` and `neighbours` pass.
+- Lean: 822 audits pass on 4.35. Clippy, `fmt`, the rule, vector, root and index checks
+  and the verdict locks pass.
+- Python: 940 of 943 pass. The three that fail do so on main too: unenrolled hand-copied
+  vectors, directory literals and tree walks.
+- Not measured here: Fluent Bit.
