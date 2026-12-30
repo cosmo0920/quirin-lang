@@ -482,6 +482,9 @@ fn a_use_after_a_destroy_is_refused() {
         "if (ret) { DESTROY } waiter(&b);",
         "for (i = 0; i < 2; i++) { waiter(&b); DESTROY }",
         "DESTROY mk_utils_worker_spawn(late, &b, &two);",
+        // CONDVAR-USE-AFTER-UNSEEN-DESTROY: an unread call handed `&b` may
+        // destroy its condvar.
+        "start_something(&b); waiter(&b);",
     ] {
         assert_eq!(waits(body), [REFUSED], "{body}");
     }
@@ -490,9 +493,6 @@ fn a_use_after_a_destroy_is_refused() {
         "DESTROY INIT waiter(&b);",
         "for (i = 0; i < 2; i++) { INIT waiter(&b); DESTROY }",
         "DESTROY make(&b); mk_utils_worker_spawn(late, &b, &two);",
-        // CONDVAR-USE-AFTER-UNSEEN-DESTROY: a destroy that is not read is not
-        // counted for a wait.
-        "start_something(&b); waiter(&b);",
     ] {
         assert_eq!(waits(body), [ADMITTED], "{body}");
     }
@@ -518,6 +518,186 @@ fn a_use_after_a_destroy_is_refused() {
     assert_eq!(signals(SPAWN), [ADMITTED]);
     assert_eq!(signals(&format!("{DESTROY} {SPAWN}")), [REFUSED]);
     assert_eq!(signals(&format!("{DESTROY} {INIT} {SPAWN}")), [ADMITTED]);
+}
+
+/// Card CONDVAR-USE-AFTER-UNSEEN-DESTROY: a wait, signal or broadcast after an
+/// unread call that can reach the condvar, or in a function whose callers are
+/// not all read when the condvar is not an unescaped local, is refused; an
+/// unescaped local condvar whose address was never passed to unread code stays
+/// admitted.
+#[test]
+fn a_use_after_an_unseen_destroy_is_refused() {
+    let waits = |code: &str, body: &str| {
+        let body = format!("struct box b; {INIT} {body}").replace("INIT", INIT);
+        sites(&census(code, &body), "wait", "waiter")
+    };
+    // Soundness refusal controls (even with no `pthread_cond_destroy` in the
+    // read files).
+    for (code, body) in [
+        ("", "start_something(&b); waiter(&b);"),
+        (HELPERS, "start_something(&b); waiter(&b);"),
+        ("", "struct box *p = &b; start_something(p); waiter(&b);"),
+        ("", "start_something(&b.cond); waiter(&b);"),
+        ("", "void *vp = &b; start_something(vp); waiter(&b);"),
+        ("", "if (ret) { start_something(&b); } waiter(&b);"),
+        ("", "for (i = 0; i < 2; i++) { waiter(&b); start_something(&b); }"),
+        (
+            "static void wrap(struct box *p) { start_something(p); }\n",
+            "wrap(&b); waiter(&b);",
+        ),
+        // Escaped local object followed by an unread call with no arguments.
+        ("", "e.data = &b; start_something(); waiter(&b);"),
+        ("", "struct box *p = &b; e.data = p; start_something(); waiter(&b);"),
+        (
+            "static void publish_it(struct engine *o, struct box *p) { o->data = p; }\n",
+            "publish_it(&e, &b); start_something(); waiter(&b);",
+        ),
+        // Re-init after an unread call does not un-escape the object.
+        ("", "start_something(&b); INIT start_something(); waiter(&b);"),
+        // Indirect calls, `#include`, and non-inert macros.
+        (
+            "void (*table)(struct box *);\n",
+            "table(&b); waiter(&b);",
+        ),
+        (
+            "void (*cb)(void);\n",
+            "e.data = &b; cb(); waiter(&b);",
+        ),
+        (
+            "void (*cb)(void);\n",
+            "e.data = &b; (*cb)(); waiter(&b);",
+        ),
+        ("", "\n#include \"kill.inc\"\nwaiter(&b);"),
+        (
+            "#define KILL_B pthread_cond_destroy(&b.cond)\n",
+            "KILL_B; waiter(&b);",
+        ),
+    ] {
+        assert_eq!(waits(code, body), [REFUSED], "{code}{body}");
+    }
+
+    // Signal after an unread call reaching `&b` or an escaped `b`.
+    for body in [
+        format!("start_something(&b); {SPAWN}"),
+        format!("e.data = &b; start_something(); {SPAWN}"),
+    ] {
+        let found = census("", &format!("struct box b; {INIT} {body}"));
+        assert_eq!(sites(&found, "signal", "publish"), [REFUSED], "{body}");
+    }
+
+    // Broadcast after an unread call records `destroyed_before`; an unescaped
+    // local after an unrelated unread call does not.
+    let broadcast_destroyed = |body: &str| {
+        let found = census(
+            "",
+            &format!(
+                "struct box b; {INIT} {body} pthread_mutex_lock(&b.mutex); \
+                 pthread_cond_broadcast(&b.cond); pthread_mutex_unlock(&b.mutex);"
+            ),
+        );
+        found
+            .reading
+            .sites
+            .iter()
+            .find(|site| {
+                matches!(&site.site, ReadSite::Signal(s) if s.broadcast)
+                    && site.function.rsplit("::").next() == Some("test_case")
+            })
+            .expect("broadcast site")
+            .destroyed_before
+            .is_some()
+    };
+    assert!(broadcast_destroyed("start_something(&b);"));
+    assert!(broadcast_destroyed("e.data = &b; start_something();"));
+    assert!(!broadcast_destroyed("start_something();"));
+
+    // File-scope / global condvar followed by an unread call.
+    let global_init = "static struct box g = { .cond = PTHREAD_COND_INITIALIZER };\n";
+    let found = census(global_init, "start_something(); waiter(&g);");
+    assert_eq!(sites(&found, "wait", "waiter"), [REFUSED]);
+
+    // Use in a function whose callers are not all read (external non-root or
+    // address-taken) on a parameter or global condvar is refused.
+    let public_wait = "void public_waiter(struct box *b) { waiter(b); }\n";
+    assert_eq!(
+        sites(&census(public_wait, ""), "wait", "waiter"),
+        [REFUSED]
+    );
+    let public_global = "static struct box g = { .cond = PTHREAD_COND_INITIALIZER };\n\
+                         void public_global_wait(void) {\n\
+                             pthread_mutex_lock(&g.mutex);\n\
+                             while (!g.done) { pthread_cond_wait(&g.cond, &g.mutex); }\n\
+                             pthread_mutex_unlock(&g.mutex);\n\
+                         }\n";
+    assert_eq!(
+        sites(&census(public_global, ""), "wait", "public_global_wait"),
+        [REFUSED]
+    );
+    let hook_wait = "static void hook_waiter(struct box *b) { waiter(b); }\n\
+                     void (*table)(struct box *) = hook_waiter;\n";
+    assert_eq!(sites(&census(hook_wait, ""), "wait", "waiter"), [REFUSED]);
+    let public_sig = "void public_signal(struct box *b) {\n\
+                          pthread_mutex_lock(&b->mutex);\n\
+                          b->done = 1;\n\
+                          pthread_cond_signal(&b->cond);\n\
+                          pthread_mutex_unlock(&b->mutex);\n\
+                      }\n";
+    assert_eq!(
+        sites(&census(public_sig, ""), "signal", "public_signal"),
+        [REFUSED]
+    );
+
+    // Precision controls: unescaped local condvars whose address was never
+    // passed to unread code, known roles/allocators/deallocators, recovery via
+    // re-init, and local condvars inside functions with unread callers stay
+    // admitted.
+    for (code, body) in [
+        ("", "start_something(); waiter(&b);"),
+        (HELPERS, "start_something(); waiter(&b);"),
+        ("", "start_something(i); waiter(&b);"),
+        (
+            "",
+            "struct box other; pthread_cond_init(&other.cond, NULL); \
+             start_something(&other); waiter(&b);",
+        ),
+        (
+            "static void wrap_unrelated(void) { start_something(); }\n",
+            "wrap_unrelated(); waiter(&b);",
+        ),
+        (
+            "static void look(struct box *p) { (void) p; }\n",
+            "look(&b); start_something(); waiter(&b);",
+        ),
+        ("", "struct box *p = &b; start_something(); waiter(p);"),
+        ("", "void *buf = malloc(16); free(buf); waiter(&b);"),
+        (
+            "",
+            "struct box *p = malloc(sizeof(struct box)); free(p); waiter(&b);",
+        ),
+        ("", "e.data = &b; void *buf = malloc(16); free(buf); waiter(&b);"),
+        ("", "e.data = &b; waiter(&b);"),
+        ("", "start_something(&b); INIT waiter(&b);"),
+        (HELPERS, "start_something(&b); make(&b); waiter(&b);"),
+    ] {
+        assert_eq!(waits(code, body), [ADMITTED], "{code}{body}");
+    }
+    let public_local = "void public_local_wait(void) {\n\
+                            struct box local;\n\
+                            pthread_cond_init(&local.cond, NULL);\n\
+                            waiter(&local);\n\
+                        }\n";
+    assert_eq!(
+        sites(&census(public_local, ""), "wait", "waiter"),
+        [ADMITTED]
+    );
+    let public_reinit = "void public_reinit_wait(struct box *b) {\n\
+                             pthread_cond_init(&b->cond, NULL);\n\
+                             waiter(b);\n\
+                         }\n";
+    assert_eq!(
+        sites(&census(public_reinit, ""), "wait", "waiter"),
+        [ADMITTED]
+    );
 }
 
 /// Each test root runs in a process of its own.

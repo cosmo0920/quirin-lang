@@ -39,12 +39,15 @@
 //!   handed.
 //!
 //! That is the reading a `destroy` is decided by. A wait, a signal or a
-//! broadcast is refused only for a destroy the reader follows to it: by calls by
-//! name, thread starts, loops and recursion. A destroy on another thread is not
-//! counted for them either: no phase admits it while a thread other than its
-//! own waits, and it may only follow the last signal. One that may come first only
-//! because a caller or a call is not read is not counted for it, a gap that is
-//! measured and stated (`CONDVAR-USE-AFTER-UNSEEN-DESTROY`).
+//! broadcast is refused for any destroy the reader follows to it (by calls by
+//! name, thread starts, loops and recursion), and also for any unread call or
+//! unread caller that can reach the condvar (**CONDVAR-USE-AFTER-UNSEEN-DESTROY**):
+//! an unread call handed `&b` / a pointer to `b`, an unread call when `b` is
+//! escaped or file-scope/global (excluding known roles, allocators and
+//! deallocators), an `#include` in a body, or a use in a function whose callers
+//! are not all read when the condvar is not an unescaped local. A destroy on
+//! another thread is not counted for them: no phase admits it while a thread
+//! other than its own waits, and it may only follow the last signal.
 //!
 //! Two names are of different objects only where both are objects the function
 //! declares; everything else with the same field key may be one object. An
@@ -123,6 +126,15 @@ struct State {
     made: BTreeSet<(String, String)>,
     /// A call the reader does not follow was made already ([`Reader::hide`]).
     hid: bool,
+    /// Local objects and pointers whose target has not escaped to unread code
+    /// or shared/global memory (tracked when `followed`).
+    unescaped: BTreeSet<String>,
+    /// For each local pointer, the unescaped local objects (or fresh allocation
+    /// names) it may point to (tracked when `followed`).
+    aliases: BTreeMap<String, BTreeSet<String>>,
+    /// Site of an unread call or unread caller that may have destroyed any
+    /// escaped or non-local condvar (tracked when `followed`).
+    escaped_destroyed: Option<String>,
 }
 
 /// How one body names its objects.
@@ -536,6 +548,12 @@ struct Reader<'a> {
     /// Functions that may make a call the reader does not follow, themselves,
     /// through a callee or on a thread they start.
     hides: BTreeSet<usize>,
+    /// Functions that may make a non-deallocator unread call (for uses), with
+    /// the call's site description.
+    hides_uses: BTreeMap<usize, String>,
+    /// Definition -> parameter positions that may escape inside it or its
+    /// callees.
+    escapes_param: BTreeMap<usize, BTreeSet<usize>>,
     /// Only the destroys the reader follows to a use count ([`read`]).
     followed: bool,
     /// Only what each function makes is asked for.
@@ -568,6 +586,11 @@ impl State {
                 other.may_be(object) && !apart(frame, place.as_deref(), base)
             })
             .map(|(_, site)| site)
+            .or_else(|| {
+                self.escaped_destroyed
+                    .as_ref()
+                    .filter(|_| base.is_none_or(|name| !self.unescaped.contains(name)))
+            })
             .or_else(|| self.running(object))
     }
 
@@ -579,10 +602,52 @@ impl State {
             .map(|(_, site)| site)
     }
 
-    fn destroy(&mut self, frame: &Frame, object: Object, base: Option<String>, site: &str) {
-        self.made.retain(|(name, key)| {
-            !object.may_be(&Object::Key(key.clone())) || apart(frame, base.as_deref(), Some(name))
-        });
+    /// Mark `name` (and any local object or pointer aliasing it) as escaped.
+    fn escape(&mut self, name: &str) {
+        let mut targets = BTreeSet::new();
+        targets.insert(name.to_owned());
+        if let Some(set) = self.aliases.get(name) {
+            targets.extend(set.iter().cloned());
+        }
+        let mut to_remove = targets.clone();
+        for (ptr, set) in &self.aliases {
+            if !set.is_disjoint(&targets) {
+                to_remove.insert(ptr.clone());
+            }
+        }
+        for item in &to_remove {
+            self.unescaped.remove(item);
+        }
+    }
+
+    /// An unread call that can reach any escaped or non-local condvar.
+    fn destroy_escaped(&mut self, site: &str) {
+        self.made.retain(|(name, _)| self.unescaped.contains(name));
+        if self.escaped_destroyed.is_none() {
+            self.escaped_destroyed = Some(site.to_owned());
+        }
+    }
+
+    fn destroy(
+        &mut self,
+        frame: &Frame,
+        object: Object,
+        base: Option<String>,
+        site: &str,
+        followed: bool,
+    ) {
+        let apart_for = |name: &str| {
+            apart(frame, base.as_deref(), Some(name))
+                || (followed
+                    && frame.objects.contains_key(name)
+                    && self.unescaped.contains(name)
+                    && base.as_deref().is_some_and(|other| {
+                        other != name
+                            && !self.aliases.get(other).is_some_and(|set| set.contains(name))
+                    }))
+        };
+        self.made
+            .retain(|(name, key)| !object.may_be(&Object::Key(key.clone())) || apart_for(name));
         let base =
             base.filter(|name| frame.objects.contains_key(name) || frame.pointers.contains(name));
         note(&mut self.destroyed, (object, base), site);
@@ -591,6 +656,8 @@ impl State {
     /// `name` is about to name another object.
     fn rename(&mut self, name: &str) {
         self.made.retain(|(made, _)| made != name);
+        self.unescaped.remove(name);
+        self.aliases.remove(name);
         let of_name = |(_, base): &(Object, Option<String>)| base.as_deref() == Some(name);
         let moved: Vec<_> = self
             .destroyed
@@ -624,6 +691,16 @@ impl State {
             .collect();
         self.made = made;
         self.hid &= other.hid;
+        self.unescaped.retain(|name| other.unescaped.contains(name));
+        for (ptr, targets) in &other.aliases {
+            self.aliases
+                .entry(ptr.clone())
+                .or_default()
+                .extend(targets.iter().cloned());
+        }
+        if self.escaped_destroyed.is_none() {
+            self.escaped_destroyed = other.escaped_destroyed.clone();
+        }
         for (key, site) in &other.destroyed {
             note(&mut self.destroyed, key.clone(), site);
         }
@@ -661,9 +738,7 @@ impl<'a> Reader<'a> {
 
     /// Code a body includes is not read: it may destroy any condvar.
     fn included(&self, definition: usize) -> Option<String> {
-        self.unseen
-            .included_code(definition)
-            .filter(|_| !self.followed)?;
+        self.unseen.included_code(definition)?;
         let body = self.definitions[definition].body.0;
         let site = self.at(definition, body);
         Some(format!("the code included in the body at {site}"))
@@ -682,12 +757,22 @@ impl<'a> Reader<'a> {
     fn handed(&self, definition: usize, call: &Call) -> Vec<(Object, Option<String>)> {
         let tokens = self.tokens(definition);
         let text = tokens[call.name].text.as_str();
-        if self.followed || !call.callees.is_empty() || self.unseen.has_role(text) {
+        let unread_spawn = self.followed && call.spawned.is_some() && call.callees.is_empty();
+        if !unread_spawn
+            && (!call.callees.is_empty()
+                || self.unseen.has_role(text)
+                || (self.followed && self.tables.deallocators.contains(&text)))
+        {
             return Vec::new();
         }
         let frame = &self.frames[&definition];
+        let args: Vec<(usize, usize)> = if unread_spawn {
+            call.spawned.flatten().into_iter().collect()
+        } else {
+            call.arguments.clone()
+        };
         let mut out = Vec::new();
-        for range in &call.arguments {
+        for range in &args {
             let range = uncast(tokens, *range);
             let words = texts(tokens, range);
             match words.as_slice() {
@@ -713,6 +798,179 @@ impl<'a> Reader<'a> {
                 .iter()
                 .any(|key| object.may_be(&Object::Key(key.clone())))
         });
+        out
+    }
+
+    /// Whether `range` contains a non-deallocator unread call, indirect call,
+    /// statement expression, or non-inert macro; returns `(site, local_scope)`
+    /// where `local_scope` is true if the construct can directly name local
+    /// variables of `definition` (a macro or statement expression).
+    fn unseen_use_site(
+        &self,
+        definition: usize,
+        range: (usize, usize),
+        calls: &[Call],
+    ) -> Option<(String, bool)> {
+        let tokens = self.tokens(definition);
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        for index in range.0..range.1 {
+            let text = at(index);
+            let before = index.checked_sub(1).map_or("", at);
+            let after = at(index + 1);
+            if text == "(" && after == "{" {
+                return Some((
+                    format!("the statement expression at {}", self.at(definition, index)),
+                    true,
+                ));
+            }
+            if is_identifier(text)
+                && !KEYWORDS.contains(&text)
+                && let Some(reading) = self.unseen.macros.get(text)
+                && (!reading.inert || self.unseen.has_role(text))
+            {
+                return Some((
+                    format!("the macro `{text}` at {}", self.at(definition, index)),
+                    true,
+                ));
+            }
+            if text == "("
+                && index > range.0
+                && (before == "]" || (before == ")" && !unseen::is_cast(tokens, range.0, index)))
+            {
+                return Some((format!("the call at {}", self.at(definition, index)), false));
+            }
+            if is_identifier(text)
+                && !KEYWORDS.contains(&text)
+                && after == "("
+                && (matches!(before, "." | "->") || self.unseen.is_value(definition, text))
+            {
+                return Some((format!("the call at {}", self.at(definition, index)), false));
+            }
+        }
+        for call in calls {
+            let text = tokens[call.name].text.as_str();
+            if call.spawned.is_some() && call.callees.is_empty() {
+                return Some((
+                    format!("the call at {}", self.at(definition, call.name)),
+                    false,
+                ));
+            }
+            if call.callees.is_empty()
+                && !self.unseen.has_role(text)
+                && !self.tables.deallocators.contains(&text)
+            {
+                return Some((
+                    format!("the call at {}", self.at(definition, call.name)),
+                    false,
+                ));
+            }
+        }
+        None
+    }
+
+    /// Names in `frame.objects` or `frame.pointers` whose address escapes in
+    /// `range`.
+    fn escaped_names(
+        &self,
+        definition: usize,
+        range: (usize, usize),
+        calls: &[Call],
+        frame: &Frame,
+    ) -> Vec<String> {
+        let tokens = self.tokens(definition);
+        let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+        let mut safe = BTreeSet::new();
+        for call in calls {
+            let text = tokens[call.name].text.as_str();
+            if call.spawned.is_none()
+                && (self.unseen.has_role(text) || self.tables.deallocators.contains(&text))
+            {
+                for arg in &call.arguments {
+                    if let Some(tok) = safe_arg_token(tokens, *arg) {
+                        safe.insert(tok);
+                    }
+                }
+            } else if call.spawned.is_none() && !call.callees.is_empty() {
+                for (pos, arg) in call.arguments.iter().enumerate() {
+                    let callee_escapes = call.callees.iter().any(|callee| {
+                        self.escapes_param
+                            .get(callee)
+                            .is_some_and(|set| set.contains(&pos))
+                    });
+                    if !callee_escapes && let Some(tok) = safe_arg_token(tokens, *arg) {
+                        safe.insert(tok);
+                    }
+                }
+            } else if call.spawned.is_some()
+                && !call.callees.is_empty()
+                && let Some(arg) = call.spawned.flatten()
+            {
+                let callee_escapes = call.callees.iter().any(|callee| {
+                    self.escapes_param
+                        .get(callee)
+                        .is_some_and(|set| set.contains(&0))
+                });
+                if !callee_escapes && let Some(tok) = safe_arg_token(tokens, arg) {
+                    safe.insert(tok);
+                }
+            }
+        }
+        // `p = &b` or `p = q` into a tracked local pointer does not escape.
+        for index in range.0..range.1 {
+            if frame.pointers.contains(at(index))
+                && let Some(Some(value)) = write_of(tokens, index)
+                && (index == range.0 || at(index - 1) != "*" || frame.declared.contains(&index))
+            {
+                let val_range = (value, initializer_end(tokens, value - 1, range.1));
+                if frame.pointed(tokens, val_range).is_some() {
+                    safe.insert(uncast(tokens, val_range).1 - 1);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for index in range.0..range.1 {
+            let name = at(index);
+            if !is_identifier(name)
+                || (index > range.0 && matches!(at(index - 1), "." | "->"))
+                || frame.declared.contains(&index)
+                || safe.contains(&index)
+                || in_unevaluated(tokens, range.0, index)
+            {
+                continue;
+            }
+            if write_of(tokens, index).is_some() && (index == range.0 || at(index - 1) != "*") {
+                continue;
+            }
+            if frame.objects.contains_key(name) {
+                let mut before = index;
+                while before > range.0 && at(before - 1) == "(" {
+                    before -= 1;
+                }
+                if before > range.0 && at(before - 1) == "&" {
+                    out.push(name.to_owned());
+                }
+            } else if frame.pointers.contains(name) {
+                let mut before = index;
+                while before > range.0 && at(before - 1) == "(" {
+                    before -= 1;
+                }
+                let addr_taken = before > range.0 && at(before - 1) == "&";
+                let deref = !addr_taken
+                    && (matches!(at(index + 1), "->" | "[")
+                        || (index > range.0 && at(index - 1) == "*"));
+                let void_cast = index >= range.0 + 3
+                    && at(index - 1) == ")"
+                    && at(index - 2) == "void"
+                    && at(index - 3) == "(";
+                let compared = matches!(at(index + 1), "==" | "!=" | "&&" | "||")
+                    || (index > range.0
+                        && matches!(at(index - 1), "!" | "==" | "!=" | "&&" | "||"))
+                    || uncast(tokens, range) == (index, index + 1);
+                if !deref && !void_cast && !compared {
+                    out.push(name.to_owned());
+                }
+            }
+        }
         out
     }
 
@@ -849,6 +1107,9 @@ impl<'a> Reader<'a> {
             for key in &self.keys {
                 state.made.insert((name.clone(), key.clone()));
             }
+            if self.followed {
+                state.unescaped.insert(name.clone());
+            }
         }
         match self.entries.get_mut(&id) {
             Some(entry) => {
@@ -872,6 +1133,7 @@ impl<'a> Reader<'a> {
         let mut inner = State {
             elsewhere: state.elsewhere.clone(),
             hid: state.hid,
+            escaped_destroyed: state.escaped_destroyed.clone(),
             ..State::default()
         };
         for ((object, _), site) in &state.destroyed {
@@ -897,6 +1159,9 @@ impl<'a> Reader<'a> {
                     inner.made.insert((parameter.clone(), key.clone()));
                 }
             }
+            if self.followed && state.unescaped.contains(&name) {
+                inner.unescaped.insert(parameter.clone());
+            }
         }
         inner
     }
@@ -909,7 +1174,7 @@ impl<'a> Reader<'a> {
         state.hid = true;
         let frame = &self.frames[&definition];
         for (object, site) in &self.hidden {
-            state.destroy(frame, object.clone(), None, site);
+            state.destroy(frame, object.clone(), None, site, false);
             state.destroy_elsewhere(object.clone(), site);
         }
     }
@@ -953,8 +1218,25 @@ impl<'a> Reader<'a> {
         let calls = self.calls(definition, range);
         let unseen = self.unseen.own.contains_key(&definition)
             && self.unseen.start_in(definition, range).is_some();
+        let unseen_use = self
+            .followed
+            .then(|| self.unseen_use_site(definition, range, &calls))
+            .flatten();
+        if self.followed {
+            let escaped = self.escaped_names(definition, range, &calls, &self.frames[&definition]);
+            for name in escaped {
+                state.escape(&name);
+            }
+        }
         if unseen {
             self.hide(definition, &mut state);
+        }
+        if let Some((ref site, local_scope)) = unseen_use {
+            if local_scope {
+                state.destroy(&self.frames[&definition], Object::Any, None, site, false);
+            } else {
+                state.destroy_escaped(site);
+            }
         }
         // What runs again, and what C runs in no fixed order: its destroys may
         // come first, and its inits last.
@@ -1025,6 +1307,13 @@ impl<'a> Reader<'a> {
         if unseen {
             self.hide(definition, &mut state);
         }
+        if let Some((ref site, local_scope)) = unseen_use {
+            if local_scope {
+                state.destroy(&self.frames[&definition], Object::Any, None, site, false);
+            } else {
+                state.destroy_escaped(site);
+            }
+        }
         self.assignments(definition, range, &mut state);
         live.then_some(state)
     }
@@ -1055,11 +1344,22 @@ impl<'a> Reader<'a> {
                     frame.condvar(tokens, *range)
                 });
             if let Some((object, base, _)) = found {
-                state.destroy(frame, object, base, &site);
+                state.destroy(frame, object, base, &site, self.followed);
             }
         }
         for (object, base) in self.handed(definition, call) {
-            state.destroy(frame, object, base, &format!("the call at {site}"));
+            if self.followed
+                && let Some(ref name) = base
+            {
+                state.escape(name);
+            }
+            state.destroy(
+                frame,
+                object,
+                base,
+                &format!("the call at {site}"),
+                self.followed,
+            );
         }
         if call.spawned.is_some() && call.callees.is_empty() {
             for (object, site) in &self.hidden {
@@ -1069,6 +1369,11 @@ impl<'a> Reader<'a> {
         for callee in &call.callees {
             if self.hides.contains(callee) {
                 self.hide(definition, state);
+            }
+            if self.followed
+                && let Some(unseen_site) = self.hides_uses.get(callee)
+            {
+                state.destroy_escaped(unseen_site);
             }
             let Some(effects) = self.effects.get(callee) else {
                 continue;
@@ -1082,7 +1387,7 @@ impl<'a> Reader<'a> {
                 .unwrap_or_default()
             {
                 if call.spawned.is_none() {
-                    state.destroy(frame, object, base, &site);
+                    state.destroy(frame, object, base, &site, self.followed);
                 } else if !self.followed {
                     state.destroy_elsewhere(object, &site);
                 }
@@ -1125,7 +1430,7 @@ impl<'a> Reader<'a> {
             {
                 let site = format!("the copy at {}", self.at(definition, index));
                 let object = Object::Struct(tag.clone());
-                state.destroy(frame, object, Some(name.to_owned()), &site);
+                state.destroy(frame, object, Some(name.to_owned()), &site, self.followed);
             }
             if write.is_none() || !frame.pointers.contains(name) {
                 continue;
@@ -1162,8 +1467,26 @@ impl<'a> Reader<'a> {
                 })
                 .map(|key| (name.to_owned(), key.clone()))
                 .collect();
+            let source_unescaped = match &source {
+                Some((source, _)) => state.unescaped.contains(source),
+                None => fresh,
+            };
+            let source_aliases: Option<BTreeSet<String>> = match &source {
+                Some((source, true)) => Some(BTreeSet::from([source.clone()])),
+                Some((source, false)) => state.aliases.get(source).cloned(),
+                None if fresh => Some(BTreeSet::from([name.to_owned()])),
+                None => None,
+            };
             state.rename(name);
             state.made.extend(made);
+            if self.followed {
+                if source_unescaped {
+                    state.unescaped.insert(name.to_owned());
+                }
+                if let Some(targets) = source_aliases {
+                    state.aliases.insert(name.to_owned(), targets);
+                }
+            }
         }
     }
 
@@ -1318,9 +1641,17 @@ impl<'a> Reader<'a> {
                 let calls = self.calls(id, self.definitions[id].body);
                 state.made.clear();
                 if let Some(site) = self.included(id) {
-                    state.destroy(&self.frames[&id], Object::Any, None, &site);
+                    state.destroy(&self.frames[&id], Object::Any, None, &site, false);
                 }
                 self.hide(id, &mut state);
+                if self.followed {
+                    state.unescaped.clear();
+                    if let Some((site, _)) =
+                        self.unseen_use_site(id, self.definitions[id].body, &calls)
+                    {
+                        state.destroy_escaped(&site);
+                    }
+                }
                 for call in &calls {
                     self.destroys(id, call, &mut state);
                 }
@@ -1399,14 +1730,29 @@ impl<'a> Reader<'a> {
         self.reached.clear();
 
         let every: Vec<usize> = self.relevant.iter().copied().collect();
+        let is_external =
+            |id: usize| !self.definitions[id].census.contains("::") && !roots.contains(&id);
         let starts: BTreeSet<usize> = every
             .iter()
             .copied()
-            .filter(|id| roots.contains(id) || open.contains(id) || !callers.contains_key(id))
+            .filter(|id| {
+                roots.contains(id)
+                    || open.contains(id)
+                    || !callers.contains_key(id)
+                    || (followed && is_external(*id))
+            })
             .collect();
         for id in &starts {
-            let state = if followed || (roots.contains(id) && !open.contains(id)) {
+            let state = if roots.contains(id) && !open.contains(id) {
                 State::default()
+            } else if followed {
+                if open.contains(id) || is_external(*id) {
+                    let mut state = self.after(every.iter().copied());
+                    state.escaped_destroyed = Some("an unread caller".to_owned());
+                    state
+                } else {
+                    State::default()
+                }
             } else if open.contains(id) {
                 self.after(every.iter().copied())
             } else {
@@ -1474,16 +1820,46 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// Token index of the variable named in a simple argument (`x`, `&x`, `&x.f`,
+/// `&x->f`, `&x.f[i]`, `&x->f[i]`), if the argument is one.
+fn safe_arg_token(tokens: &[Token], range: (usize, usize)) -> Option<usize> {
+    let (start, end) = uncast(tokens, range);
+    let words = texts(tokens, (start, end));
+    match words.as_slice() {
+        [name] if is_identifier(name) => Some(start),
+        ["&", name] if is_identifier(name) => Some(start + 1),
+        ["&", name, "." | "->", _] if is_identifier(name) => Some(start + 1),
+        ["&", name, "." | "->", _, "[", .., "]"] if is_identifier(name) => Some(start + 1),
+        _ => None,
+    }
+}
+
+/// Whether `index` stands inside an unevaluated `sizeof(...)` or
+/// `__typeof__(...)` operand.
+fn in_unevaluated(tokens: &[Token], start: usize, index: usize) -> bool {
+    (start..index).any(|at| {
+        tokens[at].text == "("
+            && at > start
+            && matches!(
+                tokens[at - 1].text.as_str(),
+                "sizeof" | "__typeof__" | "typeof" | "_Alignof" | "__alignof__"
+            )
+            && matching(tokens, at, "(", ")").is_some_and(|close| index < close)
+    })
+}
+
 /// Every `destroy`, wait, signal and broadcast, by file and name token, that an
-/// earlier destroy may reach with no `init` between, with where that destroy
-/// stands. For a wait, signal or broadcast only the paths the reader follows
-/// count (`CONDVAR-USE-AFTER-UNSEEN-DESTROY`).
+/// earlier destroy (or an unread call / unread caller that can reach it) may
+/// reach with no `init` between, with where that destroy or call stands.
 pub(super) fn read(
     program: Program<'_>,
     trees: &BTreeMap<usize, Result<Vec<Stmt>, String>>,
     graph: &Graph,
 ) -> BTreeMap<(String, usize), String> {
     let (scans, definitions, tables, unseen) = program;
+    if graph.relevant.is_empty() {
+        return BTreeMap::new();
+    }
     let roles = &tables.roles;
     let destroys = unseen.replacements.contains(roles.cond_destroy.as_str())
         || graph.relevant.iter().any(|id| {
@@ -1492,9 +1868,6 @@ pub(super) fn read(
                 .iter()
                 .any(|call| tokens[call.name].text == roles.cond_destroy)
         });
-    if !destroys {
-        return BTreeMap::new();
-    }
     let mut reader = Reader {
         scans,
         definitions,
@@ -1511,6 +1884,8 @@ pub(super) fn read(
         entries: BTreeMap::new(),
         changed: BTreeSet::new(),
         hides: unseen.own.keys().copied().collect(),
+        hides_uses: BTreeMap::new(),
+        escapes_param: BTreeMap::new(),
         followed: false,
         summarising: true,
         reached: BTreeMap::new(),
@@ -1540,10 +1915,96 @@ pub(super) fn read(
             }
         }
     }
+    // Functions that transitively make a non-deallocator unread call (for uses).
+    for id in 0..definitions.len() {
+        let body = definitions[id].body;
+        let site = reader.included(id).or_else(|| {
+            let calls = reader.calls(id, body);
+            reader
+                .unseen_use_site(id, (body.0 + 1, body.1), &calls)
+                .map(|(site, _)| site)
+        });
+        if let Some(site) = site {
+            reader.hides_uses.insert(id, site);
+        }
+    }
+    let mut work: Vec<usize> = reader.hides_uses.keys().copied().collect();
+    while let Some(id) = work.pop() {
+        let site = reader.hides_uses[&id].clone();
+        for caller in graph.callers.get(&id).into_iter().flatten() {
+            if !reader.hides_uses.contains_key(caller) {
+                reader.hides_uses.insert(*caller, site.clone());
+                work.push(*caller);
+            }
+        }
+    }
+    // Parameters that escape inside any function forward-reachable from `relevant`.
+    let mut reachable: BTreeSet<usize> = reader.relevant.clone();
+    let mut fwd: Vec<usize> = reachable.iter().copied().collect();
+    while let Some(id) = fwd.pop() {
+        for call in reader.calls(id, definitions[id].body) {
+            for callee in call.callees {
+                if reachable.insert(callee) {
+                    fwd.push(callee);
+                }
+            }
+        }
+    }
+    let mut extra_frames: BTreeMap<usize, Frame> = BTreeMap::new();
+    for &id in &reachable {
+        if !reader.frames.contains_key(&id) {
+            extra_frames.insert(
+                id,
+                Frame::new(&scans[definitions[id].file], &definitions[id], unseen),
+            );
+        }
+    }
+    let mut escape_work: BTreeSet<usize> = reachable.clone();
+    while let Some(id) = escape_work.pop_first() {
+        let body = definitions[id].body;
+        let mut found = BTreeSet::new();
+        if unseen.included_code(id).is_some() {
+            found.extend(0..definitions[id].parameters.len());
+        } else {
+            let frame = reader.frames.get(&id).unwrap_or_else(|| &extra_frames[&id]);
+            let calls = reader.calls(id, body);
+            for name in reader.escaped_names(id, (body.0 + 1, body.1), &calls, frame) {
+                if let Some(&pos) = frame.parameters.get(&name) {
+                    found.insert(pos);
+                }
+            }
+        }
+        let changed = match reader.escapes_param.get_mut(&id) {
+            Some(existing) => {
+                let before = existing.len();
+                existing.extend(found);
+                existing.len() != before
+            }
+            None if !found.is_empty() => {
+                reader.escapes_param.insert(id, found);
+                true
+            }
+            None => false,
+        };
+        if changed {
+            escape_work.extend(
+                graph
+                    .callers
+                    .get(&id)
+                    .into_iter()
+                    .flatten()
+                    .filter(|caller| reachable.contains(caller))
+                    .copied(),
+            );
+        }
+    }
     let of = |ids: &BTreeSet<usize>| ids.intersection(&graph.relevant).copied().collect();
     let (open, roots): (BTreeSet<usize>, BTreeSet<usize>) = (of(&graph.open), of(&graph.roots));
     let mut found = BTreeMap::new();
     for followed in [false, true] {
+        if !followed && !destroys {
+            continue;
+        }
         reader.derive(followed, &graph.callers, &open, &roots);
         for ((id, token), site) in std::mem::take(&mut reader.reached) {
             let destroy = reader.tokens(id)[token].text == roles.cond_destroy;

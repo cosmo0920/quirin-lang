@@ -83,7 +83,7 @@ const SHARED_STORAGE: &[&str] = &[
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct MacroReading {
     /// The replacement only computes.
-    inert: bool,
+    pub(super) inert: bool,
     /// The replacement has a short-circuit or conditional operator (card
     /// CONDVAR-REMAINING-GAPS).
     pub(super) guards: bool,
@@ -349,6 +349,12 @@ impl<'a> Unseen<'a> {
     fn at(&self, definition: usize, index: usize) -> String {
         let scan = &self.scans[self.definitions[definition].file];
         format!("{}:{}", scan.path, scan.tokens[index].line)
+    }
+
+    /// Whether `definition` uses `name` as a value (so a call through `name`
+    /// may be a call through a function pointer).
+    pub(super) fn is_value(&self, definition: usize, name: &str) -> bool {
+        self.values[definition].contains(name)
     }
 
     /// Why a body that includes a file is not wholly read.
