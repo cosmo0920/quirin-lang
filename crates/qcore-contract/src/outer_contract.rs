@@ -194,6 +194,9 @@ pub struct OuterLoader {
     pub text_sha256: String,
     /// Set when its pin is not in force over the audited source.
     pub pin_hold: Option<PinHold>,
+    /// Card CONNECT-DEPENDENCY-OTHER-VIEWS: declared cross-crate contract
+    /// dependencies (`linkage_contract_v1`, C15.2), in written order.
+    pub contract_dependencies: Vec<crate::contract_dependency::WrittenDependency>,
 }
 
 /// One outer contract: its definition and every loader hosting it.
@@ -218,9 +221,22 @@ pub struct OuterContracts {
     pub contracts: BTreeMap<String, OuterContract>,
     /// Per `crate:module` key, the SHA-256 of its text.
     pub sources: BTreeMap<String, String>,
+    /// Card CONNECT-DEPENDENCY-OTHER-VIEWS: declared cross-crate contract
+    /// dependencies (`linkage_contract_v1`, C15.2), keyed by loader function
+    /// name.
+    pub contract_dependencies: BTreeMap<String, Vec<qcore_schemas::connect::DeclaredDependency>>,
 }
 
 impl OuterContracts {
+    /// Card CONNECT-DEPENDENCY-OTHER-VIEWS: declared cross-crate contract
+    /// dependencies (`linkage_contract_v1`, C15.2), keyed by loader function
+    /// name.
+    #[must_use]
+    pub fn contract_dependencies(
+        &self,
+    ) -> &BTreeMap<String, Vec<qcore_schemas::connect::DeclaredDependency>> {
+        &self.contract_dependencies
+    }
     /// The contract's digest: SHA-256 over every hosting loader's name and
     /// text digest, in name order. Any change to a definition, a citation, a
     /// runtime condition or an envelope line changes it.
@@ -624,24 +640,45 @@ fn load_loader(path: &str, decl: &SourceDeclaration) -> Result<OuterLoader, Stri
         decl.result_type.as_ref().map_or("", |r| r.source.trim())
     )];
     let mut selectors = 0;
+    let mut linkage_markers = 0usize;
+    let mut contract_dependencies: Vec<crate::contract_dependency::WrittenDependency> = Vec::new();
     let mut header: Option<(String, Option<String>)> = None;
     let mut runtime: Vec<RuntimeCondition> = Vec::new();
     let mut envelope: Vec<EnvelopeLine> = Vec::new();
     for clause in &contract.clauses {
         let clause = &clause.value;
-        let tokens = tokens_of(&clause.expression_source)?;
         match &clause.kind {
+            SourceContractClauseKind::QuantLink => {
+                // Card CONNECT-DEPENDENCY-OTHER-VIEWS: a `linkage_contract_v1`
+                // link (C15.2), recorded per loader; it adds no outer envelope.
+                let link = crate::contract_dependency::link_target(&clause.expression_source)?;
+                normalised.push(format!(
+                    "{} {}::{}",
+                    crate::contract_dependency::LINK_INTRODUCER,
+                    link.target_namespace,
+                    link.target_function
+                ));
+                contract_dependencies.push(link);
+            }
             SourceContractClauseKind::Requires => {
+                let tokens = tokens_of(&clause.expression_source)?;
                 normalised.push(format!("requires {}", render(&tokens)));
                 if matches!(tokens.as_slice(), [TokenKind::Word(w)] if w == OUTER_CONTRACT_MARKER) {
                     selectors += 1;
                     continue;
                 }
+                crate::contract_dependency::refuse_retired(&clause.expression_source)?;
+                if crate::contract_dependency::is_marker(true, &clause.expression_source) {
+                    linkage_markers += 1;
+                    continue;
+                }
                 return Err(format!(
-                    "outer-clause-foreign: an outer contract declaration admits only `requires {OUTER_CONTRACT_MARKER};` and `quant #outer` clauses"
+                    "outer-clause-foreign: an outer contract declaration admits only `requires {OUTER_CONTRACT_MARKER};`, `requires {};`, `quant #link` and `quant #outer` clauses",
+                    crate::contract_dependency::LINKAGE_MARKER
                 ));
             }
             SourceContractClauseKind::QuantOuter => {
+                let tokens = tokens_of(&clause.expression_source)?;
                 normalised.push(format!("quant {}", render(&tokens)));
                 match read_clause(&tokens, &signature)? {
                     Clause::Header { name, statement } => {
@@ -681,8 +718,10 @@ fn load_loader(path: &str, decl: &SourceDeclaration) -> Result<OuterLoader, Stri
                 }
             }
             _ => {
+                crate::contract_dependency::refuse_retired(&clause.expression_source)?;
                 return Err(format!(
-                    "outer-clause-foreign: an outer contract declaration admits only `requires {OUTER_CONTRACT_MARKER};` and `quant #outer` clauses"
+                    "outer-clause-foreign: an outer contract declaration admits only `requires {OUTER_CONTRACT_MARKER};`, `requires {};`, `quant #link` and `quant #outer` clauses",
+                    crate::contract_dependency::LINKAGE_MARKER
                 ));
             }
         }
@@ -706,6 +745,13 @@ fn load_loader(path: &str, decl: &SourceDeclaration) -> Result<OuterLoader, Stri
                 .into(),
         );
     }
+    // Card CONNECT-DEPENDENCY-OTHER-VIEWS: a link needs the marker, the marker
+    // needs a link, and no target is linked twice (QL001, QL002, QL004).
+    crate::contract_dependency::check_declaration(
+        &decl.name,
+        linkage_markers,
+        &contract_dependencies,
+    )?;
     Ok(OuterLoader {
         name: decl.name.clone(),
         module: path.to_owned(),
@@ -715,6 +761,7 @@ fn load_loader(path: &str, decl: &SourceDeclaration) -> Result<OuterLoader, Stri
         envelope,
         text_sha256: sha256_hex(normalised.join(";\n").as_bytes()),
         pin_hold: None,
+        contract_dependencies,
     })
 }
 
@@ -750,6 +797,16 @@ pub fn load_outer_contract_sources(
                 return Err(format!("{context}: duplicate outer contract loader"));
             }
             let loaded = load_loader(path, decl).map_err(|e| format!("{context}: {e}"))?;
+            if !loaded.contract_dependencies.is_empty() {
+                contracts.contract_dependencies.insert(
+                    decl.name.clone(),
+                    loaded
+                        .contract_dependencies
+                        .iter()
+                        .map(|written| written.of("", &decl.name, path))
+                        .collect(),
+                );
+            }
             contracts.loaders.insert(decl.name.clone(), loaded);
         }
         contracts

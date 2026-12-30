@@ -501,6 +501,9 @@ pub struct BoundsFunctionContract {
     pub flexible: bool,
     /// The declared result type's spelling (`i32`, …), `None` for `unit`.
     pub result_type: Option<String>,
+    /// Card CONNECT-DEPENDENCY-OTHER-VIEWS: declared cross-crate contract
+    /// dependencies (`linkage_contract_v1`, C15.2), in written order.
+    pub contract_dependencies: Vec<crate::contract_dependency::WrittenDependency>,
 }
 
 /// Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: why a declaration's pin is not in
@@ -709,6 +712,9 @@ pub struct BoundsContracts {
     /// and inheritance provenance for every module that used `#include` or
     /// `contract inherit`.
     pub inclusion_evidence: BTreeMap<String, ContractInclusionEvidence>,
+    /// Card CONNECT-DEPENDENCY-OTHER-VIEWS: declared cross-crate contract
+    /// dependencies (`linkage_contract_v1`, C15.2), keyed by function name.
+    pub contract_dependencies: BTreeMap<String, Vec<qcore_schemas::connect::DeclaredDependency>>,
 }
 
 impl BoundsContracts {
@@ -726,6 +732,15 @@ impl BoundsContracts {
     #[must_use]
     pub fn active_target(&self) -> Option<&str> {
         self.active_target.as_deref()
+    }
+
+    /// Card CONNECT-DEPENDENCY-OTHER-VIEWS: declared cross-crate contract
+    /// dependencies (`linkage_contract_v1`, C15.2), keyed by function name.
+    #[must_use]
+    pub fn contract_dependencies(
+        &self,
+    ) -> &BTreeMap<String, Vec<qcore_schemas::connect::DeclaredDependency>> {
+        &self.contract_dependencies
     }
 
     /// Produce a target-specialized bounds environment for `triple`, with the
@@ -753,12 +768,25 @@ impl BoundsContracts {
                 .collect();
             match matching.as_slice() {
                 [only] if decidable => {
+                    if only.contract.contract_dependencies.is_empty() {
+                        copy.contract_dependencies.remove(name);
+                    } else {
+                        copy.contract_dependencies.insert(
+                            name.clone(),
+                            only.contract
+                                .contract_dependencies
+                                .iter()
+                                .map(|written| written.of("", name, &only.contract.module))
+                                .collect(),
+                        );
+                    }
                     copy.functions.insert(name.clone(), only.contract.clone());
                 }
                 [] if decidable => {}
                 // Fail-closed: no single declaration is known to apply.
                 _ => {
                     copy.functions.remove(name);
+                    copy.contract_dependencies.remove(name);
                 }
             }
         }
@@ -818,6 +846,8 @@ impl BoundsContracts {
             .retain(|path, _| !null_only.contains(path));
         view.inclusion_evidence
             .retain(|path, _| !null_only.contains(path));
+        view.contract_dependencies
+            .retain(|name, _| view.functions.contains_key(name));
         view
     }
 
@@ -1714,6 +1744,8 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
         result,
     };
     let mut selectors = 0;
+    let mut linkage_markers = 0usize;
+    let mut contract_dependencies: Vec<crate::contract_dependency::WrittenDependency> = Vec::new();
     let mut contract_review = None;
     let mut clauses: Vec<BoundsClauseEntry> = Vec::new();
     // Card NULL-DEREF-QTT-GROUNDING: which canonical parts a shorthand gave.
@@ -1800,6 +1832,19 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
             normalised.push(format!("quant proposition {}", clause.expression_source));
             continue;
         }
+        // Card CONNECT-DEPENDENCY-OTHER-VIEWS: a `linkage_contract_v1` link
+        // (C15.2), recorded per declaration; it adds no bounds fact.
+        if clause.kind == SourceContractClauseKind::QuantLink {
+            let link = crate::contract_dependency::link_target(&clause.expression_source)?;
+            normalised.push(format!(
+                "{} {}::{}",
+                crate::contract_dependency::LINK_INTRODUCER,
+                link.target_namespace,
+                link.target_function
+            ));
+            contract_dependencies.push(link);
+            continue;
+        }
         let requires = match &clause.kind {
             SourceContractClauseKind::Requires => true,
             SourceContractClauseKind::Ensures(SourceContractExitSelector::Normal) => false,
@@ -1819,6 +1864,14 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
             && matches!(tokens.as_slice(), [TokenKind::Word(w)] if w == BOUNDS_CONTRACT_MARKER)
         {
             selectors += 1;
+            continue;
+        }
+        // Card CONNECT-DEPENDENCY-OTHER-VIEWS (`linkage_contract_v1`, C15.2):
+        // the marker, a requirement that adds no bounds fact; the retired
+        // `resource_contract_dependency(...)` written form is refused (QL005).
+        crate::contract_dependency::refuse_retired(&clause.expression_source)?;
+        if crate::contract_dependency::is_marker(requires, &clause.expression_source) {
+            linkage_markers += 1;
             continue;
         }
         // Card CELL-GUARD-RESULT-RANGE-CHECKED (C09.4): the flexible marker of
@@ -2090,6 +2143,13 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
     crate::contract_lifecycle::declaration(decl, &graph)?;
     crate::guarded_decomposition::declaration(decl, &graph)?;
     frame_conditions(&parameters, &clauses)?;
+    // Card CONNECT-DEPENDENCY-OTHER-VIEWS: a link needs the marker, the marker
+    // needs a link, and no target is linked twice (QL001, QL002, QL004).
+    crate::contract_dependency::check_declaration(
+        &decl.name,
+        linkage_markers,
+        &contract_dependencies,
+    )?;
     let canonical_sha256 =
         crate::deref_parts::canonical_sha256(&normalised[0], &clauses, contract_review.as_ref());
     Ok(BoundsFunctionContract {
@@ -2104,6 +2164,7 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
         pin_hold: None,
         flexible: flexible == 1,
         result_type,
+        contract_dependencies,
     })
 }
 
@@ -2191,6 +2252,16 @@ pub fn load_bounds_contract_sources(
             if scope.is_unrestricted() {
                 if contracts.functions.contains_key(&decl.name) {
                     return Err(format!("{context}: duplicate bounds contract"));
+                }
+                if !loaded.contract_dependencies.is_empty() {
+                    contracts.contract_dependencies.insert(
+                        decl.name.clone(),
+                        loaded
+                            .contract_dependencies
+                            .iter()
+                            .map(|written| written.of("", &decl.name, path))
+                            .collect(),
+                    );
                 }
                 contracts.functions.insert(decl.name.clone(), loaded);
             } else {
