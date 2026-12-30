@@ -661,6 +661,52 @@ pub(crate) const POINTER_QUALIFIERS: &[&str] = &[
     "_Null_unspecified",
 ];
 
+/// Card **TOKEN-CAST-READERS-QUALIFIED-POINTER**: the subset of
+/// [`POINTER_QUALIFIERS`] without `volatile` or `_Atomic` access semantics.
+/// Used by the four token cast readers that strip or delegate a pointer cast
+/// (`legacy_token_shapes::cast_place`,
+/// `legacy_sub_object_store::strip_pointer_cast`,
+/// `legacy_reference_result::uncast`, and
+/// `legacy_cast_return::cast_of_operand`) so qualified pointer casts such as
+/// `( T * const )`, `( T * restrict )` and `( T * const * restrict )` are
+/// recognised while `volatile` and `_Atomic` stay fail-closed.
+pub(crate) const NON_VOLATILE_POINTER_QUALIFIERS: &[&str] = &[
+    "const",
+    "restrict",
+    "__const",
+    "__const__",
+    "__restrict",
+    "__restrict__",
+    "_Nonnull",
+    "_Nullable",
+    "_Nullable_result",
+    "_Null_unspecified",
+];
+
+/// Card **TOKEN-CAST-READERS-QUALIFIED-POINTER**: qualifiers with `volatile`
+/// or `_Atomic` access semantics that must stay refused when a token cast
+/// reader strips or delegates a pointer cast.
+const VOLATILE_OR_ATOMIC_QUALIFIERS: &[&str] =
+    &["volatile", "__volatile", "__volatile__", "_Atomic"];
+
+/// Card **TOKEN-CAST-READERS-QUALIFIED-POINTER**: whether `group` (the tokens
+/// inside a cast's parentheses) spells a flat, non-`volatile`, non-`_Atomic`
+/// pointer type name `word+ ( * qualifier* )+`: at least one leading
+/// identifier, at least one `*`, only `*` or [`NON_VOLATILE_POINTER_QUALIFIERS`]
+/// after the first `*`, and no `volatile`/`_Atomic` qualifier anywhere in the
+/// group.
+pub(crate) fn is_qualified_pointer_cast_group(group: &[&str]) -> bool {
+    let words = group.iter().take_while(|text| **text != "*").count();
+    words > 0
+        && words < group.len()
+        && group[..words]
+            .iter()
+            .all(|text| type_word(text) && !VOLATILE_OR_ATOMIC_QUALIFIERS.contains(text))
+        && group[words..]
+            .iter()
+            .all(|text| *text == "*" || NON_VOLATILE_POINTER_QUALIFIERS.contains(text))
+}
+
 /// Rule 74u: whether `group` (the tokens between a group's parentheses) is
 /// a type name `word+ ( * qualifier* )*` (`QCore.TypeGroupQualifiedPointer.
 /// accepts`). The words before the first `*` are the specifier-qualifier

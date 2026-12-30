@@ -88,3 +88,68 @@ fn a_refusal_is_a_node_before_a_placeless_exit() {
         LegacyInstruction::Unknown { description, .. } if description == CAST_RETURN_REFUSAL
     ));
 }
+
+#[test]
+fn qualified_pointer_casts_delegate_and_volatile_or_atomic_refuse() {
+    assert_eq!(decide("( char * const ) buffer"), CastReturn::Operand(5));
+    assert_eq!(decide("( char * restrict ) buffer"), CastReturn::Operand(5));
+    assert_eq!(
+        decide("( char * __restrict ) buffer"),
+        CastReturn::Operand(5)
+    );
+    assert_eq!(
+        decide("( char * __restrict__ ) buffer"),
+        CastReturn::Operand(5)
+    );
+    assert_eq!(
+        decide("( const char * const * restrict ) arr"),
+        CastReturn::Operand(8)
+    );
+    assert_eq!(
+        decide("( struct k_box * const ) ( void * restrict ) p"),
+        CastReturn::Operand(11)
+    );
+
+    // Without a declared pointer type, volatile / _Atomic / malformed casts
+    // must never delegate as `Operand`.
+    for expression in [
+        "( char * volatile ) p",
+        "( char * __volatile ) p",
+        "( char * __volatile__ ) p",
+        "( volatile char * ) p",
+        "( char * _Atomic ) p",
+        "( _Atomic char * ) p",
+        "( char * const volatile ) p",
+        "( char * foo ) p",
+        "( * const ) p",
+        "( char * const ) ( char * volatile ) p",
+        "( char * volatile ) ( char * const ) p",
+    ] {
+        assert_eq!(decide(expression), CastReturn::PreCard, "{expression}");
+    }
+
+    // With a declared pointer `p`, volatile / _Atomic / malformed casts are
+    // refused (Target::Other over a declared pointer -> CastReturn::Refuse).
+    let model = crate::typed_field_access::TypedAccessModel::read(&[]);
+    let params = ["char", "*", "p"];
+    let types = FunctionTypes::read(&model, &params, &[], &std::collections::BTreeSet::new());
+    let decide_typed = |expression: &str| {
+        let texts = expression.split_whitespace().collect::<Vec<_>>();
+        classify(
+            &texts,
+            &descriptor_custody::DescriptorNames::default(),
+            &types,
+        )
+    };
+    assert_eq!(decide_typed("( char * const ) p"), CastReturn::Operand(5));
+    for expression in [
+        "( char * volatile ) p",
+        "( volatile char * ) p",
+        "( char * _Atomic ) p",
+        "( _Atomic char * ) p",
+        "( char * const volatile ) p",
+        "( char * foo ) p",
+    ] {
+        assert_eq!(decide_typed(expression), CastReturn::Refuse, "{expression}");
+    }
+}

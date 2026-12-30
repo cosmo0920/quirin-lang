@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card **TOKEN-CAST-READERS-QUALIFIED-POINTER**: end-to-end controls for the
+//! four token cast readers (`cast_place`, `strip_pointer_cast`,
+//! `legacy_reference_result::uncast`, and `cast_of_operand`) handling
+//! non-`volatile`, non-`_Atomic` qualified pointer casts while failing closed
+//! on `volatile` / `_Atomic` / malformed casts.
+//!
+//! Fixtures use `__SIZE_TYPE__` (never plain `long` at contract positions) so
+//! they read identically on LP64 Linux and LLP64 Windows.
+
+use std::collections::BTreeMap;
+
+use qcore_c_gateway::legacy_c::{
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+
+const CONTRACTS: &str = include_str!("fixtures/contracts/descriptor_generic.qv");
+
+// `__SIZE_TYPE__` for `size_t` keeps contract signatures identical on LP64 and LLP64.
+const DECLARATIONS: &str = "\
+void *k_alloc(__SIZE_TYPE__ size); \
+void k_free(void *p); \
+int k_fflush(void *stream); \
+struct k_box { char *item; int count; };";
+
+fn contracts() -> ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([(
+        "descriptor_generic.qv".to_owned(),
+        CONTRACTS.to_owned(),
+    )]))
+    .expect("the descriptor fixture loads")
+}
+
+fn clang_available() -> bool {
+    match qcore_c_gateway::clang_command() {
+        Ok(_) => true,
+        Err(reason) => {
+            assert!(
+                std::env::var_os("QCORE_CLANG").is_none(),
+                "explicit QCORE_CLANG configuration is invalid: {reason}"
+            );
+            eprintln!("skipping Clang-dependent qualified-pointer cast test: {reason}");
+            false
+        }
+    }
+}
+
+fn analyze(body: &str) -> UnrestrictedLegacyResult {
+    let source = format!("{DECLARATIONS}\n{body}\n");
+    analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "w",
+        &contracts(),
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+}
+
+#[test]
+fn cast_return_escapes_qualified_pointer_and_refuses_volatile() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "void *w(void) { void *p = k_alloc(16); return (char * const) p; }",
+        "void *w(void) { void *p = k_alloc(16); return (char * restrict) p; }",
+        "void *w(void) { void *p = k_alloc(16); return (char * const) (void * __restrict__) p; }",
+    ] {
+        let result = analyze(body);
+        assert!(
+            matches!(result, UnrestrictedLegacyResult::Safe(_)),
+            "expected Safe for {body}, got {result:?}"
+        );
+    }
+
+    for body in [
+        "void *w(void) { void *p = k_alloc(16); return (char * volatile) p; }",
+        "void *w(void) { void *p = k_alloc(16); return (volatile char *) p; }",
+    ] {
+        let result = analyze(body);
+        assert!(
+            !matches!(result, UnrestrictedLegacyResult::Safe(_)),
+            "expected non-Safe fail-closed refusal for {body}, got {result:?}"
+        );
+    }
+}
+
+#[test]
+fn cast_place_reads_qualified_borrowed_actual_and_refuses_volatile() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "void w(void) { void *p = k_alloc(16); k_fflush((char * const) p); k_free(p); }",
+        "void w(void) { void *p = k_alloc(16); k_fflush((char * restrict) p); k_free(p); }",
+    ] {
+        let result = analyze(body);
+        assert!(
+            matches!(result, UnrestrictedLegacyResult::Safe(_)),
+            "expected Safe for {body}, got {result:?}"
+        );
+    }
+
+    // Use-after-release through a qualified pointer cast must stay non-Safe.
+    let uaf = "void w(void) { void *p = k_alloc(16); k_free(p); k_fflush((char * const) p); }";
+    let result = analyze(uaf);
+    assert!(
+        !matches!(result, UnrestrictedLegacyResult::Safe(_)),
+        "expected non-Safe for use-after-release {uaf}, got {result:?}"
+    );
+
+    // Volatile pointer cast at a borrowed actual must fail closed (never Safe).
+    let volatile_uaf =
+        "void w(void) { void *p = k_alloc(16); k_free(p); k_fflush((char * volatile) p); }";
+    let result = analyze(volatile_uaf);
+    assert!(
+        !matches!(result, UnrestrictedLegacyResult::Safe(_)),
+        "expected non-Safe for volatile cast {volatile_uaf}, got {result:?}"
+    );
+}
+
+#[test]
+fn sub_object_store_strips_qualified_pointer_cast_and_refuses_volatile() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "void w(struct k_box *b, char *s) { b->item = (char * const) s; }",
+        "void w(struct k_box *b, char *s) { b->item = (char * restrict) s; }",
+    ] {
+        let result = analyze(body);
+        assert!(
+            matches!(result, UnrestrictedLegacyResult::Safe(_)),
+            "expected Safe for {body}, got {result:?}"
+        );
+    }
+
+    let volatile_store = "void w(struct k_box *b, char *s) { b->item = (char * volatile) s; }";
+    let result = analyze(volatile_store);
+    assert!(
+        !matches!(result, UnrestrictedLegacyResult::Safe(_)),
+        "expected non-Safe for volatile store {volatile_store}, got {result:?}"
+    );
+}

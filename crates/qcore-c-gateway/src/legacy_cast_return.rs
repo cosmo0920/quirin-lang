@@ -150,7 +150,7 @@ fn cast_of_operand(texts: &[&str], from: usize) -> Option<(Target, usize)> {
     {
         return None;
     }
-    let target = if type_name.last() == Some(&"*") {
+    let target = if crate::cast_semantics::is_qualified_pointer_cast_group(type_name) {
         Target::Pointer
     } else if matches!(type_name, ["int"] | ["signed"] | ["signed", "int"]) {
         Target::Int

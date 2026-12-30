@@ -163,3 +163,49 @@ fn values_are_read_by_the_members_kind() {
     assert_eq!(pointer("p -> next"), Err("value-shape"));
     assert_eq!(pointer("& l"), Err("value-shape"));
 }
+
+#[test]
+fn strip_pointer_cast_reads_qualified_pointers_and_refuses_controls() {
+    let (model, types) = fixture(PARAMETERS, "struct r l; int n; char *t;");
+    let pointer = |right: &str| read_value(&texts(right), MemberKind::Pointer, &model, &types);
+
+    for positive in [
+        "( char * const ) s",
+        "( char * restrict ) s",
+        "( char * __restrict ) s",
+        "( char * __restrict__ ) s",
+        "( const char * const * restrict ) s",
+        "( ( char * const ) ( void * restrict ) s )",
+    ] {
+        assert_eq!(
+            pointer(positive),
+            Ok(ValueSyntax::Name("s".to_owned())),
+            "{positive}"
+        );
+    }
+    assert_eq!(
+        pointer("( char * const ) g ( s )"),
+        Ok(ValueSyntax::Call(4))
+    );
+    assert_eq!(
+        pointer("( char * const * restrict ) g ( s )"),
+        Ok(ValueSyntax::Call(4))
+    );
+
+    // Fail-closed negative controls: volatile, _Atomic, non-pointer, malformed.
+    for refused in [
+        "( char * volatile ) s",
+        "( char * __volatile ) s",
+        "( char * __volatile__ ) s",
+        "( volatile char * ) s",
+        "( char * _Atomic ) s",
+        "( _Atomic char * ) s",
+        "( char * const volatile ) s",
+        "( char * foo ) s",
+        "( * const ) s",
+        "( char ) s",
+        "( 123 * ) s",
+    ] {
+        assert_eq!(pointer(refused), Err("value-shape"), "{refused}");
+    }
+}

@@ -90,8 +90,8 @@ fn strip<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] {
     words
 }
 
-/// `words` with a leading pointer cast (`( T * )`, the type words
-/// identifiers, `const`, `struct` and `*`) removed, repeatedly.
+/// `words` with leading non-`volatile`, non-`_Atomic` pointer casts
+/// (`( T * qual* )`) removed, repeatedly.
 fn uncast<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] {
     loop {
         words = strip(words);
@@ -102,10 +102,7 @@ fn uncast<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] {
             return words;
         };
         let cast = &words[1..close];
-        if close + 1 < words.len()
-            && cast.last() == Some(&"*")
-            && cast.iter().all(|word| *word == "*" || is_identifier(word))
-        {
+        if close + 1 < words.len() && crate::cast_semantics::is_qualified_pointer_cast_group(cast) {
             words = &words[close + 1..];
         } else {
             return words;
@@ -616,5 +613,56 @@ mod tests {
         assert!(is_null_constant(&words("0")));
         assert!(!is_null_constant(&words("p")));
         assert!(!is_null_constant(&words("( void * ) p")));
+    }
+
+    #[test]
+    fn uncast_reads_qualified_pointer_casts_and_refuses_controls() {
+        let contracts = environment();
+        for null_expr in [
+            "( ( void * const ) 0 )",
+            "( void * restrict ) 0",
+            "( void * __restrict ) 0",
+            "( void * __restrict__ ) 0",
+            "( const void * const * restrict ) 0",
+        ] {
+            assert!(is_null_constant(&words(null_expr)), "{null_expr}");
+        }
+        for refused_null in [
+            "( void * volatile ) 0",
+            "( volatile void * ) 0",
+            "( void * _Atomic ) 0",
+            "( _Atomic void * ) 0",
+            "( void * __volatile__ ) 0",
+            "( void * const volatile ) 0",
+            "( void * foo ) 0",
+            "( * const ) 0",
+        ] {
+            assert!(!is_null_constant(&words(refused_null)), "{refused_null}");
+        }
+
+        for body in [
+            "{ return ( t * const ) lookup ( k ) ; }",
+            "{ return ( t * restrict ) lookup ( k ) ; }",
+            "{ return ( t * const * __restrict__ ) lookup ( k ) ; }",
+            "{ return ( t * const ) ( void * restrict ) lookup ( k ) ; }",
+        ] {
+            assert!(
+                validated(&words(body), &formals(&["k"]), true, &contracts),
+                "{body}"
+            );
+        }
+        for body in [
+            "{ return ( t * volatile ) lookup ( k ) ; }",
+            "{ return ( volatile t * ) lookup ( k ) ; }",
+            "{ return ( t * _Atomic ) lookup ( k ) ; }",
+            "{ return ( _Atomic t * ) lookup ( k ) ; }",
+            "{ return ( t * const volatile ) lookup ( k ) ; }",
+            "{ return ( t * foo ) lookup ( k ) ; }",
+        ] {
+            assert!(
+                !validated(&words(body), &formals(&["k"]), true, &contracts),
+                "{body}"
+            );
+        }
     }
 }

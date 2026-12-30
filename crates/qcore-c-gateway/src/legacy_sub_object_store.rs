@@ -343,8 +343,8 @@ fn is_null_constant(mut right: &[&str]) -> bool {
     matches!(right, ["0"] | ["NULL"] | ["(", "void", "*", ")", "0"])
 }
 
-/// Strip one leading pointer cast `( T * )` whose type carries no
-/// parenthesis, and enclosing parentheses.
+/// Strip leading non-`volatile`, non-`_Atomic` pointer casts `( T * qual* )`
+/// whose type carries no parenthesis, and enclosing parentheses.
 fn strip_pointer_cast<'a, 'b>(mut right: &'b [&'a str]) -> &'b [&'a str] {
     loop {
         if right.len() >= 2
@@ -357,14 +357,7 @@ fn strip_pointer_cast<'a, 'b>(mut right: &'b [&'a str]) -> &'b [&'a str] {
         if right.first() == Some(&"(")
             && let Some(close) = close_of(right, 0, "(", ")")
             && close + 1 < right.len()
-            && right[close - 1] == "*"
-            && right[1..close].iter().all(|text| {
-                *text == "*"
-                    || (!text.is_empty()
-                        && text
-                            .chars()
-                            .all(|character| character.is_ascii_alphanumeric() || character == '_'))
-            })
+            && crate::cast_semantics::is_qualified_pointer_cast_group(&right[1..close])
         {
             right = &right[close + 1..];
             continue;

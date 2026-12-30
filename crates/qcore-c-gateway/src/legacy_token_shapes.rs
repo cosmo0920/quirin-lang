@@ -550,13 +550,16 @@ pub(super) fn derived_base(argument: &[&str]) -> DerivedBase {
 }
 
 /// Card **SLOT-MOVE-AND-INTERIOR-BORROW** (gateway rule 12y): the place a
-/// borrowed result's base actual spelled `( T * ) place` designates. A
+/// borrowed result's base actual spelled `( T * qual* ) place` designates. A
 /// conversion of a pointer to another object pointer type keeps its address
 /// (C11 6.3.2.3p7), so the parent the result is borrowed from is the place's
-/// object. The type group is read structurally: identifiers and keywords, at
-/// least one `*`, the last token a `*`; anything else is not read. Used only
-/// for a `Borrowed` extent (`legacy_classify.rs`); every other derived result
-/// keeps [`derived_base`]'s reading (`DERIVED-BASE-CAST-READING`).
+/// object. Card **TOKEN-CAST-READERS-QUALIFIED-POINTER**: the type group is
+/// read through [`crate::cast_semantics::is_qualified_pointer_cast_group`], so
+/// non-`volatile`, non-`_Atomic` pointer qualifiers after each `*` are read
+/// while `volatile`, `_Atomic`, non-pointer, and malformed groups stay
+/// refused. Used only for a `Borrowed` extent (`legacy_classify.rs`); every
+/// other derived result keeps [`derived_base`]'s reading
+/// (`DERIVED-BASE-CAST-READING`).
 pub(super) fn cast_place(argument: &[&str]) -> Option<String> {
     let argument = strip_parentheses(argument);
     if argument.first() != Some(&"(") {
@@ -564,12 +567,7 @@ pub(super) fn cast_place(argument: &[&str]) -> Option<String> {
     }
     let close = argument.iter().position(|token| *token == ")")?;
     let group = &argument[1..close];
-    if group.last() != Some(&"*")
-        || !group
-            .iter()
-            .all(|token| *token == "*" || is_identifier(token))
-        || !group.first().is_some_and(|token| is_identifier(token))
-    {
+    if !crate::cast_semantics::is_qualified_pointer_cast_group(group) {
         return None;
     }
     canonical_place(strip_parentheses(&argument[close + 1..]))
@@ -724,4 +722,52 @@ pub(crate) fn is_identifier(text: &str) -> bool {
     text.as_bytes()
         .first()
         .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(source: &str) -> Vec<&str> {
+        source.split_whitespace().collect()
+    }
+
+    #[test]
+    fn cast_place_reads_qualified_pointer_casts_and_refuses_controls() {
+        for (input, expected) in [
+            ("( T * ) p", "p"),
+            ("( T * const ) p", "p"),
+            ("( T * restrict ) p", "p"),
+            ("( T * __restrict ) p", "p"),
+            ("( T * __restrict__ ) p", "p"),
+            ("( const char * const * restrict ) p", "p"),
+            ("( struct box * const ) ctx - > item", "ctx->item"),
+            ("( ( void * const ) ( p ) )", "p"),
+        ] {
+            assert_eq!(
+                cast_place(&words(input)).as_deref(),
+                Some(expected),
+                "{input}"
+            );
+        }
+
+        // Fail-closed controls: volatile, _Atomic, non-pointer, malformed.
+        for input in [
+            "( T * volatile ) p",
+            "( T * __volatile ) p",
+            "( T * __volatile__ ) p",
+            "( volatile T * ) p",
+            "( T * _Atomic ) p",
+            "( _Atomic T * ) p",
+            "( T * const volatile ) p",
+            "( T ) p",
+            "( * const ) p",
+            "( ) p",
+            "( T * foo ) p",
+            "( T * foo * ) p",
+            "( T * const )",
+        ] {
+            assert_eq!(cast_place(&words(input)), None, "{input}");
+        }
+    }
 }

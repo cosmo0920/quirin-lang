@@ -238,7 +238,7 @@ pub(crate) fn hides_a_place(site: &CastSite<'_>) -> bool {
 /// (`( T * ) name`: the lexical classifier reads it as the name at a
 /// `Borrowed` position and as no identity, refused, at every custody
 /// position). A chain of views over a plain name, or a type group
-/// `cast_place` does not read (`(char * const) t`), is read by none.
+/// `cast_place` does not read (`(char * volatile) t`), is read by none.
 pub(crate) fn read_by_later_routes_decision(
     position: Position,
     chained: bool,
@@ -1423,7 +1423,10 @@ mod uncast_later_lowerings_tests {
         // Negative cases: pointer casts that `cast_place` does not read as a plain name.
         for texts in [
             &[
-                "cg_pair", "(", "(", "char", "*", "const", ")", "t", ",", "1", ")",
+                "cg_pair", "(", "(", "char", "*", "volatile", ")", "t", ",", "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "char", "*", "_Atomic", ")", "t", ",", "1", ")",
             ][..],
             &[
                 "cg_pair", "(", "(", "char", "*", ")", "(", "void", "*", ")", "t", ",", "1", ")",
@@ -1436,7 +1439,7 @@ mod uncast_later_lowerings_tests {
                 "cg_pair", "(", "(", "void", "*", ")", "r", "-", ">", "t", ",", "1", ")",
             ][..],
             &[
-                "cg_pair", "(", "(", "void", "*", ")", "t", ",", "(", "char", "*", "const", ")",
+                "cg_pair", "(", "(", "void", "*", ")", "t", ",", "(", "char", "*", "volatile", ")",
                 "u", ")",
             ][..],
             // Unparseable call with a pointer cast fails closed.
@@ -1450,9 +1453,20 @@ mod uncast_later_lowerings_tests {
             );
         }
 
-        // Positive cases: readable single cast or no cast in actuals.
+        // Positive cases: readable single cast (including non-volatile/non-atomic
+        // qualified pointer casts) or no cast in actuals.
         for texts in [
             &["cg_pair", "(", "(", "void", "*", ")", "t", ",", "1", ")"][..],
+            &[
+                "cg_pair", "(", "(", "char", "*", "const", ")", "t", ",", "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "char", "*", "restrict", ")", "t", ",", "1", ")",
+            ][..],
+            &[
+                "cg_pair", "(", "(", "void", "*", ")", "t", ",", "(", "char", "*", "const", ")",
+                "u", ")",
+            ][..],
             &["cg_pair", "(", "t", ",", "1", ")"][..],
             &[
                 "void", "*", "p", "=", "(", "void", "*", ")", "q_alloc", "(", ")",

@@ -280,3 +280,63 @@ fn the_base_readings_are_kept() {
     assert_eq!(bases("q - > f"), Some(vec!["q".to_owned()]));
     assert_eq!(bases("* ( long * ) * q"), None);
 }
+
+/// Card TOKEN-CAST-READERS-QUALIFIED-POINTER: the shared helper
+/// `is_qualified_pointer_cast_group` accepts non-`volatile`, non-`_Atomic`
+/// qualified pointer casts and fails closed on `volatile`, `_Atomic`,
+/// non-pointer, and malformed groups.
+#[test]
+fn qualified_pointer_cast_group_accepts_non_volatile_and_refuses_controls() {
+    for qualifier in NON_VOLATILE_POINTER_QUALIFIERS {
+        for group in [
+            vec!["T", "*", qualifier],
+            vec!["const", "char", "*", qualifier],
+            vec!["T", "*", qualifier, "*", "const"],
+            vec!["struct", "s", "*", "*", qualifier],
+        ] {
+            assert!(
+                is_qualified_pointer_cast_group(&group),
+                "expected qualified pointer cast group for {group:?}"
+            );
+        }
+    }
+    for group in [
+        vec!["T", "*"],
+        vec!["const", "T", "*"],
+        vec!["T", "*", "const", "*", "restrict"],
+        vec!["T", "*", "__restrict", "*", "__restrict__"],
+    ] {
+        assert!(
+            is_qualified_pointer_cast_group(&group),
+            "expected qualified pointer cast group for {group:?}"
+        );
+    }
+
+    // Fail-closed negative controls: volatile, _Atomic, non-pointer, malformed.
+    for group in [
+        vec!["T", "*", "volatile"],
+        vec!["T", "*", "__volatile"],
+        vec!["T", "*", "__volatile__"],
+        vec!["T", "*", "_Atomic"],
+        vec!["T", "*", "const", "volatile"],
+        vec!["T", "*", "const", "*", "_Atomic"],
+        vec!["volatile", "T", "*"],
+        vec!["__volatile", "T", "*"],
+        vec!["__volatile__", "T", "*"],
+        vec!["_Atomic", "T", "*"],
+        vec!["T"],
+        vec!["const", "T"],
+        vec!["*"],
+        vec!["*", "const"],
+        vec![],
+        vec!["T", "*", "b"],
+        vec!["T", "*", "foo", "*"],
+        vec!["123", "*"],
+        vec!["T", "(", "*", ")", "[", "4", "]"],
+    ] {
+        assert!(
+            !is_qualified_pointer_cast_group(&group),
+            "expected refusal for {group:?}"
+        );
+    }
+}
