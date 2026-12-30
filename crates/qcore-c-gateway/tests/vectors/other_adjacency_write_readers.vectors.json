@@ -82,7 +82,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "comparison",
           "input": {
             "form": "comparison"
@@ -132,7 +132,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "plain_greater_equal",
           "input": {
             "head": "plain",
@@ -148,7 +148,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "plain_signs",
           "input": {
             "head": "plain",
@@ -156,7 +156,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "control_compound",
           "input": {
             "head": "control",
@@ -164,7 +164,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "control_greater_equal",
           "input": {
             "head": "control",
@@ -172,7 +172,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "control_step",
           "input": {
             "head": "control",
@@ -180,7 +180,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "control_signs",
           "input": {
             "head": "control",
@@ -281,7 +281,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "plain_greater_equal",
           "input": {
             "head": "plain",
@@ -297,7 +297,7 @@
           }
         },
         {
-          "expected": true,
+          "expected": false,
           "id": "plain_signs",
           "input": {
             "head": "plain",

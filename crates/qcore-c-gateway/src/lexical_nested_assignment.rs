@@ -217,43 +217,41 @@ fn stepped_before(body: &[&str], start: usize) -> bool {
     start >= 2 && matches!((body[start - 2], body[start - 1]), ("+", "+") | ("-", "-"))
 }
 
+/// Whether `text` begins an operand expression (identifier, literal, or `(`),
+/// so a preceding `+ +` or `- -` is a binary operator followed by a unary sign
+/// (`(p) - -1`, `(p) + +q`) rather than a postfix `++` or `--`.
+fn starts_operand(text: &str) -> bool {
+    text == "("
+        || text
+            .starts_with(|c: char| c == '_' || c == '"' || c == '\'' || c.is_ascii_alphanumeric())
+}
+
 /// Whether `++`, `--` or a compound assignment stands right after the operand
 /// that ends at `end`.
+///
+/// Card GROUP-WRITE-READER-OVER-REFUSALS: `COMPOUND_HEADS[4..]` excludes `>`
+/// (so `(p) >= 1` is not a compound assignment) and `+ +`/`- -` followed by an
+/// operand (`(p) - -1`) is binary + unary, not a postfix step.
 fn stepped_or_compounded_after(body: &[&str], end: usize) -> bool {
     let next = body.get(end + 1).copied();
     let after = body.get(end + 2).copied();
-    matches!(
+    (matches!(
         (next, after),
         (Some("+"), Some("+")) | (Some("-"), Some("-"))
-    ) || (next.is_some_and(|text| COMPOUND_HEADS[3..].contains(&text)) && after == Some("="))
+    ) && !body.get(end + 3).is_some_and(|text| starts_operand(text)))
+        || (next.is_some_and(|text| COMPOUND_HEADS[4..].contains(&text)) && after == Some("="))
         || (matches!(
             (next, after),
             (Some("<"), Some("<")) | (Some(">"), Some(">"))
         ) && body.get(end + 3) == Some(&"="))
 }
 
-/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: whether the group `open..=close`,
-/// followed by a step or a compound assignment, is that operator's operand
-/// although a `)` stands before it (a controlling expression's or a cast's:
-/// `if (c) (p)++;`, `(void) (p)++;`). It is, unless an operand follows (then
-/// the two signs are a binary and a unary one: `(f) (p) - -1`) or the operator
-/// is `> =` (a comparison, `(int) (p) >= 1`).
-fn statement_operand(body: &[&str], open: usize, close: usize) -> bool {
-    if open.checked_sub(1).map(|at| body[at]) != Some(")") {
-        return false;
-    }
-    let next = body.get(close + 1).copied();
-    let after = body.get(close + 2).copied();
-    if after == Some("=") {
-        return next != Some(">");
-    }
-    !matches!(after, Some("+" | "-"))
-        || !body.get(close + 3).is_some_and(|text| {
-            *text == "("
-                || text.starts_with(|c: char| {
-                    c == '_' || c == '"' || c == '\'' || c.is_ascii_alphanumeric()
-                })
-        })
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: whether the group starting at
+/// `open`, followed by a step or a compound assignment, is that operator's
+/// operand although a `)` stands before it (a controlling expression's or a
+/// cast's: `if (c) (p)++;`, `(void) (p)++;`).
+fn statement_operand(body: &[&str], open: usize) -> bool {
+    open.checked_sub(1).map(|at| body[at]) == Some(")")
 }
 
 /// Whether the group at `open` is a controlling expression or `sizeof`'s
@@ -279,18 +277,13 @@ pub(crate) fn parenthesised_writes_reading(
     body: &[&str],
     member_operands: bool,
 ) -> BTreeSet<String> {
-    group_writes(body, member_operands, false)
+    group_writes(body, member_operands)
 }
 
-/// The group reader. With `controlling_groups` (card
-/// FQ75-OTHER-ADJACENCY-WRITE-READERS) a [`controlling_group`] is not taken
-/// for the operand of the statement after it; the readers of rule 10o keep
-/// taking `if (p) ++q;` for a write of `p`, a refusal.
-fn group_writes(
-    body: &[&str],
-    member_operands: bool,
-    controlling_groups: bool,
-) -> BTreeSet<String> {
+/// The group reader. Card GROUP-WRITE-READER-OVER-REFUSALS narrows it so a
+/// [`controlling_group`] (`if (p) ++q;`), `(p) >= 1`, and `(p) - -1` are not
+/// misread as writes of `p`, while genuine writes remain caught.
+fn group_writes(body: &[&str], member_operands: bool) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for close in 0..body.len() {
         if body[close] != ")" {
@@ -317,8 +310,8 @@ fn group_writes(
                 && crate::parenthesised_member_operand::member_operand(body, close));
         let written = stepped_before(body, open)
             || (stepped_or_compounded_after(body, close)
-                && !(controlling_groups && controlling_group(body, open))
-                && (!applied || statement_operand(body, open, close)));
+                && !controlling_group(body, open)
+                && (!applied || statement_operand(body, open)));
         if address || written {
             out.insert(name.to_owned());
         }
@@ -350,11 +343,11 @@ pub(crate) fn parenthesised_names(body: &[&str]) -> BTreeSet<String> {
     with_parenthesised_destinations(parenthesised_writes(body), body)
 }
 
-/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: [`parenthesised_names`] without
-/// the names a controlling expression alone holds (`if (p) ++q;` writes `q`),
-/// for the readers that card amends, whose plain reading never refused them.
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS / GROUP-WRITE-READER-OVER-REFUSALS:
+/// alias of [`parenthesised_names`], which now excludes controlling groups
+/// (`if (p) ++q;`), `(p) >= 1`, and `(p) - -1` for all callers.
 pub(crate) fn written_in_parentheses(body: &[&str]) -> BTreeSet<String> {
-    with_parenthesised_destinations(group_writes(body, false, true), body)
+    parenthesised_names(body)
 }
 
 fn with_parenthesised_destinations(mut out: BTreeSet<String>, body: &[&str]) -> BTreeSet<String> {
@@ -457,7 +450,7 @@ pub(crate) fn member_written_around(body: &[&str], member: usize) -> bool {
             || stepped_before(body, start)
             || (stepped_or_compounded_after(body, end)
                 && !controlling_group(body, start)
-                && (!applied || statement_operand(body, start, end)))
+                && (!applied || statement_operand(body, start)))
         {
             return true;
         }
@@ -859,8 +852,12 @@ mod tests {
             "((p)) = v;",
             "((p))++;",
             "--((p));",
+            "++(p);",
+            "(p) += v;",
             "(p) <<= 1;",
+            "(p) >>= 1;",
             "if (c) (p)++;",
+            "if (c) --(p);",
             "if (c) (p) += 1;",
             "if (c) { } else (p)--;",
             "do (p)++; while (c);",
@@ -869,22 +866,44 @@ mod tests {
             "(void) (p)++;",
         ] {
             assert!(written_in_parentheses(&texts(body)).contains("p"), "{body}");
+            assert!(parenthesised_names(&texts(body)).contains("p"), "{body}");
         }
+        // Card GROUP-WRITE-READER-OVER-REFUSALS: reads not misread as writes.
         for body in [
             "if (p) ++q;",
             "if (p) --q;",
+            "if (p) ++*q;",
             "while (p) --q;",
+            "x = (p) >= 1;",
+            "x = (p) <= 1;",
+            "x = (p) == 1;",
+            "x = (p) != 1;",
+            "x = (p) - -1;",
+            "x = (p) + +1;",
+            "x = (p) - -q;",
             "x = f(p) - -1;",
             "x = (f)(p) - -1;",
             "x = (int) (p) >= 1;",
             "x = f(p) >= 1;",
         ] {
             assert!(written_in_parentheses(&texts(body)).is_empty(), "{body}");
+            assert!(parenthesised_names(&texts(body)).is_empty(), "{body}");
+            assert!(parenthesised_writes(&texts(body)).is_empty(), "{body}");
         }
-        // Rule 10o's readers keep their wider reading of a condition.
-        assert!(parenthesised_names(&texts("if (p) ++q;")).contains("p"));
-        assert!(parenthesised_names(&texts("if (c) (p)++;")).contains("p"));
-        assert!(parenthesised_names(&texts("x = (f)(p) - -1;")).is_empty());
+        // `(p) - -(q)`: `p` is not written (while `q` stays conservatively
+        // flagged because the token stream matches `if (c) --(q)`).
+        assert!(!parenthesised_writes(&texts("x = (p) - -(q);")).contains("p"));
+        // Genuine parenthesised writes remain caught by parenthesised_writes too.
+        for body in [
+            "(p) += v;",
+            "(p)++;",
+            "++(p);",
+            "if (c) (p)++;",
+            "if (c) (p) += 1;",
+            "(p) >>= 1;",
+        ] {
+            assert!(parenthesised_writes(&texts(body)).contains("p"), "{body}");
+        }
     }
 
     #[test]

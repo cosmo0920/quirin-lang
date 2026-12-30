@@ -31,7 +31,7 @@ def reboundFormVectors : List (WriteForm × Bool) :=
   , (.parenStep, true)
   , (.parenAddress, true)
   , (.memberStore, false)
-  , (.comparison, true)
+  , (.comparison, false)
   , (.plainRead, false)
   , (.parenRead, false)
   ]
@@ -42,13 +42,13 @@ theorem rebound_form_vectors_hold :
 
 def groupOperandVectors : List (Head × Suffix × Bool) :=
   [ (.plain, .compound, true)
-  , (.plain, .greaterEqual, true)
+  , (.plain, .greaterEqual, false)
   , (.plain, .step, true)
-  , (.plain, .signs, true)
-  , (.control, .compound, true)
-  , (.control, .greaterEqual, true)
-  , (.control, .step, true)
-  , (.control, .signs, true)
+  , (.plain, .signs, false)
+  , (.control, .compound, false)
+  , (.control, .greaterEqual, false)
+  , (.control, .step, false)
+  , (.control, .signs, false)
   , (.applied, .compound, false)
   , (.applied, .greaterEqual, false)
   , (.applied, .step, false)
@@ -65,9 +65,9 @@ theorem group_operand_vectors_hold :
 
 def strictGroupOperandVectors : List (Head × Suffix × Bool) :=
   [ (.plain, .compound, true)
-  , (.plain, .greaterEqual, true)
+  , (.plain, .greaterEqual, false)
   , (.plain, .step, true)
-  , (.plain, .signs, true)
+  , (.plain, .signs, false)
   , (.control, .compound, false)
   , (.control, .greaterEqual, false)
   , (.control, .step, false)

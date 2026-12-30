@@ -2539,15 +2539,13 @@ pub(super) fn parameter_names(tokens: &[super::Token], function: &str) -> Option
 
 /// Whether the formal `name` is rebound or has its address taken in `body`.
 ///
-/// `body` arrives one token per punctuation character with only `->` fused,
-/// so the adjacency reading alone sees `NAME = …` and `& NAME`. Card
-/// FQ75-OTHER-ADJACENCY-WRITE-READERS (rule 13y amended) adds, as further
-/// refusals, the same reading of the fused stream (`NAME op= …`, `NAME ++`,
-/// `-- NAME`) and every parenthesised write (`( NAME ) = …`).
+/// `body` arrives one token per punctuation character with only `->` fused.
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS (rule 13y amended) checks the fused
+/// stream (`NAME = …`, `NAME op= …`, `NAME ++`, `-- NAME`, `& NAME`) and every
+/// parenthesised write (`( NAME ) = …`). Card GROUP-WRITE-READER-OVER-REFUSALS
+/// drops the pre-fuse adjacency pass so an unfused comparison `NAME = = …`
+/// (`x == y`) is no longer misread as a write of `NAME`.
 pub(super) fn rebound(body: &[&str], name: &str) -> bool {
-    if rebound_adjacent(body, name) {
-        return true;
-    }
     let single = crate::lexical_nested_assignment::unfused(body);
     let fused = super::container_publication::fuse(&single);
     let fused = fused
@@ -3392,9 +3390,12 @@ mod tests {
         // FQ75-OTHER-ADJACENCY-WRITE-READERS (rule 13y amended): `defined_body`
         // fuses `->` only, so `n -- > 0` arrives as `n - -> 0`.
         for body in [
+            "{ n = y ; }",
             "{ ( n ) = 0 ; }",
             "{ ( ( n ) ) = 0 ; }",
+            "{ ( n ) + = 1 ; }",
             "{ ( n ) + + ; }",
+            "{ + + ( n ) ; }",
             "{ - - ( n ) ; }",
             "{ ( n ) < < = 1 ; }",
             "{ if ( c ) ( n ) + + ; }",
@@ -3405,7 +3406,13 @@ mod tests {
         ] {
             assert!(rebound(&words(body), "n"), "{body}");
         }
+        // Card GROUP-WRITE-READER-OVER-REFUSALS: comparisons and non-write reads.
         for body in [
+            "{ if ( n = = y ) { } }",
+            "{ return n = = y ; }",
+            "{ if ( ( n ) = = y ) { } }",
+            "{ if ( ( n ) > = 1 ) { } }",
+            "{ x = ( n ) - - 1 ; }",
             "{ x = n + 1 ; }",
             "{ x = ( n ) - 1 ; }",
             "{ ( n ) -> f = 1 ; }",

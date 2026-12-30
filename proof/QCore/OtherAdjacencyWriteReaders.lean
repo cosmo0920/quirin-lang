@@ -55,10 +55,11 @@ def reboundOldSees : WriteForm → Bool
   | .plainAssign | .plainAddress | .comparison => true
   | _ => false
 
-/-- The amended `rebound`: the old reading or the amended reading of card
-FQ-75. -/
+/-- The amended `rebound` (narrowed by card GROUP-WRITE-READER-OVER-REFUSALS):
+the fused-stream adjacency reading plus parenthesised writes, so `x == y`
+(`.comparison`) is no longer misread as a write of `x`. -/
 def reboundSees (form : WriteForm) : Bool :=
-  reboundOldSees form || amendedSees form
+  amendedSees form
 
 /-- The gap: a step, a compound and every parenthesised write is a write the
 old check did not see. -/
@@ -67,15 +68,20 @@ theorem the_old_check_missed_writes :
       .parenAddress].all (fun form => isWrite form && !reboundOldSees form) = true := by
   decide
 
+/-- The narrowed `rebound` sees exactly the writes (exactness). -/
+theorem the_amended_check_is_exact (form : WriteForm) :
+    reboundSees form = isWrite form := by
+  simp [reboundSees, the_amended_reading_is_exact]
+
 /-- Every write is seen. -/
 theorem the_amended_check_sees_every_write (form : WriteForm)
     (h : isWrite form = true) : reboundSees form = true := by
   simp [reboundSees, the_amended_reading_is_exact, h]
 
-/-- What the old check refused, the amended check refuses. -/
-theorem the_amended_check_keeps_every_refusal (form : WriteForm)
-    (h : reboundOldSees form = true) : reboundSees form = true := by
-  simp [reboundSees, h]
+/-- Precision: `x == y` (`.comparison`) is no longer misread as a write. -/
+theorem the_amended_check_does_not_misread_comparison :
+    reboundOldSees .comparison = true ∧ reboundSees .comparison = false := by
+  decide
 
 /-- Whether the check calls `n` rebound in `body`. -/
 def rebound (body : Body) (n : Nat) : Bool :=
@@ -190,22 +196,30 @@ def groupWritesOld : Head → Suffix → Bool
   | .plain, _ | .control, _ => true
   | _, _ => false
 
-/-- The amended group reading (`parenthesised_names`, rule 10o's readers). -/
+/-- The amended group reading (`parenthesised_writes` / `parenthesised_names`,
+narrowed by card GROUP-WRITE-READER-OVER-REFUSALS): excludes controlling
+expressions (`if (p) ++q;`), `(p) >= 1`, and `(p) - -1`. -/
 def groupWrites : Head → Suffix → Bool
-  | .plain, _ | .control, _ => true
-  | .closed, .compound | .closed, .step => true
+  | .plain, .compound | .plain, .step | .closed, .compound | .closed, .step => true
   | _, _ => false
 
-/-- The reading of this card's readers (`written_in_parentheses`): a
-controlling expression is no operand of the statement after it. -/
-def strictGroupWrites : Head → Suffix → Bool
-  | .control, _ => false
-  | head, suffix => groupWrites head suffix
+/-- `written_in_parentheses`: coincides with `groupWrites` after card
+GROUP-WRITE-READER-OVER-REFUSALS. -/
+def strictGroupWrites (head : Head) (suffix : Suffix) : Bool :=
+  groupWrites head suffix
 
-/-- The amendment only adds writes, so rule 10o's readers only refuse more. -/
-theorem the_group_reading_keeps_every_write (head : Head) (suffix : Suffix)
-    (h : groupWritesOld head suffix = true) : groupWrites head suffix = true := by
-  cases head <;> simp_all [groupWritesOld, groupWrites]
+/-- Both group readings are exact for C's group writes. -/
+theorem the_group_reading_is_exact (head : Head) (suffix : Suffix) :
+    groupWrites head suffix = groupIsWritten head suffix ∧
+      strictGroupWrites head suffix = groupIsWritten head suffix := by
+  cases head <;> cases suffix <;> decide
+
+/-- Precision: `if (p) ++q;`, `(p) >= 1`, and `(p) - -1` are not misread as writes. -/
+theorem the_group_reading_does_not_misread_reads :
+    groupWrites .control .step = false ∧
+      groupWrites .plain .greaterEqual = false ∧
+      groupWrites .plain .signs = false := by
+  decide
 
 /-- Both readings see every write. -/
 theorem every_group_write_is_seen (head : Head) (suffix : Suffix)
