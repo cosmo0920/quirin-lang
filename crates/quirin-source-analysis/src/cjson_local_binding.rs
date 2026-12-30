@@ -233,6 +233,62 @@ fn equations(heap: &Heap, sequence: &[u64]) -> Result<(), String> {
     Ok(())
 }
 
+fn registered_terms(
+    names: &[&str],
+) -> Result<Vec<qcore_schemas::quant_proposition::Parameter>, String> {
+    let mut terms = names
+        .iter()
+        .map(|name| {
+            qcore_frontend::premise_formula::rendered_parameter_sort(name)
+                .map(|sort| qcore_schemas::quant_proposition::Parameter {
+                    name: (*name).to_owned(),
+                    sort,
+                })
+                .ok_or_else(|| format!("cjson native receipt: `#{name}` is not a registered term"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    terms.sort_by(|a, b| a.name.cmp(&b.name));
+    terms.dedup();
+    if terms.is_empty() || terms.len() != names.len() {
+        return Err("cjson native receipt: empty or duplicate term reference".into());
+    }
+    Ok(terms)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct HeapModelView {
+    case: (usize, Option<usize>),
+    parent: u64,
+    children_before: Vec<u64>,
+    children_after: Vec<u64>,
+    rank_before: BTreeMap<String, usize>,
+    rank_after: BTreeMap<String, usize>,
+    live_domain: Vec<u64>,
+    owned_child_terms: Vec<qcore_schemas::quant_proposition::Parameter>,
+    next_prev_terms: Vec<qcore_schemas::quant_proposition::Parameter>,
+    trace_terms: Vec<qcore_schemas::quant_proposition::Parameter>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct OpenSymbolicObligation {
+    proposition: &'static str,
+    atom_ids: Vec<&'static str>,
+    disposition: qcore_schemas::hypothesis::Disposition,
+    terms: Vec<qcore_schemas::quant_proposition::Parameter>,
+}
+
+const UNIVERSAL_DETACH_ATOMS: [&str; 9] = [
+    "detach_chain",
+    "detach_distinct",
+    "detach_empty",
+    "detach_first_prev",
+    "detach_last_next",
+    "detach_link_targets",
+    "detach_no_writer",
+    "detach_parent_outside",
+    "detach_predecessor",
+];
+
 /// Cannot be imported from a serialized receipt.
 ///
 /// ```compile_fail
@@ -246,15 +302,21 @@ pub struct CheckedNativeDomain {
     source: CheckedSource,
     complete_case_domain: Vec<(usize, Option<usize>)>,
     native_observation_sha256: String,
-    heap_model_views: Vec<serde_json::Value>,
+    heap_model_views: Vec<HeapModelView>,
     finite_equations: [&'static str; 8],
     prerequisites: [&'static str; 3],
-    universal_atoms: &'static str,
-    no_writer_trace: &'static str,
+    open_universal_atoms: OpenSymbolicObligation,
+    open_no_writer: OpenSymbolicObligation,
 }
 impl CheckedNativeDomain {
     pub fn case_count(&self) -> usize {
         self.complete_case_domain.len()
+    }
+
+    pub fn receipt_digest(&self) -> Result<String, String> {
+        Ok(qcore_schemas::sha256_hex(
+            &serde_json::to_vec(self).map_err(|e| e.to_string())?,
+        ))
     }
 }
 
@@ -317,20 +379,81 @@ fn check_native_domain(
         }
         equations(&c.after, &remaining)?;
     }
+    let owned_child_terms = registered_terms(&["children", "owned", "source_corresponds"])?;
+    let next_prev_terms = registered_terms(&["child", "next", "next_reach", "prev"])?;
+    let trace_terms =
+        registered_terms(&["concurrent", "keeps_links", "runs", "source_corresponds"])?;
+    let universal_terms = registered_terms(&[
+        "child",
+        "children",
+        "concurrent",
+        "first",
+        "keeps_links",
+        "last",
+        "live",
+        "next",
+        "next_reach",
+        "nodup",
+        "owned",
+        "parent",
+        "pred",
+        "prev",
+        "runs",
+        "source_corresponds",
+    ])?;
+    let no_writer_terms = registered_terms(&[
+        "concurrent",
+        "keeps_links",
+        "parent",
+        "runs",
+        "source_corresponds",
+    ])?;
     Ok(CheckedNativeDomain {
-        schema: "cjson-local-source-heap.v1",
+        schema: "cjson-local-source-heap.v2",
         claim: "typed-detach-body-and-complete-finite-native-heap-equations",
         source,
         complete_case_domain: domain.into_iter().collect(),
         native_observation_sha256: qcore_schemas::sha256_hex(
             &serde_json::to_vec(presented).map_err(|e| e.to_string())?,
         ),
-        heap_model_views: presented.iter().map(|case| {
-            let before=case.before.nodes.iter().map(|node|node.id).collect::<Vec<_>>();
-            let after=before.iter().enumerate().filter(|(i,_)|Some(*i)!=case.index).map(|(_,id)|*id).collect::<Vec<_>>();
-            let rank=|sequence:&[u64]|sequence.iter().enumerate().map(|(index,id)|(id.to_string(),index+1)).collect::<BTreeMap<_,_>>();
-            serde_json::json!({"case":[case.length,case.index],"parent":case.before.parent,"children_before":before,"children_after":after,"rank_before":rank(&before),"rank_after":rank(&after),"live_domain":case.before.allocations,"ownedChild_interpretation":"membership in exact selected finite sequence only; no arbitrary C custody claim","next_prev_interpretation":"exact native field map; absent IDs map to None","trace_interpretation":"Open; no interleaving trace supplied"})
-        }).collect(),
+        heap_model_views: presented
+            .iter()
+            .map(|case| {
+                let before = case
+                    .before
+                    .nodes
+                    .iter()
+                    .map(|node| node.id)
+                    .collect::<Vec<_>>();
+                let after = before
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| Some(*i) != case.index)
+                    .map(|(_, id)| *id)
+                    .collect::<Vec<_>>();
+                let rank = |sequence: &[u64]| {
+                    sequence
+                        .iter()
+                        .enumerate()
+                        .map(|(index, id)| (id.to_string(), index + 1))
+                        .collect::<BTreeMap<_, _>>()
+                };
+                let rank_before = rank(&before);
+                let rank_after = rank(&after);
+                HeapModelView {
+                    case: (case.length, case.index),
+                    parent: case.before.parent,
+                    children_before: before,
+                    children_after: after,
+                    rank_before,
+                    rank_after,
+                    live_domain: case.before.allocations.clone(),
+                    owned_child_terms: owned_child_terms.clone(),
+                    next_prev_terms: next_prev_terms.clone(),
+                    trace_terms: trace_terms.clone(),
+                }
+            })
+            .collect(),
         finite_equations: [
             "chain",
             "distinct",
@@ -342,8 +465,18 @@ fn check_native_domain(
             "predecessor",
         ],
         prerequisites: required,
-        universal_atoms: "open",
-        no_writer_trace: "open-no-interleaving-trace-proved",
+        open_universal_atoms: OpenSymbolicObligation {
+            proposition: "QCore.CjsonRepresentationPremises",
+            atom_ids: UNIVERSAL_DETACH_ATOMS.to_vec(),
+            disposition: qcore_schemas::hypothesis::Disposition::Open,
+            terms: universal_terms,
+        },
+        open_no_writer: OpenSymbolicObligation {
+            proposition: "QCore.CjsonRepresentationPremises.noWriter",
+            atom_ids: vec!["detach_no_writer"],
+            disposition: qcore_schemas::hypothesis::Disposition::Open,
+            terms: no_writer_terms,
+        },
     })
 }
 
@@ -600,6 +733,142 @@ mod tests {
             assert!(check_native_domain(source.clone(), &held, &held, &missing).is_err());
         }
     }
+
+    #[test]
+    fn native_receipt_uses_typed_symbolic_term_references_only() {
+        use qcore_contract::formal_binding::{ValueKind, classify};
+        use qcore_schemas::quant_proposition::Parameter;
+
+        let source = checked();
+        let held = cases();
+        let guards = requirements();
+        let receipt = check_native_domain(source.clone(), &held, &held, &guards).unwrap();
+        let receipt_json = serde_json::to_string(&receipt).unwrap();
+        let receipt_value: serde_json::Value = serde_json::from_str(&receipt_json).unwrap();
+
+        assert_eq!(receipt_value["schema"], "cjson-local-source-heap.v2");
+        assert_eq!(
+            receipt.receipt_digest().unwrap(),
+            qcore_schemas::sha256_hex(receipt_json.as_bytes())
+        );
+
+        for retired in [
+            "ownedChild_interpretation",
+            "next_prev_interpretation",
+            "trace_interpretation",
+            "\"universal_atoms\"",
+            "\"no_writer_trace\"",
+            "open-no-interleaving-trace-proved",
+            "membership in exact selected finite sequence only",
+            "exact native field map",
+            "Open; no interleaving trace supplied",
+        ] {
+            assert!(
+                !receipt_json.contains(retired),
+                "retired prose/slug `{retired}` must not appear in native receipt"
+            );
+        }
+
+        let assert_symbolic_terms = |value: &serde_json::Value, expected: &[&str]| {
+            let terms: Vec<Parameter> = serde_json::from_value(value.clone()).unwrap();
+            let canonical = serde_json::to_string(&terms).unwrap();
+            assert_eq!(
+                classify(&canonical, &[]),
+                ValueKind::Terms {
+                    canonical: true,
+                    resolved: true,
+                }
+            );
+            let names = terms.iter().map(|t| t.name.as_str()).collect::<Vec<_>>();
+            assert_eq!(names, expected);
+        };
+
+        let views = receipt_value["heap_model_views"].as_array().unwrap();
+        assert_eq!(views.len(), 11);
+        for view in views {
+            assert_symbolic_terms(
+                &view["owned_child_terms"],
+                &["children", "owned", "source_corresponds"],
+            );
+            assert_symbolic_terms(
+                &view["next_prev_terms"],
+                &["child", "next", "next_reach", "prev"],
+            );
+            assert_symbolic_terms(
+                &view["trace_terms"],
+                &["concurrent", "keeps_links", "runs", "source_corresponds"],
+            );
+        }
+
+        assert_eq!(
+            receipt_value["open_universal_atoms"]["proposition"],
+            "QCore.CjsonRepresentationPremises"
+        );
+        assert_eq!(receipt_value["open_universal_atoms"]["disposition"], "open");
+        let universal_atoms = receipt_value["open_universal_atoms"]["atom_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(universal_atoms, UNIVERSAL_DETACH_ATOMS);
+        assert_symbolic_terms(
+            &receipt_value["open_universal_atoms"]["terms"],
+            &[
+                "child",
+                "children",
+                "concurrent",
+                "first",
+                "keeps_links",
+                "last",
+                "live",
+                "next",
+                "next_reach",
+                "nodup",
+                "owned",
+                "parent",
+                "pred",
+                "prev",
+                "runs",
+                "source_corresponds",
+            ],
+        );
+
+        assert_eq!(
+            receipt_value["open_no_writer"]["proposition"],
+            "QCore.CjsonRepresentationPremises.noWriter"
+        );
+        assert_eq!(receipt_value["open_no_writer"]["disposition"], "open");
+        assert_eq!(
+            receipt_value["open_no_writer"]["atom_ids"],
+            serde_json::json!(["detach_no_writer"])
+        );
+        assert_symbolic_terms(
+            &receipt_value["open_no_writer"]["terms"],
+            &[
+                "concurrent",
+                "keeps_links",
+                "parent",
+                "runs",
+                "source_corresponds",
+            ],
+        );
+
+        let flow = receipt
+            .evaluate_scoped_flow(&source.context, "entry_and_post")
+            .unwrap();
+        let flow_json = serde_json::to_string(&flow).unwrap();
+        assert!(!flow_json.contains("\"universal_atoms\""));
+        let flow_value: serde_json::Value = serde_json::from_str(&flow_json).unwrap();
+        assert_eq!(
+            flow_value["open_universal_atoms"],
+            receipt_value["open_universal_atoms"]
+        );
+        assert_eq!(
+            flow.evaluation().disposition,
+            qcore_schemas::hypothesis::Disposition::Supported
+        );
+    }
 }
 
 // This graph has only new finite-domain propositions. It does not name or
@@ -629,7 +898,7 @@ pub struct CheckedFlow {
     bounded_graph_sha256: String,
     original_graph_sha256: String,
     result: qcore_schemas::premise_flow::ProposedEvaluation,
-    universal_atoms: &'static str,
+    open_universal_atoms: OpenSymbolicObligation,
 }
 impl CheckedFlow {
     pub fn evaluation(&self) -> &qcore_schemas::premise_flow::ProposedEvaluation {
@@ -818,7 +1087,7 @@ impl CheckedNativeDomain {
             bounded_graph_sha256: qcore_contract::hypothesis::digest(graph)?,
             original_graph_sha256: self.source.graph_sha256.clone(),
             result,
-            universal_atoms: "open",
+            open_universal_atoms: self.open_universal_atoms.clone(),
         })
     }
 }
