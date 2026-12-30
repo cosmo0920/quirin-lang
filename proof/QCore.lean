@@ -861,6 +861,7 @@ import QCore.UncastLaterLowerings
 import QCore.UncastReturnAttribution
 import QCore.UncheckedLinkage
 import QCore.UncontractedAccessAttribution
+import QCore.UninitConditionAssignment
 import QCore.UnionArmLayout
 import QCore.UnionBitfieldPlace
 import QCore.UnmapWrapper

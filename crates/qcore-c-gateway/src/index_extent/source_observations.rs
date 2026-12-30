@@ -822,6 +822,58 @@ fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
+/// Card `UNINIT-ARG-CONDITION-ASSIGNMENT`: automatic locals unconditionally
+/// written by a plain assignment (`v = rhs`) whenever `node` is evaluated to
+/// completion. Short-circuited right-hand sides (`&&`, `||`), conditional
+/// branches (`?:`), unevaluated operands (`sizeof`), GNU statement expressions
+/// (`({ ... })`), and unknown AST node kinds are skipped fail-closed.
+fn collect_expr_must_assigned(node: &Value, out: &mut BTreeSet<String>) {
+    let children = crate::typed_c_ast::children(node);
+    match kind(node) {
+        "BinaryOperator" => {
+            if let [left, right] = children {
+                match node["opcode"].as_str() {
+                    Some("=") => {
+                        collect_expr_must_assigned(right, out);
+                        collect_expr_must_assigned(left, out);
+                        if let Some((id, _, _)) = decl_ref(left) {
+                            out.insert(id.to_owned());
+                        }
+                    }
+                    Some("&&" | "||") => {
+                        // Only the left operand is unconditionally evaluated.
+                        collect_expr_must_assigned(left, out);
+                    }
+                    _ => {
+                        collect_expr_must_assigned(left, out);
+                        collect_expr_must_assigned(right, out);
+                    }
+                }
+            }
+        }
+        "ConditionalOperator" => {
+            if let [cond, _, _] = children {
+                collect_expr_must_assigned(cond, out);
+            }
+        }
+        "ParenExpr"
+        | "ImplicitCastExpr"
+        | "CStyleCastExpr"
+        | "UnaryOperator"
+        | "CallExpr"
+        | "MemberExpr"
+        | "ArraySubscriptExpr"
+        | "CompoundAssignOperator"
+        | "ConstantExpr"
+        | "InitListExpr" => {
+            for child in children {
+                collect_expr_must_assigned(child, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): the walk reads a
 /// loop body once, from the incoming state, so a status recorded before the
 /// loop would reach a later pass although a statement of the loop rewrote its
@@ -3380,13 +3432,11 @@ impl Review<'_> {
                         install_sentinel_invariants(state, &verified);
                     }
                 }
-                // The initializer of a `for` loop always executes before the
-                // first condition test (C11 §6.8.5.3), so variables initialized
-                // there remain initialized after the loop even on zero passes.
-                let after_init = state.clone();
                 self.walk(condition_variable, state);
                 self.walk(condition, state);
-                // The state at the first condition test.
+                // The state at the first condition test. Both `init` and the
+                // first `condition` evaluation always execute before a `for`
+                // loop can exit (C11 §6.8.5.3).
                 let entry = state.clone();
                 let saved = self.enter_loop();
                 // A later pass starts after the increment. Reading it from the
@@ -3434,11 +3484,11 @@ impl Review<'_> {
                         state.returned = true;
                     }
                 } else {
-                    // The loop exits at a condition test; `after_init` preserves
-                    // `init`'s guaranteed initializations while keeping loop-body
-                    // status facts weakened.
+                    // The loop exits at a condition test; `entry` reflects both
+                    // `init` and the first `condition` evaluation (C11 §6.8.5.3),
+                    // preserving guaranteed initializations from both while
+                    // keeping short-circuited RHS and loop-body writes unproved.
                     state.join(entry);
-                    state.join(after_init);
                     if let Some(exit) = break_exit {
                         state.join(exit);
                     }
@@ -6535,6 +6585,21 @@ impl Review<'_> {
         self.loop_events(std::slice::from_ref(node), state);
     }
 
+    /// Card `UNINIT-ARG-CONDITION-ASSIGNMENT`: discharge automatic locals
+    /// unconditionally assigned by a plain assignment (`v = rhs`) inside an
+    /// expression that is guaranteed to have been evaluated on the current
+    /// edge (such as the RHS of `&&` on the true edge). Short-circuited
+    /// subexpressions (`&&`/`||` RHS, `?:` arms), unevaluated operands
+    /// (`sizeof`), GNU statement expressions, and unknown AST nodes are
+    /// skipped fail-closed.
+    fn discharge_expr_must_assigned(&self, node: &Value, state: &mut State) {
+        let mut assigned = BTreeSet::new();
+        collect_expr_must_assigned(node, &mut assigned);
+        for id in assigned {
+            state.missing.remove(&id);
+        }
+    }
+
     /// The stores, calls, assembly and labels of a loop, any of which may
     /// precede any other on a later pass. The variables a loop names in a
     /// write are [`drop_loop_written_statuses`]'s.
@@ -7106,6 +7171,7 @@ impl Review<'_> {
                 Some("&&") if truth => {
                     self.on_edge(left, true, state);
                     self.apply_effects(right, state);
+                    self.discharge_expr_must_assigned(right, state);
                     self.on_edge(right, true, state);
                     return;
                 }
@@ -14633,5 +14699,219 @@ void bad_redefined_memcpy(const char *src) {
             }),
             "unit-defined memcpy must stay non-Safe (fail-closed), got {rows:?}"
         );
+    }
+
+    #[test]
+    fn uninit_arg_condition_assignment_positive_and_fail_closed_controls() {
+        // Card UNINIT-ARG-CONDITION-ASSIGNMENT: LLP64-safe fixture.
+        let src = r#"
+void *next_buf(void);
+void *get_elem(int i);
+int get_a(void);
+int get_b(void);
+int check_ptr(void *p);
+void use_ptr(void *p);
+void use_int(int v);
+void use_two(int a, int b);
+
+void ok_while_and_rhs_assign(int a) {
+    void *rkbuf;
+    while (a && (rkbuf = next_buf())) {
+        use_ptr(rkbuf);
+    }
+}
+
+void ok_if_and_cmp_two_assigns(int x) {
+    int n, o;
+    if (x && (n = get_a()) >= (o = get_b())) {
+        use_two(n, o);
+    }
+}
+
+void ok_if_and_chained_use_in_cond_and_body(int x) {
+    void *p;
+    if (x && (p = next_buf()) && check_ptr(p)) {
+        use_ptr(p);
+    }
+}
+
+void ok_for_init_after_loop(int n) {
+    int j;
+    for (j = 0; j < n; j++) {
+    }
+    use_int(j);
+}
+
+void ok_for_unconditional_cond_after_loop(void) {
+    void *elem;
+    for (int i = 0; (elem = get_elem(i)) != 0; i++) {
+        use_ptr(elem);
+    }
+    use_ptr(elem);
+}
+
+void ok_for_and_rhs_cond_in_body(int n) {
+    void *elem;
+    for (int i = 0; i < n && (elem = get_elem(i)) != 0; i++) {
+        use_ptr(elem);
+    }
+}
+
+void ok_if_else_both_init_after_and(int x) {
+    int v;
+    if (x && (v = get_a()) > 0) {
+        use_int(v);
+    } else {
+        v = 0;
+    }
+    use_int(v);
+}
+
+void ok_if_and_else_returns(int x) {
+    int v;
+    if (x && (v = get_a()) > 0) {
+    } else {
+        return;
+    }
+    use_int(v);
+}
+
+void ok_if_negated_and_in_else(int x) {
+    int v;
+    if (!(x && (v = get_a()) > 0)) {
+        return;
+    }
+    use_int(v);
+}
+
+void bad_if_and_rhs_in_else(int x) {
+    int v;
+    if (x && (v = get_a()) > 0) {
+    } else {
+        use_int(v);
+    }
+}
+
+void bad_if_and_rhs_after_if(int x) {
+    int v;
+    if (x && (v = get_a()) > 0) {
+        use_int(v);
+    }
+    use_int(v);
+}
+
+void bad_while_and_rhs_after_loop(int a) {
+    void *rkbuf;
+    while (a && (rkbuf = next_buf())) {
+        use_ptr(rkbuf);
+    }
+    use_ptr(rkbuf);
+}
+
+void bad_for_and_rhs_after_loop(int n) {
+    void *elem;
+    for (int i = 0; i < n && (elem = get_elem(i)) != 0; i++) {
+        use_ptr(elem);
+    }
+    use_ptr(elem);
+}
+
+void bad_for_body_only_after_loop(int n) {
+    int v;
+    for (int i = 0; i < n; i++) {
+        v = i;
+    }
+    use_int(v);
+}
+
+void bad_if_or_rhs_in_then(int x) {
+    int v;
+    if (x || (v = get_a()) > 0) {
+        use_int(v);
+    }
+}
+
+void bad_if_or_rhs_in_else(int x) {
+    int v;
+    if (x || (v = get_a()) > 0) {
+    } else {
+        use_int(v);
+    }
+}
+
+void bad_if_and_nested_or_rhs(int x, int y) {
+    int v;
+    if (x && (y || (v = get_a()) > 0)) {
+        use_int(v);
+    }
+}
+
+void bad_if_and_negated_inner_and(int x, int y) {
+    int v;
+    if (x && !(y && (v = get_a()) > 0)) {
+        use_int(v);
+    }
+}
+
+void bad_if_and_ternary_branch(int x, int y) {
+    int v;
+    if (x && (y ? (v = get_a()) : 1)) {
+        use_int(v);
+    }
+}
+
+void bad_if_and_sizeof_assign(int x) {
+    int v;
+    if (x && sizeof(v = get_a())) {
+        use_int(v);
+    }
+}
+"#;
+        let obs = observe(src, &ResourceContracts::default());
+        for ok_fn in [
+            "ok_while_and_rhs_assign",
+            "ok_if_and_cmp_two_assigns",
+            "ok_if_and_chained_use_in_cond_and_body",
+            "ok_for_init_after_loop",
+            "ok_for_unconditional_cond_after_loop",
+            "ok_for_and_rhs_cond_in_body",
+            "ok_if_else_both_init_after_and",
+            "ok_if_and_else_returns",
+            "ok_if_negated_and_in_else",
+        ] {
+            let has_uninit = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+            });
+            assert!(
+                !has_uninit,
+                "{ok_fn} must prove initialization (no UninitializedCallArgument), got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+        for bad_fn in [
+            "bad_if_and_rhs_in_else",
+            "bad_if_and_rhs_after_if",
+            "bad_while_and_rhs_after_loop",
+            "bad_for_and_rhs_after_loop",
+            "bad_for_body_only_after_loop",
+            "bad_if_or_rhs_in_then",
+            "bad_if_or_rhs_in_else",
+            "bad_if_and_nested_or_rhs",
+            "bad_if_and_negated_inner_and",
+            "bad_if_and_ternary_branch",
+            "bad_if_and_sizeof_assign",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                }),
+                "{bad_fn} must stay fail-closed Unknown UninitializedCallArgument, got {rows:?}"
+            );
+        }
     }
 }
