@@ -1667,35 +1667,62 @@ fn read_declaration(
     }
     // The specifier prefix. A call statement has none, which is what separates
     // `f(x);` from `int f(int);`.
+    //
+    // Card DECLSPEC-PREFIX-PAREN-SKIP: walk backwards across both specifier
+    // tokens and balanced parenthesized prefix annotations (`__declspec(...)`,
+    // `__attribute__((...))`, `__attribute((...))`) so every annotation before
+    // or inside the specifier prefix is checked against the closed ABI-neutral
+    // allowlist and any unknown or type/layout-altering annotation (such as
+    // `__attribute__((mode(...)))` or `__declspec(mystery)`) refuses
+    // fail-closed.
     let mut start = index;
+    let mut raw_prefix_rev: Vec<&str> = Vec::new();
+    let mut annotation_refusal: Option<AbiRefusal> = None;
     while start > 0 {
         let previous = texts[start - 1];
+        if previous == ")" {
+            let Some(open) = matching_open(texts, start - 1) else {
+                break;
+            };
+            if open > 0
+                && matches!(
+                    texts[open - 1],
+                    "__declspec" | "__attribute__" | "__attribute"
+                )
+            {
+                let introducer = texts[open - 1];
+                let inner = &texts[open + 1..start - 1];
+                if let Err(refusal) = validate_prefix_annotation(introducer, inner) {
+                    annotation_refusal.get_or_insert(refusal);
+                }
+                start = open - 1;
+                continue;
+            }
+            break;
+        }
         if previous == "*"
             || QUALIFIERS.contains(&previous)
             || DISCARDED_SPECIFIERS.contains(&previous)
             || matches!(previous, "struct" | "union" | "enum")
             || (is_c_identifier(previous) && !RESERVED_NON_SPECIFIERS.contains(&previous))
         {
+            raw_prefix_rev.push(previous);
             start -= 1;
             continue;
         }
         break;
     }
-    if start == index {
+    if raw_prefix_rev.is_empty() {
         return None;
     }
-    // Card DECLSPEC-PREFIX-PAREN-SKIP: the backwards specifier scan stops at
-    // `)`, so any leading `__declspec(...)` sits immediately before `start`
-    // rather than inside `prefix`. Walk backwards across leading
-    // `__declspec(...)` groups and refuse any argument outside the closed
-    // non-type MSVC annotation set (e.g. `align(...)`, `naked`, unknown).
-    if let Err(refusal) = validate_leading_declspecs(texts, start) {
+    raw_prefix_rev.reverse();
+    if raw_prefix_rev.contains(&"typedef") {
+        return None;
+    }
+    if let Some(refusal) = annotation_refusal {
         return Some(Err(refusal));
     }
-    let mut prefix = &texts[start..index];
-    if prefix.contains(&"typedef") {
-        return None;
-    }
+    let mut prefix: &[&str] = &raw_prefix_rev;
     // Card W43-LIBC-ABI-READER-SHAPES: GNU `__extension__` before a
     // declaration only suppresses pedantic diagnostics for it and is no part
     // of its type (GCC manual, Alternate Keywords); glibc writes it before
@@ -1799,66 +1826,145 @@ fn read_declaration(
     }))
 }
 
-/// Card **DECLSPEC-PREFIX-PAREN-SKIP**: validate any `__declspec(...)`
-/// groups immediately preceding a declaration's specifier prefix.
+/// Card **DECLSPEC-PREFIX-PAREN-SKIP**: validate one balanced parenthesized
+/// prefix annotation (`__declspec(...)`, `__attribute__((...))`, or
+/// `__attribute((...))`) encountered while walking backwards across a
+/// declaration's specifier prefix.
 ///
-/// The backwards specifier scan stops at `)`, so leading `__declspec(...)`
-/// annotations sit just before `start`. Known non-type MSVC annotations
-/// (UCRT's `allocator`/`restrict`, Win32's `dllimport`/`dllexport`,
-/// `noreturn`/`nothrow`/`noalias`/`deprecated`) are accepted; any other
-/// `__declspec(...)` argument (such as `align(...)`, `naked`, or an unknown
-/// name) refuses the declaration.
-fn validate_leading_declspecs(texts: &[&str], mut cursor: usize) -> Result<(), AbiRefusal> {
-    while cursor > 0 {
-        while cursor > 0 && DISCARDED_SPECIFIERS.contains(&texts[cursor - 1]) {
-            cursor -= 1;
-        }
-        if cursor == 0 || texts[cursor - 1] != ")" {
-            break;
-        }
-        let close = cursor - 1;
-        let mut depth = 0usize;
-        let mut open = None;
-        for pos in (0..=close).rev() {
-            match texts[pos] {
-                ")" => depth += 1,
-                "(" => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        open = Some(pos);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        let Some(open) = open else {
-            break;
-        };
-        if open == 0 || texts[open - 1] != "__declspec" {
-            break;
-        }
-        let inner = &texts[open + 1..close];
-        if !is_known_non_type_declspec(inner) {
-            return Err(AbiRefusal::UnreadableDeclaration);
-        }
-        cursor = open - 1;
+/// Known ABI-neutral annotations (MSVC `dllimport`/`dllexport`/`allocator`/
+/// `restrict`/`noreturn`/`nothrow`/`noalias`/`deprecated` and GNU non-type,
+/// non-calling-convention function attributes such as `nothrow`, `noreturn`,
+/// `nonnull(...)`, `malloc`, `warn_unused_result`, `format(...)`, `unused`,
+/// `noinline`, `pure`, `const`, `leaf`, `cold`, `hot`, `visibility(...)`, etc.)
+/// are accepted; any unknown, malformed, layout-affecting, calling-convention,
+/// or type-altering annotation (such as `__attribute__((mode(...)))`,
+/// `__attribute__((vector_size(...)))`, `__attribute__((regparm(...)))`,
+/// `__declspec(align(...))`, `__declspec(naked)`, or `__declspec(mystery)`)
+/// refuses the declaration fail-closed.
+fn validate_prefix_annotation(introducer: &str, inner: &[&str]) -> Result<(), AbiRefusal> {
+    let admitted = match introducer {
+        "__declspec" => is_known_non_type_declspec(inner),
+        "__attribute__" | "__attribute" => is_known_non_type_gnu_attribute(inner),
+        _ => false,
+    };
+    if admitted {
+        Ok(())
+    } else {
+        Err(AbiRefusal::UnreadableDeclaration)
     }
-    Ok(())
 }
 
 fn is_known_non_type_declspec(inner: &[&str]) -> bool {
-    matches!(
-        inner,
-        ["allocator"
-            | "restrict"
-            | "dllimport"
-            | "dllexport"
-            | "noreturn"
-            | "nothrow"
-            | "noalias"
-            | "deprecated"]
-    ) || (inner.len() == 4 && inner[0] == "deprecated" && inner[1] == "(" && inner[3] == ")")
+    if inner.is_empty() {
+        return false;
+    }
+    let mut pos = 0usize;
+    while pos < inner.len() {
+        match inner[pos] {
+            "allocator" | "restrict" | "dllimport" | "dllexport" | "noreturn" | "nothrow"
+            | "noalias" => {
+                pos += 1;
+            }
+            "deprecated" => {
+                if inner.get(pos + 1) == Some(&"(") {
+                    let Some(close) = matching_close(inner, pos + 1) else {
+                        return false;
+                    };
+                    if close != pos + 3 {
+                        return false;
+                    }
+                    pos = close + 1;
+                } else {
+                    pos += 1;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Canonicalize a GNU attribute name: `__foo__` and `foo` denote the same
+/// attribute when the double-underscore form wraps a non-empty core.
+fn canonical_gnu_attribute_name(raw: &str) -> &str {
+    if raw.len() > 4 && raw.starts_with("__") && raw.ends_with("__") {
+        &raw[2..raw.len() - 2]
+    } else {
+        raw
+    }
+}
+
+/// Closed allowlist of ABI-neutral GNU `__attribute__((...))` function
+/// annotations that cannot alter projected types, widths, struct layouts,
+/// or calling conventions.
+fn is_known_non_type_gnu_attribute(inner: &[&str]) -> bool {
+    // GNU syntax requires double parentheses: `__attribute__(( ... ))`.
+    if inner.len() < 3
+        || inner.first() != Some(&"(")
+        || inner.last() != Some(&")")
+        || matching_close(inner, 0) != Some(inner.len() - 1)
+    {
+        return false;
+    }
+    let list = &inner[1..inner.len() - 1];
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    let mut count = 0usize;
+    for (idx, token) in list.iter().enumerate() {
+        match *token {
+            "(" => depth += 1,
+            ")" => {
+                if depth == 0 {
+                    return false;
+                }
+                depth -= 1;
+            }
+            "," if depth == 0 => {
+                if !is_known_non_type_gnu_attribute_item(&list[start..idx]) {
+                    return false;
+                }
+                count += 1;
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 || !is_known_non_type_gnu_attribute_item(&list[start..]) {
+        return false;
+    }
+    count + 1 > 0
+}
+
+fn is_known_non_type_gnu_attribute_item(item: &[&str]) -> bool {
+    let Some((&raw_name, rest)) = item.split_first() else {
+        return false;
+    };
+    if !is_c_identifier(raw_name) {
+        return false;
+    }
+    let has_args = if rest.is_empty() {
+        false
+    } else if rest.first() == Some(&"(")
+        && rest.last() == Some(&")")
+        && matching_close(rest, 0) == Some(rest.len() - 1)
+    {
+        true
+    } else {
+        return false;
+    };
+    match canonical_gnu_attribute_name(raw_name) {
+        // Argument-free ABI-neutral function attributes.
+        "noreturn" | "nothrow" | "leaf" | "malloc" | "pure" | "const" | "cold" | "hot"
+        | "unused" | "used" | "noinline" | "always_inline" | "gnu_inline" | "artificial"
+        | "flatten" | "warn_unused_result" | "returns_nonnull" | "returns_twice" | "weak"
+        | "dllimport" | "dllexport" => !has_args,
+        // ABI-neutral diagnostic/aliasing/visibility attributes with optional
+        // or required parenthesized arguments.
+        "nonnull" | "deprecated" | "sentinel" | "constructor" | "destructor" => true,
+        "format" | "format_arg" | "visibility" | "alloc_size" | "alloc_align" | "access"
+        | "warning" | "error" | "diagnose_if" | "unavailable" => has_args,
+        _ => false,
+    }
 }
 
 /// Whether the currently analysed translation unit has an explicit Windows/MSVC

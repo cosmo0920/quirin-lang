@@ -242,4 +242,92 @@ theorem unknown_leading_declspec_refuses (s : Signature) (d : CDeclaration) :
 theorem known_leading_declspec_preserves_declaration (d : CDeclaration) :
     readLeadingDeclspec true d = d := by rfl
 
+/-- Classification of one parenthesized prefix annotation group walked by
+`read_declaration` (`__declspec(...)`, `__attribute__((...))`, or
+`__attribute((...))`), whether leading or interleaved inside the specifier
+prefix. -/
+inductive PrefixAnnotation where
+  | knownNeutral
+  | typeAltering
+  | unknown
+  deriving DecidableEq, Repr
+
+/-- Closed admissibility predicate for a single prefix annotation group: only
+known ABI-neutral annotations are admitted; type/layout-altering (e.g.
+`__attribute__((mode(...)))`, `__declspec(align(...))`) and unknown/malformed
+annotations are refused. -/
+def prefixAnnotationAdmissible : PrefixAnnotation → Bool
+  | .knownNeutral => true
+  | .typeAltering | .unknown => false
+
+/-- Every prefix annotation walked across a declaration's specifier prefix must
+be individually admissible; any single non-admissible annotation refuses the
+declaration with `unreadableDeclaration`. -/
+def readPrefixAnnotations (anns : List PrefixAnnotation) (d : CDeclaration) : CDeclaration :=
+  if anns.all prefixAnnotationAdmissible then d else { d with result := none }
+
+theorem no_prefix_annotations_preserves (d : CDeclaration) :
+    readPrefixAnnotations [] d = d := by rfl
+
+theorem all_neutral_prefix_annotations_preserve
+    (anns : List PrefixAnnotation) (d : CDeclaration)
+    (h : anns.all prefixAnnotationAdmissible = true) :
+    readPrefixAnnotations anns d = d := by
+  simp [readPrefixAnnotations, h]
+
+theorem all_neutral_prefix_annotations_keep_disagreements
+    (anns : List PrefixAnnotation) (s : Signature) (d : CDeclaration)
+    (h : anns.all prefixAnnotationAdmissible = true) :
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations anns d) =
+      DeclaredAbiAgreement.compare s d := by
+  simp [readPrefixAnnotations, h]
+
+theorem any_type_altering_prefix_annotation_refuses
+    (anns : List PrefixAnnotation) (s : Signature) (d : CDeclaration)
+    (h : PrefixAnnotation.typeAltering ∈ anns) :
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations anns d) =
+      some .unreadableDeclaration := by
+  have hall : anns.all prefixAnnotationAdmissible = false := by
+    rw [List.all_eq_false]
+    exact ⟨.typeAltering, h, by decide⟩
+  simp [readPrefixAnnotations, hall, DeclaredAbiAgreement.compare]
+
+theorem any_unknown_prefix_annotation_refuses
+    (anns : List PrefixAnnotation) (s : Signature) (d : CDeclaration)
+    (h : PrefixAnnotation.unknown ∈ anns) :
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations anns d) =
+      some .unreadableDeclaration := by
+  have hall : anns.all prefixAnnotationAdmissible = false := by
+    rw [List.all_eq_false]
+    exact ⟨.unknown, h, by decide⟩
+  simp [readPrefixAnnotations, hall, DeclaredAbiAgreement.compare]
+
+theorem mixed_neutral_and_refused_prefix_annotations_refuse
+    (s : Signature) (d : CDeclaration) :
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations [.knownNeutral, .typeAltering] d) =
+      some .unreadableDeclaration ∧
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations [.unknown, .knownNeutral] d) =
+      some .unreadableDeclaration := ⟨rfl, rfl⟩
+
+theorem prepend_refused_prefix_annotation_refuses
+    (a : PrefixAnnotation) (anns : List PrefixAnnotation)
+    (s : Signature) (d : CDeclaration)
+    (h : prefixAnnotationAdmissible a = false) :
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations (a :: anns) d) =
+      some .unreadableDeclaration := by
+  simp [readPrefixAnnotations, h, DeclaredAbiAgreement.compare]
+
+theorem append_prefix_annotations_refuses_when_either_side_refuses
+    (xs ys : List PrefixAnnotation) (s : Signature) (d : CDeclaration)
+    (h : xs.all prefixAnnotationAdmissible = false ∨ ys.all prefixAnnotationAdmissible = false) :
+    DeclaredAbiAgreement.compare s (readPrefixAnnotations (xs ++ ys) d) =
+      some .unreadableDeclaration := by
+  rcases h with hx | hy
+  · simp [readPrefixAnnotations, hx, DeclaredAbiAgreement.compare]
+  · simp [readPrefixAnnotations, hy, DeclaredAbiAgreement.compare]
+
+theorem prefix_annotation_singleton_agrees_with_leading_declspec (d : CDeclaration) :
+    readPrefixAnnotations [.knownNeutral] d = readLeadingDeclspec true d ∧
+    readPrefixAnnotations [.unknown] d = readLeadingDeclspec false d := ⟨rfl, rfl⟩
+
 end QCore.MsvcAbiReader

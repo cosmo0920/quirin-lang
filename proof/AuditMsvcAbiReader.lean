@@ -49,3 +49,12 @@ Extraction and implementation correspondence remain stated premises. -/
 #print axioms QCore.MsvcAbiReader.int64_and_long_long_compose
 #print axioms QCore.MsvcAbiReader.unknown_leading_declspec_refuses
 #print axioms QCore.MsvcAbiReader.known_leading_declspec_preserves_declaration
+#print axioms QCore.MsvcAbiReader.no_prefix_annotations_preserves
+#print axioms QCore.MsvcAbiReader.all_neutral_prefix_annotations_preserve
+#print axioms QCore.MsvcAbiReader.all_neutral_prefix_annotations_keep_disagreements
+#print axioms QCore.MsvcAbiReader.any_type_altering_prefix_annotation_refuses
+#print axioms QCore.MsvcAbiReader.any_unknown_prefix_annotation_refuses
+#print axioms QCore.MsvcAbiReader.mixed_neutral_and_refused_prefix_annotations_refuse
+#print axioms QCore.MsvcAbiReader.prepend_refused_prefix_annotation_refuses
+#print axioms QCore.MsvcAbiReader.append_prefix_annotations_refuses_when_either_side_refuses
+#print axioms QCore.MsvcAbiReader.prefix_annotation_singleton_agrees_with_leading_declspec
