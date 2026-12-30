@@ -67,7 +67,8 @@
       "contracts": "member_path_direct_call",
       "contracts_sha256": "c212106b953d4f0bc0db09025741b6003e35c29a4e027d6b446eb4d486d2f776",
       "diagnostics": [
-        "Unsupported { description: \"`it` designates an object a call took through a member path it left stale, and releasing or handing it on again is a double release (member-path-double-release)\" }"
+        "Unsupported { description: \"`it` designates an object a call took through a member path it left stale, and releasing or handing it on again is a double release (member-path-double-release)\" }",
+        "Unsupported { description: \"release of `b` through `d_box_free` with linked fields; sub-field custody is unmodeled\" }"
       ],
       "entry": "teardown",
       "input_rewritten_under": "124",
@@ -81,7 +82,7 @@
       "diagnostics": [],
       "entry": "teardown",
       "rule_citation": null,
-      "source_sha256": "54fc9c194abf41acb2d56319a5cdb85c064e7b3144b9cecf342aa18cf8e1f183",
+      "source_sha256": "f4940d20396727b0cfaee426231d21250f8fa13ec664bf2f9882c5a0a29b7613",
       "verdict": "Safe"
     },
     "a_double_release_after_the_call_refuses#03": {
@@ -95,6 +96,17 @@
       "rule_citation": null,
       "source_sha256": "aec9773865960f69ff95a15476e038894a0d83630411e2f0fe3ca8154d772cbb",
       "verdict": "Unsafe"
+    },
+    "a_double_release_after_the_call_refuses#04": {
+      "contracts": "member_path_direct_call",
+      "contracts_sha256": "c212106b953d4f0bc0db09025741b6003e35c29a4e027d6b446eb4d486d2f776",
+      "diagnostics": [
+        "Unsupported { description: \"release of `b` through `d_box_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "teardown",
+      "rule_citation": null,
+      "source_sha256": "54fc9c194abf41acb2d56319a5cdb85c064e7b3144b9cecf342aa18cf8e1f183",
+      "verdict": "Unknown"
     },
     "a_guard_decided_by_a_constant_selects_its_arm#01": {
       "contracts": "member_path_direct_call",

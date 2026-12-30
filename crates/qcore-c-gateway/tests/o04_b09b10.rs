@@ -244,7 +244,7 @@ fn a_member_address_at_a_borrowed_position_discharges_every_exit() {
     }
     let body = format!(
         "void m_g1(void) {{ {LINKED} m_visit(&b->pad); m_visit(&b->count); \
-         m_free(i); m_drop(b); }}"
+         m_free(i); b->item = 0; m_drop(b); }}"
     );
     let certificate = certified(&body, "m_g1");
     let summary = certificate.summary.functions.get("m_g1").expect("present");
@@ -260,6 +260,22 @@ fn a_member_address_at_a_borrowed_position_discharges_every_exit() {
             .all(|exit| exit.custody == ExitCustody::Discharged),
         "every exit settles: {:?}",
         exit_shape(summary)
+    );
+}
+
+/// Rule 124: the same body with the released child still linked when the plain
+/// destructor runs is `Unknown`, because `m_drop` may release the member again.
+#[test]
+fn a_released_child_still_linked_at_a_plain_destructor_is_unknown() {
+    if !clang_available() {
+        return;
+    }
+    let body = format!("void m_g9(void) {{ {LINKED} m_visit(&b->pad); m_free(i); m_drop(b); }}");
+    let measured = summary_of(&body, "m_g9");
+    assert_eq!(measured.status, AnalysisStatus::Unknown);
+    assert_eq!(
+        unsupported(&measured),
+        ["release of `b` through `m_drop` with linked fields; sub-field custody is unmodeled"]
     );
 }
 
@@ -469,7 +485,7 @@ fn a_custody_taking_read_through_an_exposed_base_is_never_admitted() {
         summary.diagnostics
     );
     let borrowed = format!(
-        "void m_c5(void) {{ {LINKED} m_borrow(b); m_visit(b->item); m_free(i); m_drop(b); }}"
+        "void m_c5(void) {{ {LINKED} m_borrow(b); m_visit(b->item); m_free(i); b->item = 0; m_drop(b); }}"
     );
     let control = summary_of(&borrowed, "m_c5");
     assert_eq!(
@@ -607,7 +623,7 @@ fn a_certificate_resting_on_a_member_address_is_rederived_from_source() {
     }
     let body = format!(
         "void m_g1(void) {{ {LINKED} m_visit(&b->pad); m_visit(&b->count); \
-         m_free(i); m_drop(b); }}"
+         m_free(i); b->item = 0; m_drop(b); }}"
     );
     let certificate = certified(&body, "m_g1");
     check_legacy_safety_certificate(&certificate).expect("the unmodified certificate rechecks");
@@ -641,7 +657,7 @@ fn a_certificate_resting_on_a_member_address_rests_on_the_declared_mode() {
     }
     let body = format!(
         "void m_g1(void) {{ {LINKED} m_visit(&b->pad); m_visit(&b->count); \
-         m_free(i); m_drop(b); }}"
+         m_free(i); b->item = 0; m_drop(b); }}"
     );
     let contracts = GENERIC_CONTRACTS.replace("\r\n", "\n");
     let weakened = contracts.replace(

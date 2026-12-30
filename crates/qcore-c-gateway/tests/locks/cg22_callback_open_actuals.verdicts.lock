@@ -2,7 +2,7 @@
   "cases": {
     "once/call_local": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [
         "unsupported:indirect memory access is outside the resource projection"
       ],
@@ -13,7 +13,7 @@
     },
     "once/knr_identity": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -22,7 +22,7 @@
     },
     "once/knr_late": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -31,7 +31,7 @@
     },
     "once/knr_prototyped": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -40,7 +40,7 @@
     },
     "once/knr_redeclared": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -49,7 +49,7 @@
     },
     "once/once_cast": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [
         "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
@@ -60,7 +60,7 @@
     },
     "once/once_external": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [
         "unsupported:call to `pthread_once`: the callback `ext_knr` is not a closed set of functions (unread form implicit BitCast) (callback-undecided)"
       ],
@@ -71,7 +71,7 @@
     },
     "once/once_formal": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [
         "unsupported:call to `pthread_once`: the callback `f` is not a closed set of functions (formal) (callback-undecided)"
       ],
@@ -82,7 +82,7 @@
     },
     "once/once_knr": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -91,7 +91,7 @@
     },
     "once/once_knr_address": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -100,7 +100,7 @@
     },
     "once/once_late": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [
         "unsupported:call to `pthread_once`: the callback `knr_late` is not a closed set of functions (unread form implicit BitCast) (callback-undecided)"
       ],
@@ -111,7 +111,7 @@
     },
     "once/once_proto": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -120,7 +120,7 @@
     },
     "once/once_prototyped": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -129,7 +129,7 @@
     },
     "once/once_redeclared": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,
@@ -138,7 +138,7 @@
     },
     "once/proto_identity": {
       "contracts": "libc_threads",
-      "contracts_sha256": "be40caafae7ed015c5d2f7f7e6137c669b255d848d72e3b532d9cbd95264d7b1",
+      "contracts_sha256": "cfa144d9daa37a487870831a52dbc349e0a1347e61b49524928148315d57ea4c",
       "diagnostics": [],
       "entry": "once_knr",
       "rule_citation": null,

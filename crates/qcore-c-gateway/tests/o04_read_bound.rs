@@ -240,7 +240,7 @@ struct r_box *r_create(int n) \
     if (!b) { r_release(it); return 0; } \
     b->item = it; \
     b->raw = r_words(n); \
-    if (b->raw == 0) { r_release(it); r_drop(b); return 0; } \
+    if (b->raw == 0) { r_release(it); b->item = 0; r_drop(b); return 0; } \
     r_probe(b->item); \
     r_scan(b->raw); \
     return b; \
@@ -281,6 +281,22 @@ fn a_bound_member_read_at_a_borrowed_position_discharges_every_exit() {
     );
 }
 
+/// Rule 124: the same body with the released child still linked when the plain
+/// destructor runs is `Unknown`, because `r_drop` may release the member again.
+#[test]
+fn a_released_child_still_linked_at_a_plain_destructor_is_unknown() {
+    if !clang_available() {
+        return;
+    }
+    let body = R_CREATE.replace("b->item = 0; ", "");
+    let measured = summary_of(&body, "r_create");
+    assert_eq!(measured.status, AnalysisStatus::Unknown);
+    assert_eq!(
+        unsupported(&measured),
+        ["release of `b` through `r_drop` with linked fields; sub-field custody is unmodeled"]
+    );
+}
+
 /// The admission is a precision gain in the **defect** direction too: the same
 /// body with the failure arm's release removed reports the leak rather than
 /// disappearing into a refusal.
@@ -289,7 +305,10 @@ fn an_admitted_read_does_not_hide_a_leak() {
     if !clang_available() {
         return;
     }
-    let body = R_CREATE.replace("{ r_release(it); r_drop(b); return 0; }", "{ return 0; }");
+    let body = R_CREATE.replace(
+        "{ r_release(it); b->item = 0; r_drop(b); return 0; }",
+        "{ return 0; }",
+    );
     assert_ne!(body, R_CREATE, "the substitution applied");
     let measured = summary_of(&body, "r_create");
     assert_eq!(
@@ -649,6 +668,7 @@ fn every_refused_member_shape_keeps_its_unknown_and_its_diagnostic() {
     b->item = it; \
     {call} \
     r_release(it); \
+    b->item = 0; \
     r_drop(b); \
 }}"
         );

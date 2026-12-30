@@ -6,7 +6,7 @@
       "diagnostics": [],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "93af49703c96f03caf6eb5e4c2f924308e72684024bf7b02bb8ec85c24cb4fca",
+      "source_sha256": "6646123863a5607bd2d8cdaf8fcd37e1b50dfb9e043f62069715a3126a7a41af",
       "verdict": "Safe"
     },
     "admitted_removal_admitted": {
@@ -137,6 +137,17 @@
       "rule_citation": null,
       "source_sha256": "30e274c4a9b59410871e2d339c0d0654605efc6a4025e3b8e91da2e63ed4d383",
       "verdict": "Unsafe"
+    },
+    "linked_member_plain_release_undecided": {
+      "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",
+      "contracts_sha256": "9f6161beceaa27c8c782f55e9ad4b394c1af9a06f5a773ef4601b3e6c9a1f34f",
+      "diagnostics": [
+        "release of `box` through `q_free` with linked fields; sub-field custody is unmodeled"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "93af49703c96f03caf6eb5e4c2f924308e72684024bf7b02bb8ec85c24cb4fca",
+      "verdict": "Unknown"
     },
     "named_object_use_after_release_validated": {
       "contracts": "q_base+q_container_remove+q_container_store+q_look+z_detach",

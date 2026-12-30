@@ -25,6 +25,9 @@
 //! status. The fixtures use a generic `c_*` surface: `Safe` here is `Safe`
 //! over synthetic trusted test assumptions and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -150,6 +153,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -200,13 +204,16 @@ fn an_address_keeps_every_custody_and_root_refusal() {
         unknown(&[RETURN])
     );
     // The callee may write through the address: a pointer member (a place
-    // this projection links) and an element are never handed out.
-    for body in [
-        "void w(struct c_q *q) { c_lock((c_mtx *)&q->peer); }",
-        "void w(struct c_q *q, int i) { c_peek(&q->arr[i]); }",
-    ] {
-        assert_eq!(outcome(body).0, "Unknown", "{body}");
-    }
+    // this projection links) is never handed out.
+    let body = "void w(struct c_q *q) { c_lock((c_mtx *)&q->peer); }";
+    assert_eq!(outcome(body).0, "Unknown", "{body}");
+    // Deliberate pin update, card W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS:
+    // the address of a scalar array member's element is read at a `Borrowed`
+    // position. An element of a released base is still accused.
+    let body = "void w(struct c_q *q, int i) { c_peek(&q->arr[i]); }";
+    assert_eq!(outcome(body), ("Safe", vec![]), "{body}");
+    let body = "void w(int n, int i) { struct c_q *q = c_make(n); if (!q) return; c_drop(q); c_peek(&q->arr[i]); }";
+    assert_ne!(outcome(body).0, "Safe", "{body}");
 }
 
 /// The soundness interlock (rule 10l's disputed set): a root bound only by a
@@ -385,4 +392,61 @@ fn a_scalar_connective_return_is_its_c_evaluation() {
         return q || q->cnt > 0; }";
     let (_, keys) = outcome(unguarded);
     assert!(keys.contains(&"unknown_alias:q".to_owned()), "{keys:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/access_path_position_residuals.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "access_path_position_residuals",
+        "w",
+        "access_path_position_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "access_path_position_residuals.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "an_address_keeps_every_custody_and_root_refusal",
+                an_address_keeps_every_custody_and_root_refusal as fn(),
+            ),
+            (
+                "an_address_through_a_nested_assignment_root_is_checked_against_the_state",
+                an_address_through_a_nested_assignment_root_is_checked_against_the_state as fn(),
+            ),
+            (
+                "an_address_of_a_member_at_a_borrowed_position_certifies",
+                an_address_of_a_member_at_a_borrowed_position_certifies as fn(),
+            ),
+            (
+                "an_arrow_through_an_address_and_an_address_comparison_read",
+                an_arrow_through_an_address_and_an_address_comparison_read as fn(),
+            ),
+            (
+                "an_operand_repeated_on_its_line_is_matched_inside_its_condition",
+                an_operand_repeated_on_its_line_is_matched_inside_its_condition as fn(),
+            ),
+            (
+                "an_anonymous_enumeration_member_is_a_scalar_only_inline_in_a_struct",
+                an_anonymous_enumeration_member_is_a_scalar_only_inline_in_a_struct as fn(),
+            ),
+            (
+                "a_connective_return_keeps_every_refusal_it_does_not_prove",
+                a_connective_return_keeps_every_refusal_it_does_not_prove as fn(),
+            ),
+            (
+                "a_scalar_connective_return_is_its_c_evaluation",
+                a_scalar_connective_return_is_its_c_evaluation as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/access_path_position_residuals.verdicts.lock"
+    ));
 }

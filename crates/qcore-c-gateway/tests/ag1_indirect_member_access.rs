@@ -160,21 +160,15 @@ fn a_constructor_spelled_through_a_forward_and_a_defining_alias_is_safe() {
             "{FORWARD_AND_DEFINING}node_t *node_new(int id, const char *host) {{\n  node_t *ret = calloc(1, sizeof(*ret));\n  if (ret == NULL) return NULL;\n  ret->id = id;\n  ret->host = strdup(host);\n  return ret;\n}}"
         ),
     );
-    // `rd_kafka_Node_new` itself also stores `rack` on one arm only: the
-    // store is now read, and the join's partial link is rule 11c's refusal
-    // at the escape (a re-attribution, never an admission).
-    let diagnostics = assert_not_safe(
+    // `rd_kafka_Node_new` itself also stores `rack` on one arm only.
+    // Deliberate pin update, card W44-CALL-RESULT-ONE-ARM-LINK: `rack` is
+    // acquired on that arm alone, so on the other path there is no child to
+    // lose and the escape carries every live one.
+    assert_safe(
         "node_new_rack",
         &format!(
             "{FORWARD_AND_DEFINING}node_t *node_new_rack(int id, const char *host, const char *rack) {{\n  node_t *ret = calloc(1, sizeof(*ret));\n  if (ret == NULL) return NULL;\n  ret->id = id;\n  ret->host = strdup(host);\n  if (rack != NULL)\n    ret->rack = strdup(rack);\n  return ret;\n}}"
         ),
-    );
-    assert!(
-        diagnostics.iter().all(|d| d != GATE)
-            && diagnostics
-                .iter()
-                .any(|d| d.starts_with("field-link escape")),
-        "{diagnostics:?}"
     );
     // A separate declaration and binding (`rd_kafka_UserScramCredentialDeletion_new`).
     assert_safe(

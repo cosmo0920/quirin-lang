@@ -1,0 +1,228 @@
+{
+  "cases": {
+    "a_callers_teardown_reaches_rule_38_and_its_guard_refuses#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:s",
+        "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"s\", [\"event\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "22cc4e24a46adcbf37ff2e453f6cdbff5a1ec97bf4aa7f5519273843b9e9c5d0",
+      "verdict": "Unknown"
+    },
+    "a_channel_in_tracked_slots_closed_through_its_read_end_is_safe#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bb6a91e5f2a88d1d3a6db27995705293c9f29f12fdf3acfc2ea24767bfdb8573",
+      "verdict": "Safe"
+    },
+    "a_custody_taking_position_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ccd4e82ddcee4673b2ab9680227d2ad3b61b2fa079716eb47df987d5ca823a1b",
+      "verdict": "Unknown"
+    },
+    "a_destroy_through_the_other_end_refuses_in_rule_38#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unsupported:`c` is released while a cell of it may name a live descriptor (descriptor-cell-owner-released)",
+        "unsupported:the descriptor in cell `(an object this body tracks as int).ch[0] [Site(1) as int]` may outlive this function's frame (descriptor-cell-escapes)",
+        "unsupported:the descriptor in cell `(an object this body tracks as int).ch[1] [Site(1) as int]` may outlive this function's frame (descriptor-cell-escapes)",
+        "unsupported:the descriptor in cell `(an object this body tracks as mk_event).fd [SiteInterior(1, [\"event\"]) as mk_event]` may outlive this function's frame (descriptor-cell-escapes)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "725082b4b5c8944b41944953dc45b16aec0baffbcf861b615b9cd0182d866b40",
+      "verdict": "Unknown"
+    },
+    "a_function_map_callee_reads_the_element_address#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "43f17270549792f4a007efdb8a80e4d73fa615f1aecb7a6d265d02fe3766d3af",
+      "verdict": "Safe"
+    },
+    "a_function_map_callee_reads_the_element_address#02": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "use_after_release"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "47db8287d7551980b5cad4b1a59b89a429316509bfb2e8d255b8485056530cf8",
+      "verdict": "Unsafe"
+    },
+    "a_negative_index_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unknown_alias:loop",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fe9e73a4e2e21cd441e55259096d04bc43ec1ee51413e01d93f3e97a3980c016",
+      "verdict": "Unknown"
+    },
+    "a_non_canonical_index_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unknown_alias:loop",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "98b87f85fc400f376fc5d3c96d2580c993c452f8f1a464130850add4123859f6",
+      "verdict": "Unknown"
+    },
+    "a_non_integer_element_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unknown_alias:loop",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a514b15f7402131d3cda4507c50e543b06e34ebb286f6237b921131a9e38c397",
+      "verdict": "Unknown"
+    },
+    "a_non_integer_element_keeps_the_refusal#02": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unknown_alias:loop",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "09e78ea7c12718c6257c17342cd186658d4e95a5ae16a39bcc35e44d1418b4ca",
+      "verdict": "Unknown"
+    },
+    "a_pointer_member_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unsupported:`c` is released while a cell of it may name a live descriptor (descriptor-cell-owner-released)",
+        "unsupported:call to `mk_event_channel_destroy`: descriptor cell `(Interior(\"c\", [\"event\"], false) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)",
+        "unsupported:the descriptor in cell `(an object this body tracks as int).ch[1] [Site(1) as int]` may outlive this function's frame (descriptor-cell-escapes)",
+        "unsupported:the descriptor in cell `(an object this body tracks as int).p[0] [Site(1) as int]` may outlive this function's frame (descriptor-cell-escapes)",
+        "unsupported:the descriptor in cell `(an object this body tracks as mk_event).fd [SiteInterior(1, [\"event\"]) as mk_event]` may outlive this function's frame (descriptor-cell-escapes)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "74433880e610d3a231e7b7505444dc7dab7f83eeaef5dea4969b886c9966536f",
+      "verdict": "Unknown"
+    },
+    "a_pointer_member_keeps_the_refusal#02": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c->p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e77c28408352b58df446ac3cbb5090cf8c90f911681d7f9af5700f060569df7e",
+      "verdict": "Unknown"
+    },
+    "a_record_passed_whole_never_keeps_the_gate_at_its_member_address#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a29f2146d32d1d9b893204808202a54c30abe75a5727541c9d2f16dee2415d45",
+      "verdict": "Safe"
+    },
+    "a_record_passed_whole_never_keeps_the_gate_at_its_member_address#02": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b55eb42815eb20773d6c0fbedc27e8c9781d1e483f04d25cb63d7e3aa321bbd3",
+      "verdict": "Safe"
+    },
+    "a_record_passed_whole_never_keeps_the_gate_at_its_member_address#03": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f61833987c05c70d9576a414da3fe85695a1d25984f36db881b86c883731d524",
+      "verdict": "Safe"
+    },
+    "a_variable_index_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unknown_alias:loop",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "69ae0f0dac3474e790f94d041034851dec4356f40d5907d5d94ecd737a3e8a6c",
+      "verdict": "Unknown"
+    },
+    "a_withheld_declaration_without_cells_reads_the_element_value_as_a_scalar#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unsupported:call to `mk_event_add` retains `& c - > event` in `loop`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "273128ab6fdbb3b0f70ab5dfa83af30b4f13ca86e8771ca6cc39c739298eb06f",
+      "verdict": "Unknown"
+    },
+    "an_element_read_after_its_base_is_released_is_accused#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "use_after_release"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "83f808cda43c36642f8ea6185ad9c1e2dc0217e0d3c97815ebb64b770ddd3d36",
+      "verdict": "Unsafe"
+    },
+    "an_out_of_bounds_index_keeps_the_refusal#01": {
+      "contracts": "cell_array_slots",
+      "contracts_sha256": "da9abd977a6358481ced0274ed57c193080c2ef862973db967d9cb3df85d5098",
+      "diagnostics": [
+        "unknown_alias:c",
+        "unknown_alias:loop",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0c260befe1fff7fa048e9b4360a4914262e8f462ea7c0b9ffa08f5ba0d85068f",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cell_array_slots"
+}

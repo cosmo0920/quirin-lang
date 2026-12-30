@@ -233,10 +233,13 @@ fn a_double_release_after_the_call_refuses() {
         double.refused_with("member-path-double-release"),
         "{double:?}"
     );
-    // Taken once and never released again: nothing is owed.
-    assert!(row(&linking("d_box_drain(b); d_box_free(b);")).safe());
+    // Taken once and never released again: nothing is owed. Rule 124: the
+    // plain destructor may release a member still linked, so it is cleared.
+    assert!(row(&linking("d_box_drain(b); b->payload = 0; d_box_free(b);")).safe());
     // A released path released again by the caller is not Safe either.
     assert!(!row(&linking("d_box_destroy(b); d_item_free(it);")).safe());
+    // Still linked, the plain destructor may release it again: Unknown.
+    assert!(!row(&linking("d_box_drain(b); d_box_free(b);")).safe());
 }
 
 #[test]

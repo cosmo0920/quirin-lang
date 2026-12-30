@@ -188,7 +188,17 @@ fn m05_readback_from_a_void_field_is_refused() {
     let run = gs(body);
     assert!(run.refused(IND), "{run:?}");
     assert!(run.has("UnknownAlias { variable: \"c\" }"));
+    // Rule 124: `q_free(s)` may release the member still linked to the released
+    // child, so the body as written is Unknown and the cleared one is Safe.
     let run = g(&format!("struct S {{ int a; void *v; }};\n{body}"));
+    assert!(
+        run.refused(
+            "release of `s` through `q_free` with linked fields; sub-field custody is unmodeled"
+        ),
+        "{run:?}"
+    );
+    let cleared = body.replace("q_free(s);", "s->v = 0; q_free(s);");
+    let run = g(&format!("struct S {{ int a; void *v; }};\n{cleared}"));
     assert!(run.safe(), "{run:?}");
 }
 

@@ -85,6 +85,7 @@
       "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
       "diagnostics": [
         "UnknownAlias { variable: \"kv\" }",
+        "Unsupported { description: \"release of `builder` through `builder_destroy` with linked fields; sub-field custody is unmodeled\" }",
         "UseAfterRelease { acquisition_line: 16 }"
       ],
       "entry": "test",

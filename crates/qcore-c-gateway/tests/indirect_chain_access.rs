@@ -248,6 +248,16 @@ fn verdict_lock_matches() {
              it = c_take(n); if (!it) { return; } \
              b = c_make(n); if (!b) { c_release(it); return; } \
              b->item = it; b->item->inline_leaf.weight = 1; \
+             c_release(it); b->item = 0; c_drop(b); }",
+        ),
+        // Rule 124: the plain destructor may release the member still linked.
+        (
+            "tracked_root_mixed_path_live_still_linked_refuses",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; b->item->inline_leaf.weight = 1; \
              c_release(it); c_drop(b); }",
         ),
         (
@@ -267,6 +277,18 @@ fn verdict_lock_matches() {
         ),
         (
             "tracked_root_stored_live_child_certifies",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; \
+             b->item->count = n + 1; \
+             if (b->item->count > 2) { b->flag = 1; } \
+             c_release(it); b->item = 0; c_drop(b); }",
+        ),
+        // Rule 124: the plain destructor may release the member still linked.
+        (
+            "tracked_root_stored_live_child_still_linked_refuses",
             "void w(int n) { \
              struct c_item *it; struct c_box *b; \
              it = c_take(n); if (!it) { return; } \
@@ -412,6 +434,6 @@ fn verdict_lock_matches() {
         );
     }
 
-    assert_eq!(session.len(), 32);
+    assert_eq!(session.len(), 34);
     session.verify_or_emit(include_str!("locks/indirect_chain_access.verdicts.lock"));
 }

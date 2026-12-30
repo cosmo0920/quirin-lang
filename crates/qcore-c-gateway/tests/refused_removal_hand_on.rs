@@ -544,6 +544,23 @@ q_store(owner, item);
 box->head = z_detach(owner, item);
 q_free(item);
 q_free(owner);
+box->head = 0;
+q_free(box);
+}",
+    ),
+    // Rule 124: the plain destructor may release the member still linked to
+    // the released item.
+    (
+        "linked_member_plain_release_undecided",
+        "\
+void subject(struct z_view *other) {
+struct z_view *box = q_alloc();
+void *owner = q_alloc();
+void *item = q_alloc();
+q_store(owner, item);
+box->head = z_detach(owner, item);
+q_free(item);
+q_free(owner);
 q_free(box);
 }",
     ),

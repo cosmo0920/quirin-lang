@@ -30,6 +30,9 @@
 //! synthetic test callees, so a `Safe` here is `Safe` over those declared
 //! assumptions and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -155,6 +158,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -281,6 +285,14 @@ fn refused_slot(label: &str, slot: &str) {
     );
 }
 
+/// The cycle over `slot` read back as `value` is never `Safe`.
+fn refused_slot_read(slot: &str, value: &str) {
+    if clang_available() {
+        let body = cycle(&format!("{slot}, &c->ch[1]"), &format!("{value}, c->ch[1]"));
+        assert_eq!(outcome(&body).0, "Unknown", "{body}");
+    }
+}
+
 #[test]
 fn a_variable_index_keeps_the_refusal() {
     refused_slot("`&c->ch[ret]`", "&c->ch[ret]");
@@ -303,7 +315,25 @@ fn a_non_canonical_index_keeps_the_refusal() {
 
 #[test]
 fn a_pointer_member_keeps_the_refusal() {
-    refused_slot("`&c->p[0]` over `int *p`", "&c->p[0]");
+    // Deliberate pin update, card W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS:
+    // the address itself is read, and rule 38 then refuses the cycle.
+    expect(
+        "`&c->p[0]` over `int *p`",
+        &cycle("&c->p[0], &c->ch[1]", "c->ch[0], c->ch[1]"),
+        "Unknown",
+        &[
+            OWNER_RELEASED,
+            "unsupported:call to `mk_event_channel_destroy`: descriptor cell \
+             `(Interior(\"c\", [\"event\"], false) as mk_event).fd` is not decided \
+             (descriptor-cell-guard-undecided)",
+            ESCAPES_1,
+            "unsupported:the descriptor in cell `(an object this body tracks as int).p[0] \
+             [Site(1) as int]` may outlive this function's frame (descriptor-cell-escapes)",
+            ESCAPES_EVENT,
+        ],
+    );
+    // Read back through the pointer member it is refused too.
+    refused_slot_read("&c->p[0]", "c->p[0]");
 }
 
 #[test]
@@ -326,16 +356,24 @@ fn a_custody_taking_position_keeps_the_refusal() {
     );
 }
 
+/// Deliberate pin update, card W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS:
+/// at a `Borrowed` slot of a declaration that is not withheld, the address of an
+/// array member's element is read (no cell is involved).
 #[test]
-fn a_function_map_callee_keeps_the_refusal() {
+fn a_function_map_callee_reads_the_element_address() {
     expect(
         "`ev_note(&c->ch[0])`, a `Borrowed` slot of a declaration that is not withheld",
         "int w(void) { struct chan *c = ev_alloc(sizeof(struct chan)); if (!c) { return -1; } \
          ev_note(&c->ch[0]); ev_free(c); return 0; }",
-        "Unknown",
-        // Deliberate pin update, card NULLABLE-GUARDED-RELEASE (rule 74c): the member addresses
-        // `&c->ch[i]` no longer poison `c`, so `ev_free(c)` is not refused.
-        &[GATE],
+        "Safe",
+        &[],
+    );
+    expect(
+        "the same address after the release",
+        "int w(void) { struct chan *c = ev_alloc(sizeof(struct chan)); if (!c) { return -1; } \
+         ev_free(c); ev_note(&c->ch[0]); return 0; }",
+        "Unsafe",
+        &["unknown_alias:c", "use_after_release"],
     );
 }
 
@@ -454,4 +492,89 @@ int w(struct wrapper *c, struct pair *s) {{
         assert_eq!(status, "Safe", "{body}\n{diagnostics:?}");
         assert!(diagnostics.is_empty(), "{body}\n{diagnostics:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cell_array_slots.verdicts.lock`. The inline assertions stay as
+/// written.
+/// The rule-switch pair runs the binary again and is not replayed.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cell_array_slots",
+        "w",
+        "cell_array_slots",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("cell_array_slots.qv", CONTRACTS),
+            (
+                "monkey/event_loop.qv",
+                include_str!(
+                    "../../../providers/qcore-provider-libevent/contracts/monkey/event_loop.qv"
+                ),
+            ),
+        ]),
+        &[
+            (
+                "a_channel_in_tracked_slots_closed_through_its_read_end_is_safe",
+                a_channel_in_tracked_slots_closed_through_its_read_end_is_safe as fn(),
+            ),
+            (
+                "a_destroy_through_the_other_end_refuses_in_rule_38",
+                a_destroy_through_the_other_end_refuses_in_rule_38 as fn(),
+            ),
+            (
+                "a_callers_teardown_reaches_rule_38_and_its_guard_refuses",
+                a_callers_teardown_reaches_rule_38_and_its_guard_refuses as fn(),
+            ),
+            (
+                "an_element_read_after_its_base_is_released_is_accused",
+                an_element_read_after_its_base_is_released_is_accused as fn(),
+            ),
+            (
+                "a_variable_index_keeps_the_refusal",
+                a_variable_index_keeps_the_refusal as fn(),
+            ),
+            (
+                "an_out_of_bounds_index_keeps_the_refusal",
+                an_out_of_bounds_index_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_negative_index_keeps_the_refusal",
+                a_negative_index_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_non_canonical_index_keeps_the_refusal",
+                a_non_canonical_index_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_pointer_member_keeps_the_refusal",
+                a_pointer_member_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_non_integer_element_keeps_the_refusal",
+                a_non_integer_element_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_custody_taking_position_keeps_the_refusal",
+                a_custody_taking_position_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_function_map_callee_reads_the_element_address",
+                a_function_map_callee_reads_the_element_address as fn(),
+            ),
+            (
+                "a_withheld_declaration_without_cells_reads_the_element_value_as_a_scalar",
+                a_withheld_declaration_without_cells_reads_the_element_value_as_a_scalar as fn(),
+            ),
+            (
+                "a_record_passed_whole_never_keeps_the_gate_at_its_member_address",
+                a_record_passed_whole_never_keeps_the_gate_at_its_member_address as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/cell_array_slots.verdicts.lock"));
 }

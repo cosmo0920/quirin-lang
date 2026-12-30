@@ -124,7 +124,6 @@ VERDICT_TOKEN_RE = re.compile(
 # from this set (user decision 3; docs/agents/validation.md).
 LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "abi_enum_const_pp",
-    "access_path_position_residuals",
     "access_path_statements",
     "address_of_member",
     "adversarial_never_safe",
@@ -157,7 +156,6 @@ LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "callback_table_member_path_states",
     "caller_frame_hold",
     "cast_formalization",
-    "cell_array_slots",
     "cell_guard_result_range",
     "cell_protocol_close_actual",
     "cell_protocol_per_end_guards",

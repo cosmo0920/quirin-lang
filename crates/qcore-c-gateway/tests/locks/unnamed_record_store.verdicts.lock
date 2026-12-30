@@ -9,8 +9,9 @@
         "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "748a774c73fd1cd2cb966673a5292ba0567003d980a85842970cab8c06fa97cb",
+      "source_sha256": "84b697e0bd883d1702c347a6ad963ff54df3f70f9032273b7b58d63a743955f7",
       "verdict": "Unknown"
     },
     "unnamed_member_record_address_handed_to_callee_stays_sound#02": {
@@ -22,8 +23,9 @@
         "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "ddca1d007b7d3750f17dd6f5b9eeb0f5700b6824ace2a6786f6853d45ef4816f",
+      "source_sha256": "646636f0ac446cd342497eb57154fad2113b87a8beb8a4114acb563006593ab6",
       "verdict": "Unknown"
     },
     "unnamed_member_record_address_handed_to_callee_stays_sound#03": {
@@ -35,8 +37,9 @@
         "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "7b7f7638c88839f7fee5f48ceb094c6388a7e420a7acb84318bd2de884947cfe",
+      "source_sha256": "d9d815a498f702a659b3b0071ad11f7c1c345d35b49542bdad92a54685db6f7d",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_cell_stays_unknown#01": {
@@ -46,8 +49,9 @@
         "unsupported:descriptor cell `struct x_cfg::(unnamed at <stdin>:1:609) (the whole record)` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "bdf6c338e0f8267b71af0509f7486f1f76def16240c120280b4c4a31658976fd",
+      "source_sha256": "a6a9042d5c75a7cdfb95528cce30e982f4d9ba8088ce9fb7de6c128b1d40e0f3",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_cell_stays_unknown#02": {
@@ -57,8 +61,9 @@
         "unsupported:descriptor cell `struct x_cfg::(unnamed at <stdin>:1:648) (the whole record)` is not decided (descriptor-cell-undecided)"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "aed2d2d2d07e36be4927617afdf86f4949f74050e6ccefa1de3a8682b0bb50ea",
+      "source_sha256": "f3edd05497f51d5716f65774562145e6e259a8a4c7e010b0040299f58501ff11",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#01": {
@@ -68,8 +73,9 @@
         "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:406)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "129608b1c83379ebeb62c1bbc1a1fc68fe0a0ea9e0c546f4d04bf547bdedb718",
+      "source_sha256": "e2814be58e5f1a8b4880d111bba979140c5516c5b00b837d80c862279ce92638",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#02": {
@@ -79,8 +85,9 @@
         "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:406)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "43674b0c904de2fedc3dcffc4ada6a246039ce7c4752177dbf77b2032d482ed1",
+      "source_sha256": "1daac424fc45cf646388a09f14e6ce725606803b304f166662a9669ef2fd03e5",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#03": {
@@ -90,8 +97,9 @@
         "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:439)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "1846a6078f64f0ca7c155c871ce4275e7bef5805d5010d709e4c927e6df06d6e",
+      "source_sha256": "8804138ae10fb925b42c74817735da17757e41aadc648fa57c7951495c9f2521",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#04": {
@@ -101,8 +109,9 @@
         "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:491)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "aa7ccfcc974b7e4ca70c331a89b4989e1c907b8e9a784fe59827d29904d51935",
+      "source_sha256": "856d7a3067e742dd85b37029b50191ecffe284e990da2f06bbcb27cf6ac4b8ca",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#05": {
@@ -112,8 +121,9 @@
         "unsupported:counted users undecided: a store of a whole `union x_cfg::(unnamed at <stdin>:1:532)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "59370b0f3ba4fbd76e74e0a91291bcd653ffc7f8155cc94ca67479302e644c9e",
+      "source_sha256": "6a250ec8b879025db0064eadb0a8537da31c7de66ba89dca5731fe4f6219c37b",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#06": {
@@ -123,21 +133,21 @@
         "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:575)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "fd84410dd922d64fcdef37a0d734df962ede3218146408e03d2d8bce344fbaae",
+      "source_sha256": "b198ec4f339b01c6130ba0a76ddcf4760cb09db7a8a5814267dc21fb60f39425",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_declared_counter_stays_unknown#07": {
       "contracts": "unnamed_record_store",
       "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
       "diagnostics": [
-        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:743)` may overwrite a counter",
-        "unsupported:descriptor cell `struct x_cfg::(unnamed at <stdin>:1:743) (the whole record)` is not decided (descriptor-cell-undecided)",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unsupported:counted users undecided: a store of a whole `struct x_cfg::(unnamed at <stdin>:1:767)` may overwrite a counter"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "6a31d9ba180a30ce8b9032d4c8eecae8a541218b79161f00dfe01dbfe21104c7",
+      "source_sha256": "2397e2da5913adb0509d6f014b791ce934c55d9a923374fd94be7c0f4214a10f",
       "verdict": "Unknown"
     },
     "unnamed_member_record_holding_pointer_stays_unknown#01": {
@@ -147,8 +157,9 @@
         "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.DeclaredMemberPointee",
       "rule_citation": null,
-      "source_sha256": "336f18ed9c36ead88c0b616d2a4d99c0f0247a3c6b9744b7e9ea702e4a3d672c",
+      "source_sha256": "2878318b7fdbf2fc0ae214ea66284a529cc897c30542a1f1e34bf80c977a44e7",
       "verdict": "Unknown"
     },
     "unnamed_member_record_without_declared_field_stays_safe#01": {
@@ -157,7 +168,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "4570e5bc2b6c35d97121bd4281a1209cdeab9fc52e5af95f0573b6758791dbae",
+      "source_sha256": "8aaee89d0184eb25bc6d39eb41b9f1903be10f1f68960f7c6309a05c563f56a6",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#02": {
@@ -166,7 +177,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "44374193a845afaf9576ee640b319e65e1c83d1ad525fcaacc66775d0f24b78e",
+      "source_sha256": "e6d1070f1043eb035ab4cc0a8ad150766c503789cc55cc0a06812923981ee32a",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#03": {
@@ -175,7 +186,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "6993a59c9b97ae9c636dd812c690a292cf31cf3444c7e0447a15e0b64f51976e",
+      "source_sha256": "ce1616569c091f0502f1f533dfed626b5592d9e3c5da9ed19638c3ddb0292e52",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#04": {
@@ -184,7 +195,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "f3599ec714cf1b95f3cec733de6f18b0dd90fa4c2bf4ba9dd9eea967265a9368",
+      "source_sha256": "a4a52408ade87a5e76b045c2112976ba3b192d3afb8023b42bc2cb8f3888ffb8",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#05": {
@@ -193,7 +204,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "557b2dc3d4911a1d0a9f41e2db86d366352a95e456c329c0b3dec81f88a7704d",
+      "source_sha256": "e425361aa0ee077615577784724036cd4b5c78878a5fcb713d99f743c5936c17",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#06": {
@@ -202,7 +213,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "9e2af9b59024c3d9685cb080dd26dff4bbbc326b5b4f0c2c429af7dd48201701",
+      "source_sha256": "bd719082fac8b22241b2a860b45035facc4ef7dee371425756d96e7b623a7363",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#07": {
@@ -211,7 +222,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "31be937b15697ba8ccc6325e9c5571f87feab2cef19df25a666346f73b1fb230",
+      "source_sha256": "1e21bcb90147af837bd15367bf95d07f98d4608eab7f8a8419c3c0da974408d9",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#08": {
@@ -220,7 +231,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "b72382a92129a7f7268b53a3033e535fea6f41a0cd6ec9124f5893d9c55113f0",
+      "source_sha256": "7c59526413756d4e2ffd65f4c394330de0c7c8fac81de274ef17b2d173d9e7bb",
       "verdict": "Safe"
     },
     "unnamed_member_record_without_declared_field_stays_safe#09": {
@@ -229,7 +240,16 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "86d5ad72fa890adf9627f266a87674ca5a6fcc94cd4ed9fa907d562543199e12",
+      "source_sha256": "d3c1161dadf936f1a3c53d2302bab0dcab8b4aae042d43806ad3c9b210938202",
+      "verdict": "Safe"
+    },
+    "unnamed_member_record_without_declared_field_stays_safe#10": {
+      "contracts": "unnamed_record_store",
+      "contracts_sha256": "0dd2232fe67d535ff10660b93393264f5b70a7caf3b36c2ccad13eaa29bbf7b0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "85e5ca57dfb33bc6b352c063548dc97efe743776046550723019a7e83930706d",
       "verdict": "Safe"
     }
   },

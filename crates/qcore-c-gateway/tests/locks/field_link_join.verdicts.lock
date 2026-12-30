@@ -27,6 +27,7 @@
       "contracts": "field_link_join",
       "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
       "diagnostics": [
+        "10:Unsupported { description: \"escaping `b` holds dangling field link `item` to a released identity\" }",
         "10:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
       ],
       "entry": "k_chain",
@@ -49,6 +50,7 @@
       "contracts": "field_link_join",
       "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
       "diagnostics": [
+        "9:Unsupported { description: \"escaping `b` holds dangling field link `item` to a released identity\" }",
         "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
       ],
       "entry": "k_chain",
@@ -195,6 +197,7 @@
       "contracts": "field_link_join",
       "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
       "diagnostics": [
+        "9:Unsupported { description: \"escaping `b` holds dangling field link `item` to a released identity\" }",
         "9:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
       ],
       "entry": "k_chain",
@@ -206,6 +209,7 @@
       "contracts": "field_link_join",
       "contracts_sha256": "c2d1f78f0adef657e33f758f46c4c63985c026c9e43000acde245fa34d02eae4",
       "diagnostics": [
+        "10:Unsupported { description: \"escaping `b` holds dangling field link `item` to a released identity\" }",
         "10:Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
       ],
       "entry": "k_chain",

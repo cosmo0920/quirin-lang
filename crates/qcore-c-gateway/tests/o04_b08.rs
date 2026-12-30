@@ -245,7 +245,7 @@ struct k_box *k_create(int n) \
     b->item = it; \
     b->spare = 0; \
     b->raw = k_words(n); \
-    if (b->raw == 0) { k_release(it); k_drop(b); return 0; } \
+    if (b->raw == 0) { k_release(it); b->item = 0; k_drop(b); return 0; } \
     return b; \
 }";
 
@@ -275,6 +275,22 @@ fn an_aggregate_store_and_its_branch_condition_discharge_every_exit() {
             .all(|exit| exit.custody == ExitCustody::Discharged),
         "every exit settles: {:?}",
         exit_shape(measured)
+    );
+}
+
+/// Rule 124: the same body with the released child still linked when the plain
+/// destructor runs is `Unknown`, because `k_drop` may release the member again.
+#[test]
+fn a_released_child_still_linked_at_a_plain_destructor_is_unknown() {
+    if !clang_available() {
+        return;
+    }
+    let body = K_CREATE.replace("b->item = 0; ", "");
+    let measured = summary_of(&body, "k_create");
+    assert_eq!(measured.status, AnalysisStatus::Unknown);
+    assert_eq!(
+        unsupported(&measured),
+        ["release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled"]
     );
 }
 

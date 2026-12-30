@@ -186,7 +186,17 @@ fn every_decision_vector_is_the_route_outcome() {
     assert_eq!(rows.len(), 7);
     for row in rows {
         let (statements, decision) = (&row[0], row[5].as_str());
-        let run = gs(&format!("void subject(void) {{ {statements} }}"));
+        // Rule 124: a plain destructor may release a member still linked, so the
+        // released child is cleared first; the vector's own form stays Unknown.
+        let cleared = statements.replace("q_free(s);", "s->v = 0; q_free(s);");
+        let run = gs(&format!("void subject(void) {{ {cleared} }}"));
+        if decision == "identity" && cleared != *statements {
+            let linked = gs(&format!("void subject(void) {{ {statements} }}"));
+            assert!(
+                linked.refused("release of `s` through `q_free` with linked fields; sub-field custody is unmodeled"),
+                "{statements}: {linked:?}"
+            );
+        }
         match decision {
             "identity" => assert!(run.safe(), "{statements}: {run:?}"),
             "pun" => {
@@ -218,7 +228,7 @@ fn every_event_vector_is_the_route_outcome() {
         let (events, yields) = (&row[0], row[1] == "true");
         let body = format!(
             "void subject(int n) {{ struct S *s = q_alloc(); struct T *t = q_alloc(); \
-             struct T *u = q_alloc(); {events} struct T *c = s->v; q_free(c); q_free(s); }}"
+             struct T *u = q_alloc(); {events} struct T *c = s->v; q_free(c); s->v = 0; q_free(s); }}"
         );
         let run = gs(&body);
         assert_eq!(run.safe(), yields, "{events}: {run:?}");

@@ -280,8 +280,8 @@ fn decimal_constant_callers_transport_the_existing_identity() {
     );
     for body in [
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromArray(p,0); free(p); dt_free(r);",
-        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); struct cJSON *r; dt_store(p,i); p->child=i; r=cJSON_DetachItemFromArray(p,0); dt_free(r); dt_free(p);",
-        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); struct cJSON *r; dt_store(p,i); p->child=i; r=cJSON_DetachItemFromArray(p,0); dt_free(r); p->child=0; dt_free(p);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); p->child=0; dt_free(p);",
         "struct cJSON *p=dt_alloc(); p->child=0; cJSON_DeleteItemFromArray(p,0); dt_free(p);",
         "struct cJSON *p=dt_alloc(); p->child=0; struct cJSON *r=cJSON_DetachItemFromArray(p,255); dt_free(r); dt_free(p);",
     ] {
@@ -308,6 +308,10 @@ fn every_other_caller_shape_or_missing_fact_refuses() {
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; dt_touch(p); cJSON_DeleteItemFromArray(p,0); dt_free(p);",
         // The same identity cannot be released twice through an alias.
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; struct cJSON *r=cJSON_DetachItemFromArray(p,0); dt_free(p); dt_free(r); dt_free(i);",
+        // Rule 124: the plain destructor may release the member still linked
+        // to the released item.
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); struct cJSON *r; dt_store(p,i); p->child=i; r=cJSON_DetachItemFromArray(p,0); dt_free(r); dt_free(p);",
+        "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);",
         // A dropped detached child is not discharged.
         "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DetachItemFromArray(p,0); dt_free(p);",
         // Nested, wrong-parent and unknown-parent uses keep their refusals.
@@ -349,7 +353,7 @@ fn transported_identity_and_frames_replay_independently() {
         &["selection_replay.h"],
     );
     let source = format!(
-        "#include \"selection_replay.h\"\n{DECLARATIONS}\nvoid subject(void) {{ struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p); }}"
+        "#include \"selection_replay.h\"\n{DECLARATIONS}\nvoid subject(void) {{ struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); p->child=0; dt_free(p); }}"
     );
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {

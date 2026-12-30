@@ -233,7 +233,8 @@
       "contracts": "indirect_chain_access",
       "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
       "diagnostics": [
-        "unknown_alias:b->item->leaf"
+        "unknown_alias:b->item->leaf",
+        "unsupported:release of `b` through `c_drop` with linked fields; sub-field custody is unmodeled"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -246,15 +247,27 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "ef80908fad697d8f364223f9c9c7f0e835fbd3c96a788ba8597c84a6962f8c84",
+      "source_sha256": "833041162fc95cb59893ca8d213394beb16db9a04bdb5036d6823b3669a5de3d",
       "verdict": "Safe"
+    },
+    "tracked_root_mixed_path_live_still_linked_refuses": {
+      "contracts": "indirect_chain_access",
+      "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
+      "diagnostics": [
+        "unsupported:release of `b` through `c_drop` with linked fields; sub-field custody is unmodeled"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ef80908fad697d8f364223f9c9c7f0e835fbd3c96a788ba8597c84a6962f8c84",
+      "verdict": "Unknown"
     },
     "tracked_root_mixed_path_released_refuses": {
       "contracts": "indirect_chain_access",
       "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
       "diagnostics": [
         "unknown_alias:b->item",
-        "unknown_alias:b->item/it"
+        "unknown_alias:b->item/it",
+        "unsupported:release of `b` through `c_drop` with linked fields; sub-field custody is unmodeled"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -277,7 +290,8 @@
       "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
       "diagnostics": [
         "unknown_alias:b->item",
-        "unknown_alias:b->item/it"
+        "unknown_alias:b->item/it",
+        "unsupported:release of `b` through `c_drop` with linked fields; sub-field custody is unmodeled"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -290,8 +304,19 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "ca3ad8c9d21c371a0af27042eb2db88f0031b6da05bb07c699c2512f462d87f9",
+      "source_sha256": "ce1f92c11fbc257cdb34c4575f6bdc9cce19dc67ee325db017ce5f33eb3ebd76",
       "verdict": "Safe"
+    },
+    "tracked_root_stored_live_child_still_linked_refuses": {
+      "contracts": "indirect_chain_access",
+      "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
+      "diagnostics": [
+        "unsupported:release of `b` through `c_drop` with linked fields; sub-field custody is unmodeled"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ca3ad8c9d21c371a0af27042eb2db88f0031b6da05bb07c699c2512f462d87f9",
+      "verdict": "Unknown"
     },
     "tracked_root_unstored_member_refuses": {
       "contracts": "indirect_chain_access",
