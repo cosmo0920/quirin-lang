@@ -2628,6 +2628,43 @@ fn uncast_address(node: &Value) -> bool {
     kind(node) == "UnaryOperator" && node["opcode"] == "&"
 }
 
+/// Card UNINIT-ARG-STORE-THROUGH-ADDRESS: whether an assignment `lhs = rhs`
+/// whose left-hand side is `*(&x)` initializes the addressed automatic local
+/// variable `x`. Every fact is required (fail-closed):
+/// - `plain_assignment`: plain `=` (not `+=` or other compound assignment);
+/// - `deref_of_address`: stripping only parentheses, `lhs` is `*(&target)`
+///   with no intervening cast or pointer arithmetic;
+/// - `direct_var_ref`: `target` (through parentheses only) is a direct
+///   `DeclRefExpr` to a `VarDecl` (not a member, subscript, or parameter);
+/// - `automatic_local`: the `VarDecl` is a tracked automatic local of the
+///   current function (not `static`/`extern`).
+///
+/// The Lean model is `QCore.UninitStoreThroughAddress.storeThroughAddressDischarges`.
+const fn store_through_address_discharges(
+    plain_assignment: bool,
+    deref_of_address: bool,
+    direct_var_ref: bool,
+    automatic_local: bool,
+) -> bool {
+    plain_assignment && deref_of_address && direct_var_ref && automatic_local
+}
+
+/// Card UNINIT-ARG-STORE-THROUGH-ADDRESS: when `lhs` is `*(&x)` through
+/// parentheses only (with no cast, pointer arithmetic, double dereference,
+/// member access, or subscript), returns the `VarDecl` id of `x`.
+fn store_through_exact_address(lhs: &Value) -> Option<&str> {
+    let deref = strip(lhs);
+    if kind(deref) != "UnaryOperator" || deref["opcode"] != "*" {
+        return None;
+    }
+    let addr = strip(kids(deref).next()?);
+    if kind(addr) != "UnaryOperator" || addr["opcode"] != "&" {
+        return None;
+    }
+    let (id, decl_kind, _) = decl_ref(kids(addr).next()?)?;
+    (decl_kind == "VarDecl").then_some(id)
+}
+
 // Result classes compare the actual returned integer. A narrowing or sign-changing
 // cast does not identify the same set of values.
 fn status_operand(node: &Value) -> &Value {
@@ -2861,6 +2898,18 @@ impl Review<'_> {
                     }
                     self.record_ptr_array_alias(id, right, state);
                 } else {
+                    if let Some(id) = store_through_exact_address(left)
+                        && store_through_address_discharges(
+                            true,
+                            true,
+                            true,
+                            self.local_types.contains_key(id),
+                        )
+                    {
+                        state.missing.remove(id);
+                        state.forget_status(id);
+                        state.refinements.remove(id);
+                    }
                     state.invalidate_all_pointer_guards();
                     if let Some(base_id) = lvalue_base_id(left) {
                         state.invalidate_guard_base(base_id);
@@ -14911,6 +14960,165 @@ void bad_if_and_sizeof_assign(int x) {
                         && r.status == qcore_schemas::verdict::Verdict::Unknown
                 }),
                 "{bad_fn} must stay fail-closed Unknown UninitializedCallArgument, got {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn store_through_exact_address_initializes_local_and_fails_closed() {
+        let src = r#"
+#define WRITE_DST(dstptr, val) do { *(dstptr) = (val); } while (0)
+
+void sink_int(int v);
+void sink_ptr(int *p);
+int id_int(int v);
+
+void ok_store_through_addr(void) {
+    int x;
+    *(&x) = 42;
+    sink_int(x);
+}
+
+void ok_store_through_addr_no_parens(void) {
+    int x;
+    *&x = 42;
+    sink_int(x);
+}
+
+void ok_store_through_addr_nested_parens(void) {
+    int x;
+    ((*(&((x))))) = 42;
+    sink_int(x);
+}
+
+void ok_store_through_addr_macro(void) {
+    int x;
+    WRITE_DST(&x, 7);
+    sink_int(x);
+}
+
+void ok_store_through_addr_pointer_local(void) {
+    int y = 1;
+    int *p;
+    *(&p) = &y;
+    sink_ptr(p);
+}
+
+void ok_store_through_addr_both_branches(int cond) {
+    int x;
+    if (cond) {
+        *(&x) = 1;
+    } else {
+        *(&x) = 2;
+    }
+    sink_int(x);
+}
+
+void bad_store_through_addr_ptr_arith_zero(void) {
+    int x;
+    *(&x + 0) = 1;
+    sink_int(x);
+}
+
+void bad_store_through_addr_ptr_arith_nonzero(void) {
+    int x;
+    *(&x + 1) = 1;
+    sink_int(x);
+}
+
+void bad_store_through_addr_narrow_cast(void) {
+    int x;
+    *(unsigned char *)(&x) = 1;
+    sink_int(x);
+}
+
+void bad_store_through_addr_same_type_cast(void) {
+    int x;
+    *(int *)(&x) = 1;
+    sink_int(x);
+}
+
+void bad_store_through_addr_compound_assign(void) {
+    int x;
+    *(&x) += 1;
+    sink_int(x);
+}
+
+void bad_store_through_addr_one_branch(int cond) {
+    int x;
+    if (cond) {
+        *(&x) = 1;
+    }
+    sink_int(x);
+}
+
+void bad_store_through_addr_rhs_reads_x(void) {
+    int x;
+    *(&x) = id_int(x);
+    sink_int(x);
+}
+
+void bad_store_through_addr_double_deref(void) {
+    int *p;
+    **(&p) = 1;
+    sink_ptr(p);
+}
+
+void bad_store_through_addr_local_alias(void) {
+    int x;
+    int *p = &x;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_store_through_addr_subscript(void) {
+    int x;
+    (&x)[0] = 1;
+    sink_int(x);
+}
+"#;
+        let obs = observe(src, &ResourceContracts::default());
+
+        for ok_fn in [
+            "ok_store_through_addr",
+            "ok_store_through_addr_no_parens",
+            "ok_store_through_addr_nested_parens",
+            "ok_store_through_addr_macro",
+            "ok_store_through_addr_pointer_local",
+            "ok_store_through_addr_both_branches",
+        ] {
+            let has_uninit = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+            });
+            assert!(
+                !has_uninit,
+                "{ok_fn} must discharge UninitializedCallArgument via *(&x) = e, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+
+        for bad_fn in [
+            "bad_store_through_addr_ptr_arith_zero",
+            "bad_store_through_addr_ptr_arith_nonzero",
+            "bad_store_through_addr_narrow_cast",
+            "bad_store_through_addr_same_type_cast",
+            "bad_store_through_addr_compound_assign",
+            "bad_store_through_addr_one_branch",
+            "bad_store_through_addr_rhs_reads_x",
+            "bad_store_through_addr_double_deref",
+            "bad_store_through_addr_local_alias",
+            "bad_store_through_addr_subscript",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                }),
+                "{bad_fn} must stay Unknown UninitializedCallArgument (fail-closed), got {rows:?}"
             );
         }
     }

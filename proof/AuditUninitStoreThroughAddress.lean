@@ -1,0 +1,21 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+import QCore.UninitStoreThroughAddress
+
+/-! Audited companion to card `UNINIT-ARG-STORE-THROUGH-ADDRESS`. -/
+
+#print axioms QCore.UninitStoreThroughAddress.exact_store_through_address_accepts
+#print axioms QCore.UninitStoreThroughAddress.paren_outer_preserves_acceptance
+#print axioms QCore.UninitStoreThroughAddress.parenthesized_store_through_address_accepts
+#print axioms QCore.UninitStoreThroughAddress.exact_store_discharges_target_only
+#print axioms QCore.UninitStoreThroughAddress.discharge_needs_every_fact
+#print axioms QCore.UninitStoreThroughAddress.cast_between_deref_and_addr_refused
+#print axioms QCore.UninitStoreThroughAddress.ptr_arith_refused
+#print axioms QCore.UninitStoreThroughAddress.double_deref_refused
+#print axioms QCore.UninitStoreThroughAddress.pointer_alias_refused
+#print axioms QCore.UninitStoreThroughAddress.subscript_refused
+#print axioms QCore.UninitStoreThroughAddress.non_automatic_target_refused
+#print axioms QCore.UninitStoreThroughAddress.compound_assign_preserves_missing
+#print axioms QCore.UninitStoreThroughAddress.refused_lhs_preserves_missing
+#print axioms QCore.UninitStoreThroughAddress.single_branch_store_keeps_missing
+#print axioms QCore.UninitStoreThroughAddress.both_branches_store_discharges
