@@ -1446,6 +1446,7 @@ fn only_a_released_position_of_a_contracted_call_records_a_release() {
             member_release_actuals: Vec::new(),
             characterised_touched: None,
             borrowed_actual_bases: Vec::new(),
+            refused_writes: Default::default(),
         };
         assert_eq!(
             released_names(&instruction) == vec!["a"],

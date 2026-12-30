@@ -920,6 +920,7 @@ mod tests {
             member_release_actuals: Vec::new(),
             characterised_touched: None,
             borrowed_actual_bases: Vec::new(),
+            refused_writes: Default::default(),
         };
         cfg.conditional_names.insert("q".to_string());
         let reachable = BTreeSet::from([0, 1, 2, 3]);
@@ -1030,6 +1031,7 @@ mod tests {
             member_release_actuals: Vec::new(),
             characterised_touched: None,
             borrowed_actual_bases: Vec::new(),
+            refused_writes: Default::default(),
         }
     }
 

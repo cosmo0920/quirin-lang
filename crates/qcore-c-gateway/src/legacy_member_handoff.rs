@@ -648,6 +648,7 @@ fn consumption(name: &str) -> LegacyInstruction {
         member_release_actuals: Vec::new(),
         characterised_touched: None,
         borrowed_actual_bases: Vec::new(),
+        refused_writes: Default::default(),
     }
 }
 

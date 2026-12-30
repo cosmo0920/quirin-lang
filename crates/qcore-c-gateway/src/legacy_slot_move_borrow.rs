@@ -817,6 +817,7 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
             member_release_actuals: _,
             characterised_touched: _,
             borrowed_actual_bases,
+            refused_writes: _,
         } => {
             if let Some(dest) = destination {
                 push_written_place_root(out, dest);

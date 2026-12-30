@@ -147,6 +147,7 @@ fn call(callee: &str) -> LegacyCfgNode {
             characterised_touched: None,
             member_release_actuals: Vec::new(),
             borrowed_actual_bases: Vec::new(),
+            refused_writes: Default::default(),
         },
         successors: Vec::new(),
         line: 1,

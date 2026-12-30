@@ -414,6 +414,7 @@ fn full_cfg_round_trip_retains_lifetime_and_refused_escape_metadata() {
         member_release_actuals: Vec::new(),
         characterised_touched: None,
         borrowed_actual_bases: Vec::new(),
+        refused_writes: Default::default(),
     };
     cfg.publications.line_reads.insert(
         7,
