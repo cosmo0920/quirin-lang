@@ -697,6 +697,7 @@ import QCore.ReturnFamilyDerefCast
 import QCore.ReturnFamilyResolvedQualifiedCast
 import QCore.ReturnFamilyStarCast
 import QCore.ReturnFamilyStarOutside
+import QCore.ReturnFamilyUntakenArmDirectBases
 import QCore.ReturnFamilyUntrackedArithAccess
 import QCore.ReturnFamilyUntrackedConditionalAccess
 import QCore.ReturnFamilyUntrackedDerefCast

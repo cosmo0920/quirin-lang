@@ -638,7 +638,7 @@ def pruneVectors : List (String × List Group × Bool × Bool × Bool) := [
   ("( 0 ? p : - a ) - > m", [⟨[], .arrow, .cond (some false) (.root "p") .other⟩], false, false, true),
   ("( 1 ? p : a * 2 ) [ 0 ]", [⟨[], .element, .cond (some true) (.root "p") .other⟩],
     false, false, true),
-  ("( 0 ? p - > next : a ) - > m", [⟨[], .arrow, .cond (some false) .loaded (.root "a")⟩],
+  ("( n - n ? p - > next : a ) - > m", [⟨[], .arrow, .cond none .loaded (.root "a")⟩],
     true, true, false)
 ]
 

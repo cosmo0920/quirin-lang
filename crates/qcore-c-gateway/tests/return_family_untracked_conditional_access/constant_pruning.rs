@@ -113,8 +113,10 @@ fn an_undecided_condition_keeps_both_arms() {
     );
 }
 
-/// What pruning keeps: the evaluated arm's base, an old test's base inside
-/// the untaken arm, and the arms of a conditional nothing accesses.
+/// What pruning keeps: the evaluated arm's base, and an old test's base under
+/// an undecided condition. (Under card RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES,
+/// `(0 ? p->next : q)->n` and `0 ? p->n : q->n` now prune the untaken arm too;
+/// pinned in `untaken_arm_direct_bases.rs`.)
 #[test]
 fn pruning_keeps_every_other_obligation() {
     if !clang_available() {
@@ -122,8 +124,8 @@ fn pruning_keeps_every_other_obligation() {
     }
     for (label, expression) in [
         ("evaluated arm null", "(1 ? p : q)->n"),
-        ("old test in the untaken arm", "(0 ? p->next : q)->n"),
-        ("unaccessed conditional, arms accessed", "0 ? p->n : q->n"),
+        ("old test in undecided arm", "(k ? p->next : q)->n"),
+        ("unaccessed undecided conditional", "k ? p->n : q->n"),
     ] {
         expect(label, &null_p(expression), "Unknown", P);
     }

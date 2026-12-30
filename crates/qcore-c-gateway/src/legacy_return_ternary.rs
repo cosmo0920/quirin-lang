@@ -278,6 +278,18 @@ impl Parser<'_> {
             return None;
         };
 
+        // Card RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES: when rule 74z decides
+        // the condition as a pure integer constant, C11 6.5.15p4 evaluates
+        // only the selected arm; both arms have been lowered above so no
+        // refusal is lost, and only the evaluated arm is emitted.
+        let cond_texts = cond
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if let Some(taken) = super::return_family::constant_condition(&cond_texts) {
+            return Some(if taken { then_stmt } else { else_stmt });
+        }
+
         Some(Statement::If {
             line,
             writes: self.expression_writes(cond),

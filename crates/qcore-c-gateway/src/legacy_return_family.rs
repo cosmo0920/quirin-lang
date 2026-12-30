@@ -164,10 +164,22 @@
 //! expression of literals and the integer operators that
 //! `constant::constant_condition` evaluates exactly, and then drops the roots
 //! of the arm C never evaluates (C11 6.5.15p4), so `(0 ? p : q)->f` makes
-//! only `q` a base. Both arms are still classified, every old test still
-//! reads both, and an undecided condition (a name, `sizeof`, a cast, a
-//! division by zero, an overflow) keeps rule 74x's reading
-//! (`QCore.ReturnFamilyConditionalConstant`).
+//! only `q` a base. Both arms are still classified, and an undecided
+//! condition (a name, `sizeof`, a cast, a division by zero, an overflow)
+//! keeps rule 74x's reading (`QCore.ReturnFamilyConditionalConstant`).
+//!
+//! Card **RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES** extends rule 74z's
+//! constant-conditional pruning by token position
+//! ([`untaken_conditional_positions`]) to Family S's direct tests, rules
+//! 74r/74t/74w/74y walks, and may-bind refusal alike. Every position strictly
+//! inside an unevaluated arm of a conditional whose condition
+//! `constant::constant_condition` decides is skipped as an identifier root,
+//! so `0 ? p->n : q->n`, `(0 ? p->next : q)->n`, `1 ? q->n : p->n`, and a
+//! may-bind root in an untaken arm (`0 ? m->n : q->n`) drop the unevaluated
+//! arm's bases and may-bind refusal. Whenever the condition is undecided, or
+//! a root lies in the evaluated arm, no base or refusal is lost; syntactic
+//! refusals (calls, assignments, commas, unary `&`, unclassified 74x arms)
+//! remain fail-closed (`QCore.ReturnFamilyUntakenArmDirectBases`).
 //!
 //! The read node is `IndirectScalarAccess` with no destination, no frame and
 //! no chain: it changes no binding, status, marker or link, and adds only the
@@ -514,6 +526,99 @@ fn conditional_positions(texts: &[&str]) -> Vec<bool> {
         conditional[index] = starts.iter().any(|start| *start <= depth);
     }
     conditional
+}
+
+/// Whether `(` `)` and `[` `]` are properly nested and balanced across `texts`.
+fn brackets_balanced(texts: &[&str]) -> bool {
+    let mut stack = Vec::new();
+    for text in texts {
+        match *text {
+            "(" => stack.push(")"),
+            "[" => stack.push("]"),
+            ")" | "]" if stack.pop() != Some(*text) => return false,
+            _ => {}
+        }
+    }
+    stack.is_empty()
+}
+
+/// Card **RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES**: token positions that lie
+/// strictly inside an unevaluated arm of a conditional whose condition rule
+/// 74z's [`constant::constant_condition`] decides (C11 6.5.15p4).
+///
+/// Whenever the condition is not decided by rule 74z (non-constant,
+/// side-effecting, undefined, or ambiguous), or brackets are unbalanced, or
+/// the span holds a lower-precedence `,`, `;`, `{`, `}` or assignment `=`, or
+/// the conditional is malformed/GNU `?:`, neither arm is marked. Every
+/// position marked `true` is never evaluated by C, so Family S's direct
+/// tests, 74r/74t/74w/74y walks, and may-bind refusal skip it
+/// (`QCore.ReturnFamilyUntakenArmDirectBases`).
+fn untaken_conditional_positions(texts: &[&str]) -> Vec<bool> {
+    let mut untaken = vec![false; texts.len()];
+    if !brackets_balanced(texts) {
+        return untaken;
+    }
+    mark_untaken_in_span(texts, 0, texts.len(), &mut untaken);
+    untaken
+}
+
+fn mark_untaken_in_span(texts: &[&str], lo: usize, hi: usize, untaken: &mut [bool]) {
+    if lo >= hi {
+        return;
+    }
+    if top_level(texts, lo, hi, |at| {
+        matches!(texts[at], "," | ";" | "{" | "}") || (texts[at] == "=" && is_assignment(texts, at))
+    })
+    .is_some()
+    {
+        return;
+    }
+    if let Some(question) = top_level(texts, lo, hi, |at| texts[at] == "?") {
+        if question == lo || texts.get(question + 1) == Some(&":") {
+            return;
+        }
+        let Some(colon) = matching_colon(texts, question + 1, hi) else {
+            return;
+        };
+        if colon <= question + 1 || colon + 1 >= hi {
+            return;
+        }
+        match constant::constant_condition(&texts[lo..question]) {
+            Some(true) => {
+                for slot in &mut untaken[colon + 1..hi] {
+                    *slot = true;
+                }
+                mark_untaken_in_span(texts, question + 1, colon, untaken);
+            }
+            Some(false) => {
+                for slot in &mut untaken[question + 1..colon] {
+                    *slot = true;
+                }
+                mark_untaken_in_span(texts, colon + 1, hi, untaken);
+            }
+            None => {
+                mark_untaken_in_span(texts, lo, question, untaken);
+                mark_untaken_in_span(texts, question + 1, colon, untaken);
+                mark_untaken_in_span(texts, colon + 1, hi, untaken);
+            }
+        }
+        return;
+    }
+    let mut at = lo;
+    while at < hi {
+        if matches!(texts[at], "(" | "[") {
+            let Some(close) = close_of(texts, at) else {
+                return;
+            };
+            if close >= hi {
+                return;
+            }
+            mark_untaken_in_span(texts, at + 1, close, untaken);
+            at = close + 1;
+        } else {
+            at += 1;
+        }
+    }
 }
 
 /// Is `texts[index]` followed by a member selection `- >` or `.`?
@@ -1345,6 +1450,7 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
         return None;
     }
     let conditional = conditional_positions(texts);
+    let untaken = untaken_conditional_positions(texts);
     // Rule 74x: the roots of accessed conditional arms; an arm the reader
     // cannot classify refuses.
     let conditional_arms = conditional_roots(texts, names)?;
@@ -1416,6 +1522,14 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
         // inside `[ … ]`, `typeof ( … )`, `__attribute__ ( ( … ) )` and
         // parameter suffixes are never skipped.
         if crate::cast_semantics::nested_type_word(texts, index) {
+            index += 1;
+            continue;
+        }
+        // Card RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES: a token strictly
+        // inside an unevaluated arm of a conditional whose condition rule 74z
+        // decides is never evaluated by C (C11 6.5.15p4). Skip direct tests,
+        // 74r/74t/74w/74y walks, and may-bind refusal for this position.
+        if untaken[index] {
             index += 1;
             continue;
         }
@@ -2090,6 +2204,12 @@ mod arith_walk_conditional_tests;
 #[path = "legacy_return_family_constant.rs"]
 mod constant;
 
+/// Rule 74z's constant-condition decision, shared with rule 114's top-level
+/// ternary return desugaring (`legacy_return_ternary.rs`).
+pub(super) fn constant_condition(texts: &[&str]) -> Option<bool> {
+    constant::constant_condition(texts)
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/legacy_return_family_conditional_constant.rs"]
 mod conditional_constant_tests;
@@ -2097,3 +2217,7 @@ mod conditional_constant_tests;
 #[cfg(test)]
 #[path = "../tests/unit/legacy_return_family_resolved_qualified_cast.rs"]
 mod resolved_qualified_cast_tests;
+
+#[cfg(test)]
+#[path = "../tests/unit/legacy_return_family_untaken_arm_direct_bases.rs"]
+mod untaken_arm_direct_bases_tests;

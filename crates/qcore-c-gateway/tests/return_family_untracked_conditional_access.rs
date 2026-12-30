@@ -140,6 +140,10 @@ fn expect(label: &str, body: &str, status: &str, vector: &[&str]) {
 #[path = "return_family_untracked_conditional_access/constant_pruning.rs"]
 mod constant_pruning;
 
+/// Card RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES end-to-end pins.
+#[path = "return_family_untracked_conditional_access/untaken_arm_direct_bases.rs"]
+mod untaken_arm_direct_bases;
+
 const BOTH: &[&str] = &["unknown_alias:p", "unknown_alias:q"];
 
 /// A parenthesised conditional over null untracked `p` and `q`, then `->`,

@@ -238,19 +238,22 @@ fn pruning_keeps_every_other_obligation() {
     ] {
         assert_eq!(read(expression), None, "{expression}");
     }
-    // A root an old test reads in the untaken arm stays a base.
+    // A root an old test reads in an undecided conditional arm stays a base.
+    // (Under card RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES, a decided constant
+    // condition prunes the untaken arm's direct tests too.)
     assert_eq!(
-        sorted_bases("( 0 ? p - > next : a ) - > n"),
+        sorted_bases("( k ? p - > next : a ) - > n"),
         Some(vec!["a".to_owned(), "p".to_owned()])
     );
     assert_eq!(
         sorted_bases("( 0 ? p : a ) - > n + p - > n"),
         Some(vec!["a".to_owned(), "p".to_owned()])
     );
-    // An unaccessed conditional reads nothing, decided or not.
+    // An unaccessed conditional reads nothing when its arms have no access;
+    // under an undecided condition both accessed arms stay bases.
     assert_eq!(sorted_bases("( 0 ? p : a ) != 0"), Some(vec![]));
     assert_eq!(
-        sorted_bases("0 ? p - > n : a - > n"),
+        sorted_bases("k ? p - > n : a - > n"),
         Some(vec!["a".to_owned(), "p".to_owned()])
     );
 }
